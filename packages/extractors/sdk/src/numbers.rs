@@ -17,15 +17,11 @@ const INTEGER: char = '\u{E000}';
 const SAFE_INTEGER: u64 = (1 << 53) - 1;
 
 /// `value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float
-/// with no fraction, such as `1e300`), and an integer [`parse`] kept as its digits, as a string of the number's digits.
-/// Every other value is unchanged.
+/// with no fraction, such as `1e300`) as a string of the number's digits. Every other value, every string included, is
+/// unchanged: write an integer [`parse`] kept as its digits with [`text`].
 pub fn for_engine(value: Value) -> Value {
     match value {
         Value::Number(number) if !safe(&number) => Value::String(number.to_string()),
-        Value::String(text) => match big_integer_digits(&text) {
-            Some(digits) => Value::String(digits.to_owned()),
-            None => Value::String(text),
-        },
         Value::Array(items) => Value::Array(items.into_iter().map(for_engine).collect()),
         Value::Object(fields) => Value::Object(
             fields
@@ -48,13 +44,6 @@ fn safe(number: &serde_json::Number) -> bool {
     number
         .as_f64()
         .is_some_and(|float| float.fract() != 0.0 || float.abs() <= SAFE_INTEGER as f64)
-}
-
-/// The digits of a marked string ([`big_integer`]) that holds an integer, and nothing else.
-fn big_integer_digits(text: &str) -> Option<&str> {
-    let digits = text.strip_prefix(INTEGER)?;
-    let unsigned = digits.strip_prefix('-').unwrap_or(digits);
-    (!unsigned.is_empty() && unsigned.bytes().all(|byte| byte.is_ascii_digit())).then_some(digits)
 }
 
 /// The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
@@ -128,12 +117,11 @@ mod tests {
 
     #[test]
     fn an_extraction_writes_numbers_past_javascripts_safe_range_as_their_digits() {
-        let document = super::parse(r#"{"huge": 123456789012345678901234567890, "text": "\uE000 not digits"}"#).unwrap();
         let data = json!({
             "bounds": [i64::MIN, 9_223_372_036_854_775_000_i64, u64::MAX, 1e300, -1e300],
             "safe": [9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 1.5, 1e15, 0],
-            "huge": document["huge"],
-            "text": document["text"],
+            // Text that only looks like a marked big integer is text.
+            "text": "\u{E000}123",
         });
         let extraction = crate::extraction(
             "architecture/v0",
@@ -160,8 +148,7 @@ mod tests {
             data["safe"],
             json!([9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 1.5, 1e15, 0])
         );
-        assert_eq!(data["huge"], "123456789012345678901234567890");
-        assert_eq!(data["text"], document["text"], "only a marked integer's digits are unmarked");
+        assert_eq!(data["text"], "\u{E000}123");
         assert_eq!(extraction["relationships"][0]["data"]["weight"], "9007199254740992");
         assert_eq!(extraction["metadata"]["limit"], "-9007199254740992");
         projections_engine::normalize(&extraction, "").unwrap();

@@ -820,8 +820,8 @@ pub fn for_engine(value: Value) -> Value
 ```
 
 `value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float
-with no fraction, such as `1e300`), and an integer `parse` kept as its digits, as a string of the number's digits.
-Every other value is unchanged.
+with no fraction, such as `1e300`) as a string of the number's digits. Every other value, every string included, is
+unchanged: write an integer `parse` kept as its digits with `text`.
 
 ### `numbers::parse`
 
@@ -1694,7 +1694,7 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 | Member | Signature | Description |
 |---|---|---|
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
-| `for_engine` | `pub fn for_engine(value: Value) -> Value` | `value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float with no fraction, such as `1e300`), and an integer `parse` kept as its digits, as a string of the number's digits. Every other value is unchanged. |
+| `for_engine` | `pub fn for_engine(value: Value) -> Value` | `value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float with no fraction, such as `1e300`) as a string of the number's digits. Every other value, every string included, is unchanged: write an integer `parse` kept as its digits with `text`. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). |
 | `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is, at any depth. |
 

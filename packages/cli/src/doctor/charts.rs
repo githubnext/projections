@@ -46,7 +46,7 @@ mod tests {
         .unwrap();
         fs::write(
             chart.join("Chart.lock"),
-            "dependencies:\n  - {name: grafana, version: 10.1.2, repository: \"oci://registry.example/charts\"}\n",
+            "dependencies:\n  - {name: grafana, version: 10.1.2, repository: \"oci://registry.example/charts\"}\n  - {name: common, version: 1.0.0, repository: \"file://../common\"}\n",
         )
         .unwrap();
         let definition = json!({"id": "stack", "extractor": "kubernetes-resources", "inputs": {"helm": {"chart": "charts/stack"}}});

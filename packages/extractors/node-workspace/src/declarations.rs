@@ -1,5 +1,6 @@
 //! Dependencies the workspace packages declare, and what each resolves to.
 
+use crate::installed::Identities;
 use crate::lockfile::{Lockfile, Target};
 use crate::workspace::Workspace;
 use crate::{Graph, Manager};
@@ -7,7 +8,6 @@ use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::redaction::url_without_credentials;
 use projections_extractor_sdk::{Diagnostic, fail, object};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
 
 const KINDS: [&str; 4] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
@@ -216,28 +216,23 @@ fn unknown_workspace_hint(workspace: &Workspace, manager: Manager, key: &str, ra
     String::new()
 }
 
-/// The installed packages the declarations pull in, once per declaration: peer
-/// dependencies are left out, as only some managers lock them to a copy.
-pub(crate) fn installed_targets(declarations: &[Declaration]) -> Vec<usize> {
-    declarations
-        .iter()
-        .filter(|declaration| declaration.kind != "peerDependencies")
-        .filter_map(|declaration| match declaration.to {
-            To::Installed(index) => Some(index),
-            _ => None,
-        })
-        .collect()
-}
-
 /// The declarations' relationships, with an external package for each
-/// unresolved name.
-pub(crate) fn relate(declarations: Vec<Declaration>, workspace: &Workspace, installed_ids: &BTreeMap<usize, String>, graph: &mut Graph) {
+/// unresolved name. That is `package:<name>`, which is the installed copy of a
+/// name installed at one version, or `package:<name>@unresolved` beside the
+/// copies of a name installed at several: the lockfile doesn't say which copy
+/// it is, and when only one is left, that copy is `package:<name>` with the
+/// lockfile's version, never the same package as the version-less one.
+pub(crate) fn relate(declarations: Vec<Declaration>, workspace: &Workspace, identities: &Identities, graph: &mut Graph) {
     for declaration in declarations {
         let to = match declaration.to {
             To::Workspace(i) => workspace.package_ids[i].clone(),
-            To::Installed(i) => installed_ids[&i].clone(),
+            To::Installed(i) => identities.ids[&i].clone(),
             To::Unresolved(name) => {
-                let id = format!("package:{name}");
+                let id = if identities.several.contains(&name) {
+                    format!("package:{name}@unresolved")
+                } else {
+                    format!("package:{name}")
+                };
                 graph.external.entry(id.clone()).or_insert_with(
                     || json!({"id":id,"kind":"external-package","label":name,"data":{"name":name},"confidence":"authoritative"}),
                 );

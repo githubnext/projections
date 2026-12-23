@@ -184,23 +184,26 @@ repository (a user's `~/.npmrc`, environment variables) aren't read.
 |---|---|---|---|
 | Workspace root | `workspace-root` | `package` | `workspaceMember: true`, `path` (`.`), `name` and `version` from its manifest; labelled with its name, or `(workspace root)` |
 | Workspace member | `workspace:./<path>` | `package` | as above; labelled with its name, or its path when it has none |
-| Installed package | `package:<name>`; when several versions are installed at once, one copy keeps it and each other copy is `package:<name>@<line>` (see below) | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
-| Unresolved package | `package:<name>` | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
+| Installed package | `package:<name>`; when several versions are installed at once, each copy is `package:<name>@<line>` (see below) | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
+| Unresolved package | `package:<name>`, or `package:<name>@unresolved` when the name is installed at several versions and the lockfile doesn't say which copy a declaration (such as a Yarn workspace's peer dependency) is; at one version, it's that copy | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
 
-When a name is installed at several versions at once, the copy hoisted to the
-root keeps `package:<name>`: npm's `node_modules/<name>`, or Bun's `<name>` key.
-The package manager keeps that copy where it is while other entries come and go,
-so adding or removing other packages never moves the plain ID to another copy.
-pnpm and Yarn lockfiles record no hoisting, so there the copy the root or a
-workspace package depends on directly (other than as a peer dependency) keeps
-it, and adding or removing an installed package that depends on one of the
-copies doesn't move it either. When several copies are declared directly, the
-copy of those most packages depend on keeps it (the lowest version of those
-tied), and the copy already installed keeps its ID when another version appears
-beside it. When none is declared directly, the lowest version keeps it: which
-installed packages depend on which copy changes with unrelated updates, so the
-plain ID follows only which versions are installed, and a name whose versions
-stay the same keeps its IDs.
+When a name is installed at several versions at once, each copy is
+`package:<name>@<line>` by semver-compatible line (`4`, `0.52`), or
+`package:<name>@<version>` when two copies share a line, and none keeps
+`package:<name>`. Which copy would keep it can't follow from one revision alone:
+whether the workspace declares a copy, which copy the package manager hoists and
+which versions sit beside it all change while that copy's lockfile entry
+doesn't, so a plain ID that moved with them would compare as a false upgrade or
+downgrade, such as a removed direct dependency read as a downgrade to an older
+copy another package still uses. `package:<name>` only ever names a package's
+one installed version, so a change to it is always that version's.
+
+A package installed at one version claims, as `previousIds`, the IDs it would
+have beside other copies (`package:<name>@<line>` and
+`package:<name>@<version>`), and its relationship to each of its dependencies
+claims its ID under those. When a second version arrives beside it, or the other
+copies leave, the default comparator pairs the copy with itself under its other
+ID: it's unchanged, and only the copy that arrived or left is added or removed.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).
@@ -236,18 +239,19 @@ versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
 line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
 version if two share a line; an upgrade within a line is still one modified
 package. An `npm:` alias points at the real package
-(`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
-`workspace:` dependency must name a workspace package. pnpm and Bun also accept
-a **workspace alias**, `workspace:<name>@<range>`, which installs the workspace
-package `<name>` under the dependency's key: `"app": "workspace:@scope/app@*"`
-points at the member named `@scope/app`, with `alias: "app"`. It is split as
-pnpm splits it: the name, scoped or not, runs to the first `@` after its first
-character, and the range after it may be `*`, `^`, `~`, empty, a version or a
-range. Without the `@<range>` it is no alias (`"app": "workspace:@scope/app"` is
-an error in pnpm and Bun too), and neither is a path (`workspace:../app`). Yarn
-and npm refuse workspace aliases, so with them the dependency's key must name a
-workspace package. A workspace alias naming no workspace package is an error
-that names the missing package and says why.
+(`"number-check": "npm:is-number@^6"` targets `package:is-number`, or
+`package:is-number@6` beside other versions). A `workspace:` dependency must
+name a workspace package. pnpm and Bun also accept a **workspace alias**,
+`workspace:<name>@<range>`, which installs the workspace package `<name>` under
+the dependency's key: `"app": "workspace:@scope/app@*"` points at the member
+named `@scope/app`, with `alias: "app"`. It is split as pnpm splits it: the
+name, scoped or not, runs to the first `@` after its first character, and the
+range after it may be `*`, `^`, `~`, empty, a version or a range. Without the
+`@<range>` it is no alias (`"app": "workspace:@scope/app"` is an error in pnpm
+and Bun too), and neither is a path (`workspace:../app`). Yarn and npm refuse
+workspace aliases, so with them the dependency's key must name a workspace
+package. A workspace alias naming no workspace package is an error that names
+the missing package and says why.
 
 A workspace package is identified by its place in the workspace, never its name:
 the root is `workspace-root` and each member `workspace:./<path>`, its directory

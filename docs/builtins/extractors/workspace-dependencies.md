@@ -63,15 +63,16 @@ For pnpm, Yarn Berry and Bun, whose lockfiles don't record a registry package's
 URL, the registry comes from the repository's `.npmrc`, `pnpm-workspace.yaml`,
 `.yarnrc.yml` or `bunfig.toml`, and npm fetches a `registry.npmjs.org` URL from
 the registry `.npmrc` configures, as its `replace-registry-host` says. Both
-record the package's `name`, which an ID may encode (a second installed version
-is `package:<name>@<line>`), so selecting by name covers every version. Declared
-dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
-`optionalDependencies`) become typed edges recording both the declared range and
-the resolved version. Because entity IDs exclude versions, an upgrade appears as
-a single modified package rather than a removal and an addition. A dependency
-installed under an alias (`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a
-pnpm or Bun `workspace:<name>@<range>`) points at the package it installs and
-records its key as `alias`, which the package's card shows:
+record the package's `name`, which an ID may encode (each copy of a package
+installed at several versions is `package:<name>@<line>`), so selecting by name
+covers every version. Declared dependencies (`dependencies`, `devDependencies`,
+`peerDependencies`, and `optionalDependencies`) become typed edges recording
+both the declared range and the resolved version. Because entity IDs exclude
+versions, an upgrade appears as a single modified package rather than a removal
+and an addition. A dependency installed under an alias
+(`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun
+`workspace:<name>@<range>`) points at the package it installs and records its
+key as `alias`, which the package's card shows:
 `imported as web-vitals-soft-navs`.
 
 ## Options

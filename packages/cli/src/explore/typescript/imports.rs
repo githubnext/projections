@@ -60,10 +60,15 @@ impl Workspace {
             .collect()
     }
 
-    /// The files its entry points name, project-relative: its exports' targets (a pattern's with its `*`), then those
-    /// `types`, `typings` and `main` name.
-    pub(super) fn entry_points(&self) -> impl Iterator<Item = &String> {
-        self.exports.iter().flat_map(|export| &export.targets).chain(&self.legacy)
+    /// The files its entry points name, project-relative: its exports' targets (a pattern's with its `*`), those
+    /// `types`, `typings` and `main` name, then those Node loads ([`Runtime::entry_points`]).
+    pub(super) fn entry_points(&self) -> impl Iterator<Item = String> {
+        self.exports
+            .iter()
+            .flat_map(|export| &export.targets)
+            .chain(&self.legacy)
+            .cloned()
+            .chain(self.runtime.entry_points())
     }
 }
 
@@ -73,17 +78,21 @@ const DEMONSTRATIONS: [&str; 7] = ["sample", "samples", "example", "examples", "
 
 /// The repository's packages by name, outside samples, examples and fixtures.
 pub(super) fn workspace_packages(project: &Path, manifests: &[&String]) -> BTreeMap<String, Workspace> {
+    read_workspace(manifests, |manifest| super::json_text(&project.join(manifest)))
+}
+
+/// The repository's packages by name, as [`workspace_packages`] finds them, their manifests' text from `read`.
+pub(super) fn read_workspace(manifests: &[&String], read: impl Fn(&str) -> Option<String>) -> BTreeMap<String, Workspace> {
     manifests
         .iter()
         .filter(|manifest| !manifest.split('/').any(|directory| DEMONSTRATIONS.contains(&directory)))
-        .filter_map(|manifest| workspace(project, manifest))
+        .filter_map(|manifest| workspace(manifest, &read(manifest)?))
         .collect()
 }
 
-/// The package whose manifest is at `manifest`, and its name.
-fn workspace(project: &Path, manifest: &str) -> Option<(String, Workspace)> {
-    let text = super::json_text(&project.join(manifest))?;
-    let value: Value = serde_json::from_str(&text).ok()?;
+/// The package whose manifest, at `manifest`, is `text`, and its name.
+fn workspace(manifest: &str, text: &str) -> Option<(String, Workspace)> {
+    let value: Value = serde_json::from_str(text).ok()?;
     let name = value["name"].as_str()?.to_owned();
     let directory = manifest
         .strip_suffix("package.json")
@@ -149,7 +158,8 @@ impl<'a> Graph<'a> {
             project,
             listed,
             directory,
-            own: tsconfig::join(directory, "package.json").and_then(|manifest| workspace(project, &manifest)),
+            own: tsconfig::join(directory, "package.json")
+                .and_then(|manifest| workspace(&manifest, &super::json_text(&project.join(&manifest))?)),
             read: RefCell::default(),
         }
     }

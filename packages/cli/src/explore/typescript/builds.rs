@@ -9,6 +9,10 @@ use std::path::Path;
 
 use super::reader::Reader;
 use super::tsconfig;
+use crate::explore::constants::{MAX_MANIFEST_BYTES, MOST_MANIFESTS_READ};
+
+/// The directory installed packages are in, whose manifests aren't the repository's packages.
+const INSTALLED: &str = "node_modules";
 
 /// The build needs of the one package in `directory` of the project at `project`, read with `tsconfig`, for what it
 /// `imports`: each reader with the specifiers it follows (a NestJS application's, by module system). The repository's
@@ -48,8 +52,11 @@ pub(in crate::explore) fn unbuilt_package(
 /// What a failed extraction said it couldn't find.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Missing<'a> {
-    /// A module specifier or `compilerOptions.types` entry the compiler couldn't resolve (`@acme/types/globals`).
-    Specifier(&'a str),
+    /// A `compilerOptions.types` entry the compiler couldn't find (TS2688: `@acme/types/globals`), looked up as it
+    /// looks one up ([`super::types_entries::type_packages`]).
+    TypesEntry(&'a str),
+    /// A module the compiler couldn't resolve (TS2307: `@acme/core`).
+    Module(&'a str),
     /// A file that isn't there, project-relative (`packages/core/dist/index.js`, or one in an installed package's
     /// directory: `node_modules/@acme/core/dist/index.js`).
     File(&'a str),
@@ -76,25 +83,42 @@ impl UnbuiltOutput {
     }
 }
 
-/// The first of `missing` that is build output of one of the repository's packages (from `manifests`, project-relative,
-/// read under `project`, a revision's checkout) that isn't there: what the build need rule ([`super::imports::needed`])
-/// says a revision needs built. A specifier names a package whose files it reaches, as the compiler resolves it, aren't
-/// there; a file lies where a package's build puts an entry point it declares and that isn't there.
-pub(crate) fn unbuilt_output(project: &Path, manifests: &[&String], missing: &[Missing<'_>]) -> Option<UnbuiltOutput> {
-    let workspace = super::imports::workspace_packages(project, manifests);
+/// The first of `missing` that is build output of one of the repository's packages that isn't there, in the revision
+/// checked out at `project` whose own files are `files` (project-relative): what the build need rule
+/// ([`super::imports::needed`]) says a revision needs built. A types entry or module names a package whose files it
+/// reaches, as the compiler resolves it, aren't there; a file lies in a directory where a package's build puts an
+/// entry point it declares and that the revision doesn't track. Manifests are read only as regular files inside the
+/// checkout, never through a link, at most [`MOST_MANIFESTS_READ`] of [`MAX_MANIFEST_BYTES`] each.
+pub(crate) fn unbuilt_output(project: &Path, files: &[String], missing: &[Missing<'_>]) -> Option<UnbuiltOutput> {
+    let manifests: Vec<&String> = files
+        .iter()
+        .filter(|file| file.rsplit('/').next() == Some("package.json") && !file.split('/').any(|part| part == INSTALLED))
+        .take(MOST_MANIFESTS_READ)
+        .collect();
+    let workspace = super::imports::read_workspace(&manifests, |manifest| {
+        let text = crate::explore::files::whole(project, manifest, MAX_MANIFEST_BYTES)?;
+        Some(projections_extractor_sdk::without_bom(&text).to_owned())
+    });
+    let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
     let there = |file: &String| project.join(file).is_file();
+    let unbuilt = |specifier: &str| {
+        let (name, subpath) = super::imports::split(specifier);
+        let package = workspace.get(name)?;
+        let (targets, reached) = Reader::Compiler.reached(package, &subpath);
+        let first = targets.first()?;
+        Some((!reached.iter().any(there)).then(|| UnbuiltOutput {
+            name: name.to_owned(),
+            directory: package.directory.clone(),
+            file: first.clone(),
+        }))
+    };
     missing.iter().find_map(|missing| match missing {
-        Missing::Specifier(specifier) => {
-            let (name, subpath) = super::imports::split(specifier);
-            let package = workspace.get(name)?;
-            let (targets, reached) = Reader::Compiler.reached(package, &subpath);
-            let first = targets.first().filter(|_| !reached.iter().any(there))?;
-            Some(UnbuiltOutput {
-                name: name.to_owned(),
-                directory: package.directory.clone(),
-                file: first.clone(),
-            })
-        }
+        // The first of the packages it names that the repository has decides.
+        Missing::TypesEntry(entry) => super::types_entries::type_packages(entry)
+            .iter()
+            .find_map(|name| unbuilt(name))
+            .flatten(),
+        Missing::Module(specifier) => unbuilt(specifier).flatten(),
         Missing::File(file) => {
             let file = installed_file(&workspace, file).unwrap_or_else(|| (*file).to_owned());
             if project.join(&file).exists() {
@@ -104,7 +128,7 @@ pub(crate) fn unbuilt_output(project: &Path, manifests: &[&String], missing: &[M
                 .iter()
                 .filter(|(_, package)| package.directory.is_empty() || file.starts_with(&format!("{}/", package.directory)))
                 .max_by_key(|(_, package)| package.directory.len())?;
-            builds(project, package, &file).then(|| UnbuiltOutput {
+            builds(&listed, package, &file).then(|| UnbuiltOutput {
                 name: name.clone(),
                 directory: package.directory.clone(),
                 file,
@@ -113,26 +137,26 @@ pub(crate) fn unbuilt_output(project: &Path, manifests: &[&String], missing: &[M
     })
 }
 
-/// Whether `file`, which isn't there, is `package`'s build output: in the directory (never the package's own) where an
-/// entry point it declares, which isn't there either, is built (`dist/`, for `./dist/index.d.ts`).
-fn builds(project: &Path, package: &super::imports::Workspace, file: &str) -> bool {
+/// Whether `file`, which isn't there, is `package`'s build output: in the directory (never the package's own) where it
+/// builds an entry point it declares, its types or what Node loads (`dist/`, for `./dist/index.d.ts`), when the revision
+/// tracks nothing there (none of `listed`).
+fn builds(listed: &BTreeSet<&str>, package: &super::imports::Workspace, file: &str) -> bool {
     package.entry_points().any(|target| {
         // A pattern's targets are a directory's files: the part before its `*` says which.
         let fixed = target.split('*').next().unwrap_or_default();
-        let directory = tsconfig::parent(fixed);
-        let unbuilt = if fixed.len() < target.len() {
-            !project.join(directory).is_dir()
-        } else {
-            !project.join(target).exists()
-        };
-        directory != package.directory && unbuilt && file.starts_with(&format!("{directory}/"))
+        let directory = format!("{}/", tsconfig::parent(fixed));
+        let tracked = listed
+            .range(directory.as_str()..)
+            .next()
+            .is_some_and(|tracked| tracked.starts_with(&directory));
+        directory != format!("{}/", package.directory) && !tracked && file.starts_with(&directory)
     })
 }
 
 /// `file` in an installed package's directory (`node_modules/@acme/core/dist/index.js`) as the path in the repository
 /// package of that name it links to (`packages/core/dist/index.js`).
 fn installed_file(workspace: &std::collections::BTreeMap<String, super::imports::Workspace>, file: &str) -> Option<String> {
-    let (_, installed) = file.rsplit_once("node_modules/")?;
+    let (_, installed) = file.rsplit_once(&format!("{INSTALLED}/"))?;
     let (name, rest) = super::imports::split(installed);
     let package = workspace.get(name)?;
     tsconfig::join(&package.directory, &rest)

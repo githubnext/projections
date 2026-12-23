@@ -1,7 +1,7 @@
 //! The build need rule ([`super::imports::needed`]) for a tsconfig's `compilerOptions.types`: the compiler includes
 //! each entry by name and fails the whole program (TS2688) on one it can't find, imported or not. An entry is looked up
-//! as a package in `node_modules`, never through `compilerOptions.paths`; with `typeRoots` set, only under those
-//! directories (a `node_modules` one, or one holding a directory per entry). Like an import, one that reaches only a
+//! as a package in `node_modules`, `@types/<entry>` first ([`type_packages`]), never through `compilerOptions.paths`;
+//! with `typeRoots` set, only under those directories (a `node_modules` one, or one holding a directory per entry). Like an import, one that reaches only a
 //! package's build output that no revision has needs that package built. `typeRoots` alone needs nothing: the compiler
 //! skips a directory that isn't there.
 
@@ -14,11 +14,15 @@ use super::tsconfig::{Tsconfig, join};
 /// The directory installed packages are in.
 const INSTALLED: &str = "node_modules";
 
-/// The files under a type root that hold an entry, after its path there, in the order the compiler tries them.
-const UNDER_A_ROOT: [&str; 3] = [".d.ts", "/index.d.ts", "/package.json"];
+/// What an entry's own declaration file under a type root ends with.
+const DECLARATION: &str = ".d.ts";
 
-/// The file under a type root a build would put an entry's declarations in, after its path there, which a need names.
-const BUILT_UNDER_A_ROOT: &str = "/index.d.ts";
+/// The file in an entry's directory under a type root the compiler reads when its manifest names none, which a need
+/// names as what a build makes.
+const INDEX: &str = "index.d.ts";
+
+/// The scope the compiler looks up type packages in first, as `@types/<entry>`.
+const TYPES_SCOPE: &str = "@types";
 
 /// Where looking up a `compilerOptions.types` entry in one place leads.
 enum Lookup<'a> {
@@ -64,14 +68,43 @@ pub(super) fn unbuilt<'a>(
         .collect()
 }
 
-/// Where an `entry` looked up as an installed package leads, when it names one of `dependencies`: to its files, as an
-/// import of it does.
+/// The packages, with their subpaths, the compiler looks a `compilerOptions.types` entry up as in `node_modules`, in
+/// order: `@types/<entry>` (a scoped name mangled: `@acme/types` is `@types/acme__types`), then the entry itself.
+pub(super) fn type_packages(entry: &str) -> [String; 2] {
+    [format!("{TYPES_SCOPE}/{}", mangled(entry)), entry.to_owned()]
+}
+
+/// A scoped package name as `@types` names it: `@acme/types/globals` is `acme__types/globals`, its first `/` replaced.
+fn mangled(entry: &str) -> String {
+    match entry.strip_prefix('@').and_then(|scoped| scoped.split_once('/')) {
+        Some((scope, rest)) => format!("{scope}__{rest}"),
+        None => entry.to_owned(),
+    }
+}
+
+/// Where an `entry` looked up as an installed package leads ([`type_packages`]): to the first of `dependencies` it
+/// names, and its files, as an import of it does.
 fn installed<'a>(project: &Path, listed: &BTreeSet<&str>, dependencies: &BTreeMap<&'a str, &Workspace>, entry: &str) -> Lookup<'a> {
-    let (name, subpath) = split(entry);
+    type_packages(entry)
+        .iter()
+        .map(|name| package(project, listed, dependencies, name))
+        .find(|lookup| !matches!(lookup, Lookup::Elsewhere))
+        .unwrap_or(Lookup::Elsewhere)
+}
+
+/// Where `specifier` (`@acme/types/globals`) leads when it names one of `dependencies`: to its files, as an import of
+/// it does.
+fn package<'a>(project: &Path, listed: &BTreeSet<&str>, dependencies: &BTreeMap<&'a str, &Workspace>, specifier: &str) -> Lookup<'a> {
+    let (name, subpath) = split(specifier);
     let Some((name, package)) = dependencies.get_key_value(name) else {
         return Lookup::Elsewhere;
     };
-    let (targets, reached) = Reader::Compiler.reached(package, &subpath);
+    reached(project, listed, name, package, &subpath)
+}
+
+/// Where `subpath` of the package `name` leads: to a committed file, else to its build output.
+fn reached<'a>(project: &Path, listed: &BTreeSet<&str>, name: &'a str, package: &Workspace, subpath: &str) -> Lookup<'a> {
+    let (targets, reached) = Reader::Compiler.reached(package, subpath);
     let Some(first) = targets.first() else {
         return Lookup::Elsewhere;
     };
@@ -99,7 +132,7 @@ fn under_roots<'a>(
     let mut first = Lookup::Elsewhere;
     for root in roots {
         let lookup = match installed_name(root, entry) {
-            Some(name) => installed(project, listed, dependencies, &name),
+            Some(name) => package(project, listed, dependencies, &name),
             None => under_root(project, listed, dependencies, root, entry),
         };
         match lookup {
@@ -111,7 +144,8 @@ fn under_roots<'a>(
     first
 }
 
-/// Where an `entry` looked up under the directory `root` leads.
+/// Where an `entry` looked up under the directory `root` leads, trying what the compiler does in order: its own
+/// `.d.ts`, then its directory as a package (what its manifest names, else its `index.d.ts`).
 fn under_root<'a>(
     project: &Path,
     listed: &BTreeSet<&str>,
@@ -119,31 +153,42 @@ fn under_root<'a>(
     root: &str,
     entry: &str,
 ) -> Lookup<'a> {
-    let files: Vec<String> = UNDER_A_ROOT
-        .iter()
-        .filter_map(|suffix| join(root, &format!("{entry}{suffix}")))
-        .collect();
-    if files.iter().any(|file| listed.contains(file.as_str())) {
+    let (Some(own), Some(directory)) = (join(root, &format!("{entry}{DECLARATION}")), join(root, entry)) else {
+        return Lookup::Elsewhere;
+    };
+    if listed.contains(own.as_str()) {
         return Lookup::Committed;
     }
-    match (
-        output_of(listed, dependencies, root),
-        join(root, &format!("{entry}{BUILT_UNDER_A_ROOT}")),
-    ) {
-        (Some(name), Some(target)) => Lookup::Unbuilt {
+    // A package of the repository there resolves as its manifest says, which a committed manifest doesn't prove.
+    if let Some((name, package)) = dependencies.iter().find(|(_, package)| package.directory == directory) {
+        return reached(project, listed, name, package, ".");
+    }
+    let index = format!("{directory}/{INDEX}");
+    // A committed manifest of another package is taken to name committed declarations.
+    if [&index, &format!("{directory}/package.json")]
+        .iter()
+        .any(|file| listed.contains(file.as_str()))
+    {
+        return Lookup::Committed;
+    }
+    match output_of(listed, dependencies, root) {
+        Some(name) => Lookup::Unbuilt {
             name,
-            target,
-            local: files.iter().any(|file| project.join(file).is_file()),
+            local: [&own, &index].iter().any(|file| project.join(file).is_file()),
+            target: index,
         },
-        _ => Lookup::Elsewhere,
+        None => Lookup::Elsewhere,
     }
 }
 
-/// The package name an entry is under a `node_modules` root (`node_modules`, or a scope in one: `node_modules/@acme`).
+/// The package name an entry is under a `node_modules` root (`node_modules`, or a scope in one: `node_modules/@acme`,
+/// where the compiler mangles a scoped entry under `@types`).
 fn installed_name(root: &str, entry: &str) -> Option<String> {
     let (parent, last) = root.rsplit_once('/').unwrap_or(("", root));
     if last == INSTALLED {
         Some(entry.to_owned())
+    } else if last == TYPES_SCOPE && parent.rsplit('/').next() == Some(INSTALLED) {
+        Some(format!("{last}/{}", mangled(entry)))
     } else if last.starts_with('@') && parent.rsplit('/').next() == Some(INSTALLED) {
         Some(format!("{last}/{entry}"))
     } else {

@@ -1176,13 +1176,17 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
         ),
         (
             "packages/test-utils/package.json",
-            r#"{"name": "@acme/test-utils", "private": true, "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}}, "devDependencies": {"@acme/types": "workspace:*"}}"#,
+            r#"{"name": "@acme/test-utils", "private": true, "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}}, "devDependencies": {"@acme/types": "workspace:*", "@types/fixture-node": "workspace:*"}}"#,
         ),
         (
             "packages/test-utils/tsconfig.json",
             r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client", "@acme/types/globals"]}}"#,
         ),
         ("packages/test-utils/src/index.ts", "export const render = 1;"),
+        (
+            "packages/fixture-node/package.json",
+            r#"{"name": "@types/fixture-node", "types": "./dist/index.d.ts"}"#,
+        ),
         (
             "packages/app/package.json",
             r#"{"name": "@acme/app", "types": "./src/index.ts", "devDependencies": {"@acme/test-utils": "workspace:*"}}"#,
@@ -1228,6 +1232,13 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
     )
     .unwrap();
     assert_eq!(needs(&files)[0]["kind"], "build");
+    // An entry is looked up as its @types package first.
+    std::fs::write(&tsconfig, r#"{"include": ["src"], "compilerOptions": {"types": ["fixture-node"]}}"#).unwrap();
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.contains("names fixture-node, of @types/fixture-node, a package of this repository whose type definitions aren't committed (packages/fixture-node/dist/index.d.ts is build output)"),
+        "{message}"
+    );
     // Inherited from a base in the repository, it is named where it is set.
     std::fs::write(
         root.path().join("packages/test-utils/tsconfig.base.json"),
@@ -1262,6 +1273,14 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
     let mut rooted = files.clone();
     rooted.push("packages/test-utils/types/globals/index.d.ts".to_owned());
     assert_eq!(needs(&rooted), json!([]));
+    // A package directory under a type root resolves as its manifest says, though the manifest is committed.
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"typeRoots": [".."], "types": ["types"]}}"#,
+    )
+    .unwrap();
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains("(packages/types/dist/index.d.ts is build output)"), "{message}");
     // Without the entry, or with its declarations committed, it needs nothing.
     std::fs::write(&tsconfig, r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client"]}}"#).unwrap();
     assert_eq!(needs(&files), json!([]));
@@ -1277,38 +1296,78 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
 
 #[test]
 fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
+    use builds::Missing;
     let (root, files) = repository(&[
         (
             "packages/core/package.json",
             r#"{"name": "@acme/core", "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts", "default": "./dist/index.js"}}}"#,
         ),
         ("packages/core/src/index.ts", "export const core = 1;"),
+        // Its types committed, only what Node loads is built.
+        (
+            "packages/typed/package.json",
+            r#"{"name": "@acme/typed", "exports": {".": {"types": "./types/index.d.ts", "default": "./dist/index.js"}}}"#,
+        ),
+        ("packages/typed/types/index.d.ts", "export declare const typed: 1;"),
+        // A type package the compiler looks `fixture-node` up as.
+        (
+            "packages/fixture-node/package.json",
+            r#"{"name": "@types/fixture-node", "types": "./dist/index.d.ts"}"#,
+        ),
     ]);
-    let manifests: Vec<&String> = files.iter().filter(|file| file.ends_with("package.json")).collect();
-    let note = |missing: &[builds::Missing<'_>]| builds::unbuilt_output(root.path(), &manifests, missing).map(|unbuilt| unbuilt.note());
-    let built = |file: &str| {
+    let note =
+        |files: &[String], missing: &[Missing<'_>]| builds::unbuilt_output(root.path(), files, missing).map(|unbuilt| unbuilt.note());
+    let built = |file: &str, name: &str, directory: &str| {
         format!(
-            "{file} is build output of @acme/core, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds packages/core in .github/projections/environment.json, which runs in each revision's workspace (with --trust)."
+            "{file} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {directory} in .github/projections/environment.json, which runs in each revision's workspace (with --trust)."
         )
     };
+    let core = |file: &str| Some(built(file, "@acme/core", "packages/core"));
     assert_eq!(
-        note(&[builds::Missing::Specifier("@acme/core")]),
-        Some(built("packages/core/dist/index.d.ts"))
+        note(&files, &[Missing::Module("@acme/core")]),
+        core("packages/core/dist/index.d.ts")
     );
     assert_eq!(
-        note(&[
-            builds::Missing::Specifier("vitest/globals"),
-            builds::Missing::File("node_modules/@acme/core/dist/index.js")
-        ]),
-        Some(built("packages/core/dist/index.js"))
+        note(
+            &files,
+            &[Missing::Module("vitest"), Missing::File("node_modules/@acme/core/dist/index.js")]
+        ),
+        core("packages/core/dist/index.js")
+    );
+    assert_eq!(
+        note(&files, &[Missing::TypesEntry("fixture-node")]),
+        Some(built(
+            "packages/fixture-node/dist/index.d.ts",
+            "@types/fixture-node",
+            "packages/fixture-node"
+        ))
+    );
+    assert_eq!(
+        note(&files, &[Missing::File("packages/typed/dist/index.js")]),
+        Some(built("packages/typed/dist/index.js", "@acme/typed", "packages/typed"))
     );
     // A source that isn't there, or a package the repository doesn't have, is no build's output.
-    assert_eq!(note(&[builds::Missing::File("packages/core/src/gone.ts")]), None);
-    assert_eq!(note(&[builds::Missing::Specifier("vitest/globals")]), None);
-    // Built, it was there to find.
+    assert_eq!(note(&files, &[Missing::File("packages/core/src/gone.ts")]), None);
+    assert_eq!(note(&files, &[Missing::TypesEntry("vitest/globals")]), None);
+    // Its declarations built, it was there to find; what Node loads still isn't.
     std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
     std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
-    assert_eq!(note(&[builds::Missing::Specifier("@acme/core")]), None);
+    assert_eq!(note(&files, &[Missing::Module("@acme/core")]), None);
+    assert_eq!(
+        note(&files, &[Missing::File("packages/core/dist/index.js")]),
+        core("packages/core/dist/index.js")
+    );
+    // A manifest reached through a linked directory is never read: it may lead outside the checkout.
+    let outside = tempfile::tempdir().unwrap();
+    std::fs::write(
+        outside.path().join("package.json"),
+        r#"{"name": "@acme/outside", "types": "./dist/index.d.ts"}"#,
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("linked")).unwrap();
+    let mut linked = files.clone();
+    linked.push("linked/package.json".to_owned());
+    assert_eq!(note(&linked, &[Missing::Module("@acme/outside")]), None);
 }
 
 #[test]

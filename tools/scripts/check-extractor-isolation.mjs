@@ -51,10 +51,10 @@ export function forbiddenSource(source) {
   return (
     /\bstd\s*::\s*net\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*Command\b/u.test(code) ||
-    /\buse\s+std\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/su.test(code) ||
-    /\buse\s+std\s*::\s*process\s*(?:;|as\b)/u.test(code) ||
-    /\buse\s+std\s*::\s*\{[^;]*\b(?:net|process)\b/su.test(code) ||
-    /\b(?:use|extern\s+crate)\s+std\s+as\b/u.test(code)
+    /\bstd\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/su.test(code) ||
+    /\bstd\s*::\s*process\s*(?:[;,}]|as\b)/u.test(code) ||
+    /\buse\s[^;]*\bstd\s*::\s*\{[^;]*\b(?:net|process)\b/su.test(code) ||
+    /\bstd\s+as\b/u.test(code)
   )
 }
 

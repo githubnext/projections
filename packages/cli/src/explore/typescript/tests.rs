@@ -1160,6 +1160,158 @@ fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
 }
 
 #[test]
+fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_build() {
+    // The trial's repro (strapi): a private test-utilities package, which another depends on, whose tsconfig includes
+    // the globals of a package of the repository that only its build output declares.
+    let (root, files) = repository(&[
+        (
+            "packages/types/package.json",
+            r#"{"name": "@acme/types", "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}, "./globals": {"types": "./dist/globals.d.ts", "source": "./src/globals.ts"}}}"#,
+        ),
+        ("packages/types/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/types/src/index.ts", "export type Id = string;"),
+        (
+            "packages/types/src/globals.ts",
+            "declare global { var strapi: unknown }\nexport {};",
+        ),
+        (
+            "packages/test-utils/package.json",
+            r#"{"name": "@acme/test-utils", "private": true, "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}}, "devDependencies": {"@acme/types": "workspace:*"}}"#,
+        ),
+        (
+            "packages/test-utils/tsconfig.json",
+            r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client", "@acme/types/globals"]}}"#,
+        ),
+        ("packages/test-utils/src/index.ts", "export const render = 1;"),
+        (
+            "packages/app/package.json",
+            r#"{"name": "@acme/app", "types": "./src/index.ts", "devDependencies": {"@acme/test-utils": "workspace:*"}}"#,
+        ),
+        ("packages/app/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/app/src/index.ts", "export const app = 1;"),
+    ]);
+    let tsconfig = root.path().join("packages/test-utils/tsconfig.json");
+    let needs = |files: &[String]| {
+        proposals(root.path(), files)
+            .into_iter()
+            .find(|proposal| proposal["id"] == "typescript-public-api-test-utils")
+            .unwrap()["needs"]
+            .clone()
+    };
+    assert_eq!(
+        needs(&files),
+        json!([{"kind": "build", "message": concat!(
+            "compilerOptions.types in packages/test-utils/tsconfig.json names @acme/types/globals, of @acme/types, a package ",
+            "of this repository whose type definitions aren't committed (packages/types/dist/globals.d.ts is build output): ",
+            "every revision a sweep or comparison reads needs packages/types built first, so declare a prepare step that ",
+            "builds it in .github/projections/environment.json, which runs in each revision's workspace (with --trust); ",
+            "compilerOptions.paths doesn't map a types entry"
+        )}])
+    );
+    // Needing a build, it keeps its own proposal, so the packages that don't still extract together.
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/package.json",
+        1,
+    );
+    let grouped = found.iter().find(|proposal| proposal["id"] == EXTRACTOR).unwrap();
+    assert!(!grouped["definition"]["inputs"].to_string().contains("test-utils"), "{grouped}");
+    // The compiler never maps a types entry through compilerOptions.paths.
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"types": ["@acme/types/globals"], "paths": {"@acme/types/*": ["../types/src/*"]}}}"#,
+    )
+    .unwrap();
+    assert_eq!(needs(&files)[0]["kind"], "build");
+    // Inherited from a base in the repository, it is named where it is set.
+    std::fs::write(
+        root.path().join("packages/test-utils/tsconfig.base.json"),
+        r#"{"compilerOptions": {"types": ["@acme/types/globals"]}}"#,
+    )
+    .unwrap();
+    std::fs::write(&tsconfig, r#"{"extends": "./tsconfig.base.json", "include": ["src"]}"#).unwrap();
+    let mut based = files.clone();
+    based.push("packages/test-utils/tsconfig.base.json".to_owned());
+    let message = needs(&based)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.starts_with("compilerOptions.types in packages/test-utils/tsconfig.base.json names"),
+        "{message}"
+    );
+    // Under typeRoots, an entry is looked up only there: in a directory of the package that only its build makes, or in
+    // a committed one.
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"typeRoots": ["../types/dist/types"], "types": ["globals"]}}"#,
+    )
+    .unwrap();
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.contains("names globals, of @acme/types, a package of this repository whose type definitions aren't committed (packages/types/dist/types/globals/index.d.ts is build output)"),
+        "{message}"
+    );
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"typeRoots": ["./types", "../types/dist/types"], "types": ["globals"]}}"#,
+    )
+    .unwrap();
+    let mut rooted = files.clone();
+    rooted.push("packages/test-utils/types/globals/index.d.ts".to_owned());
+    assert_eq!(needs(&rooted), json!([]));
+    // Without the entry, or with its declarations committed, it needs nothing.
+    std::fs::write(&tsconfig, r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client"]}}"#).unwrap();
+    assert_eq!(needs(&files), json!([]));
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"types": ["@acme/types/globals"]}}"#,
+    )
+    .unwrap();
+    let mut committed = files.clone();
+    committed.push("packages/types/dist/globals.d.ts".to_owned());
+    assert_eq!(needs(&committed), json!([]));
+}
+
+#[test]
+fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
+    let (root, files) = repository(&[
+        (
+            "packages/core/package.json",
+            r#"{"name": "@acme/core", "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts", "default": "./dist/index.js"}}}"#,
+        ),
+        ("packages/core/src/index.ts", "export const core = 1;"),
+    ]);
+    let manifests: Vec<&String> = files.iter().filter(|file| file.ends_with("package.json")).collect();
+    let note = |missing: &[builds::Missing<'_>]| builds::unbuilt_output(root.path(), &manifests, missing).map(|unbuilt| unbuilt.note());
+    let built = |file: &str| {
+        format!(
+            "{file} is build output of @acme/core, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds packages/core in .github/projections/environment.json, which runs in each revision's workspace (with --trust)."
+        )
+    };
+    assert_eq!(
+        note(&[builds::Missing::Specifier("@acme/core")]),
+        Some(built("packages/core/dist/index.d.ts"))
+    );
+    assert_eq!(
+        note(&[
+            builds::Missing::Specifier("vitest/globals"),
+            builds::Missing::File("node_modules/@acme/core/dist/index.js")
+        ]),
+        Some(built("packages/core/dist/index.js"))
+    );
+    // A source that isn't there, or a package the repository doesn't have, is no build's output.
+    assert_eq!(note(&[builds::Missing::File("packages/core/src/gone.ts")]), None);
+    assert_eq!(note(&[builds::Missing::Specifier("vitest/globals")]), None);
+    // Built, it was there to find.
+    std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
+    std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
+    assert_eq!(note(&[builds::Missing::Specifier("@acme/core")]), None);
+}
+
+#[test]
 fn only_real_imports_of_unbuilt_subpaths_need_a_build() {
     let (root, files) = repository(&[
         (

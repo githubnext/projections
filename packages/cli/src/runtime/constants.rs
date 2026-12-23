@@ -65,3 +65,14 @@ pub(super) const HOME_VARIABLES: &[&str] = &["HOME", "USERPROFILE"];
 
 /// What a failure's log says when the extractor wrote nothing to stderr, so the file the pointer names is honest.
 pub(super) const NOTHING_ON_STDERR: &str = "The extractor wrote nothing to stderr.";
+
+/// The most package manifests of a revision read to tell whether what a failed extraction couldn't find is one of its
+/// packages' build output ([`super::unbuilt`]): a monorepo's packages, not every manifest of a vendored tree.
+pub(super) const MOST_MANIFESTS_READ: usize = 5_000;
+
+/// The largest package manifest read for that, in bytes: a manifest is a few kilobytes.
+pub(super) const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+
+/// The most names and files a failed extraction says it couldn't find that are looked up for that: the first errors
+/// say why it failed.
+pub(super) const MOST_MISSING_READ: usize = 32;

@@ -64,6 +64,12 @@ fn fail(output: Output) -> String {
     String::from_utf8(output.stderr).unwrap()
 }
 
+/// What a command that fails printed: its standard output, then its standard error.
+fn fail_printing(output: Output) -> String {
+    assert!(!output.status.success());
+    String::from_utf8(output.stdout).unwrap() + &String::from_utf8(output.stderr).unwrap()
+}
+
 #[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
@@ -2131,6 +2137,76 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(changes[0]["kind"], "commit");
     assert_eq!(changes[0]["number"], 3);
     assert_eq!(swept["cells"][0]["status"], "changed");
+}
+
+#[test]
+fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_one_it_skipped() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("prisma/schema.prisma"),
+        format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add posts (#7)"]);
+    for (file, title) in [("README.md", "Write docs (#8)"), ("GUIDE.md", "Write a guide (#9)")] {
+        fs::write(root.join(file), "# Docs\n").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", title]);
+    }
+    fs::write(root.join("versions.txt"), "b 2.1.0\n").unwrap();
+    git(root, &["add", "-A"]);
+    let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-m", "Bump b to 2.1.0 (#10)", renovate]);
+    // A projection that may read any file samples every change, but without --trust it is skipped.
+    succeed(cli(root, &["init", "tool", "--language", "node"]));
+
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"],
+    )))
+    .unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let tool = rows.iter().find(|row| row["projection"] == "tool").unwrap();
+    assert_eq!(tool["status"], "trust", "{tool}");
+    assert!(tool.get("sampled").is_none() && tool.get("touching").is_none(), "{tool}");
+    // prisma-schema sampled #7, which touched its schema, and one of the people's changes outside its hints: those are
+    // the changes swept, every one with its cell, and none of them a bot's.
+    let changes: std::collections::BTreeSet<&str> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| change["after"].as_str().unwrap())
+        .collect();
+    let cells: std::collections::BTreeSet<&str> = swept["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cell| cell["after"].as_str().unwrap())
+        .collect();
+    assert_eq!(changes.len(), 2, "{swept}");
+    assert_eq!(changes, cells, "{swept}");
+    assert_eq!(swept["botChanges"], 0, "{swept}");
+    let text = succeed(cli(
+        root,
+        &["explore", "--sweep", "--last", "4", "-p", "tool", "-p", "prisma-schema"],
+    ));
+    assert!(text.contains("Swept 2 recent changes:\n"), "{text}");
+    assert!(!text.contains("bot updates"), "{text}");
+
+    // A sweep that ran no projection records no range, so adopt still reads the one before it.
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "tool"]));
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from the 2 changes the latest sweep swept (--last 4)"),
+        "{notes}"
+    );
 }
 
 /// Two merges into a prisma schema's repository: #7 changes the schema, #8 only the docs.
@@ -5002,7 +5078,7 @@ fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_runni
         .to_owned();
 
     for _ in 0..2 {
-        let adopted = fail(cli(root, &["adopt", &id, "--dry-run"]));
+        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run"]));
         assert!(
             adopted.contains(&format!(
                 "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
@@ -5070,7 +5146,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
 
     // Adopting it tries it, as -p does; every extraction fails, so it isn't adopted, and adopt says whose extractions
     // those were (its own: the sweep made none) and what explore reported it needs.
-    let adopted = fail(cli(root, &["adopt", id, "--dry-run"]));
+    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run"]));
     assert!(
         !adopted.contains("swept again")
             && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
@@ -5079,7 +5155,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{adopted}"
     );
     // Adopting again without bookmarks sweeps nothing: it says those extractions were when it was last swept.
-    let again = fail(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
+    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
     assert!(
         again.contains(&format!("{id} isn't adopted: every extraction of it failed when it was last swept"))
             && again.contains("explore reported it needs"),
@@ -5104,6 +5180,165 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{row}"
     );
     assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+}
+
+/// A repository whose `schema.sql` files leave sql-schema a need explore marks blocking, whose TypeScript package can't
+/// extract without the TypeScript it never installed, and whose Prisma schema adopts.
+fn repository_with_unadoptable_candidates() -> (tempfile::TempDir, String, String) {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "types": "src/index.ts", "devDependencies": {"typescript": "^5.6.0"}}"#,
+    )
+    .unwrap();
+    fs::write(root.join("tsconfig.json"), r#"{"include": ["src"]}"#).unwrap();
+    for database in ["h2", "postgres"] {
+        fs::create_dir_all(root.join(format!("db/{database}"))).unwrap();
+        fs::write(
+            root.join(format!("db/{database}/schema.sql")),
+            "CREATE TABLE owners (id INT PRIMARY KEY);\n",
+        )
+        .unwrap();
+    }
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut models = String::new();
+    let mut source = String::new();
+    for number in 0..4 {
+        models.push_str(&format!("model Model{number} {{\n  id Int @id\n}}\n"));
+        source.push_str(&format!("export const value{number} = {number};\n"));
+        fs::write(root.join("prisma/schema.prisma"), &models).unwrap();
+        fs::write(root.join("src/index.ts"), &source).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add model {number} (#{})", number + 1)]);
+    }
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let id = |extractor: &str| {
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == extractor)
+            .unwrap_or_else(|| panic!("{listed}"))
+    };
+    let sql = id("sql-schema");
+    assert!(
+        sql["needs"].as_array().unwrap().iter().any(|need| need["blocking"] == true),
+        "{sql}"
+    );
+    let sql = sql["id"].as_str().unwrap().to_owned();
+    let api = id("typescript-public-api")["id"].as_str().unwrap().to_owned();
+    (repo, sql, api)
+}
+
+/// A candidate with a need explore marks blocking is left out as one whose every extraction failed is: adopt adopts the
+/// others, says which it left out and why, and exits with status 1.
+#[test]
+fn adopt_skips_a_candidate_with_an_unmet_need_and_adopts_the_others() {
+    let (repo, sql, _) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let output = cli(root, &["adopt", "prisma-schema", &sql, "--dry-run"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let text = fail_printing(output);
+    assert!(
+        text.contains("Would create .github/projections/prisma-schema/projection.json"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "note: {sql} isn't adopted: as explore proposes it, it can't extract, because the repository has several schema.sql files (db/h2/schema.sql, db/postgres/schema.sql)"
+        )),
+        "{text}"
+    );
+    assert!(!text.contains(&format!("Would create .github/projections/{sql}/")), "{text}");
+    assert!(
+        stderr.contains(&format!(
+            "Not adopted: {sql}, which can't be adopted as proposed; the others would be"
+        )),
+        "{stderr}"
+    );
+    assert!(text.contains("Nothing was written."), "{text}");
+}
+
+/// A candidate whose every extraction failed is left out too, and adopt exits with status 1 for it, not 0.
+#[test]
+fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1() {
+    let (repo, _, api) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run"]));
+    assert!(
+        text.contains("Would create .github/projections/prisma-schema/projection.json"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("note: {api} isn't adopted: every extraction of it adopt just made failed")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "Not adopted: {api}, which can't be adopted as proposed; the others would be"
+        )),
+        "{text}"
+    );
+}
+
+/// Both together, the --json document lists what it adopted and what it left out, and why; and with nothing left to
+/// adopt, it's still the one document, with nothing written.
+#[test]
+fn adopts_json_reports_what_it_adopted_and_what_it_left_out() {
+    let (repo, sql, api) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    let adopted: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));
+    assert_eq!(adopted["format"], "projections.adopt", "{adopted}");
+    assert_eq!(adopted["adopted"], json!(["prisma-schema"]), "{adopted}");
+    assert_eq!(adopted["written"], true, "{adopted}");
+    let left_out = adopted["notAdopted"].as_array().unwrap_or_else(|| panic!("{adopted}"));
+    let reasons: Vec<(&str, &str)> = left_out
+        .iter()
+        .map(|left_out| (left_out["projection"].as_str().unwrap(), left_out["reason"].as_str().unwrap()))
+        .collect();
+    assert_eq!(reasons, [(sql.as_str(), "needs"), (api.as_str(), "blocked")], "{adopted}");
+    assert!(
+        left_out[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("set inputs.schema to the one to read"),
+        "{adopted}"
+    );
+    assert!(
+        left_out[1]["message"]
+            .as_str()
+            .unwrap()
+            .contains("every extraction of it adopt just made failed"),
+        "{adopted}"
+    );
+    assert!(!adopted["notes"].to_string().contains("isn't adopted"), "{adopted}");
+    assert!(
+        stderr.contains(&format!(
+            "Not adopted: {sql}, {api}, which can't be adopted as proposed; the others were"
+        )),
+        "{stderr}"
+    );
+    assert!(root.join(".github/projections/prisma-schema/projection.json").is_file());
+    assert!(!root.join(format!(".github/projections/{sql}")).exists());
+    assert!(!root.join(format!(".github/projections/{api}")).exists());
+
+    let output = cli(root, &["adopt", &sql, "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    let nothing: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));
+    assert_eq!(nothing["adopted"], json!([]), "{nothing}");
+    assert_eq!(nothing["files"], json!([]), "{nothing}");
+    assert_eq!(nothing["written"], false, "{nothing}");
+    assert_eq!(nothing["notAdopted"][0]["projection"], sql.as_str(), "{nothing}");
+    assert!(
+        stderr.contains(&format!("Nothing was adopted: {sql} can't be adopted as proposed")),
+        "{stderr}"
+    );
 }
 
 #[test]

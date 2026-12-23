@@ -192,3 +192,131 @@ test('a kind counts by key, so items sharing one count once, and false hides a k
     ],
   )
 })
+
+const noun = (singular, plural) => ({singular, plural})
+/** A workflow: a trigger and jobs, each job either needing others or started by the trigger. */
+const workflow = needs => {
+  const jobs = Object.keys(needs).map(name => entity(name, 'job'))
+  const edges = Object.entries(needs).flatMap(([name, prerequisites]) =>
+    prerequisites.length === 0
+      ? [relationship(`on>${name}`, 'triggers', 'on', name)]
+      : prerequisites.map(prerequisite => relationship(`${prerequisite}>${name}`, 'precedes', prerequisite, name)),
+  )
+  return extraction([entity('on', 'trigger'), ...jobs], edges)
+}
+const workflowNouns = {
+  job: noun('job', 'jobs'),
+  trigger: {...noun('trigger', 'triggers'), summary: false},
+  'relationships:precedes': noun('need', 'needs'),
+  'relationships:triggers': noun('triggered job', 'triggered jobs'),
+}
+const sentence = (subject, nouns) => summarySentence(summaryItems(subject, nouns))
+const pipeline = workflow({lint: [], build: [], docs: [], test: ['build', 'lint'], ship: ['test', 'docs'], tag: ['ship']})
+
+test('a count of the entities a relationship reaches comes directly after their kind, ahead of a larger count', () => {
+  // Each arrow from the trigger (no figure of its own) reaches a different job, so it counts jobs: triggered jobs.
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, workflowNouns), '6 jobs · 3 triggered jobs · 5 needs')
+  // Without words the trigger has a figure, so an arrow relates two counted kinds and keeps its place.
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}), 'job (6) · trigger (1) · precedes (5) · triggers (3)')
+})
+
+test('a declared parent places a count, false keeps it in its own place, and the declaration beats the data', () => {
+  const kept = {...workflowNouns, 'relationships:triggers': {...workflowNouns['relationships:triggers'], parent: false}}
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, kept), '6 jobs · 5 needs · 3 triggered jobs')
+  // A parent may be any kind with a figure, an entity kind's or a relationship kind's, by kind or collection and kind.
+  const files = extraction([
+    entity('a', 'file'),
+    entity('b', 'file'),
+    entity('c', 'directory'),
+    entity('d', 'directory'),
+    entity('e', 'directory'),
+    entity('l', 'symlink'),
+  ])
+  const fileNouns = {file: noun('file', 'files'), directory: noun('directory', 'directories'), symlink: noun('symlink', 'symlinks')}
+  assert.equal(sentence({mode: 'extraction', extraction: files}, fileNouns), '3 directories · 2 files · 1 symlink')
+  assert.equal(
+    sentence({mode: 'extraction', extraction: files}, {...fileNouns, symlink: {...fileNouns.symlink, parent: 'file'}}),
+    '3 directories · 2 files · 1 symlink',
+  )
+  assert.equal(
+    sentence({mode: 'extraction', extraction: files}, {...fileNouns, file: {...fileNouns.file, parent: 'entities:symlink'}}),
+    '3 directories · 1 symlink · 2 files',
+  )
+  const moved = {...workflowNouns, 'relationships:triggers': {...workflowNouns['relationships:triggers'], parent: 'relationships:precedes'}}
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, moved), '6 jobs · 5 needs · 3 triggered jobs')
+  // A parent the summary has no figure of places nothing.
+  const absent = {...workflowNouns, 'relationships:triggers': {...workflowNouns['relationships:triggers'], parent: 'stage'}}
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, absent), '6 jobs · 5 needs · 3 triggered jobs')
+  // A function's entries may declare one too.
+  assert.equal(
+    sentence({mode: 'extraction', extraction: files}, kind =>
+      kind === 'directory' ? {...fileNouns.directory, parent: 'symlink'} : fileNouns[kind],
+    ),
+    '2 files · 1 symlink · 3 directories',
+  )
+})
+
+test('a kind counted by the entities its items reach is a subset of their kind, even between two counted kinds', () => {
+  // Counted by the job each need is on, needs say how many jobs wait for another: a subset of the jobs.
+  const waiting = {...workflowNouns, 'relationships:precedes': {noun: noun('waiting job', 'waiting jobs'), distinct: item => item.to}}
+  const items = summaryItems(
+    {mode: 'extraction', extraction: pipeline},
+    {...waiting, 'relationships:triggers': false, trigger: noun('trigger', 'triggers')},
+  )
+  assert.equal(summarySentence(items), '6 jobs · 3 waiting jobs · 1 trigger')
+  // A key that isn't the entity at either end counts something else: no parent.
+  const named = {...waiting, 'relationships:precedes': {noun: noun('need', 'needs'), distinct: item => item.id}}
+  assert.equal(
+    sentence({mode: 'extraction', extraction: pipeline}, {...named, 'relationships:triggers': false, trigger: noun('trigger', 'triggers')}),
+    '6 jobs · 1 trigger · 5 needs',
+  )
+})
+
+test('a relationship whose ends are of mixed kinds, or that reaches one entity twice, keeps its place', () => {
+  const nouns = {...workflowNouns, workflow: {...noun('workflow', 'workflows'), summary: false}}
+  // One arrow reaches a reusable workflow rather than a job: the arrows count no one kind.
+  const mixed = {...pipeline, entities: [...pipeline.entities, entity('reusable', 'workflow')]}
+  mixed.relationships = [...pipeline.relationships, relationship('on>reusable', 'triggers', 'on', 'reusable')]
+  assert.equal(sentence({mode: 'extraction', extraction: mixed}, nouns), '6 jobs · 5 needs · 4 triggered jobs')
+  // Two triggers start the same job: the arrows count more than the jobs they reach.
+  const twice = {...pipeline, entities: [...pipeline.entities, entity('cron', 'trigger')]}
+  twice.relationships = [...pipeline.relationships, relationship('cron>lint', 'triggers', 'cron', 'lint')]
+  assert.equal(sentence({mode: 'extraction', extraction: twice}, nouns), '6 jobs · 5 needs · 4 triggered jobs')
+  // A comparison judges both revisions: a parent in one and none in the other is no parent.
+  const adding = {protocolVersion: 0, changes: [change('c', 'added', 'relationships', [], ['on>reusable'])]}
+  assert.equal(
+    summarySentence(summaryItems({mode: 'comparison', before: pipeline, after: mixed, comparison: adding}, nouns)),
+    '6 jobs · 5 needs · 4 triggered jobs +1',
+  )
+  const same = {protocolVersion: 0, changes: []}
+  assert.equal(
+    summarySentence(summaryItems({mode: 'comparison', before: pipeline, after: pipeline, comparison: same}, nouns)),
+    '6 jobs · 3 triggered jobs · 5 needs',
+  )
+})
+
+test('subsets of one parent keep their default order, a subset may have its own, and a loop of parents loses nothing', () => {
+  const nouns = {
+    ...workflowNouns,
+    'relationships:precedes': {...workflowNouns['relationships:precedes'], parent: 'job'},
+    trigger: {...noun('trigger', 'triggers'), parent: 'relationships:triggers'},
+  }
+  // Needs (5) and triggered jobs (3) both follow jobs, largest first as by default; the trigger follows its arrows.
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, nouns), '6 jobs · 5 needs · 3 triggered jobs · 1 trigger')
+  // Jobs after needs after jobs: the figure that would close the loop keeps its own place.
+  const loop = {...nouns, job: {...noun('job', 'jobs'), parent: 'precedes'}}
+  assert.equal(sentence({mode: 'extraction', extraction: pipeline}, loop), '6 jobs · 5 needs · 3 triggered jobs · 1 trigger')
+  // The limit applies after placing: a subset beside its parent, the rest cut from the end.
+  const many = extraction(
+    Array.from({length: rendererLimits.summaryItems + 2}, (_, index) => entity(`e${index}`, `kind-${String(index).padStart(2, '0')}`)),
+  )
+  const last = `kind-${String(rendererLimits.summaryItems + 1).padStart(2, '0')}`
+  const placed = summaryItems({mode: 'extraction', extraction: many}, kind =>
+    kind === last ? {...noun('last', 'lasts'), parent: 'kind-00'} : undefined,
+  )
+  assert.equal(placed.length, rendererLimits.summaryItems)
+  assert.deepEqual(
+    placed.slice(0, 2).map(item => item.kind),
+    ['kind-00', last],
+  )
+})

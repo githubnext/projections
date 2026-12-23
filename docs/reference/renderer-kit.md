@@ -6755,7 +6755,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `SummaryNounsOf`
 

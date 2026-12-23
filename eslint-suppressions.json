@@ -1,9 +1,4 @@
 {
-  ".github/projections/built-ins/rows.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   ".github/projections/built-ins/sources.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1

@@ -122,16 +122,32 @@ Unsupported/unresolvable export targets need explicit entrypoints.
 
 Export IDs comprise package name, public subpath and exported name, not
 declaration filenames. Reexports and import aliases resolve through the checker.
+Callable values expose source-authored compound properties as static members
+(`Widget:static:Actions`), including components exported as
+`const Widget: typeof Impl & {Actions: typeof Action}` or inferred from
+`Object.assign(Impl, {Actions: Action})`. An annotation controls which
+properties consumers see; implementation-only properties are not exported. Only
+properties written in the project's source as type-literal members,
+object-literal properties or static assignments are added, not properties
+inherited from callable interfaces or installed libraries' declarations.
+Source-authored construct and index signatures on callable values are recorded
+even without named properties. Type-only re-exports omit these runtime members.
+
 Callable overloads, generic constraints/defaults, type predicates, type aliases,
 mapped types, interfaces, classes, public/protected instance members, static
 members, constructors, index signatures and interface call/construct signatures
-are recorded. Unrelated object members, union constituents and exports are
-sorted, never left in the checker's order, which follows type IDs that unrelated
-code shifts; overloads retain checker order for functions, methods, constructors
-and structural call/construct signatures. Intersection operands also retain
-checker order because they can compose overloads. Signatures write a type by
-name when it is exported, comes from a declaration file, or is a type alias,
-interface, class or enum declared in another package; an alias names a union or
+are recorded. So are the statics of a `const`, `function` or `namespace` merged
+into an interface or a type alias (`Shape:static:make` for
+`const Shape = { make() {} }`, its call, constructor or, with no members of its
+own, its `value`), as a class's are; re-exported with `export type { ... }` or
+`export type *`, the merged value isn't exported, and they're left out.
+Unrelated object members, union constituents and exports are sorted, never left
+in the checker's order, which follows type IDs that unrelated code shifts;
+overloads retain checker order for functions, methods, constructors and
+structural call/construct signatures. Intersection operands also retain checker
+order because they can compose overloads. Signatures write a type by name when
+it is exported, comes from a declaration file, or is a type alias, interface,
+class or enum declared in another package; an alias names a union or
 intersection too, at any depth, so a union an alias names stays named inside
 another union (`JSXElementConstructor<any> | string`) rather than spread into
 its constituents. A reference's trailing type arguments equal to their
@@ -249,23 +265,38 @@ top in a custom extractor, without forking or patching the built-in.
   `typescript-public-api/declarations` (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`,
   each export's signature and contract facts), then
   `typescript-public-api/members` (`TYPESCRIPT_PUBLIC_API.MEMBERS`, each class's
-  and interface's public members), each made by its factory: `entries()`,
-  `exportsStage()`, `declarations()` and `members()`. Put a stage of your own
-  before or after one of them, or replace or remove one, with `before`, `after`,
-  `replace` and `without`. A stage that sets `context.metadata.limitations` adds
-  to the built-in's.
+  and interface's public members, and the statics of a value merged into an
+  interface, a type alias or a function, unless it is exported only as a type),
+  each made by its factory: `entries()`, `exportsStage()`, `declarations()` and
+  `members()`. Put a stage of your own before or after one of them, or replace
+  or remove one, with `before`, `after`, `replace` and `without`. A stage that
+  sets `context.metadata.limitations` adds to the built-in's.
 - **The printed declaration.** `printed(options)`, after `members`
   (`defaults(options).after(TYPESCRIPT_PUBLIC_API.MEMBERS, printed())`), records
   each entity's declaration as TypeScript's declaration emit prints it, as
   `contract.printed`: the re-export hops from its entry point (a hop to one of
   the package's own modules written `"<module>"`), then every declaration merged
-  into it, without comments or the members drawn as entities of their own (or,
-  for a class exported only as a type, its constructors and statics). A change
-  no other fact shows, such as a re-export made `export type` or a merged
-  namespace's value side, changes it, and `api-compatibility` reports it as
-  `unknown` ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)).
-  Its options `unions` and `members` (both on) order union members and members
-  by name, so a reordering doesn't change the text. `defaults(options)` doesn't
+  into it, without comments or the members drawn as entities of their own: a
+  class's or an interface's, and the statics of a `const`, `function` or
+  `namespace` merged into it, each printed from that value's emitted declaration
+  (`make(): Shape;`, `const v = 1;`), as a class's statics are from the class.
+  Compound statics use the same path for literal members inside emitted
+  intersection types, including parenthesized annotations; their container
+  leaves those members out too, without adding empty-object constraints when the
+  last static is removed. Whole companion values, including branded
+  intersections, keep their own printed text. Exported only as a type, it also
+  leaves out what that doesn't export: a class's constructors and statics, and
+  the `const`s, `function`s and namespace values merged into a class, an
+  interface or a type alias, so only a merged namespace's types are left, and
+  the values those types reach (`typeof k`, a computed member name `[key]`,
+  through an alias such as `import A = Inner` or an import of the module itself
+  such as `typeof import("./impl.js")`), whose declarations stay as emit prints
+  them (`const k = 1;`) so a change to their type shows. A change no other fact
+  shows, such as a re-export made `export type` or a merged namespace's value
+  side, changes it, and `api-compatibility` reports it as `unknown`
+  ([decision 0043](../../../.decisions/0043-public-api-fidelity.md)). Its
+  options `unions` and `members` (both on) order union members and members by
+  name, so a reordering doesn't change the text. `defaults(options)` doesn't
   include it yet: a release that reads the fact comes first.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its

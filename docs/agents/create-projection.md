@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.11.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.12.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -508,8 +508,10 @@ compared and what you couldn't verify.
    from history pairs (step 4), and a custom renderer's `scenarios.json`
    comparisons, which `check` also runs. `projections doctor` says what is missing (a toolchain, an
    unbuilt bundle) without running anything.
-6. **Commit** the definition and every part's sources (and a custom
-   renderer's built `dist/`).
+6. **Commit** the definition and every part's sources, a custom renderer's
+   `renderer.json` included, but never its built `dist/`: the scaffold's
+   `.gitignore` leaves it out, and with `--trust` the CLI runs
+   `renderer.json`'s `build` command when the sources change.
 
 ### Extractor
 
@@ -814,8 +816,10 @@ no stylesheet: compose views from the kit's components (`ContentView`, `Group`,
 `CardGrid`, `EntityCard`, `Facts`, `ValueList`, `Fields`, `Stack`, `Inline`,
 `Text`, `Chip`, `Chips`) and their props (`Facts` for properties and settings,
 `ValueList` for value lists with inline change marks instead of pills, and
-`Text variant` for type roles like `title`, `label` or `meta` instead of sizes;
-`font="code"` on a value that is code),
+`Text variant` for type roles like `title`, `label`, `meta` or `code` instead
+of sizes; `Text` takes no `font`, so set a value that is code with
+`font="code"` on `Fact`, `Field`, `ValueList` or `ValueChange`, and code inside
+words with `Code`),
 and for an inline style they don't cover use `token` (`token.space(2)`). For
 items with comparable properties (a row per item, a column per property), use
 the kit's `DataTable` rather than hand-built table markup: sortable headings
@@ -841,12 +845,19 @@ lives in the repository (`init` copies one from outside into the package's
 `vendor/`); a `file:` path out of it installs only on this machine, never in
 CI (`projections doctor` warns).
 
-**Declare what it does first**, in `vite.config.ts`: `rendererConfig({view:
-'src/view.tsx', name, title, comparisonModes, capabilities})` is the only
-place the renderer says what it does, and the host and the checks read it from
-there. `comparisonModes` lists the modes it draws, `'diff'` first. In
-`capabilities`, declare `drawsRelationships: false` when it deliberately draws
-no relationships, or shows them only as nesting or order; otherwise the
+**Declare what it does first**, in the two files `init` writes for it. The
+package's `renderer.json` is its manifest: `name`, `title`, `handles` and
+`comparisonModes` (and `accepts`, `nouns` or `nests` when it needs them), with
+`build`, the command that builds it. `vite.config.ts` calls
+`rendererConfig({view: 'src/view.tsx'})`, which reads those fields from
+`renderer.json`; `capabilities`, which the manifest doesn't hold, go in that
+call. A manifest field you give `rendererConfig` as well joins the file's, and
+one set in both must be the same, or the build fails naming it. The build
+writes the manifest to `dist/renderer.json` and the capabilities into the
+entry it generates, and the host and the checks read them from there.
+`comparisonModes` lists the modes it draws, `'diff'` first. In `capabilities`,
+declare `drawsRelationships: false` when it deliberately draws no
+relationships, or shows them only as nesting or order; otherwise the
 `relationships` check expects every relationship drawn and marked. The other
 capabilities (`hover`, `filter`, `annotations`, …) are off unless declared,
 and the kit declares the ones it implements.
@@ -888,9 +899,9 @@ it, and it is the view people review changes in: one static picture of the
 union of both revisions, in the renderer's own form, with everything added,
 removed or changed marked where it is. Get it right, then add side by side and
 animated from the same view if time allows. The starter does this:
-`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and
-`vite.config.ts` declares `comparisonModes: ['diff', 'side-by-side',
-'animated', 'swipe']` (diff first). In diff mode (`props.diff`):
+`src/diff.tsx` is its diff, `src/view.tsx` its other modes, and its
+`renderer.json` declares `comparisonModes: ["diff", "side-by-side",
+"animated", "swipe"]` (diff first). In diff mode (`props.diff`):
 
 - `diffModel(model)` lists every entity of either revision once (`entity`
   is After's version, or Before's for a removed one; `fields` says what
@@ -1023,8 +1034,9 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   band across the bottom. Pass `change` and `emphasis` to `EntityCard` to draw
   it, rather than placing status text at the bottom of the card yourself.
 - Put `data-entity-id` on every selectable element; wrap identifiers (IDs,
-  paths, kinds) in `Identifier`, or pass a component `font="code"`, so they use
-  the monospace font.
+  paths, kinds) in `Identifier`, or set `font="code"` on `Fact`, `Field`,
+  `ValueList`, `ValueChange`, `RelationshipItem` or `Tag`, so they use the
+  monospace font.
 - Draw relationships and put the relationship's ID in `data-entity-id` on
   what draws each one, as for entities (the starter does, in each card), so
   they can be selected and the checks see them (the `relationships` check
@@ -1180,7 +1192,7 @@ width and in dark mode, and check:
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`). Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown`, `change-values` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version standing alone in the sans font, or several words of prose in monospace; a product named for its domain such as `fonio.ai`, a version mentioned among words and a list of names between commas are not reported) report craft notes as warnings (`code-font` only for a renderer of the definition's own, and never inside a font it declared with `font` or `valueFont`, a `DataTable` column's `font` included). Fix each note, or tell the person why you kept it.
 
 ### Comparator
 

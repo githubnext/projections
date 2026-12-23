@@ -4,8 +4,17 @@ import {readFileSync} from 'node:fs'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {changesScope, comparisonModel, extractionModel, scopedModel, smoothRoute, stepEmphasis} from '@githubnext/projections-renderer-kit'
-import {summaryCountText} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  changesScope,
+  comparisonModel,
+  extractionModel,
+  rendererSummary,
+  scopedModel,
+  smoothRoute,
+  stepEmphasis,
+} from '@githubnext/projections-renderer-kit'
+import {summaryCountText, summarySentence} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredNouns} from '../node_modules/.cache/test/declared-nouns.js'
 import {matrixView} from '../node_modules/.cache/test/grid.js'
 import {asText, entries, jobData, mergeOrder} from '../node_modules/.cache/test/model.js'
 import {workflowFacts} from '../node_modules/.cache/test/summary.js'
@@ -104,6 +113,39 @@ test('a dimension that drops values reads as columns leaving, in every grid', ()
   assert.equal(matrixView(before, after, 'before').columns.values.length, 3)
 })
 
+test('a value every run shared that only some runs keep leaves "Every run"', () => {
+  const providers = matrix =>
+    jobData({
+      id: 'job:test-providers',
+      kind: 'job',
+      label: 'test-providers',
+      data: {runsOn: ['ubuntu-latest'], actions: [], commands: 1, matrix},
+    })
+  // `provider: [vapor/leaf]` becomes an include-only matrix whose two runs have different providers.
+  const before = providers({
+    dimensions: [{key: 'provider', values: ['vapor/leaf']}],
+    named: [],
+    runs: [{added: false, values: {provider: 'vapor/leaf'}}],
+  })
+  const after = providers({
+    dimensions: [],
+    named: [],
+    runs: [
+      {added: true, values: {provider: 'vapor/leaf'}},
+      {added: true, values: {provider: 'vapor/valkey'}},
+    ],
+  })
+  const shared = side => matrixView(before, after, side).constants.map(({key, text, mark}) => `${key} ${text} ${mark}`)
+  assert.deepEqual(shared('diff'), ['provider vapor/leaf removed'])
+  assert.deepEqual(shared('before'), ['provider vapor/leaf removed'])
+  assert.deepEqual(shared('after'), [])
+  // The other way, the value every run now shares isn't new: one run had it.
+  assert.deepEqual(
+    matrixView(after, before, 'diff').constants.map(({key, text, mark}) => `${key} ${text} ${mark}`),
+    ['provider vapor/leaf unchanged'],
+  )
+})
+
 test('a dimension added makes the old runs a column of their own, and excluded runs leave gaps', () => {
   const before = job(fixture('pipeline/before'), 'test')
   const after = job(fixture('pipeline/after'), 'test')
@@ -170,6 +212,54 @@ test('the summary counts the runs the matrices start', async () => {
   assert.deepEqual(fact.ids, ['job:build'])
   // build's matrix is known only when it runs: there is no total to give.
   assert.deepEqual(workflowFacts({model: extractionModel(fixture('pipeline/before'))}), [])
+})
+
+/** A synthetic `github-actions-jobs` extraction: the trigger, a job per name and its needs (jobs without any start from the trigger). */
+const workflowOf = needs => {
+  const evidence = [{kind: 'github-actions-workflow', source: '.github/workflows/ci.yml'}]
+  const trigger = {
+    id: 'trigger:on',
+    kind: 'trigger',
+    label: 'pull_request, push',
+    confidence: 'authoritative',
+    evidence,
+    data: {workflow: 'CI', events: [{event: 'pull_request'}, {event: 'push'}]},
+  }
+  const jobs = Object.keys(needs).map(name => ({id: `job:${name}`, kind: 'job', label: name, confidence: 'authoritative', evidence}))
+  const edge = (kind, from, to) => ({
+    id: `${kind}:${encodeURIComponent(from)}:${encodeURIComponent(to)}`,
+    kind,
+    from,
+    to,
+    confidence: 'authoritative',
+    evidence,
+  })
+  const relationships = Object.entries(needs).flatMap(([name, prerequisites]) =>
+    prerequisites.length === 0
+      ? [edge('triggers', 'trigger:on', `job:${name}`)]
+      : prerequisites.map(prerequisite => edge('precedes', `job:${prerequisite}`, `job:${name}`)),
+  )
+  return {
+    schema: 'dag/v0',
+    protocolVersion: 0,
+    presence: 'present',
+    metadata: {source: 'GitHub Actions workflow declaration', workflow: '.github/workflows/ci.yml'},
+    entities: [trigger, ...jobs],
+    relationships,
+  }
+}
+
+test('the summary counts every arrow the picture draws, the trigger’s included', async () => {
+  // Two jobs drop their needs and start straight from the trigger: two needs leave, two trigger arrows arrive.
+  const before = workflowOf({build: [], 'nix-build': ['build'], 'nix-test': ['build']})
+  const after = workflowOf({build: [], 'nix-build': [], 'nix-test': []})
+  const comparison = await engine.compare(before, after)
+  const {items} = rendererSummary({mode: 'comparison', before, after, comparison}, declaredNouns)
+  assert.equal(summarySentence(items), '3 jobs · 3 triggered jobs +2 · 0 needs −2')
+  // Every relationship kind is drawn as an arrow, so each one's figure is in the bar.
+  const kinds = new Set([...before.relationships, ...after.relationships].map(relationship => relationship.kind))
+  const counted = items.filter(item => item.type === 'count' && item.collection === 'relationships').map(item => item.kind)
+  assert.deepEqual(counted.toSorted(), [...kinds].toSorted())
 })
 
 test('a job that gains a matrix shows every run arriving, and one that loses it every run leaving', () => {

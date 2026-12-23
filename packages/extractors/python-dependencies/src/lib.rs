@@ -1,6 +1,7 @@
 //! Python projects and the packages their lockfile resolves: `uv.lock`,
-//! `poetry.lock`, `pdm.lock` or pinned requirements files, read from the
-//! revision's files without Python and without installing anything.
+//! `poetry.lock`, `pdm.lock` or pinned requirements files, and a setuptools
+//! project's `install_requires`, read from the revision's files without Python
+//! and without installing anything.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
 //! `projections-extractor-python-packages` library, and its extraction is that library's default composition,
@@ -13,6 +14,11 @@ use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
 pub const ID: &str = "python-dependencies";
+
+/// Whether the setuptools files at the repository's root (`setup.py`, `setup.cfg`) list any dependency or extra, read
+/// statically or not: what `projections explore` proposes this extractor for, as their `detects` patterns match any
+/// `setup.py` or `setup.cfg`. `read` reads a repository file, `None` when the revision doesn't have it.
+pub use projections_extractor_python_packages::setuptools::lists_dependencies as setuptools_lists_dependencies;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -38,6 +44,8 @@ pub fn descriptor() -> Descriptor {
             "pdm.lock",
             "requirements*.txt",
             "requirements/*.txt",
+            "setup.py",
+            "setup.cfg",
             "**/pyproject.toml",
             "**/uv.lock",
             "**/poetry.lock",

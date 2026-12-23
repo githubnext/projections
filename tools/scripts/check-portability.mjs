@@ -1,7 +1,8 @@
 // Portability rule: what ships runs on Linux, macOS and Windows alike. Fails on operating-system assumptions in shipped
 // code (packages/, including the CLI's templates, and the GitHub Action): POSIX shells and paths, string commands run
 // through a shell, launchers named as only one platform names them, native paths handled as if they were POSIX, and
-// file text split as if it never had CRLF line endings. Tests, fixtures and snapshots are not shipped and aren't read.
+// file text split as if it never had CRLF line endings. Tests, fixtures and snapshots are not shipped and aren't read,
+// and neither are comments, which never run.
 // Intentional exceptions are in .portability.yaml, each with its reason; an exception that no longer matches fails too.
 // docs/maintainers/runner-coverage.md#platform-coverage describes the rules and which suites run on which platform.
 import {execFileSync} from 'node:child_process'
@@ -101,6 +102,41 @@ export function shipped(path) {
   return !/\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(path) && !/(?:^|\/)tests\.rs$/u.test(path)
 }
 
+/**
+ * The code in each of `lines` of `path`, with leading comments blanked, since a comment never runs. Only a comment that
+ * starts a line (after any block comment the line closes) counts, so code before a trailing comment is still read: a
+ * comment marker later in a line may sit inside a string, a URL or a glob.
+ */
+export function code(path, lines) {
+  if (/\.ya?ml$/u.test(path)) return lines.map(line => (line.trimStart().startsWith('#') ? '' : line))
+  if (!(script.test(path) || rust.test(path))) return lines
+  // Rust's block comments nest; JavaScript's end at the first */.
+  const nests = rust.test(path)
+  let depth = 0
+  return lines.map(line => {
+    let rest = line
+    for (;;) {
+      while (depth > 0) {
+        const close = rest.indexOf('*/')
+        const open = nests ? rest.indexOf('/*') : -1
+        if (close < 0 && open < 0) return ''
+        if (open >= 0 && (close < 0 || open < close)) {
+          depth += 1
+          rest = rest.slice(open + 2)
+        } else {
+          depth -= 1
+          rest = rest.slice(close + 2)
+        }
+      }
+      const start = rest.trimStart()
+      if (start.startsWith('//')) return ''
+      if (!start.startsWith('/*')) return rest
+      rest = start.slice(2)
+      depth = 1
+    }
+  })
+}
+
 /** The rule violations in `text`, the content of `path`, each `{rule, line, text}`. */
 export function findings(path, text) {
   const applicable = rules.filter(rule => rule.files(path))
@@ -120,10 +156,11 @@ export function findings(path, text) {
         .map(rule => ({rule: rule.name, line: number, text: `${JSON.stringify(name)}: ${JSON.stringify(command)}`}))
     })
   }
+  const read = code(path, lines)
   return lines.flatMap((line, index) =>
     applicable
       // A shebang names the interpreter on POSIX only; Windows ignores it.
-      .filter(rule => !(index === 0 && line.startsWith('#!')) && rule.pattern.test(line))
+      .filter(rule => !(index === 0 && line.startsWith('#!')) && rule.pattern.test(read[index]))
       .map(rule => ({rule: rule.name, line: index + 1, text: line.trim()})),
   )
 }

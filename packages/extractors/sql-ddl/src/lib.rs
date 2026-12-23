@@ -57,6 +57,7 @@ pub mod schema;
 pub mod script;
 pub mod text;
 pub mod types;
+mod unchosen;
 pub mod values;
 
 pub use apply::{Rules, apply, ignorable, is_data};
@@ -71,6 +72,7 @@ pub use pipeline::{
 pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
 pub use script::{Comment, Script, Statement, SyntaxError};
 pub use sqlparser;
+pub use unchosen::{discovered_schema, unchosen_migrations, unchosen_schemas};
 
 use anyhow::Result;
 use constants::{MAX_DIAGNOSTICS, MAX_LISTED_UNKNOWN_TYPES};

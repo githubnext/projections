@@ -2,6 +2,8 @@ import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
+import type {PaneMark} from '../../testing/src/types.js'
+import {paneMarkFailures} from '../../testing/src/checks/comparison/panes.js'
 import type {TableMode} from './data-table-page.js'
 
 /**
@@ -118,6 +120,9 @@ function centresPills(mode: TableMode): boolean {
   if (mode.listed || mode.wide) return false
   return mode.diff || mode.emphasis > 0
 }
+
+/** Whether the probe's answer is one of `paneMarks`'s items. */
+const isPaneMark = (value: unknown): value is PaneMark => typeof value === 'object' && value !== null && 'banded' in value
 
 /** What the checks' probe answers to `call` on a top-level page, its own parent. */
 const probeOn = (target: Page, call: string) =>
@@ -353,6 +358,36 @@ test('text cut to its lines is cut again when the block it lays out in narrows, 
   await expect(text).toHaveAttribute('title', /^A paragraph of words/u)
   await resize(600)
   await expect(text).not.toHaveAttribute('title')
+})
+
+test("each held pane's rows pass pane-marks: a modified row around its changed cells keeps its hue on its edge, with no band to share it", async ({
+  page: target,
+}) => {
+  // A renderer of the kit's DataTable alone, its status in the Change column (react-router trial F-c575fa3f4556),
+  // whose changed summary wraps, so its row is as tall as a card.
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const pane of ['before', 'after'] as const) {
+    // As a host holds a pane: at its endpoint, highlighted.
+    const mode: TableMode = {diff: false, progress: pane === 'before' ? 0 : 1, emphasis: 1, long: true}
+    await target.evaluate(shown => globalThis.showTable(shown), mode)
+    await expect(target.locator('[data-entity-id="linter"] .pk-change-pill').first()).toBeVisible()
+    await target.evaluate(() => document.fonts.ready)
+    const found = await probeOn(target, 'paneMarks')
+    const marks = Array.isArray(found) ? found.filter(isPaneMark) : []
+    const linter = marks.filter(mark => mark.id === 'linter')
+    expect(linter, pane).toHaveLength(1)
+    expect(linter[0], pane).toMatchObject({
+      card: true,
+      shown: ['Modified'],
+      edge: ['modified'],
+      band: [],
+      banded: false,
+    })
+    expect(marks.flatMap(mark => paneMarkFailures(mark, pane))).toEqual([])
+    // A card whose words sit on a band of its own still carries the edge's hue there.
+    for (const mark of linter) expect(paneMarkFailures({...mark, banded: true}, pane)).toHaveLength(1)
+  }
 })
 
 test("region-insets measures a row's lines against its own, a marked row's too", async ({page: target}) => {
@@ -718,6 +753,48 @@ test('a fitted column narrower than its content wraps its code between words, no
   }
 })
 
+test("a cell drawn with BreakableText is the cell's own text: wrapped, its lines keep their room from the row's edges", async ({
+  page: target,
+}) => {
+  // A long code value a column draws with `render: item => <BreakableText text={...} />`, as the guide suggests, is the
+  // text a cell sets its own value in (`wrapping`). Drawn as rendered content, not a label, its lines were trimmed to the
+  // capitals but not given their room back, so a value wrapped onto two lines started 0.2px above the row's inner top
+  // edge (region-insets), at full width and at a phone's.
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const width of [1280, 390]) {
+    await target.setViewportSize({width, height: 900})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, breakable: true},
+      {diff: false, progress: 0.25, emphasis: 0.5, breakable: true},
+      {diff: false, progress: 1, emphasis: 0, breakable: true},
+      {diff: false, progress: 1, emphasis: 0, breakable: true, extraction: true},
+    ] satisfies TableMode[]) {
+      const label = `${width}px ${JSON.stringify(mode)}`
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      await expect(target.locator('[data-entity-id="edges"]')).toBeVisible()
+      await target.evaluate(() => document.fonts.ready)
+      expect(await probeOn(target, 'insets'), label).toEqual([])
+      // The unchanged row's homepage wraps, a label in its cell.
+      const homepage = await target
+        .locator('[data-entity-id="edges"] > .pk-table-cell:nth-child(4) .pk-table-text')
+        .first()
+        .evaluate(text => {
+          const range = document.createRange()
+          range.selectNodeContents(text)
+          return {
+            lines: new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => Math.round(rect.top))).size,
+            label: text.classList.contains('pk-label'),
+          }
+        })
+      expect(homepage, label).toMatchObject({label: true})
+      expect(homepage.lines, label).toBeGreaterThan(1)
+      expect(await probeOn(target, 'labels'), label).toEqual([])
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+    }
+  }
+})
+
 test('a first column that wraps wraps a long change too, each pill inside its cell', async ({page: target}) => {
   await target.setContent(await tablePage())
   for (const width of [1280, 390]) {
@@ -946,6 +1023,44 @@ test("columns that share a width are as wide as each other, centred columns cent
       const hued = mode.emphasis > 0 && id === 'events'
       if (hued) expect(tinted, `${id} ${JSON.stringify(mode)}`).toBe(plain)
       else expect(tinted, `${id} ${JSON.stringify(mode)}`).toBeLessThan(plain)
+    }
+  }
+})
+
+test("a centered column of short marks holds a mark's pill whole, its text centered in the cell, at any width", async ({page: target}) => {
+  // A centered cell's pill reaches into the cell's padding on both sides, so the cell's content is narrower than the pill
+  // by both reaches; a change held to one reach drew a mark that appeared (none to `yes`) 8px past its pill's edge.
+  await target.setContent(await tablePage())
+  await target.addScriptTag({path: probeScript})
+  for (const width of [1280, 390]) {
+    await target.setViewportSize({width, height: 720})
+    for (const mode of [
+      {diff: true, progress: 1, emphasis: 1, marked: true},
+      {diff: false, progress: 0.25, emphasis: 0.5, marked: true},
+      {diff: false, progress: 1, emphasis: 1, marked: true},
+      {diff: false, progress: 1, emphasis: 0, marked: true},
+    ] satisfies TableMode[]) {
+      const label = `${width}px ${JSON.stringify(mode)}`
+      await target.evaluate(shown => globalThis.showTable(shown), mode)
+      await target.evaluate(() => document.fonts.ready)
+      expect(await probeOn(target, 'clipping'), label).toEqual([])
+      const marks = await target.locator('.pk-table-row[data-entity-id] > .pk-table-cell[data-align="center"]').evaluateAll(cells =>
+        cells.map(cell => {
+          const box = cell.getBoundingClientRect()
+          const pill = cell.querySelector('.pk-change-pill')
+          const text = cell.querySelector('.pk-change-pill, .pk-table-text')?.getBoundingClientRect()
+          return {
+            id: cell.parentElement?.getAttribute('data-entity-id'),
+            overflow: pill ? pill.scrollWidth - pill.clientWidth : 0,
+            offCenter: text ? text.left + text.width / 2 - (box.left + box.width / 2) : 0,
+          }
+        }),
+      )
+      expect(marks.length, label).toBeGreaterThan(0)
+      for (const mark of marks) {
+        expect(mark.overflow, `${mark.id} ${label}`).toBeLessThanOrEqual(0)
+        expect(Math.abs(mark.offCenter), `${mark.id} ${label}`).toBeLessThan(1)
+      }
     }
   }
 })

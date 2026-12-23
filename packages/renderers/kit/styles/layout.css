@@ -211,8 +211,28 @@
   flex-basis: 100%;
   order: 1;
 }
+/*
+ * Past the subject's icon, the meta's line starts with a box the size of the icon's square (`::after`, on a line of its
+ * own after an empty one, `::before`, that ends the heading's line), a space either side of it as the icon has, and the
+ * meta takes back the band's gap after it. The square is a size and not spacing, and each space is a token, so the
+ * meta's offset holds to the space scale in any theme.
+ */
+.pk .pk-group-header:has(.pk-group-icon):has(> .pk-group-aside)::before {
+  content: '';
+  flex-basis: 100%;
+  order: 1;
+}
+.pk .pk-group-header:has(.pk-group-icon):has(> .pk-group-aside)::after {
+  content: '';
+  flex: none;
+  order: 1;
+  width: round(nearest, var(--projections-font-size-sm), 2px);
+  margin-inline: var(--projections-space-1);
+}
 .pk .pk-group-header:has(.pk-group-icon) > .pk-group-aside {
-  margin-inline-start: calc(round(nearest, var(--projections-font-size-sm), 2px) + 2 * var(--projections-space-1));
+  flex: 1 1 0;
+  order: 2;
+  margin-inline-start: calc(-1 * var(--projections-space-3));
 }
 /* The name keeps the icon and the title on one line: a title too long for it wraps beside the icon, never under it. */
 .pk .pk-group-name {
@@ -349,11 +369,11 @@
 }
 /*
  * A fold of a dozen or more cards removed (or added) together (`GridFoldCard`): a card in their style whose button,
- * the fold's glyph beside its count, opens them in place.
+ * the fold's glyph beside its count, opens them in place. Its status footer ends it, keeping the card's inset above its
+ * band as any card's does, so the button adds none below its count.
  */
 .pk .pk-mass-fold .pk-mass-fold-button {
   align-self: stretch;
-  padding-bottom: var(--projections-space-2);
 }
 .pk .pk-mass-fold .pk-entity-card-top {
   align-items: center;
@@ -382,6 +402,9 @@
   color: inherit;
   font: inherit;
   text-align: start;
+}
+/* Only the button can be pressed: a still image's fold card (`data-still`) is its count as text, with no pointer. */
+.pk button.pk-entity-card-select {
   cursor: pointer;
 }
 .pk .pk-entity-card-label {

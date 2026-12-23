@@ -1,8 +1,8 @@
 import ts from 'typescript'
 import type {Entity, Json} from '../types.js'
-import {child, evidence, id, type Project} from './model.js'
+import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
+import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
 import {annotation} from './written.js'
 
@@ -27,6 +27,13 @@ function publicConstructors(constructor: ts.Type): readonly ts.Signature[] {
   })
 }
 
+/** Initial declared-type members before any merged value side is added. */
+function initialMembers(declared: ts.Type, structuredType: boolean, isAlias: boolean): Member[] {
+  if (isAlias) return []
+  if (structuredType) return declared.getProperties().map(member => ({symbol: member, static: false}))
+  return declared.getProperties().map(member => ({symbol: member, static: true}))
+}
+
 /** Where `MemberNodes` draws each member of an export: its entity, and the symbol it is, if it is one. */
 export type MemberSink = (exportId: string, member: Entity, symbol: ts.Symbol | undefined) => void
 
@@ -39,24 +46,28 @@ export class MemberNodes {
   private readonly checker: ts.TypeChecker
   private readonly render: Renderer
   private readonly sink: MemberSink
+  private readonly sources: ReadonlySet<string>
 
   constructor(project: Project, checker: ts.TypeChecker, render: Renderer, sink: MemberSink) {
     this.project = project
     this.checker = checker
     this.render = render
     this.sink = sink
+    this.sources = new Set(project.sources.map(({source}) => native(source.fileName)))
   }
 
   /** Adds every public member of `symbol`'s declared type (and, unless it is exported type-only, any merged value or constructor side). */
   add(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type, typeOnly = false): void {
     const isClass = Boolean(symbol.flags & ts.SymbolFlags.Class)
     const isInterface = Boolean(symbol.flags & ts.SymbolFlags.Interface)
+    const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
     const structuredType = isClass || isInterface
     if (!structuredType && typeOnly) return
-    const members: Member[] = structuredType
-      ? declared.getProperties().map(member => ({symbol: member, static: false}))
-      : declared.getProperties().map(member => ({symbol: member, static: true}))
-    if (!typeOnly && (isClass || (isInterface && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
+    const callableValue = !structuredType && !isAlias && !(symbol.flags & ts.SymbolFlags.ValueModule)
+    const members = initialMembers(declared, structuredType, isAlias).filter(
+      member => !callableValue || member.symbol.declarations?.some(at => this.authored(at)),
+    )
+    if (!typeOnly && (isClass || ((isInterface || isAlias) && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
       this.valueSide(exportId, symbol, declaration, isClass, members)
     }
     // Distinct unique symbols may share a name (`key` in two modules); the later ones are numbered in declaration order.
@@ -79,13 +90,17 @@ export class MemberNodes {
         evidence: evidence(this.project, at, declaration),
       })
     }
-    for (const index of this.checker.getIndexInfosOfType(declared)) this.index(exportId, declaration, index)
+    if (isAlias) return
+    for (const index of this.checker.getIndexInfosOfType(declared)) {
+      if (!callableValue || this.authored(index.declaration)) this.index(exportId, declaration, index)
+    }
+    const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
     const signatureGroups = structuredType
       ? ([
           ['call', declared.getCallSignatures()],
-          ['construct', declared.getConstructSignatures()],
+          ['construct', constructors],
         ] as const)
-      : ([['construct', declared.getConstructSignatures()]] as const)
+      : ([['construct', constructors]] as const)
     for (const [kind, signatures] of signatureGroups) {
       if (!signatures.length) continue
       this.node(exportId, child(exportId, kind), undefined, {
@@ -97,6 +112,10 @@ export class MemberNodes {
         evidence: evidence(this.project, declaration),
       })
     }
+  }
+
+  private authored(declaration: ts.Declaration | undefined): boolean {
+    return authoredValueMember(declaration, this.sources)
   }
 
   private valueSide(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, isClass: boolean, members: Member[]): void {
@@ -213,7 +232,7 @@ export class MemberNodes {
           ...common,
           readonly:
             hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
-          type: this.render.fact(value, undefined, annotation(member.symbol.valueDeclaration)),
+          type: this.render.fact(value, undefined, annotation(member.symbol.valueDeclaration ?? member.symbol.declarations?.[0])),
         })
   }
 

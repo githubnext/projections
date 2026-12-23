@@ -8,8 +8,35 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use super::{Action, CLAUDE, Claude, FILE, Placement, only_the_skill_file, real_directory, write_owned};
+use super::{Action, CLAUDE, Claude, FILE, Placement, check_owned, creatable, only_the_skill_file, real_directory, write_owned};
 use crate::skill::{NAME, written_by};
+
+/// Checks, writing nothing, that `mirror` can do what it decides to.
+pub(super) fn check(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> Result<()> {
+    let mirror = format!("{CLAUDE}/{NAME}");
+    let path = root.join(&mirror);
+    let metadata = match fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            // `ensure_directory` then `create_mirror`, which writes into a new directory.
+            return if claude.is_some() { creatable(root, CLAUDE) } else { Ok(()) };
+        }
+        Err(error) => return Err(error).with_context(|| format!("Cannot read {mirror}")),
+        Ok(metadata) => metadata,
+    };
+    ensure!(real_directory(root, CLAUDE), "{CLAUDE} must be a directory, not a symlink");
+    // A link or a file is kept, or replaced by a new copy.
+    if metadata.is_symlink() || metadata.is_file() {
+        return Ok(());
+    }
+    let owned = fs::read_to_string(path.join(FILE))
+        .ok()
+        .and_then(|text| written_by(&text))
+        .is_some();
+    if owned && claude == Some(Claude::Link) && only_the_skill_file(&path) {
+        return Ok(());
+    }
+    check_owned(root, &mirror, contents).with_context(|| format!("Claude Code's copy of {skill}"))
+}
 
 fn claude_placement(path: String, action: Action) -> Placement {
     Placement {

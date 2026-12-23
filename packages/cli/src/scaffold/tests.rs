@@ -941,4 +941,21 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         assert_eq!(unchanged(repository.path()), before, "{file}");
         assert!(!repository.path().join(".github/projections").exists(), "{file}");
     }
+    // A directory where Claude Code's copy of the skill goes.
+    let repository = tempfile::tempdir().unwrap();
+    fs::create_dir_all(repository.path().join(".claude/skills/projections/SKILL.md")).unwrap();
+    assert!(init(options(repository.path(), Some(".agents/skills"))).is_err());
+    assert!(!repository.path().join(".github").exists());
+    assert!(!repository.path().join(".agents").exists());
+    // A symlink to nothing where the skill goes.
+    #[cfg(unix)]
+    {
+        let repository = tempfile::tempdir().unwrap();
+        let skill = repository.path().join(".agents/skills/projections");
+        fs::create_dir_all(&skill).unwrap();
+        std::os::unix::fs::symlink("missing", skill.join("SKILL.md")).unwrap();
+        let error = init(options(repository.path(), None)).err().unwrap().to_string();
+        assert!(error.contains("is a symlink to nothing"), "{error}");
+        assert!(!repository.path().join(".github").exists());
+    }
 }

@@ -13,7 +13,7 @@
 //! that wrote it; other skills are never touched. Which agents read which
 //! directory, from each vendor's documentation: docs/setup/agent-skills.md.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use std::{fs, io, path::Path};
 
 use super::{NAME, VERSION_KEY, written_by};
@@ -80,27 +80,42 @@ pub struct Installed {
 }
 
 /// Checks, writing nothing, that `install` can write the skill: `--skills-dir`
-/// is a directory inside the repository, and the skill's directory can be made
-/// or updated there. `init` calls it before writing anything else, so an
-/// invocation it rejects leaves the working tree as it was.
+/// is a directory inside the repository, and the skill, and Claude Code's copy
+/// where `install` keeps one, can be made or updated. `init` calls it before
+/// writing anything else, so an invocation it rejects leaves the working tree
+/// as it was.
 pub fn check(root: &Path, options: &Options) -> Result<()> {
+    let contents = super::skill();
     let directory = skills_directory(root, options, &mut Vec::new())?;
     let skill = format!("{directory}/{NAME}");
-    match plan(root, &skill, &super::skill())? {
-        Plan::Create => creatable(root, &skill)?,
-        Plan::Update => ensure!(real_directory(root, &skill), "{skill} must be a directory, not a symlink"),
-        Plan::Leave(_) => (),
-    }
-    // With the skill elsewhere, install looks in Claude Code's directory for its copy, which fails where a file is in the way.
-    if directory != CLAUDE {
-        let mut path = root.to_path_buf();
-        for part in CLAUDE.split('/') {
-            path.push(part);
-            let file = fs::symlink_metadata(&path).is_ok_and(|metadata| !metadata.is_dir() && !metadata.is_symlink());
-            ensure!(!file, "{} must be a directory, not a file", path.display());
-        }
+    check_owned(root, &skill, &contents)?;
+    // Until the skill exists, a symlink in Claude Code's directory may or may not turn out to lead to it.
+    let unresolved = !root.join(&directory).exists() && symlinked(root, CLAUDE);
+    if !unresolved && !readers(root, &directory).contains(&"Claude Code") {
+        claude::check(root, &skill, options.claude, &contents)?;
     }
     Ok(())
+}
+
+/// Whether a part of `relative` is a symlink.
+fn symlinked(root: &Path, relative: &str) -> bool {
+    let mut path = root.to_path_buf();
+    relative.split('/').any(|part| {
+        path.push(part);
+        fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink())
+    })
+}
+
+/// Checks, writing nothing, that `write_owned` can write `<skill>/SKILL.md`.
+pub(super) fn check_owned(root: &Path, skill: &str, contents: &str) -> Result<()> {
+    match plan(root, skill, contents)? {
+        Plan::Create => creatable(root, skill),
+        Plan::Update => {
+            ensure!(real_directory(root, skill), "{skill} must be a directory, not a symlink");
+            Ok(())
+        }
+        Plan::Leave(_) => Ok(()),
+    }
 }
 
 /// The skills directory: `--skills-dir`, else the one `choose` picks.
@@ -113,7 +128,7 @@ fn skills_directory(root: &Path, options: &Options, notes: &mut Vec<String>) -> 
 
 /// Whether `scaffold::create` can make `relative`: every part of it that exists
 /// is a directory, not a symlink or a file.
-fn creatable(root: &Path, relative: &str) -> Result<()> {
+pub(super) fn creatable(root: &Path, relative: &str) -> Result<()> {
     let mut path = root.to_path_buf();
     for part in relative.split('/') {
         path.push(part);
@@ -251,7 +266,12 @@ fn plan(root: &Path, skill: &str, contents: &str) -> Result<Plan> {
             "{skill} is a symlink, which init doesn't write through"
         ))));
     }
-    match fs::read_to_string(root.join(skill).join(FILE)) {
+    let path = root.join(skill).join(FILE);
+    match fs::read_to_string(&path) {
+        // A symlink to nothing reads as missing, but is in the way of a new file.
+        Err(error) if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(&path).is_ok() => {
+            bail!("{skill}/{FILE} is a symlink to nothing; remove it")
+        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Plan::Create),
         Err(error) => Err(error).with_context(|| format!("Cannot read {skill}/{FILE}")),
         Ok(existing) if written_by(&existing).is_none() => Ok(Plan::Leave(Action::Kept(format!(

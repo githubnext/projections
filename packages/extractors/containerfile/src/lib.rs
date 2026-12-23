@@ -1,4 +1,4 @@
-//! The core of the `container-image` built-in, public so a team composes its own conventions on top of it rather than
+//! The core of the `container-images` built-in, public so a team composes its own conventions on top of it rather than
 //! fork it: the build stages a repository's Containerfiles (and Dockerfiles) declare, the images they start from, the
 //! files they download and how each is checked, and the packages they install, as `architecture/v0`.
 //!
@@ -67,7 +67,7 @@ use serde_json::Value;
 use std::process::ExitCode;
 
 /// The built-in's name, which [`main`] reports its failures under.
-pub const EXTRACTOR: &str = "container-image";
+pub const EXTRACTOR: &str = "container-images";
 
 /// The files read when `inputs.paths` names none.
 pub const DEFAULT_PATHS: [&str; 6] = [

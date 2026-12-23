@@ -1,7 +1,7 @@
-//! container-image's output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
+//! container-images's output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
 //! input, byte for byte, so a change to how it is built can prove its output unchanged.
 
-use projections_extractor_container_image::collect;
+use projections_extractor_container_images::collect;
 use projections_extractor_sdk::testing::Process;
 use serde_json::{Value, json};
 use std::fs;
@@ -52,7 +52,7 @@ fn files(root: &Path) -> Vec<String> {
 
 /// What collecting `root` with `inputs` writes: the extraction, or the failure as text.
 fn run(root: &Path, inputs: &Value) -> (Result<Value, String>, String) {
-    let definition = json!({"id": "images", "extractor": "container-image", "inputs": inputs});
+    let definition = json!({"id": "images", "extractor": "container-images", "inputs": inputs});
     let cx = Process::new(root).context(root, definition).with_files(files(root));
     let result = collect(&cx)
         .and_then(|extraction| cx.finish(extraction))

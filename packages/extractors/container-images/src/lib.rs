@@ -12,7 +12,7 @@ use projections_extractor_containerfile::{DEFAULT_PATHS, collect as compose, def
 use projections_extractor_sdk::{Access, Context, Descriptor, Determinism, Program, Trust};
 use serde_json::{Value, json};
 
-pub const ID: &str = "container-image";
+pub const ID: &str = "container-images";
 
 pub fn descriptor() -> Descriptor {
     Descriptor {

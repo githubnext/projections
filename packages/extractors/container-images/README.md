@@ -1,5 +1,5 @@
 ---
-description: "The container-image built-in: build stages, base images and their pins, checked downloads and packages, from Containerfiles"
+description: "The container-images built-in: build stages, base images and their pins, checked downloads and packages, from Containerfiles"
 ---
 
 # Container images — `architecture/v0`
@@ -19,7 +19,7 @@ this built-in is a deliberate exception: it parses the file with the maintained
 grammar, and each `RUN` with
 [`brush-parser`](https://crates.io/crates/brush-parser), rather than a reader of
 its own. What that misses is listed under **Limitations** on its
-[docs page](../../../docs/builtins/extractors/container-image.md).
+[docs page](../../../docs/builtins/extractors/container-images.md).
 
 ## Inputs
 
@@ -54,7 +54,7 @@ defaults.
 ## Tests
 
 ```sh
-npm run tools -- test projections-extractor-container-image
+npm run tools -- test projections-extractor-container-images
 npm run tools -- test projections-extractor-containerfile
 ```
 

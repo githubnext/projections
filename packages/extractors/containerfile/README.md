@@ -1,10 +1,10 @@
 ---
-description: "The core of container-image, public so a team composes its own Containerfile conventions on top"
+description: "The core of container-images, public so a team composes its own Containerfile conventions on top"
 ---
 
 # Containerfile
 
-The core of the [`container-image`](../container-image/README.md) built-in,
+The core of the [`container-images`](../container-images/README.md) built-in,
 public so a team can add its own conventions without forking it. The built-in is
 its default composition:
 
@@ -47,15 +47,15 @@ is made by a public factory; the recognizers are pure functions in
 `recognizers`, from a read file to `Fact`s, which `Image::add` turns into
 entities and relationships.
 
-| Stage                            | Factory            | Adds                                                                                   |
-| -------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| `container-image/base-images`    | `base_images()`    | Each stage's base image (`base-image`), or `builds-on` an earlier stage                |
-| `container-image/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                  |
-| `container-image/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
-| `container-image/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
-| `container-image/add-downloads`  | `add_downloads()`  | URLs `ADD` downloads, checked with `--checksum`                                        |
-| `container-image/apt-packages`   | `apt_packages()`   | Packages `apt-get install` installs, pinned with `=version` or not                     |
-| `container-image/apk-packages`   | `apk_packages()`   | Packages `apk add` installs, pinned or constrained, or not                             |
+| Stage                             | Factory            | Adds                                                                                   |
+| --------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
+| `container-images/base-images`    | `base_images()`    | Each stage's base image (`base-image`), or `builds-on` an earlier stage                |
+| `container-images/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                  |
+| `container-images/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
+| `container-images/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
+| `container-images/add-downloads`  | `add_downloads()`  | URLs `ADD` downloads, checked with `--checksum`                                        |
+| `container-images/apt-packages`   | `apt_packages()`   | Packages `apt-get install` installs, pinned with `=version` or not                     |
+| `container-images/apk-packages`   | `apk_packages()`   | Packages `apk add` installs, pinned or constrained, or not                             |
 
 `recognizer(name, function)` makes a stage of any function of the same shape.
 

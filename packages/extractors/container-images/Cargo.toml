@@ -1,5 +1,5 @@
 [package]
-name = "projections-extractor-container-image"
+name = "projections-extractor-container-images"
 publish = false
 version.workspace = true
 edition.workspace = true

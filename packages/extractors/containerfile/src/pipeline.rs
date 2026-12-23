@@ -1,4 +1,4 @@
-//! The stages themselves ([`Stage`], [`Pipeline`]), a factory for each, and [`defaults`], the `container-image`
+//! The stages themselves ([`Stage`], [`Pipeline`]), a factory for each, and [`defaults`], the `container-images`
 //! built-in. Each recognizer stage runs a pure function of the read files ([`crate::recognizers`]) and adds the facts it
 //! returns; [`recognizer`] makes a stage of a team's own.
 
@@ -9,19 +9,19 @@ use projections_extractor_sdk::pipeline;
 use serde_json::json;
 
 /// Adds each stage's base image, or the earlier stage it builds on.
-pub const STAGE_BASE_IMAGES: &str = "container-image/base-images";
+pub const STAGE_BASE_IMAGES: &str = "container-images/base-images";
 /// Relates each stage to the earlier stages it copies from.
-pub const STAGE_COPIES: &str = "container-image/copies";
+pub const STAGE_COPIES: &str = "container-images/copies";
 /// Marks whether each base image comes from an approved registry, when the definition names some.
-pub const STAGE_REGISTRIES: &str = "container-image/registries";
+pub const STAGE_REGISTRIES: &str = "container-images/registries";
 /// Adds the files `RUN` downloads with `curl` or `wget`, and whether a checksum check follows.
-pub const STAGE_CURL_DOWNLOADS: &str = "container-image/curl-downloads";
+pub const STAGE_CURL_DOWNLOADS: &str = "container-images/curl-downloads";
 /// Adds the URLs `ADD` downloads, checked when they have `--checksum`.
-pub const STAGE_ADD_DOWNLOADS: &str = "container-image/add-downloads";
+pub const STAGE_ADD_DOWNLOADS: &str = "container-images/add-downloads";
 /// Adds the packages `apt-get install` installs.
-pub const STAGE_APT_PACKAGES: &str = "container-image/apt-packages";
+pub const STAGE_APT_PACKAGES: &str = "container-images/apt-packages";
 /// Adds the packages `apk add` installs.
-pub const STAGE_APK_PACKAGES: &str = "container-image/apk-packages";
+pub const STAGE_APK_PACKAGES: &str = "container-images/apk-packages";
 
 /// One named step of a composition.
 pub type Stage = pipeline::Stage<pipeline::Plain<Image>>;
@@ -86,7 +86,7 @@ pub fn apk_packages() -> Stage {
     recognizer(STAGE_APK_PACKAGES, recognizers::apk_packages)
 }
 
-/// The `container-image` built-in: its stages, in order, each made by its factory with its part of `options`.
+/// The `container-images` built-in: its stages, in order, each made by its factory with its part of `options`.
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         base_images(),

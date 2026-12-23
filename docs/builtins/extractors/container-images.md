@@ -14,7 +14,7 @@ or fetched, and it needs no `--trust`.
 
 <!-- generated: facts -->
 
-- ID: `container-image`
+- ID: `container-images`
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
 - Drawn by default with: [`architecture`](../renderers/graph.md)
@@ -84,8 +84,8 @@ packages.
 
 ```json
 {
-  "extractor": "container-image",
-  "id": "container-image",
+  "extractor": "container-images",
+  "id": "container-images",
   "renderer": "architecture",
   "title": "Container images"
 }
@@ -121,9 +121,9 @@ packages.
 
 ## How it works
 
-See the [package README](../../../packages/extractors/container-image/README.md)
-and the
-[library's README](../../../packages/extractors/containerfile/README.md).
+See the
+[package README](../../../packages/extractors/container-images/README.md) and
+the [library's README](../../../packages/extractors/containerfile/README.md).
 
 ## Build your own
 

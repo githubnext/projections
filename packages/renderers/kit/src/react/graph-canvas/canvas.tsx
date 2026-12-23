@@ -320,7 +320,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       widths,
       footer: comparing,
       ...(grow ? {grow} : {}),
-      ...(compact.size ? {heights: new Map([...compact].map(([id, card]) => [id, card.height]))} : {}),
+      ...(compact.size ? {heights: new Map([...compact].map(([id, card]) => [id, card.height])), onePort: new Set(compact.keys())} : {}),
       ...(headings ? {headings} : {}),
       ...(held ? {held} : {}),
       ...(diff ? {diffOnly: {heights}} : {}),

@@ -20,16 +20,13 @@ export function assignPorts(geometry: RoutingGeometry, state: RoutingState): Rou
  * parts (two routes enter at its thirds), never closer than `portInset` to
  * its corners (see `spreadPorts`), so converging routes keep their order,
  * their arrowheads stand well apart, and a lone route arrives in the middle.
+ * The routes into a card with one port (`RoutingInput.onePort`) all arrive in
+ * its middle, as they do on a face too short to spread them.
  */
 export function assign(ctx: RoutingContext, target: string, ordered: readonly Segment[]): void {
-  const {across, at, box, breadth, inFace} = ctx
+  const {across, at, box, inFace} = ctx
   const middle = across(box(target))
-  const offsets = ctx.input.blocks?.has(target)
-    ? blockPorts(
-        ordered.map(segment => across(segment.start) - middle),
-        breadth(target),
-      )
-    : spreadPorts(ordered.length, breadth(target), breadth(target) / (ordered.length + 1))
+  const offsets = portOffsets(ctx, target, ordered, middle)
   for (const [index, segment] of ordered.entries()) {
     const end = at(inFace(target), middle + offsets[index]!)
     const moved = !segment.end || Math.hypot(segment.end.x - end.x, segment.end.y - end.y) > layoutEpsilon
@@ -37,6 +34,19 @@ export function assign(ctx: RoutingContext, target: string, ordered: readonly Se
     // A route already built follows its port.
     if (moved && segment.route) build(ctx, segment)
   }
+}
+
+/** Each route's port on the in face of `target`, as an offset from its `middle`, in their order (see `assign`). */
+function portOffsets(ctx: RoutingContext, target: string, ordered: readonly Segment[], middle: number): number[] {
+  const {across, breadth} = ctx
+  if (ctx.input.onePort?.has(target)) return ordered.map(() => 0)
+  if (ctx.input.blocks?.has(target)) {
+    return blockPorts(
+      ordered.map(segment => across(segment.start) - middle),
+      breadth(target),
+    )
+  }
+  return spreadPorts(ordered.length, breadth(target), breadth(target) / (ordered.length + 1))
 }
 
 /** Routes into one card in the order they leave their sources, as `assign` first places their ports. */

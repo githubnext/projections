@@ -212,6 +212,21 @@ test('in a boundary too, cards side by side in a layer share their top, however 
   }
 })
 
+test('routes into a card with one port meet at the middle of its in face, however tall it is', async () => {
+  const edges = ['a', 'b', 'c'].map(from => ({id: `${from}->folded`, from, to: 'folded', kind: 'calls'}))
+  for (const orientation of ['vertical', 'horizontal']) {
+    const nodes = onePort => [
+      ...['a', 'b', 'c'].map(id => ({id, kind: 'component'})),
+      {id: 'folded', kind: 'component', height: 60, width: 160, onePort},
+    ]
+    const across = orientation === 'vertical' ? 'x' : 'y'
+    const arrivals = layout => new Set(edges.map(edge => Math.round(layout.ports.get(edge.id).to[across])))
+    // A face tall (or wide) enough spreads the routes into it; a card with one port takes them all in its middle.
+    assert.ok(arrivals(await layoutGraph(nodes(undefined), edges, {orientation})).size > 1, `${orientation}: spread`)
+    assert.deepEqual([...arrivals(await layoutGraph(nodes(true), edges, {orientation}))], [0], `${orientation}: one port`)
+  }
+})
+
 test('a boundary is laid out at least as wide as its heading needs, and a wider heading lays it out again', async () => {
   const edges = [{id: 'contains:module->card', from: 'module', to: 'card', kind: 'contains'}]
   const nodes = headingWidth => [

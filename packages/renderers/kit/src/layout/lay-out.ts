@@ -161,6 +161,7 @@ export async function layOut(
       cards: new Set([...[...points.keys()].filter(id => !groups.has(id) && !blockOf.has(id)), ...blocks.keys()]),
       blocks: new Set(blocks.keys()),
       loose: unlinked,
+      onePort: new Set(ordered.filter(node => node.onePort === true).map(node => node.id)),
       direction,
       gap,
       grid: Boolean(grid),

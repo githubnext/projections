@@ -186,6 +186,11 @@ export interface LayoutNode {
    * boundary is laid out at least this wide, so its heading stays inside its outline. Unused for a card.
    */
   headingWidth?: number | undefined
+  /**
+   * Whether the routes into the card all meet its in face at one port, its middle, however tall it is, as they do on a
+   * one-line card (see `GraphTransitionOptions.onePort`).
+   */
+  onePort?: boolean | undefined
 }
 
 /**

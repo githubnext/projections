@@ -100,6 +100,7 @@ export function stageLayout(
           ...(height !== cardHeight(kind) ? {height} : {}),
           ...(width !== undefined && width !== cardWidth ? {width} : {}),
           ...(headingWidth === undefined ? {} : {headingWidth}),
+          ...(options.onePort?.has(row.id) ? {onePort: true} : {}),
         }
       })
   // Every step keeps its reference's (the union's) boundaries, so a boundary emptied by removals never becomes a card,

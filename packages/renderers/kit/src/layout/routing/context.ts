@@ -34,6 +34,8 @@ export interface RoutingInput {
   readonly blocks?: ReadonlySet<string>
   /** Cards with no relationships, placed in room the others leave: routes keep clear of them, but never run between them and the others. */
   readonly loose?: ReadonlySet<string>
+  /** Cards whose routes in all meet at the middle of their in face (`LayoutNode.onePort`). */
+  readonly onePort?: ReadonlySet<string>
   readonly direction: 'DOWN' | 'RIGHT'
   readonly gap: number
   /** Whether the cards are on a grid of columns, so `polylines` go around every card (see `snapToGrid`). */

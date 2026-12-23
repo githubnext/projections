@@ -131,6 +131,12 @@ export interface GraphTransitionOptions {
    */
   headings?: ReadonlyMap<string, number>
   /**
+   * Cards whose routes in all meet at one port and one arrowhead, at the middle of their in face, however many lines
+   * their text takes (`LayoutNode.onePort`), such as compact cards (`compactCard`): a quiet card stands for what it
+   * folds, so the routes into it read as one.
+   */
+  onePort?: ReadonlySet<string>
+  /**
    * How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`):
    * routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other.
    */

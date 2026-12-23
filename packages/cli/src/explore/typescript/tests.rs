@@ -1253,26 +1253,33 @@ fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_
         message.starts_with("compilerOptions.types in packages/test-utils/tsconfig.base.json names"),
         "{message}"
     );
-    // Under typeRoots, an entry is looked up only there: in a directory of the package that only its build makes, or in
-    // a committed one.
-    std::fs::write(
-        &tsconfig,
-        r#"{"include": ["src"], "compilerOptions": {"typeRoots": ["../types/dist/types"], "types": ["globals"]}}"#,
-    )
-    .unwrap();
+    // Under typeRoots, an entry is looked up only there: where the package declares an entry point its build makes,
+    // or in a committed directory.
+    let roots = |roots: &str, types: &str| {
+        std::fs::write(
+            &tsconfig,
+            format!(r#"{{"include": ["src"], "compilerOptions": {{"typeRoots": {roots}, "types": {types}}}}}"#),
+        )
+        .unwrap();
+    };
+    let globals = "names globals, of @acme/types, a package of this repository whose type definitions aren't committed (packages/types/dist/globals.d.ts is build output)";
+    roots(r#"["../types/dist"]"#, r#"["globals"]"#);
     let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
-    assert!(
-        message.contains("names globals, of @acme/types, a package of this repository whose type definitions aren't committed (packages/types/dist/types/globals/index.d.ts is build output)"),
-        "{message}"
-    );
-    std::fs::write(
-        &tsconfig,
-        r#"{"include": ["src"], "compilerOptions": {"typeRoots": ["./types", "../types/dist/types"], "types": ["globals"]}}"#,
-    )
-    .unwrap();
+    assert!(message.contains(globals), "{message}");
+    roots(r#"["./types", "../types/dist"]"#, r#"["globals"]"#);
     let mut rooted = files.clone();
     rooted.push("packages/test-utils/types/globals/index.d.ts".to_owned());
     assert_eq!(needs(&rooted), json!([]));
+    // An installed root where a package the repository doesn't have is installed ends the lookup, as the compiler's does,
+    // and a package's build makes only the entry points it declares: neither blames it for `node`.
+    std::fs::create_dir_all(root.path().join("packages/test-utils/node_modules/@types/node")).unwrap();
+    roots(r#"["./node_modules/@types", "../types/dist"]"#, r#"["node"]"#);
+    assert_eq!(needs(&files), json!([]));
+    roots(r#"["../types/dist"]"#, r#"["node"]"#);
+    assert_eq!(needs(&files), json!([]));
+    roots(r#"["./node_modules/@types", "../types/dist"]"#, r#"["node", "globals"]"#);
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains(globals), "{message}");
     // A package directory under a type root resolves as its manifest says, though the manifest is committed.
     std::fs::write(
         &tsconfig,
@@ -1332,7 +1339,7 @@ fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
             &files,
             &[Missing::Module("vitest"), Missing::File("node_modules/@acme/core/dist/index.js")]
         ),
-        core("packages/core/dist/index.js")
+        core("packages/core/dist")
     );
     assert_eq!(
         note(&files, &[Missing::TypesEntry("fixture-node")]),
@@ -1344,7 +1351,7 @@ fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
     );
     assert_eq!(
         note(&files, &[Missing::File("packages/typed/dist/index.js")]),
-        Some(built("packages/typed/dist/index.js", "@acme/typed", "packages/typed"))
+        Some(built("packages/typed/dist", "@acme/typed", "packages/typed"))
     );
     // A source that isn't there, or a package the repository doesn't have, is no build's output.
     assert_eq!(note(&files, &[Missing::File("packages/core/src/gone.ts")]), None);
@@ -1355,7 +1362,7 @@ fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
     assert_eq!(note(&files, &[Missing::Module("@acme/core")]), None);
     assert_eq!(
         note(&files, &[Missing::File("packages/core/dist/index.js")]),
-        core("packages/core/dist/index.js")
+        core("packages/core/dist")
     );
     // A manifest reached through a linked directory is never read: it may lead outside the checkout.
     #[cfg(unix)]

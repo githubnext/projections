@@ -62,22 +62,24 @@ pub(crate) enum Missing<'a> {
     File(&'a str),
 }
 
-/// A package of the repository whose build output a failed extraction couldn't find.
+/// A package of the repository whose build output a failed extraction couldn't find, all as its manifest says (never
+/// a path the failure quoted, `.decisions/0034`): its name, its directory, and the output: an entry point, or the
+/// directory its entry points are built in.
 #[derive(Debug)]
 pub(crate) struct UnbuiltOutput {
     name: String,
     directory: String,
-    file: String,
+    output: String,
 }
 
 impl UnbuiltOutput {
     /// What it means for the failure, in place of what installing packages would do: it needs a build, which only a
     /// prepare step makes in each revision's workspace.
     pub(crate) fn note(&self) -> String {
-        let Self { name, directory, file } = self;
+        let Self { name, directory, output } = self;
         let package = if directory.is_empty() { "it" } else { directory.as_str() };
         format!(
-            "{file} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {package} in {}, which runs in each revision's workspace (with --trust).",
+            "{output} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {package} in {}, which runs in each revision's workspace (with --trust).",
             super::imports::environment_file()
         )
     }
@@ -86,8 +88,8 @@ impl UnbuiltOutput {
 /// The first of `missing` that is build output of one of the repository's packages that isn't there, in the revision
 /// checked out at `project` whose own files are `files` (project-relative): what the build need rule
 /// ([`super::imports::needed`]) says a revision needs built. A types entry or module names a package whose files it
-/// reaches, as the compiler resolves it, aren't there; a file lies in a directory where a package's build puts an
-/// entry point it declares and that the revision doesn't track. Manifests are read only as regular files inside the
+/// reaches, as the compiler resolves it, aren't there (named by the first); a file lies in a directory where a package's
+/// build puts an entry point it declares and that the revision doesn't track (named by that directory). Manifests are read only as regular files inside the
 /// checkout, never through a link, at most [`MOST_MANIFESTS_READ`] of [`MAX_MANIFEST_BYTES`] each.
 pub(crate) fn unbuilt_output(project: &Path, files: &[String], missing: &[Missing<'_>]) -> Option<UnbuiltOutput> {
     let manifests: Vec<&String> = files
@@ -109,7 +111,7 @@ pub(crate) fn unbuilt_output(project: &Path, files: &[String], missing: &[Missin
         Some((!reached.iter().any(there)).then(|| UnbuiltOutput {
             name: name.to_owned(),
             directory: package.directory.clone(),
-            file: first.clone(),
+            output: first.clone(),
         }))
     };
     missing.iter().find_map(|missing| match missing {
@@ -128,20 +130,20 @@ pub(crate) fn unbuilt_output(project: &Path, files: &[String], missing: &[Missin
                 .iter()
                 .filter(|(_, package)| package.directory.is_empty() || file.starts_with(&format!("{}/", package.directory)))
                 .max_by_key(|(_, package)| package.directory.len())?;
-            builds(&listed, package, &file).then(|| UnbuiltOutput {
+            builds(&listed, package, &file).map(|output| UnbuiltOutput {
                 name: name.clone(),
                 directory: package.directory.clone(),
-                file,
+                output,
             })
         }
     })
 }
 
-/// Whether `file`, which isn't there, is `package`'s build output: in the directory (never the package's own) where it
-/// builds an entry point it declares, its types or what Node loads (`dist/`, for `./dist/index.d.ts`), when the revision
-/// tracks nothing there (none of `listed`).
-fn builds(listed: &BTreeSet<&str>, package: &super::imports::Workspace, file: &str) -> bool {
-    package.entry_points().any(|target| {
+/// The directory, when `file` (which isn't there) is in one, where `package` builds an entry point it declares, its
+/// types or what Node loads (`dist`, for `./dist/index.d.ts`), never the package's own and only one the revision tracks
+/// nothing in (none of `listed`).
+fn builds(listed: &BTreeSet<&str>, package: &super::imports::Workspace, file: &str) -> Option<String> {
+    package.entry_points().find_map(|target| {
         // A pattern's targets are a directory's files: the part before its `*` says which.
         let fixed = target.split('*').next().unwrap_or_default();
         let directory = format!("{}/", tsconfig::parent(fixed));
@@ -149,7 +151,8 @@ fn builds(listed: &BTreeSet<&str>, package: &super::imports::Workspace, file: &s
             .range(directory.as_str()..)
             .next()
             .is_some_and(|tracked| tracked.starts_with(&directory));
-        directory != format!("{}/", package.directory) && !tracked && file.starts_with(&directory)
+        let output = directory != format!("{}/", package.directory) && !tracked && file.starts_with(&directory);
+        output.then(|| directory.trim_end_matches('/').to_owned())
     })
 }
 

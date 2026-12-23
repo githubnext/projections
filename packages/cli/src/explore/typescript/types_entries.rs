@@ -17,8 +17,7 @@ const INSTALLED: &str = "node_modules";
 /// What an entry's own declaration file under a type root ends with.
 const DECLARATION: &str = ".d.ts";
 
-/// The file in an entry's directory under a type root the compiler reads when its manifest names none, which a need
-/// names as what a build makes.
+/// The file in an entry's directory under a type root the compiler reads when its manifest names none.
 const INDEX: &str = "index.d.ts";
 
 /// The scope the compiler looks up type packages in first, as `@types/<entry>`.
@@ -26,8 +25,8 @@ const TYPES_SCOPE: &str = "@types";
 
 /// Where looking up a `compilerOptions.types` entry in one place leads.
 enum Lookup<'a> {
-    /// To a committed file: it resolves at every revision.
-    Committed,
+    /// To a committed file, or a package an install provides: it resolves at every revision, and the compiler stops.
+    Resolved,
     /// Only to build output of the repository's package `name`: `target`, the first file, which the working tree may
     /// have built (`local`).
     Unbuilt { name: &'a str, target: String, local: bool },
@@ -109,7 +108,7 @@ fn reached<'a>(project: &Path, listed: &BTreeSet<&str>, name: &'a str, package: 
         return Lookup::Elsewhere;
     };
     if reached.iter().any(|file| listed.contains(file.as_str())) {
-        Lookup::Committed
+        Lookup::Resolved
     } else {
         Lookup::Unbuilt {
             name,
@@ -119,9 +118,10 @@ fn reached<'a>(project: &Path, listed: &BTreeSet<&str>, name: &'a str, package: 
     }
 }
 
-/// Where an `entry` looked up under each of `roots` in turn leads: to a committed file under any of them, else to the
-/// first that is build output of one of `dependencies` (a `node_modules` root, or a directory of one of those packages
-/// under which nothing is committed).
+/// Where an `entry` looked up under each of `roots` in turn leads, stopping where it resolves as the compiler does: at
+/// a committed file, or at a `node_modules` root where a package that isn't one of `dependencies` is installed (an
+/// install provides it at every revision). Else to the first that is build output of one of them: under a `node_modules` root, or where one's entry point
+/// is built.
 fn under_roots<'a>(
     project: &Path,
     listed: &BTreeSet<&str>,
@@ -132,11 +132,14 @@ fn under_roots<'a>(
     let mut first = Lookup::Elsewhere;
     for root in roots {
         let lookup = match installed_name(root, entry) {
-            Some(name) => package(project, listed, dependencies, &name),
+            Some(name) if dependencies.contains_key(split(&name).0) => package(project, listed, dependencies, &name),
+            // Another package resolves there when it is installed, as the working tree shows.
+            Some(name) if installed_under(project, root, &name) => Lookup::Resolved,
+            Some(_) => Lookup::Elsewhere,
             None => under_root(project, listed, dependencies, root, entry),
         };
         match lookup {
-            Lookup::Committed => return Lookup::Committed,
+            Lookup::Resolved => return Lookup::Resolved,
             Lookup::Unbuilt { .. } if matches!(first, Lookup::Elsewhere) => first = lookup,
             Lookup::Unbuilt { .. } | Lookup::Elsewhere => {}
         }
@@ -145,7 +148,8 @@ fn under_roots<'a>(
 }
 
 /// Where an `entry` looked up under the directory `root` leads, trying what the compiler does in order: its own
-/// `.d.ts`, then its directory as a package (what its manifest names, else its `index.d.ts`).
+/// `.d.ts`, then its directory as a package (what its manifest names, else its `index.d.ts`). Only an entry point one of
+/// `dependencies` declares there is its build output: anything else isn't the repository's to build.
 fn under_root<'a>(
     project: &Path,
     listed: &BTreeSet<&str>,
@@ -157,7 +161,7 @@ fn under_root<'a>(
         return Lookup::Elsewhere;
     };
     if listed.contains(own.as_str()) {
-        return Lookup::Committed;
+        return Lookup::Resolved;
     }
     // A package of the repository there resolves as its manifest says, which a committed manifest doesn't prove.
     if let Some((name, package)) = dependencies.iter().find(|(_, package)| package.directory == directory) {
@@ -169,16 +173,41 @@ fn under_root<'a>(
         .iter()
         .any(|file| listed.contains(file.as_str()))
     {
-        return Lookup::Committed;
+        return Lookup::Resolved;
     }
-    match output_of(listed, dependencies, root) {
-        Some(name) => Lookup::Unbuilt {
+    let declared = |target: &String| match target.split_once('*') {
+        // A pattern's target: any file it matches.
+        Some((before, after)) => own.starts_with(before) && own.ends_with(after),
+        None => *target == own || target.starts_with(&format!("{directory}/")),
+    };
+    let Some((name, target)) = dependencies
+        .iter()
+        .find_map(|(name, package)| Some((*name, package.entry_points().find(|target| declared(target))?)))
+    else {
+        return Lookup::Elsewhere;
+    };
+    let target = if target.contains('*') { own } else { target };
+    if listed.contains(target.as_str()) {
+        Lookup::Resolved
+    } else {
+        Lookup::Unbuilt {
             name,
-            local: [&own, &index].iter().any(|file| project.join(file).is_file()),
-            target: index,
-        },
-        None => Lookup::Elsewhere,
+            local: project.join(&target).is_file(),
+            target,
+        }
     }
+}
+
+/// Whether the package `name` is installed in the working tree under the `node_modules` root `root` (its directory there:
+/// without the scope a scope root already is).
+fn installed_under(project: &Path, root: &str, name: &str) -> bool {
+    let scoped = root.rsplit('/').next().is_some_and(|last| last.starts_with('@'));
+    let relative = if scoped {
+        name.split_once('/').map_or(name, |(_, rest)| rest)
+    } else {
+        name
+    };
+    project.join(root).join(relative).is_dir()
 }
 
 /// The package name an entry is under a `node_modules` root (`node_modules`, or a scope in one: `node_modules/@acme`,
@@ -194,20 +223,6 @@ fn installed_name(root: &str, entry: &str) -> Option<String> {
     } else {
         None
     }
-}
-
-/// The package of `dependencies` whose build output `root` is: the innermost whose directory holds it, when nothing
-/// under it is committed.
-fn output_of<'a>(listed: &BTreeSet<&str>, dependencies: &BTreeMap<&'a str, &Workspace>, root: &str) -> Option<&'a str> {
-    let prefix = format!("{root}/");
-    if listed.range(prefix.as_str()..).next().is_some_and(|file| file.starts_with(&prefix)) {
-        return None;
-    }
-    dependencies
-        .iter()
-        .filter(|(_, package)| package.directory.is_empty() || prefix.starts_with(&format!("{}/", package.directory)))
-        .max_by_key(|(_, package)| package.directory.len())
-        .map(|(name, _)| *name)
 }
 
 /// What a need for `name`'s build, which `entry` reaches at its build output `target`, says: `about` it (that the

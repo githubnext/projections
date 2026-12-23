@@ -606,7 +606,7 @@ test('without a lockfile, a package shows its declared range, and a range update
     same(declare('app', 'zod', '^3')),
     // Another workspace declares a second range.
     added(declare('web', 'zod', '^3.1')),
-    // One declaration moves to a range another already has: the ranges shown stay `^1.2, ^1.3`.
+    // One declaration moves to a range another already has: the ranges shown stay `^1.2, ^1.3`, so only the edge changes.
     modified(declare('app', 'ms', '^1.2'), declare('app', 'ms', '^1.3')),
     same(declare('web', 'ms', '^1.2')),
     same(declare('api', 'ms', '^1.3')),
@@ -642,21 +642,21 @@ test('without a lockfile, a package shows its declared range, and a range update
   assert.deepEqual(shownRanges('package:left-pad'), ['modified', '^1.2', '^1.3'])
   assert.deepEqual(versionStatus(left), [{status: 'modified', glyph: '↑', icon: 'upgraded', label: 'Minor upgrade'}])
   assert.deepEqual(shownRanges('package:zod'), ['modified', '^3', '^3, ^3.1'])
-  assert.deepEqual(shownRanges('package:ms'), ['modified', '^1.2, ^1.3', '^1.2, ^1.3'])
+  assert.deepEqual(shownRanges('package:ms'), ['unchanged', '^1.2, ^1.3', '^1.2, ^1.3'])
   assert.deepEqual(shownRanges('package:debug'), ['modified', '^4.1', '^4.3'])
   // A resolved package keeps its version and status.
   assert.deepEqual(shownRanges('package:react'), ['unchanged', '18.3.1', '18.3.1'])
   // Each changed package changes in one step: the first that changes one of its declarations.
   const changedIn = steps => steps.map(step => step.entities.toSorted())
-  const once = [['package:debug', 'package:left-pad', 'package:ms', 'package:zod'], []]
+  const once = [['package:debug', 'package:left-pad', 'package:zod'], []]
   assert.deepEqual(changedIn(view.schedule), once)
   assert.deepEqual(changedIn(view.model.steps), once)
   assert.deepEqual(
     dependencyFacts(model).map(fact => [fact.id, fact.ids.toSorted()]),
     [
       ['minor-upgraded', ['package:debug', 'package:left-pad']],
-      ['changed', ['package:ms', 'package:zod']],
-      ['direct', ['package:debug', 'package:left-pad', 'package:ms', 'package:zod']],
+      ['changed', ['package:zod']],
+      ['direct', ['package:debug', 'package:left-pad', 'package:zod']],
     ],
   )
   // A scope that leaves a dependent out shows the whole comparison's ranges.
@@ -726,6 +726,63 @@ test('a declaration moved to another group with the same range leaves its versio
       ['major-upgraded', ['package:trustme']],
       ['direct', ['package:trustme']],
     ],
+  )
+})
+
+test('a declaration added or removed with a range its package already has leaves the package unchanged', () => {
+  // opam packages that add `ocaml >= 4.14`, which another package already requires: ocaml's ranges stay the same.
+  const pkg = name => ({id: `package:${name}`, kind: 'package', label: name})
+  const declare = (from, to, version) => ({
+    id: `dependency:["${from}","depends","${to}"]`,
+    kind: 'depends',
+    from: `package:${from}`,
+    to: `package:${to}`,
+    data: {version},
+  })
+  const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
+  const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
+  const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
+  const names = ['dune', 'dune-rpc', 'chrome-trace', 'xdg', 'ocaml', 'csexp', 'stdune']
+  const entities = names.map(name => same(pkg(name)))
+  const relationships = [
+    same(declare('dune', 'ocaml', '>= 4.14')),
+    same(declare('dune-rpc', 'ocaml', '>= 5.4')),
+    // Added and removed with a range ocaml is already declared with.
+    added(declare('chrome-trace', 'ocaml', '>= 4.14')),
+    added(declare('xdg', 'ocaml', '>= 5.4')),
+    same(declare('dune', 'csexp', '>= 1.5')),
+    removed(declare('dune-rpc', 'csexp', '>= 1.5')),
+    // A declaration added with a range stdune isn't declared with yet changes its ranges.
+    same(declare('dune', 'stdune', '= 3.20')),
+    added(declare('dune-rpc', 'stdune', '= 3.21')),
+  ]
+  const rowsOf = new Map(entities.map(row => [row.id, row.id]))
+  const model = {
+    mode: 'comparison',
+    schema: 'graph/v0',
+    before: {},
+    after: {},
+    entities,
+    relationships,
+    entityRow: {before: rowsOf, after: rowsOf},
+    steps: [{index: 0, kind: 'restructure', entities: [], relationships: relationships.filter(isChanged).map(row => row.id)}],
+    reverse: 'mirror',
+  }
+  const view = dependencyView(model, model.steps, new Set())
+  const shown = id => {
+    const row = viewRow(view, id)
+    return [row.status, shownVersionOf(row.before), shownVersionOf(row.after)]
+  }
+  assert.deepEqual(shown('package:ocaml'), ['unchanged', '>= 4.14, >= 5.4', '>= 4.14, >= 5.4'])
+  assert.deepEqual(shown('package:csexp'), ['unchanged', '>= 1.5', '>= 1.5'])
+  assert.deepEqual(shown('package:stdune'), ['modified', '= 3.20', '= 3.20, = 3.21'])
+  assert.deepEqual(
+    view.schedule.map(step => step.entities),
+    [['package:stdune']],
+  )
+  assert.deepEqual(
+    dependencyFacts(model).map(fact => [fact.id, fact.ids]),
+    [['changed', ['package:stdune']]],
   )
 })
 

@@ -1,6 +1,17 @@
-//! The modifiers chained after a route.
+//! The modifiers chained after a route. A constraint that can't be read is kept on the route, as written, rather
+//! than listed apart from it: the route is still there, at the path it declares.
 
 use super::*;
+
+/// A modifier as written: `where('song', config('routes.song'))`.
+fn written(env: &Env, link: &Link) -> String {
+    let args: Vec<String> = link
+        .args
+        .iter()
+        .map(|arg| format!("{}{}", if arg.spread { "..." } else { "" }, env.text(&arg.value)))
+        .collect();
+    format!("{}({})", link.name, args.join(", "))
+}
 
 impl Router<'_> {
     /// The modifiers chained after a route: `->name()`, `->middleware()`, `->where()`, ...
@@ -28,7 +39,7 @@ impl Router<'_> {
                             route.wheres.insert(parameter, pattern.clone());
                         }
                     }
-                    _ => self.unresolved(env, link.expr, "the constraint is computed", group),
+                    _ => route.computed.push(written(env, link)),
                 }
                 continue;
             }
@@ -57,9 +68,9 @@ impl Router<'_> {
                         (Some(name), Some(pattern)) => {
                             route.wheres.insert(name, pattern);
                         }
-                        _ => self.unresolved(env, link.expr, "the constraint is computed", group),
+                        _ => route.computed.push(written(env, link)),
                     },
-                    None => self.unresolved(env, link.expr, "the constraint is computed", group),
+                    None => route.computed.push(written(env, link)),
                 },
                 "domain" => match self.string(env, first) {
                     Some(domain) => route.domain = Some(domain),

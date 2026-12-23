@@ -1127,7 +1127,12 @@ test('text-breaks, kind-lines and label-lines read every view, counting like fin
 })
 
 test("wrap-before-cut's break opportunities are the kit's, and a middle cut is read on both sides", async () => {
-  const {breakOpportunities, couldWrap, hashCut} = await import('../dist/src/measure/text-cuts/shared.js')
+  const {breakOpportunities, couldWrap, hashCut, punctuationBreaks} = await import('../dist/src/measure/text-cuts/shared.js')
+  // As the kit's `runBreaks`: a run's punctuation, read a grapheme at a time (Copilot review of #1741).
+  assert.deepEqual(punctuationBreaks(String.raw`www|mobile)\.)?(?:`), [3, 4, 11, 14, 15])
+  assert.deepEqual(punctuationBreaks('qqqqqq😀rrrrrr'), [6, 8])
+  assert.deepEqual(punctuationBreaks('cafe\u0301ria'), [])
+  assert.deepEqual(punctuationBreaks('𝐀𝐁𝐂𝐃𝐄𝐅'), [])
   // As the kit's `textBreaks` (its wrap tests): an acronym's end and a word after digits, no break inside a version's
   // number or before a closing bracket.
   assert.deepEqual(breakOpportunities('HTTPServer'), [4])

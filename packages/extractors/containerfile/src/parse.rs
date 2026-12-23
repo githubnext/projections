@@ -81,10 +81,7 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
                         let expand = |word: &str| expand(word, &scope).0;
                         match shell::pipelines(&script, &expand) {
                             Ok(pipelines) => instruction.run = pipelines,
-                            Err(error) => file.skipped.push(format!(
-                                "the RUN on line {}, which the shell parser can't read ({error})",
-                                instruction.line
-                            )),
+                            Err(why) => file.skipped.push(format!("the RUN on line {}, {why}", instruction.line)),
                         }
                     }
                     _ => {}

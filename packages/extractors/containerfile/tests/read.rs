@@ -233,3 +233,19 @@ ADD https://${UNSET}@downloads.example.com/add/4.0.0/add.tgz?sig=secret /tmp/
         ]
     );
 }
+
+#[test]
+fn a_skipped_run_is_named_by_its_line_never_its_text() {
+    let deep = format!("RUN {}echo ghp_secret{}", "(".repeat(5000), ")".repeat(5000));
+    let text = format!("FROM alpine:3.20\nRUN echo ghp_secret && && true\n{deep}\n");
+    let file = parse("Dockerfile", &text).unwrap();
+    assert_eq!(
+        file.skipped,
+        [
+            "the RUN on line 2, which the shell parser can't read",
+            "the RUN on line 3, whose brackets nest deeper than the shell parser reads",
+        ]
+    );
+    let extraction = extract(vec![file], defaults(&Options::default())).unwrap();
+    assert!(!extraction.to_string().contains("ghp_secret"));
+}

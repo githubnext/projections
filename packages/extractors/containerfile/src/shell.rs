@@ -5,15 +5,41 @@ use crate::model::{ShellCommand, ShellPipeline};
 use brush_parser::ast::{Command, CommandPrefixOrSuffixItem, CompoundCommand, CompoundList};
 use brush_parser::{ParserOptions, parse_tokens, tokenize_str};
 
-/// The pipelines `script` runs, in order, with each word unquoted and expanded by `expand`; or why it couldn't be read.
-pub(crate) fn pipelines(script: &str, expand: &dyn Fn(&str) -> String) -> Result<Vec<ShellPipeline>, String> {
-    let tokens = tokenize_str(script).map_err(|error| error.to_string())?;
-    let program = parse_tokens(&tokens, &ParserOptions::default()).map_err(|error| error.to_string())?;
+/// How deep brackets may nest in a `RUN` before it is skipped unread: the shell parser recurses on each level, so a
+/// deeper one could exhaust the stack.
+pub const MAX_NESTING: usize = 64;
+
+/// The pipelines `script` runs, in order, with each word unquoted and expanded by `expand`; or why it couldn't be read,
+/// which never quotes it.
+pub(crate) fn pipelines(script: &str, expand: &dyn Fn(&str) -> String) -> Result<Vec<ShellPipeline>, &'static str> {
+    if nesting(script) > MAX_NESTING {
+        return Err("whose brackets nest deeper than the shell parser reads");
+    }
+    // The parser's error quotes the script, which may hold a secret: only the line is named.
+    let unreadable = "which the shell parser can't read";
+    let tokens = tokenize_str(script).map_err(|_| unreadable)?;
+    let program = parse_tokens(&tokens, &ParserOptions::default()).map_err(|_| unreadable)?;
     let mut pipelines = vec![];
     for list in &program.complete_commands {
         read_list(list, expand, &mut pipelines);
     }
     Ok(pipelines)
+}
+
+/// The deepest `script`'s parentheses and braces nest, counted before the shell parser reads it.
+fn nesting(script: &str) -> usize {
+    let (mut depth, mut deepest) = (0usize, 0usize);
+    for c in script.chars() {
+        match c {
+            '(' | '{' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            ')' | '}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    deepest
 }
 
 /// Adds the pipelines of `list` to `into`.
@@ -118,6 +144,17 @@ mod tests {
             words("if true; then curl https://example.com; fi; echo done"),
             [vec!["echo", "done"]]
         );
+    }
+
+    #[test]
+    fn a_script_nested_too_deep_is_not_parsed() {
+        let deep = format!("{}true{}", "(".repeat(5000), ")".repeat(5000));
+        assert_eq!(
+            pipelines(&deep, &|word| word.to_owned()).unwrap_err(),
+            "whose brackets nest deeper than the shell parser reads"
+        );
+        let shallow = format!("{}true{}", "( ".repeat(MAX_NESTING), " )".repeat(MAX_NESTING));
+        assert_eq!(words(&shallow), [vec!["true"]]);
     }
 
     #[test]

@@ -8,7 +8,7 @@ import {internalDeclaration, stripsInternal} from './internal.ts'
 
 /**
  * Whether a program with `stripInternal` leaves `item` out of its entry point's declaration file by the statements
- * exporting it: an `@internal` named or namespace re-export on the way to its declaration, or, for a name the entry
+ * exporting it: a hop on the way to its declaration that only `@internal` named or namespace re-exports make, or, for a name the entry
  * point gets from `export * from …` alone, every such statement of the entry point that exports it.
  */
 export function strippedExport(api: Api, item: Export): boolean {
@@ -25,7 +25,9 @@ export function strippedExport(api: Api, item: Export): boolean {
     return !own && starsOnly(api, checker, source, name)
   }
   for (let step: TypeScript.Symbol | undefined = alias; step && step.flags & ts.SymbolFlags.Alias; step = immediate(checker, step)) {
-    if ((step.declarations ?? []).some(declaration => internalStatement(ts, declaration))) return true
+    // A name another statement also exports, publicly, stays.
+    const declarations = step.declarations ?? []
+    if (declarations.length && declarations.every(declaration => internalStatement(ts, declaration))) return true
   }
   return false
 }

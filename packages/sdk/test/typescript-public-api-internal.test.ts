@@ -179,6 +179,11 @@ export enum Level {
   High = 2,
 }
 
+export enum Hidden {
+  /** @internal */
+  Only = 'only',
+}
+
 export class Hashed {
   /** @internal */
   #secret = 1
@@ -212,6 +217,8 @@ test('under stripInternal, a kept declaration is described as its declaration fi
   assert.equal(stripped.get('Types')?.signature, 'namespace Types { interface Shown { a: string } }')
   assert.equal(stripped.get('Level')?.signature, 'enum Level { Low = 0, High = 2 }')
   assert.doesNotMatch(JSON.stringify(stripped.get('Level')?.contract), /Secret/u)
+  assert.equal(stripped.get('Hidden')?.signature, 'enum Hidden {}')
+  assert.match(JSON.stringify(stripped.get('Hidden')?.contract), /"text":"\{\}"/u)
   const kept = await dataOf(t, false)
   assert.deepEqual(native(kept.get('Branded')), {nominalBrand: true, staticNominalBrand: true})
   assert.match(String(kept.get('Types')?.signature), /interface Hidden/u)

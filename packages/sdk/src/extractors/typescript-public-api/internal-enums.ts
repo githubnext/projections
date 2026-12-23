@@ -41,7 +41,8 @@ function withoutEntries(contract: Json | undefined, keys: ReadonlySet<string>): 
   const entries = topLevel(text.slice(OBJECT_TYPE.open.length, -OBJECT_TYPE.close.length)).filter(
     entry => !keys.has(entry.slice(0, entry.indexOf(': '))),
   )
-  return {...contract, type: {...type, text: `${OBJECT_TYPE.open}${entries.join(MEMBER_SEPARATOR)}${OBJECT_TYPE.close}`}}
+  const written = entries.length ? `${OBJECT_TYPE.open}${entries.join(MEMBER_SEPARATOR)}${OBJECT_TYPE.close}` : OBJECT_TYPE.empty
+  return {...contract, type: {...type, text: written}}
 }
 
 /** An object type's members, split where they are separated outside any string. */

@@ -39,7 +39,7 @@ export const STATIC_VALUE = 'static:variable'
 /** How unnamed members key apart from the type's own and named statics, which use `static <name>` instead. */
 export const UNNAMED_SIDE = {static: 'static:', instance: ''} as const
 
-/** How an object type is written around its members, as an enum's type is: `{ High: 2; Low: 0 }`. */
-export const OBJECT_TYPE = {open: '{ ', close: ' }'} as const
+/** How an object type is written around its members, as an enum's type is: `{ High: 2; Low: 0 }`, or `{}` without any. */
+export const OBJECT_TYPE = {open: '{ ', close: ' }', empty: '{}'} as const
 /** The text between an object type's members, as its type is written. */
 export const MEMBER_SEPARATOR = '; '

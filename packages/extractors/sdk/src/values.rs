@@ -177,10 +177,16 @@ pub fn unique_relationships(relationships: Vec<Value>) -> Vec<Value> {
         .collect()
 }
 
+/// An extraction of `entities` and `relationships`, each number past JavaScript's safe-integer range written as its
+/// digits (`numbers::for_engine`), so the Engine holds what a reader copied from a document as it is.
 pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>, metadata: Option<Value>) -> Value {
+    let (entities, relationships) = (
+        crate::numbers::for_engine(entities.into()),
+        crate::numbers::for_engine(relationships.into()),
+    );
     let mut value = json!({"protocolVersion":crate::PROTOCOL_VERSION,"schema":schema,"entities":entities,"relationships":relationships});
     if let Some(m) = metadata {
-        value["metadata"] = m;
+        value["metadata"] = crate::numbers::for_engine(m);
     }
     value
 }

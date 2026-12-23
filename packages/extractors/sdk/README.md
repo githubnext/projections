@@ -124,12 +124,16 @@ example with tests.
   are deprecated and run through it.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
-  Engine's strict parser, which rejects duplicate keys and unsafe numbers.
+  Engine's strict parser, which rejects duplicate keys and unsafe numbers;
+  `numbers::parse` reads a document's JSON with every integer exact instead.
 - `extraction`, `relationship`, `key`, `stable`, `exported` and friends: build
   extractions with stable, escaped identities; `normalize_extraction` checks and
   normalizes an extraction your data holds, such as a fixture, and `review` is
   the Engine's review of a comparison it holds (whether it changed and how many
   changes are reviewable), to record rather than count its `changes`.
+  `extraction` writes each number past JavaScript's safe-integer range, such as
+  an `int64` bound of `9223372036854775807` copied from a manifest, as a string
+  of its digits (`numbers::for_engine`), which the Engine holds exactly.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys

@@ -672,6 +672,9 @@ the repository (`project_path` or `repository_path`).
 pub fn extraction(schema: &str, entities: Vec<Value>, relationships: Vec<Value>, metadata: Option<Value>) -> Value
 ```
 
+An extraction of `entities` and `relationships`, each number past JavaScript's safe-integer range written as its
+digits (`numbers::for_engine`), so the Engine holds what a reader copied from a document as it is.
+
 ### `fail`
 
 ```rust
@@ -801,6 +804,40 @@ pub fn normalize_extraction(value: &Value) -> Result<Value>
 An extraction as the Engine normalizes it (validated, with its items in
 canonical order), for an extractor whose data holds other extractions, such
 as fixtures. Fails with the Engine's diagnostics when it isn't valid.
+
+### `numbers::big_integer`
+
+```rust
+pub fn big_integer(value: &Value) -> Option<&str>
+```
+
+The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
+
+### `numbers::for_engine`
+
+```rust
+pub fn for_engine(value: Value) -> Value
+```
+
+`value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float
+with no fraction, such as `1e300`), and an integer `parse` kept as its digits, as a string of the number's digits.
+Every other value is unchanged.
+
+### `numbers::parse`
+
+```rust
+pub fn parse(source: &str) -> Result<Value>
+```
+
+`source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`).
+
+### `numbers::text`
+
+```rust
+pub fn text(value: &Value) -> String
+```
+
+`value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is, at any depth.
 
 ### `object`
 
@@ -1637,6 +1674,29 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 ```
 
 The most warnings one extraction reports; the rest are dropped.
+
+### `numbers`
+
+```rust
+pub mod numbers
+```
+
+Numbers as documents write them, which the Engine can't always hold. It
+holds integers to JavaScript's safe-integer range (±9007199254740991), but
+documents bound `int64` values by `9223372036854775807`. `parse` reads a
+document's JSON with every number exact: 64-bit integers as themselves, and
+an integer past even those as its digits, in a string marked as an
+integer's (`big_integer`). `for_engine` writes a value the Engine can
+hold, each number past its range as a string of the number's digits, which
+`extraction` does for every extraction, so a reader can copy what a
+document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
+
+| Member | Signature | Description |
+|---|---|---|
+| `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `for_engine` | `pub fn for_engine(value: Value) -> Value` | `value` as the Engine holds it, at any depth: a number past JavaScript's safe-integer range (an integer, or a float with no fraction, such as `1e300`), and an integer `parse` kept as its digits, as a string of the number's digits. Every other value is unchanged. |
+| `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). |
+| `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is, at any depth. |
 
 ### `pipeline`
 

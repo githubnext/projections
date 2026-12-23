@@ -166,9 +166,9 @@ impl<'a> Document<'a> {
             .filter(|(name, _)| name.starts_with("x-") && kept(name))
             .map(|(name, value)| {
                 let reads_as_json = |text: &str| serde_json::from_str::<Value>(text).is_ok();
-                let text = match (crate::json::big_integer(value), value.as_str()) {
+                let text = match (projections_extractor_sdk::numbers::big_integer(value), value.as_str()) {
                     (None, Some(text)) if !reads_as_json(text) => text.to_owned(),
-                    _ => crate::json::text(value),
+                    _ => projections_extractor_sdk::numbers::text(value),
                 };
                 (name.clone(), text)
             })

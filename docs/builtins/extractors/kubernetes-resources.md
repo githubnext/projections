@@ -46,7 +46,9 @@ compare a rendered chart's text line by line, use
   and nothing else.
 - **Fields.** Each object's fields by path, such as
   `spec.template.spec.containers[api].image`. Custom resources are read too, but
-  no references are inferred from them.
+  no references are inferred from them. A number too large for JavaScript to
+  hold exactly, such as a CRD schema's `int64` bound `9223372036854775807`,
+  shows as its digits.
 - **References.** From an Ingress to its Services and TLS Secrets; a Service to
   the workloads whose pods it selects; a workload to its ConfigMaps, Secrets,
   volume claims and ServiceAccount; a HorizontalPodAutoscaler to its target; and

@@ -69,7 +69,7 @@ pub use pipeline::{
 };
 pub use settings::{Budget, Engine, concurrency, custom, engine, limits, limits_data, secrets};
 pub use triggers::{Activation, DEFAULT_ROLES, Trigger, activation, triggers};
-pub use workflow::{Kind, Workflow, classify, stem};
+pub use workflow::{Kind, Workflow, classify, is_workflow, selectable, stem};
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, extraction, globs, relationship, unique_relationships};
@@ -265,7 +265,7 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
     let candidates: Vec<String> = cx
         .files()?
         .iter()
-        .filter(|file| file.ends_with(".md") && !stem(file).eq_ignore_ascii_case("readme"))
+        .filter(|file| selectable(file))
         .filter(|file| !exclude.iter().any(|glob| glob.is_match(file)))
         .cloned()
         .collect();

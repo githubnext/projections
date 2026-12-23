@@ -42,7 +42,9 @@ telemetry rather than the workflow definition.
 
 - **Workflows** include every `.md` file under `.github/workflows` (customized
   with `paths` and `exclude`) whose front matter declares `on`. Shared
-  components and `README.md` are skipped automatically.
+  components and `README.md` are skipped automatically, and `explore` proposes
+  this extractor only for a repository with at least one such workflow, not for
+  a `README.md` or other markdown beside its Actions workflows.
 - **Front matter** covers triggers and activation (roles, bots, reactions, skip
   conditions), engine and model, tools and scope (GitHub toolsets,
   `allowed-repos`, `min-integrity`, bash commands, MCP servers), network

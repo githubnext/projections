@@ -40,7 +40,9 @@ Everything reads the revision as gh-aw v1.3.0 reads it; nothing runs, and
   `DEFAULT_PATHS`) and `exclude` select, `README.md` left out.
 - `split` splits a file into its front matter and body (a `Document`), and
   `classify` says whether it is a workflow (it has `on`), a shared component or
-  one whose front matter can't be read (`Kind`). `migrate` moves the fields
+  one whose front matter can't be read (`Kind`); `selectable` says whether
+  discovery reads a file (markdown other than `README.md`), and `is_workflow`
+  whether it is then read as a workflow of its own. `migrate` moves the fields
   gh-aw renamed to their current names and lists them with the `gh aw fix`
   codemod; `known`, `unrecognized_fields` and `connector_outputs` tell the
   fields gh-aw's pinned schema

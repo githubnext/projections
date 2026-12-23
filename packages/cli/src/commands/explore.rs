@@ -264,9 +264,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
+    // Online, a network need explore reported isn't why its extractions failed ([`sweep::needs::applying`]).
+    let offline = runner.configured_network(crate::network::Remote::Off, false).offline || crate::network::offline();
     notes.extend(blocked.iter().map(|(id, error, swept)| {
-        let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str());
-        sweep::blocked::not_adopted(id, error, *swept, candidate)
+        let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str()).map(|candidate| {
+            let needs = candidate["needs"].as_array().map(Vec::as_slice).unwrap_or_default();
+            json!({"needs": sweep::needs::applying(needs, offline)})
+        });
+        sweep::blocked::not_adopted(id, error, *swept, candidate.as_ref())
     }));
     let adopted: Vec<String> = args
         .projections
@@ -412,6 +417,8 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
     );
     let rows = std::sync::Mutex::new(Vec::new());
     let cells = std::sync::Mutex::new(Vec::new());
+    // Online, a network need explore reported isn't why its extractions failed ([`sweep::needs::applying`]).
+    let offline = crate::network::declared::offline(&runner);
     for row in unmet {
         lines.row(&row);
         sweep::keep_row(&rows, row);
@@ -428,7 +435,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             sampling: Some(&sampling),
         },
         &|row| {
-            let row = sweep::needs::annotate(&candidates, sampling.annotate(row));
+            let row = sweep::needs::annotate(&candidates, sampling.annotate(row), offline);
             // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
             if crate::signals::received_code().is_none() {
                 lines.row(&row);

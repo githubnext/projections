@@ -1,12 +1,12 @@
 // The value side merged into a type, as the `printed` stage reads it: a `const`, `function` or `namespace` sharing an
-// export's name. Its members are drawn as the export's statics (`static make`, `static-call`, `constructor`, `value`),
+// export's name. Its members are drawn as the export's statics (`static make`, `static:call`, `constructor`, `value`),
 // and each is printed from the statement declaration emit writes for it, as a class's statics are from the class.
 import type * as TypeScript from 'typescript'
 import type {Api, Member} from './api.ts'
 import type {Emitter} from './printed-emit.ts'
 import {COMPANION_CONSTRUCTOR, STATIC_CALL, STATIC_VALUE} from './constants.ts'
 import {nameOf, resolvedName} from './printed-names.ts'
-import {elementKey, isStaticKey, memberKey, type MemberKey} from './printed-syntax.ts'
+import {elementKey, memberKey, type MemberKey} from './printed-syntax.ts'
 
 type Node = TypeScript.Node
 type Statement = TypeScript.Statement
@@ -38,7 +38,7 @@ export class Companions {
   /** A static member's declarations in the values merged into its export; none for any other member. */
   elements(member: Member, key: MemberKey): EmittedNode[] {
     const ts = this.#ts
-    if (!isStaticKey(key) && key !== COMPANION_CONSTRUCTOR) return []
+    if (!key.startsWith('static ') && key !== STATIC_CALL && key !== STATIC_VALUE && key !== COMPANION_CONSTRUCTOR) return []
     const declarations = this.#api.declaration(member.parent)?.exported.symbol.declarations ?? []
     const found: EmittedNode[] = []
     const seen = new Set<Node>()
@@ -112,13 +112,26 @@ function variableElements(
   declarator: TypeScript.VariableDeclaration,
 ): CompanionElement[] {
   const type = declarator.type
-  if (type && ts.isTypeLiteralNode(type)) {
-    return type.members.flatMap(member => {
-      const key = literalMemberKey(ts, member)
-      return key === undefined ? [] : [{key, node: member}]
-    })
+  const value = {key: wholeKey(ts, type), node: bare(ts, withDeclarators(ts, statement, [declarator]))}
+  const literals = type ? typeLiterals(ts, type) : []
+  if (literals.length) {
+    const members = literals
+      .flatMap(literal => literal.members)
+      .flatMap(member => {
+        const key = literalMemberKey(ts, member)
+        return key === undefined ? [] : [{key, node: member}]
+      })
+    return [...members, value]
   }
-  return [{key: wholeKey(ts, type), node: bare(ts, withDeclarators(ts, statement, [declarator]))}]
+  return [value]
+}
+
+/** Literal types written directly in a value's type, including compound intersections, but not nested property types. */
+export function typeLiterals(ts: typeof TypeScript, type: TypeScript.TypeNode): TypeScript.TypeLiteralNode[] {
+  if (ts.isTypeLiteralNode(type)) return [type]
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap(part => typeLiterals(ts, part))
+  if (ts.isParenthesizedTypeNode(type)) return typeLiterals(ts, type.type)
+  return []
 }
 
 /** How a variable with no type literal is drawn: a function type as its call, a constructor type as its constructor. */

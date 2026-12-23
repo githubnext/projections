@@ -129,6 +129,21 @@ pub fn sqlc_config(files: &[String]) -> Option<&String> {
     configs.next().is_none().then_some(config)
 }
 
+/// The one SSDT project among `files` outside ignored directories, whose files the files stage reads without inputs.
+pub(crate) fn ssdt_project(files: &[String]) -> Option<&String> {
+    let mut projects = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f));
+    let project = projects.next()?;
+    projects.next().is_none().then_some(project)
+}
+
+/// The `schema.sql` files among `files` outside ignored directories and the migration directories `found`.
+pub(crate) fn schema_files<'f>(files: &'f [String], found: &[String]) -> Vec<&'f String> {
+    files
+        .iter()
+        .filter(|f| name(f) == SCHEMA_FILE && !ignored(f) && !found.iter().any(|d| d == parent(f)))
+        .collect()
+}
+
 fn ignored(path: &str) -> bool {
     path.split('/').rev().skip(1).any(|segment| IGNORED.contains(&segment))
 }
@@ -181,7 +196,7 @@ fn migration_group(files: &[String], directory: &str) -> Vec<String> {
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
 /// outside ignored directories.
-fn migration_directories(files: &[String]) -> Vec<String> {
+pub(crate) fn migration_directories(files: &[String]) -> Vec<String> {
     let mut found: Vec<String> = files
         .iter()
         .filter(|file| file.ends_with(".sql") && !ignored(file) && MIGRATION_DIRECTORIES.contains(&name(parent(file))))
@@ -370,17 +385,13 @@ impl Database<'_> {
             groups.extend(reylo_by_lock(named, layout));
             return Ok(false);
         }
-        let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();
-        if let [project] = projects.as_slice() {
+        if let Some(project) = ssdt_project(files) {
             cx.subject_found(project, true);
             schemas.extend(ssdt(files, parent(project)));
             return Ok(true);
         }
         let found = migration_directories(files);
-        let schema_files: Vec<&String> = files
-            .iter()
-            .filter(|f| name(f) == SCHEMA_FILE && !ignored(f) && !found.iter().any(|d| d == parent(f)))
-            .collect();
+        let schema_files = schema_files(files, &found);
         let listed: Vec<String> = files
             .iter()
             .filter(|f| schema_files.contains(f) || f.ends_with(".sql") && found.iter().any(|d| d == parent(f)))

@@ -98,6 +98,173 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
   assert.ok(state.entities.every(node => !!node.evidence?.[0]?.source && !path.isAbsolute(node.evidence[0].source)))
   assert.ok(!(await canonicalize(state)).includes(context.input.repository.root))
 })
+for (const annotated of [true, false]) {
+  test(`compound callable exports expose ${annotated ? 'annotated' : 'inferred'} static members through aliases`, async t => {
+    const source = (members: boolean, parameter = 'string') => {
+      const publicType = members ? 'typeof Impl & { readonly Actions: typeof Action; Link?: typeof Action }' : 'typeof Impl'
+      const annotation = annotated ? `: ${publicType}` : ''
+      const properties = [...(members ? ['Actions: Action', 'Link: Action'] : []), ...(annotated ? ['Hidden: Action'] : [])]
+      return `
+        function Impl(props: { title: string }): string { return props.title }
+        function Action(href: ${parameter}): string { return String(href) }
+        const Container${annotation} = Object.assign(Impl, {${properties.join(', ')}});
+        export { Container as Widget };
+      `
+    }
+    const extract = async (members: boolean, parameter = 'string') =>
+      collectTypeScript(
+        await fixture(
+          t,
+          {'index.ts': 'export { Widget } from "./component.js";', 'component.ts': source(members, parameter)},
+          'typescript-public-api',
+        ),
+      )
+    const before = await extract(false)
+    const after = await extract(true)
+    const widget = after.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    assert.equal(stringData(widget, 'signature'), 'Widget(props: { title: string }): string')
+    assert.deepEqual(
+      after.entities
+        .filter(entity => entity.kind === 'member')
+        .map(entity => entity.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    for (const name of ['Actions', 'Link']) {
+      assert.ok(
+        after.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === `${widget.id}:static:${name}`),
+      )
+    }
+    const actions = after.entities.find(entity => entity.label === 'Actions')
+    const link = after.entities.find(entity => entity.label === 'Link')
+    assert.ok(actions && link)
+    assert.match(stringData(actions, 'signature'), /Actions: \(href: string\) => string/u)
+    if (annotated) {
+      assert.match(stringData(actions, 'signature'), /readonly Actions/u)
+      assert.match(stringData(link, 'signature'), /Link\?/u)
+    }
+    const added = await compareExtractions(before, after)
+    assert.equal(added.changed, true)
+    assert.deepEqual(
+      added.changes
+        .filter(change => change.collection === 'entities' && change.status === 'added')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const changed = await extract(true, 'number')
+    assert.deepEqual(modifiedLabels(await compareExtractions(after, changed), changed), new Set(['Actions', 'Link']))
+    const removed = await compareExtractions(after, before)
+    assert.deepEqual(
+      removed.changes
+        .filter(change => change.collection === 'entities' && change.status === 'removed')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const typeOnly = await collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': 'export type { Widget } from "./component.js";', 'component.ts': source(true)},
+        'typescript-public-api',
+      ),
+    )
+    assert.equal(typeOnly.entities.find(entity => entity.label === 'Widget')?.kind, 'type')
+    assert.ok(!typeOnly.entities.some(entity => entity.kind === 'member'))
+  })
+}
+test('callable literal construct and index signatures are collected without a named property', async t => {
+  const extract = async (tag: boolean, construct: string | undefined, index: string | undefined) => {
+    const members = [
+      '(): void;',
+      ...(tag ? ['tag: string;'] : []),
+      ...(construct ? [`new (): {id: ${construct}};`] : []),
+      ...(index ? [`[key: string]: ${index};`] : []),
+    ]
+    return collectTypeScript(
+      await fixture(t, {'index.ts': `export declare const Widget: { ${members.join(' ')} };`}, 'typescript-public-api'),
+    )
+  }
+  for (const tag of [false, true]) {
+    const before = await extract(tag, '1', 'string')
+    const widget = before.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    for (const suffix of [':construct', ':index:string']) {
+      const id = `${widget.id}${suffix}`
+      assert.ok(
+        before.entities.some(entity => entity.id === id),
+        `${suffix} with tag=${tag}`,
+      )
+      assert.ok(before.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === id))
+    }
+    const constructorChange = await extract(tag, '2', 'string')
+    assert.ok(modifiedLabels(await compareExtractions(before, constructorChange), constructorChange).has('construct'))
+    const indexChange = await extract(tag, '1', 'string | number')
+    assert.ok(modifiedLabels(await compareExtractions(before, indexChange), indexChange).has('[string]'))
+  }
+  for (const [construct, index, suffix] of [
+    ['1', undefined, ':construct'],
+    [undefined, 'string', ':index:string'],
+  ] as const) {
+    const state = await extract(false, construct, index)
+    const widget = state.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget && state.entities.some(entity => entity.id === `${widget.id}${suffix}`))
+  }
+})
+
+test('callable exports omit library members while retaining source-authored compound properties and assigned statics', async t => {
+  const extract = async (libraryProperty: string) =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          'node_modules/component-library/package.json': JSON.stringify({name: 'component-library', types: './index.d.ts'}),
+          'node_modules/component-library/index.d.ts': `
+            export interface Context<T> {
+              (props: { value: T }): string;
+              readonly $$typeof: symbol;
+              Consumer: ${libraryProperty};
+              Provider: ${libraryProperty};
+              displayName?: string;
+            }
+            export declare function createContext<T>(value: T): Context<T>;
+            export interface Styled {
+              (props: { id: string }): string;
+              attrs: ${libraryProperty};
+              withConfig: ${libraryProperty};
+              styledComponentId: string;
+            }
+            export type Literal = ((props: { id: string }) => string) & {
+              attrs: ${libraryProperty};
+              [key: number]: ${libraryProperty};
+              new (value: ${libraryProperty}): {value: ${libraryProperty}};
+            };
+          `,
+          'index.ts': `
+            import {createContext, type Styled, type Literal} from "component-library";
+            export const ThemeContext = createContext("light");
+            export declare const StyledComponent: Styled;
+            export declare const LiteralComponent: Literal;
+            export const Compound = Object.assign(LiteralComponent, {Actions(href: string): string {return href}});
+            function Assigned(): string {return ""}
+            Assigned.Item = (value: string): string => value;
+            export {Assigned};
+          `,
+        },
+        'typescript-public-api',
+      ),
+    )
+  const before = await extract('string')
+  assert.deepEqual(
+    before.entities
+      .filter(entity => entity.kind === 'member')
+      .map(entity => entity.id)
+      .toSorted(),
+    ['ts-api:%40example%2Fapp:.:Assigned:static:Item', 'ts-api:%40example%2Fapp:.:Compound:static:Actions'],
+  )
+  assert.equal((await compareExtractions(before, await extract('number'))).changed, false)
+})
 test('moves, formatting, member/export reordering and implementation-only edits do not change API', async t => {
   const before = await fixture(t, {'index.ts': `export * from './old.js';`, 'old.ts': api}, 'typescript-public-api')
   const after = await fixture(
@@ -2393,6 +2560,83 @@ test('an unresolved type TypeScript reports no error for is named, with where it
     )
     return true
   })
+})
+test('an unresolved type a dependency tells TypeScript to ignore is extracted with a limitation, not a failure', async t => {
+  // A dependency's optional peer, imported under `@ts-ignore`: the compiler accepts it uninstalled, as a bundler's
+  // declarations do for an add-on its users may not install.
+  const devtools = [
+    '// @ts-ignore `devtools-addon` may not be installed',
+    'import type * as DevToolsNs from "devtools-addon/config";',
+    'export type DevToolsConfig = DevToolsNs.DevToolsConfig;',
+  ]
+  const dependency = {
+    'node_modules/bundler/package.json': JSON.stringify({name: 'bundler', types: './index.d.ts'}),
+    'node_modules/bundler/devtools.d.ts': devtools.join('\n'),
+    'node_modules/bundler/index.d.ts': [
+      'import type {DevToolsConfig} from "./devtools.js";',
+      'export interface UserConfig {',
+      '  root?: string;',
+      '  devtools?: boolean | DevToolsConfig;',
+      '  // @ts-expect-error `Inspector` is declared by an add-on too',
+      '  inspector?: Inspector;',
+      '}',
+    ].join('\n'),
+  }
+  const library = (source: string): Record<string, string> => ({
+    ...dependency,
+    'package.json': JSON.stringify({name: 'site', types: './index.ts'}),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+      include: ['index.ts'],
+    }),
+    'index.ts': source,
+  })
+  const source = [
+    'import type {UserConfig} from "bundler";',
+    'export interface SiteConfig extends Omit<UserConfig, "root"> { site?: string }',
+    'export declare function defineConfig(config: SiteConfig): SiteConfig;',
+    '// @ts-ignore `theme-addon` may not be installed',
+    'import type {Theme, makeTheme} from "theme-addon";',
+    'export type SiteTheme = Theme;',
+    'export declare const theme: Theme;',
+    'export declare const made: typeof makeTheme<string>;',
+    '// @ts-ignore a generated file that may not exist',
+    'export declare const far: import("/nonexistent/private/types").Far;',
+  ].join('\n')
+  const extraction = await collectTypeScript(await fixture(t, library(source), 'typescript-public-api'))
+  const signature = (label: string): string =>
+    stringData(
+      extraction.entities.find(entity => entity.label === label),
+      'signature',
+    )
+  // Written by name, as declared, rather than as the `any` the checker makes of it.
+  assert.equal(signature('devtools'), 'devtools?: DevToolsConfig | boolean')
+  assert.equal(signature('inspector'), 'inspector?: Inspector')
+  assert.equal(signature('SiteTheme'), 'type SiteTheme = Theme')
+  assert.equal(signature('theme'), 'theme: Theme')
+  assert.equal(signature('made'), 'made: typeof makeTheme<string>')
+  // One named by an absolute path is written by its file's name, never the host path, in its signature and limitation.
+  assert.equal(signature('far'), 'far: import("types").Far')
+  const limitations = JSON.stringify(extraction.metadata?.limitations)
+  assert.ok(!limitations.includes('/nonexistent'), limitations)
+  assert.match(limitations, /\x60import\(\\"types\\"\)\.Far\x60 \(index\.ts:10\)/u)
+  assert.match(
+    limitations,
+    /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\), \x60Inspector\x60 \(node_modules\/bundler\/index\.d\.ts:6\)/u,
+  )
+  assert.equal(extraction.warnings?.length, 1)
+  // The same name without the comment is an error TypeScript only skips, so it still fails the extraction.
+  const reported = {...library(source), 'node_modules/bundler/devtools.d.ts': devtools.slice(1).join('\n')}
+  await assert.rejects(
+    collectTypeScript(await fixture(t, reported, 'typescript-public-api')),
+    /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\)/u,
+  )
+  // Nor does a name that doesn't resolve, written as an argument of an accepted one, pass as accepted.
+  const argument = library(`${source}\nexport declare const wrapped: Theme<Unknown>;`)
+  await assert.rejects(
+    collectTypeScript(await fixture(t, argument, 'typescript-public-api')),
+    /didn't resolve: \x60Unknown\x60 \(index\.ts:11\)/u,
+  )
 })
 test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {
   const context = await fixture(

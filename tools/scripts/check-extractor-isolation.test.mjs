@@ -22,8 +22,13 @@ test('network and process dependencies and Tokio features are rejected', () => {
 test('Rust source cannot use network or process APIs', () => {
   assert.equal(forbiddenSource('use std::net::TcpStream;'), true)
   assert.equal(forbiddenSource('use std::{fs, process::Command};'), true)
+  assert.equal(forbiddenSource('use std::{io::{self, Read}, net::TcpStream};'), true)
+  assert.equal(forbiddenSource('use std::{fs::{self, File}, process::Command};'), true)
+  assert.equal(forbiddenSource('use std::process::*;'), true)
+  assert.equal(forbiddenSource('use std::process::{self, ExitCode};'), true)
   assert.equal(forbiddenSource('use std::process as child; child::Command::new("x");'), true)
   assert.equal(forbiddenSource('use std::{fs, process}; process::Command::new("x");'), true)
+  assert.equal(forbiddenSource('use std as s; s::net::TcpStream::connect("x");'), true)
   assert.equal(forbiddenSource('use std::process::ExitCode;'), false)
   assert.equal(forbiddenSource('let s = "std::net"; // std::process'), false)
   assert.equal(forbiddenSource('#[cfg(test)]\nmod tests {\nuse std::net::TcpListener;\n}'), false)

@@ -366,7 +366,7 @@ fn controllers_in_unsupported_languages_are_reported_and_the_supported_extension
 /// A `.ts` file that is an MPEG transport stream video segment (`seg_000.ts`): 188-byte packets, each starting with the
 /// sync byte `0x47`, and bytes that aren't UTF-8.
 fn video_segment() -> Vec<u8> {
-    let mut packet = vec![0xff_u8; 188];
+    let mut packet = [0xff_u8; 188];
     packet[0] = 0x47;
     packet.repeat(4)
 }

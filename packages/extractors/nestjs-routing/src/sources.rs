@@ -65,7 +65,9 @@ fn video_segment(bytes: &[u8]) -> bool {
 
     bytes.len() >= MPEG_TS_PACKET_BYTES
         && bytes
-            .chunks_exact(MPEG_TS_PACKET_BYTES)
+            .as_chunks::<MPEG_TS_PACKET_BYTES>()
+            .0
+            .iter()
             .take(MPEG_TS_PACKETS_CHECKED)
             .all(|packet| packet[0] == MPEG_TS_SYNC_BYTE)
 }

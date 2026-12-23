@@ -28,3 +28,14 @@ export function layoutSize(element: HTMLElement): {width: number; height: number
     height: Number.isFinite(height) ? height : element.offsetHeight,
   }
 }
+
+/**
+ * How much larger than its layout an element is drawn, across and down: 1 unless it or what it sits in is scaled. Its
+ * fractional layout size, not its rounded `offsetHeight`, which would read a 100.4 px box as scaled by 1.004.
+ */
+export function drawnScale(element: Element | null): {x: number; y: number} {
+  if (!(element instanceof HTMLElement) || !element.offsetWidth || !element.offsetHeight) return {x: 1, y: 1}
+  const {width, height} = element.getBoundingClientRect()
+  const layout = layoutSize(element)
+  return {x: width / layout.width || 1, y: height / layout.height || 1}
+}

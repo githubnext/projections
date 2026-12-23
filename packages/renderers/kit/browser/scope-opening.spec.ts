@@ -246,6 +246,81 @@ test('content after a table whose rows rewrap taller stays below the box that ho
   expect(Math.max(...frames.gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
 })
 
+test('blocks beside a table whose rows rewrap taller stay where they are, though they follow it in the document', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, "a phone's frame has no room for the column beside the table")
+  const viewport = page.viewportSize()
+  if (viewport) await page.setViewportSize({...viewport, height: wholeTable})
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(true, true, 'rewrapBeside'))
+  await settled(page)
+  const moved = await page.evaluate(async ms => {
+    const blocks = [...document.querySelectorAll('[data-entity-id^="test:beside:"]')]
+    const tops = blocks.map(block => block.getBoundingClientRect().top)
+    let most = 0
+    let reading = true
+    const record = () => {
+      blocks.forEach((block, index) => {
+        most = Math.max(most, Math.abs(block.getBoundingClientRect().top - (tops[index] ?? 0)))
+      })
+      if (reading) requestAnimationFrame(record)
+    }
+    globalThis.scopeOpening.switchTo(false)
+    record()
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
+    reading = false
+    return most
+  }, readMs)
+  expect(moved, 'no block beside the table moves').toBeLessThanOrEqual(1)
+})
+
+test('content after a half-size table whose rows rewrap taller keeps to the gap the glide eases', async ({page, isMobile}) => {
+  test.skip(isMobile, "a phone's table scrolls across instead of rewrapping")
+  const viewport = page.viewportSize()
+  if (viewport) await page.setViewportSize({width: Math.min(viewport.width, narrowFrame), height: wholeTable})
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(true, true, 'rewrapScaled', true))
+  await settled(page)
+  const read = await page.evaluate(async ms => {
+    const scroll = document.querySelector('.pk-table-scroll')
+    const tail = document.querySelector('[data-entity-id="test:tail"]')
+    const row = document.querySelector('[data-entity-id="option:20"]')
+    if (!scroll || !tail || !row) throw new Error('The table, its row or following content is missing')
+    const result: {row: number; gap: number}[] = []
+    const before = tail.getBoundingClientRect().top - scroll.getBoundingClientRect().bottom
+    let reading = true
+    const record = () => {
+      const box = scroll.getBoundingClientRect()
+      result.push({row: row.getBoundingClientRect().top - box.top, gap: tail.getBoundingClientRect().top - box.bottom})
+      if (reading) requestAnimationFrame(record)
+    }
+    globalThis.scopeOpening.switchTo(false)
+    record()
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
+    reading = false
+    return {before, frames: result}
+  }, readMs)
+  // The box and what follows it each ease from where they were to where they go, as a row well above its bottom does in the box, so
+  // the gap between them is as far through its change as the row is through its own, whatever room a rewrapped row
+  // takes, which moves both alike.
+  const {before, frames} = read
+  const [first, last] = [frames[0], frames.at(-1)]
+  if (!first || !last) throw new Error('No frames were read')
+  expect(Math.abs(first.gap - before), 'the glide starts with the gap there was').toBeLessThanOrEqual(1)
+  expect(Math.abs(first.row - last.row), 'the row moves in the box').toBeGreaterThan(teleport)
+  const off = frames.map(frame => {
+    const rest = (frame.row - last.row) / (first.row - last.row)
+    return Math.abs(frame.gap - (last.gap + (first.gap - last.gap) * rest))
+  })
+  expect(Math.max(...off), 'the gap keeps pace with the glide').toBeLessThanOrEqual(2)
+})
+
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {
   await page.setContent(await openingPage())
   await page.addStyleTag({content: fractionalTable})

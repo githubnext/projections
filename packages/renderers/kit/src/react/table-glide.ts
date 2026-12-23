@@ -2,7 +2,7 @@
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from '../constants.js'
 import {glideMixes, type GlideBox, type GlideItem, type GlideStep} from '../scope-glide.js'
-import {layoutSize} from './layout-size.js'
+import {drawnScale, layoutSize} from './layout-size.js'
 
 /** A DataTable's scroll box that the new view draws a different height, measured before the glide draws anything. */
 export interface TableClip {
@@ -104,20 +104,23 @@ export function tableReveals(
 }
 
 /**
- * The blocks among `items` below a table's frame that flow after it, outermost only (what they hold moves with them):
- * what a box drawn taller than its eased height would run into.
+ * The blocks among `items` that flow after a table's frame, below it, outermost only (what they hold moves with them):
+ * what a box drawn taller than its eased height would run into. A block beside the table, or before it, is left with
+ * all it holds; only what holds the table is looked inside.
  */
 function following(frame: HTMLElement, bottom: number, items: readonly GlideItem<Element>[]): Element[] {
   const outermost: Element[] = []
-  const moved = new Set<Element>()
+  // The blocks decided with all they hold: moved, or not after the table.
+  const decided = new Set<Element>()
   for (const {key, parent, now} of items) {
-    if (parent !== undefined && moved.has(parent)) {
-      moved.add(key)
+    if (parent !== undefined && decided.has(parent)) {
+      decided.add(key)
       continue
     }
+    if (key !== frame && key.contains(frame)) continue
+    decided.add(key)
     if (frame.contains(key) || !(frame.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
     if (now.y < bottom - glideLeastMovePx) continue
-    moved.add(key)
     outermost.push(key)
   }
   return outermost
@@ -147,8 +150,10 @@ export function tableClipAnimations(clips: readonly TableClip[], items: readonly
       ),
     ]
     if (Math.max(...grown) < glideLeastMovePx) return animations
-    const pushed = grown.map((by, index) => ({offset: index / glideKeyframes, translate: `0px ${by / scale}px`}))
     for (const block of following(frame, now.y + now.height, items)) {
+      // The push is on screen; a translate is drawn at the scale of what the block sits in, as the glide's own are.
+      const {y: sy} = drawnScale(block.parentElement)
+      const pushed = grown.map((by, index) => ({offset: index / glideKeyframes, translate: `0px ${by / sy}px`}))
       animations.push(block.animate(pushed, {...timing, composite: 'add'}))
     }
     return animations

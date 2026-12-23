@@ -10,7 +10,7 @@ import {heldWhole, pageBlocks, unmeasured} from './glide-blocks.js'
 import {drawGhosts, layerOf} from './scope-ghosts.js'
 import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
 import {holdAnchor} from './glide-anchor.js'
-import {layoutSize} from './layout-size.js'
+import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 
 export {stopGlide} from './glide-stop.js'
@@ -52,17 +52,6 @@ const presents = (element: Element): readonly string[] => {
   } catch {
     return []
   }
-}
-
-/**
- * How much larger than its layout an element is drawn, across and down: 1 unless it or what it sits in is scaled. Its
- * fractional layout size, not its rounded `offsetHeight`, which would read a 100.4 px box as scaled by 1.004.
- */
-function drawnScale(element: Element | null): {x: number; y: number} {
-  if (!(element instanceof HTMLElement) || !element.offsetWidth || !element.offsetHeight) return {x: 1, y: 1}
-  const {width, height} = element.getBoundingClientRect()
-  const layout = layoutSize(element)
-  return {x: width / layout.width || 1, y: height / layout.height || 1}
 }
 
 /**

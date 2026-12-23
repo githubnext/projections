@@ -100,7 +100,7 @@ const cardScope = {changes: new Set([focusedCard]), context: new Set(languages),
  * What the page draws: a table, a table wider than its frame, a table whose Changes scope ends in a long fold (as wide
  * as its frame, or wider), a table whose rows rewrap when All restores a row, or groups of cards for the scope's items.
  */
-export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'wideTrailing' | 'rewrap' | 'cards'
+export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'wideTrailing' | 'rewrap' | 'rewrapBeside' | 'rewrapScaled' | 'cards'
 
 /** The items the page opens on, by what it draws. */
 const focusOf: Record<ScopeOpeningPage, string> = {
@@ -109,6 +109,8 @@ const focusOf: Record<ScopeOpeningPage, string> = {
   trailing: 'option:1',
   wideTrailing: 'option:1',
   rewrap: focused,
+  rewrapBeside: focused,
+  rewrapScaled: focused,
   cards: focusedCard,
 }
 /** The scope of Changes, by what the page draws. */
@@ -118,8 +120,43 @@ const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
   trailing: trailingScope,
   wideTrailing: trailingScope,
   rewrap: scope,
+  rewrapBeside: scope,
+  rewrapScaled: scope,
   cards: cardScope,
 }
+/**
+ * The pages whose table rewraps: alone; at the frame's narrow width beside a tall column of blocks, which flow after it
+ * in the document but not below it; or drawn at half its size, with what follows it at full size.
+ */
+const rewrapPages = new Set<ScopeOpeningPage>(['rewrap', 'rewrapBeside', 'rewrapScaled'])
+/** How wide the rewrap table beside a column is, CSS px: narrower than its columns all fit. */
+const besideTableWidth = 640
+/** How many blocks the column beside the table holds, and how tall each is, CSS px: taller than the table in All. */
+const besideBlocks = 160
+const besideBlockHeight = 50
+/** How large the scaled page draws its table. */
+const tableScale = 0.5
+
+/** Draws the page's table as `page` places it: beside a column of blocks, at half its size, or alone. */
+function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>) {
+  if (page === 'rewrapBeside') {
+    return h(
+      'div',
+      {style: {display: 'flex', alignItems: 'flex-start'}},
+      h('div', {style: {flex: `0 0 ${besideTableWidth}px`, minWidth: 0}}, table),
+      h(
+        'div',
+        {'data-entity-id': 'test:beside', style: {flex: '1 1 0'}},
+        Array.from({length: besideBlocks}, (_, index) =>
+          h('div', {key: index, 'data-entity-id': `test:beside:${index}`, style: {height: `${besideBlockHeight}px`}}, `Beside ${index}`),
+        ),
+      ),
+    )
+  }
+  if (page === 'rewrapScaled') return h('div', {style: {scale: String(tableScale), transformOrigin: '0 0'}}, table)
+  return table
+}
+
 /** The tables drawn wider than their frame. */
 const widePages = new Set<ScopeOpeningPage>(['wide', 'wideTrailing'])
 
@@ -244,15 +281,13 @@ function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPag
   const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
   const ids = useMemo(() => new Set([focusOf[page]]), [page])
   useOpeningReveal(root, ids, page, [], client, subscribeSwitch)
-  const content =
-    page === 'cards'
-      ? h(Cards, {scoped})
-      : h(Table, {
-          scoped,
-          wide: widePages.has(page),
-          tableScope: scopeOf[page],
-          tableRows: page === 'rewrap' ? rewrapRows : rows,
-        })
+  const table = h(Table, {
+    scoped,
+    wide: widePages.has(page),
+    tableScope: scopeOf[page],
+    tableRows: rewrapPages.has(page) ? rewrapRows : rows,
+  })
+  const content = page === 'cards' ? h(Cards, {scoped}) : placed(page, table)
   return h(
     ScopeLandingContext,
     {value: reportLanding},

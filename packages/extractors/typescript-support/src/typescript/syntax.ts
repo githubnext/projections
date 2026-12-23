@@ -83,7 +83,7 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   const operand = (node: ts.TypeNode, seen: Trail, intersecting: boolean): string => {
     const inner = unwrap(node)
     const text = write(inner, seen)
-    const union = intersecting && (ts.isUnionTypeNode(inner) || (computedFromValue(inner) && text.includes(' | ')))
+    const union = intersecting && (ts.isUnionTypeNode(inner) || (computedFromValue(inner) && typeOf(inner).isUnion()))
     return loose(inner) || union ? `(${text})` : text
   }
   /** An array, as the checker writes one: `Array<T>`, `ReadonlyArray<T>`, whichever way the source spells it. */

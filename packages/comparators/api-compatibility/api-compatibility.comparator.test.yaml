@@ -234,18 +234,27 @@ cases:
           summary: 'Unknown: Parameter `items` changed from `ReadonlyArray<string>` to `Array<string>`.'
     snapshot: snapshots/typescript-readonly-arrays.json
 
-  - name: TypeScript declarations as their toolchain prints them
+  - name: TypeScript declarations as their toolchain prints them, and ones whose types didn't resolve
     # `contract.printed` catches what the other facts miss. A change only it shows is
     # unknown, and so is one beside findings that aren't breaking, since the rules can't
     # tell which part of the text they explain. Beside a breaking finding it adds nothing,
     # and on one side only (an older extraction) it says nothing.
+    # A declaration marked as using types that didn't resolve (`contract.native.unresolved`,
+    # which typescript-public-api writes when it reads a project syntax first) is unknown on
+    # either side, never compatible, unless a finding is breaking (`breaksMarked`).
     before: fixtures/typescript-printed-before.json
     after: fixtures/typescript-printed-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 1, additive: 0, compatible: 3, unknown: 2}
+          counts: {breaking: 2, additive: 0, compatible: 3, unknown: 4}
       changes:
+        - id: widened
+          summary: "Unknown: Types it uses didn't resolve (`Hono`), so the rules can't tell what changed."
+        - id: newlyMarked
+          summary: "Unknown: Types it uses didn't resolve (`Config`), so the rules can't tell what changed."
+        - id: breaksMarked
+          summary: 'Breaking: Parameter `port` is now required.'
         - id: breaks
           summary: 'Breaking: Its type changed from `string` to `number`; it is both read and written, so it must stay the same.'
         - id: only

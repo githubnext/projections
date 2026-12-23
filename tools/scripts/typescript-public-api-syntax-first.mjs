@@ -20,7 +20,7 @@
 // Each analysis runs in a child process of its own, so its time and memory are its own. Nothing here touches the
 // network, and no repository code runs: TypeScript only reads the sources.
 import {execFileSync, spawnSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -114,7 +114,8 @@ function typescriptOnly(scratch) {
   const directory = path.join(scratch, 'toolchain')
   const require = createRequire(path.join(repositoryRoot, 'package.json'))
   mkdirSync(path.join(directory, 'node_modules'), {recursive: true})
-  symlinkSync(path.dirname(require.resolve('typescript/package.json')), path.join(directory, 'node_modules/typescript'), 'dir')
+  // A copy, as a package manager installs it: the extractor refuses a compiler that resolves outside the checkout.
+  cpSync(path.dirname(require.resolve('typescript/package.json')), path.join(directory, 'node_modules/typescript'), {recursive: true})
   return directory
 }
 

@@ -298,6 +298,17 @@ top in a custom extractor, without forking or patching the built-in.
   options `unions` and `members` (both on) order union members and members by
   name, so a reordering doesn't change the text. `defaults(options)` doesn't
   include it yet: a release that reads the fact comes first.
+- **Syntax first (a prototype).**
+  `extract(context, compose, {mode: ANALYSIS.syntaxFirst})`, or
+  `main(compose, {mode: ANALYSIS.syntaxFirst})` in a custom extractor, reads the
+  project without type-checking it as a whole: each annotation is written as the
+  declaration writes it, the checker resolving the names in it and giving
+  inferred types, and a type that doesn't resolve is marked on the declaration
+  that uses it (`contract.native.unresolved`, the names as written) and listed
+  in `metadata.limitations` instead of failing the extraction. Only an entry
+  point that can't be found or parsed fails it. See the
+  [proposal](../../../docs/design/typescript-public-api-syntax-first.md); the
+  built-in's default is unchanged.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an
   export left out there is never read, so an unresolved type or an error in its
   file no longer fails the extraction (an error outside the API's declarations

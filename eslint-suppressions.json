@@ -4845,11 +4845,6 @@
       "count": 1
     }
   },
-  "packages/sdk/src/extractors/typescript-public-api/pipeline.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/sdk/src/extractors/typescript-public-api/printed-emit.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1

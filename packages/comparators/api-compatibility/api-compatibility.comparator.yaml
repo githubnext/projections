@@ -745,8 +745,11 @@ functions:
           && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
       - name: printed
         expression: printedChanged(before, after)
+      - name: unresolved
+        expression: (unresolvedNames(before) + unresolvedNames(after)).distinct()
     body: |-
       cond({
+        size(variables.unresolved) > 0: unresolvedFindings(variables.found, variables.unresolved),
         size(variables.found) > 0: variables.found + collect({
           variables.printed && !variables.found.exists(f, f.level == 'breaking'): printedFinding(),
         }),
@@ -769,6 +772,24 @@ functions:
         && size(listed(sides[1], 'typeParameters')) > 0
         && ['type ', 'interface ', 'class ', 'abstract class ', 'type class '].exists(header,
           sides[0].item.data.?signature.orValue('').startsWith(header + sides[0].item.label + '<')))
+  unresolvedNames:
+    description: >-
+      The types a declaration uses that didn't resolve when it was extracted
+      (`contract.native.unresolved`, which typescript-public-api's syntax-first analysis
+      writes), or none.
+    params: ['d']
+    body: "type(nativeFact(d, 'unresolved')) == list ? nativeFact(d, 'unresolved') : []"
+  unresolvedFindings:
+    description: >-
+      Findings for a modified declaration that uses types that didn't resolve on either side:
+      the rules compare what the extractor could read, so a finding that isn't breaking can't
+      be trusted, and the change is unknown; a breaking one stands, as nothing makes it safe.
+    params: [{name: found, type: list<Finding>}, {name: names, type: list<string>}]
+    returns: list<Finding>
+    body: |-
+      found.exists(f, f.level == 'breaking') ? found.filter(f, f.level == 'breaking')
+        : [unknown('unresolved', template("Types it uses didn't resolve ({names}), so the rules can't tell what changed",
+          {'names': codes(ids.sort(names))}))]
   printedChanged:
     description: >-
       Whether the declaration as its toolchain prints it (`contract.printed`) changed: both

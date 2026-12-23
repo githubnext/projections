@@ -273,6 +273,70 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ExtWrap",
+            "kind": "type",
+            "label": "ExtWrap",
+            "data": {
+              "signature": "interface ExtWrap extends Pick<Wrap<Second>, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<Wrap<Second>, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 21,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtWrap:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: Second",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Second",
+                  "union": [
+                    {
+                      "text": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Indexed",
             "kind": "type",
             "label": "Indexed",
@@ -704,6 +768,103 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Resolved",
+            "kind": "type",
+            "label": "Resolved",
+            "data": {
+              "signature": "interface Resolved",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Resolved:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "string | undefined",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 43
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Resolved:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: string",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "string",
+                  "union": [
+                    {
+                      "text": "string",
+                      "primitive": "string"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Swapped",
             "kind": "type",
             "label": "Swapped",
@@ -740,17 +901,17 @@
             "kind": "member",
             "label": "maybe",
             "data": {
-              "signature": "maybe?: any",
+              "signature": "maybe?: Second",
               "contract": {
                 "declaration": "property",
                 "term": "property",
                 "visibility": "public",
                 "optional": true,
                 "type": {
-                  "text": "any",
+                  "text": "Second",
                   "union": [
                     {
-                      "text": "any"
+                      "text": "Second"
                     }
                   ]
                 }
@@ -801,6 +962,103 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:ToSecond",
+            "kind": "type",
+            "label": "ToSecond",
+            "data": {
+              "signature": "interface ToSecond extends Pick<{ maybe?: any; opts: Second; }, \"maybe\" | \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ maybe?: any; opts: Second; }, \"maybe\" | \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 19,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ToSecond:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: Second",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "Second",
+                  "union": [
+                    {
+                      "text": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 43
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ToSecond:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: Second",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "Second",
+                  "union": [
+                    {
+                      "text": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 29
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Widened",
             "kind": "type",
             "label": "Widened",
@@ -837,16 +1095,20 @@
             "kind": "member",
             "label": "either",
             "data": {
-              "signature": "either: any",
+              "signature": "either: Second | undefined",
               "contract": {
                 "declaration": "property",
                 "term": "property",
                 "visibility": "public",
                 "type": {
-                  "text": "any",
+                  "text": "Second | undefined",
                   "union": [
                     {
-                      "text": "any"
+                      "text": "Second"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
                     }
                   ]
                 }
@@ -869,16 +1131,20 @@
             "kind": "member",
             "label": "gone",
             "data": {
-              "signature": "gone: any",
+              "signature": "gone: Second | undefined",
               "contract": {
                 "declaration": "property",
                 "term": "property",
                 "visibility": "public",
                 "type": {
-                  "text": "any",
+                  "text": "Second | undefined",
                   "union": [
                     {
-                      "text": "any"
+                      "text": "Second"
+                    },
+                    {
+                      "text": "undefined",
+                      "primitive": "undefined"
                     }
                   ]
                 }
@@ -891,6 +1157,46 @@
                 "location": {
                   "line": 10,
                   "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Wrap",
+            "kind": "type",
+            "label": "Wrap",
+            "data": {
+              "signature": "type Wrap<T> = { maybe?: T | undefined; opts: T; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ maybe?: T | undefined; opts: T; }",
+                  "union": [
+                    {
+                      "text": "{ maybe?: T | undefined; opts: T; }"
+                    }
+                  ]
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 1
                 }
               }
             ],
@@ -933,6 +1239,12 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Chained",
             "to": "ts-api:%40example%2Fapp:.:Chained:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtWrap:ts-api:%40example%2Fapp:.:ExtWrap:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtWrap",
+            "to": "ts-api:%40example%2Fapp:.:ExtWrap:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:Indexed:ts-api:%40example%2Fapp:.:Indexed:instance:either",
@@ -995,6 +1307,18 @@
             "to": "ts-api:%40example%2Fapp:.:Other:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Resolved:ts-api:%40example%2Fapp:.:Resolved:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Resolved",
+            "to": "ts-api:%40example%2Fapp:.:Resolved:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Resolved:ts-api:%40example%2Fapp:.:Resolved:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Resolved",
+            "to": "ts-api:%40example%2Fapp:.:Resolved:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Swapped:ts-api:%40example%2Fapp:.:Swapped:instance:maybe",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Swapped",
@@ -1005,6 +1329,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Swapped",
             "to": "ts-api:%40example%2Fapp:.:Swapped:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ToSecond:ts-api:%40example%2Fapp:.:ToSecond:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ToSecond",
+            "to": "ts-api:%40example%2Fapp:.:ToSecond:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ToSecond:ts-api:%40example%2Fapp:.:ToSecond:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ToSecond",
+            "to": "ts-api:%40example%2Fapp:.:ToSecond:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:Widened:ts-api:%40example%2Fapp:.:Widened:instance:either",
@@ -1025,12 +1361,12 @@
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "5 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+            "9 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12), `Second` (index.ts:15), `Second` (index.ts:16), `Second` (index.ts:19), `Second` (index.ts:21). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
           ]
         },
         "warnings": [
           {
-            "message": "5 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `First`",
+            "message": "9 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `First`",
             "path": "index.ts",
             "line": 6
           }

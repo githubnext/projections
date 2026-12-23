@@ -216,10 +216,12 @@ export class MemberNodes {
   private contract(member: Member, declaration: ts.Declaration): Json {
     const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
     const value = this.checker.getTypeOfSymbolAtLocation(member.symbol, at)
-    return this.render.within(at, () => this.facts(member, value))
+    const writing = memberWriting(this.checker, member.symbol, value)
+    // A mapped type's own template is judged first, inside the property it maps (see `MemberWriting`).
+    return this.render.within(at, () => this.render.within(writing.declaration, () => this.facts(member, value, writing.annotation)))
   }
 
-  private facts(member: Member, value: ts.Type): Json {
+  private facts(member: Member, value: ts.Type, written: ts.TypeNode | undefined): Json {
     const common = {
       optional: Boolean(member.symbol.flags & ts.SymbolFlags.Optional),
       static: member.static,
@@ -233,7 +235,7 @@ export class MemberNodes {
           ...common,
           readonly:
             hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
-          type: this.render.fact(value, undefined, memberWriting(this.checker, member.symbol, value).annotation),
+          type: this.render.fact(value, undefined, written),
         })
   }
 

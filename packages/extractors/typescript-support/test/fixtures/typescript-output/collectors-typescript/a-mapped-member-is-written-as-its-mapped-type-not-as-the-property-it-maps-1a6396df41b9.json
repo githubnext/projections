@@ -283,6 +283,46 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Boxed",
+            "kind": "type",
+            "label": "Boxed",
+            "data": {
+              "signature": "type Boxed<T> = { count: T; opts: T; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ count: T; opts: T; }",
+                  "union": [
+                    {
+                      "text": "{ count: T; opts: T; }"
+                    }
+                  ]
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ClientOptions",
             "kind": "type",
             "label": "ClientOptions",
@@ -399,6 +439,70 @@
                 "location": {
                   "line": 11,
                   "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtBoxed",
+            "kind": "type",
+            "label": "ExtBoxed",
+            "data": {
+              "signature": "interface ExtBoxed extends Pick<Boxed<{ timeout: number }>, \"count\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<Boxed<{ timeout: number }>, \"count\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 19,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtBoxed:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
                 }
               }
             ],
@@ -827,6 +931,65 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Maybe",
+            "kind": "type",
+            "label": "Maybe",
+            "data": {
+              "signature": "interface Maybe",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Maybe:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Named",
             "kind": "type",
             "label": "Named",
@@ -1012,6 +1175,134 @@
               }
             ],
             "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Ref",
+            "kind": "type",
+            "label": "Ref",
+            "data": {
+              "signature": "interface Ref extends Pick<{ count: { timeout: number; }; opts: { timeout: number; }; }, \"count\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count: { timeout: number; }; opts: { timeout: number; }; }, \"count\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 17,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Ref:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stripped",
+            "kind": "type",
+            "label": "Stripped",
+            "data": {
+              "signature": "interface Stripped extends Pick<{ opts: { timeout: number; }; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ opts: { timeout: number; }; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 21,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stripped:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
           }
         ],
         "relationships": [
@@ -1050,6 +1341,12 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Combined",
             "to": "ts-api:%40example%2Fapp:.:Combined:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtBoxed:ts-api:%40example%2Fapp:.:ExtBoxed:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtBoxed",
+            "to": "ts-api:%40example%2Fapp:.:ExtBoxed:instance:count"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
@@ -1094,6 +1391,12 @@
             "to": "ts-api:%40example%2Fapp:.:Loose:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Maybe:ts-api:%40example%2Fapp:.:Maybe:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Maybe",
+            "to": "ts-api:%40example%2Fapp:.:Maybe:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Named",
@@ -1110,6 +1413,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Picked",
             "to": "ts-api:%40example%2Fapp:.:Picked:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Ref:ts-api:%40example%2Fapp:.:Ref:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Ref",
+            "to": "ts-api:%40example%2Fapp:.:Ref:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stripped:ts-api:%40example%2Fapp:.:Stripped:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stripped",
+            "to": "ts-api:%40example%2Fapp:.:Stripped:instance:opts"
           }
         ],
         "metadata": {
@@ -1405,6 +1720,46 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Boxed",
+            "kind": "type",
+            "label": "Boxed",
+            "data": {
+              "signature": "type Boxed<T> = { count: T; opts: T; }",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "{ count: T; opts: T; }",
+                  "union": [
+                    {
+                      "text": "{ count: T; opts: T; }"
+                    }
+                  ]
+                },
+                "typeParameters": [
+                  {
+                    "name": "T",
+                    "constraints": []
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 18,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:ClientOptions",
             "kind": "type",
             "label": "ClientOptions",
@@ -1521,6 +1876,70 @@
                 "location": {
                   "line": 11,
                   "column": 26
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtBoxed",
+            "kind": "type",
+            "label": "ExtBoxed",
+            "data": {
+              "signature": "interface ExtBoxed extends Pick<Boxed<{ timeout: number }>, \"count\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<Boxed<{ timeout: number }>, \"count\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 19,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:ExtBoxed:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
                 }
               }
             ],
@@ -1957,6 +2376,65 @@
             "confidence": "authoritative"
           },
           {
+            "id": "ts-api:%40example%2Fapp:.:Maybe",
+            "kind": "type",
+            "label": "Maybe",
+            "data": {
+              "signature": "interface Maybe",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Maybe:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Named",
             "kind": "type",
             "label": "Named",
@@ -2142,6 +2620,134 @@
               }
             ],
             "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Ref",
+            "kind": "type",
+            "label": "Ref",
+            "data": {
+              "signature": "interface Ref extends Pick<{ count: { timeout: number; }; opts: { timeout: number; }; }, \"count\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ count: { timeout: number; }; opts: { timeout: number; }; }, \"count\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 17,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Ref:instance:count",
+            "kind": "member",
+            "label": "count",
+            "data": {
+              "signature": "count: ClientOptions[\"options\"]",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "ClientOptions[\"options\"]",
+                  "union": [
+                    {
+                      "text": "ClientOptions[\"options\"]"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 2,
+                  "column": 61
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stripped",
+            "kind": "type",
+            "label": "Stripped",
+            "data": {
+              "signature": "interface Stripped extends Pick<{ opts: { timeout: number; }; }, \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<{ opts: { timeout: number; }; }, \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 21,
+                  "column": 5
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Stripped:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: { timeout: number }",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "{ timeout: number }",
+                  "union": [
+                    {
+                      "text": "{ timeout: number }"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 20,
+                  "column": 30
+                }
+              }
+            ],
+            "confidence": "authoritative"
           }
         ],
         "relationships": [
@@ -2180,6 +2786,12 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Combined",
             "to": "ts-api:%40example%2Fapp:.:Combined:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:ExtBoxed:ts-api:%40example%2Fapp:.:ExtBoxed:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:ExtBoxed",
+            "to": "ts-api:%40example%2Fapp:.:ExtBoxed:instance:count"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtKept:ts-api:%40example%2Fapp:.:ExtKept:instance:count",
@@ -2224,6 +2836,12 @@
             "to": "ts-api:%40example%2Fapp:.:Loose:instance:opts"
           },
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Maybe:ts-api:%40example%2Fapp:.:Maybe:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Maybe",
+            "to": "ts-api:%40example%2Fapp:.:Maybe:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Named:ts-api:%40example%2Fapp:.:Named:instance:name",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Named",
@@ -2240,6 +2858,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Picked",
             "to": "ts-api:%40example%2Fapp:.:Picked:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Ref:ts-api:%40example%2Fapp:.:Ref:instance:count",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Ref",
+            "to": "ts-api:%40example%2Fapp:.:Ref:instance:count"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Stripped:ts-api:%40example%2Fapp:.:Stripped:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Stripped",
+            "to": "ts-api:%40example%2Fapp:.:Stripped:instance:opts"
           }
         ],
         "metadata": {

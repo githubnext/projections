@@ -4,7 +4,9 @@
 //! replaces.
 
 use crate::lists;
-use crate::python::{Call, Expr, Module, parse, render};
+use crate::python::{Expr, parse, render};
+use crate::resolve::Resolver;
+pub use crate::resolve::resolve;
 use crate::swappable::{self, model_label};
 use anyhow::{Result, bail};
 use std::collections::{BTreeMap, BTreeSet};
@@ -46,72 +48,6 @@ pub struct Migration {
     pub unresolved: Option<String>,
 }
 
-/// Every name in `expr` as the dotted path the module's imports give it, so
-/// an expression means the same once it leaves its module. A call with no
-/// arguments to one of the module's own functions that only returns an
-/// expression (`_uuid_id()`) becomes that expression, at the call's line.
-pub fn resolve(expr: &Expr, module: &Module) -> Expr {
-    resolve_within(expr, module, &[])
-}
-
-/// `resolve`, inside the module's functions named in `inlining`, which a
-/// call inlines no further.
-fn resolve_within(expr: &Expr, module: &Module, inlining: &[String]) -> Expr {
-    let all = |items: &[Expr]| items.iter().map(|item| resolve_within(item, module, inlining)).collect();
-    match expr {
-        Expr::Name(_) | Expr::Attribute(..) => match module.dotted(expr) {
-            Some(path) => Expr::Name(path),
-            None => match expr {
-                Expr::Attribute(base, name) => Expr::Attribute(Box::new(resolve_within(base, module, inlining)), name.clone()),
-                _ => expr.clone(),
-            },
-        },
-        Expr::Call(call) => match helper(call, module, inlining) {
-            Some((name, returned)) => {
-                let inner: Vec<String> = inlining.iter().cloned().chain([name.to_owned()]).collect();
-                let mut value = resolve_within(returned, module, &inner);
-                if let Expr::Call(inlined) = &mut value {
-                    inlined.line = call.line;
-                }
-                value
-            }
-            None => Expr::Call(Call {
-                function: Box::new(resolve_within(&call.function, module, inlining)),
-                args: all(&call.args),
-                kwargs: call
-                    .kwargs
-                    .iter()
-                    .map(|(key, value)| (key.clone(), resolve_within(value, module, inlining)))
-                    .collect(),
-                line: call.line,
-            }),
-        },
-        Expr::List(items) => Expr::List(all(items)),
-        Expr::Tuple(items) => Expr::Tuple(all(items)),
-        Expr::Starred(item) => Expr::Starred(Box::new(resolve_within(item, module, inlining))),
-        Expr::Set(items) => Expr::Set(all(items)),
-        Expr::Dict(pairs) => Expr::Dict(
-            pairs
-                .iter()
-                .map(|(key, value)| (resolve_within(key, module, inlining), resolve_within(value, module, inlining)))
-                .collect(),
-        ),
-        _ => expr.clone(),
-    }
-}
-
-/// The module's function a call with no arguments names, and what it returns,
-/// unless the call is inside that function already.
-fn helper<'a>(call: &'a Call, module: &'a Module, inlining: &[String]) -> Option<(&'a str, &'a Expr)> {
-    let Expr::Name(name) = call.function.as_ref() else {
-        return None;
-    };
-    if !call.args.is_empty() || !call.kwargs.is_empty() || inlining.contains(name) {
-        return None;
-    }
-    Some((name, module.returned(name, call.line)?))
-}
-
 /// The setting a resolved expression reads (`settings.AUTH_USER_MODEL`), if it reads one.
 pub fn setting(expr: &Expr) -> Option<&str> {
     match expr {
@@ -144,6 +80,8 @@ pub fn read(
     let Some(class) = module.classes.iter().find(|class| class.name == "Migration") else {
         return Ok(None);
     };
+    // One budget for the whole migration's helpers.
+    let resolver = Resolver::new(&module);
     let list = |key: &str| match class.get(key) {
         Some(value) => lists::read(value, &module, class.line),
         None => Ok(Vec::new()),
@@ -175,7 +113,7 @@ pub fn read(
         Vec::new()
     });
     for item in listed {
-        let item = resolve(&item, &module);
+        let item = resolver.resolve(&item);
         let dependency = match &item {
             Expr::Tuple(items) | Expr::List(items) => match items.as_slice() {
                 [Expr::Str(app), Expr::Str(name)] => match name.as_str() {
@@ -207,7 +145,7 @@ pub fn read(
         }
     }
     let (operations, unresolved) = match list("operations") {
-        Ok(items) => (items.iter().map(|item| resolve(item, &module)).collect(), None),
+        Ok(items) => (items.iter().map(|item| resolver.resolve(item)).collect(), None),
         Err(reason) => {
             notes.push(format!(
                 "{}; none of its operations apply, and it is listed in metadata.opaque",
@@ -444,28 +382,5 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.to_string(), "The migrations' dependencies form a cycle among a.0001, b.0001");
-    }
-
-    #[test]
-    fn helpers_inline_through_one_another_but_never_into_themselves() {
-        let source = "from django.db import models\n\ndef _id():\n    return models.UUIDField(primary_key=True)\n\ndef _key():\n    return _id()\n\ndef _loop():\n    return _loop()\n";
-        let module = parse(source, "m.py", "app.migrations").unwrap();
-        let call = |name: &str| {
-            Expr::Call(Call {
-                function: Box::new(Expr::Name(name.into())),
-                args: vec![],
-                kwargs: vec![],
-                line: 20,
-            })
-        };
-        let Expr::Call(key) = resolve(&call("_key"), &module) else {
-            panic!()
-        };
-        assert_eq!(path(&key.function), Some("django.db.models.UUIDField"));
-        assert_eq!(key.line, 20);
-        let Expr::Call(looped) = resolve(&call("_loop"), &module) else {
-            panic!()
-        };
-        assert_eq!(path(&looped.function), Some("_loop"));
     }
 }

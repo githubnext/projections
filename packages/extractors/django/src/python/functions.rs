@@ -3,24 +3,32 @@
 use super::lex::{self, Kind, Line};
 use super::parser::Parser;
 use super::{Expr, Function, Module};
+use std::collections::{BTreeMap, BTreeSet};
 
 impl Module {
-    /// What a call to `name` with no arguments at line `line` returns, when
-    /// that is certain: the module defines `name` once, before `line`, as a
-    /// function that only returns an expression, and nothing else binds or
-    /// changes the name.
-    pub fn returned(&self, name: &str, line: usize) -> Option<&Expr> {
-        let mut defined = self.functions.iter().filter(|function| function.name == name);
-        let function = defined.next()?;
-        let rebound = defined.next().is_some()
-            || self.imports.contains_key(name)
-            || self.assignments.iter().any(|(key, ..)| key == name)
-            || self.changes.iter().any(|(key, _)| key == name)
-            || self.classes.iter().any(|class| class.name == name);
-        if rebound || function.line >= line {
-            return None;
+    /// The helpers a call may inline, by name: each function the module
+    /// defines once, that returns a call, and whose name nothing else binds
+    /// or changes. A call uses one only after its line.
+    pub fn helpers(&self) -> BTreeMap<&str, &Function> {
+        let mut defined: BTreeMap<&str, Vec<&Function>> = BTreeMap::new();
+        for function in &self.functions {
+            defined.entry(&function.name).or_default().push(function);
         }
-        function.returns.as_ref()
+        let rebound: BTreeSet<&str> = self
+            .imports
+            .keys()
+            .map(String::as_str)
+            .chain(self.assignments.iter().map(|(key, ..)| key.as_str()))
+            .chain(self.changes.iter().map(|(key, _)| key.as_str()))
+            .chain(self.classes.iter().map(|class| class.name.as_str()))
+            .collect();
+        defined
+            .into_iter()
+            .filter_map(|(name, functions)| match functions.as_slice() {
+                [function] if function.returns.is_some() && !rebound.contains(name) => Some((name, *function)),
+                _ => None,
+            })
+            .collect()
     }
 }
 

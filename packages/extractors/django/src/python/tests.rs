@@ -201,7 +201,8 @@ class M:
     x = 1
 ";
     let module = parse(source, "m.py", "app.migrations").unwrap();
-    let call = |name: &str| match module.returned(name, 100) {
+    let helpers = module.helpers();
+    let call = |name: &str| match helpers.get(name).and_then(|f| f.returns.as_ref()) {
         Some(Expr::Call(call)) => render(&call.function),
         other => format!("{other:?}"),
     };
@@ -220,7 +221,5 @@ class M:
     ] {
         assert_eq!(call(unread), "None", "{unread}");
     }
-    // A call before the function is defined can't use it.
-    assert_eq!(module.returned("key", 1), None);
     assert_eq!(module.classes[0].get("x"), Some(&Expr::Number("1".into())));
 }

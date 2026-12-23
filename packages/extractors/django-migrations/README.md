@@ -69,8 +69,11 @@ kept as its source text, never evaluated. A call with no arguments to one of the
 module's own functions whose whole body is one `return` of a call (Django's
 generated `def _uuid_id(): return models.UUIDField(primary_key=True, …)`) is
 read as what it returns, at the call's line; a function with parameters or a
-decorator, or one a later statement rebinds, isn't. A module Python couldn't
-tokenize (an unterminated string or bracket) fails with its file and line.
+decorator, or one a later statement rebinds, isn't. Inlining stops at 32 helpers
+inside one another or 100,000 expression nodes in a migration; past either
+limit, the call stays a call, and so do the migration's later helper calls, each
+read as a custom field. A module Python couldn't tokenize (an unterminated
+string or bracket) fails with its file and line.
 
 Those four lists may also be built from the module's own lists, as Python builds
 them, without calling anything: a list or tuple the module assigns at its top

@@ -1,48 +1,40 @@
 //! Re-exported modules from outside the package. A module's symbol graph holds every declaration of the modules it
 //! re-exports (`@_exported import`), under its own name: on Linux, `@_exported import FoundationNetworking` makes
-//! `URLSession` one of the module's own symbols. The package's own declarations are those of its modules, the graphs'
-//! modules, and those the compiler located in the project's files (its extensions of another module's types); a module
-//! of the package that another re-exports stays folded in, as its clients see it. Everything else is left out of the
-//! graphs, and each module from outside the package it re-exports is a single `re-export` declaration, as other
-//! languages' re-exports of another package are.
+//! `URLSession` one of the module's own symbols. The package's own declarations are those its modules declare, which a
+//! symbol's precise identifier (USR) names ([`declaring_module`]), and, where the identifier doesn't say, those the
+//! compiler located in the project's files or that are members of the package's own; a module of the package that
+//! another re-exports stays folded in, as its clients see it. Everything else is left out of the graphs, and each module
+//! from outside the package that a module re-exports is a single `re-export` declaration, as other languages'
+//! re-exports of another package are.
 
 use projections_extractor_sdk::relationship;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The module a Swift precise identifier (USR) is mangled in: its first context, `FoundationNetworking` in
-/// `s:20FoundationNetworking10URLSessionC`. That is the module that declares a type or a top-level declaration, and the
-/// module of the type a member belongs to. `None` for a C or Objective-C declaration's identifier, or a Swift standard
-/// library one, which no package declares.
-pub fn mangled_module(usr: &str) -> Option<&str> {
-    let mangled = usr.strip_prefix("s:")?;
-    let digits = mangled.bytes().take_while(u8::is_ascii_digit).count();
-    // A leading `0` is an identifier with word substitutions or in Punycode, which a module's name never is.
-    if digits == 0 || mangled.starts_with('0') {
-        return None;
-    }
-    let length: usize = mangled[..digits].parse().ok()?;
-    mangled.get(digits..digits + length)
-}
+use crate::mangled::{context, declared_in, declaring_module};
 
-/// Leaves out of each graph the symbols declared outside the package, and returns the modules each graph's module
-/// re-exports from outside it, named by their declarations' identifiers ([`mangled_module`]).
+/// The relationships whose source is a member of their target.
+const MEMBERSHIP: [&str; 3] = ["memberOf", "requirementOf", "optionalRequirementOf"];
+
+/// Leaves out of each graph the symbols declared outside the `package`'s modules, and returns the modules each graph's
+/// module re-exports from outside it, by the identifiers of what it leaves out ([`declaring_module`]).
 ///
-/// A symbol is the package's when the module its identifier names is one of the graphs' modules, which are the
-/// package's (`swift package dump-symbol-graph` writes no graphs for its dependencies), or when `located` accepts its
-/// location's URI: it is in the package's own files, as its extensions of another module's types are. The members and
-/// conformances the package adds to a type left out move to an extension block of that type, as the compiler writes
-/// them when it doesn't re-export the type's module, so they are the same declarations either way. A conformance it
-/// adds to a protocol outside the package can't be told from the type's own, so it is left out with the type.
-pub fn leave_out_reexported(graphs: &mut [Value], located: impl Fn(&str) -> bool) -> BTreeMap<String, BTreeSet<String>> {
-    let package: BTreeSet<String> = graphs
-        .iter()
-        .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
-        .collect();
+/// A symbol is the package's when the module that declares it is one of the package's; when its identifier doesn't
+/// say, when `located` accepts its location's URI (it is in the package's own files); and when it is a member of one
+/// of the package's, as a type's implicit initializer is. The members and conformances the package adds to a type left
+/// out move to an extension block of that type, as the compiler writes them when it doesn't re-export the type's
+/// module, so they are the same declarations either way; a default implementation of a requirement left out is a
+/// declaration of its own. A conformance the package adds to a protocol outside it can't be told from the type's own,
+/// so it is left out with the type.
+pub fn leave_out_reexported(
+    graphs: &mut [Value],
+    package: &BTreeSet<String>,
+    located: impl Fn(&str) -> bool,
+) -> BTreeMap<String, BTreeSet<String>> {
     let mut reexported: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for graph in graphs {
         let module = graph["module"]["name"].as_str().unwrap_or_default().to_owned();
-        let modules = separate(graph, &package, &located);
+        let modules = separate(graph, package, &located);
         if !modules.is_empty() {
             reexported.entry(module).or_default().extend(modules);
         }
@@ -50,16 +42,43 @@ pub fn leave_out_reexported(graphs: &mut [Value], located: impl Fn(&str) -> bool
     reexported
 }
 
-/// Whether a symbol is the package's: by its identifier's module, else by where the compiler located it.
-fn own(symbol: &Value, package: &BTreeSet<String>, located: &impl Fn(&str) -> bool) -> bool {
-    let usr = symbol["identifier"]["precise"].as_str().unwrap_or_default();
-    mangled_module(usr).is_some_and(|module| package.contains(module)) || symbol["location"]["uri"].as_str().is_some_and(located)
+/// The precise identifiers of a graph's symbols that are the package's ([`leave_out_reexported`]).
+fn owned(graph: &Value, package: &BTreeSet<String>, located: &impl Fn(&str) -> bool) -> BTreeSet<String> {
+    let symbols = graph["symbols"].as_array().into_iter().flatten();
+    let mut owned: BTreeSet<String> = symbols
+        .filter(|symbol| match declaring_module(symbol) {
+            Some(module) => package.contains(&module),
+            None => symbol["location"]["uri"].as_str().is_some_and(located),
+        })
+        .filter_map(|symbol| symbol["identifier"]["precise"].as_str().map(str::to_owned))
+        .collect();
+    let memberships: Vec<(&str, &str)> = graph["relationships"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|relationship| relationship["kind"].as_str().is_some_and(|kind| MEMBERSHIP.contains(&kind)))
+        .filter_map(|relationship| Some((relationship["source"].as_str()?, relationship["target"].as_str()?)))
+        .collect();
+    loop {
+        let members: Vec<&str> = memberships
+            .iter()
+            .filter(|(member, parent)| owned.contains(*parent) && !owned.contains(*member))
+            .map(|(member, _)| *member)
+            .collect();
+        if members.is_empty() {
+            return owned;
+        }
+        owned.extend(members.into_iter().map(str::to_owned));
+    }
 }
 
 /// [`leave_out_reexported`] for one graph: the modules from outside the package it re-exports.
 fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&str) -> bool) -> BTreeSet<String> {
+    let own = owned(graph, package, located);
     let symbols = graph["symbols"].as_array().cloned().unwrap_or_default();
-    let (owned, foreign): (Vec<Value>, Vec<Value>) = symbols.into_iter().partition(|symbol| own(symbol, package, located));
+    let (kept, foreign): (Vec<Value>, Vec<Value>) = symbols
+        .into_iter()
+        .partition(|symbol| symbol["identifier"]["precise"].as_str().is_some_and(|usr| own.contains(usr)));
     if foreign.is_empty() {
         return BTreeSet::new();
     }
@@ -68,15 +87,20 @@ fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&st
         .filter_map(|symbol| Some((symbol["identifier"]["precise"].as_str()?.to_owned(), symbol)))
         .collect();
     let modules: BTreeSet<String> = foreign
-        .iter()
-        .filter(|(_, symbol)| top_level(symbol))
-        .filter_map(|(usr, _)| mangled_module(usr).map(str::to_owned))
+        .values()
+        .filter_map(declaring_module)
+        .filter(|module| !package.contains(module))
         .collect();
-    let owned_by_usr: BTreeMap<&str, &Value> = owned
+    let extending: BTreeMap<&str, &str> = kept
         .iter()
-        .filter_map(|symbol| Some((symbol["identifier"]["precise"].as_str()?, symbol)))
+        .filter_map(|symbol| {
+            Some((
+                symbol["identifier"]["precise"].as_str()?,
+                symbol["swiftExtension"]["extendedModule"].as_str()?,
+            ))
+        })
         .collect();
-    let in_package = |usr: &str| owned_by_usr.contains_key(usr) || mangled_module(usr).is_some_and(|module| package.contains(module));
+    let in_package = |usr: &str| own.contains(usr) || declared_in(usr, false).is_some_and(|module| package.contains(&module));
     let mut blocks = Blocks::default();
     let mut relationships = Vec::new();
     for relationship in graph["relationships"].as_array().into_iter().flatten() {
@@ -97,16 +121,15 @@ fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&st
             (Some(_), _) => {}
             // A member the package adds to a type left out: a member of its extension block.
             (None, Some(extended)) if kind == "memberOf" => {
-                let module = owned_by_usr
-                    .get(source)
-                    .and_then(|member| member["swiftExtension"]["extendedModule"].as_str());
-                let Some(block) = blocks.of(extended, module) else {
+                let Some(block) = blocks.of(extended, extending.get(source).copied()) else {
                     continue;
                 };
                 let mut moved = relationship.clone();
                 moved["target"] = json!(block);
                 relationships.push(moved);
             }
+            // Its requirement left out, a default implementation is the package's declaration.
+            (None, Some(_)) if kind == "defaultImplementationOf" => {}
             (None, Some(extended)) => {
                 let mut kept = relationship.clone();
                 if kept.get("targetFallback").is_none()
@@ -121,23 +144,17 @@ fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&st
     }
     let (symbols, extensions) = blocks.finish();
     relationships.extend(extensions);
-    graph["symbols"] = json!(owned.into_iter().chain(symbols).collect::<Vec<_>>());
+    graph["symbols"] = json!(kept.into_iter().chain(symbols).collect::<Vec<_>>());
     graph["relationships"] = json!(relationships);
     modules
 }
 
-/// Whether a symbol left out is a declaration of its module's own at the top level, not a member or an extension of
-/// another's type, so its identifier names the module that declares it.
-fn top_level(symbol: &Value) -> bool {
-    symbol["pathComponents"].as_array().is_some_and(|path| path.len() == 1)
-        && symbol["kind"]["identifier"] != "swift.extension"
-        && symbol.get("swiftExtension").is_none()
-}
-
-/// A symbol's module and path, `FoundationNetworking.URLSession`: `module`, else the module its identifier names.
+/// A symbol's module and path, `FoundationNetworking.URLSession`: `module`, else the module its identifier starts in.
 fn qualified(symbol: &Value, module: Option<&str>) -> Option<String> {
-    let usr = symbol["identifier"]["precise"].as_str()?;
-    let module = module.or_else(|| mangled_module(usr))?;
+    let module = match module {
+        Some(module) => module.to_owned(),
+        None => context(symbol["identifier"]["precise"].as_str()?.strip_prefix("s:")?).module?,
+    };
     let path: Vec<&str> = symbol["pathComponents"].as_array()?.iter().filter_map(Value::as_str).collect();
     Some(format!("{module}.{}", path.join(".")))
 }
@@ -150,7 +167,7 @@ struct Blocks {
 
 impl Blocks {
     /// The identifier of `extended`'s extension block, made the first time: in `module`, else the module its identifier
-    /// names. `None` when neither names one.
+    /// starts in. `None` when neither names one.
     fn of(&mut self, extended: &Value, module: Option<&str>) -> Option<String> {
         let usr = extended["identifier"]["precise"].as_str()?;
         if let Some((block, _)) = self.blocks.get(usr) {

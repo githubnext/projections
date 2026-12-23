@@ -3,6 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "Dependency",
-    products: [.library(name: "DepKit", targets: ["DepKit"])],
-    targets: [.target(name: "DepKit")]
+    products: [
+        .library(name: "DepKit", targets: ["DepKit"]),
+        .library(name: "DateExtras", targets: ["DateExtras"]),
+    ],
+    targets: [.target(name: "DepKit"), .target(name: "DateExtras")]
 )

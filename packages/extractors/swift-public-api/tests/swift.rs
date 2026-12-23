@@ -316,22 +316,35 @@ fn assert_reexports(extraction: &Value) {
         assert_eq!(reexport["data"]["signature"], format!("@_exported import {label}"));
         assert_eq!(reexport["data"]["contract"]["source"], label);
     }
+    let all = ids(extraction, "swift:");
     for foreign in [
         "swift:Facade.URLSession",
+        "swift:Facade.URLSession.shared",
         "swift:Facade.URLCache",
+        "swift:Facade.URLCache.memoryCapacity",
         "swift:Facade.URLRequest",
         "swift:Facade.URLSessionDelegate",
         "swift:Facade.NSURLSessionTransferSizeUnknown",
         "swift:Facade.Widget",
+        "swift:Facade.Widget.size",
+        "swift:Facade.Describing",
+        "swift:Facade.Describing.summary",
         "swift:Facade/extension Foundation.NSNotification.Name.NSURLCredentialStorageChanged",
+        "swift:Facade/extension FoundationEssentials.Date",
+        "swift:Facade/extension FoundationEssentials.Date.isDistantPast",
     ] {
-        assert!(ids(extraction, foreign).is_empty(), "{foreign}: {:?}", ids(extraction, foreign));
+        assert!(!all.contains(&foreign), "{foreign}");
     }
     // What the package adds to their types is in extensions of them, as for a module it doesn't re-export.
     entity(extraction, "swift:Facade/extension FoundationNetworking.URLSession.facadeName");
     entity(extraction, "swift:Facade/extension FoundationNetworking.URLCache.name");
     entity(extraction, "swift:Facade/extension DepKit.Widget.name");
     entity(extraction, "swift:Facade/extension Foundation.NSNotification.Name.facadeDidStart");
+    // A type declared in such an extension, with its implicit members, and a default implementation of a requirement
+    // left out, which is a declaration of its own.
+    entity(extraction, "swift:Facade/extension FoundationNetworking.URLSession.Mode");
+    entity(extraction, "swift:Facade.URLSession.Mode.init(rawValue:)");
+    entity(extraction, "swift:Facade/extension DepKit.Describing.summary");
     let supertypes = |id: &str| entity(extraction, id)["data"]["contract"]["supertypes"].clone();
     let named = json!([{"relation": "implements", "type": "Facade.Named"}]);
     assert_eq!(supertypes("swift:Facade/extension FoundationNetworking.URLCache"), named);
@@ -349,10 +362,22 @@ fn assert_reexports(extraction: &Value) {
 
 #[test]
 fn modules_reexported_from_outside_the_package_are_a_reexport_not_its_api() {
+    // The graphs include the dependency's own, DepKit's, as `swift build -emit-symbol-graph` writes them.
     let root = fixture("reexports");
     let extraction = import(&root, "package", "Facade");
     projections_extractor_sdk::testing::golden(&root.join("package.expected.json"), &extraction);
     assert_reexports(&extraction);
+}
+
+#[test]
+fn graphs_imported_without_the_projects_sources_keep_the_packages_extensions() {
+    let root = fixture("constrained-extensions");
+    let files = ["Repro.symbols.json", "Repro@Swift.symbols.json"].map(|file| format!("package.symbols/{file}"));
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {"symbolGraphPath": "package.symbols", "modules": ["Repro"]}});
+    let extraction = testing::extract(&testing::context(&root, definition).with_files(files.to_vec()), collect).unwrap();
+    // The members of constrained extensions of another module's type, whose identifiers don't name their module.
+    entity(&extraction, "swift:Repro/extension Swift.Array.total");
+    assert_eq!(extraction, import(&root, "package", "Repro"));
 }
 
 #[test]
@@ -377,6 +402,10 @@ fn dumped_graphs_tell_the_packages_extensions_by_its_files() {
     let dependency = package.join(".build/checkouts/reexports-dependency");
     for entry in std::fs::read_dir(fixture("reexports").join("package.symbols")).unwrap() {
         let entry = entry.unwrap();
+        // SwiftPM writes no graphs for a dependency's modules.
+        if entry.file_name() == "DepKit.symbols.json" {
+            continue;
+        }
         let text = std::fs::read_to_string(entry.path()).unwrap();
         let text = text
             .replace("/fixtures/reexports/package", &package.to_string_lossy())

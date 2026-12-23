@@ -1,0 +1,368 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Swift version 6.4.1 (swift-6.4.1-RELEASE)"
+ },
+ "module": {
+  "name": "DepKit",
+  "platform": {
+   "architecture": "x86_64",
+   "environment": "gnu",
+   "vendor": "unknown",
+   "operatingSystem": {
+    "name": "linux"
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget"
+   ],
+   "names": {
+    "title": "Widget",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Widget"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Widget"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Widget"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 0,
+     "character": 14
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetVACycfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget",
+    "init()"
+   ],
+   "names": {
+    "title": "init()",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "()"
+     }
+    ]
+   },
+   "functionSignature": {},
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "()"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 1,
+     "character": 11
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:6DepKit6WidgetV4sizeSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Widget",
+    "size"
+   ],
+   "names": {
+    "title": "size",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "size"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "size"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 2,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.protocol",
+    "displayName": "Protocol"
+   },
+   "identifier": {
+    "precise": "s:6DepKit10DescribingP",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Describing"
+   ],
+   "names": {
+    "title": "Describing",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Describing"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "protocol"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Describing"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "protocol"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Describing"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 5,
+     "character": 16
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:6DepKit10DescribingP7summarySSvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Describing",
+    "summary"
+   ],
+   "names": {
+    "title": "summary",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "summary"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "String",
+      "preciseIdentifier": "s:SS"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "summary"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "String",
+     "preciseIdentifier": "s:SS"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DepKit/DepKit.swift",
+    "position": {
+     "line": 6,
+     "character": 8
+    }
+   }
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "memberOf",
+   "source": "s:6DepKit6WidgetVACycfc",
+   "target": "s:6DepKit6WidgetV"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:6DepKit6WidgetV4sizeSivp",
+   "target": "s:6DepKit6WidgetV"
+  },
+  {
+   "kind": "requirementOf",
+   "source": "s:6DepKit10DescribingP7summarySSvp",
+   "target": "s:6DepKit10DescribingP"
+  }
+ ]
+}

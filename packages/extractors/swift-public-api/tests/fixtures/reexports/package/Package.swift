@@ -7,6 +7,6 @@ let package = Package(
     dependencies: [.package(path: "../../reexports-dependency")],
     targets: [
         .target(name: "Core"),
-        .target(name: "Facade", dependencies: ["Core", .product(name: "DepKit", package: "reexports-dependency")]),
+        .target(name: "Facade", dependencies: ["Core", .product(name: "DepKit", package: "reexports-dependency"), .product(name: "DateExtras", package: "reexports-dependency")]),
     ]
 )

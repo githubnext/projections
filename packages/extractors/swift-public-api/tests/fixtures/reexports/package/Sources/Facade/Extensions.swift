@@ -15,3 +15,13 @@ extension Widget: Named {
 extension Notification.Name {
     public static let facadeDidStart = Notification.Name("FacadeDidStart")
 }
+
+extension URLSession {
+    public enum Mode: String {
+        case eager
+    }
+}
+
+extension Describing {
+    public var summary: String { "described" }
+}

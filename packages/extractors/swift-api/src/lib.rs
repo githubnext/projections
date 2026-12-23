@@ -24,17 +24,19 @@
 //! }
 //! ```
 
+mod mangled;
 mod model;
 mod options;
 mod pipeline;
 mod reexported;
 
+pub use mangled::declaring_module;
 pub use model::{Sources, api};
 pub use options::{Graphs, Options, options};
 pub use pipeline::{
     Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, STAGE_REEXPORTS, Stage, declarations, defaults, graphs_stage, reexports,
 };
-pub use reexported::{leave_out_reexported, mangled_module};
+pub use reexported::leave_out_reexported;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{
@@ -137,15 +139,42 @@ impl<'c> Database<'c> {
     }
 
     /// The re-exports stage: leaves out of the graphs the declarations the package's modules re-export from outside the
-    /// package ([`leave_out_reexported`]), keeping those the compiler located in the project's files, and declares each
-    /// module they re-export from outside it as a `re-export` of the module that re-exports it.
+    /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
+    /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
+    /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
+    /// the modules read and those that declare something in the project's files; graphs imported without the
+    /// project's sources can't tell, so every graph's module is the package's and every location is in it.
     pub fn separate_reexports(&mut self) -> Result<()> {
         if self.graphs.is_empty() {
             return Ok(());
         }
         let files: BTreeSet<&str> = self.cx.files()?.iter().map(String::as_str).collect();
         let sources = &self.sources;
-        let reexported = leave_out_reexported(&mut self.graphs, |uri| project_file(uri, sources, &files));
+        let in_files = |uri: &str| project_file(uri, sources, &files);
+        let graphed: BTreeSet<String> = self
+            .graphs
+            .iter()
+            .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
+            .collect();
+        let sourced: BTreeSet<String> = self
+            .graphs
+            .iter()
+            .filter(|graph| {
+                graph["symbols"].as_array().into_iter().flatten().any(|symbol| {
+                    declaring_module(symbol).is_some_and(|module| graph["module"]["name"] == module.as_str())
+                        && symbol["location"]["uri"].as_str().is_some_and(&in_files)
+                })
+            })
+            .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
+            .collect();
+        let (package, anywhere) = if sources.absolute.is_some() {
+            (graphed, false)
+        } else if sourced.is_empty() {
+            (graphed, true)
+        } else {
+            (self.modules.union(&sourced).cloned().collect(), false)
+        };
+        let reexported = leave_out_reexported(&mut self.graphs, &package, |uri| anywhere || in_files(uri));
         for (module, sources) in reexported.iter().filter(|(module, _)| self.modules.contains(*module)) {
             for source in sources {
                 let id = format!("swift:{module}/import {source}");

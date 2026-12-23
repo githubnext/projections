@@ -5,6 +5,21 @@
       "data": {
         "contract": {
           "declaration": "re-export",
+          "source": "DateExtras",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import DateExtras"
+      },
+      "id": "swift:Facade/import DateExtras",
+      "kind": "re-export",
+      "label": "DateExtras"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
           "source": "DepKit",
           "term": "re-export",
           "visibility": "public"
@@ -311,6 +326,70 @@
       "confidence": "authoritative",
       "data": {
         "contract": {
+          "declaration": "variant",
+          "term": "enum.case",
+          "visibility": "public"
+        },
+        "signature": "case eager"
+      },
+      "id": "swift:Facade.URLSession.Mode.eager",
+      "kind": "case",
+      "label": "URLSession.Mode.eager"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "rawValue",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "URLSession.Mode"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init?(rawValue: String)"
+      },
+      "id": "swift:Facade.URLSession.Mode.init(rawValue:)",
+      "kind": "init",
+      "label": "init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var summary: String { get }"
+      },
+      "id": "swift:Facade/extension DepKit.Describing.summary",
+      "kind": "property",
+      "label": "summary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
           "declaration": "implementation",
           "supertypes": [
             {
@@ -446,6 +525,34 @@
       "confidence": "authoritative",
       "data": {
         "contract": {
+          "declaration": "enum",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Swift.Equatable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.Hashable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.RawRepresentable"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum Mode"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "kind": "enum",
+      "label": "URLSession.Mode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
           "declaration": "property",
           "readonly": true,
           "term": "property",
@@ -467,6 +574,13 @@
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DateExtras",
+      "kind": "contains",
+      "to": "swift:Facade/import DateExtras"
+    },
     {
       "confidence": "authoritative",
       "from": "swift:Facade",
@@ -501,6 +615,27 @@
       "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLCache:swift%3AFacade%2Fextension%20FoundationNetworking.URLCache.name",
       "kind": "contains",
       "to": "swift:Facade/extension FoundationNetworking.URLCache.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode:swift%3AFacade.URLSession.Mode.eager",
+      "kind": "contains",
+      "to": "swift:Facade.URLSession.Mode.eager"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode:swift%3AFacade.URLSession.Mode.init(rawValue%3A)",
+      "kind": "contains",
+      "to": "swift:Facade.URLSession.Mode.init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLSession.Mode"
     },
     {
       "confidence": "authoritative",
@@ -564,6 +699,13 @@
       "id": "contains:swift%3AFacade.Named:swift%3AFacade.Named.name",
       "kind": "contains",
       "to": "swift:Facade.Named.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20DepKit.Describing.summary",
+      "kind": "contains",
+      "to": "swift:Facade/extension DepKit.Describing.summary"
     },
     {
       "confidence": "authoritative",

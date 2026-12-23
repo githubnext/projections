@@ -51,14 +51,20 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   relationship from or to them. A stage leaves declarations out of the API with
   it. `declared_name(symbol)` is the name a symbol declares, its path's last
   component: a symbol's title can be qualified (`Box.Element`).
-- `leave_out_reexported(graphs, located)` leaves out the symbols declared
-  outside the package, those neither mangled in one of the graphs' modules
-  (`mangled_module(usr)`) nor at a location `located` accepts, moves the
-  package's members and conformances of their types to extension blocks, and
-  returns the modules each module re-exports from outside the package. The
-  re-exports stage runs it with the project's files; a team that wants the
-  re-exported declarations as the package's drops the stage
-  (`without(STAGE_REEXPORTS)`).
+- `declaring_module(symbol)` is the module that declares a symbol, read from its
+  precise identifier as Swift demangles it: the module of the extension it's in
+  (`Facade` in `s:20FoundationNetworking10URLSessionC6FacadeE…`, word
+  substitutions included), else the module the identifier starts in; none when
+  the identifier doesn't say (C and Objective-C declarations, members of
+  constrained extensions, extension blocks of conformances alone).
+- `leave_out_reexported(graphs, package, located)` leaves out the symbols
+  declared outside the `package`'s modules (where the identifier doesn't say,
+  those at a location `located` doesn't accept), keeping members of the
+  package's own. It moves the package's members and conformances of the types it
+  leaves out to extension blocks and returns the modules each module re-exports
+  from outside the package. The re-exports stage runs it with the project's
+  files; a team that wants the re-exported declarations as the package's drops
+  the stage (`without(STAGE_REEXPORTS)`).
 
 ## Stages
 

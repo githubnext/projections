@@ -1,11 +1,12 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {declares, privateMember, writtenValueMember} from './symbols.js'
+import {authoredValueMember, declares, privateMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
 import {textOrder} from './printing.js'
 import {native} from './model.js'
 import {unresolvedType} from './errors.js'
+import {signatureDeclaration} from './text.js'
 
 type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration
 
@@ -173,10 +174,15 @@ export function describeExport(
   const properties = declared.getProperties()
   const mergedFunctionNamespace =
     Boolean(symbol.flags & ts.SymbolFlags.Function) && Boolean(symbol.flags & ts.SymbolFlags.ValueModule) && properties.length > 0
-  const writtenProperties = properties.some(member =>
-    member.declarations?.some(at => writtenValueMember(at) && sources.has(native(at.getSourceFile().fileName))),
-  )
-  const callableValue = !typeOnly && !structuredType && !isAlias && calls.length > 0 && (mergedFunctionNamespace || writtenProperties)
+  const writtenProperties = properties.some(member => member.declarations?.some(at => authoredValueMember(at, sources)))
+  const writtenConstructors = declared.getConstructSignatures().some(call => authoredValueMember(signatureDeclaration(call), sources))
+  const writtenIndexes = checker.getIndexInfosOfType(declared).some(index => authoredValueMember(index.declaration, sources))
+  const callableValue =
+    !typeOnly &&
+    !structuredType &&
+    !isAlias &&
+    calls.length > 0 &&
+    (mergedFunctionNamespace || writtenProperties || writtenConstructors || writtenIndexes)
   const mergedAliasValue = isAlias && hasValue
   const structured = structuredType || callableValue || mergedAliasValue
   const abstract = genericDeclaration && declares(genericDeclaration, ts.SyntaxKind.AbstractKeyword)

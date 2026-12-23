@@ -130,7 +130,8 @@ properties consumers see; implementation-only properties are not exported. Only
 properties written in the project's source as type-literal members,
 object-literal properties or static assignments are added, not properties
 inherited from callable interfaces or installed libraries' declarations.
-Type-only re-exports omit these runtime members.
+Source-authored construct and index signatures on callable values are recorded
+even without named properties. Type-only re-exports omit these runtime members.
 
 Callable overloads, generic constraints/defaults, type predicates, type aliases,
 mapped types, interfaces, classes, public/protected instance members, static

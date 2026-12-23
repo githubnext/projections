@@ -174,6 +174,45 @@ for (const annotated of [true, false]) {
     assert.ok(!typeOnly.entities.some(entity => entity.kind === 'member'))
   })
 }
+test('callable literal construct and index signatures are collected without a named property', async t => {
+  const extract = async (tag: boolean, construct: string | undefined, index: string | undefined) => {
+    const members = [
+      '(): void;',
+      ...(tag ? ['tag: string;'] : []),
+      ...(construct ? [`new (): {id: ${construct}};`] : []),
+      ...(index ? [`[key: string]: ${index};`] : []),
+    ]
+    return collectTypeScript(
+      await fixture(t, {'index.ts': `export declare const Widget: { ${members.join(' ')} };`}, 'typescript-public-api'),
+    )
+  }
+  for (const tag of [false, true]) {
+    const before = await extract(tag, '1', 'string')
+    const widget = before.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    for (const suffix of [':construct', ':index:string']) {
+      const id = `${widget.id}${suffix}`
+      assert.ok(
+        before.entities.some(entity => entity.id === id),
+        `${suffix} with tag=${tag}`,
+      )
+      assert.ok(before.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === id))
+    }
+    const constructorChange = await extract(tag, '2', 'string')
+    assert.ok(modifiedLabels(await compareExtractions(before, constructorChange), constructorChange).has('construct'))
+    const indexChange = await extract(tag, '1', 'string | number')
+    assert.ok(modifiedLabels(await compareExtractions(before, indexChange), indexChange).has('[string]'))
+  }
+  for (const [construct, index, suffix] of [
+    ['1', undefined, ':construct'],
+    [undefined, 'string', ':index:string'],
+  ] as const) {
+    const state = await extract(false, construct, index)
+    const widget = state.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget && state.entities.some(entity => entity.id === `${widget.id}${suffix}`))
+  }
+})
+
 test('callable exports omit library members while retaining source-authored compound properties and assigned statics', async t => {
   const extract = async (libraryProperty: string) =>
     collectTypeScript(

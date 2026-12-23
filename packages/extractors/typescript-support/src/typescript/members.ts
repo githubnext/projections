@@ -2,7 +2,7 @@ import ts from 'typescript'
 import type {Entity, Json} from '../types.js'
 import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember, writtenValueMember} from './symbols.js'
+import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
 import {annotation} from './written.js'
 
@@ -115,7 +115,7 @@ export class MemberNodes {
   }
 
   private authored(declaration: ts.Declaration | undefined): boolean {
-    return declaration !== undefined && writtenValueMember(declaration) && this.sources.has(native(declaration.getSourceFile().fileName))
+    return authoredValueMember(declaration, this.sources)
   }
 
   private valueSide(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, isClass: boolean, members: Member[]): void {

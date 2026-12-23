@@ -24,3 +24,24 @@ test('a row presents the relationships that place it in its card, in either revi
   assert.deepEqual(placingAliases(model, 'table:jobs', 'column:jobs.class'), {'data-entity-aliases': JSON.stringify([placed.id])})
   assert.deepEqual(placingAliases(model, 'table:jobs', 'column:jobs.owner'), {})
 })
+
+test("a model's relationships are indexed once, however many rows are drawn from it or how often", () => {
+  let reads = 0
+  const relationships = Array.from({length: 500}, (_, index) => {
+    const relationship = {id: `contains:t->c${index}`, kind: 'contains', from: 't', to: `c${index}`}
+    return {id: relationship.id, status: 'unchanged', before: relationship, after: relationship}
+  })
+  const ids = ['t', ...relationships.map(row => row.before.to)]
+  const model = {
+    get relationships() {
+      reads++
+      return relationships
+    },
+    entityRow: {before: new Map(ids.map(id => [id, id])), after: new Map(ids.map(id => [id, id]))},
+  }
+  // Every row of the card, drawn in many frames of an animation.
+  for (let frame = 0; frame < 20; frame++) {
+    for (let index = 0; index < 500; index++) assert.equal(placingRelationships(model, 't', `c${index}`).length, 1)
+  }
+  assert.equal(reads, 1)
+})

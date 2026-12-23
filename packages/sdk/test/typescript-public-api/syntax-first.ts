@@ -75,6 +75,35 @@ function nestedTypes(count: number): string {
   return `${lines.join('\n')}\n`
 }
 
+/** How many kinds of element, and of helper, the recursive-types fixture declares, each naming the union of all elements. */
+export const RECURSIVE_KINDS = 8
+export const RECURSIVE_HELPERS = 3
+
+/**
+ * Unexported element and helper types that all name each other through one union, as a drawing application's scene
+ * graph does: nearly every expansion meets a type already being expanded around it, so its text depends on what's
+ * around it.
+ */
+function recursiveTypes(kinds: number, helpers: number): string {
+  const lines: string[] = []
+  const elements: string[] = []
+  for (let index = 0; index < helpers; index++) {
+    lines.push(
+      `type Helper${index} = { owner: Element; next: Helper${(index + 1) % helpers} | null; items: ReadonlyArray<Element>; map: ReadonlyMap<string, Element> }`,
+    )
+  }
+  for (let index = 0; index < kinds; index++) {
+    const fields = Array.from({length: helpers}, (_, helper) => `h${helper}: Helper${helper} | null`).join('; ')
+    lines.push(`type Kind${index}Element = { type: 'kind${index}'; id: string; parent: Element | null; ${fields} }`)
+    elements.push(`Kind${index}Element`)
+  }
+  lines.push(`type Element = ${elements.join(' | ')}`)
+  for (let index = 0; index < 40; index++) {
+    lines.push(`export function op${index}(element: Element, helper: Helper${index % helpers}): Element | null { return null }`)
+  }
+  return `${lines.join('\n')}\n`
+}
+
 /** How many test files the whole-program fixture's tsconfig includes beside its small API. */
 export const TEST_FILES = 400
 
@@ -497,6 +526,17 @@ export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>>
       TextInputProps: ['InputAttributes'],
       ViaAlias: ['InputAttributes'],
     },
+  },
+  {
+    id: 'mutually-recursive-unexported-types',
+    title: 'Unexported types that all name each other through one union',
+    files: {
+      'package.json': manifest('@fixture/drawing'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': recursiveTypes(RECURSIVE_KINDS, RECURSIVE_HELPERS),
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
   },
   {
     id: 'nested-unexported-types',

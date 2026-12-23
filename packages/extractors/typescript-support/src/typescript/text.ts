@@ -99,9 +99,12 @@ export function typeText(
    * Nothing writes it in place of the checker's text.
    */
   const checkedUnresolvedHere = (): undefined => {
-    for (const frame of frames.toReversed()) {
+    const index = frames.findLastIndex(frame => namesIn(frame).length > 0)
+    // The expansions under way depend on every declaration read, the outermost too (see `Budgets.reached`).
+    budgets.reached(Math.max(index, 0))
+    const frame = frames[index]
+    if (frame) {
       const names = namesIn(frame)
-      if (!names.length) continue
       const genuine = names.filter(item => !item.implicit)
       // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
       const innermost = frames.at(-1)
@@ -122,7 +125,9 @@ export function typeText(
    * Record an unresolved type met while rendering, and the text that stands for it, if not the checker's. Syntax first,
    * one rule: what the innermost declaration that names one writes, else its own type (see `Met.declared`).
    */
-  const unresolvedHere = syntaxFirst ? () => met.declared(frames, namesIn, implicitAny) : checkedUnresolvedHere
+  const unresolvedHere = syntaxFirst
+    ? () => met.declared(frames, namesIn, implicitAny, index => budgets.reached(index))
+    : checkedUnresolvedHere
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */
@@ -331,7 +336,7 @@ export function typeText(
     if (budgets.has(seen, named)) return name()
     // An unexported declaration may be in another file: an unresolved type in its expansion is written there.
     const expand = (): string => within(named.declarations?.[0], () => render(new Set(next).add(named)))
-    return budgets.attempt(value, named, seen, frames[0], scopes.pushed(), expand, name)
+    return budgets.attempt(value, named, seen, frames, scopes.pushed(), expand, name)
   }
   /**
    * A type's text. `seen` holds the types and declared symbols being rendered around it: a type or declaration that
@@ -439,6 +444,7 @@ export function typeText(
       nameOf: spelledAs,
       operand,
       unresolved: (node: ts.Node, name: string) => met.recordAt(node, name),
+      recorded: () => met.recorded,
     })
   function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {
     writer ??= syntaxFirst ? syntaxWriter() : writtenOf(checker, {type, operand, byName, accepted})

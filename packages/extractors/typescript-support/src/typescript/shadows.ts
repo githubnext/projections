@@ -29,6 +29,13 @@ function blockDeclarations(statements: readonly ts.Statement[]): ts.DeclarationS
   )
 }
 
+/** The type parameters a conditional type's true branch can name: those its check infers. */
+function inferredIn(node: ts.ConditionalTypeNode): ts.TypeParameterDeclaration[] {
+  const into: ts.TypeParameterDeclaration[] = []
+  inferred(node.extendsType, into)
+  return into
+}
+
 /** Whether a node declares type parameters its descendants can name. */
 function parameterized(node: ts.Node): node is ts.DeclarationWithTypeParameters {
   return ts.isFunctionLike(node) || ts.isClassLike(node) || ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)
@@ -36,8 +43,6 @@ function parameterized(node: ts.Node): node is ts.DeclarationWithTypeParameters 
 
 export class Shadows {
   readonly #checker: ts.TypeChecker
-  /** What a type name can mean: a type or a namespace, as `getSymbolsInScope` lists them. */
-  readonly #meaning = ts.SymbolFlags.Type | ts.SymbolFlags.Namespace
   /** The type names each declaration, block or namespace around an annotation makes, by name. */
   readonly #own = new WeakMap<ts.Node, ReadonlyMap<string, ts.Symbol>>()
   /** Each file's type names, the globals' included, by name. */
@@ -71,22 +76,15 @@ export class Shadows {
   /** The symbol `name` means where `node` is, if any: the innermost declaration of it around `node`. */
   #lookup(node: ts.Node, name: string): ts.Symbol | undefined {
     let child: ts.Node = node
-    for (let at = node.parent; at !== undefined; child = at, at = at.parent) {
-      if (ts.isSourceFile(at)) return this.#file(at).get(name)
+    for (let at = node.parent; !ts.isSourceFile(at); child = at, at = at.parent) {
       if (ts.isConditionalTypeNode(at) && child === at.trueType) {
-        const declared = this.#infer(at).find(parameter => parameter.name.text === name)
+        const declared = inferredIn(at).find(parameter => parameter.name.text === name)
         if (declared) return this.#checker.getSymbolAtLocation(declared.name)
       }
       const found = this.#ownOf(at).get(name)
       if (found) return found
     }
-    return undefined
-  }
-
-  #infer(node: ts.ConditionalTypeNode): ts.TypeParameterDeclaration[] {
-    const into: ts.TypeParameterDeclaration[] = []
-    inferred(node.extendsType, into)
-    return into
+    return this.#file(node.getSourceFile()).get(name)
   }
 
   /** The type names `at` makes for what's inside it. */
@@ -95,8 +93,9 @@ export class Shadows {
     if (known) return known
     const own = new Map<string, ts.Symbol>()
     const add = (name: ts.Node | undefined): void => {
-      const symbol = name && this.#checker.getSymbolAtLocation(name)
-      if (symbol && name && (ts.isIdentifier(name) || ts.isStringLiteral(name)) && !own.has(name.text)) own.set(name.text, symbol)
+      if (!name || !(ts.isIdentifier(name) || ts.isStringLiteral(name)) || own.has(name.text)) return
+      const symbol = this.#checker.getSymbolAtLocation(name)
+      if (symbol) own.set(name.text, symbol)
     }
     if (parameterized(at)) for (const parameter of ts.getEffectiveTypeParameterDeclarations(at)) add(parameter.name)
     if (ts.isMappedTypeNode(at)) add(at.typeParameter.name)
@@ -104,7 +103,8 @@ export class Shadows {
     if (ts.isModuleDeclaration(at)) {
       const namespace = this.#checker.getSymbolAtLocation(at.name)
       for (const item of namespace ? this.#checker.getExportsOfModule(namespace) : []) {
-        if (item.flags & this.#meaning && !own.has(item.name)) own.set(item.name, item)
+        // What a type name can mean: a type or a namespace, as `getSymbolsInScope` lists them below.
+        if (item.flags & (ts.SymbolFlags.Type | ts.SymbolFlags.Namespace) && !own.has(item.name)) own.set(item.name, item)
       }
     }
     this.#own.set(at, own)
@@ -116,7 +116,9 @@ export class Shadows {
     const known = this.#files.get(file)
     if (known) return known
     const names = new Map<string, ts.Symbol>()
-    for (const item of this.#checker.getSymbolsInScope(file, this.#meaning)) if (!names.has(item.name)) names.set(item.name, item)
+    for (const item of this.#checker.getSymbolsInScope(file, ts.SymbolFlags.Type | ts.SymbolFlags.Namespace)) {
+      if (!names.has(item.name)) names.set(item.name, item)
+    }
     this.#files.set(file, names)
     return names
   }

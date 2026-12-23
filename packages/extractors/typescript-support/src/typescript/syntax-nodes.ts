@@ -14,19 +14,6 @@ export const loose = (node: ts.TypeNode): boolean =>
 export const looserThanPostfix = (node: ts.TypeNode): boolean =>
   loose(node) || ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node) || ts.isTypeOperatorNode(node)
 
-/**
- * Whether the printer writes a type node from its syntax as one that binds as tightly as a postfix `[]` or `[K]` (an
- * indexed access, a tuple, a type literal, an array, a literal): whatever type it stands for, its text needs no group.
- */
-export const tightAsWritten = (node: ts.TypeNode): boolean =>
-  !computedFromValue(node) &&
-  !keyedByValue(node) &&
-  (ts.isIndexedAccessTypeNode(node) ||
-    ts.isTupleTypeNode(node) ||
-    ts.isTypeLiteralNode(node) ||
-    ts.isArrayTypeNode(node) ||
-    ts.isLiteralTypeNode(node))
-
 /** Whether a type node uses the type of a value (`typeof schema`) anywhere in it. */
 export const usesValue = (node: ts.Node): boolean =>
   ts.isTypeQueryNode(node) || (ts.forEachChild(node, child => usesValue(child) || undefined) ?? false)
@@ -46,6 +33,24 @@ export function computedFromValue(node: ts.TypeNode): boolean {
 /** Whether a type literal has a member keyed by a value (`[attribute]: string`), whose key only the checker knows. */
 export const keyedByValue = (node: ts.TypeNode): boolean =>
   ts.isTypeLiteralNode(node) && node.members.some(member => member.name !== undefined && ts.isComputedPropertyName(member.name))
+
+/**
+ * Whether a type node written before a postfix `[]` or `[K]` is grouped: always where it binds looser (a union, a
+ * function type), never where the printer writes it from its syntax as one that binds as tightly (an indexed access, a
+ * tuple, a type literal, an array, a literal), whatever type it stands for; else (the checker's text) nothing, so the
+ * text decides.
+ */
+export function groupedBeforePostfix(node: ts.TypeNode): boolean | undefined {
+  if (looserThanPostfix(node)) return true
+  const tight =
+    ts.isIndexedAccessTypeNode(node) ||
+    ts.isTupleTypeNode(node) ||
+    ts.isTypeLiteralNode(node) ||
+    ts.isArrayTypeNode(node) ||
+    ts.isLiteralTypeNode(node)
+  if (tight && !computedFromValue(node) && !keyedByValue(node)) return false
+  else return undefined
+}
 
 /** The type alias whose whole right-hand side `node` is (through parentheses), if any. */
 export function aliasOf(node: ts.TypeNode): ts.TypeAliasDeclaration | undefined {

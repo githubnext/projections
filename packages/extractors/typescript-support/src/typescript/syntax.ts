@@ -15,10 +15,9 @@ import {
   keywordText,
   literalText,
   loose,
-  looserThanPostfix,
+  groupedBeforePostfix,
   NAMED,
   targetOf,
-  tightAsWritten,
   parameterList,
   tupleElement,
   typeLiteral,
@@ -38,6 +37,11 @@ export interface SyntaxRenderer {
   operand: (text: string) => string
   /** Record a name an annotation writes that didn't resolve, where it is written. */
   unresolved: (node: ts.Node, name: string) => void
+  /**
+   * How many times rendering has recorded a type that didn't resolve, however (a name as written, or the checker's
+   * text), so a reference can tell whether its arguments met one.
+   */
+  recorded: () => number
 }
 
 /**
@@ -66,10 +70,7 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     return render.type(value, seen, alias && checker.getSymbolAtLocation(alias.name))
   }
   const resolved = (node: ts.TypeNode, seen: Trail): string => checkerText(node, typeOf(node), seen)
-  /** How many names that didn't resolve this printer has recorded, so a reference can tell whether its arguments did. */
-  let recorded = 0
   const mark = (node: ts.Node, text: string): void => {
-    recorded += 1
     render.unresolved(node, text)
   }
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
@@ -101,9 +102,9 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     const value = typeOf(node)
     const symbol = targetOf(checker, name)
     if (unresolvedType(value)) {
-      const before = recorded
+      const before = render.recorded()
       const text = `${symbol ? spelledHere(node, name, symbol) : entityText(name)}${typeArguments(args, seen)}`
-      if (!symbol || recorded === before) mark(node, entityText(name))
+      if (!symbol || render.recorded() === before) mark(node, entityText(name))
       return text
     }
     if (symbol === undefined || !render.spelled(symbol)) return checkerText(node, value, seen)
@@ -130,17 +131,12 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     if (loose(inner) || union) return `(${text})`
     else return render.operand(text)
   }
-  /**
-   * A type written before a postfix `[]` or `[K]`, grouped where it binds looser: as written, or, for the checker's
-   * text, as the type it writes (`tightAsWritten` says which).
-   */
+  /** A type written before a postfix `[]` or `[K]`, grouped where it binds looser, checker text included. */
   const postfix = (node: ts.TypeNode, seen: Trail): string => {
     const inner = unwrap(node)
     const text = write(inner, seen)
-    if (looserThanPostfix(inner)) return `(${text})`
-    if (tightAsWritten(inner)) return text
-    if (compound(inner, text) || render.operand(text) !== text) return `(${text})`
-    else return text
+    const grouped = groupedBeforePostfix(inner) ?? (compound(inner, text) || render.operand(text) !== text)
+    return grouped ? `(${text})` : text
   }
   /** An array, as the checker writes one: `Array<T>`, `ReadonlyArray<T>`, whichever way the source spells it. */
   const array = (node: ts.TypeNode, seen: Trail): string | undefined => {

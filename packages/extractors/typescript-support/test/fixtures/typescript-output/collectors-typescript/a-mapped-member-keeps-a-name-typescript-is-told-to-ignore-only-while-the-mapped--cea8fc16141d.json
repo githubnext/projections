@@ -8,6 +8,97 @@
         "schema": "api/v0",
         "entities": [
           {
+            "id": "ts-api:%40example%2Fapp:.:Also",
+            "kind": "type",
+            "label": "Also",
+            "data": {
+              "signature": "interface Also",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public"
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 22,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Also:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: Second",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "Second",
+                  "union": [
+                    {
+                      "text": "Second"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 22,
+                  "column": 38
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Also:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 22,
+                  "column": 25
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
             "id": "ts-api:%40example%2Fapp:.:Base",
             "kind": "type",
             "label": "Base",
@@ -241,6 +332,104 @@
           },
           {
             "id": "ts-api:%40example%2Fapp:.:Chained:instance:opts",
+            "kind": "member",
+            "label": "opts",
+            "data": {
+              "signature": "opts?: First",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "First",
+                  "union": [
+                    {
+                      "text": "First"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 6,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined",
+            "kind": "type",
+            "label": "Combined",
+            "data": {
+              "signature": "interface Combined extends Pick<Merged, \"maybe\" | \"opts\">",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "interface",
+                "term": "interface",
+                "visibility": "public",
+                "supertypes": [
+                  {
+                    "relation": "extends",
+                    "type": "Pick<Merged, \"maybe\" | \"opts\">"
+                  }
+                ]
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 24,
+                  "column": 1
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined:instance:maybe",
+            "kind": "member",
+            "label": "maybe",
+            "data": {
+              "signature": "maybe?: any",
+              "contract": {
+                "declaration": "property",
+                "term": "property",
+                "visibility": "public",
+                "optional": true,
+                "type": {
+                  "text": "any",
+                  "union": [
+                    {
+                      "text": "any"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 7,
+                  "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Combined:instance:opts",
             "kind": "member",
             "label": "opts",
             "data": {
@@ -599,6 +788,40 @@
                 "location": {
                   "line": 6,
                   "column": 3
+                }
+              }
+            ],
+            "confidence": "authoritative"
+          },
+          {
+            "id": "ts-api:%40example%2Fapp:.:Merged",
+            "kind": "type",
+            "label": "Merged",
+            "data": {
+              "signature": "type Merged = Partial<Base> & Partial<Also>",
+              "package": "@example/app",
+              "subpath": ".",
+              "contract": {
+                "declaration": "alias",
+                "term": "alias",
+                "visibility": "public",
+                "type": {
+                  "text": "Partial<Base> & Partial<Also>",
+                  "union": [
+                    {
+                      "text": "Partial<Base> & Partial<Also>"
+                    }
+                  ]
+                }
+              }
+            },
+            "evidence": [
+              {
+                "kind": "typescript",
+                "source": "index.ts",
+                "location": {
+                  "line": 23,
+                  "column": 1
                 }
               }
             ],
@@ -1205,6 +1428,18 @@
         ],
         "relationships": [
           {
+            "id": "contains:ts-api:%40example%2Fapp:.:Also:ts-api:%40example%2Fapp:.:Also:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Also",
+            "to": "ts-api:%40example%2Fapp:.:Also:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Also:ts-api:%40example%2Fapp:.:Also:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Also",
+            "to": "ts-api:%40example%2Fapp:.:Also:instance:opts"
+          },
+          {
             "id": "contains:ts-api:%40example%2Fapp:.:Base:ts-api:%40example%2Fapp:.:Base:instance:either",
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Base",
@@ -1239,6 +1474,18 @@
             "kind": "contains",
             "from": "ts-api:%40example%2Fapp:.:Chained",
             "to": "ts-api:%40example%2Fapp:.:Chained:instance:opts"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Combined:ts-api:%40example%2Fapp:.:Combined:instance:maybe",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Combined",
+            "to": "ts-api:%40example%2Fapp:.:Combined:instance:maybe"
+          },
+          {
+            "id": "contains:ts-api:%40example%2Fapp:.:Combined:ts-api:%40example%2Fapp:.:Combined:instance:opts",
+            "kind": "contains",
+            "from": "ts-api:%40example%2Fapp:.:Combined",
+            "to": "ts-api:%40example%2Fapp:.:Combined:instance:opts"
           },
           {
             "id": "contains:ts-api:%40example%2Fapp:.:ExtWrap:ts-api:%40example%2Fapp:.:ExtWrap:instance:opts",
@@ -1361,12 +1608,12 @@
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "9 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12), `Second` (index.ts:15), `Second` (index.ts:16), `Second` (index.ts:19), `Second` (index.ts:21). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+            "11 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12), `Second` (index.ts:15), `Second` (index.ts:16), `Second` (index.ts:19), `Second` (index.ts:21), `First` (index.ts:22), `Second` (index.ts:22). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
           ]
         },
         "warnings": [
           {
-            "message": "9 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `First`",
+            "message": "11 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed. The first is `First`",
             "path": "index.ts",
             "line": 6
           }

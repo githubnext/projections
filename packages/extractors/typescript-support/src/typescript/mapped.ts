@@ -3,6 +3,7 @@
 import ts from 'typescript'
 import {unresolvedType} from './errors.js'
 import {annotation, unwrap} from './written.js'
+import {mappedFrom, mergedFrom, sameReference} from './synthetic.js'
 
 /**
  * A type's constituents, without `undefined` for an optional member, whose optionality already says it may be
@@ -12,20 +13,6 @@ import {annotation, unwrap} from './written.js'
  */
 const constituents = (value: ts.Type, optional: boolean): readonly ts.Type[] =>
   (value.isUnion() ? value.types : [value]).filter(item => !optional || !(item.flags & ts.TypeFlags.Undefined))
-
-/** Whether a value is a symbol. */
-const isSymbol = (value: unknown): value is ts.Symbol =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof Reflect.get(value, 'flags') === 'number' &&
-  typeof Reflect.get(value, 'escapedName') === 'string'
-
-/** Whether a value is a syntax node. */
-const isNode = (value: unknown): value is ts.Node =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof Reflect.get(value, 'kind') === 'number' &&
-  typeof Reflect.get(value, 'pos') === 'number'
 
 /** Whether a type node writes a type parameter anywhere, as a mapped type's template does with its key or its alias's. */
 const generic = (checker: ts.TypeChecker, node: ts.Node): boolean =>
@@ -39,17 +26,6 @@ function keysOf(checker: ts.TypeChecker, node: ts.TypeNode): ts.TypeNode | undef
   if (!ts.isTypeReferenceNode(keys)) return undefined
   const parameter = checker.getSymbolAtLocation(keys.typeName)?.declarations?.find(ts.isTypeParameterDeclaration)
   return parameter?.constraint && keysOf(checker, parameter.constraint)
-}
-
-/** The mapped type a member is made by, and the property it maps: TypeScript keeps both on its symbol, which no public API reaches. */
-function mappedFrom(symbol: ts.Symbol): {declaration: ts.MappedTypeNode; origin: ts.Symbol} | undefined {
-  const links: unknown = Reflect.get(symbol, 'links')
-  if (typeof links !== 'object' || links === null) return undefined
-  const mapped: unknown = Reflect.get(links, 'mappedType')
-  const origin: unknown = Reflect.get(links, 'syntheticOrigin')
-  const declaration: unknown = typeof mapped === 'object' && mapped !== null ? Reflect.get(mapped, 'declaration') : undefined
-  if (!isNode(declaration) || !ts.isMappedTypeNode(declaration) || !isSymbol(origin)) return undefined
-  return {declaration, origin}
 }
 
 /** Whether a mapped type gives each property its own type: it indexes the type its keys come from by its key (`T[P]`). */
@@ -70,15 +46,15 @@ function indexesItsSource(checker: ts.TypeChecker, mapped: ts.MappedTypeNode): b
 /**
  * Where a member's type comes from: a declaration, its own or one mapped types give each property the type of
  * (`Pick`, `Omit`, `Partial`, `Readonly`), all the way back (`declared`); a mapped type that gives it a type of its own
- * (`mapped`: `{[K in keyof Base]: string}`, or `Other[K]`, another type's); or the declarations an intersection or union
- * merges (`merged`).
+ * (`mapped`: `{[K in keyof Base]: string}`, or `Other[K]`, another type's); or the properties an intersection or union
+ * merges into the member, or into the property it maps (`merged`).
  */
-type Source = {kind: 'declared'} | {kind: 'merged'} | {kind: 'mapped'; declaration: ts.MappedTypeNode}
+type Source = {kind: 'declared'} | {kind: 'merged'; symbol: ts.Symbol} | {kind: 'mapped'; declaration: ts.MappedTypeNode}
 
 function sourceOf(checker: ts.TypeChecker, symbol: ts.Symbol): Source {
   if (symbol.valueDeclaration) return {kind: 'declared'}
   const mapped = mappedFrom(symbol)
-  if (!mapped) return {kind: 'merged'}
+  if (!mapped) return {kind: 'merged', symbol}
   if (!indexesItsSource(checker, mapped.declaration)) return {kind: 'mapped', declaration: mapped.declaration}
   return sourceOf(checker, mapped.origin)
 }
@@ -114,7 +90,8 @@ function writes(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type, node
  * give it that property's type (`declared`). A mapped type that gives it a type of its own writes it, even one that
  * happens to be the property's: its template is its annotation while that gives its type (not a type parameter's,
  * whatever substitutes it), and its names are judged there. One an intersection or union merges keeps the first
- * declaration's annotation when that is its type.
+ * declaration's annotation when that is its type, or, when it didn't resolve, when every property it merges writes the
+ * same reference (`declaredAs`).
  */
 export function memberWriting(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): MemberWriting {
   const at = symbol.valueDeclaration ?? symbol.declarations?.[0]
@@ -126,6 +103,21 @@ export function memberWriting(checker: ts.TypeChecker, symbol: ts.Symbol, value:
     return {annotation: kept ? template : undefined, declaration: source.declaration}
   }
   const declared = annotation(at)
-  const kept = declared !== undefined && writes(checker, symbol, value, declared, source.kind === 'declared')
+  const kept = declared !== undefined && writes(checker, symbol, value, declared, declaredAs(checker, symbol) !== undefined)
   return {annotation: kept ? declared : undefined, declaration: at}
+}
+
+/**
+ * The annotation that writes a member's type as its property declares it, whatever that type is, which a type that
+ * didn't resolve can only be judged by: its own, one mapped types give it (`declared`), or one every property an
+ * intersection or union merges into it writes alike (the same name from the same import).
+ */
+function declaredAs(checker: ts.TypeChecker, symbol: ts.Symbol): ts.TypeNode | undefined {
+  const at = symbol.valueDeclaration ?? symbol.declarations?.[0]
+  const source = sourceOf(checker, symbol)
+  if (source.kind === 'declared') return annotation(at)
+  if (source.kind === 'mapped') return undefined
+  const [first, ...rest] = mergedFrom(checker, source.symbol).map(part => declaredAs(checker, part))
+  if (!first || !rest.every(other => other !== undefined && sameReference(checker, first, other))) return undefined
+  return first
 }

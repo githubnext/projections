@@ -674,6 +674,9 @@ test('a mapped member keeps a name TypeScript is told to ignore only while the m
     'export interface ToSecond extends Pick<{ [K in keyof Resolved]: Second }, "opts" | "maybe"> {}',
     'export type Wrap<T> = { [K in keyof Resolved]: T };',
     'export interface ExtWrap extends Pick<Wrap<Second>, "opts"> {}',
+    'export interface Also { opts: First; maybe?: Second }',
+    'export type Merged = Partial<Base> & Partial<Also>;',
+    'export interface Combined extends Pick<Merged, "opts" | "maybe"> {}',
   ].join('\n')
   const extraction = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
   const signatures = (name: string): string[] =>
@@ -692,6 +695,10 @@ test('a mapped member keeps a name TypeScript is told to ignore only while the m
   assert.deepEqual(signatures('Swapped').toSorted(), ['maybe?: Second', 'opts: Second'])
   assert.deepEqual(signatures('ToSecond').toSorted(), ['maybe?: Second', 'opts: Second'])
   assert.deepEqual(signatures('ExtWrap'), ['opts: Second'])
+  // An intersection's member keeps a name its properties all write from the same import, and no one name of several.
+  const combined = signatures('Combined').toSorted()
+  assert.equal(combined[1], 'opts?: First')
+  assert.doesNotMatch(combined[0] ?? '', /First|Second/u)
   for (const name of ['Swapped', 'Widened', 'Indexed']) {
     const written = signatures(name)
     assert.equal(written.length, 2, name)

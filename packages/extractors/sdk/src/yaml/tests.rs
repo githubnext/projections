@@ -1,4 +1,4 @@
-use super::{parse_yaml, parse_yaml_documents};
+use super::{parse_yaml, parse_yaml_documents, parse_yaml_within};
 use serde_json::json;
 
 fn parse(source: &str) -> serde_json::Value {
@@ -83,6 +83,22 @@ fn bounds_alias_expansion() {
         }
     }
     assert!(failure(&bomb).contains("repetition limit exceeded"));
+}
+
+#[test]
+fn bounds_the_values_a_document_within_a_limit_builds() {
+    // A wide anchor copied by a few aliases stays within the repetition limit, but not within a budget of values.
+    let wide = (0..50).map(|index| index.to_string()).collect::<Vec<_>>().join(", ");
+    let copies = vec!["*w"; 40].join(", ");
+    let source = format!("w: &w [{wide}]\ncopies: [{copies}]\n");
+    assert_eq!(parse(&source)["copies"][39][49], json!(49));
+    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 1000).unwrap_err());
+    assert!(error.contains("node limit exceeded"), "{error}");
+    assert_eq!(
+        parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 7).unwrap(),
+        json!({"a": {"b": [1, 2]}})
+    );
+    assert!(parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 6).is_err());
 }
 
 #[test]

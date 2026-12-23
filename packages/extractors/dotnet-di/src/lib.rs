@@ -131,6 +131,7 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
         reaches: "NuGet feeds, and the services the application's startup names (it builds the application's host)",
         kind: NetworkKind::Application,
         offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        remote_only: false,
     })
 }
 

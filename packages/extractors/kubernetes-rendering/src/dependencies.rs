@@ -1,0 +1,292 @@
+//! A chart's dependencies, as its `Chart.yaml` lists them (a v1 chart's `requirements.yaml`) and its lock pins them
+//! (`Chart.lock`, `requirements.lock`), and which of them its `charts/` directory lacks: what `helm template` fails
+//! without, and what `helm dependency build` puts there. Read from the chart's directory on disk, never run.
+
+use projections_extractor_sdk::parse_yaml;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+/// The largest `Chart.yaml`, `Chart.lock` or requirements file read, in bytes; a larger one is read as listing nothing.
+const LARGEST_CHART_FILE: u64 = 1024 * 1024;
+
+/// The scheme of a dependency in another directory of the repository, which `helm dependency build` packages without
+/// the network.
+pub(crate) const LOCAL_SCHEME: &str = "file://";
+
+/// The scheme of a dependency in an OCI registry, which Helm fetches without a repository index.
+const OCI_SCHEME: &str = "oci://";
+
+/// One dependency of a chart.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dependency {
+    /// Its chart's name, as `charts/` holds it.
+    pub name: String,
+    /// The version its lock pins, else the one (or the range) `Chart.yaml` asks for.
+    pub version: String,
+    /// Where `helm dependency build` gets it: an HTTP repository, `oci://…`, `file://…`, or, empty, nowhere.
+    pub repository: String,
+}
+
+impl Dependency {
+    /// Whether it is another directory of the repository (`file://../common`), which building needs no network for.
+    pub fn local(&self) -> bool {
+        self.repository.starts_with(LOCAL_SCHEME)
+    }
+
+    /// Whether `helm dependency build` can get it: from a repository it names by URL, or a directory. One that names
+    /// none, or names a repository by the alias `helm repo add` gave it (`@stable`, `alias:stable`), it can't.
+    pub fn fetchable(&self) -> bool {
+        !self.repository.is_empty() && !self.repository.starts_with('@') && !self.repository.starts_with("alias:")
+    }
+
+    /// Whether `helm dependency build` fetches it over the network: it names a repository by URL (`oci://…`, `https://…`).
+    pub fn remote(&self) -> bool {
+        self.fetchable() && !self.local()
+    }
+
+    /// Whether it comes from a chart repository's index (`https://…`), which `helm dependency build` reads only for a
+    /// repository Helm's repository file lists.
+    pub fn indexed(&self) -> bool {
+        self.remote() && !self.repository.starts_with(OCI_SCHEME)
+    }
+
+    /// The archive `helm dependency build` writes for it in `charts/`.
+    pub fn archive(&self) -> String {
+        format!("{}-{}.tgz", self.name, self.version)
+    }
+
+    /// `name version`, as a message lists it.
+    pub fn described(&self) -> String {
+        format!("{} {}", self.name, self.version)
+    }
+}
+
+/// What a chart's `charts/` directory lacks of the dependencies it lists.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Needs {
+    /// Those it has no chart of at all, which `helm template` fails without.
+    pub absent: Vec<Dependency>,
+    /// Those it has another version of than the lock pins, which `helm template` renders without complaint.
+    pub outdated: Vec<Dependency>,
+    /// Whether a lock pins their versions.
+    pub locked: bool,
+    /// Every dependency the chart lists, those `charts/` holds included: `helm dependency build` builds them all.
+    pub listed: Vec<Dependency>,
+}
+
+impl Needs {
+    /// Whether `charts/` holds every dependency, at the version the lock pins.
+    pub fn met(&self) -> bool {
+        self.absent.is_empty() && self.outdated.is_empty()
+    }
+}
+
+/// What to do about the dependencies a chart lacks from repositories, which rendering it fails without, as `projections
+/// doctor` and `explore` say it ([`advice`]).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Advice {
+    /// What the chart lacks, and what would put it there.
+    pub message: String,
+    /// Whether `--remote` would: they're pinned by a lock, and each names a repository by URL.
+    pub remote: bool,
+}
+
+/// What to do about the dependencies `needs` says the chart `chart` (its path, as the definition names it) lacks: none
+/// when it lacks none, or lacks only dependencies in other directories of the repository and lists none from a
+/// repository, which are built without the network. `helm dependency build` fetches every dependency from a
+/// repository again, so a chart that lists one needs `--remote` to build any it lacks.
+pub fn advice(chart: &str, needs: &Needs) -> Option<Advice> {
+    let remote = needs.listed.iter().any(Dependency::remote);
+    if needs.absent.is_empty() || (!remote && needs.absent.iter().all(Dependency::local)) {
+        return None;
+    }
+    let listed = needs.absent.iter().map(Dependency::described).collect::<Vec<_>>().join(", ");
+    let (fix, remote) = if needs.absent.iter().any(|dependency| !dependency.fetchable()) {
+        ("commit them in charts/, or name their repositories' URLs in Chart.yaml", false)
+    } else if !needs.locked {
+        (
+            "run helm dependency update and commit Chart.lock, so --remote can fetch the versions it pins, or commit them",
+            false,
+        )
+    } else {
+        (
+            "pass --remote to let helm dependency build fetch them as Chart.lock pins them, commit them, or run helm dependency build in a prepare step",
+            true,
+        )
+    };
+    Some(Advice {
+        message: format!("{chart} lists dependencies its charts/ directory lacks ({listed}), which helm template fails without: {fix}"),
+        remote,
+    })
+}
+
+/// The YAML file `name` of the chart at `directory`, if it has a readable one.
+fn read(directory: &Path, name: &str) -> Option<Value> {
+    let path = directory.join(name);
+    let metadata = std::fs::symlink_metadata(&path).ok()?;
+    if !metadata.is_file() || metadata.len() > LARGEST_CHART_FILE {
+        return None;
+    }
+    let text = std::fs::read_to_string(&path).ok()?;
+    parse_yaml(projections_extractor_sdk::without_bom(&text), name).ok()
+}
+
+/// The `dependencies` list of `file`, each `{name, version, repository}` with a name.
+fn listed(file: Option<Value>) -> Option<Vec<Dependency>> {
+    let file = file?;
+    let items = file.get("dependencies")?.as_array()?;
+    let text = |item: &Value, field: &str| item.get(field).and_then(Value::as_str).unwrap_or_default().to_owned();
+    Some(
+        items
+            .iter()
+            .filter(|item| !text(item, "name").is_empty())
+            .map(|item| Dependency {
+                name: text(item, "name"),
+                version: text(item, "version"),
+                repository: text(item, "repository"),
+            })
+            .collect(),
+    )
+}
+
+/// The versions in `charts/` of the chart at `directory`, by chart name: each unpacked chart's (by its own
+/// `Chart.yaml`) and each archive's (`name-1.2.3.tgz`, whose name `names` tells from its version).
+fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
+    let mut found = BTreeMap::<String, Vec<String>>::new();
+    let Ok(entries) = std::fs::read_dir(directory.join("charts")) else {
+        return found;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let file = entry.file_name().to_string_lossy().into_owned();
+        if path.is_dir() {
+            if let Some(chart) = read(&path, "Chart.yaml")
+                && let Some(name) = chart.get("name").and_then(Value::as_str)
+            {
+                let version = chart.get("version").and_then(Value::as_str).unwrap_or_default();
+                found.entry(name.to_owned()).or_default().push(version.to_owned());
+            }
+            continue;
+        }
+        let Some(stem) = file.strip_suffix(".tgz") else { continue };
+        // A name may have dashes, and a version starts with a digit: `kube-state-metrics-6.4.1`.
+        let named = names.iter().find(|name| {
+            stem.strip_prefix(**name)
+                .and_then(|rest| rest.strip_prefix('-'))
+                .is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
+        });
+        if let Some(name) = named {
+            found.entry((*name).to_owned()).or_default().push(stem[name.len() + 1..].to_owned());
+        }
+    }
+    found
+}
+
+/// What the `charts/` directory of the chart at `directory` lacks of the dependencies the chart lists: nothing for a
+/// chart that lists none, or that can't be read (`helm template` then says what is wrong with it).
+pub fn needs(directory: &Path) -> Needs {
+    let (listing, lock) = match listed(read(directory, "Chart.yaml")) {
+        Some(listed) if !listed.is_empty() => (listed, "Chart.lock"),
+        _ => match listed(read(directory, "requirements.yaml")) {
+            Some(listed) => (listed, "requirements.lock"),
+            None => return Needs::default(),
+        },
+    };
+    let locked = listed(read(directory, lock));
+    let pinned: BTreeMap<String, String> = locked
+        .iter()
+        .flatten()
+        .map(|dependency| (dependency.name.clone(), dependency.version.clone()))
+        .collect();
+    let names: Vec<&str> = listing.iter().map(|dependency| dependency.name.as_str()).collect();
+    let vendored = vendored(directory, &names);
+    let mut needs = Needs {
+        locked: locked.is_some(),
+        ..Needs::default()
+    };
+    for mut dependency in listing {
+        let pin = pinned.get(&dependency.name);
+        if let Some(pin) = pin {
+            dependency.version.clone_from(pin);
+        }
+        needs.listed.push(dependency.clone());
+        match vendored.get(&dependency.name) {
+            None => needs.absent.push(dependency),
+            Some(versions) if pin.is_some_and(|pin| !versions.contains(pin)) => needs.outdated.push(dependency),
+            Some(_) => {}
+        }
+    }
+    needs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use projections_extractor_sdk::Scratch;
+    use std::fs;
+
+    fn chart(files: &[(&str, &str)]) -> Scratch {
+        let root = Scratch::temporary("chart-test").unwrap();
+        for (file, text) in files {
+            let path = root.0.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        root
+    }
+
+    const CHART: &str = "apiVersion: v2\nname: stack\nversion: 1.0.0\ndependencies:\n  - name: kube-state-metrics\n    version: \"6.4.*\"\n    repository: oci://registry.example/charts\n  - name: common\n    version: 1.0.0\n    repository: file://../common\n  - name: vendored\n    version: 2.0.0\n";
+    const LOCK: &str = "dependencies:\n  - name: kube-state-metrics\n    version: 6.4.1\n    repository: oci://registry.example/charts\n  - name: common\n    version: 1.0.0\n    repository: file://../common\n  - name: vendored\n    version: 2.0.0\n    repository: \"\"\n";
+
+    #[test]
+    fn the_dependencies_charts_lacks_are_absent_at_the_version_the_lock_pins() {
+        let root = chart(&[("Chart.yaml", CHART), ("Chart.lock", LOCK)]);
+        let needs = needs(&root.0);
+        assert!(needs.locked && needs.outdated.is_empty());
+        let absent: Vec<String> = needs.absent.iter().map(Dependency::archive).collect();
+        assert_eq!(absent, ["kube-state-metrics-6.4.1.tgz", "common-1.0.0.tgz", "vendored-2.0.0.tgz"]);
+        assert!(!needs.absent[0].local() && needs.absent[1].local());
+        assert!(needs.absent[0].fetchable() && !needs.absent[2].fetchable());
+    }
+
+    #[test]
+    fn an_archive_or_an_unpacked_chart_of_the_name_is_vendored_and_another_version_outdated() {
+        let root = chart(&[
+            ("Chart.yaml", CHART),
+            ("Chart.lock", LOCK),
+            ("charts/kube-state-metrics-6.3.0.tgz", ""),
+            ("charts/kube-state-metrics-extra-1.0.0.tgz", ""),
+            ("charts/common-1.0.0.tgz", ""),
+            ("charts/any-folder/Chart.yaml", "name: vendored\nversion: 2.0.0\n"),
+        ]);
+        let needs = needs(&root.0);
+        assert!(needs.absent.is_empty(), "{needs:?}");
+        assert_eq!(
+            needs.outdated.iter().map(Dependency::described).collect::<Vec<_>>(),
+            ["kube-state-metrics 6.4.1"]
+        );
+        // Without a lock, any version of the name is the one.
+        let unlocked = chart(&[("Chart.yaml", CHART), ("charts/kube-state-metrics-6.3.0.tgz", "")]);
+        let needs = super::needs(&unlocked.0);
+        assert!(!needs.locked && needs.outdated.is_empty());
+        assert_eq!(
+            needs.absent.iter().map(|dependency| dependency.name.as_str()).collect::<Vec<_>>(),
+            ["common", "vendored"]
+        );
+    }
+
+    #[test]
+    fn a_v1_charts_requirements_are_read_and_a_chart_without_dependencies_needs_none() {
+        let root = chart(&[
+            ("Chart.yaml", "apiVersion: v1\nname: old\nversion: 1.0.0\n"),
+            (
+                "requirements.yaml",
+                "dependencies:\n  - name: redis\n    version: 1.2.3\n    repository: https://charts.example\n",
+            ),
+        ]);
+        assert_eq!(needs(&root.0).absent[0].archive(), "redis-1.2.3.tgz");
+        assert!(needs(&chart(&[("Chart.yaml", "apiVersion: v2\nname: plain\n")]).0).met());
+        assert!(needs(&chart(&[("Chart.yaml", ": not yaml: [")]).0).met());
+    }
+}

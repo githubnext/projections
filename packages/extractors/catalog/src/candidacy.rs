@@ -8,6 +8,9 @@ pub use projections_extractor_drizzle_schema::{is_config as is_drizzle_config, m
 pub use projections_extractor_graphql_schema::declares_schema as declares_graphql_schema;
 /// Whether a YAML file declares a Kubernetes object, which `kubernetes-resources` needs one to.
 pub use projections_extractor_kubernetes_resources::declares_object as declares_kubernetes_object;
+/// What a Helm chart's `charts/` directory lacks of the dependencies it lists, which `kubernetes-resources` builds with
+/// `helm dependency build`, fetching them only with `--remote`.
+pub use projections_extractor_kubernetes_resources::{ChartAdvice, ChartDependency, ChartNeeds, chart_advice, chart_needs};
 /// Which MCP servers `mcp-server` can start without asking anyone: a project that depends on an MCP SDK or publishes a
 /// server manifest, and the stdio entry points that run its own code.
 pub use projections_extractor_mcp::detect as mcp_server;

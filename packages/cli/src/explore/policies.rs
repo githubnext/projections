@@ -44,6 +44,8 @@ pub(super) enum Outcome<'a> {
     Suppress,
     /// These proposals, in place of the template's.
     Propose(Vec<Value>),
+    /// The template's proposal, its basis these detected files, and these proposals besides it.
+    TemplateAnd(Vec<Match<'a>>, Vec<Value>),
 }
 
 impl<'a> Outcome<'a> {

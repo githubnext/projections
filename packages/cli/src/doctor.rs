@@ -8,6 +8,7 @@ use crate::{browser, extractors, runtime::Runner, workspace};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+mod charts;
 pub(crate) mod dotnet;
 pub(crate) mod lockfiles;
 mod lookup;
@@ -67,6 +68,7 @@ fn projection(
             .into_iter()
             .map(|message| item("fail", "Extractor tools", message)),
     );
+    items.extend(charts::missing(&project, definition).map(|message| item("fail", "Chart dependencies", message)));
     items.extend(network(definition));
     items.extend(renderer::items(root, definition));
     if let Some(builtin) = crate::artifact::definition_builtin(definition) {

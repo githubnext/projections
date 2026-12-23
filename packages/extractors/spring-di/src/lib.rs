@@ -53,6 +53,7 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
         reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
         kind: NetworkKind::Application,
         offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        remote_only: false,
     })
 }
 

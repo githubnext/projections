@@ -30,6 +30,23 @@ pub fn parse_yaml(source: &str, label: &str) -> Result<Value> {
         .with_context(|| format!("YAML keys in {label} must be JSON-compatible"))
 }
 
+/// [`parse_yaml`] of a document that may be hostile, such as text embedded in another file: it fails once the document
+/// has more than `nodes` nodes (each scalar, mapping keys included, each sequence and each mapping, and the copies
+/// aliases make of them), before building more, so a small text whose aliases expand to a great many values can't take
+/// the memory they would.
+pub fn parse_yaml_within(source: &str, label: &str, nodes: usize) -> Result<Value> {
+    let mut documents = Document::stream(source);
+    let document = documents.next().unwrap_or_else(|| Ok(Document::default()));
+    let node = document
+        .and_then(|document| document.root_within(nodes))
+        .with_context(|| format!("Invalid YAML in {label}"))?;
+    if documents.next().is_some() {
+        bail!("Invalid YAML in {label}: a YAML stream with more than one document isn't supported");
+    }
+    node.into_json()
+        .with_context(|| format!("YAML keys in {label} must be JSON-compatible"))
+}
+
 /// Parses every document of a multi-document YAML stream into JSON, in order.
 /// Empty documents (such as a trailing `---`) become `null`.
 pub fn parse_yaml_documents(source: &str, label: &str) -> Result<Vec<Value>> {

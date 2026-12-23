@@ -96,7 +96,7 @@ changes to them still show up as modifications.
 | `agentValuesPath` | The Tetragon Helm chart values file the repository deploys the agent with. |
 | `crdPath` | A file, or array of files, holding the TracingPolicy CRDs the repository deploys; policies are checked against them. |
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `kernelProfilesPath` | A YAML or JSON file of kernel profiles ({profiles: [{name, kernel?, config?, symbols?, errorInjection?}]}) of the nodes policies load on. |
 | `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (requires trust). |
 | `namespace` | Namespace for TracingPolicyNamespaced resources and workloads that name none. |

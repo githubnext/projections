@@ -840,6 +840,17 @@ pub fn parse_yaml_documents(source: &str, label: &str) -> Result<Vec<Value>>
 Parses every document of a multi-document YAML stream into JSON, in order.
 Empty documents (such as a trailing `---`) become `null`.
 
+### `parse_yaml_within`
+
+```rust
+pub fn parse_yaml_within(source: &str, label: &str, nodes: usize) -> Result<Value>
+```
+
+`parse_yaml` of a document that may be hostile, such as text embedded in another file: it fails once the document
+has more than `nodes` nodes (each scalar, mapping keys included, each sequence and each mapping, and the copies
+aliases make of them), before building more, so a small text whose aliases expand to a great many values can't take
+the memory they would.
+
 ### `path`
 
 ```rust
@@ -2292,8 +2303,10 @@ What an extractor's tools reach over the network with some inputs.
 |---|---|---|
 | `kind` | `pub kind: NetworkKind` |  |
 | `offline` | `pub offline: Offline` |  |
+| `only_with_remote` | `pub const fn only_with_remote(self) -> Self` | The same need, met only with remote use turned on by name or by the definition (`Network::remote_only`). |
 | `reaches` | `pub reaches: &'static str` | What they reach, as a noun phrase: `NuGet feeds (dotnet restore)`. |
 | `registry` | `pub const fn registry(reaches: &'static str) -> Self` | A registry the tools download from, which they can do without offline. |
+| `remote_only` | `pub remote_only: bool` | Whether the tools reach it only when the person turned remote use on by name (`--remote`, the configuration's `remote`) or the definition says it uses the network (`execution.network: true`): what they fetch is a step the project's own CI takes before it runs, not part of reading the revision, so the default leaves it out and `crate::Context::network_allowed` is false without one of those. |
 | `without_offline_mode` | `pub const fn without_offline_mode(self, instead: Option<&'static str>) -> Self` | The same need, with no offline mode: `instead` says what to do instead, if anything. |
 
 ### `NetworkKind`

@@ -55,6 +55,27 @@ for (const annotated of [true, false]) {
   })
 }
 
+for (const name of ['variable', 'call']) {
+  test(`a named compound static ${name} does not collide with unnamed companion keys`, async t => {
+    const variant = async (actions: string) =>
+      texts(
+        await extract(t, {
+          'src/index.ts': `export declare const Widget: { (): void; ${name}: number; Actions: ${actions} };`,
+        }),
+      )
+    const before = await variant('string')
+    const after = await variant('boolean')
+    assert.equal(before.get(`Widget:static:${name}`), `${name}: number;`)
+    assert.equal(after.get(`Widget:static:${name}`), before.get(`Widget:static:${name}`))
+    assert.equal(before.get('Widget:static:Actions'), 'Actions: string;')
+    assert.equal(after.get('Widget:static:Actions'), 'Actions: boolean;')
+    const container = before.get('Widget')
+    assert.ok(typeof container === 'string')
+    assert.doesNotMatch(container, /\b(?:variable|call|Actions):/u)
+    assert.equal(after.get('Widget'), container)
+  })
+}
+
 test('stripping compound statics preserves pre-existing empty-object intersection constraints', async t => {
   const extractVariant = async (statics: boolean) => {
     const additional = statics ? ' & {Actions: typeof Action}' : ''

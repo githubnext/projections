@@ -37,7 +37,7 @@ export class Companions {
   /** A static member's declarations in the values merged into its export; none for any other member. */
   elements(member: Member, key: MemberKey): EmittedNode[] {
     const ts = this.#ts
-    if (!key.startsWith('static ') && key !== COMPANION_CONSTRUCTOR) return []
+    if (!key.startsWith('static ') && key !== STATIC_CALL && key !== STATIC_VALUE && key !== COMPANION_CONSTRUCTOR) return []
     const declarations = this.#api.declaration(member.parent)?.exported.symbol.declarations ?? []
     const found: EmittedNode[] = []
     const seen = new Set<Node>()

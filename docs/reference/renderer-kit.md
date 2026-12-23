@@ -2632,7 +2632,8 @@ revision has is added or removed, its one value written and the absent side `und
 numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
 is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
 deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
-`payload details changed: [5].type`), so no change is ever drawn as JSON.
+`payload details changed: [5].type`), so no change is ever drawn as JSON; but a list of strings, numbers or booleans
+whose members say what changed shows them, however long the list, never the index of an item that changed (`[0]`).
 
 ### `FieldLine`
 
@@ -2694,7 +2695,8 @@ fieldLineWords(line: FieldLine): string
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
 `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
-after the field it names (`payload changed`).
+after the field it names (`payload changed`). A modified list whose members the card draws says them
+(`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
 
 ### `fieldStatus`
 
@@ -8976,7 +8978,9 @@ playGlide(root: Element, captured: GlideCapture): void
 Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
 box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
 it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
-its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity.
+The animations carry `viewChangeAnimationId`, so a check can wait for them. While they play, the browser's scroll
+anchoring leaves the page where the glide measured it.
 
 ### `Prose`
 

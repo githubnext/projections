@@ -40,7 +40,7 @@ const MINIMUM_NEST: [u32; 2] = [9, 3];
 /// Source files read for a `NestFactory` call at most, and for a computed global prefix beyond the files beside the
 /// applications' bootstrap files.
 const MOST_READ: usize = 2_000;
-/// Largest TypeScript source considered when looking for a computed global prefix.
+/// Largest TypeScript source considered when looking for a bootstrap file or a computed global prefix.
 const MAX_SOURCE_BYTES: u64 = 256 * 1024;
 
 /// A computed prefix needs the value the static route reader cannot infer. The bootstrap files beside the `matched`
@@ -280,7 +280,8 @@ fn bootstraps(project: &Path, files: &[String], matched: &[(&str, &String)]) -> 
 }
 
 /// The source files in the directories `searched` accepts that call `NestFactory`: no declarations, tests or
-/// `node_modules`, reading [`MOST_READ`] at most.
+/// `node_modules`, reading [`MOST_READ`] at most, each only as a regular file inside the project and no larger than
+/// [`MAX_SOURCE_BYTES`].
 fn calling(project: &Path, files: &[String], searched: impl Fn(&str) -> bool) -> Vec<String> {
     files
         .iter()
@@ -293,7 +294,7 @@ fn calling(project: &Path, files: &[String], searched: impl Fn(&str) -> bool) ->
                 && ![".spec.", ".test.", ".e2e-spec."].iter().any(|kind| name.contains(kind))
         })
         .take(MOST_READ)
-        .filter(|file| std::fs::read_to_string(project.join(file)).is_ok_and(|text| text.contains("NestFactory.")))
+        .filter(|file| super::files::whole(project, file, MAX_SOURCE_BYTES).is_some_and(|text| text.contains("NestFactory.")))
         .cloned()
         .collect()
 }

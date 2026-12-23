@@ -195,6 +195,19 @@ fn a_computed_prefix_past_the_cap_is_read_beside_its_bootstrap_or_reported_unrea
 }
 
 #[test]
+fn a_bootstrap_is_read_only_as_a_small_enough_file() {
+    let root = tempfile::tempdir().unwrap();
+    let controller = "src/health.controller.ts".to_owned();
+    let large = format!("NestFactory.create(AppModule);{}", " ".repeat(MAX_SOURCE_BYTES as usize));
+    for (file, text) in [("src/main.ts", large.as_str()), (controller.as_str(), "export class Health {}")] {
+        std::fs::create_dir_all(root.path().join("src")).unwrap();
+        std::fs::write(root.path().join(file), text).unwrap();
+    }
+    let files: Vec<String> = ["src/main.ts", controller.as_str()].map(str::to_owned).into();
+    assert!(bootstraps(root.path(), &files, &[("**/*.controller.ts", &controller)]).is_empty());
+}
+
+#[test]
 fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {

@@ -331,17 +331,18 @@ added, a parameter widened, a required parameter made optional, an overload
 added, a union alias widened and a parameter renamed. New exports, members,
 statics and properties stayed `additive`. Breaking changes stayed `breaking`.
 
-The changes only the text shows were all noise on this corpus:
+Of the changes only the text shows, four were noise and one was real:
 
 - **A declaration moved to another of the package's modules**, four times
   (`followEndpoints` and `stopGlide` in the kit, each seen in both samplings),
   and once in the synthetic controls: the export now goes through one more
-  re-export hop, and each hop is a line of its text.
+  re-export hop, and each hop is a line of its text. Noise.
 - **Private members added to a class that already has some**
   (`typescript-support`'s `MemberNodes`): declaration emit lists a class's
-  private members by name (`private valueSide;`), though they only make the
-  class nominal, which it already was. A normalization can keep their presence
-  and drop their names, as `nominalBrand` does.
+  private members by name (`private valueSide;`). The class was already nominal,
+  but a consumer's subclass that declares a member of the same name no longer
+  compiles, so the names are part of the API and the text should keep them. The
+  model misses this: `nominalBrand` records only that there are private members.
 
 The rollout itself is safe: on every pair, an extraction without `printed`
 compared with one that has it, in either direction, gives exactly the changes
@@ -362,20 +363,27 @@ too.
   Simple and never silent, but the commonest additive edit, an optional
   parameter added, is no longer called additive.
 - **(b) Narrow the rule beside findings that aren't breaking.** `printed` adds
-  its `unknown` only when the findings don't explain the text's change. A
+  its `unknown` only when the findings provably explain the text's change. A
   sketch, to be measured on the same corpora: compare the tokens the printed
   text gained and lost with those the extractor's own `signature` gained and
-  lost, after the normalizations both already apply. When every token the
-  printed text gained or lost is gained or lost in the signature too, the model
-  saw the whole change and its findings stand; otherwise the `unknown` is added.
-  The readonly-array case stays `unknown`: the signature only loses the
-  property's `readonly` modifier (`readonly hooks: Array<Hook>` to
-  `hooks: Array<Hook>`), while the printed text also gains `readonly` before
-  `Hook[]`, a token the signature never gained. An optional parameter added is
-  explained (both gain `force?: boolean`). The risk is a signature printed
-  differently from the declaration (`Array<T>` beside `T[]`, an unexported type
-  expanded beside its name), which makes the test fail closed, as `unknown`,
-  never open. The mixed-edit test case keeps its expectation.
+  lost, after the normalizations both already apply, and require every one of
+  them to belong to a contract fact a finding classified. When both hold, the
+  findings stand; otherwise the `unknown` is added. The readonly-array case
+  stays `unknown`: the signature only loses the property's `readonly` modifier
+  (`readonly hooks: Array<Hook>` to `hooks: Array<Hook>`), while the printed
+  text also gains `readonly` before `Hook[]`, a token the signature never
+  gained. An optional parameter added is explained: both gain `force?: boolean`,
+  which the `parameter-added` finding classifies. Matching the signature alone
+  isn't enough, since the signature writes things the contract doesn't record:
+  an explicit `this` parameter is in the signature but not among the parameter
+  facts, so `f(this: void): void` becoming
+  `f(this: string, force?: boolean): void` matches token for token while the
+  only finding, `parameter-added`, calls it additive, and an existing `f()` call
+  breaks. Hence the second condition. A signature printed differently from the
+  declaration (`Array<T>` beside `T[]`, an unexported type expanded beside its
+  name) makes the test fail, as `unknown`. Whether a token belongs to a
+  classified fact has to be checked per rule, and the mixed-edit test case and a
+  `this`-parameter case belong in its tests.
 - **(c) Not yet.** Keep the stage out of `defaults()` until (a) or (b) is
   chosen, as now.
 

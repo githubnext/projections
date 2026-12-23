@@ -92,6 +92,25 @@ fn mixed_prisma_schemas_only_propose_supported_files() {
     assert_eq!(read(&found), [("prisma-schema".to_owned(), "model.prisma".to_owned())]);
 }
 
+#[test]
+fn named_folders_and_fallbacks_do_not_read_undetected_prisma_8_files() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir(root.path().join("db")).unwrap();
+    std::fs::write(root.path().join("package.json"), r#"{"prisma":{"schema":"db"}}"#).unwrap();
+    std::fs::write(root.path().join("db/schema.prisma"), DATASOURCE).unwrap();
+    std::fs::write(root.path().join("db/contract.prisma"), "// use prisma-8\n").unwrap();
+    let listed = ["package.json".to_owned(), "db/schema.prisma".to_owned()];
+    let matched = vec![("**/*.prisma", &listed[1])];
+    let found = candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap();
+    assert_eq!(read(&found), [("prisma-schema".to_owned(), "db/schema.prisma".to_owned())]);
+
+    std::fs::write(root.path().join("db/schema.prisma"), MODEL).unwrap();
+    let listed = ["db/schema.prisma".to_owned()];
+    let matched = vec![("**/*.prisma", &listed[0])];
+    let found = candidates(&descriptor(), root.path(), &listed, &matched, &[]).unwrap();
+    assert_eq!(read(&found), [("prisma-schema".to_owned(), "db/schema.prisma".to_owned())]);
+}
+
 #[cfg(unix)]
 #[test]
 fn prisma_discovery_does_not_read_or_propose_symlinks_or_oversized_files() {
@@ -260,8 +279,9 @@ fn a_schema_folder_is_one_schema() {
 }
 
 #[test]
-fn without_a_datasource_the_extractor_reads_every_file_as_before() {
-    assert!(propose(&[("models.prisma", "model User {\n  id Int @id\n}\n")]).is_empty());
+fn without_a_datasource_the_proposal_names_the_detected_files() {
+    let found = propose(&[("models.prisma", "model User {\n  id Int @id\n}\n")]);
+    assert_eq!(read(&found), [("prisma-schema".to_owned(), "models.prisma".to_owned())]);
     assert!(!declares_datasource("// datasource db {\nmodel A {\n  id Int @id\n}\n"));
     assert!(declares_datasource("  datasource\tdb {\n"));
     assert!(declares_datasource("\u{feff}datasource db {\n"));

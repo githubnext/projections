@@ -9,6 +9,9 @@ use std::path::Path;
 
 use super::policies::{Outcome, Policy};
 use super::{candidate, slug};
+use files::{declares_datasource, named, prisma_files};
+
+mod files;
 
 pub(super) const EXTRACTOR: &str = "prisma-schema";
 
@@ -42,8 +45,7 @@ impl Schema {
 }
 
 /// The proposals for the detected `.prisma` files `matched` (pattern, file; project-relative, as `files` are), one per
-/// schema; `None` for another extractor, or when no file declares a datasource and no `package.json` names a schema
-/// (the extractor's own proposal then reads them all, as before).
+/// schema; `None` for another extractor. Without a datasource or named schema, the proposal names the detected files.
 pub(super) fn candidates(
     descriptor: &Value,
     root: &Path,
@@ -82,11 +84,8 @@ pub(super) fn candidates(
             .is_some_and(|source| projections_extractor_catalog::candidacy::is_prisma_8(source))
     };
     if schemas.is_empty() {
-        if !omitted && !detected.iter().any(|file| is_prisma_8(file)) {
-            return None;
-        }
         schemas.push(Schema {
-            path: None,
+            path: (detected.len() == 1).then(|| detected[0].clone()),
             files: detected.iter().map(|file| (*file).clone()).collect(),
         });
     }
@@ -192,24 +191,6 @@ fn id(path: &str, shared: bool, seen: &mut std::collections::BTreeSet<String>) -
         .unwrap_or_default()
 }
 
-/// The schema paths `package.json` files name (`"prisma": {"schema": "…"}`), project-relative: relative to the
-/// manifest, which may lead up out of its folder, though not out of the project.
-fn named(project: &Path, files: &[String]) -> Vec<String> {
-    files
-        .iter()
-        .filter(|file| *file == "package.json" || file.ends_with("/package.json"))
-        .filter_map(|manifest| {
-            let text = super::files::whole(project, manifest, super::constants::MAX_PRISMA_DISCOVERY_FILE_BYTES)?;
-            let value: Value = serde_json::from_str(projections_extractor_sdk::without_bom(&text)).ok()?;
-            let schema = value["prisma"]["schema"].as_str()?;
-            let directory = manifest.strip_suffix("package.json")?.trim_end_matches('/');
-            projections_extractor_sdk::project_path(directory, schema)
-                .ok()
-                .filter(|path| !path.is_empty())
-        })
-        .collect()
-}
-
 /// The schemas among `detected` `.prisma` files: each path a manifest names, then each file declaring a datasource
 /// with the files nearest it: those in its folder or below whose nearest datasource it is. A repository with one
 /// datasource keeps every other file with it, as the extractor read them all before. A schema of every file of its
@@ -239,8 +220,17 @@ fn schemas(
         claimed.extend(files.iter().map(|file| file.as_str()));
         let mut files: Vec<String> = files.into_iter().cloned().collect();
         files.sort();
+        let whole = files.len() == 1 && files[0] == *path || {
+            let mut all = in_folder(path);
+            all.sort();
+            all == files
+        };
         found.push(Schema {
-            path: Some(path.clone()),
+            path: if whole {
+                Some(path.clone())
+            } else {
+                (files.len() == 1).then(|| files[0].clone())
+            },
             files,
         });
     }
@@ -281,43 +271,6 @@ fn schemas(
     }
     found.sort_by(|a, b| a.shown().cmp(b.shown()));
     found
-}
-
-/// The `.prisma` files in `folder` (project-relative) and below, as the working tree has them; dependencies'
-/// `node_modules` aside.
-fn prisma_files(project: &Path, folder: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut pending = vec![folder.to_owned()];
-    while let Some(directory) = pending.pop() {
-        let Ok(entries) = std::fs::read_dir(project.join(&directory)) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let path = format!("{directory}/{name}");
-            match entry.file_type() {
-                Ok(kind) if kind.is_dir() && name != "node_modules" && name != ".git" => pending.push(path),
-                Ok(kind) if kind.is_file() && name.ends_with(".prisma") => found.push(path),
-                _ => (),
-            }
-        }
-    }
-    found
-}
-
-/// Whether Prisma schema source declares a `datasource` block (`datasource db {`), outside comments: not a model's
-/// field named `datasource`.
-fn declares_datasource(source: &str) -> bool {
-    source.trim_start_matches('\u{feff}').lines().any(|line| {
-        let line = line.split("//").next().unwrap_or_default().trim();
-        let mut words = line.split_whitespace();
-        words.next() == Some("datasource")
-            && words.next().is_some_and(|name| {
-                let name = name.trim_end_matches('{');
-                !name.is_empty() && name.chars().all(|character| character.is_ascii_alphanumeric() || character == '_')
-            })
-            && line.ends_with('{')
-    })
 }
 
 #[cfg(test)]

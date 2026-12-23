@@ -421,7 +421,7 @@ test('a warning whose text only changed a version is the same warning, reworded,
   const compiled = version =>
     `Compiled by gh-aw \`${version}\`, newer than \`v1.3.0\`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.`
   const unknown = field => `gh-aw \`v1.3.0\` doesn't know \`${field}\`: a newer gh-aw's field, or one it rejects.`
-  const extraction = (version, field) => ({
+  const extraction = (version, field, imports) => ({
     protocolVersion: 0,
     schema: 'architecture/v0',
     vocabularies: ['agentic-workflows/v0'],
@@ -436,13 +436,18 @@ test('a warning whose text only changed a version is the same warning, reworded,
           findings: [
             {kind: 'newer-compiler', message: compiled(version)},
             {kind: 'unrecognized', message: unknown(field)},
+            // The same field unknown in imports whose paths differ only in a version: a warning each.
+            ...imports.map(path => ({kind: 'unrecognized', message: `${unknown('mood')} In \`${path}\`.`})),
           ],
         },
       },
     ],
     relationships: [],
   })
-  const [old, now] = [extraction('v1.4.0', 'telepathy'), extraction('v1.4.8', 'clairvoyance')]
+  const [old, now] = [
+    extraction('v1.4.0', 'telepathy', ['shared/v1.0.md', 'shared/v2.0.md']),
+    extraction('v1.4.8', 'clairvoyance', ['shared/v2.0.md']),
+  ]
   const comparison = await interpreted(old, now)
   const model = comparisonModel(old, now, comparison)
   const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
@@ -457,6 +462,20 @@ test('a warning whose text only changed a version is the same warning, reworded,
   assert.match(plain(notes), /Resolved: gh-aw v1\.3\.0 doesn\S+ know telepathy/u)
   assert.match(plain(notes), /know clairvoyance/u)
   assert.doesNotMatch(plain(notes), /Resolved: Compiled by/u)
+  // An import's path is part of what its warning is about, a version in it too: the one that left is resolved, the other
+  // stays as it was.
+  assert.match(plain(notes), /Resolved: [^\n]*mood[^\n]*In shared\/v1\.0\.md\./u)
+  assert.equal(plain(notes).split('In shared/v2.0.md.').length, 2, plain(notes))
+  assert.doesNotMatch(plain(notes), /Resolved: [^\n]*In shared\/v2\.0\.md/u)
+  assert.equal(notes.match(/pk-prose-diff/gu)?.length, 1, notes)
+  // One revision lists every warning, none taken for another.
+  const single = renderToStaticMarkup(
+    createElement(AgenticWorkflowsView, props(extractionModel(old), {mode: 'extraction', extraction: old})),
+  )
+  assert.ok(
+    ['shared/v1.0.md', 'shared/v2.0.md'].every(path => plain(single).includes(`In ${path}.`)),
+    plain(single),
+  )
   // The matrix row reads the same: the compiler warning reworded, not gained and lost.
   const matrix = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init, {controls: {view: 'matrix'}})))
   const changes = matrix.match(/<td class="aw-matrix-status">.*?<\/td>/u)[0]

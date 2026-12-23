@@ -10,25 +10,32 @@ export interface Warning {
    * The same in both revisions while the warning still applies: its kind and its message with each version in it
    * left out, so a warning whose message names another release (`Compiled by gh-aw v1.4.8`, was `v1.4.0`) is reworded,
    * not resolved and raised again. A kind can warn more than once (a field each import doesn't know), so the message
-   * stays part of it.
+   * stays part of it, and only a release in code of its own is left out, never one in a path.
    */
   key: string
   message: string
 }
 
-/** A version in a warning's message: `v1.4.8`, `1.3.0`, `2.0.0-rc.1`. */
-const versionPattern = /\bv?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?\b/gu
+/**
+ * A release a warning's message names, as the extractor writes one: inline code that is a version and nothing else
+ * (`` `v1.4.8` ``, `` `1.3.0` ``). A version inside other code, such as an import's path (`` `shared/v1.0.md` ``),
+ * is part of what the warning is about, so it stays.
+ */
+const releasePattern = /\x60v?\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?\x60/gu
 
-/** An entity's warnings (its findings with a message), each with its identity, the first of any that share one. */
+/** An entity's warnings (its findings with a message), each with its identity; one that repeats another's is numbered. */
 export function warningsOf(entity: WorkflowItem['entity'] | undefined): Warning[] {
   const findings = dataOf(entity).findings
-  const warnings = new Map<string, Warning>()
+  const seen = new Map<string, number>()
+  const warnings: Warning[] = []
   for (const finding of (Array.isArray(findings) ? findings : []).map(record)) {
     if (typeof finding.message !== 'string') continue
-    const key = `${asText(finding.kind ?? '')}:${finding.message.replaceAll(versionPattern, 'version')}`
-    if (!warnings.has(key)) warnings.set(key, {key, message: finding.message})
+    const identity = `${asText(finding.kind ?? '')}:${finding.message.replaceAll(releasePattern, '`version`')}`
+    const count = seen.get(identity) ?? 0
+    seen.set(identity, count + 1)
+    warnings.push({key: count ? `${identity}#${String(count)}` : identity, message: finding.message})
   }
-  return [...warnings.values()]
+  return warnings
 }
 
 /** How a warning differs from the other revision's: new, still there (`was`, its message there, when reworded) or gone. */

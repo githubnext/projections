@@ -69,7 +69,7 @@ pub struct Needs {
     pub absent: Vec<Dependency>,
     /// Those it has another version of than the lock pins, which `helm template` renders without complaint.
     pub outdated: Vec<Dependency>,
-    /// Whether a lock pins their versions.
+    /// Whether a lock pins the version of every one the chart lists.
     pub locked: bool,
     /// Every dependency the chart lists, those `charts/` holds included: `helm dependency build` builds them all.
     pub listed: Vec<Dependency>,
@@ -217,7 +217,8 @@ pub fn needs(directory: &Path) -> Needs {
     let names: Vec<&str> = listing.iter().map(|dependency| dependency.name.as_str()).collect();
     let vendored = vendored(directory, &names);
     let mut needs = Needs {
-        locked: locked.is_some(),
+        // A lock that leaves one out, as a stale one does, pins none of them as far as fetching goes.
+        locked: locked.is_some() && pins.iter().all(Option::is_some),
         ..Needs::default()
     };
     for (mut dependency, pin) in listing.clone().into_iter().zip(pins) {
@@ -317,5 +318,14 @@ mod tests {
             needs.outdated.iter().map(Dependency::described).collect::<Vec<_>>(),
             ["redis 1.0.0"]
         );
+    }
+
+    #[test]
+    fn a_lock_that_leaves_a_dependency_out_pins_none() {
+        let partial = "dependencies:\n  - name: kube-state-metrics\n    version: 6.4.1\n    repository: oci://registry.example/charts\n";
+        let partly = needs(&chart_of(&[("Chart.yaml", CHART), ("Chart.lock", partial)]).0);
+        assert!(!partly.locked);
+        assert_eq!(partly.absent[0].version, "6.4.1", "what it pins is still the version looked for");
+        assert!(!needs(&chart_of(&[("Chart.yaml", CHART), ("Chart.lock", "dependencies: []\n")]).0).locked);
     }
 }

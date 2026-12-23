@@ -5,7 +5,8 @@
 // draws no box, a block drawn at half size by its own transform, the second of a striped list's items (a fold between),
 // a block drawn half transparent, a block clipped by what it sits in, a block in one whose attribute is All's, a drawing
 // whose name runs along an arc it defines, and a block at half size by its own transform holding a block of its own;
-// and, when crowded, more elements holding no item than a glide measures.
+// and, when crowded, more elements holding no item than a glide measures, then a list too long to look inside with the
+// room they leave, which only All gives an item, at its top.
 import {createElement as h, useLayoutEffect, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -200,6 +201,14 @@ function View({scoped, reducedMotion, pending, many = false, crowded = false}: D
             ),
           )
         : []),
+      crowded
+        ? h(
+            'ul',
+            {key: 'late', className: 'late', style: {margin: 0}},
+            scoped ? null : h('li', {key: 'late', 'data-entity-id': 'late'}, 'Late'),
+            Array.from({length: 50}, (_, row) => h('li', {key: row}, 'Row')),
+          )
+        : null,
     ),
   )
 }

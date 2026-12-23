@@ -278,13 +278,23 @@ test('a page with more elements than a glide measures still glides each item, bo
         .some(
           animation => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some(frame => property in frame),
         ) ?? false
+    const late = document.querySelector('.page .late')
     return {
+      late: plays(late?.querySelector('[data-entity-id="late"]'), 'opacity'),
+      // Each row the late list held in Changes, pushed down a row by the item at its top: whether it moves or fades.
+      lateRows: [...(late?.querySelectorAll('li:not([data-entity-id])') ?? [])].filter(
+        item => plays(item, 'opacity') || plays(item, 'translate'),
+      ).length,
       returning: plays(list?.querySelector('[data-entity-id="striped"]'), 'opacity'),
       kept: [...(list?.querySelectorAll('li:not([data-entity-id])') ?? [])].map(item => [plays(item, 'opacity'), plays(item, 'translate')]),
     }
   }, drawn(false))
   expect(await playing(page, 'block'), 'glides back to All').toBe(1)
   expect(back.returning, 'what the list holds again fades in').toBe(true)
+  // The crowd left too little room to look inside the late list in Changes, so it was measured whole: the item All
+  // gives it fades in, and what it held moves with it, neither fading in nor moving on its own.
+  expect(back.late, 'the item the list measured whole gains fades in').toBe(true)
+  expect(back.lateRows, 'what that list held moves with it').toBe(0)
   expect(back.kept, 'what the list held in both stays, the row below it gliding down').toEqual([
     [false, false],
     [false, false],

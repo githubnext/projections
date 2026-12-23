@@ -1,0 +1,99 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "docker.io",
+        "repository": "library/alpine"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "app/Containerfile"
+        }
+      ],
+      "id": "image:docker.io/library/alpine",
+      "kind": "image",
+      "label": "alpine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "manager": "apk",
+        "name": "curl",
+        "pinned": true,
+        "version": "8.9.1-r0"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "app/Containerfile"
+        }
+      ],
+      "id": "package:app/Containerfile#0/apk/curl",
+      "kind": "package",
+      "label": "curl"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "app/Containerfile",
+        "final": true,
+        "index": 0
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 1
+          },
+          "source": "app/Containerfile"
+        }
+      ],
+      "id": "stage:app/Containerfile#0",
+      "kind": "stage",
+      "label": "stage 0"
+    }
+  ],
+  "metadata": {
+    "files": 1,
+    "limitations": [
+      "This is what the Containerfiles declare, not a built image: build arguments passed at build time, what a base image already contains and the image's layers and sizes aren't shown.",
+      "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
+      "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
+      "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added.",
+      "Skipped Dockerfile, whose line 3 isn't valid Containerfile syntax."
+    ],
+    "source": "Containerfiles"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "pin": "tag",
+        "reference": "alpine:3.20",
+        "tag": "3.20"
+      },
+      "from": "stage:app/Containerfile#0",
+      "id": "builds-on:stage%3Aapp%2FContainerfile%230:image%3Adocker.io%2Flibrary%2Falpine",
+      "kind": "builds-on",
+      "to": "image:docker.io/library/alpine"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:app/Containerfile#0",
+      "id": "installs:stage%3Aapp%2FContainerfile%230:package%3Aapp%2FContainerfile%230%2Fapk%2Fcurl",
+      "kind": "installs",
+      "to": "package:app/Containerfile#0/apk/curl"
+    }
+  ],
+  "schema": "architecture/v0"
+}

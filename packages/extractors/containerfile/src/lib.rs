@@ -100,8 +100,9 @@ fn compiled<S: AsRef<str>>(patterns: &[S]) -> Result<Vec<Regex>> {
     patterns.iter().map(|pattern| glob(pattern.as_ref())).collect()
 }
 
-/// The Containerfiles `options` select at the revision `cx` examines, read.
-fn read(cx: &Context, options: &Options) -> Result<Vec<Containerfile>> {
+/// The Containerfiles `options` select at the revision `cx` examines, read, and a note for each the grammar rejects,
+/// left out rather than failing the rest: it names the file and the line, never the text.
+fn read(cx: &Context, options: &Options) -> Result<(Vec<Containerfile>, Vec<String>)> {
     let files = cx.files()?;
     let include = match &options.paths {
         Some(patterns) => {
@@ -127,46 +128,57 @@ fn read(cx: &Context, options: &Options) -> Result<Vec<Containerfile>> {
         )
     })?;
     let mut read = vec![];
+    let mut unread = vec![];
     for file in files {
         if !include.iter().any(|glob| glob.is_match(file)) || exclude.iter().any(|glob| glob.is_match(file)) {
             continue;
         }
-        let source = cx.read_source(file).map_err(|error| unreadable(file, None, error))?;
-        let parsed = parse(file, &source).map_err(|error| {
-            let line = error.downcast_ref::<SyntaxError>().map(|syntax| syntax.line as u64);
-            unreadable(file, line, error)
-        })?;
-        read.push(parsed);
+        let source = cx.read_source(file).map_err(|error| unreadable(file, error))?;
+        match parse(file, &source) {
+            Ok(parsed) => read.push(parsed),
+            Err(error) => match error.downcast_ref::<SyntaxError>() {
+                Some(syntax) => unread.push(format!("{file}, whose {syntax}")),
+                None => return Err(unreadable(file, error)),
+            },
+        }
     }
     read.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(read)
+    Ok((read, unread))
 }
 
-/// The failure of a Containerfile that can't be read, at `line` of `path` when it is known.
-fn unreadable(path: &str, line: Option<u64>, error: anyhow::Error) -> anyhow::Error {
+/// The failure of a Containerfile at `path` that can't be read at all (not UTF-8, too large): one the grammar rejects
+/// is skipped instead.
+fn unreadable(path: &str, error: anyhow::Error) -> anyhow::Error {
     if error.chain().any(|cause| cause.is::<Failed>()) {
         return error;
     }
     fail(
-        "A Containerfile can't be read: check its syntax at the line named, or leave it out with inputs.exclude",
-        Some(Diagnostic::new(format!("{error:#}")).at(path, line)),
+        "A Containerfile can't be read: check that it is UTF-8 text, or leave it out with inputs.exclude",
+        Some(Diagnostic::new(format!("{error:#}")).at(path, None)),
     )
 }
 
 /// The extraction `compose(options)` makes of the Containerfiles the definition selects, at the revision `cx`
-/// examines: absent, without entities, when the revision has none of them. What was skipped is a diagnostic too.
+/// examines: absent, without entities, when the revision has none of them. What was skipped, a file the grammar
+/// rejects included, is a limitation and a diagnostic too.
 pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
     let options = options(cx.definition())?;
     // The composition is checked before anything is read, so a file that can't be read doesn't hide its failure.
     let pipeline = compose(&options);
     pipeline.check()?;
-    let files = read(cx, &options)?;
+    let (files, unread) = read(cx, &options)?;
+    for note in &unread {
+        cx.diagnose(&format!("Skipped {note}"));
+    }
     for file in &files {
         for note in &file.skipped {
             cx.diagnose(&format!("Skipped {note} in {}", file.path));
         }
     }
-    extract(files, pipeline)
+    let mut image = Image::new(files);
+    image.skipped.splice(0..0, unread);
+    pipeline.run(&mut image)?;
+    Ok(image.into_extraction())
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see

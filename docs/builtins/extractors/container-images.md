@@ -113,6 +113,8 @@ tag or a dropped digest is a change to that relationship.
 - A download is named by its file's name without version and extension, so
   renaming the file shows as one download removed and another added.
 - Layers and sizes aren't shown: they need the registry.
+- A file the grammar rejects is left out, and the rest are still read: a
+  limitation and a diagnostic name the file and the first line rejected.
 
 ## Related
 

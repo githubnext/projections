@@ -10,7 +10,7 @@ mod groups;
 
 use crate::core::{Change, RulesPass, lookup, pairs_value};
 use crate::eval::{Vars, bind, define, operator, run};
-use crate::value::{borrowed_extraction, to_cel};
+use crate::value::{borrowed, to_cel};
 use crate::{Comparator, cost, library, rules, steps};
 use cel::{Context, Value as Cel};
 use projections_comparator_default::matching::{self, DEFAULT_PASSES, Matched, Pass};
@@ -107,7 +107,7 @@ impl Comparator {
         let mut inputs = Vars::new([("options", to_cel(&Value::Object(effective)))]);
         for (name, value) in [("before", before), ("after", after)] {
             if self.uses(name) {
-                inputs.lend(name, borrowed_extraction(value));
+                inputs.lend(name, borrowed(value));
             }
         }
         if self.uses("baseline") {

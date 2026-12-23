@@ -3,7 +3,7 @@
 
 use crate::eval::Vars;
 use crate::rules::{Match, Pass};
-use crate::value::{borrowed_item, borrowed_list, borrowed_object, item_to_cel, list, object, string, to_json};
+use crate::value::{borrowed, borrowed_list, borrowed_object, item_to_cel, list, object, string, to_json};
 use cel::common::value::Val;
 use cel::{Context, Value as Cel};
 use projections_comparator_default::matching::{self, Answer, Pairs, Side};
@@ -235,8 +235,8 @@ impl matching::Pass for RulesPass<'_, '_, '_> {
     }
 }
 
-/// Per side: entities and relationships by ID, and relationships by endpoint, borrowed from the extractions as
-/// [`borrowed`] does.
+/// Per side: entities and relationships by ID, and relationships by endpoint, borrowed from the normalized extractions
+/// as [`borrowed`] does.
 pub fn lookup<'v>(before: &'v Value, after: &'v Value) -> Box<dyn Val + 'v> {
     let side = |extraction: &'v Value| {
         let index = |collection: &str| {
@@ -245,7 +245,7 @@ pub fn lookup<'v>(before: &'v Value, after: &'v Value) -> Box<dyn Val + 'v> {
                     .as_array()
                     .unwrap()
                     .iter()
-                    .map(|item| (item["id"].as_str().unwrap(), borrowed_item(item))),
+                    .map(|item| (item["id"].as_str().unwrap(), borrowed(item))),
             )
         };
         let mut incoming: BTreeMap<&str, Vec<&Value>> = BTreeMap::new();
@@ -261,7 +261,7 @@ pub fn lookup<'v>(before: &'v Value, after: &'v Value) -> Box<dyn Val + 'v> {
             borrowed_object(
                 relationships
                     .into_iter()
-                    .map(|(id, items)| (id, borrowed_list(items.into_iter().map(borrowed_item)))),
+                    .map(|(id, items)| (id, borrowed_list(items.into_iter().map(borrowed)))),
             )
         };
         borrowed_object([

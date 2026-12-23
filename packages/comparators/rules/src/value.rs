@@ -43,7 +43,8 @@ pub fn item_to_cel(item: &Json) -> Cel {
 }
 
 /// `value` as [`to_cel`] makes it, ready to evaluate, borrowing its text (object keys included) rather than copying
-/// it, in one pass. Converting a [`Cel`] for evaluation copies it whole, its text too, however much of it the [`Cel`]
+/// it, in one pass. An extraction the Engine normalized lists every item with its `data` map, so its items read as
+/// [`item_to_cel`] makes them. Converting a [`Cel`] for evaluation copies it whole, its text too, however much of it the [`Cel`]
 /// shared: a large extraction's `before`, `after` and `lookup` held every item's text three times over, besides the
 /// JSON they were made from.
 pub fn borrowed(value: &Json) -> Box<dyn Val + '_> {
@@ -58,35 +59,6 @@ pub fn borrowed(value: &Json) -> Box<dyn Val + '_> {
         Json::Array(items) => Box::new(CelList::from(items.iter().map(borrowed).collect::<Vec<_>>())),
         Json::Object(fields) => borrowed_object(fields.iter().map(|(key, value)| (key.as_str(), borrowed(value)))),
     }
-}
-
-/// [`item_to_cel`], borrowed as [`borrowed`] is.
-pub fn borrowed_item(item: &Json) -> Box<dyn Val + '_> {
-    let Json::Object(fields) = item else {
-        return borrowed(item);
-    };
-    let data = fields.get("data").filter(|data| data.is_object());
-    borrowed_object(
-        fields
-            .iter()
-            .filter(|(key, _)| *key != "data")
-            .map(|(key, value)| (key.as_str(), borrowed(value)))
-            .chain([("data", data.map_or_else(|| borrowed_object([]), borrowed))]),
-    )
-}
-
-/// An extraction for rules, its items as [`borrowed_item`] makes them.
-pub fn borrowed_extraction(extraction: &Json) -> Box<dyn Val + '_> {
-    let Json::Object(fields) = extraction else {
-        return borrowed(extraction);
-    };
-    borrowed_object(fields.iter().map(|(key, value)| {
-        let converted = match (key.as_str(), value) {
-            ("entities" | "relationships", Json::Array(items)) => borrowed_list(items.iter().map(borrowed_item)),
-            _ => borrowed(value),
-        };
-        (key.as_str(), converted)
-    }))
 }
 
 /// A CEL map of `fields`, keyed by their borrowed names.

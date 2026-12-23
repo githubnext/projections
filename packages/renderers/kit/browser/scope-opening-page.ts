@@ -68,6 +68,9 @@ const rows: TableRow<Option>[] = Array.from({length: count}, (_, index) =>
 
 const shown = new Set([...changed].map(index => `option:${index}`))
 const scope = {changes: shown, context: new Set<string>(), shown}
+/** A short table instead: Changes shows only the row near the top, and folds every row after it into one trailing fold. */
+const trailingShown = new Set(['option:1'])
+const trailingScope = {changes: trailingShown, context: new Set<string>(), shown: trailingShown}
 
 /**
  * The subset page's cards, by group, in its order. Changes holds the languages (context around the change) and the
@@ -81,13 +84,16 @@ const grammars = ['grammar:haskell', ...Array.from({length: 12}, (_, index) => `
 const focusedCard = 'grammar:haskell'
 const cardScope = {changes: new Set([focusedCard]), context: new Set(languages), shown: new Set([...languages, focusedCard])}
 
-/** What the page draws: a table, a table wider than its frame, or groups of cards for the scope's items. */
-export type ScopeOpeningPage = 'table' | 'wide' | 'cards'
+/**
+ * What the page draws: a table, a table wider than its frame, a table whose Changes scope ends in a long fold, or
+ * groups of cards for the scope's items.
+ */
+export type ScopeOpeningPage = 'table' | 'wide' | 'trailing' | 'cards'
 
 /** The items the page opens on, by what it draws. */
-const focusOf: Record<ScopeOpeningPage, string> = {table: focused, wide: focusedWide, cards: focusedCard}
+const focusOf: Record<ScopeOpeningPage, string> = {table: focused, wide: focusedWide, trailing: 'option:1', cards: focusedCard}
 /** The scope of Changes, by what the page draws. */
-const scopeOf: Record<ScopeOpeningPage, typeof scope> = {table: scope, wide: scope, cards: cardScope}
+const scopeOf: Record<ScopeOpeningPage, typeof scope> = {table: scope, wide: scope, trailing: trailingScope, cards: cardScope}
 
 declare global {
   var scopeOpening: {
@@ -177,7 +183,7 @@ function Cards({scoped}: {scoped: boolean}) {
 }
 
 /** The page's table, as wide as its frame or, `wide`, wider. */
-function Table({scoped, wide}: {scoped: boolean; wide: boolean}) {
+function Table({scoped, wide, tableScope}: {scoped: boolean; wide: boolean; tableScope: typeof scope}) {
   return h(DataTable<Option>, {
     label: 'Options',
     noun: 'options',
@@ -189,7 +195,7 @@ function Table({scoped, wide}: {scoped: boolean; wide: boolean}) {
     emphasis: () => 1,
     selectedId: null,
     onSelect: ignore,
-    ...(scoped ? {scope} : {}),
+    ...(scoped ? {scope: tableScope} : {}),
   })
 }
 
@@ -200,7 +206,7 @@ function Shell({scoped, page, withTail}: {scoped: boolean; page: ScopeOpeningPag
   const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scoped ? scopeOf[page] : undefined, environment)
   const ids = useMemo(() => new Set([focusOf[page]]), [page])
   useOpeningReveal(root, ids, page, [], client, subscribeSwitch)
-  const content = page === 'cards' ? h(Cards, {scoped}) : h(Table, {scoped, wide: page === 'wide'})
+  const content = page === 'cards' ? h(Cards, {scoped}) : h(Table, {scoped, wide: page === 'wide', tableScope: scopeOf[page]})
   return h(
     ScopeLandingContext,
     {value: reportLanding},

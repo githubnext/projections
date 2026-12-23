@@ -53,6 +53,11 @@ export interface GlideStep<K> {
   arrives: boolean
   /** Whether it arrives out of the fold that stood for it. */
   opens: boolean
+  /**
+   * For a block that arrives where it goes, how far through the change (0 to 1) it may begin to show: later than
+   * `viewChangeArrives` when what clips it has yet to grow over its place (`arrivalPresence`).
+   */
+  shows?: number | undefined
 }
 
 /** What a view change of a page plays: each block that moves or arrives, and how long it takes, ms. */
@@ -102,10 +107,14 @@ export function planGlide<K>(items: Iterable<GlideItem<K>>): GlidePlan<K> {
   return {steps, duration: viewChangeDuration(travel), travel}
 }
 
-/** How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes. */
-export function arrivalPresence(mix: number, opens: boolean): number {
+/**
+ * How present a block that arrives is, `mix` of the way through the change: out of its fold, or where it goes, fading in
+ * from `shows` (`viewChangeArrives` unless what clips it makes room for it later) to the end.
+ */
+export function arrivalPresence(mix: number, opens: boolean, shows = viewChangeArrives): number {
   if (opens) return openingPresence(mix)
-  return smoothstep(Math.min(1, Math.max(0, (mix - viewChangeArrives) / (1 - viewChangeArrives))))
+  if (shows >= 1) return mix >= 1 ? 1 : 0
+  return smoothstep(Math.min(1, Math.max(0, (mix - shows) / (1 - shows))))
 }
 
 /**
@@ -147,7 +156,17 @@ export function glideFrame<K>(step: GlideStep<K>, mix: number): {offset: Point; 
   const rest = 1 - mix
   // Landed, a block is drawn exactly where it goes, never at -0.
   const offset = rest > 0 ? {x: step.offset.x * rest, y: step.offset.y * rest} : origin
-  return {offset, opacity: step.arrives ? arrivalPresence(mix, step.opens) : 1}
+  return {offset, opacity: step.arrives ? arrivalPresence(mix, step.opens, step.shows) : 1}
+}
+
+/**
+ * How far through the change (0 to 1) each of a glide's `glideKeyframes` + 1 frames is, evenly spaced in time over
+ * `duration` on the view change clock (`viewChangeMix`), the last exactly 1.
+ */
+export function glideMixes(duration: number): number[] {
+  return Array.from({length: glideKeyframes + 1}, (_, index) =>
+    index === glideKeyframes ? 1 : viewChangeMix((index / glideKeyframes) * duration, duration),
+  )
 }
 
 /**
@@ -160,10 +179,8 @@ export function glideFrames<K>(
   duration: number,
   opacity = 1,
 ): {offset: number; x: number; y: number; opacity: number}[] {
-  return Array.from({length: glideKeyframes + 1}, (_, index) => {
-    const offset = index / glideKeyframes
-    const mix = index === glideKeyframes ? 1 : viewChangeMix(offset * duration, duration)
+  return glideMixes(duration).map((mix, index) => {
     const frame = glideFrame(step, mix)
-    return {offset, x: frame.offset.x, y: frame.offset.y, opacity: frame.opacity * opacity}
+    return {offset: index / glideKeyframes, x: frame.offset.x, y: frame.offset.y, opacity: frame.opacity * opacity}
   })
 }

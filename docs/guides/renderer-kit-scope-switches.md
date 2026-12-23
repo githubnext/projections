@@ -23,8 +23,9 @@ runs on the graph canvas's clock: it takes longer the farther its farthest block
 travels (`viewChangeDuration`), and under the host's reduced motion the new view
 lands at once.
 
-A shrinking `DataTable` keeps its horizontal scroll box tall enough for its rows
-as they glide into place, without changing the layout of what follows it.
+A `DataTable`'s horizontal scroll box follows its rows as they glide into place,
+shrinking or growing, without changing the layout of what follows it. A row
+restored to a growing table fades in only once the box has grown over it.
 
 On a large page, past 4,000 elements, the glide looks inside the blocks that are
 or hold an item (`data-entity-id`) or a fold (`data-entity-aliases`), and inside

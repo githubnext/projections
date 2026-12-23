@@ -127,13 +127,18 @@ export function ValueChange({
     const text = (side: Cut) => {
       const {shown, whole, excerpt} = side
       if (!has(shown)) return undefined
-      const mark = {...excerptMark(side), ...declaredFont(declared)}
+      const mark = excerptMark(side)
+      // Code declares itself (`CodeValue`), so it stays the strike's own child (facts.css, "One straight strike over code").
       if (isCode) {
-        const value = <CodeValue title={whole}>{breakable(shown, {title: whole})}</CodeValue>
-        return excerpt || declared !== undefined ? <span {...mark}>{value}</span> : value
+        const value = (
+          <CodeValue title={whole} declared={declared !== undefined}>
+            {breakable(shown, {title: whole})}
+          </CodeValue>
+        )
+        return excerpt ? <span {...mark}>{value}</span> : value
       }
       return (
-        <span title={whole} {...mark}>
+        <span title={whole} {...mark} {...declaredFont(declared)}>
           {breakable(shown, {title: whole})}
         </span>
       )

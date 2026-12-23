@@ -68,6 +68,24 @@ test("a font the caller gives is declared on the text it sets, and the default f
   assert.deepEqual(fonts(change({font: 'code', variant: 'text'})), ['code', 'code'])
   assert.deepEqual(fonts(change({code: true})), ['code', 'code'])
   assert.deepEqual(fonts(change({before: ['region'], after: ['region', 'group'], font: 'code'})), ['code'])
+  // Code drawn as text declares itself, staying the strike's own child so the strike keeps the code's height.
+  assert.match(
+    change({font: 'code', variant: 'text'}),
+    /<del class="pk-value-mark"[^>]*>(?:<span class="sr-only">[^<]*<\/span>)?(?:<span class="pk-value-sign"[^>]*><\/span>)?<span class="pk-code-value"[^>]*data-projections-font="code"/u,
+  )
+  // A list's modified chip declares only a font the list was given.
+  const modified = font =>
+    html(
+      createElement(ValueList, {
+        label: 'x',
+        display: 'chips',
+        items: [{key: 'a', label: 'new_name', was: 'old_name', change: 'modified'}],
+        ...font,
+      }),
+    )
+  assert.deepEqual(fonts(modified({})), [])
+  assert.ok(fonts(modified({font: 'code'})).length > 0)
+  assert.ok(fonts(modified({font: 'code'})).every(font => font === 'code'))
   // A matrix axis's values, by their axis.
   const grid = axis =>
     html(createElement(MatrixGrid, {label: 'runs', rows: {name: 'os', values: [{key: 'linux'}], ...axis}, cell: () => ({title: 'linux'})}))

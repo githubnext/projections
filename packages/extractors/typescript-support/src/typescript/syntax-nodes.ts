@@ -1,0 +1,126 @@
+// Syntax first: what the annotation printer (`syntaxWrittenOf`, ./syntax.ts) reads from type nodes alone, and how it
+// writes the parts of a type built from members (type literals, parameter lists, tuples) given how to write a type.
+import ts from 'typescript'
+import {importedModule, textOrder} from './printing.js'
+import {unwrap} from './written.js'
+
+/** How the printer writes one type node: from its syntax, or as the checker gives it. */
+export type Write = (node: ts.TypeNode) => string
+
+/** Whether a type node is a function, constructor or conditional type: one a union, intersection or array groups. */
+export const loose = (node: ts.TypeNode): boolean =>
+  ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) || ts.isConditionalTypeNode(node) || ts.isInferTypeNode(node)
+
+/** Whether a type node binds looser than a postfix `[]` or `[K]`: a union, intersection, type operator or `loose` one. */
+export const looserThanPostfix = (node: ts.TypeNode): boolean =>
+  loose(node) || ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node) || ts.isTypeOperatorNode(node)
+
+/** Whether a type node uses the type of a value (`typeof schema`) anywhere in it. */
+export const usesValue = (node: ts.Node): boolean =>
+  ts.isTypeQueryNode(node) || (ts.forEachChild(node, child => usesValue(child) || undefined) ?? false)
+
+/**
+ * Whether a type is computed from a value's type (`Static<typeof schema>`, `(typeof NAMES)[number]`, `keyof typeof
+ * tokens`): a generic's arguments, an indexed access or a type operator over one. Syntax can't evaluate it.
+ */
+export function computedFromValue(node: ts.TypeNode): boolean {
+  const computed =
+    ts.isIndexedAccessTypeNode(node) ||
+    ts.isTypeOperatorNode(node) ||
+    ((ts.isTypeReferenceNode(node) || ts.isExpressionWithTypeArguments(node)) && node.typeArguments !== undefined)
+  return computed && usesValue(node)
+}
+
+/** Whether a type literal has a member keyed by a value (`[attribute]: string`), whose key only the checker knows. */
+export const keyedByValue = (node: ts.TypeNode): boolean =>
+  ts.isTypeLiteralNode(node) && node.members.some(member => member.name !== undefined && ts.isComputedPropertyName(member.name))
+
+/** The type alias whose whole right-hand side `node` is (through parentheses), if any. */
+export function aliasOf(node: ts.TypeNode): ts.TypeAliasDeclaration | undefined {
+  let top: ts.Node = node
+  while (ts.isParenthesizedTypeNode(top.parent)) top = top.parent
+  return ts.isTypeAliasDeclaration(top.parent) ? top.parent : undefined
+}
+
+/** A literal type's text: a string as JSON writes it, any other literal as written. */
+export function literalText(node: ts.LiteralTypeNode): string {
+  const {literal} = node
+  if (ts.isStringLiteral(literal) || ts.isNoSubstitutionTemplateLiteral(literal)) return JSON.stringify(literal.text)
+  return literal.getText(node.getSourceFile())
+}
+
+/** A keyword type's text (`string`, `never`), or nothing for another node. */
+export function keywordText(node: ts.TypeNode): string | undefined {
+  if (ts.isThisTypeNode(node)) return 'this'
+  else if (node.kind >= ts.SyntaxKind.FirstKeyword && node.kind <= ts.SyntaxKind.LastKeyword) return ts.tokenToString(node.kind)
+  else return undefined
+}
+
+/** A member's name as written, a quoted one in double quotes, as the checker writes it. */
+function propertyName(name: ts.PropertyName): string {
+  return ts.isStringLiteral(name) ? JSON.stringify(name.text) : name.getText(name.getSourceFile())
+}
+
+/** A module an import type names, as written, a host path by its module (`importedModule`'s rule). */
+export function importTypeText(node: ts.ImportTypeNode, args: string): string {
+  const argument = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : ''
+  const qualifier = node.qualifier ? `.${node.qualifier.getText(node.getSourceFile())}` : ''
+  return `${node.isTypeOf ? 'typeof ' : ''}import(${JSON.stringify(importedModule(argument))})${qualifier}${args}`
+}
+
+/** A parameter list as written, each parameter's type as `write` writes it; an untyped one is `any`. */
+export function parameterList(items: readonly ts.ParameterDeclaration[], write: Write): string {
+  const parameter = (item: ts.ParameterDeclaration): string => {
+    const optional = item.questionToken !== undefined || item.initializer !== undefined
+    const type = item.type ? write(item.type) : 'any'
+    return `${item.dotDotDotToken ? '...' : ''}${item.name.getText(item.getSourceFile())}${optional ? '?' : ''}: ${type}`
+  }
+  return `(${items.map(parameter).join(', ')})`
+}
+
+/** One member of a type literal, as written, each type in it as `write` writes it. */
+function element(member: ts.TypeElement, write: Write): string {
+  const modifiers = ts.canHaveModifiers(member) ? (ts.getModifiers(member) ?? []) : []
+  const readonly = modifiers.some(item => item.kind === ts.SyntaxKind.ReadonlyKeyword) ? 'readonly ' : ''
+  const optional = member.questionToken ? '?' : ''
+  const name = member.name ? propertyName(member.name) : ''
+  const typed = (type: ts.TypeNode | undefined): string => (type ? write(type) : 'any')
+  if (ts.isPropertySignature(member)) return `${readonly}${name}${optional}: ${typed(member.type)}`
+  if (ts.isIndexSignatureDeclaration(member)) {
+    return `${readonly}${parameterList(member.parameters, write).replace(/^\((.*)\)$/u, '[$1]')}: ${write(member.type)}`
+  }
+  if (ts.isMethodSignature(member)) return `${name}${optional}${parameterList(member.parameters, write)}: ${typed(member.type)}`
+  if (ts.isCallSignatureDeclaration(member)) return `${parameterList(member.parameters, write)}: ${typed(member.type)}`
+  if (ts.isConstructSignatureDeclaration(member)) return `new ${parameterList(member.parameters, write)}: ${typed(member.type)}`
+  return member.getText(member.getSourceFile())
+}
+
+/** A type literal's members, properties in text order and signatures in theirs, as the checker's object types are. */
+export function typeLiteral(node: ts.TypeLiteralNode, write: Write): string {
+  const signature = (member: ts.TypeElement) => ts.isCallSignatureDeclaration(member) || ts.isConstructSignatureDeclaration(member)
+  const members = [
+    ...node.members
+      .filter(member => !signature(member))
+      .map(member => element(member, write))
+      .toSorted(textOrder),
+    ...node.members.filter(signature).map(member => element(member, write)),
+  ]
+  return members.length ? `{ ${members.join('; ')} }` : '{}'
+}
+
+/** A type written where a postfix `[]` or `[K]` follows it, grouped when it binds looser. */
+export function postfix(node: ts.TypeNode, write: Write): string {
+  const inner = unwrap(node)
+  const text = write(inner)
+  return looserThanPostfix(inner) ? `(${text})` : text
+}
+
+/** A tuple's element as written: named, optional or rest. */
+export function tupleElement(node: ts.TypeNode, write: Write): string {
+  if (ts.isNamedTupleMember(node)) {
+    return `${node.dotDotDotToken ? '...' : ''}${node.name.text}${node.questionToken ? '?' : ''}: ${write(node.type)}`
+  }
+  if (ts.isOptionalTypeNode(node)) return `${postfix(node.type, write)}?`
+  if (ts.isRestTypeNode(node)) return `...${write(node.type)}`
+  return write(node)
+}

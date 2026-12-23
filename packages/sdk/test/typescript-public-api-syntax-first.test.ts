@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import {realpathSync} from 'node:fs'
+import test from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {
+  ANALYSIS,
+  type AnalysisMode,
+  extract,
+  type Extraction,
+  type ExtractorContext,
+  UNRESOLVED_FACT,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {scratch, writeFiles} from './typescript-public-api/package.ts'
+import {FIXTURES, type Fixture, type Outcome} from './typescript-public-api/syntax-first.ts'
+
+// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
+const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
+
+/** The request for a fixture written at `root`: its tracked files, outside `node_modules`, and its inputs. */
+function contextFor(root: string, fixture: Fixture): ExtractorContext {
+  const inputs = fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}
+  return {
+    extractor: 'typescript-public-api',
+    files: Object.keys(fixture.files).filter(file => !file.startsWith('node_modules/')),
+    toolchain: {checkout},
+    input: {
+      protocolVersion: 0,
+      projection: {id: 'api', definition: {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs}},
+      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
+      capabilities: {trusted: false, network: false},
+    },
+  }
+}
+
+/** A fixture's extraction under `mode`, or what failed. */
+async function outcome(root: string, fixture: Fixture, mode: AnalysisMode): Promise<Extraction | Error> {
+  try {
+    return await extract(contextFor(root, fixture), undefined, {mode})
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error))
+  }
+}
+
+const outcomeOf = (result: Extraction | Error): Outcome => (result instanceof Error ? 'fails' : 'extracts')
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The marks of an extraction's entities, by their ID after the package and subpath. */
+function marks(extraction: Extraction): Record<string, unknown> {
+  return Object.fromEntries(
+    extraction.entities.flatMap(entity => {
+      const contract = entity.data?.contract
+      const native = isRecord(contract) ? contract.native : undefined
+      const marked = isRecord(native) ? native[UNRESOLVED_FACT] : undefined
+      return marked === undefined ? [] : [[entity.id.split(':').slice(3).join(':'), marked]]
+    }),
+  )
+}
+
+for (const fixture of FIXTURES) {
+  test(`syntax first: ${fixture.title} (${fixture.id})`, async t => {
+    const root = scratch(t, `syntax-first-${fixture.id}-`)
+    writeFiles(root, fixture.files)
+    const checked = await outcome(root, fixture, ANALYSIS.checked)
+    const syntaxFirst = await outcome(root, fixture, ANALYSIS.syntaxFirst)
+    assert.equal(outcomeOf(checked), fixture.checked, `checked: ${checked instanceof Error ? checked.message : 'extracted'}`)
+    assert.equal(
+      outcomeOf(syntaxFirst),
+      fixture.syntaxFirst,
+      `syntax first: ${syntaxFirst instanceof Error ? syntaxFirst.message : 'extracted'}`,
+    )
+    if (syntaxFirst instanceof Error) return
+    // Every declaration that uses a type that didn't resolve is marked with its names, and nothing else is.
+    assert.deepEqual(marks(syntaxFirst), fixture.marked ?? {})
+    const limitations = syntaxFirst.metadata?.limitations
+    const said =
+      Array.isArray(limitations) &&
+      limitations.some(item => typeof item === 'string' && item.includes(`contract.native.${UNRESOLVED_FACT}`))
+    assert.equal(said, Object.keys(fixture.marked ?? {}).length > 0)
+    // Where both extract, they draw the same declarations under the same IDs.
+    if (!(checked instanceof Error)) {
+      assert.deepEqual(
+        syntaxFirst.entities.map(entity => entity.id),
+        checked.entities.map(entity => entity.id),
+      )
+    }
+  })
+}

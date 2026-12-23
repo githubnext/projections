@@ -1,0 +1,36 @@
+{
+  "targets": [
+    {
+      "name": "self-authoring-sdk",
+      "repository": ".",
+      "revisions": ["HEAD", "v0.12.0", "v0.10.0", "7d58e59e1", "6e27a4412", "e0deede2d"],
+      "definition": ".github/projections/self-authoring-sdk/projection.json"
+    },
+    {
+      "name": "machine",
+      "repository": ".",
+      "revisions": ["HEAD", "v0.10.0", "6e27a4412", "e0deede2d"],
+      "inputs": {
+        "tsconfig": "packages/machine/tsconfig.json",
+        "entrypoints": {
+          ".": "packages/machine/src/index.ts",
+          "./react": "packages/machine/src/react.ts",
+          "./testing": "packages/machine/src/testing.ts"
+        }
+      }
+    },
+    {
+      "name": "renderer-kit",
+      "repository": ".",
+      "revisions": ["HEAD", "v0.10.0", "6e27a4412", "e0deede2d"],
+      "inputs": {
+        "tsconfig": "packages/renderers/kit/tsconfig.json",
+        "entrypoints": {
+          ".": "packages/renderers/kit/src/index.ts",
+          "./react": "packages/renderers/kit/src/react.ts",
+          "./policy": "packages/renderers/kit/src/policy.ts"
+        }
+      }
+    }
+  ]
+}

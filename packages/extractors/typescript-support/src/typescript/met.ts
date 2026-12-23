@@ -25,13 +25,17 @@ export class Met {
   }
 
   /**
-   * Record what the declaration being rendered (`innermost`) writes that didn't resolve (`namesIn`), else, when it
-   * writes no such name, its own type, which the checker couldn't infer. What a type that didn't resolve is written as
-   * where the declaration doesn't write it: {@link UNRESOLVED_TEXT}.
+   * Record what the innermost of the declarations being rendered (`frames`, outermost first) that writes a name that
+   * didn't resolve writes (`namesIn`), as an inherited member's type is the base its class names; else, when none does,
+   * the innermost's own type, which the checker couldn't infer. Returns what a type that didn't resolve is written as
+   * where no declaration writes it: {@link UNRESOLVED_TEXT}.
    */
-  declared(innermost: ts.Node | undefined, namesIn: (node: ts.Node) => readonly Unresolved[]): string {
-    const names = innermost ? namesIn(innermost) : []
-    for (const item of names.length ? names : [unresolvedDeclaration(innermost)]) this.record(item)
+  declared(frames: readonly ts.Node[], namesIn: (node: ts.Node) => readonly Unresolved[]): string {
+    const names = frames
+      .toReversed()
+      .map(namesIn)
+      .find(found => found.length > 0)
+    for (const item of names ?? [unresolvedDeclaration(frames.at(-1))]) this.record(item)
     return UNRESOLVED_TEXT
   }
 

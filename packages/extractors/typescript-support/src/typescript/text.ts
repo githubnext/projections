@@ -117,9 +117,9 @@ export function typeText(
   }
   /**
    * Record an unresolved type met while rendering, and the text that stands for it, if not the checker's. Syntax first,
-   * one rule: what the innermost declaration writes that didn't resolve, else its own type (see `Met.declared`).
+   * one rule: what the innermost declaration that names one writes, else its own type (see `Met.declared`).
    */
-  const unresolvedHere = syntaxFirst ? () => met.declared(frames.at(-1), namesIn) : checkedUnresolvedHere
+  const unresolvedHere = syntaxFirst ? () => met.declared(frames, namesIn) : checkedUnresolvedHere
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */

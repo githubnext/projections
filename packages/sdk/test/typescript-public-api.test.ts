@@ -340,7 +340,7 @@ test('deeply nested unexported types are each expanded once past the budget, not
   const root = scratch(t, 'nested-')
   const nestedFiles = writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)})
   // In a process of its own: rendering is synchronous, so only a deadline outside it stops one that would never end.
-  // By its `file:` URL: an import of a Windows path (`C:\\…`) is refused.
+  // By its `file:` URL: an import of a Windows path (`C:\…`) is refused.
   const helper = new URL('typescript-public-api/package.ts', import.meta.url).href
   const script = `import {extractAt} from ${JSON.stringify(helper)}
 const extraction = await extractAt(${JSON.stringify(root)}, ${JSON.stringify(nestedFiles)}, {printed: false})

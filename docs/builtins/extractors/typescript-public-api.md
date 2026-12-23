@@ -221,16 +221,20 @@ their defaults are left out too, so `children: React.ReactElement` reads
 declared in your package expand in full up to 320 characters so their changes
 still show; longer ones use their name instead. Recursive types refer back to
 themselves by name. A module's, class's or enum's own type is written `typeof`
-it, such as `typeof globalThis`, never expanded. Members keyed by a symbol
-appear as that symbol, such as `[ Symbol . iterator ]`. Members read as their
-declarations do: `flag?: boolean`, `run?: () => void` and
-`handler?(event: string): void`, with the `undefined` an optional member or
-parameter adds left out unless the declaration writes it, and only names that
-aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its
-declaration does, `enum Level { Low = 0, High = 1 }` (with `const` or `declare`
-when the source has them), its members in source order with the values
-TypeScript gives them, so an added member shows where it was added. A type a
-declaration writes as an indexed access through a named type, such as
+it, such as `typeof globalThis`, never expanded. A type TypeScript can only name
+through one of your files, such as a namespace import's `typeof import(...)`, is
+written with that file's name alone (`typeof import("schemas")`), never its path
+on disk or the import attributes TypeScript adds for the module format, so the
+text is the same in every checkout. Members keyed by a symbol appear as that
+symbol, such as `[ Symbol . iterator ]`. Members read as their declarations do:
+`flag?: boolean`, `run?: () => void` and `handler?(event: string): void`, with
+the `undefined` an optional member or parameter adds left out unless the
+declaration writes it, and only names that aren't identifiers quoted
+(`"kebab-key": number`). An exported enum reads as its declaration does,
+`enum Level { Low = 0, High = 1 }` (with `const` or `declare` when the source
+has them), its members in source order with the values TypeScript gives them, so
+an added member shows where it was added. A type a declaration writes as an
+indexed access through a named type, such as
 `Options extends ClientOptions['options']`, is written that way rather than as
 the type at that key, so a change elsewhere in `ClientOptions` doesn't change
 every declaration that names it. Union members and object properties are written
@@ -249,9 +253,15 @@ unresolved types reaching a signature, fail extraction rather than emitting
 Without `noImplicitAny`, a name imported from a module that resolves to
 JavaScript without declarations is `any`, as TypeScript types it, not
 unresolved, and so is indexing a type that has no index signature for the key
-(`this.args[index]` of an unconstrained `T`). Errors elsewhere, like a test
-whose dependency isn't installed, don't affect the API's types. Extraction still
-succeeds, printing a warning and listing them in its limitations.
+(`this.args[index]` of an unconstrained `T`). A type the compiler accepts
+unresolved because its declarations tell it to ignore the error (`@ts-ignore` or
+`@ts-expect-error`), as a dependency's do for an optional peer it may not have
+installed, doesn't fail extraction either: signatures write it by the name the
+declaration gives it, and the extraction warns and lists it in its limitations.
+A type that is unresolved only because `skipLibCheck` skips its declaration file
+still fails. Errors elsewhere, like a test whose dependency isn't installed,
+don't affect the API's types. Extraction still succeeds, printing a warning and
+listing them in its limitations.
 
 ### Export conditions
 
@@ -441,6 +451,11 @@ complete rule list.
   compiler, which can print an unchanged type differently. Comparing saved
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
+- A type the compiler accepts unresolved under `@ts-ignore` or
+  `@ts-expect-error` (an optional peer dependency that isn't installed) is
+  written by name, so a change to what it stands for isn't seen until that
+  dependency is installed. Where it is nested in another type, such as a type
+  argument, it is written as `any`.
 - Project references aren't built; the extractor reads their sources instead.
 - Conflicting definitions for the same export across format conditions (an
   `import` and a `require` source) fail rather than arbitrarily picking one—give

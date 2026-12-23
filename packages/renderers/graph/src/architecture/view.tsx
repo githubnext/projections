@@ -15,6 +15,7 @@ import {architectureView, boundaryKindsOf, boundaryRows, foldKey} from './collap
 import {collapseLimit} from './limits.js'
 import {loneAliases, standIn, withoutLoneBoundaries} from './lone-boundaries.js'
 import {aspireSubtitle, conditionFields} from './conditions.js'
+import {isAspireAppModel} from './nouns.js'
 import {replacement} from './replacement.js'
 import {ReachView, useReachTable} from './reach-view.js'
 import {boundaryKind} from './reach.js'
@@ -150,7 +151,7 @@ export function ArchitectureRenderer(props: RendererProps) {
   const phrase = use(DefinedFieldPhrases)
   const comparison = comparisonOf(props.init)
   const diffing = props.diff && props.comparing
-  const aspire = useMemo(() => model.entities.some(row => (row.after ?? row.before)?.kind === 'app-host'), [model])
+  const aspire = useMemo(() => isAspireAppModel(model), [model])
   const leading = aspire ? conditionFields : undefined
   const describeStatus = useMemo(
     () => architectureStatus(phrase, comparison, {diff: diffing, bodyless: boundaryRows(view.model), leading}),

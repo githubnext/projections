@@ -131,7 +131,35 @@ fn statements_it_cannot_read_are_listed_with_bounded_diagnostics() {
         "{diagnostics}"
     );
     assert!(metadata["limitations"].as_array().unwrap().contains(&json!(
-        "31 statements aren't read (30 CREATE FUNCTION, 1 CREATE TABLE); metadata.skipped lists each."
+        "31 statements aren't read (1 CREATE TABLE, 30 CREATE FUNCTION); metadata.skipped lists each."
+    )));
+}
+
+#[test]
+fn a_table_it_cannot_read_is_listed_before_any_number_of_procedures() {
+    let procedures: String = (0..600)
+        .map(|n| format!("CREATE PROCEDURE [dbo].[P{n}] AS BEGIN SELECT {n} END\nGO\n"))
+        .collect();
+    // A byte order mark inside a file, as concatenated files leave one, comes before the statement's first word.
+    let tables = "CREATE TABLE [dbo].[Read] ([Id] INT NOT NULL)\nGO\n\u{feff}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)\nGO\n";
+    let (extraction, diagnostics) = extract(
+        &[("db/1_procedures.sql", procedures.as_str()), ("db/2_tables.sql", tables)],
+        json!({"schema": ["db/1_procedures.sql", "db/2_tables.sql"], "dialect": "sqlserver"}),
+    );
+    assert!(entities(&extraction).contains_key("table:Read"));
+    let metadata = &extraction["metadata"];
+    assert_eq!(metadata["skippedCount"], 601);
+    let listed = metadata["skipped"].as_array().unwrap();
+    assert_eq!(listed.len(), 500);
+    let table = json!({"source": "db/2_tables.sql", "line": 3, "kind": "CREATE TABLE", "text": "\u{feff}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)"});
+    assert_eq!(listed.last(), Some(&table), "{}", metadata["skipped"]);
+    let first = diagnostics.lines().find(|line| line.contains("not a schema statement")).unwrap();
+    assert!(
+        first.starts_with("db/2_tables.sql:3: not a schema statement Projections reads (CREATE TABLE)"),
+        "{diagnostics}"
+    );
+    assert!(metadata["limitations"].as_array().unwrap().contains(&json!(
+        "601 statements aren't read (1 CREATE TABLE, 600 CREATE PROCEDURE); metadata.skipped lists each."
     )));
 }
 
@@ -846,6 +874,52 @@ fn an_ssdt_project_s_files_apply_whatever_their_order() {
     );
     assert!(tables.values().any(|e| e["data"]["databaseName"] == "IX_Orders_CustomerId"));
     assert_eq!(tables["table:Orders"]["data"]["comment"], "Each order");
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+}
+
+#[test]
+fn files_with_a_byte_order_mark_read_as_their_text() {
+    let user = "\u{feff}CREATE TABLE [dbo].[User] (
+    [Id]    UNIQUEIDENTIFIER NOT NULL,
+    [Email] NVARCHAR (256)   NOT NULL,
+    CONSTRAINT [PK_User] PRIMARY KEY CLUSTERED ([Id] ASC)
+);
+
+
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [IX_User_Email]
+    ON [dbo].[User]([Email] ASC);
+
+";
+    // SQL Server Management Studio saves scripts as UTF-16 with a byte order mark.
+    let utf16 =
+        |text: &str, bytes: fn(u16) -> [u8; 2]| -> Vec<u8> { std::iter::once(0xfeff).chain(text.encode_utf16()).flat_map(bytes).collect() };
+    let send = "CREATE TABLE [dbo].[Send] ([Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, [UserId] UNIQUEIDENTIFIER NULL REFERENCES [dbo].[User] ([Id]))\nGO\n";
+    let device = "CREATE TABLE [dbo].[Device] ([Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY)\nGO\n";
+    let (extraction, diagnostics) = extract(
+        &[
+            ("Sql/Sql.sqlproj", "<Project />\n".as_bytes().to_vec()),
+            ("Sql/dbo/Tables/User.sql", user.as_bytes().to_vec()),
+            ("Sql/dbo/Tables/Send.sql", utf16(send, u16::to_le_bytes)),
+            ("Sql/dbo/Tables/Device.sql", utf16(device, u16::to_be_bytes)),
+        ],
+        json!({}),
+    );
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("table:User"), "{:?}\n{diagnostics}", tables.keys());
+    assert_eq!(columns(&extraction, "User"), ["Id", "Email"]);
+    assert!(tables.values().any(|e| e["data"]["databaseName"] == "IX_User_Email"));
+    assert!(
+        tables.contains_key("table:Send") && tables.contains_key("table:Device"),
+        "{:?}",
+        tables.keys()
+    );
+    assert!(related(
+        &extraction,
+        "foreign-key",
+        "column:table%3ASend/UserId",
+        "column:table%3AUser/Id"
+    ));
     assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
 }
 

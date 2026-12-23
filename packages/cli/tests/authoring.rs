@@ -71,6 +71,44 @@ fn fail_printing(output: Output) -> String {
 }
 
 #[test]
+fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::write(root.join("package-lock.json"), "{}").unwrap();
+    fs::write(root.join("bun.lock"), "{}").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let needs = || {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == "workspace-dependencies")
+            .unwrap_or_else(|| panic!("{listed}"))["needs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let found = needs();
+    assert!(
+        found.iter().any(|need| {
+            let message = need["message"].as_str().unwrap();
+            need["kind"] == "configuration"
+                && need["blocking"] == true
+                && message.contains("inputs.packageManager")
+                && message.contains("package-lock.json")
+                && message.contains("bun.lock")
+        }),
+        "{found:?}"
+    );
+    fs::write(root.join("package.json"), r#"{"packageManager":"npm@10.0.0"}"#).unwrap();
+    assert!(needs().is_empty());
+    fs::write(root.join("package.json"), "{}").unwrap();
+    fs::remove_file(root.join("bun.lock")).unwrap();
+    assert!(needs().is_empty());
+}
+
+#[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -2137,6 +2175,76 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(changes[0]["kind"], "commit");
     assert_eq!(changes[0]["number"], 3);
     assert_eq!(swept["cells"][0]["status"], "changed");
+}
+
+#[test]
+fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_one_it_skipped() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("prisma/schema.prisma"),
+        format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add posts (#7)"]);
+    for (file, title) in [("README.md", "Write docs (#8)"), ("GUIDE.md", "Write a guide (#9)")] {
+        fs::write(root.join(file), "# Docs\n").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", title]);
+    }
+    fs::write(root.join("versions.txt"), "b 2.1.0\n").unwrap();
+    git(root, &["add", "-A"]);
+    let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-m", "Bump b to 2.1.0 (#10)", renovate]);
+    // A projection that may read any file samples every change, but without --trust it is skipped.
+    succeed(cli(root, &["init", "tool", "--language", "node"]));
+
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"],
+    )))
+    .unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let tool = rows.iter().find(|row| row["projection"] == "tool").unwrap();
+    assert_eq!(tool["status"], "trust", "{tool}");
+    assert!(tool.get("sampled").is_none() && tool.get("touching").is_none(), "{tool}");
+    // prisma-schema sampled #7, which touched its schema, and one of the people's changes outside its hints: those are
+    // the changes swept, every one with its cell, and none of them a bot's.
+    let changes: std::collections::BTreeSet<&str> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| change["after"].as_str().unwrap())
+        .collect();
+    let cells: std::collections::BTreeSet<&str> = swept["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cell| cell["after"].as_str().unwrap())
+        .collect();
+    assert_eq!(changes.len(), 2, "{swept}");
+    assert_eq!(changes, cells, "{swept}");
+    assert_eq!(swept["botChanges"], 0, "{swept}");
+    let text = succeed(cli(
+        root,
+        &["explore", "--sweep", "--last", "4", "-p", "tool", "-p", "prisma-schema"],
+    ));
+    assert!(text.contains("Swept 2 recent changes:\n"), "{text}");
+    assert!(!text.contains("bot updates"), "{text}");
+
+    // A sweep that ran no projection records no range, so adopt still reads the one before it.
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "tool"]));
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from the 2 changes the latest sweep swept (--last 4)"),
+        "{notes}"
+    );
 }
 
 /// Two merges into a prisma schema's repository: #7 changes the schema, #8 only the docs.
@@ -5110,6 +5218,98 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{row}"
     );
     assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+}
+
+/// A Go module whose `go.mod` requires a newer Go than the one installed: the Go built-ins run it with
+/// `GOTOOLCHAIN=local`, so every extraction would fail. Explore reports it as an install need naming the version and both
+/// fixes, read from `go.mod` and the `go` asked only for its version, and the sweep leaves the candidate out.
+#[cfg(unix)]
+#[test]
+fn explore_reports_a_go_older_than_the_module_requires_as_an_install_need() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/lib\n\ngo 1.27.5\n").unwrap();
+    fs::write(root.join("lib.go"), "package lib\n\nfunc One() int { return 1 }\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("lib.go"),
+        "package lib\n\nfunc One() int { return 1 }\n\nfunc Two() int { return 2 }\n",
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add Two (#2)"]);
+    // Go 1.27.4 is installed: it says so when asked, with GOTOOLCHAIN=local, and records anything else it's asked.
+    let tools = tempfile::tempdir().unwrap();
+    let go = tools.path().join("go");
+    let asked = tools.path().join("asked");
+    fs::write(
+        &go,
+        format!(
+            "#!/bin/sh\nif [ \"$1 $2\" = 'env GOVERSION' ] && [ \"$GOTOOLCHAIN\" = local ]; then echo go1.27.4; else echo \"$@\" >> '{}'; exit 1; fi\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&go, fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
+            .unwrap();
+    let run = |args: &[&str]| -> Value {
+        let output = cli_with(root, args, &path);
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)))
+    };
+
+    let listed = run(&["explore", "--list", "--json"]);
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "go-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    let install = api["needs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|need| need["kind"] == "install")
+        .unwrap_or_else(|| panic!("{api}"));
+    let message = install["message"].as_str().unwrap();
+    assert!(
+        message.starts_with(&format!("go.mod requires Go 1.27.5, but {} is Go 1.27.4", go.display())),
+        "{message}"
+    );
+    assert!(message.contains("install Go 1.27.5 and put it first on PATH"), "{message}");
+    assert!(
+        message.contains("set GOTOOLCHAIN=auto and grant it through execution.environment"),
+        "{message}"
+    );
+
+    let swept = run(&["explore", "--sweep", "--json"]);
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    let error = row["error"].as_str().unwrap();
+    assert!(error.contains("requires Go 1.27.5") && !error.contains("go.sum"), "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+    assert!(!asked.exists(), "go was asked more than its version");
+}
+
+fn cli_with(cwd: &Path, args: &[&str], path: &std::ffi::OsStr) -> Output {
+    crate::support::projections()
+        .args(args)
+        .current_dir(cwd)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PATH", path)
+        .output()
+        .unwrap()
 }
 
 /// A repository whose `schema.sql` files leave sql-schema a need explore marks blocking, whose TypeScript package can't

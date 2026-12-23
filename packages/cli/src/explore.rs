@@ -52,6 +52,7 @@ mod python;
 mod python_api;
 mod rank;
 mod rust;
+mod scenarios;
 mod scip;
 mod spring;
 mod sql;

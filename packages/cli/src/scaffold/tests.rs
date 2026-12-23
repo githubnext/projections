@@ -977,6 +977,16 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         init(options(root, Some(".agents/skills"))).unwrap();
         assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
         assert!(!root.join(".github/skills/projections").exists());
+        // Nor is one the new skill goes inside, which then stays.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".github/skills/projections")).unwrap();
+        fs::write(root.join(".github/skills/projections/SKILL.md"), crate::skill::skill()).unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../.github/skills", root.join(".claude/skills")).unwrap();
+        assert!(init(options(root, Some(".github/skills/projections"))).is_err());
+        assert!(!root.join(".github/projections").exists());
+        assert!(!root.join(".github/skills/projections/projections").exists());
         // Claude Code's directory a symlink loop.
         let repository = tempfile::tempdir().unwrap();
         fs::create_dir(repository.path().join(".claude")).unwrap();

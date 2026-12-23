@@ -137,12 +137,13 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
     check_owned(root, &mirror, contents).with_context(|| format!("Claude Code's copy of {skill}"))
 }
 
-/// Whether `path` is a copy of the skill install removes as a duplicate.
+/// Whether `path` is a copy of the skill install removes as a duplicate. One
+/// the new skill goes inside then holds more than its own file, so it stays.
 fn removed(root: &Path, skill: &str, path: &Path) -> bool {
     let Ok(path) = path.canonicalize() else {
         return false;
     };
-    duplicates(root, skill)
-        .iter()
-        .any(|(other, removable)| *removable && root.join(other).canonicalize().is_ok_and(|other| other == path))
+    duplicates(root, skill).iter().any(|(other, removable)| {
+        *removable && !skill.starts_with(&format!("{other}/")) && root.join(other).canonicalize().is_ok_and(|other| other == path)
+    })
 }

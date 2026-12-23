@@ -40,12 +40,12 @@ stdio entry point that runs the repository's own code: a server the project's
 `.vscode/mcp.json`, `.mcp.json` or `.cursor/mcp.json` starts from the repository
 (its command, a script it runs, or a directory `go run` or `dotnet run` builds;
 not a configuration file or directory it's given to read), else a Node package's
-committed `bin` or a uv-managed Python package's script. When the script `node`
-runs imports what isn't committed (its package's `dist/`, which `.gitignore`
-leaves out, or a workspace package whose entry point is build output), explore
-lists the candidate with a `build` need naming that file: every revision needs
-it built first, so declare a prepare step that builds it in
-`.github/projections/environment.json`.
+committed `bin` or a uv-managed Python package's script. When a script `node`
+runs (its entry script, or a module it preloads) imports what isn't committed
+(its package's `dist/`, which `.gitignore` leaves out, or a workspace package
+whose entry point is build output), explore lists the candidate with a `build`
+need naming that file: every revision needs it built first, so declare a prepare
+step that builds it in `.github/projections/environment.json`.
 
 ## What it reads
 

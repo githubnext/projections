@@ -83,8 +83,9 @@ serde_json = "1"
   run the repository's own code, which `projections explore` proposes: those its
   client configurations start from the repository, else a Node package's
   committed `bin` and a uv-managed Python package's script. Each names the
-  `script` it runs with `node`, when it runs one, whose imports explore follows
-  to report build output that isn't committed as a `build` need.
+  `scripts` it runs with `node` (the modules it preloads, then its entry
+  script), whose imports explore follows to report build output that isn't
+  committed as a `build` need.
 
 ## Stages
 

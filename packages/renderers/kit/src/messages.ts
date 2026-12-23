@@ -4,8 +4,8 @@
 // change, and a new word the kit shows gets one here.
 //
 // Only messages without arguments are here so far. Those with arguments (a count, a name, a noun) still say their
-// English until the kit has a message format for them; the renderer SDK guide lists each as a whole sentence with its
-// arguments (docs/guides/renderer-sdk.md#changing-the-kits-words). Don't compose new sentences from fragments meanwhile.
+// English until the kit has a message format for them; the guide to the kit's words lists each as a whole sentence
+// with its arguments (docs/guides/renderer-kit-words.md). Don't compose new sentences from fragments meanwhile.
 import {generatedLabel, generatedTitle, variedBeyondLabel} from '@githubnext/projections-renderer-sdk/presentation'
 
 /** The kit's fixed words by stable ID, in English: what every renderer shows unless it replaces one (`MountOptions.messages`). */

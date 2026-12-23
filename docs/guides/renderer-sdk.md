@@ -373,65 +373,9 @@ change that adds it ("`v2-router.yml` doesn't exist at this revision. This
 change adds it."), "Workflow removed" after one that removes it, and otherwise
 "No workflow at this revision". Name the subject with `MountOptions.subjectNoun`
 (`workflow`); without it the titles are "Not added yet", "Removed" and "Not in
-this revision". A renderer that draws its sides through a transition draws
-`AbsentDomain` where it would otherwise say it is empty, and one whose empty
-state already says why sets `absent: 'renderer'` to draw absent revisions
-itself.
-
-## Changing the kit's words
-
-The kit's components show a few fixed words of their own: the status words
-(Added, Removed, Modified, Renamed), a table's Change heading, an absent
-revision's titles, the graph canvas's empty states and the like. Each is one
-whole message in one catalog, `kitMessages`, with a stable ID (`status.added`,
-`table.change-heading`, `absent.not-in-revision`) and its English default;
-`KitMessageId` names every ID. A kit renderer words any of them its own way with
-`MountOptions.messages`, and every ID it leaves out stays English:
-
-```tsx
-mountRenderer(View, {
-  name: 'catalog',
-  capabilities,
-  messages: {'status.added': 'Añadido', 'status.removed': 'Eliminado', 'table.change-heading': 'Cambio'},
-})
-```
-
-The kit's components read them with `useKitMessage(id)`, which a renderer's own
-components can call too, for example `useKitMessage(statusMessageIds[status])`
-for a change's word. `statusLabels` is still the English.
-
-So far only words without arguments can be replaced. These kit messages take
-arguments, so they stay English until the kit has a message format for them;
-each is listed as a whole sentence with its arguments:
-
-- An absent revision with a noun or named inputs (`AbsentDomain`):
-  `{label} not added yet`, `{label} removed`, `No {noun} at this revision`,
-  `{names} doesn't exist at this revision.` and
-  `{names} don't exist at this revision.`, each followed by
-  `This change adds it.`, `This change adds them.`, `This change removes it.` or
-  `This change removes them.`, and `{count} more` past the names it shows.
-- Folds (`Fold`, `useFolds`): `{count} unchanged {noun}`,
-  `Hide {count} unchanged {noun}`, `Show {label}` and `Hide {label}`, and a fold
-  of mass changes such as `{count} {noun} removed`.
-- A comparison without changes (`NoChanges`): `No {noun} changes`.
-- The graph canvas: `Graph, {count} entities`,
-  `Inspect {count} shared dependencies`,
-  `{count} edge labels had no room: hover an edge for its kinds.`,
-  `{status} · {count}` and `{count} {status}` for identical changes, and its
-  cards' and relationships' accessible names, such as
-  `Inspect {kind} {label}, {change}, was {before}` and
-  `Inspect relationship {name}, {change}, old endpoints`.
-- Changed values, for assistive technology: `was {before}, now {after}`,
-  `added {value}` and `removed {value}`, and `HttpRoute`'s
-  `{status}: method {before} to {after}`.
-- A regenerated passage (`GeneratedText`): `{why}; the wording is the same`.
-
-Words a renderer declares to the host and words the kit measures for layout
-can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,
-`Sort by`, `Changes first`), legend labels (`No extension`, `{count} more`), a
-card's `Inferred` note and an outside system's group (`Data`, `Cache`). A card's
-width is still estimated from the English status words, so a much longer word
-may end in an ellipsis on a graph card, with the whole word in its tooltip.
+this revision", which a renderer can [reword](renderer-kit-words.md). One that
+draws its sides through a transition draws `AbsentDomain` where it would say it
+is empty; one whose empty state already says why sets `absent: 'renderer'`.
 
 ## Theme tokens
 

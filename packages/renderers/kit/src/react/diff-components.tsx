@@ -35,9 +35,11 @@ export {valueChangeLimit} from '../constants/react.js'
  * (`BreakableText`).
  *
  * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
- * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
- * differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
- * from just before it (`wholeChange`). Given a `limit`, a string
+ * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), and a word longer than its
+ * line breaks at its punctuation rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in it
+ * is hidden; only a run of letters or digits longer than the line, which no line breaks inside, is cut at its end. Where
+ * they first differ inside a word longer than `valueChangeLimit`, they show from just before it (`wholeChange`). Given
+ * a `limit`, a string
  * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
  * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
  * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
@@ -97,6 +99,8 @@ export function ValueChange({
   }
   const [read, reread] = [asRead(before), asRead(after)]
   const [was, now] = limit === false ? wholeChange(read, reread) : cutBoth(read, reread, limit)
+  // What it shows is never cut further: a long word breaks at its punctuation where its line is too narrow (`BreakableText`).
+  const cut = false
   const has = present
   const label = isCode ? identifierAttributes : {}
   if (pane && variant === 'pills') {
@@ -108,7 +112,7 @@ export function ValueChange({
         <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
           <span className="sr-only">{statusLabels[shown.change]}: </span>
           <span className="pk-label" {...label}>
-            {breakable(shown.value, {title: whole})}
+            {breakable(shown.value, {title: whole, cut})}
           </span>
         </span>
       </span>
@@ -121,12 +125,12 @@ export function ValueChange({
       if (!has(shown)) return undefined
       const mark = excerptMark(side)
       if (isCode) {
-        const value = <CodeValue title={whole}>{breakable(shown, {title: whole})}</CodeValue>
+        const value = <CodeValue title={whole}>{breakable(shown, {title: whole, cut})}</CodeValue>
         return excerpt ? <span {...mark}>{value}</span> : value
       }
       return (
         <span title={whole} {...mark}>
-          {breakable(shown, {title: whole})}
+          {breakable(shown, {title: whole, cut})}
         </span>
       )
     }
@@ -136,7 +140,7 @@ export function ValueChange({
     <del className="pk-change-pill" data-change="removed" title={was.whole} {...excerptMark(was)}>
       <span className="sr-only">was </span>
       <span className="pk-label" {...label}>
-        {breakable(was.shown, {title: was.whole})}
+        {breakable(was.shown, {title: was.whole, cut})}
       </span>
     </del>
   )
@@ -144,7 +148,7 @@ export function ValueChange({
     <ins className="pk-change-pill" data-change="added" title={now.whole} {...excerptMark(now)}>
       <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
       <span className="pk-label" {...label}>
-        {breakable(now.shown, {title: now.whole})}
+        {breakable(now.shown, {title: now.whole, cut})}
       </span>
     </ins>
   )

@@ -11,6 +11,8 @@ const densityCutAttribute = 'data-projections-cut'
 
 // The kit's `excerptAttribute`, spelled out.
 const excerptAttribute = 'data-projections-excerpt'
+// The SDK's `changedValueAttribute`, spelled out.
+export const changedValueAttribute = 'data-projections-changed-value'
 
 /**
  * Text held to one line by design, which the rule passes by: change status in its reserved band or cell (a status
@@ -132,6 +134,38 @@ export const cutMark = /[\p{L}\p{N}_./\-,:]…|…[\p{L}\p{N}_./\-,:]/u
 
 /** A hash too long for a line, as the kit's hash rule cuts it: any bracket or quote it opens with, its first digits, `…`. */
 const hashCutLine = new RegExp(`^[^\\p{L}\\p{N}]*[0-9a-f]{${hashShownLength}}…$`, 'iu')
+
+const closingBracket = /[)\]]/u
+const separator = /[_./\-,:]/u
+
+/**
+ * Where a word longer than its line may still break at its punctuation, exactly as the kit's `runBreaks` finds them
+ * (the probe imports nothing from the kit, so the rule is spelled out here): before or after punctuation that is no
+ * separator (`www|` `mobile)` `\.)`), where the `text-breaks` check allows a break. Never between two letters or
+ * digits, before a separator, inside a number or version, right after an opening bracket or right before a closing
+ * one, nor inside an opaque hash.
+ */
+export function punctuationBreaks(text: string): number[] {
+  const found: number[] = []
+  for (let index = 1; index < text.length; index++) {
+    const previous = text.charAt(index - 1),
+      current = text.charAt(index)
+    const bracketed = opening.test(previous) || closingBracket.test(current)
+    const number = previous === '.' && digit.test(text.charAt(index - 2)) && digit.test(current)
+    const inWord = wordCharacter.test(previous) && wordCharacter.test(current)
+    const spaced = whitespace.test(previous) || whitespace.test(current)
+    if (!bracketed && !separator.test(current) && !number && !inWord && !spaced) found.push(index)
+  }
+  const hashes = hashRuns(text)
+  return found.filter(index => !hashes.some(([start, end]) => index > start && index < end))
+}
+
+/** Whether `text` is one opaque hash (`hashRuns`), with nothing but brackets or quotes around it: whole, as CSS cuts it. */
+export function opaqueHash(text: string): boolean {
+  const word = text.trim()
+  const [run] = hashRuns(word)
+  return run !== undefined && !wordCharacter.test(word.slice(0, run[0]) + word.slice(run[1]))
+}
 
 /**
  * Whether a line is a hash cut at its stable start (the kit's hash rule): never broken inside, it could not have wrapped,

@@ -35,7 +35,10 @@ declare global {
   var showSignatureChange: (width: number) => void
   var showCutIdentifier: (width: number) => void
   var showLongWordChange: (width: number, kind?: LongWordKind) => void
+  var showPatternChange: (width: number, change?: keyof typeof patternChanges) => void
+  var patternChange: (change: keyof typeof patternChanges) => {before: string; after: string}
   var visiblePills: () => string[]
+  var visibleMarks: () => string[]
   var cutWords: () => string[]
   var unpadded: () => ReturnType<typeof unpaddedText>
   var showMeta: (width: number) => void
@@ -255,29 +258,88 @@ globalThis.showLongWordChange = (width, kind = 'value') => {
   })
 }
 
-/** Each change pill's text as drawn: the characters no box inside the pill cuts off (`pk-unbreakable`). */
-globalThis.visiblePills = () =>
-  [...document.querySelectorAll('.pk-change-pill')].map(pill => {
-    const range = document.createRange()
-    let shown = ''
-    for (const node of textNodes(pill)) {
-      if (node.parentElement?.closest('.sr-only')) continue
-      for (let offset = 0; offset < node.data.length; offset++) {
-        range.setStart(node, offset)
-        range.setEnd(node, offset + 1)
-        const box = range.getBoundingClientRect()
-        const middle = box.left + box.width / 2
-        let drawn = box.width > 0
-        for (let clip = node.parentElement; drawn && clip && clip !== pill; clip = clip.parentElement) {
-          if (getComputedStyle(clip).overflowX === 'visible') continue
-          const edge = clip.getBoundingClientRect()
-          drawn = middle >= edge.left && middle <= edge.right
-        }
-        if (drawn) shown += node.data.charAt(offset)
-      }
-    }
-    return shown
+/**
+ * Link patterns that gained characters inside a run with no break opportunity (`www|mobile)\.)?(?:`, `(?<type>track|…`),
+ * as a renderer of Liquid tags shows them (forem trial F-4aa6cb580260).
+ */
+export const patternChanges = {
+  tweet: {
+    before: String.raw`https://(?:twitter\.com|x\.com)/\w{1,15}/status/(?<id>\d{10,20})`,
+    after: String.raw`\Ahttps://(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)/(?:i/web|\w{1,15})/status/(?<id>\d{10,20})(?:[/?#].*)?\z`,
+  },
+  spotify: {
+    before: String.raw`https?://(?:open\.spotify\.com/)(?<type>track|artist|playlist|album|episode|show)/(?<id>\w{,22})(?:\?si=[\w-]+)?`,
+    after: String.raw`https?://(?:open\.spotify\.com/)(?:intl-[a-z]{2,3}(?:-[a-z]{2,4})?/)?(?:embed/)?(?:user/[\w.-]+/)?(?<type>track|artist|playlist|album|episode|show)/(?<id>\w{,22})(?:\?si=[\w-]+)?`,
+  },
+  // A run of letters longer than the value's column, inside a value with words before it.
+  letters: {before: `pattern ${'q'.repeat(40)}1`, after: `pattern ${'q'.repeat(40)}2 more`},
+}
+
+globalThis.patternChange = change => patternChanges[change]
+
+/** A pattern's change as a code fact of a card in a grid, in a comparison, as text, with the kit's default limit (none). */
+globalThis.showPatternChange = (width, change = 'tweet') => {
+  flushSync(() => {
+    root.render(
+      h(
+        Comparing,
+        {value: true},
+        h(
+          'div',
+          {className: 'pk', style: {width}},
+          h(ContentView, {
+            children: h(CardGrid, {
+              children: h(EntityCard, {
+                id: 'TweetTag',
+                kind: 'Liquid tag',
+                label: '{% tweet %}',
+                titleFont: 'code',
+                selected: false,
+                onSelect: () => undefined,
+                children: h(Facts, {
+                  children: h(Fact, {
+                    label: 'Link pattern',
+                    font: 'code',
+                    children: h(ValueChange, {variant: 'text', font: 'code', ...patternChanges[change]}),
+                  }),
+                }),
+              }),
+            }),
+          }),
+        ),
+      ),
+    )
   })
+}
+
+/** `holder`'s text as drawn: the characters no box inside it cuts off (`pk-unbreakable`), less text for assistive technology. */
+function visibleText(holder: Element): string {
+  const range = document.createRange()
+  let shown = ''
+  for (const node of textNodes(holder)) {
+    if (node.parentElement?.closest('.sr-only')) continue
+    for (let offset = 0; offset < node.data.length; offset++) {
+      range.setStart(node, offset)
+      range.setEnd(node, offset + 1)
+      const box = range.getBoundingClientRect()
+      const middle = box.left + box.width / 2
+      let drawn = box.width > 0
+      for (let clip = node.parentElement; drawn && clip && clip !== holder; clip = clip.parentElement) {
+        if (getComputedStyle(clip).overflowX === 'visible') continue
+        const edge = clip.getBoundingClientRect()
+        drawn = middle >= edge.left && middle <= edge.right
+      }
+      if (drawn) shown += node.data.charAt(offset)
+    }
+  }
+  return shown
+}
+
+/** Each change pill's text as drawn. */
+globalThis.visiblePills = () => [...document.querySelectorAll('.pk-change-pill')].map(visibleText)
+
+/** Each side of a change drawn as text (`ValueChange variant="text"`), as drawn. */
+globalThis.visibleMarks = () => [...document.querySelectorAll('.pk-value-mark')].map(visibleText)
 
 /** The words set whole and cut short (`pk-unbreakable`), as their text runs past their box. */
 globalThis.cutWords = () =>

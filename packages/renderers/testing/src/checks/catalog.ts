@@ -214,7 +214,11 @@ export const checkDescriptions: Record<CheckId, string> = {
     'before its ellipsis. Text held to one line by design is passed by: change status in its reserved band or cell, ' +
     "a graph card's kind line, its note and the detail beside them, and a graph's footer caption; so is a cut that " +
     'keeps a dense row one line, marked `data-projections-cut="density"` with its whole text in its title (the ' +
-    "kit's `densityCut`). Text cut in script (a literal ellipsis) counts as text cut with CSS. Checked where " +
+    "kit's `densityCut`). Text cut in script (a literal ellipsis) counts as text cut with CSS. A changed value " +
+    '(`data-projections-changed-value`) is never cut with CSS where it could break, even one word with nowhere to ' +
+    "break but its punctuation (a regular expression's `www|mobile)\\.)?(?:`), since what is cut may be what changed: " +
+    "the kit's `ValueChange` breaks such a word at its punctuation. A run of letters or digits longer than its line, " +
+    'a density cut, an excerpt of a long change and a hash cut at its stable start are passed by. Checked where ' +
     '`text-breaks` is.',
   'label-lines':
     "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",

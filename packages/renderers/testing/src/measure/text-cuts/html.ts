@@ -3,7 +3,16 @@ import type {TextCut} from '../../types.js'
 import {describe, visible} from '../paint.js'
 import {textNodes} from '../text-breaks.js'
 import {overflowSlack, titleLines} from '../../constants.js'
-import {breakOpportunities, couldWrap, cutMark, densityCut, oneLine} from './shared.js'
+import {
+  breakOpportunities,
+  changedValueAttribute,
+  couldWrap,
+  cutMark,
+  densityCut,
+  oneLine,
+  opaqueHash,
+  punctuationBreaks,
+} from './shared.js'
 
 let measuring: CanvasRenderingContext2D | null | undefined
 
@@ -34,7 +43,11 @@ function prefixWidth(element: Element, length: number): number {
 
 /**
  * HTML boxes that cut their text with a CSS ellipsis (`text-overflow: ellipsis` on one line) and overflow, whose text
- * has a break opportunity whose first line fits the box: wrapped, it would show whole on more lines instead.
+ * has a break opportunity whose first line fits the box: wrapped, it would show whole on more lines instead. In a
+ * changed value (`data-projections-changed-value`), any such cut of text that could break, at a break opportunity or
+ * at its punctuation (`punctuationBreaks`), even one word: what it hides may be what changed (forem trial
+ * F-4aa6cb580260). Only a run of letters or digits with nowhere to break, a hash cut at its stable start (the hash rule)
+ * and a density cut (`densityCut`) are passed by there.
  */
 export function htmlCuts(root: Element): TextCut[] {
   const found: TextCut[] = []
@@ -47,10 +60,17 @@ export function htmlCuts(root: Element): TextCut[] {
     const text = textNodes(element)
       .map(node => node.data)
       .join('')
+    if (densityCut(element, text)) continue
+    const where = describe(element.closest('[data-entity-id]') ?? element)
+    if (element.closest(`[${changedValueAttribute}]`)) {
+      const breaks = breakOpportunities(text).length + punctuationBreaks(text.trim()).length
+      if (breaks > 0 && !opaqueHash(text)) found.push({element: where, text: text.trim(), lines: 1, changed: true})
+      continue
+    }
     const room = element.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
     const first = breakOpportunities(text)[0]
-    if (first === undefined || prefixWidth(element, first) > room + overflowSlack || densityCut(element, text)) continue
-    found.push({element: describe(element.closest('[data-entity-id]') ?? element), text: text.trim(), lines: 1})
+    if (first === undefined || prefixWidth(element, first) > room + overflowSlack) continue
+    found.push({element: where, text: text.trim(), lines: 1})
   }
   return found
 }

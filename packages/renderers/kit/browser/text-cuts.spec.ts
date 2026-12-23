@@ -189,7 +189,7 @@ test("a word cut short in a card's field keeps the card's padding: only what is 
   }
 })
 
-test('a change inside one long word shows where the two values differ, though the word is cut at its line', async ({page: target}) => {
+test('a change inside one long word shows where the two values differ, from just before it', async ({page: target}) => {
   await target.setContent(await textCutPage())
   for (const [width, kind] of [
     [1280, 'value'],
@@ -209,6 +209,73 @@ test('a change inside one long word shows where the two values differ, though th
       `${width}px`,
     ).toEqual([])
   }
+})
+
+// forem trial F-4aa6cb580260: `www|mobile)\.)?(?:` was set whole and cut at its line's end, hiding `.)?(?:`, which the
+// change added, and the wrap-before-cut check passed it as one long word.
+test('a value change shows every character of a run too long for its line, broken at its punctuation, never cut', async ({
+  page: target,
+}) => {
+  await target.setContent(await textCutPage())
+  for (const change of ['tweet', 'spotify'] as const) {
+    for (const width of [1280, 390, 320]) {
+      await target.evaluate(([shown, given]) => globalThis.showPatternChange(shown, given), [width, change] as const)
+      const {before, after} = await target.evaluate(given => globalThis.patternChange(given), change)
+      expect(await target.evaluate(() => globalThis.visibleMarks()), `${change}, ${width}px`).toEqual([before, after])
+      expect(await target.evaluate(() => globalThis.cutWords()), `${change}, ${width}px`).toEqual([])
+      expect(
+        (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+        `${change}, ${width}px`,
+      ).toEqual([])
+      // Broken only where the text-breaks check allows: never between two letters or digits.
+      expect(await target.evaluate(() => globalThis.changeBreaks()), `${change}, ${width}px`).toEqual([])
+    }
+  }
+  // A run of letters longer than the whole line has nowhere a line may break: it is still cut at its end (the
+  // text-breaks rule), which the wrap-before-cut check passes by.
+  for (const width of [1280, 320]) {
+    await target.evaluate(shown => globalThis.showPatternChange(shown, 'letters'), width)
+    const cut = await target.evaluate(() => globalThis.cutWords())
+    expect(cut.length, `letters, ${width}px`).toBeGreaterThan(0)
+    for (const word of cut) expect(word, `letters, ${width}px`).toMatch(/^[\p{L}\p{N}]+$/u)
+    expect(
+      (await target.evaluate(() => globalThis.cuts())).map(found => found.text),
+      `letters, ${width}px`,
+    ).toEqual([])
+    expect(await target.evaluate(() => globalThis.changeBreaks()), `letters, ${width}px`).toEqual([])
+  }
+})
+
+test('the wrap-before-cut measure reports a changed value cut with CSS, though it is one word that breaks only at its punctuation', async ({
+  page: target,
+}) => {
+  await target.setContent(await textCutPage())
+  const cuts = await target.evaluate(() => {
+    const box = (text: string) =>
+      `<span style="display:block;width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${text}</span>`
+    const word = String.raw`www|mobile)\.)?(?:`
+    const digest = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      `<div class="pk">
+        <span data-projections-changed-value=""><ins>${box(word)}</ins></span>
+        <span data-projections-changed-value=""><del class="pk-change-pill"><span class="pk-label">${box(`removed${word}`)}</span></del></span>
+        <p>${box(`unchanged${word}`)}</p>
+        <span data-projections-changed-value="" data-projections-excerpt="">${box(`excerpt${word}`)}</span>
+        <span data-projections-changed-value="" data-projections-cut="density" title="dense${word} whole">${box(`dense${word}`)}</span>
+        <span data-projections-changed-value="">${box(digest)}</span>
+        <span data-projections-changed-value="">${box('documentationdocumentation')}</span>
+      </div>`,
+    )
+    return globalThis.cuts()
+  })
+  // A changed value's cut may hide what changed, so one word that could break at its punctuation is no excuse; an
+  // unchanged word, an excerpt, a density cut with its whole text in its title, a digest cut at its stable start and a
+  // run of letters with nowhere to break are passed by.
+  expect(cuts.map(found => [found.text, found.changed])).toEqual([
+    [String.raw`www|mobile)\.)?(?:`, true],
+    [String.raw`removedwww|mobile)\.)?(?:`, true],
+  ])
 })
 
 test('members a long word changed in, whose ends read alike, keep the start that tells them apart', async ({page: target}) => {

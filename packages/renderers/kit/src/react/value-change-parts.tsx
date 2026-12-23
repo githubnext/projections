@@ -55,7 +55,7 @@ export function MemberChange({
         {!pill && <ChangeSign change={change} className="pk-value-sign" />}
         <span className={pill ? 'pk-label' : undefined} {...label}>
           {/* Broken only between its words, as every value is (paperless-ngx trial F-ada7b9547114). */}
-          {breakable(shown, {title: whole})}
+          {breakable(shown, {title: whole, cut: false})}
         </span>
       </Tag>
     )

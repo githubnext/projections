@@ -13,7 +13,7 @@ import {
   relationshipFieldLines,
   relationshipLines,
 } from '../dist/index.js'
-import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
+import {BreakableText, Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
 
 const html = node => renderToStaticMarkup(node)
@@ -414,6 +414,24 @@ test('a value change shows its values whole by default, and cuts them only to a 
   const dense = html(createElement(ValueChange, {font: 'code', before, after, limit: valueChangeLimit}))
   assert.match(plain(dense), /…/u)
   assert.ok(dense.includes(`title="${after.replaceAll('<', '&lt;').replaceAll('>', '&gt;')}"`), 'the whole value in its tooltip')
+})
+
+// forem trial F-4aa6cb580260: a run with no break opportunity (`www|mobile)\.)?(?:`) was set whole and cut.
+test('a value change sets a long run whole to break at its punctuation, never to cut it', () => {
+  const before = String.raw`https://(?:twitter\.com|x\.com)/\w{1,15}/status/(?<id>\d{10,20})`
+  const after = String.raw`\Ahttps://(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)/(?:i/web|\w{1,15})/status/(?<id>\d{10,20})`
+  const whole = html(createElement(ValueChange, {variant: 'text', font: 'code', before, after}))
+  assert.doesNotMatch(whole, /pk-unbreakable/u, 'nothing set to be cut')
+  // The run, a token whose parts a line may break between, but never between two letters.
+  const start = '<span class="pk-token pk-run">www'
+  const run = whole.slice(whole.indexOf(start) + start.length - 'www'.length).replaceAll('<span class="pk-wbr"></span>', '|')
+  assert.equal(run.slice(0, run.indexOf('</span>')), String.raw`www|||mobile)|\.)|?|(?:`)
+  // A digest keeps the hash rule, and a run of letters with nowhere to break is still set to be cut.
+  const digest = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  assert.match(html(createElement(ValueChange, {font: 'code', before: `a ${digest}`, after: `b ${digest}`})), /pk-hash/u)
+  assert.match(html(createElement(ValueChange, {before: 'documentation', after: 'internationalization'})), /pk-unbreakable/u)
+  // Unchanged text set whole is still cut at a line too narrow for it.
+  assert.match(html(createElement(BreakableText, {text: after})), /pk-unbreakable/u)
 })
 
 test('two values differing at the end of one long word are excerpted where they differ, not shown whole', () => {

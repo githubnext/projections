@@ -57,6 +57,17 @@ async function collect<T>(
   return lines.length > limit ? [...lines.slice(0, limit), `… and ${lines.length - limit} more.`] : lines
 }
 
+/** What a `wrap-before-cut` finding says: a changed value cut, or text cut on fewer lines than it could wrap onto. */
+function textCutLine(where: string, {element, text, lines, changed}: TextCut): string {
+  if (changed) {
+    return `${where}: ${element} cuts "${text}", part of a changed value, hiding what may have changed: let it wrap, breaking a word longer than its line at its punctuation rather than cutting it (the kit's \`ValueChange\`), or mark a cut that keeps a dense row one line, with the whole value in its title (\`densityCut\`)`
+  }
+  if (lines > 1) {
+    return `${where}: ${element} cuts "${text}" on its ${lines} lines, though it could wrap onto ${titleLines}: wrap a title or value between its words onto up to ${titleLines} lines, growing its box, before cutting it (the kit's \`cardLabelLines\`, \`titleLines\`)`
+  }
+  return `${where}: ${element} cuts "${text}" on one line, though it could wrap between its words: let a title or value wrap, growing its box (the kit's \`BreakableText\` in HTML, \`cardLabelLines\` on a graph card), and cut only past ${titleLines} lines, keeping the part that tells it apart (\`cutKeepingEnd\`)`
+}
+
 export const textChecks: Pick<Checks, 'text-breaks' | 'wrap-before-cut' | 'kind-lines' | 'subject-icons' | 'label-lines'> = {
   'text-breaks': (driver, subject, settings) =>
     collect(
@@ -75,10 +86,7 @@ export const textChecks: Pick<Checks, 'text-breaks' | 'wrap-before-cut' | 'kind-
       subject,
       settings,
       () => driver.measure<TextCut[]>('textCuts'),
-      (where, {element, text, lines}) =>
-        lines > 1
-          ? `${where}: ${element} cuts "${text}" on its ${lines} lines, though it could wrap onto ${titleLines}: wrap a title or value between its words onto up to ${titleLines} lines, growing its box, before cutting it (the kit's \`cardLabelLines\`, \`titleLines\`)`
-          : `${where}: ${element} cuts "${text}" on one line, though it could wrap between its words: let a title or value wrap, growing its box (the kit's \`BreakableText\` in HTML, \`cardLabelLines\` on a graph card), and cut only past ${titleLines} lines, keeping the part that tells it apart (\`cutKeepingEnd\`)`,
+      (where, cut) => textCutLine(where, cut),
     ),
   'kind-lines': (driver, subject, settings) =>
     collect(

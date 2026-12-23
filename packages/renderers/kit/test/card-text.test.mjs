@@ -38,6 +38,7 @@ import {
   wrapCut,
   wrappedLabelRoom,
   wrapText,
+  wrapTitle,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
 
@@ -337,6 +338,16 @@ test('a title with a word longer than its line breaks inside that word and keeps
   const hash = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08'
   assert.deepEqual(cardLabelLines(hash, widest), wrapText(hash, widest))
   assert.ok(wrapCut(hash, cardLabelLines(hash, widest)))
+  // What is left of a word once broken is never taken for a hash and cut: the word is classified whole.
+  const word = `x${'a'.repeat(64)}`
+  assert.deepEqual(cardLabelLines(word, widest), [word.slice(0, 24), word.slice(24, 48), word.slice(48)])
+  // A word many lines long breaks at every line, whole, without a line splitting a grapheme.
+  const long = 'é'.repeat(1000)
+  const lines = wrapTitle(long, widest)
+  assert.equal(lines.join(''), long)
+  assert.equal(lines.length, Math.ceil(long.length / widest))
+  assert.ok(lines.every(line => line.length <= widest))
+  assert.deepEqual(wrapTitle(`a${'👍'.repeat(3)}`, 3), ['a👍', '👍', '👍'])
 })
 
 test("a diff card's title with a word longer than its line wraps whole, as the card draws it in the other modes", () => {

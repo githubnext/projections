@@ -1,5 +1,5 @@
 import {balancedWrapLimits, layoutEpsilon} from './constants.js'
-import {breakToken, cutToken, keepToken, outsideHashes} from './hash.js'
+import {breakToken, cutToken, keepToken, outsideHashes, type TokenBreak} from './hash.js'
 
 export {isOpaqueHash} from './hash.js'
 
@@ -226,14 +226,14 @@ export function wrapText(text: string, limit: number): string[] {
  * unless a hash was cut (`wrapCut`).
  */
 export function wrapTitle(text: string, limit: number): string[] {
-  return wrapLines(text, limit, breakToken)
+  return wrapLines(text, limit, breakToken(text))
 }
 
 /**
  * Text on lines of `limit` characters (`wrapText`), a segment longer than a line ending its line where `inside` says
  * (`breakToken`), else cut there, ending the text (`cutToken`).
  */
-function wrapLines(text: string, limit: number, inside: typeof breakToken): string[] {
+function wrapLines(text: string, limit: number, inside: TokenBreak): string[] {
   const room = Math.max(1, Math.floor(limit))
   const breaks = textBreaks(text)
   const lines: string[] = []
@@ -245,7 +245,7 @@ function wrapLines(text: string, limit: number, inside: typeof breakToken): stri
   while (end - start > room) {
     const line = lineEnd(text, breaks, start, room, next)
     next = line.next
-    const cut = line.cut < 0 ? inside(text, breaks, start, room) : line.cut
+    const cut = line.cut < 0 ? inside(breaks, start, room) : line.cut
     if (cut < 0) {
       lines.push(cutToken(text, breaks, start, room))
       return lines

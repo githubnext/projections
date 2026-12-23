@@ -74,6 +74,14 @@ for (const mode of [
   })
 }
 
+test('a card grid folds 14 removed jobs under the Changes scope too, as its docs say', async ({page: target}) => {
+  // Only a band of unchanged cards gives way to the Changes scope, which shows them as context; a mass fold stays.
+  await target.setContent(await gridPage())
+  await target.evaluate(shown => globalThis.showGrid(shown), {diff: true, emphasis: 1, rows: 'removed', scoped: true} satisfies GridMode)
+  await expect(target.locator('.pk-mass-fold')).toHaveText(/job \(14\) removed/u)
+  await expect(target.locator('.pk-entity-card[data-entity-id^="legacy-"]:visible')).toHaveCount(0)
+})
+
 test('a card grid folds a run of 14 unchanged jobs into a band across it, but not under the Changes scope', async ({page: target}) => {
   // No noun is declared for `job`: the band counts the kind as written, never a plural derived from it.
   await target.setContent(await gridPage())

@@ -103,10 +103,12 @@ pub fn read_application(root: &str, files: &[String], read: &dyn Fn(&str) -> Opt
 
 /// `routes` (in the order they were registered) as Laravel's route collection keeps them: a route registered again with
 /// the same verbs, domain and path replaces the earlier one. Only unconditional routes from registered files replace
-/// each other; a route under a condition, or in a file the registration doesn't reach, is an alternative of its own.
+/// each other; a route under a condition, in a file the registration doesn't reach, or whose prefix or domain is computed
+/// is an alternative of its own.
 fn registered_last(routes: Vec<Route>, files: &[(String, bool)]) -> Vec<Route> {
-    let replaceable =
-        |route: &Route| route.conditions.is_empty() && files.iter().any(|(file, registered)| *registered && *file == route.source);
+    let replaceable = |route: &Route| {
+        route.conditions.is_empty() && !route.unplaced && files.iter().any(|(file, registered)| *registered && *file == route.source)
+    };
     let mut last = std::collections::HashMap::new();
     for (index, route) in routes.iter().enumerate().filter(|(_, route)| replaceable(route)) {
         last.insert((&route.verbs, &route.domain, &route.path), index);

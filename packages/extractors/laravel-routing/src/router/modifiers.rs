@@ -117,11 +117,17 @@ impl Router<'_> {
                 },
                 "domain" => match self.string(env, first) {
                     Some(domain) => route.domain = Some(domain),
-                    None => route.computed.push(written(env, link)),
+                    None => {
+                        route.computed.push(written(env, link));
+                        route.unplaced = true;
+                    }
                 },
                 "prefix" => match self.string(env, first) {
                     Some(prefix) => route.path = format!("/{}", join_paths(&prefix, &route.path)),
-                    None => route.computed.push(written(env, link)),
+                    None => {
+                        route.computed.push(written(env, link));
+                        route.unplaced = true;
+                    }
                 },
                 // `->can('update', 'post')` is the `can:update,post` middleware.
                 "can" => {

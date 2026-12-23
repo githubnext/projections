@@ -364,3 +364,41 @@ fn a_route_whose_modifiers_are_computed_is_listed_once() {
     );
     assert!(!diagnostics.contains("weren't expanded"), "{diagnostics}");
 }
+
+#[test]
+fn a_route_whose_prefix_or_domain_is_computed_is_never_taken_for_another_at_its_path() {
+    let root = tempfile::tempdir().unwrap();
+    let write = |path: &str, text: &str| {
+        let full = root.path().join(path);
+        std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+        std::fs::write(full, text).unwrap();
+    };
+    write("composer.json", r#"{"require": {"laravel/framework": "^11.0"}}"#);
+    write(
+        "bootstrap/app.php",
+        "<?php\nreturn Application::configure(basePath: dirname(__DIR__))\n    ->withRouting(using: function () {\n        Route::group([], base_path('routes/web.php'));\n    })\n    ->create();\n",
+    );
+    write(
+        "routes/web.php",
+        "<?php\n\
+         Route::get('/status', AController::class)->prefix(config('routes.prefix'));\n\
+         Route::get('/status', BController::class);\n\
+         Route::get('/health', CController::class)->domain(env('DOMAIN'));\n\
+         Route::get('/health', DController::class);\n\
+         Route::get('/ping', EController::class);\n\
+         Route::get('/ping', FController::class);\n",
+    );
+    let (extraction, _) = extract_diagnosed(root.path(), json!({}));
+    // Where a computed prefix or domain puts a route isn't known, so neither it nor the route at the path it shows
+    // replaces the other; a route registered again at the same place still replaces the earlier one.
+    assert_eq!(
+        table(&extraction, "route"),
+        [
+            "GET|HEAD /health  CController computed domain(env('DOMAIN'))",
+            "GET|HEAD /health  DController",
+            "GET|HEAD /ping  FController",
+            "GET|HEAD /status  AController computed prefix(config('routes.prefix'))",
+            "GET|HEAD /status  BController",
+        ]
+    );
+}

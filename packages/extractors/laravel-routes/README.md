@@ -83,8 +83,8 @@ can't afford.
   `uses`, `as` and `middleware`.
 - **Registering again**: a route registered again with the same verbs, domain
   and path replaces the earlier one, as Laravel's route collection does; one
-  under a condition, or in a file the registration doesn't reach, is listed as
-  an alternative of its own.
+  under a condition, in a file the registration doesn't reach, or whose prefix
+  or domain is computed is listed as an alternative of its own.
 - An application is present when it has route files or a registration of them
   (`bootstrap/app.php` or a `RouteServiceProvider`), which may load its routes
   from any directory.

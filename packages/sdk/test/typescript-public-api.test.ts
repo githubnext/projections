@@ -336,21 +336,25 @@ function nestedTypes(count: number): string {
   return `${lines.join('\n')}\n`
 }
 
-test(
-  'deeply nested unexported types are each expanded once past the budget, not every time they are named',
-  {timeout: NESTED_TIMEOUT_MS},
-  async t => {
-    const root = scratch(t, 'nested-')
-    const extraction = await extractAt(root, writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)}), {printed: false})
-    /** An export's signature, or its member's (`:instance:a`). */
-    const signature = (name: string, member = ''): unknown =>
-      extraction.entities.find(entity => entity.id === `${exportId('@fixture/widgets', '.', name)}${member}`)?.data?.signature
-    // A type whose expansion runs past the budget is written by name, wherever it's named; one that fits is expanded.
-    assert.equal(signature('E0', ':instance:a'), 'a: T0')
-    assert.equal(signature('f0'), `f0(x: T0, y: ${UNION_0}): T0`)
-    assert.equal(signature('E36', ':instance:b'), 'b: { kind: "u36"; value: T36 } | { kind: "v36"; other: U37 }')
-  },
-)
+test('deeply nested unexported types are each expanded once past the budget, not every time they are named', t => {
+  const root = scratch(t, 'nested-')
+  const files = writePackage(root, {'src/index.ts': nestedTypes(NESTED_TYPES)})
+  // In a process of its own: rendering is synchronous, so only a deadline outside it stops one that would never end.
+  const helper = fileURLToPath(new URL('typescript-public-api/package.ts', import.meta.url))
+  const script = `import {extractAt} from ${JSON.stringify(helper)}
+const extraction = await extractAt(${JSON.stringify(root)}, ${JSON.stringify(files)}, {printed: false})
+process.stdout.write(JSON.stringify(Object.fromEntries(extraction.entities.map(entity => [entity.id, entity.data?.signature]))))`
+  const ran = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {encoding: 'utf8', timeout: NESTED_TIMEOUT_MS})
+  assert.equal(ran.status, 0, ran.error ? ran.error.message : ran.stderr)
+  const signatures: unknown = JSON.parse(ran.stdout)
+  assert.ok(typeof signatures === 'object' && signatures !== null)
+  /** An export's signature, or its member's (`:instance:a`). */
+  const signature = (name: string, member = ''): unknown => Reflect.get(signatures, `${exportId('@fixture/widgets', '.', name)}${member}`)
+  // A type whose expansion runs past the budget is written by name, wherever it's named; one that fits is expanded.
+  assert.equal(signature('E0', ':instance:a'), 'a: T0')
+  assert.equal(signature('f0'), `f0(x: T0, y: ${UNION_0}): T0`)
+  assert.equal(signature('E36', ':instance:b'), 'b: { kind: "u36"; value: T36 } | { kind: "v36"; other: U37 }')
+})
 
 test('a type past the budget where a type around it is absent is expanded again where that type recurs', async t => {
   const root = scratch(t, 'recurring-')

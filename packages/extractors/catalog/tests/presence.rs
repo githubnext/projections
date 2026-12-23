@@ -36,6 +36,7 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("terraform-modules", json!({}), "present"),
         ("azure-what-if", json!({"whatIfJsonPath": "what-if.json"}), "absent"),
         ("kubernetes-resources", json!({}), "absent"),
+        ("container-images", json!({}), "absent"),
         ("aspire-app-model", json!({}), "absent"),
         ("github-actions-jobs", json!({"workflowPath": ".github/workflows/ci.yml"}), "absent"),
         ("github-agentic-workflows", json!({}), "absent"),

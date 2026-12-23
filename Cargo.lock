@@ -1882,6 +1882,7 @@ dependencies = [
  "projections-extractor-code-statistics",
  "projections-extractor-command-output",
  "projections-extractor-composer-dependencies",
+ "projections-extractor-container-images",
  "projections-extractor-conventions",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",

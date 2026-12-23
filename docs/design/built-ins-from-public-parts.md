@@ -315,6 +315,7 @@ the `graph` renderer's architecture layout without forking it.
 | `terraform-modules`          | Rust                                               | HCL expressions, values, references → modules, graph                                                          | L      |
 | `azure-what-if`              | Rust (+ `az` when running)                         | payload and resource-ID model → resources, references                                                         | M      |
 | `kubernetes-resources`       | Rust                                               | manifest and object model → namespaces, networking, workloads, scaling, access                                | done   |
+| `container-images`           | Rust                                               | Containerfile and shell model → base images, copies, registries, downloads, packages                          | done   |
 | `aspire-app-model`           | Rust                                               | lexer, parser, MSBuild reader → resources, references                                                         | L      |
 | `github-actions-jobs`        | Rust                                               | workflow and job model, expression and matrix evaluation → jobs, needs, services                              | M      |
 | `github-agentic-workflows`   | Rust                                               | document and import model, capability and trigger model → workflows, capabilities                             | L      |

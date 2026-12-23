@@ -1,7 +1,9 @@
 //! container-images's output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
-//! input, byte for byte, so a change to how it is built can prove its output unchanged.
+//! input, byte for byte, so a change to how it is built can prove its output unchanged. The graph renderer's
+//! `container-images` scenario is the storefront's two revisions; `PROJECTIONS_UPDATE_GOLDEN=1` rewrites it too.
 
 use projections_extractor_container_images::collect;
+use projections_extractor_sdk::normalize_extraction;
 use projections_extractor_sdk::testing::Process;
 use serde_json::{Value, json};
 use std::fs;
@@ -164,4 +166,16 @@ fn the_revisions_differ_where_a_reviewer_looks() {
     );
     assert!(data("v1", "package:Dockerfile#runtime/apt/jq").is_none());
     assert!(data("v2", "package:Dockerfile#runtime/apt/jq").is_some());
+}
+
+/// The graph renderer's `container-images` scenario (its `architecture` presentation) is the storefront's two
+/// revisions, as the runner normalizes them.
+#[test]
+fn the_architecture_renderer_scenario_is_this_extractor_s_output() {
+    let renderer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renderers/graph/fixtures");
+    for (revision, name) in [("v1", "container-images-before.json"), ("v2", "container-images-after.json")] {
+        let (extraction, _) = run(&fixtures().join("storefront").join(revision), &json!({}));
+        let extraction = normalize_extraction(&extraction.unwrap()).unwrap();
+        projections_extractor_sdk::testing::golden(&renderer.join(name), &extraction);
+    }
 }

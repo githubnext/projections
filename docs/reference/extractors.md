@@ -41,6 +41,7 @@ timeout that applies.
 | [`terraform-modules`](#terraform-modules) | `architecture/v0` | `infrastructure` | No (`none`) |
 | [`azure-what-if`](#azure-what-if) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`kubernetes-resources`](#kubernetes-resources) | `architecture/v0` | `infrastructure` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`container-images`](#container-images) | `architecture/v0` | `architecture` | No (`none`) |
 | [`aspire-app-model`](#aspire-app-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`github-actions-jobs`](#github-actions-jobs) | `dag/v0` | `github-actions` | No (`none`) |
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
@@ -804,6 +805,32 @@ A definition to start from:
   "id": "kubernetes-resources",
   "renderer": "infrastructure",
   "title": "Kubernetes resources"
+}
+```
+
+## `container-images`
+
+**Container images.** The build stages a repository's Containerfiles and Dockerfiles declare: the base image each starts from and how it is pinned, the files they download and whether a checksum checks them, and the packages they install. See [its page](../builtins/extractors/container-images.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `approvedRegistries` | Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each image's data.approvedRegistry says whether its registry is one of them; one whose registry a variable without a default decides never is. |
+| `exclude` | Array of globs to skip. |
+| `paths` | Array of globs selecting the Containerfiles to read; default every Dockerfile, Dockerfile.*, *.Dockerfile, *.dockerfile, Containerfile and Containerfile.*. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "container-images",
+  "id": "container-images",
+  "renderer": "architecture",
+  "title": "Container images"
 }
 ```
 

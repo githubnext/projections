@@ -1913,6 +1913,21 @@ test('drawn-reported blames an old SDK only when the bundle was built with one, 
   )
 })
 
+test("the probe reads a bundle's SDK from its meta and its own scripts, never from the probe's", async () => {
+  const {rendererSdk} = await import('../dist/src/measure/sdk.js')
+  const page = (version, ...scripts) => ({
+    querySelector: selector => (version && selector.includes('projections-renderer-sdk') ? {content: version} : null),
+    querySelectorAll: () => scripts,
+  })
+  // The inlined probe posts its own `drawn` (the host's selection, as drawn), which isn't the renderer's.
+  const probe = {textContent: "send({type: 'drawn', id})"}
+  const oldBundle = {textContent: 'post({type:"rendered",frame:e})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, oldBundle), probe), {version: null, sendsDrawn: false})
+  const newer = {textContent: 'post({type:"drawn",...k(e)})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, newer), probe), {version: null, sendsDrawn: true})
+  assert.deepEqual(rendererSdk(page(' 0.12.1 ', probe, newer), probe), {version: '0.12.1', sendsDrawn: true})
+})
+
 test('extraction-status presents the After alone and names status room it reserves', async () => {
   const roomDriver = room => {
     const loaded = []

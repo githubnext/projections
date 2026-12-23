@@ -299,6 +299,11 @@ test("a type the checker names by its file's host path is written by its module,
 const UNION_0 =
   '{ kind: "u0"; value: T0 } | { kind: "v0"; other: { kind: "u1"; value: T1 } | { kind: "v1"; other: { kind: "u2"; value: T2 } | { kind: "v2"; other: { kind: "u3"; value: T3 } | { kind: "v3"; other: U4 } } } }'
 
+/** Members of type `B` the recurring-type test's hidden `X` has: past the budget written out, within it by name. */
+const RECURRING_FIELDS = 24
+/** Fields the scoped-type test's hidden type has: within the budget as `T`, past it as `T#1`. */
+const SCOPED_FIELDS = 33
+
 /** How many unexported types the nested-types test declares, each naming several of the next few. */
 const NESTED_TYPES = 40
 /** Far longer than the nested-types test takes, far shorter than it took when every expansion was rendered again. */
@@ -346,3 +351,37 @@ test(
     assert.equal(signature('E36', ':instance:b'), 'b: { kind: "u36"; value: T36 } | { kind: "v36"; other: U37 }')
   },
 )
+
+test('a type past the budget where a type around it is absent is expanded again where that type recurs', async t => {
+  const root = scratch(t, 'recurring-')
+  const fields = Array.from({length: RECURRING_FIELDS}, (_, index) => `  p${String(index).padStart(2, '0')}: B`)
+  const source = [
+    'interface A { x: X }',
+    'interface B { x: X }',
+    'interface X {',
+    ...fields,
+    '}',
+    'export function f(a: A, b: B): void {}',
+  ].join('\n')
+  const extraction = await extractAt(root, writePackage(root, {'src/index.ts': `${source}\n`}), {printed: false})
+  // Under `a`, `X` names `B` in full and runs past the budget; under `b`, each `B` recurs and is written by name, so it fits.
+  const expanded = fields.map(field => field.trim()).join('; ')
+  assert.equal(extraction.entities.find(entity => entity.label === 'f')?.data?.signature, `f(a: { x: X }, b: { x: { ${expanded} } }): void`)
+})
+
+test('a type past the budget under one type-parameter scope is expanded again under another that names its parameter shorter', async t => {
+  const root = scratch(t, 'scoped-')
+  const fields = Array.from({length: SCOPED_FIELDS}, (_, index) => `p${String(index).padStart(2, '0')}: T`).join('; ')
+  const source = [
+    `type Hidden<T> = { ${fields} }`,
+    'export function f<T>(value: Hidden<T>) {',
+    '  return { a: <T>() => value, b: <U>() => value }',
+    '}',
+  ].join('\n')
+  const extraction = await extractAt(root, writePackage(root, {'src/index.ts': `${source}\n`}), {printed: false})
+  // Under `a`, its own `T` shadows `f`'s, which is written `T#1` and runs past the budget; under `b` it fits.
+  assert.equal(
+    extraction.entities.find(entity => entity.label === 'f')?.data?.signature,
+    `f<T>(value: { ${fields} }): { a: <T>() => Hidden<T#1>; b: <U>() => { ${fields} } }`,
+  )
+})

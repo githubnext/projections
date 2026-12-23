@@ -58,7 +58,8 @@ test('renderer frames are sandboxed in an opaque origin with no network access',
 })
 
 test('repository URLs stay inert in the graph and architecture renderers', async ({page}) => {
-  const urls = [served('__inert-url-canary'), 'https://example.invalid/y']
+  const canaryUrl = served('__inert-url-canary')
+  const urls = [canaryUrl, 'https://example.invalid/y']
   const requested: string[] = []
   page.on('request', request => {
     if (urls.some(url => request.url().startsWith(url))) requested.push(request.url())
@@ -68,7 +69,7 @@ test('repository URLs stay inert in the graph and architecture renderers', async
     await expect(view(page)).toHaveAttribute('data-renderer-status', 'ready')
     for (const url of urls) await expect(frame(page).locator('body')).toContainText(url)
     await frame(page).locator('[data-entity-id="checkout"][role="button"]').first().click()
-    await expect(page.locator('[data-detail-card] [data-property-path="/url"]')).toContainText(urls[0]!)
+    await expect(page.locator('[data-detail-card] [data-property-path="/url"]')).toContainText(canaryUrl)
     for (const document of page.frames()) {
       const references = await document.locator('*').evaluateAll(elements =>
         elements.flatMap(element => {

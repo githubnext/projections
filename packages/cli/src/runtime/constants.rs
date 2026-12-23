@@ -66,6 +66,10 @@ pub(super) const HOME_VARIABLES: &[&str] = &["HOME", "USERPROFILE"];
 /// What a failure's log says when the extractor wrote nothing to stderr, so the file the pointer names is honest.
 pub(super) const NOTHING_ON_STDERR: &str = "The extractor wrote nothing to stderr.";
 
-/// The most files a copy of a definition's own files may hold for check to read which packages the extractor's code
-/// imports ([`super::own_files`]): beyond it, every workspace package lent to the copy counts as one it may load.
+/// The most of the extractor's modules check reads to learn which packages its code imports ([`super::own_files`]):
+/// beyond it, every workspace package lent to the copy counts as one it may load.
 pub(super) const MOST_SCANNED_OWN_FILES: usize = 5_000;
+
+/// The most installed packages' manifests check reads to follow what the packages the extractor's code imports depend
+/// on ([`super::own_files`]): beyond it, every workspace package lent to the copy counts as one it may load.
+pub(super) const MOST_READ_MANIFESTS: usize = 10_000;

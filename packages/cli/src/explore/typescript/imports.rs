@@ -201,28 +201,41 @@ const INSTALLED: &str = "node_modules";
 
 /// A module specifier a file imports, exports from or requires.
 static SPECIFIERS: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
-    regex::Regex::new(r#"(?m)(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|^\s*import\s*)['"]([^'"\n]+)['"]"#).ok()
+    regex::Regex::new(r#"(?m)(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|(?:^|[;{}])\s*import\s*)['"]([^'"\n]+)['"]"#).ok()
 });
 
 /// An `import(…)` or `require(…)` call in code.
 static CALLS: std::sync::LazyLock<Option<regex::Regex>> =
     std::sync::LazyLock::new(|| regex::Regex::new(r"\b(?:import|require)\s*\(\s*").ok());
 
-/// What an `import(…)` or `require(…)` argument may start with that never names a module by a bare specifier: a quoted
-/// specifier ([`specifiers`] reads it), or a file URL made from a path (`pathToFileURL(…)`, `new URL(…)`), which Node
-/// loads as it is, never through `node_modules`.
-const LITERAL_OR_URL: [&str; 5] = ["'", "\"", "pathToFileURL(", "url.pathToFileURL(", "new URL("];
+/// What an `import(…)` or `require(…)` argument may start with that makes a file URL from a path
+/// (`pathToFileURL(…)`, `new URL(…)`), which Node loads as it is, never through `node_modules`.
+const FILE_URLS: [&str; 3] = ["pathToFileURL(", "url.pathToFileURL(", "new URL("];
 
-/// Whether `text` imports or requires a module it computes (`import(name)`, `require(\`${x}\`)`), whose specifier
-/// can't be read from it, its comments and strings aside.
+/// Whether `text` imports or requires a module it computes (`import(name)`, `require('items-' + name)`,
+/// `require(\`${x}\`)`), whose specifier can't be read from it, its comments and strings aside: only a quoted
+/// specifier that is the whole first argument ([`specifiers`] reads it), or a file URL ([`FILE_URLS`]), isn't.
 pub(crate) fn computed_imports(text: &str) -> bool {
     let Some(calls) = CALLS.as_ref() else {
         return true;
     };
     let code = masked(text);
-    calls
-        .find_iter(&code)
-        .any(|call| !LITERAL_OR_URL.iter().any(|start| code[call.end()..].starts_with(start)))
+    calls.find_iter(&code).any(|call| {
+        let argument = &code[call.end()..];
+        !FILE_URLS.iter().any(|start| argument.starts_with(start)) && !whole_literal(argument)
+    })
+}
+
+/// Whether `argument`, a call's arguments in masked code, starts with a quoted string that is the whole first
+/// argument: what follows its closing quote ends it (`)` or `,`). A string's contents are blanked, so the next quote
+/// of its kind closes it.
+fn whole_literal(argument: &str) -> bool {
+    let Some(quote) = argument.chars().next().filter(|quote| matches!(quote, '\'' | '"')) else {
+        return false;
+    };
+    let rest = &argument[quote.len_utf8()..];
+    rest.find(quote)
+        .is_some_and(|end| rest[end + quote.len_utf8()..].trim_start().starts_with([')', ',']))
 }
 
 /// The module specifiers `text` imports, exports from or requires, its comments and other strings aside: found in its
@@ -241,8 +254,8 @@ pub(crate) fn specifiers(text: &str) -> Vec<String> {
 }
 
 /// `text` with its comments and the contents of its strings and template literals blanked, newlines kept, at the same
-/// byte offsets: an import written inside a string (`"import('./x')"`) isn't code. Regular expression literals are
-/// read as code.
+/// byte offsets: an import written inside a string (`"import('./x')"`) isn't code, though one in a template literal's
+/// interpolation (`${require('./x')}`) is. Regular expression literals are read as code.
 fn masked(text: &str) -> String {
     enum State {
         Code,
@@ -259,6 +272,8 @@ fn masked(text: &str) -> String {
     }
     let mut masked = String::with_capacity(text.len());
     let mut state = State::Code;
+    // Each template literal interpolation (`${…}`) open around the code, by how many braces are open inside it.
+    let mut interpolations: Vec<usize> = Vec::new();
     let mut characters = text.chars().peekable();
     while let Some(character) = characters.next() {
         match state {
@@ -276,6 +291,17 @@ fn masked(text: &str) -> String {
                     state = State::Quoted(character);
                     masked.push(character);
                 }
+                ('}', _) if interpolations.last() == Some(&0) => {
+                    interpolations.pop();
+                    state = State::Quoted('`');
+                    masked.push(character);
+                }
+                ('{' | '}', _) => {
+                    if let Some(open) = interpolations.last_mut() {
+                        *open = if character == '{' { *open + 1 } else { *open - 1 };
+                    }
+                    masked.push(character);
+                }
                 _ => masked.push(character),
             },
             State::Line => {
@@ -290,6 +316,13 @@ fn masked(text: &str) -> String {
                     blank(&mut masked, characters.next().unwrap_or('/'));
                     state = State::Code;
                 }
+            }
+            State::Quoted('`') if character == '$' && characters.peek() == Some(&'{') => {
+                // An interpolation is code: an import in it loads.
+                masked.push(character);
+                masked.push(characters.next().unwrap_or('{'));
+                interpolations.push(0);
+                state = State::Code;
             }
             State::Quoted(quote) => {
                 if character == '\\' {
@@ -481,5 +514,34 @@ mod tests {
             "const ünïcode = require('./ünïcode');\n",
         );
         assert_eq!(super::specifiers(text), ["./a", "./b", "./lazy", "./ünïcode"]);
+    }
+
+    #[test]
+    fn imports_after_a_statement_and_in_an_interpolation_are_read() {
+        let text = "import 'node:fs'; import 'items-label'
+const x = `${require('items-kind').kind} {${({a: 1}).a}}`
+";
+        assert_eq!(super::specifiers(text), ["node:fs", "items-label", "items-kind"]);
+        assert!(!super::computed_imports(text));
+    }
+
+    #[test]
+    fn only_a_whole_quoted_specifier_or_a_file_url_is_not_computed() {
+        for text in [
+            "require('items-' + name)",
+            "await import(name)",
+            "require(`./${name}`)",
+            "const x = `${require(name)}`",
+        ] {
+            assert!(super::computed_imports(text), "{text}");
+        }
+        for text in [
+            "require('items-label')",
+            "await import('./x.mjs', {with: {type: 'json'}})",
+            "await import(pathToFileURL(join(root, 'x.mjs')).href)",
+            "await import(new URL('./x.mjs', import.meta.url))",
+        ] {
+            assert!(!super::computed_imports(text), "{text}");
+        }
     }
 }

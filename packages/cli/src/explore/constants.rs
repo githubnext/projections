@@ -5,6 +5,9 @@
 /// try them all. Which ones are proposed is [`super::rank`]'s order, not path order.
 pub(super) const LIBRARIES_PROPOSED_AT_MOST: usize = 8;
 
+/// Largest Prisma schema or manifest explore reads when proposing schema files.
+pub(super) const MAX_PRISMA_DISCOVERY_FILE_BYTES: u64 = 32 * 1024 * 1024;
+
 /// Words that name a directory of projects nobody publishes: tests, fixtures, examples, demos, documentation (a docs
 /// site's frozen snippets, `versioned_docs`), benchmarks and vendored code. A library under one ranks after every other
 /// ([`super::rank`]). A directory matches when its name, or one of the words `-`, `_` or `.` separate in it, is one of

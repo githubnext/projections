@@ -742,7 +742,7 @@ test('a declaration added or removed with a range its package already has leaves
   const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
   const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
   const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
-  const names = ['dune', 'dune-rpc', 'chrome-trace', 'xdg', 'ocaml', 'csexp', 'stdune']
+  const names = ['dune', 'dune-rpc', 'chrome-trace', 'xdg', 'ocaml', 'csexp', 'stdune', 'ordering']
   const entities = names.map(name => same(pkg(name)))
   const relationships = [
     same(declare('dune', 'ocaml', '>= 4.14')),
@@ -755,7 +755,13 @@ test('a declaration added or removed with a range its package already has leaves
     // A declaration added with a range stdune isn't declared with yet changes its ranges.
     same(declare('dune', 'stdune', '= 3.20')),
     added(declare('dune-rpc', 'stdune', '= 3.21')),
+    // ordering's range moves with its declaration in the first step, and a new one arrives in the second: the card
+    // changes with the declaration that brings the new range.
+    removed(declare('dune', 'ordering', '>= 3')),
+    added({...declare('dune', 'ordering', '>= 3'), id: 'dependency:["dune","depends-test","ordering"]'}),
+    added(declare('xdg', 'ordering', '>= 4')),
   ]
+  const later = 'dependency:["xdg","depends","ordering"]'
   const rowsOf = new Map(entities.map(row => [row.id, row.id]))
   const model = {
     mode: 'comparison',
@@ -765,7 +771,15 @@ test('a declaration added or removed with a range its package already has leaves
     entities,
     relationships,
     entityRow: {before: rowsOf, after: rowsOf},
-    steps: [{index: 0, kind: 'restructure', entities: [], relationships: relationships.filter(isChanged).map(row => row.id)}],
+    steps: [
+      {
+        index: 0,
+        kind: 'restructure',
+        entities: [],
+        relationships: relationships.filter(row => isChanged(row) && row.id !== later).map(row => row.id),
+      },
+      {index: 1, kind: 'restructure', entities: [], relationships: [later]},
+    ],
     reverse: 'mirror',
   }
   const view = dependencyView(model, model.steps, new Set())
@@ -776,13 +790,14 @@ test('a declaration added or removed with a range its package already has leaves
   assert.deepEqual(shown('package:ocaml'), ['unchanged', '>= 4.14, >= 5.4', '>= 4.14, >= 5.4'])
   assert.deepEqual(shown('package:csexp'), ['unchanged', '>= 1.5', '>= 1.5'])
   assert.deepEqual(shown('package:stdune'), ['modified', '= 3.20', '= 3.20, = 3.21'])
+  assert.deepEqual(shown('package:ordering'), ['modified', '>= 3', '>= 3, >= 4'])
   assert.deepEqual(
     view.schedule.map(step => step.entities),
-    [['package:stdune']],
+    [['package:stdune'], ['package:ordering']],
   )
   assert.deepEqual(
-    dependencyFacts(model).map(fact => [fact.id, fact.ids]),
-    [['changed', ['package:stdune']]],
+    dependencyFacts(model).map(fact => [fact.id, fact.ids.toSorted()]),
+    [['changed', ['package:ordering', 'package:stdune']]],
   )
 })
 

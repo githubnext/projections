@@ -30,20 +30,27 @@ export interface DeclaredRanges {
  */
 export function withDeclaredRanges(model: ComparisonModel, source: ComparisonModel = model): DeclaredRanges {
   const ranges = {before: new Map<string, Set<string>>(), after: new Map<string, Set<string>>()}
-  // Each package's declarations that change their range, which step it if its ranges change.
-  const updates = new Map<string, Set<string>>()
+  // Changed declarations' ranges, each with its package and side.
+  const updates: {id: string; to: string; side: 'before' | 'after'; range: string}[] = []
   for (const row of source.relationships) {
     if (membershipKinds.has(sideOf(row).kind)) continue
     const declared = {before: rangeOf(row.before), after: rangeOf(row.after)}
-    const changes = isChanged(row) && declared.before !== declared.after
+    const rangeChanged = isChanged(row) && declared.before !== declared.after
     for (const side of ['before', 'after'] as const) {
       const relationship = row[side],
         range = declared[side]
       const to = relationship && source.entityRow[side].get(relationship.to)
       if (to === undefined || range === undefined) continue
       ranges[side].set(to, (ranges[side].get(to) ?? new Set()).add(range))
-      if (changes) updates.set(to, (updates.get(to) ?? new Set()).add(row.id))
+      if (rangeChanged) updates.push({id: row.id, to, side, range})
     }
+  }
+  // Each package's declarations that add a range to its set or take the last of one away, which step it.
+  const changes = new Map<string, Set<string>>()
+  for (const {id, to, side, range} of updates) {
+    const other = side === 'before' ? 'after' : 'before'
+    if (ranges[other].get(to)?.has(range)) continue
+    changes.set(to, (changes.get(to) ?? new Set()).add(id))
   }
   const shown = (side: 'before' | 'after', id: string) => {
     const set = ranges[side].get(id)
@@ -58,8 +65,8 @@ export function withDeclaredRanges(model: ComparisonModel, source: ComparisonMod
     const before = shown('before', row.id),
       after = shown('after', row.id)
     if (before === undefined && after === undefined) return row
-    const declarations = updates.get(row.id)
-    const updated = row.status === 'unchanged' && declarations !== undefined && before !== after
+    const declarations = changes.get(row.id)
+    const updated = row.status === 'unchanged' && declarations !== undefined
     if (updated) changed.set(row.id, declarations)
     return {
       ...row,

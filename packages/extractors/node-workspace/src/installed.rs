@@ -35,8 +35,9 @@ pub(crate) fn reached(installed: &[Installed], declarations: &[Declaration]) -> 
 }
 
 /// The semver-compatible line a package manager unifies versions within: `2`,
-/// `0.4` or `0.0.3`. A version that isn't semantic (a Git or tarball URL) is its
-/// own line, so it never reads as another copy's version.
+/// `0.4`, or a `0.0.x` version whole (`^0.0.3` takes 0.0.3 alone, not its
+/// prereleases). A version that isn't semantic (a Git or tarball URL) is its own
+/// line too, so a line never reads as another copy's version.
 fn compatible_line(version: &str) -> String {
     let core = version.split(['-', '+']).next().unwrap_or(version);
     let parts: Vec<&str> = core.split('.').collect();
@@ -47,7 +48,7 @@ fn compatible_line(version: &str) -> String {
         return version.to_owned();
     }
     match parts.as_slice() {
-        ["0", "0", patch, ..] => format!("0.0.{patch}"),
+        ["0", "0", ..] => version.to_owned(),
         ["0", minor, ..] => format!("0.{minor}"),
         [major, ..] => (*major).to_owned(),
         [] => version.to_owned(),
@@ -94,8 +95,8 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
 /// The reached installed packages' IDs, and the IDs each also claims.
 pub(crate) struct Identities {
     pub ids: BTreeMap<usize, String>,
-    /// For a name installed at one version, the IDs its copy would have beside others: `previousIds`, so a copy that
-    /// gains or loses siblings is still the same package.
+    /// The IDs a copy would have beside other copies than it has: `previousIds`, so a copy that gains or loses
+    /// siblings is still the same package.
     pub claims: BTreeMap<usize, Vec<String>>,
     /// The names installed at several versions at once.
     pub several: BTreeSet<String>,
@@ -103,11 +104,12 @@ pub(crate) struct Identities {
 
 /// Stable IDs for the reached installed packages that leave the version out, so an upgrade is one modified package: a
 /// name installed at one version is `package:<name>`. A name installed at several versions at once names every copy
-/// `package:<name>@<line>` by semver-compatible line, or by full version if two share a line, and none keeps
+/// `package:<name>@<line>` by semver-compatible line, or by full version where several share a line, and none keeps
 /// `package:<name>`. One revision's lockfile can't say which copy it would stay with: the copy the workspace stops
 /// declaring, or one a lower or higher version appears beside, would hand it to another copy and draw a false upgrade
 /// or downgrade where nothing but that copy's dependents changed. So `package:<name>` only ever names the one installed
-/// version, and the copy of a name installed at one version claims the IDs it would have beside others.
+/// version. Each copy claims the IDs it would have beside other copies: the one copy of a name its line and version
+/// IDs, and a copy named by its line its version ID.
 pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> Identities {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for index in reached {
@@ -130,19 +132,21 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> 
             continue;
         }
         several.insert(name.to_owned());
-        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
-        let bases: Vec<(usize, String)> = indexes
-            .iter()
-            .map(|index| {
-                let version = shown(*index);
-                let suffix = if lines.len() == indexes.len() {
-                    compatible_line(&version)
-                } else {
-                    version
-                };
-                (*index, format!("package:{name}@{suffix}"))
-            })
-            .collect();
+        let mut on_line: BTreeMap<String, usize> = BTreeMap::new();
+        for index in &indexes {
+            *on_line.entry(compatible_line(&shown(*index))).or_default() += 1;
+        }
+        let mut bases: Vec<(usize, String)> = Vec::new();
+        for index in indexes {
+            let version = shown(index);
+            let line = compatible_line(&version);
+            // Alone on its line, a copy is named by it, and claims the ID its version gives it beside another on its line.
+            let alone = on_line[&line] == 1;
+            if alone && line != version {
+                claims.insert(index, vec![format!("package:{name}@{version}")]);
+            }
+            bases.push((index, format!("package:{name}@{}", if alone { &line } else { &version })));
+        }
         // Every unnumbered ID is reserved first, so a numbered copy never takes one a version spells out (`…#2`).
         let mut taken: BTreeSet<String> = bases.iter().map(|(_, base)| base.clone()).collect();
         let mut kept = BTreeSet::new();
@@ -302,7 +306,7 @@ mod tests {
         ];
         let reached: BTreeSet<usize> = (0..installed.len()).collect();
         let ids = identities(&installed, &reached).ids;
-        assert_eq!(ids[&0], "package:tool@1.0.0");
+        assert_eq!(ids[&0], "package:tool@1");
         assert_eq!(ids[&1], "package:tool@https://example.test/tool.tgz");
         assert_eq!(ids[&2], "package:tool@https://example.test/tool.tgz#3");
         assert_eq!(ids[&3], "package:tool@https://example.test/tool.tgz#2");
@@ -336,15 +340,52 @@ mod tests {
             assert_eq!(
                 ids[..2],
                 [
-                    ("@babel/core@7.29.7".to_owned(), "package:@babel/core@7".to_owned(), Vec::new()),
-                    ("@babel/core@8.1.0".to_owned(), "package:@babel/core@8".to_owned(), Vec::new()),
+                    (
+                        "@babel/core@7.29.7".to_owned(),
+                        "package:@babel/core@7".to_owned(),
+                        vec!["package:@babel/core@7.29.7".to_owned()]
+                    ),
+                    (
+                        "@babel/core@8.1.0".to_owned(),
+                        "package:@babel/core@8".to_owned(),
+                        vec!["package:@babel/core@8.1.0".to_owned()]
+                    ),
                 ],
                 "{uses:?}"
             );
         }
-        // Two copies on one line are each named by their full version.
-        let shared = [package("lightningcss", "1.32.0", &[]), package("lightningcss", "1.33.0", &[])];
-        assert_eq!(ids(&shared)[1].1, "package:lightningcss@1.33.0");
+    }
+
+    #[test]
+    fn only_copies_that_share_a_line_are_named_by_their_full_version() {
+        // A third copy on 4's line names 4's copies by version; 6.0.1, alone on its line, keeps its ID.
+        let installed = [
+            package("lib", "4.1.2", &[]),
+            package("lib", "4.2.0", &[]),
+            package("lib", "6.0.1", &[]),
+        ];
+        assert_eq!(
+            ids(&installed),
+            [
+                ("lib@4.1.2".to_owned(), "package:lib@4.1.2".to_owned(), Vec::new()),
+                ("lib@4.2.0".to_owned(), "package:lib@4.2.0".to_owned(), Vec::new()),
+                (
+                    "lib@6.0.1".to_owned(),
+                    "package:lib@6".to_owned(),
+                    vec!["package:lib@6.0.1".to_owned()]
+                ),
+            ]
+        );
+        // Each 0.0.x version is its own line, as `^0.0.3` takes 0.0.3 alone, so no copy's line is another's version.
+        let zero = [package("lib", "0.0.3-beta.1", &[]), package("lib", "0.0.3", &[])];
+        assert_eq!(
+            ids(&zero),
+            [
+                ("lib@0.0.3-beta.1".to_owned(), "package:lib@0.0.3-beta.1".to_owned(), Vec::new()),
+                ("lib@0.0.3".to_owned(), "package:lib@0.0.3".to_owned(), Vec::new()),
+            ]
+        );
+        assert_eq!(ids(&zero[..1])[0].2, ["package:lib@0.0.3-beta.1"]);
     }
 
     #[test]

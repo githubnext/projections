@@ -161,7 +161,10 @@
       ],
       "id": "package:is-number@3",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@3.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -185,7 +188,10 @@
       ],
       "id": "package:is-number@6",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@6.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -209,7 +215,10 @@
       ],
       "id": "package:is-number@7",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@7.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -233,7 +242,10 @@
       ],
       "id": "package:is-odd@0.1",
       "kind": "external-package",
-      "label": "is-odd"
+      "label": "is-odd",
+      "previousIds": [
+        "package:is-odd@0.1.2"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -257,7 +269,10 @@
       ],
       "id": "package:is-odd@3",
       "kind": "external-package",
-      "label": "is-odd"
+      "label": "is-odd",
+      "previousIds": [
+        "package:is-odd@3.0.1"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -512,6 +527,9 @@
       "id": "dependency:[\"package:is-number@3\",\"dependencies\",\"kind-of\"]",
       "kind": "dependencies",
       "label": "^3.0.2",
+      "previousIds": [
+        "dependency:[\"package:is-number@3.0.0\",\"dependencies\",\"kind-of\"]"
+      ],
       "to": "package:kind-of"
     },
     {
@@ -530,6 +548,9 @@
       "id": "dependency:[\"package:is-odd@0.1\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^3.0.0",
+      "previousIds": [
+        "dependency:[\"package:is-odd@0.1.2\",\"dependencies\",\"is-number\"]"
+      ],
       "to": "package:is-number@3"
     },
     {
@@ -548,6 +569,9 @@
       "id": "dependency:[\"package:is-odd@3\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^6.0.0",
+      "previousIds": [
+        "dependency:[\"package:is-odd@3.0.1\",\"dependencies\",\"is-number\"]"
+      ],
       "to": "package:is-number@6"
     },
     {

@@ -188,8 +188,9 @@ repository (a user's `~/.npmrc`, environment variables) aren't read.
 | Unresolved package | `package:<name>`, or `package:<name>@unresolved` when the name is installed at several versions and the lockfile doesn't say which copy a declaration (such as a Yarn workspace's peer dependency) is; at one version, it's that copy | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
 
 When a name is installed at several versions at once, each copy is
-`package:<name>@<line>` by semver-compatible line (`4`, `0.52`), or
-`package:<name>@<version>` when two copies share a line, and none keeps
+`package:<name>@<line>` by semver-compatible line (`4`, `0.52`; a `0.0.x`
+version, or one that isn't semantic, is its own line), or
+`package:<name>@<version>` for copies that share a line, and none keeps
 `package:<name>`. Which copy would keep it can't follow from one revision alone:
 whether the workspace declares a copy, which copy the package manager hoists and
 which versions sit beside it all change while that copy's lockfile entry
@@ -198,12 +199,14 @@ downgrade, such as a removed direct dependency read as a downgrade to an older
 copy another package still uses. `package:<name>` only ever names a package's
 one installed version, so a change to it is always that version's.
 
-A package installed at one version claims, as `previousIds`, the IDs it would
-have beside other copies (`package:<name>@<line>` and
-`package:<name>@<version>`), and its relationship to each of its dependencies
-claims its ID under those. When a second version arrives beside it, or the other
-copies leave, the default comparator pairs the copy with itself under its other
-ID: it's unchanged, and only the copy that arrived or left is added or removed.
+Each copy claims, as `previousIds`, the IDs it would have beside other copies
+than it has: a package installed at one version claims `package:<name>@<line>`
+and `package:<name>@<version>`, and a copy named by its line claims
+`package:<name>@<version>`. Its relationship to each of its dependencies claims
+its ID under those. When a copy gains or loses a sibling, the default comparator
+pairs it with itself under its other ID: it's unchanged, and only the copy that
+arrived or left is added or removed. A projection's own `correspondence` for a
+package takes the place of these claims.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).
@@ -237,8 +240,8 @@ Identities never contain versions, so an upgrade changes data rather than
 identity and compares as a modification. When a name is installed at several
 versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
 line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
-version if two share a line; an upgrade within a line is still one modified
-package. An `npm:` alias points at the real package
+version for copies that share a line; an upgrade within a line is still one
+modified package. An `npm:` alias points at the real package
 (`"number-check": "npm:is-number@^6"` targets `package:is-number`, or
 `package:is-number@6` beside other versions). A `workspace:` dependency must
 name a workspace package. pnpm and Bun also accept a **workspace alias**,

@@ -1960,3 +1960,81 @@ fn a_peer_the_lockfile_doesn_t_resolve_never_takes_the_id_of_the_copy_left_when_
         );
     }
 }
+
+/// A pnpm workspace whose root declares one tool for each of `versions`, `tool-<n>` depending on that version of lib,
+/// which depends on has-flag.
+fn lib_workspace(versions: &[&str]) -> Value {
+    let tools: Vec<String> = (0..versions.len()).map(|n| format!("tool-{n}")).collect();
+    let mut text = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n".to_owned();
+    for tool in &tools {
+        text += &format!("      {tool}:\n        specifier: ^1.0.0\n        version: 1.0.0\n");
+    }
+    text += "\npackages:\n\n  has-flag@4.0.0:\n    resolution: {integrity: sha512-flag==}\n\n";
+    for version in versions {
+        text += &format!("  lib@{version}:\n    resolution: {{integrity: sha512-{version}==}}\n\n");
+    }
+    for tool in &tools {
+        text += &format!("  {tool}@1.0.0:\n    resolution: {{integrity: sha512-{tool}==}}\n\n");
+    }
+    text += "snapshots:\n\n  has-flag@4.0.0: {}\n\n";
+    for version in versions {
+        text += &format!("  lib@{version}:\n    dependencies:\n      has-flag: 4.0.0\n\n");
+    }
+    for (tool, version) in tools.iter().zip(versions) {
+        text += &format!("  {tool}@1.0.0:\n    dependencies:\n      lib: {version}\n\n");
+    }
+    let dependencies: serde_json::Map<String, Value> = tools.iter().map(|tool| (tool.clone(), json!("^1.0.0"))).collect();
+    let manifest = json!({"name":"app","version":"1.0.0","dependencies":dependencies}).to_string();
+    let scratch = Scratch::new(
+        &format!("lib-{}", versions.join("-")),
+        &[("package.json", &manifest), ("pnpm-lock.yaml", &text)],
+    );
+    extract(&scratch.0, json!({})).unwrap()
+}
+
+#[test]
+fn a_copy_that_arrives_or_leaves_beside_others_changes_no_other_copy() {
+    for (before, after) in [
+        // A copy on 4's line names 4's copies by version, and 6.0.1 keeps its ID.
+        (&["4.1.2", "6.0.1"][..], &["4.1.2", "4.2.0", "6.0.1"][..]),
+        // A prerelease alone, then its release beside it: 0.0.x versions each have a line.
+        (&["0.0.3-beta.1"], &["0.0.3-beta.1", "0.0.3"]),
+    ] {
+        let (old, new) = (lib_workspace(before), lib_workspace(after));
+        let added = after.iter().find(|version| !before.contains(version)).unwrap();
+        // Of lib's copies and their has-flag edges, only the copy that arrives and its edge change.
+        let changed = |from: &Value, to: &Value| -> Vec<String> {
+            let comparison = projections_comparator_default::compare(from, to, &json!({})).unwrap();
+            comparison["changes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|change| change["status"] != "unchanged")
+                .map(|change| format!("{} {} {}", change["status"], change["before"], change["after"]))
+                .filter(|change| change.contains("package:lib"))
+                .collect()
+        };
+        let lib = |extraction: &Value| -> String {
+            let id = extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["data"]["name"] == "lib" && e["data"]["version"] == *added)
+                .unwrap()["id"]
+                .clone();
+            id.as_str().unwrap().to_owned()
+        };
+        let id = lib(&new);
+        let edge = format!(r#"dependency:[\"{id}\",\"dependencies\",\"has-flag\"]"#);
+        assert_eq!(
+            changed(&old, &new),
+            [format!(r#""added" [] ["{id}"]"#), format!(r#""added" [] ["{edge}"]"#)],
+            "{before:?} -> {after:?}"
+        );
+        assert_eq!(
+            changed(&new, &old),
+            [format!(r#""removed" ["{id}"] []"#), format!(r#""removed" ["{edge}"] []"#)],
+            "{after:?} -> {before:?}"
+        );
+    }
+}

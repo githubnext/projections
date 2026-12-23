@@ -84,7 +84,10 @@
       ],
       "id": "package:is-number@6",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@6.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -108,7 +111,10 @@
       ],
       "id": "package:is-number@7",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@7.0.0"
+      ]
     },
     {
       "confidence": "authoritative",

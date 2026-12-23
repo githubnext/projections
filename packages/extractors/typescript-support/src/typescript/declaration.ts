@@ -113,7 +113,6 @@ function exportForm(structured: boolean, isClass: boolean, isType: boolean, call
   return calls > 0 ? 'function' : 'value'
 }
 
-/** What an exported symbol declares, as `name`: its signature, contract facts and the surface conflicting exports compare. */
 /**
  * The type an alias or variable export writes, when the checker's type for it is its error type: an alias's right-hand
  * side or a variable's annotation, which a reference the compiler accepts unresolved is written by (`accepted` in
@@ -127,6 +126,7 @@ function unresolvedWritten(symbol: ts.Symbol, declaration: ts.Declaration, decla
   else return undefined
 }
 
+/** What an exported symbol declares, as `name`: its signature, contract facts and the surface conflicting exports compare. */
 export function describeExport(
   checker: ts.TypeChecker,
   render: Renderer,

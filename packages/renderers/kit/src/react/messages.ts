@@ -3,6 +3,7 @@
 import {createContext, use} from 'react'
 import {kitMessages, type KitMessageId, type KitMessages} from '../messages.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
+import {wideCharacterAdvance} from '../constants/react.js'
 
 /** The kit's words for the components inside a renderer; the English defaults outside one. */
 export const KitMessagesContext = createContext<KitMessages>(kitMessages)
@@ -35,14 +36,23 @@ export function inKitWords(parts: readonly StatusPart[], messages: KitMessages):
 /** The changes whose word a status shows. */
 const wordedStatuses = ['added', 'removed', 'modified', 'renamed'] as const
 
-/** The most characters a status word takes in `messages`. */
+/** The characters drawn about twice as wide as a Latin letter. */
+const wideCharacter = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60\uffe0-\uffe6]/u
+
+/** About how many `ch` `word` takes: one a character, `wideCharacterAdvance` a wide one. */
+function wordAdvance(word: string): number {
+  return Array.from(word).reduce((sum, character) => sum + (wideCharacter.test(character) ? wideCharacterAdvance : 1), 0)
+}
+
+/** About how many `ch` the widest status word takes in `messages`. */
 function longestStatusWord(messages: KitMessages): number {
-  return Math.max(...wordedStatuses.map(status => messages[statusMessageIds[status]].length))
+  return Math.max(...wordedStatuses.map(status => wordAdvance(messages[statusMessageIds[status]])))
 }
 
 /**
- * How many characters longer the renderer's longest status word is than the kit's English one (0 when it isn't), which
- * the status cells' reserved width (`--pk-status-width`) grows by, so a status column fits its words before any shows.
+ * About how many `ch` wider the renderer's widest status word is than the kit's English one (0 when it isn't), counting
+ * a wide character as `wideCharacterAdvance`, which the status cells' reserved width (`--pk-status-width`) grows by, so
+ * a status column fits its words before any shows.
  */
 export function statusWordsExtra(messages: KitMessages): number {
   return Math.max(0, longestStatusWord(messages) - longestStatusWord(kitMessages))

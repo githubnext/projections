@@ -45,35 +45,46 @@ const host = (renderer: string) => `<!doctype html><html><body><iframe id="rende
   frame.srcdoc = ${JSON.stringify(renderer).replaceAll('</script', '<\\/script')}
 </script></body></html>`
 
-let page: Promise<string> | undefined
-function messagesPage() {
-  page ??= (async () => {
-    const built = await build({
-      root: kit,
-      configFile: false,
-      logLevel: 'warn',
-      define: {'process.env.NODE_ENV': '"production"'},
-      build: {
-        write: false,
-        minify: true,
-        cssCodeSplit: false,
-        lib: {entry: 'browser/messages-page.ts', formats: ['iife'], name: 'messagesPage', fileName: () => 'messages.js'},
-      },
-    })
-    const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
-    const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
-    const css = chunks
-      .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
-      .join('\n')
-    return host(
-      `<!doctype html><html><head><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`,
-    )
-  })()
+const pages = new Map<string, Promise<string>>()
+/** The host page around a renderer that words the kit's words as `messages` says. */
+function messagesPage(messages: Record<string, string>) {
+  const key = JSON.stringify(messages)
+  let page = pages.get(key)
+  if (!page) {
+    page = (async () => {
+      const built = await build({
+        root: kit,
+        configFile: false,
+        logLevel: 'warn',
+        define: {'process.env.NODE_ENV': '"production"', pageMessages: key},
+        build: {
+          write: false,
+          minify: true,
+          cssCodeSplit: false,
+          lib: {entry: 'browser/messages-page.ts', formats: ['iife'], name: 'messagesPage', fileName: () => 'messages.js'},
+        },
+      })
+      const chunks = (Array.isArray(built) ? built : [built]).flatMap(result => ('output' in result ? result.output : []))
+      const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
+      const css = chunks
+        .flatMap(chunk => (chunk.type === 'asset' && chunk.fileName.endsWith('.css') ? [String(chunk.source)] : []))
+        .join('\n')
+      return host(
+        `<!doctype html><html><head><style>${css}</style></head><body><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`,
+      )
+    })()
+    pages.set(key, page)
+  }
   return page
 }
 
+/** Whether `text` shows all of itself: nothing of it cut off at its box's end. */
+const whole = (text: Element) => text.scrollWidth <= text.clientWidth
+
 test("a renderer's words for the kit's fixed words show in its table and badges, and the rest stay English", async ({page: target}) => {
-  await target.setContent(await messagesPage())
+  await target.setContent(
+    await messagesPage({'status.added': 'Añadido', 'status.removed': 'Eliminado del catálogo', 'table.change-heading': 'Cambio'}),
+  )
   const renderer = target.frameLocator('#renderer')
   const table = renderer.getByRole('table', {name: 'Packages'})
   // The table's Change column is headed in the renderer's word.
@@ -84,8 +95,17 @@ test("a renderer's words for the kit's fixed words show in its table and badges,
   // A status word longer than the English ones fits the column's reserved room, whole.
   const removed = table.locator('[data-entity-id="legacy"] .pk-change-status .pk-status-text')
   await expect(removed).toHaveText('Eliminado del catálogo')
-  expect(await removed.evaluate(text => text.scrollWidth <= text.clientWidth)).toBe(true)
+  expect(await removed.evaluate(whole)).toBe(true)
   // So do the status badges.
   await expect(renderer.locator('[data-badge="router"] .badge')).toHaveText('Añadido')
   await expect(renderer.locator('[data-badge="core"] .badge')).toHaveText('Modified')
+})
+
+test('a status word of wide characters fits the Change column whole, though it has no more characters than Modified', async ({
+  page: target,
+}) => {
+  await target.setContent(await messagesPage({'status.removed': 'カタログから削除'}))
+  const removed = target.frameLocator('#renderer').locator('[data-entity-id="legacy"] .pk-change-status .pk-status-text')
+  await expect(removed).toHaveText('カタログから削除')
+  expect(await removed.evaluate(whole)).toBe(true)
 })

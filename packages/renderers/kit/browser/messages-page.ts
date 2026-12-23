@@ -1,10 +1,15 @@
-// A kit renderer that words three of the kit's fixed words its own way (`MountOptions.messages`), for messages.spec.ts,
-// whose page hosts it in a frame: a table of its entities with their changes, and each entity's status badge.
+// A kit renderer that words some of the kit's fixed words its own way (`MountOptions.messages`, the `pageMessages` its
+// build defines), for messages.spec.ts, whose page hosts it in a frame: a table of its entities with their changes, and
+// each entity's status badge.
 import {createElement as h} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {rendererFragment} from '@githubnext/projections-renderer-sdk/protocol'
 import {Badge, DataTable, mountRenderer, type DataTableColumn, type RendererProps} from '../src/react.js'
+import type {KitMessageId} from '../src/index.js'
 import '../react.css'
+
+/** The renderer's words, which messages.spec.ts defines as it builds the page. */
+declare const pageMessages: Partial<Record<KitMessageId, string>>
 
 location.hash = rendererFragment('messages-page-channel-0001', 'null', 'light')
 
@@ -26,5 +31,5 @@ function View({model, comparing, diff, emphasis}: RendererProps) {
 mountRenderer(View, {
   name: 'messages-page',
   capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']},
-  messages: {'status.added': 'Añadido', 'status.removed': 'Eliminado del catálogo', 'table.change-heading': 'Cambio'},
+  messages: pageMessages,
 })

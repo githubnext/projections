@@ -4,6 +4,7 @@
 
 mod downloads;
 mod packages;
+mod urls;
 
 pub use downloads::{add_checksums, curl_downloads, download_name, url_version};
 pub use packages::{apk_packages, apt_packages};

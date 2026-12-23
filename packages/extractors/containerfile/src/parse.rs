@@ -90,44 +90,8 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
             }
         }
     }
-    set_keys(&mut file.stages);
+    crate::model::set_keys(&mut file.stages);
     Ok(file)
-}
-
-/// Sets each stage's [`BuildStage::key`]: its name in lower case, else the last part of its image's name, made unique
-/// among the file's stages with `-2`, `-3`….
-fn set_keys(stages: &mut [BuildStage]) {
-    let mut taken: Vec<String> = stages
-        .iter()
-        .filter_map(|stage| stage.name.as_deref().map(str::to_ascii_lowercase))
-        .collect();
-    for stage in stages.iter_mut() {
-        if let Some(name) = &stage.name {
-            stage.key = name.to_ascii_lowercase();
-            continue;
-        }
-        let last = stage.from.image.name.rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
-        let base: String = last
-            .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || c == '.' || c == '_' {
-                    c
-                } else {
-                    '-'
-                }
-            })
-            .collect();
-        let base = match base.trim_matches('-') {
-            "" => "stage".to_owned(),
-            trimmed => trimmed.to_owned(),
-        };
-        let key = (1..)
-            .map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") })
-            .find(|key| !taken.contains(key))
-            .unwrap_or_default();
-        taken.push(key.clone());
-        stage.key = key;
-    }
 }
 
 /// The first node the grammar couldn't read, depth first.

@@ -131,9 +131,9 @@ export const proseCertainWords = 6
 /**
  * The last parts of a domain-style name `codeIn` reads as words, not as a dotted identifier: a site or product named for
  * its domain (`fonio.ai`, `cal.com`) is a name people say. Only suffixes code rarely ends a dotted name with: no file
- * extensions (`js`, `sh`, `md`) or common members (`id`, `app`, `run`).
+ * extensions (`js`, `sh`, `md`, `cc`, `so`) or common members (`id`, `app`, `run`).
  */
-export const domainNameSuffixes: readonly string[] = ['ai', 'cc', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'so', 'xyz']
+export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'xyz']
 
 // presentation/progress.ts
 

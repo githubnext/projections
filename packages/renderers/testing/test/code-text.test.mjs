@@ -32,6 +32,8 @@ test('code in words is found by its shape', () => {
     ['config.yaml', 'config.yaml', 'identifier'],
     ['process.env', 'process.env', 'identifier'],
     ['index.js', 'index.js', 'identifier'],
+    ['parser.cc', 'parser.cc', 'identifier'],
+    ['libssl.so', 'libssl.so', 'identifier'],
     ['self.display_attrs', 'self.display_attrs', 'identifier'],
     ['Reads ./src since v5.0', './src', 'path'],
     ['Set display_attrs since v5.0', 'display_attrs', 'identifier'],

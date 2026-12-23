@@ -11,6 +11,7 @@ import {
   fieldLines,
   isChanged,
   relationshipFieldLines,
+  relationshipLines,
   sampleSpline,
   scheduleSteps,
   scopedModel,
@@ -1495,4 +1496,12 @@ test("a dependency's changed kinds read in words on the card it points to, never
   // Kinds of another shape stay as extracted.
   assert.equal(kindsText(['dev']), undefined)
   assert.equal(kindsText([]), undefined)
+  // An item with another field too stays as extracted, so a change to that field still shows.
+  assert.equal(kindsText([{kind: 'dev', target: null, optional: false}]), undefined)
+  const optional = await compare(
+    graph([{kind: 'dev', target: null, optional: false}]),
+    graph([{kind: 'dev', target: null, optional: true}]),
+  )
+  assert.deepEqual(dependencyFields(optional.relationships[0]), relationshipLines(optional.relationships[0]))
+  assert.equal(dependencyFields(optional.relationships[0]).length, 1)
 })

@@ -2695,7 +2695,8 @@ fieldLineWords(line: FieldLine): string
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
 `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
-after the field it names (`payload changed`).
+after the field it names (`payload changed`). A modified list whose members the card draws says them
+(`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
 
 ### `fieldStatus`
 

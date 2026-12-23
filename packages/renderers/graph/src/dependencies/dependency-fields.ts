@@ -5,9 +5,15 @@ import {dependencyKindsKey} from '../constants.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** One of a dependency's kinds in words: `dev`, or `build for cfg(unix)` under a target condition. */
+/**
+ * One of a dependency's kinds in words: `dev`, or `build for cfg(unix)` under a target condition; `undefined` for an item
+ * with any field besides `kind` and `target`.
+ */
 function kindPhrase(item: unknown): string | undefined {
-  if (!isRecord(item) || typeof item.kind !== 'string') return undefined
+  // Only Cargo's two fields: words for any other would hide a change to it.
+  if (!isRecord(item) || typeof item.kind !== 'string' || Object.keys(item).some(key => key !== 'kind' && key !== 'target')) {
+    return undefined
+  }
   if (item.target === null || item.target === undefined) return item.kind
   if (typeof item.target === 'string') return `${item.kind} for ${item.target}`
   return undefined

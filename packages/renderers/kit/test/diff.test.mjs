@@ -233,6 +233,11 @@ test('a changed value is a short literal, its shape or the paths that changed in
     after: 'list of 5 items',
     members: {added: ['x86_64-linux-gnu'], removed: ['x86_64-linux']},
   })
+  // Its accessible name says them too, as the card draws them, never two shapes that read alike.
+  assert.equal(
+    fieldLineWords(fieldLine('platforms', platforms('x86_64-linux'), platforms('x86_64-linux-gnu'))),
+    'platforms x86_64-linux removed and x86_64-linux-gnu added',
+  )
   // Only reordered, it has no members to show: the paths that changed name it.
   assert.ok(fieldLine('platforms', platforms('x86_64-linux'), platforms('x86_64-linux').toReversed()).details)
   // A diff card draws the summary's words, wrapped, and never the values.

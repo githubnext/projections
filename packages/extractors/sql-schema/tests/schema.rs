@@ -689,6 +689,17 @@ fn a_byte_order_mark_that_starts_a_line_is_passed_over() {
             "{dialect}"
         );
     }
+    // One inside a string or a quoted name is its text.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"\n\u{feff}t\" (id int);\nCOMMENT ON TABLE \"\n\u{feff}t\" IS 'first\n\u{feff}second';\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&extraction);
+    let table = &tables["table:%0A%EF%BB%BFt"];
+    assert_eq!(table["data"]["comment"], "first\n\u{feff}second");
 }
 
 #[test]

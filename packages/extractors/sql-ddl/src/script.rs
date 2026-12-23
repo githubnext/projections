@@ -121,16 +121,26 @@ pub fn kind(words: &[String]) -> String {
     }
 }
 
-/// `text` with a byte order mark that starts a line read as a space, as files concatenated into one leave one before a
-/// statement: one character for one, so every token keeps its line and column in the source.
-fn unmarked(text: String) -> String {
-    if !text.contains(BYTE_ORDER_MARK) {
-        return text;
-    }
-    text.split_inclusive('\n')
-        .map(|line| match line.strip_prefix(BYTE_ORDER_MARK) {
-            Some(rest) => format!(" {rest}"),
-            None => line.to_owned(),
+/// `tokens` without a byte order mark that starts a line, as files concatenated into one leave one before a statement:
+/// the tokenizer reads it as a character of its own, or as the start of the word after it. One in a string, a quoted
+/// name or a comment is part of its token's text, and stays.
+fn unmarked(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
+    tokens
+        .into_iter()
+        .filter_map(|mut token| {
+            if token.span.start.column != 1 {
+                return Some(token);
+            }
+            match &token.token {
+                Token::Char(BYTE_ORDER_MARK) => None,
+                Token::Word(word) if word.quote_style.is_none() && word.value.starts_with(BYTE_ORDER_MARK) => {
+                    let value = &word.value[BYTE_ORDER_MARK.len_utf8()..];
+                    token.token = Token::make_word(value, None);
+                    token.span.start.column += 1;
+                    Some(token)
+                }
+                _ => Some(token),
+            }
         })
         .collect()
 }
@@ -187,9 +197,10 @@ impl<'a> Script<'a> {
             true => separators(source, dialect),
             false => Separators::default(),
         };
-        let text = unmarked(masked(source, &separators.ranges));
+        let text = masked(source, &separators.ranges);
         let tokens = Tokenizer::new(&*parser, &text)
             .tokenize_with_location()
+            .map(unmarked)
             .map_err(|error| SyntaxError {
                 path: path.to_owned(),
                 line: usize::try_from(error.location.line).unwrap_or_default(),

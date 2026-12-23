@@ -48,13 +48,13 @@ The [`go-orm`](../go-orm/README.md) library reads the source:
   `SetColumnMapper` name, each with the expression it's called on and the block
   it's in, the names the file binds (variables, parameters and method receivers
   declared with a type, and names declared by assigning an expression or a
-  composite literal, `:=` or `var x =`), each in its block (the package, a
-  function's, or one within it), every declaration hiding the same name outside
-  its block whether or not the reader can follow it, the types of its struct
-  fields (an embedded field by its type's name) and of what its functions and
-  methods return (named results too), and GORM's
-  `schema.NamingStrategy{SingularTable: true}`. Interpreted strings are unquoted
-  as Go's `strconv.Unquote` does, and so is a tag's quoted value.
+  composite literal, `:=`, `var x =` or a line of a `var (…)` group), each in
+  its block (the package, a function's, or one within it) from its position on,
+  every declaration hiding the same name outside its block whether or not the
+  reader can follow it, the types of its struct fields (an embedded field by its
+  type's name) and of what its functions and methods return (named results too),
+  and GORM's `schema.NamingStrategy{SingularTable: true}`. Interpreted strings
+  are unquoted as Go's `strconv.Unquote` does, and so is a tag's quoted value.
 - `../go-orm/src/proof.rs` keeps, across files, only the calls made on the ORM.
   A `Sync`, `Sync2`, `AutoMigrate` or mapper call counts when what it's called
   on is provably a value of that ORM's package (imported as `xorm.io/xorm`,

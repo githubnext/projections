@@ -10,7 +10,7 @@
 //! nothing.
 
 use crate::model::{Module, package_directory};
-use crate::read::{Bound, Call, File, Orm, REGISTRY, Scope, Step, Type};
+use crate::read::{Binding, Bound, Call, File, Orm, REGISTRY, Scope, Step, Type};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What an expression is, as far as an ORM goes.
@@ -46,13 +46,18 @@ struct Package {
     declares_registry: bool,
 }
 
+/// Where an expression is: its block and its position in its file's tokens.
+#[derive(Clone, Copy)]
+struct Site {
+    scope: Scope,
+    position: usize,
+}
+
 struct Packages<'a> {
     packages: BTreeMap<&'a str, Package>,
-    /// The values of the names bound in each block, by its file's index and its own.
-    locals: BTreeMap<(usize, usize), BTreeMap<String, Value>>,
-    /// Every name declared in a block, by its file's index and the block's, followed or not: it hides the same name
-    /// outside the block.
-    declared: BTreeSet<(usize, usize, String)>,
+    /// Each declaration of a name in a block, by its file's index, the block's and the name, at the position it's
+    /// declared: its value, `None` when it can't be followed. It hides the same name outside the block from there on.
+    locals: BTreeMap<(usize, usize, String), BTreeMap<usize, Option<Value>>>,
     modules: &'a [Module],
     directories: BTreeSet<&'a str>,
 }
@@ -87,7 +92,6 @@ impl<'a> Packages<'a> {
         let mut found = Packages {
             packages: BTreeMap::new(),
             locals: BTreeMap::new(),
-            declared: BTreeSet::new(),
             modules,
             directories: files.iter().map(|file| file.directory.as_str()).collect(),
         };
@@ -127,23 +131,25 @@ impl<'a> Packages<'a> {
         let names: Vec<_> = file
             .bindings
             .iter()
-            .filter_map(|binding| match &binding.bound {
-                Bound::Typed(declared) => Some((binding.scope, binding.name.clone(), self.typed(declared, file))),
-                Bound::Assigned(_) | Bound::Opaque => None,
+            .map(|binding| match &binding.bound {
+                Bound::Typed(declared) => (binding, Some(self.typed(declared, file))),
+                Bound::Assigned(_) | Bound::Opaque => (binding, None),
             })
             .collect();
-        for binding in &file.bindings {
-            if let Some(block) = binding.scope {
-                self.declared.insert((index, block, binding.name.clone()));
-            }
-        }
         let package = self.packages.entry(file.directory.as_str()).or_default();
         package.functions.extend(functions);
         package.methods.extend(methods);
         package.fields.extend(fields);
         package.embeds.extend(file.embeds.iter().map(|(name, orm)| (name.clone(), *orm)));
-        for (scope, name, value) in names {
-            self.bind(index, file, scope, name, value);
+        for (binding, value) in names {
+            match (binding.scope, value) {
+                (Some(block), value) => {
+                    let positions = self.locals.entry((index, block, binding.name.clone())).or_default();
+                    positions.entry(binding.position).or_insert(value);
+                }
+                (None, Some(value)) => self.bind(index, file, binding, value),
+                (None, None) => {}
+            }
         }
     }
 
@@ -157,47 +163,59 @@ impl<'a> Packages<'a> {
         }
     }
 
-    fn bind(&mut self, index: usize, file: &'a File, scope: Scope, name: String, value: Value) {
-        let names = match scope {
-            Some(block) => self.locals.entry((index, block)).or_default(),
-            None => &mut self.packages.entry(file.directory.as_str()).or_default().values,
-        };
-        names.entry(name).or_insert(value);
-    }
-
-    fn is_bound(&self, index: usize, file: &File, scope: Scope, name: &str) -> bool {
-        match scope {
-            Some(block) => self.locals.get(&(index, block)).is_some_and(|names| names.contains_key(name)),
-            None => self
-                .package(&file.directory)
-                .is_some_and(|package| package.values.contains_key(name)),
+    /// Binds `binding`'s name in `file` (at `index`) to `value`: in its block from its position on, or in its package.
+    fn bind(&mut self, index: usize, file: &'a File, binding: &Binding, value: Value) {
+        match binding.scope {
+            Some(block) => {
+                let positions = self.locals.entry((index, block, binding.name.clone())).or_default();
+                positions.insert(binding.position, Some(value));
+            }
+            None => {
+                let package = self.packages.entry(file.directory.as_str()).or_default();
+                package.values.entry(binding.name.clone()).or_insert(value);
+            }
         }
     }
 
-    /// Binds the names assigned from expressions whose values are known, until no more are.
+    /// Whether `binding`'s name already has a value where it's declared.
+    fn is_bound(&self, index: usize, file: &File, binding: &Binding) -> bool {
+        match binding.scope {
+            Some(block) => self
+                .locals
+                .get(&(index, block, binding.name.clone()))
+                .and_then(|positions| positions.get(&binding.position))
+                .is_some_and(Option::is_some),
+            None => self
+                .package(&file.directory)
+                .is_some_and(|package| package.values.contains_key(&binding.name)),
+        }
+    }
+
+    /// Binds the names declared from expressions whose values are known, each evaluated where it's declared, until no
+    /// more are.
     fn assign(&mut self, files: &'a [File]) {
         loop {
             let mut assigned = Vec::new();
             for (index, file) in files.iter().enumerate() {
-                for binding in file
-                    .bindings
-                    .iter()
-                    .filter(|binding| !self.is_bound(index, file, binding.scope, &binding.name))
-                {
+                for binding in file.bindings.iter().filter(|binding| !self.is_bound(index, file, binding)) {
                     let Bound::Assigned(steps) = &binding.bound else {
                         continue;
                     };
-                    let value = self.value(index, file, binding.scope, steps);
+                    let site = Site {
+                        scope: binding.scope,
+                        position: binding.position,
+                    };
+                    let value = self.value(index, file, site, steps);
                     if value != Value::Unknown {
-                        assigned.push((index, file, binding.scope, binding.name.clone(), value));
+                        assigned.push((index, file, binding, value));
                     }
                 }
             }
             if assigned.is_empty() {
                 return;
             }
-            for (index, file, scope, name, value) in assigned {
-                self.bind(index, file, scope, name, value);
+            for (index, file, binding, value) in assigned {
+                self.bind(index, file, binding, value);
             }
         }
     }
@@ -211,10 +229,14 @@ impl<'a> Packages<'a> {
         let Some(receiver) = &call.receiver else {
             return false;
         };
+        let site = Site {
+            scope: call.scope,
+            position: call.position,
+        };
         if call.name == REGISTRY {
             let directory = match receiver.as_slice() {
                 [] => Some(file.directory.clone()),
-                [step] if !step.called => match self.first(index, file, call.scope, step) {
+                [step] if !step.called => match self.first(index, file, site, step) {
                     Value::Package(directory) => directory,
                     _ => None,
                 },
@@ -224,7 +246,7 @@ impl<'a> Packages<'a> {
                 .and_then(|directory| self.package(&directory))
                 .is_some_and(|package| package.declares_registry && package.orms.contains(&Orm::Xorm));
         }
-        match self.value(index, file, call.scope, receiver) {
+        match self.value(index, file, site, receiver) {
             Value::Orm(orm) => orm == call.orm,
             Value::Struct(directory, name) => self
                 .package(&directory)
@@ -233,19 +255,19 @@ impl<'a> Packages<'a> {
         }
     }
 
-    /// What the expression `steps`, in `scope` of the file `file` at `index`, is.
-    fn value(&self, index: usize, file: &File, scope: Scope, steps: &[Step]) -> Value {
+    /// What the expression `steps`, at `site` of the file `file` at `index`, is.
+    fn value(&self, index: usize, file: &File, site: Site, steps: &[Step]) -> Value {
         let Some((first, rest)) = steps.split_first() else {
             return Value::Unknown;
         };
         rest.iter()
-            .fold(self.first(index, file, scope, first), |value, step| self.then(value, step))
+            .fold(self.first(index, file, site, first), |value, step| self.then(value, step))
     }
 
     /// What an expression's first name is: the name declared in the nearest block around it, else an import, else
     /// its package's variable or function.
-    fn first(&self, index: usize, file: &File, scope: Scope, step: &Step) -> Value {
-        if let Some(local) = self.local(index, file, scope, &step.name) {
+    fn first(&self, index: usize, file: &File, site: Site, step: &Step) -> Value {
+        if let Some(local) = self.local(index, file, site, &step.name) {
             return if step.called { Value::Unknown } else { local };
         }
         if let Some(path) = file.imports.get(&step.name) {
@@ -257,16 +279,17 @@ impl<'a> Packages<'a> {
         self.package(&file.directory).map_or(Value::Unknown, |package| package.member(step))
     }
 
-    /// The value of `name` as the nearest block from `scope` that declares it binds it (unknown when it can't be
-    /// followed), or `None` when no block declares it.
-    fn local(&self, index: usize, file: &File, scope: Scope, name: &str) -> Option<Value> {
-        let mut block = scope;
+    /// The value of `name` at `site` as the nearest block around it that declares it before `site` binds it (unknown
+    /// when it can't be followed), or `None` when no block does.
+    fn local(&self, index: usize, file: &File, site: Site, name: &str) -> Option<Value> {
+        let mut block = site.scope;
         while let Some(current) = block {
-            if let Some(value) = self.locals.get(&(index, current)).and_then(|names| names.get(name)) {
-                return Some(value.clone());
-            }
-            if self.declared.contains(&(index, current, name.to_owned())) {
-                return Some(Value::Unknown);
+            let declared = self
+                .locals
+                .get(&(index, current, name.to_owned()))
+                .and_then(|positions| positions.range(..site.position).next_back());
+            if let Some((_, value)) = declared {
+                return Some(value.clone().unwrap_or(Value::Unknown));
             }
             block = file.blocks.get(current).copied().flatten();
         }
@@ -442,6 +465,32 @@ func other() {
 func sync() { engine.Sync(new(Repo)) }
 "#;
         assert_eq!(registered(&[("main.go", main)]), ["User", "Repo"]);
+    }
+
+    #[test]
+    fn a_declaration_counts_from_where_it_is_and_var_groups_declare() {
+        let main = r#"package main
+
+import "gorm.io/gorm"
+
+var (
+	db, err = gorm.Open(dialector, &gorm.Config{})
+)
+
+func migrate(ctx context.Context) {
+	db.AutoMigrate(&User{})
+	{
+		db := db.WithContext(ctx)
+		db.AutoMigrate(&Order{})
+	}
+	db.AutoMigrate(&Post{})
+	var (
+		db = new(Cache)
+	)
+	db.AutoMigrate(&Config{})
+}
+"#;
+        assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post"]);
     }
 
     #[test]

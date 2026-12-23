@@ -130,8 +130,9 @@ pub struct Call {
     pub models: Vec<Registration>,
     /// The mappers a mapper call names, with what each names.
     pub mappers: Vec<(MapperTarget, String)>,
-    /// The function it's in, whose names its receiver may be.
+    /// The block it's in, and its name's index in the file's tokens: where the names its receiver may be are seen.
     pub scope: Scope,
+    pub position: usize,
     pub line: usize,
 }
 
@@ -212,11 +213,16 @@ pub fn read(path: &str, source: &str) -> File {
         ..File::default()
     };
     let mut scopes = Scopes::default();
+    // The end of the `var (…)` group the tokens are in, whose lines each declare.
+    let mut group_end = 0;
     let mut at = 0;
     while at < tokens.len() {
         let token = &tokens[at];
         scopes.visit(&tokens, at);
         let scope = scopes.current;
+        if token.is_ident("var") && tokens.get(at + 1).is_some_and(|next| next.is('(')) {
+            group_end = closing(&tokens, at + 1);
+        }
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
             Some("type") => at = types(&tokens, at + 1, &mut file.structs),
@@ -234,7 +240,7 @@ pub fn read(path: &str, source: &str) -> File {
                 at += 1;
             }
             Some(_) => {
-                names(&tokens, at, scope, &mut file);
+                names(&tokens, at, scope, at < group_end, &mut file);
                 at += 1;
             }
             _ => at += 1,
@@ -262,6 +268,7 @@ fn call(tokens: &[Token], at: usize, name: &str, scope: Scope) -> Option<Call> {
         models,
         mappers,
         scope,
+        position: at,
         line: tokens[at].line,
     })
 }

@@ -89,10 +89,11 @@ pub(super) enum Assigned {
     Literal(Vec<Step>),
 }
 
-/// A declaration of the names from `at` by assignment, `x := …`, `x, err := …` or `var x = …`: the names, and what
-/// the first is assigned (an expression's steps or a composite literal's type, `&Store{…}`), `None` when it's neither.
-/// Not an assignment to a name declared before (`x = …`), a field (`s.db = …`), nor a later name of a list.
-pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(Vec<String>, Option<Assigned>)> {
+/// A declaration of the names from `at` by assignment, `x := …`, `x, err := …`, `var x = …`, or `x = …` beginning a
+/// line of a `var (…)` group (when `grouped`): the names, and what the first is assigned (an expression's steps or a
+/// composite literal's type, `&Store{…}`), `None` when it's neither. Not an assignment to a name declared before
+/// (`x = …`), a field (`s.db = …`), nor a later name of a list.
+pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(Vec<String>, Option<Assigned>)> {
     let before = previous(tokens, at);
     if before.is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
         return None;
@@ -104,7 +105,11 @@ pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(Vec<String>, Op
         index += 2;
     }
     let short = tokens.get(index).is_some_and(|token| token.is(':'));
-    let declared = short || before.is_some_and(|before| tokens[before].is_ident("var"));
+    let starts_spec = |before: usize| {
+        tokens[before].is_ident("var")
+            || (grouped && (tokens[before].is('(') || tokens[at - 1].kind == Kind::Newline || tokens[before].is(';')))
+    };
+    let declared = short || before.is_some_and(starts_spec);
     let index = if short { index + 1 } else { index };
     let assigns = tokens.get(index).is_some_and(|token| token.is('=')) && !tokens.get(index + 1).is_some_and(|token| token.is('='));
     if !declared || !assigns {
@@ -171,35 +176,51 @@ mod tests {
         let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
         let expression = |names: &[(&str, bool)]| Some(Assigned::Expression(steps(names)));
         assert_eq!(
-            assignment(&source, at("sess")),
+            assignment(&source, at("sess"), false),
             Some((
                 vec!["sess".to_owned(), "err".to_owned()],
                 expression(&[("a", false), ("NewSession", true)])
             ))
         );
-        assert_eq!(assignment(&source, at("err")), None);
-        assert_eq!(assignment(&source, at("x")), None);
-        assert_eq!(assignment(&source, at("z")), None);
-        assert_eq!(assignment(&source, at("ok")).map(|(names, _)| names), Some(vec!["ok".to_owned()]));
+        assert_eq!(assignment(&source, at("err"), false), None);
+        assert_eq!(assignment(&source, at("x"), false), None);
+        assert_eq!(assignment(&source, at("z"), false), None);
         assert_eq!(
-            assignment(&source, at("store")),
+            assignment(&source, at("ok"), false).map(|(names, _)| names),
+            Some(vec!["ok".to_owned()])
+        );
+        assert_eq!(
+            assignment(&source, at("store"), false),
             Some((
                 vec!["store".to_owned()],
                 Some(Assigned::Literal(steps(&[("models", false), ("Store", false)])))
             ))
         );
         assert_eq!(
-            assignment(&source, at("v")),
+            assignment(&source, at("v"), false),
             Some((vec!["v".to_owned()], expression(&[("f", true)])))
         );
         assert_eq!(
-            assignment(&source, at("c")),
+            assignment(&source, at("c"), false),
             Some((vec!["c".to_owned()], expression(&[("new", true)])))
         );
         assert_eq!(
-            assignment(&source, at("_")).map(|(names, _)| names),
+            assignment(&source, at("_"), false).map(|(names, _)| names),
             Some(vec!["_".to_owned(), "item".to_owned()])
         );
+    }
+
+    #[test]
+    fn a_var_group_s_specs_declare() {
+        let source = tokens("var (\n\tdb, err = gorm.Open(d)\n)\nx = y\n");
+        let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
+        let open = Some(Assigned::Expression(steps(&[("gorm", false), ("Open", true)])));
+        assert_eq!(
+            assignment(&source, at("db"), true),
+            Some((vec!["db".to_owned(), "err".to_owned()], open))
+        );
+        assert_eq!(assignment(&source, at("db"), false), None);
+        assert_eq!(assignment(&source, at("x"), false), None);
     }
 
     fn tokens_call(tokens: &[Token], index: usize) -> bool {

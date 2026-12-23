@@ -30,11 +30,13 @@ pub struct Binding {
     pub scope: Scope,
     pub name: String,
     pub bound: Bound,
+    /// The index, in the file's tokens, of the name declared: a name declared in a block is seen from there on.
+    pub position: usize,
 }
 
-/// Reads what the name at `at`, in `scope`, binds into `file`: names declared with a type, a name assigned, or GORM's
-/// naming strategy with `SingularTable: true`.
-pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) {
+/// Reads what the name at `at`, in `scope` (in a `var (…)` group when `grouped`), binds into `file`: names declared
+/// with a type or by assignment, or GORM's naming strategy with `SingularTable: true`.
+pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, grouped: bool, file: &mut File) {
     let imports = &file.imports;
     if tokens[at]
         .ident()
@@ -50,10 +52,11 @@ pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) 
             scope,
             name,
             bound: bound.clone(),
+            position: at,
         });
         file.bindings.extend(bindings);
     }
-    let Some((names, assigned)) = assignment(tokens, at) else {
+    let Some((names, assigned)) = assignment(tokens, at, grouped) else {
         return;
     };
     let first = match assigned {
@@ -62,7 +65,12 @@ pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) 
         None => Bound::Opaque,
     };
     let bounds = std::iter::once(first).chain(std::iter::repeat(Bound::Opaque));
-    let bindings = names.into_iter().zip(bounds).map(|(name, bound)| Binding { scope, name, bound });
+    let bindings = names.into_iter().zip(bounds).map(|(name, bound)| Binding {
+        scope,
+        name,
+        bound,
+        position: at,
+    });
     file.bindings.extend(bindings);
 }
 
@@ -85,6 +93,7 @@ pub(super) fn declared_function(tokens: &[Token], at: usize, scope: Scope, file:
             scope,
             name: name.clone(),
             bound,
+            position: at,
         });
     }
     file.declares_registry |= !method && name == REGISTRY;

@@ -119,8 +119,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     install_cancellation(&runner)?;
     let root = runner.repository_root()?;
     let candidates = explore::adoptable(&runner, &root, &args.projections)?;
+    // A candidate explore says can't extract as proposed (a need it marks blocking) is left out, neither swept nor
+    // written, as one whose every extraction failed is: the others are adopted.
+    let (projections, unmet) = onboard::set_aside_unmet(&root, &candidates, &args.projections);
     // Fails early on an unknown or adopted ID, before any sweep.
-    onboard::adopt(&root, &candidates, &args.projections, &[], None, true)?;
+    onboard::adopt(&root, &candidates, &projections, &[], None, true)?;
     let mut highlights = Vec::new();
     let mut skipped = Vec::new();
     let mut notes = Vec::new();
@@ -132,10 +135,10 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         .map(|results| results.blocked_here())
         .unwrap_or_default()
         .into_iter()
-        .filter(|(id, _)| args.projections.contains(id))
+        .filter(|(id, _)| projections.contains(id))
         .map(|(id, error)| (id, error, sweep::blocked::Swept::Kept))
         .collect();
-    if args.bookmarks > 0 {
+    if args.bookmarks > 0 && !projections.is_empty() {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
         let (definitions, _) = runner.discover_all("working-tree")?;
         let adopting = sweep::adopt_changes(
@@ -143,7 +146,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             &root,
             args.last,
             args.since.as_deref(),
-            &args.projections,
+            &projections,
             &candidates,
             &definitions,
         )?;
@@ -159,7 +162,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 .get(id)
                 .is_some_and(|sample| sample.touching == 0 && sample.commits.is_empty())
         };
-        for id in args.projections.iter().filter(|id| untouched(id)) {
+        for id in projections.iter().filter(|id| untouched(id)) {
             notes.push(format!("{id} has no bookmarks: none of {} touched its files", adopting.pool));
         }
         if !changes.is_empty() {
@@ -180,7 +183,7 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             let swept = sweep::run(
                 &trial,
                 sweep::Request {
-                    projections: args.projections.clone(),
+                    projections: projections.clone(),
                     changes: changes.clone(),
                     cache: &cache,
                     concurrency: sweep::DEFAULT_CONCURRENCY,
@@ -267,31 +270,32 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
     // A network need explore reported may be why a candidate's extractions failed only if they ran offline
-    // ([`sweep::needs::applying`]): in the kept sweep that found it blocked, or in this adopt's own.
+    // ([`sweep::needs::applying`]): in the kept sweep that found it blocked, or in this adopt's own. So each blocked
+    // one's candidate is told with only the needs that apply.
     let offline_now = runner.configured_network(crate::network::Remote::Off, false).offline || crate::network::offline();
-    notes.extend(blocked.iter().map(|(id, error, swept)| {
-        let offline = match swept {
-            sweep::blocked::Swept::Kept => latest.as_ref().is_some_and(|results| results.blocked_offline_here(id)),
-            sweep::blocked::Swept::Now => offline_now,
-        };
-        let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str()).map(|candidate| {
+    let told: Vec<Value> = blocked
+        .iter()
+        .filter_map(|(id, _, swept)| {
+            let offline = match swept {
+                sweep::blocked::Swept::Kept => latest.as_ref().is_some_and(|results| results.blocked_offline_here(id)),
+                sweep::blocked::Swept::Now => offline_now,
+            };
+            let candidate = candidates.iter().find(|candidate| candidate["id"] == id.as_str())?;
             let needs = candidate["needs"].as_array().map(Vec::as_slice).unwrap_or_default();
-            json!({"needs": sweep::needs::applying(needs, offline)})
-        });
-        sweep::blocked::not_adopted(id, error, *swept, candidate.as_ref())
-    }));
-    let adopted: Vec<String> = args
-        .projections
+            Some(json!({"id": id, "needs": sweep::needs::applying(needs, offline)}))
+        })
+        .collect();
+    // Each candidate left out, in the order it was named: for an unmet need, or because every extraction of it failed.
+    let not_adopted = onboard::not_adopted(&args.projections, &unmet, &blocked, &told);
+    let adopted: Vec<String> = projections
         .iter()
         .filter(|id| !blocked.iter().any(|(blocked, _, _)| blocked == *id))
         .cloned()
         .collect();
-    if adopted.is_empty() {
-        anyhow::bail!("Nothing was adopted: {}", notes.join("; "));
-    }
     let mut result = onboard::adopt(&root, &candidates, &adopted, &highlights, None, args.dry_run)?;
     notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
+    result["notAdopted"] = json!(not_adopted.iter().map(onboard::NotAdopted::json).collect::<Vec<_>>());
     if !skipped.is_empty() {
         let mut lines: String = skipped.iter().map(|skipped| format!("{}\n", skipped.line())).collect();
         lines.push_str(&format!(
@@ -300,6 +304,11 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
         ));
         io::stderr().lock().write_all(lines.as_bytes())?;
     }
+    // Any candidate left out fails the command, after its output: the others are still adopted.
+    let left_out: Vec<&str> = not_adopted.iter().map(|left_out| left_out.projection.as_str()).collect();
+    let outcome = reported(left_out.is_empty(), || {
+        onboard::not_adopted_summary(&left_out, adopted.len(), args.dry_run)
+    });
     if args.json {
         let mut document = json!({"format": "projections.adopt", "version": 0});
         document
@@ -307,19 +316,23 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
             .unwrap()
             .extend(result.as_object().cloned().unwrap_or_default());
         document["notes"] = json!(notes);
-        return output(&document, None, 32 * 1024 * 1024);
+        output(&document, None, 32 * 1024 * 1024)?;
+        return outcome;
     }
     let mut text = onboard::text(&result, args.dry_run);
-    for note in notes {
+    for note in notes.iter().chain(not_adopted.iter().map(|left_out| &left_out.message)) {
         text.push_str(&format!("note: {note}\n"));
     }
-    text.push_str(if args.dry_run {
-        "\nNothing was written. Adopt them: rerun without --dry-run.\n"
-    } else {
-        "\nCommit these files. See one in the viewer: `projections view show -p <id> --open`. Add them to CI with your coding agent: `projections help agents ci`.\n"
-    });
+    // With nothing adopted, there's nothing to write or commit: the error says so.
+    if !adopted.is_empty() {
+        text.push_str(if args.dry_run {
+            "\nNothing was written. Adopt them: rerun without --dry-run.\n"
+        } else {
+            "\nCommit these files. See one in the viewer: `projections view show -p <id> --open`. Add them to CI with your coding agent: `projections help agents ci`.\n"
+        });
+    }
     io::stdout().lock().write_all(text.as_bytes())?;
-    Ok(())
+    outcome
 }
 
 /// `--remote` on `explore --sweep` and `adopt`: on, else the configuration's.
@@ -401,6 +414,11 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         crate::explore::cap::select(&runnable, &pool.project_files())
     };
     projections.retain(|id| !capped.ids().contains(&id.as_str()));
+    // Prepared before sampling, so a projection the sweep skips (it needs --trust, or failed to prepare) samples no
+    // change: the changes swept, and the bots' share of them, are those a projection it runs sampled.
+    let prepared_rows = std::sync::Mutex::new(Vec::new());
+    let prepared = sweep::prepare(&runner, &projections, &|row| prepared_rows.lock().unwrap().push(row));
+    let projections: Vec<String> = prepared.iter().map(|(id, _)| id.clone()).collect();
     let touched = sweep::sample::touching(&pool, &projections, &candidates, &definitions);
     let sampling = sweep::sample::Sampling::new(&pool, &touched, last);
     let changes = sweep::sample::changes(&runner, root, &pool, &sampling)?;
@@ -430,8 +448,20 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
         lines.row(&row);
         sweep::keep_row(&rows, row);
     }
-    let swept = sweep::run(
+    let on_row = |row: Value| {
+        let row = sweep::needs::annotate(&candidates, sampling.annotate(row), offline);
+        // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
+        if crate::signals::received_code().is_none() {
+            lines.row(&row);
+        }
+        sweep::keep_row(&rows, row);
+    };
+    for row in prepared_rows.into_inner().unwrap() {
+        on_row(row);
+    }
+    let swept = sweep::run_prepared(
         &runner,
+        prepared,
         sweep::Request {
             projections,
             changes: changes.clone(),
@@ -441,14 +471,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
             stop_early: sweep::StopEarly::OnRepeatedFailuresOrTimeouts,
             sampling: Some(&sampling),
         },
-        &|row| {
-            let row = sweep::needs::annotate(&candidates, sampling.annotate(row), offline);
-            // A row a shutdown request stopped preparing failed for that, not for anything about the projection.
-            if crate::signals::received_code().is_none() {
-                lines.row(&row);
-            }
-            sweep::keep_row(&rows, row);
-        },
+        &on_row,
         &|cell| {
             // A cell finished by stopping its extractor says nothing about the change.
             if runner.cancel.load(Ordering::SeqCst) {
@@ -471,7 +494,10 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>, not_propose
     let swept = swept?;
     // A reader that went away stopped the sweep too: it records nothing for `adopt`.
     lines.written()?;
-    if let Err(error) = sweep::record(&runner, &range) {
+    // Nor does one that ran no projection: a range sampling none would stand for every projection.
+    if !sampling.samples.is_empty()
+        && let Err(error) = sweep::record(&runner, &range)
+    {
         eprintln!("projections: warning: {error:#}");
     }
     let (rows, cells) = (rows.into_inner().unwrap(), cells.into_inner().unwrap());

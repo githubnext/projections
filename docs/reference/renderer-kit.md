@@ -8585,9 +8585,10 @@ HttpRoute({ method, path, was }: HttpRouteProps): Element
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
 cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
-side has it). Its own change (added,
-removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
-does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+side has it). The cut keeps a list of routes one line a row, so it is marked a density cut (`densityCut`), which the
+`wrap-before-cut` check passes by; for a path that wraps instead, compose `HttpMethod` with an `Identifier`. Its own
+change (added, removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the
+text around it does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
 `parseHttpRoute`.
 
 ### `HttpRouteProps`
@@ -8978,7 +8979,9 @@ playGlide(root: Element, captured: GlideCapture): void
 Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
 box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
 it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
-its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity.
+The animations carry `viewChangeAnimationId`, so a check can wait for them. While they play, the browser's scroll
+anchoring leaves the page where the glide measured it.
 
 ### `Prose`
 

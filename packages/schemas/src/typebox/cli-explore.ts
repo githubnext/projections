@@ -1,6 +1,6 @@
-// The documents `projections explore` and `projections adopt` print: candidates, sweeps and what adopt writes.
+// The documents `projections explore` prints: candidates and sweeps. What `projections adopt` prints is in cli-adopt.ts.
 import Type from 'typebox'
-import {Count, Document, Nullable, Sha256Digest} from './cli-common.js'
+import {Count, Document, Nullable} from './cli-common.js'
 import {DefinitionSchema, Identifier} from './definition.js'
 import {PrepareStepSchema} from './environment.js'
 import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
@@ -19,7 +19,8 @@ export const CandidateNeedSchema = define(
     message: Type.String(),
     blocking: Type.Optional(
       Type.Boolean({
-        description: "Whether the definition can't extract as proposed until it is met; `projections adopt` refuses such a candidate.",
+        description:
+          "Whether the definition can't extract as proposed until it is met; `projections adopt` leaves such a candidate out, and adopts the others.",
       }),
     ),
     fails: Type.Optional(
@@ -245,13 +246,15 @@ export const SweepProjectionSchema = define(
         annotated(Count, {
           description:
             "The window's changes that touched the files it reads: the paths its `execution.scope` names; else its relevance hints, its definition's `relevance` or, without it, its built-in extractor's default for its inputs; else, for a projection that may read any file, all of them. " +
-            'It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.',
+            'It sampled its changes from these, and its signal weighs how often it changed on them by how often changes touch it.' +
+            " Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
         }),
       ),
       sampled: Type.Optional(
         annotated(Count, {
           description:
-            "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it.",
+            "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it." +
+            " Absent for a projection the sweep doesn't run (one that needs `--trust`, failed to prepare or can't run yet), which samples none.",
         }),
       ),
       outsideHints: Type.Optional(
@@ -376,6 +379,12 @@ export const SweepNotSweptSchema = define(
 /** Something about the sweep as a whole, such as a shallow clone's missing history. */
 export const SweepNoteSchema = define('cli/sweep', 'note', Type.String())
 
+/** The changes a sweep swept: those the projections it runs sampled. */
+const SweptChangesSchema = Type.Array(SweepChangeSchema, {
+  description:
+    "The changes swept: those the projections the sweep runs sampled. One it doesn't run (it needs `--trust`, failed to prepare or can't run yet) samples none, so its changes count neither here nor in `botChanges`.",
+})
+
 /** The JSON Schema of `projections.sweep`, what `projections explore --sweep --json` prints. */
 export const CliSweepSchema = define(
   'cli/sweep',
@@ -383,7 +392,7 @@ export const CliSweepSchema = define(
   Document(
     'projections.sweep',
     {
-      changes: Type.Array(SweepChangeSchema),
+      changes: SweptChangesSchema,
       window: Type.Optional(
         annotated(Count, {
           description:
@@ -412,7 +421,7 @@ export const SweepStartLineSchema = define(
       type: Type.Literal('start'),
       format: Type.Literal('projections.sweep'),
       version: Type.Literal(0),
-      changes: Type.Array(SweepChangeSchema),
+      changes: SweptChangesSchema,
       window: Type.Optional(
         annotated(Count, {
           description:
@@ -471,82 +480,4 @@ export const CliSweepLineSchema = define(
   Type.Union([SweepStartLineSchema, SweepCellLineSchema, SweepProjectionLineSchema, SweepSummaryLineSchema], {
     description: 'One line of a streamed sweep (`projections explore --sweep --json-lines`).',
   }),
-)
-
-// Adopt ----------------------------------------------------------------------------------------------------------
-
-/** Something about how adopt chose bookmarks, what it reused from the latest sweep, or why a projection has none. */
-export const AdoptNoteSchema = define(
-  'cli/adopt',
-  'note',
-  Type.String({
-    description:
-      'How adopt chose bookmarks: the range it swept, the latest `explore --sweep` results it reused (and which projections it swept again, and why), or why a projection has no bookmarks.',
-  }),
-)
-
-/** What a change's picture draws, as its renderer reported it when adopt drew it (the renderer message `drawn`). */
-export const AdoptDrawnSchema = define(
-  'cli/adopt',
-  'drawn',
-  Closed(
-    {
-      items: annotated(Count, {
-        description:
-          'What the picture lays out to be read on its own (each card, row, group or band once, a fold counting as one), after its folds and the Changes scope.',
-      }),
-      changes: annotated(Count, {description: 'Of `items`, those drawn as a change.'}),
-    },
-    {
-      description:
-        'What the picture draws, as its renderer reported it when adopt drew the change to measure it. Absent when it was judged by its changed items instead: it changed few enough, its renderer does not say, or nothing could draw it.',
-    },
-  ),
-)
-
-/** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
-export const AdoptSkipSchema = define(
-  'cli/adopt',
-  'skipped',
-  Closed({
-    projection: Identifier,
-    change: SweepChangeSchema,
-    changes: Count,
-    drawn: Type.Optional(AdoptDrawnSchema),
-    reason: Type.Enum(['changes', 'steps', 'items'], {
-      description:
-        'Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.',
-    }),
-    message: Type.String(),
-  }),
-)
-
-/** The JSON Schema of `projections.adopt`, what `projections adopt --json` prints. */
-export const CliAdoptSchema = define(
-  'cli/adopt',
-  undefined,
-  Document(
-    'projections.adopt',
-    {
-      files: Type.Array(
-        Closed({
-          path: Type.String(),
-          before: Nullable(Type.String(), {description: 'Its current content; `null` when it is absent.'}),
-          after: Type.String(),
-          created: Type.Boolean(),
-          changed: Type.Boolean(),
-        }),
-        {description: 'The definitions and the bookmarks file it writes, or would write.'},
-      ),
-      digest: annotated(Sha256Digest, {description: "The files' contents before, which a write must still find."}),
-      written: Type.Boolean({description: '`false` for `--dry-run`.'}),
-      adopted: Type.Array(Identifier),
-      bookmarked: Type.Array(
-        Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema, drawn: Type.Optional(AdoptDrawnSchema)}),
-      ),
-      skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
-      notes: Type.Array(AdoptNoteSchema),
-    },
-    {description: 'The definitions and bookmarks adopting projections writes (`projections adopt --json`).'},
-  ),
 )

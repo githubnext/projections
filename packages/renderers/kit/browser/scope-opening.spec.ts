@@ -41,6 +41,8 @@ const tall = 400
  * the table takes its real layout once anything animates, so every row starts hundreds of pixels off its old place.
  */
 const staleRewrap = 'WebKit lays the rewrapped table out stale as the glide measures it, so its rows start off their old places'
+/** How large the thin stage is drawn. */
+const thinScale = 0.5
 /** How many steps a glide held still is drawn at, from its start to its end. */
 const scrubSteps = 100
 /** A frame too narrow for the table's columns all to fit their content, so they share its width, CSS px. */
@@ -257,37 +259,39 @@ test('content after a table whose rows rewrap taller stays below the box that ho
   expect(Math.max(...frames.gaps), 'the following content never separates from the table').toBeLessThanOrEqual(1)
 })
 
-test('blocks beside a table whose rows rewrap taller stay where they are, though they follow it in the document', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, "a phone's frame has no room for the column beside the table")
-  const viewport = page.viewportSize()
-  if (viewport) await page.setViewportSize({...viewport, height: wholeTable})
-  await page.setContent(await openingPage())
-  await page.evaluate(() => globalThis.scopeOpening.show(true, true, 'rewrapBeside'))
-  await settled(page)
-  const moved = await page.evaluate(async ms => {
-    const blocks = [...document.querySelectorAll('[data-entity-id^="test:beside:"]')]
-    const tops = blocks.map(block => block.getBoundingClientRect().top)
-    let most = 0
-    let reading = true
-    const record = () => {
-      blocks.forEach((block, index) => {
-        most = Math.max(most, Math.abs(block.getBoundingClientRect().top - (tops[index] ?? 0)))
+for (const low of [false, true]) {
+  test(`blocks beside a table whose rows rewrap taller stay where they are, though they follow it in the document${low ? ' and start below it' : ''}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "a phone's frame has no room for the column beside the table")
+    const viewport = page.viewportSize()
+    if (viewport) await page.setViewportSize({...viewport, height: wholeTable})
+    await page.setContent(await openingPage())
+    await page.evaluate(lower => globalThis.scopeOpening.show(true, true, lower ? 'rewrapBesideLow' : 'rewrapBeside'), low)
+    await settled(page)
+    const moved = await page.evaluate(async ms => {
+      const blocks = [...document.querySelectorAll('[data-entity-id^="test:beside:"]')]
+      const tops = blocks.map(block => block.getBoundingClientRect().top)
+      let most = 0
+      let reading = true
+      const record = () => {
+        blocks.forEach((block, index) => {
+          most = Math.max(most, Math.abs(block.getBoundingClientRect().top - (tops[index] ?? 0)))
+        })
+        if (reading) requestAnimationFrame(record)
+      }
+      globalThis.scopeOpening.switchTo(false)
+      record()
+      await new Promise(resolve => {
+        setTimeout(resolve, ms)
       })
-      if (reading) requestAnimationFrame(record)
-    }
-    globalThis.scopeOpening.switchTo(false)
-    record()
-    await new Promise(resolve => {
-      setTimeout(resolve, ms)
-    })
-    reading = false
-    return most
-  }, readMs)
-  expect(moved, 'no block beside the table moves').toBeLessThanOrEqual(1)
-})
+      reading = false
+      return most
+    }, readMs)
+    expect(moved, 'no block beside the table moves').toBeLessThanOrEqual(1)
+  })
+}
 
 test('content after a half-size table whose rows rewrap taller keeps to the gap the glide eases', async ({page, isMobile, browserName}) => {
   test.skip(isMobile, "a phone's table scrolls across instead of rewrapping")
@@ -403,6 +407,12 @@ test('tables side by side in one padded group, shrinking to different heights, k
   const result = await switchAndReadRows(page, {wide: false, scoped: false, rewrap: false})
   expect(result.samples, 'rows were inspected during the switch').toBeGreaterThan(0)
   expect(result.failures, 'no gliding row is clipped by the box or the group around it').toEqual([])
+})
+
+test('a block on a scaled stage under half a pixel tall glides from where it was', async ({page}) => {
+  await page.setContent(await openingPage())
+  const {was, first} = await page.evaluate(scale => globalThis.thinStage(scale), thinScale)
+  expect(first, 'the glide starts the block where it was').toBeCloseTo(was, 0)
 })
 
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {

@@ -4,6 +4,7 @@ import {glideKeyframes, glideLeastMovePx, viewChangeArrives} from '../constants.
 import {glideMixes} from '../glide-reveal.js'
 import type {GlideBox, GlideItem, GlideStep} from '../scope-glide.js'
 import {drawnScale, layoutSize} from './layout-size.js'
+import {clipHolders, following, most, type ClipHolder} from './table-glide-around.js'
 
 /**
  * A DataTable's scroll box that the glide draws a different height at some frame (the new view's, or its rows' as they
@@ -32,16 +33,6 @@ export interface TableClip {
   grown: number[]
   /** The kit frames around the table that clip what they hold, which the box may run past as it glides. */
   holders: ClipHolder[]
-}
-
-/** A kit frame (`Group`, `Frame`) around a table that clips what it holds, measured before the glide draws anything. */
-interface ClipHolder {
-  element: HTMLElement
-  /** How far past its bottom the box is drawn at each of the glide's frames, in its own units: 0 where it isn't. */
-  past: number[]
-  /** How far outside its border box it clips, its own units (`overflow-clip-margin`), and its corners' radius. */
-  margin: number
-  radius: number
 }
 
 /** How far above a box's bottom edge it clips what it holds, in its layout's px: its bottom border and scrollbar. */
@@ -94,36 +85,6 @@ export function tableClips(items: readonly GlideItem<Element>[], duration: numbe
 }
 
 /**
- * The kit frames around `frame` (a `Group` or `Frame`, which clip what they hold) that the table's box, its bottom
- * drawn at `bottoms` on screen at each of the glide's frames (`mixes`), runs past: each frame is laid out as the new
- * view has it, as the table's frame is held, so a box shrinking from the old view's height would be cut by it.
- */
-function clipHolders(
-  frame: HTMLElement,
-  bottoms: readonly number[],
-  mixes: readonly number[],
-  items: readonly GlideItem<Element>[],
-): ClipHolder[] {
-  const holders: ClipHolder[] = []
-  for (let element = frame.parentElement; element; element = element.parentElement) {
-    if (!element.matches('.pk-group, .pk-frame')) continue
-    const style = getComputedStyle(element)
-    if (style.overflowY === 'visible' && style.clipPath === 'none') continue
-    const now = element.getBoundingClientRect()
-    const was = items.find(item => item.key === element)?.was
-    const {y: scale} = drawnScale(element)
-    const past = mixes.map((mix, index) => {
-      const top = now.y + ((was?.y ?? now.y) - now.y) * (1 - mix)
-      return Math.max(0, (bottoms[index] ?? 0) - (top + now.height)) / scale
-    })
-    if (Math.max(...past) < glideLeastMovePx) continue
-    const margin = style.overflowY === 'clip' ? Number.parseFloat(style.overflowClipMargin) || 0 : 0
-    holders.push({element, past, margin, radius: Number.parseFloat(style.borderTopLeftRadius) || 0})
-  }
-  return holders
-}
-
-/**
  * How far through the change (0 to 1) each row that arrives in a growing table may begin to show (`waitingFrames`):
  * not before the scroll box has grown over the whole row, above its scrollbar, at one of the frames its height is
  * written at, so no row fades in cut by the box's bottom. Only the rows that wait past `viewChangeArrives` are listed.
@@ -151,29 +112,6 @@ export function tableReveals(
     if (shows > viewChangeArrives) reveals.set(step.key, shows)
   }
   return reveals
-}
-
-/**
- * The blocks among `items` that flow after a table's frame, below it, outermost only (what they hold moves with them):
- * what a box drawn taller than its eased height would run into. A block beside the table, or before it, is left with
- * all it holds; only what holds the table is looked inside.
- */
-function following(frame: HTMLElement, bottom: number, items: readonly GlideItem<Element>[]): Element[] {
-  const outermost: Element[] = []
-  // The blocks decided with all they hold: moved, or not after the table.
-  const decided = new Set<Element>()
-  for (const {key, parent, now} of items) {
-    if (parent !== undefined && decided.has(parent)) {
-      decided.add(key)
-      continue
-    }
-    if (key !== frame && key.contains(frame)) continue
-    decided.add(key)
-    if (frame.contains(key) || !(frame.compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
-    if (now.y < bottom - glideLeastMovePx) continue
-    outermost.push(key)
-  }
-  return outermost
 }
 
 /**
@@ -209,7 +147,7 @@ export function tableClipAnimations(clips: readonly TableClip[], items: readonly
       holders.set(holder.element, known ? {...known, past: most(known.past, holder.past)} : holder)
     }
     if (Math.max(...grown) < glideLeastMovePx) continue
-    for (const block of following(frame, now.y + now.height, items)) pushes.set(block, most(pushes.get(block) ?? [], grown))
+    for (const block of following(frame, now, items)) pushes.set(block, most(pushes.get(block) ?? [], grown))
   }
   // A kit frame around a table clips no further up than its box reaches, by a clip of its own rather than its height,
   // so what follows it keeps its place.
@@ -228,9 +166,4 @@ export function tableClipAnimations(clips: readonly TableClip[], items: readonly
     animations.push(block.animate(pushed, {...timing, composite: 'add'}))
   }
   return animations
-}
-
-/** The larger of `a` and `b` at each frame. */
-function most(a: readonly number[], b: readonly number[]): number[] {
-  return Array.from({length: Math.max(a.length, b.length)}, (_, index) => Math.max(a[index] ?? 0, b[index] ?? 0))
 }

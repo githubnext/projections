@@ -109,6 +109,7 @@ export type ScopeOpeningPage =
   | 'wideTrailing'
   | 'rewrap'
   | 'rewrapBeside'
+  | 'rewrapBesideLow'
   | 'rewrapScaled'
   | 'grouped'
   | 'groupedPair'
@@ -122,6 +123,7 @@ const focusOf: Record<ScopeOpeningPage, string> = {
   wideTrailing: 'option:1',
   rewrap: focused,
   rewrapBeside: focused,
+  rewrapBesideLow: focused,
   rewrapScaled: focused,
   grouped: focused,
   groupedPair: focused,
@@ -135,6 +137,7 @@ const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
   wideTrailing: trailingScope,
   rewrap: scope,
   rewrapBeside: scope,
+  rewrapBesideLow: scope,
   rewrapScaled: scope,
   grouped: scope,
   groupedPair: scope,
@@ -144,28 +147,36 @@ const scopeOf: Record<ScopeOpeningPage, typeof scope> = {
  * The pages whose table rewraps: alone; at the frame's narrow width beside a tall column of blocks, which flow after it
  * in the document but not below it; or drawn at half its size, with what follows it at full size.
  */
-const rewrapPages = new Set<ScopeOpeningPage>(['rewrap', 'rewrapBeside', 'rewrapScaled'])
+const rewrapPages = new Set<ScopeOpeningPage>(['rewrap', 'rewrapBeside', 'rewrapBesideLow', 'rewrapScaled'])
 /** How wide the rewrap table beside a column is, CSS px: narrower than its columns all fit. */
 const besideTableWidth = 640
 /** How many blocks the column beside the table holds, and how tall each is, CSS px: taller than the table in All. */
 const besideBlocks = 160
 const besideBlockHeight = 50
+/** How tall the thin stage is laid out, CSS px: under half a pixel, so its rounded `offsetHeight` is 0. */
+const thinStageHeight = 0.4
+/** How tall each block on the thin stage is, CSS px. */
+const thinBlockHeight = 40
+/** How far down the low column beside the table starts, CSS px: below the table's end in either scope. */
+const besideLowTop = 4000
 /** How large the scaled page draws its table. */
 const tableScale = 0.5
 
 /**
- * Draws the page's table as `page` places it: beside a column of blocks, at half its size, in a padded group (with a
+ * Draws the page's table as `page` places it: beside a column of blocks (from its top, or from below it), at half its size, in a padded group (with a
  * second table, in the scope given), or alone.
  */
 function placed(page: ScopeOpeningPage, table: ReturnType<typeof h>, scoped: boolean) {
-  if (page === 'rewrapBeside') {
+  if (page === 'rewrapBeside' || page === 'rewrapBesideLow') {
+    // Low, the column starts below where the table ends, though beside it.
+    const top = page === 'rewrapBesideLow' ? besideLowTop : 0
     return h(
       'div',
       {style: {display: 'flex', alignItems: 'flex-start'}},
       h('div', {style: {flex: `0 0 ${besideTableWidth}px`, minWidth: 0}}, table),
       h(
         'div',
-        {'data-entity-id': 'test:beside', style: {flex: '1 1 0'}},
+        {'data-entity-id': 'test:beside', style: {flex: '1 1 0', marginTop: `${top}px`}},
         Array.from({length: besideBlocks}, (_, index) =>
           h('div', {key: index, 'data-entity-id': `test:beside:${index}`, style: {height: `${besideBlockHeight}px`}}, `Beside ${index}`),
         ),
@@ -205,6 +216,11 @@ declare global {
     show: (plain: readonly (readonly [id: string, height: number])[]) => void
     switchTo: (plain: readonly (readonly [id: string, height: number])[]) => void
   }
+  /**
+   * Two blocks on a stage under half a pixel tall, drawn at `scale`, the first then dropped, glided by hand
+   * (`captureGlide`, `playGlide`): where the second was, and where the glide's first frame draws it, on screen.
+   */
+  var thinStage: (scale: number) => {was: number; first: number}
   var scopeOpening: {
     /**
      * Mounts the page anew in the scope given, drawing `page` (default `table`); the host's scope sent before the first
@@ -436,4 +452,29 @@ globalThis.plainTable = {
     drawPlainRows(table, plain)
     if (captured) playGlide(plainRoot, captured)
   },
+}
+
+globalThis.thinStage = scale => {
+  const stage = document.createElement('div')
+  stage.className = 'pk'
+  Object.assign(stage.style, {height: `${thinStageHeight}px`, width: '200px', transform: `scale(${scale})`, transformOrigin: '0 0'})
+  const blocks = ['first', 'second'].map(id => {
+    const block = document.createElement('div')
+    block.dataset.entityId = id
+    Object.assign(block.style, {height: `${thinBlockHeight}px`})
+    stage.appendChild(block)
+    return block
+  })
+  container.replaceChildren(stage)
+  const second = blocks[1]
+  if (!second) throw new Error('The stage has no second block')
+  const was = second.getBoundingClientRect().top
+  const captured = captureGlide(stage)
+  if (!captured) throw new Error('Could not capture the stage')
+  const clock = globalThis.requestAnimationFrame
+  globalThis.requestAnimationFrame = () => 0
+  blocks[0]?.remove()
+  playGlide(stage, captured)
+  globalThis.requestAnimationFrame = clock
+  return {was, first: second.getBoundingClientRect().top}
 }

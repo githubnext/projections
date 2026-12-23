@@ -31,11 +31,13 @@ export function layoutSize(element: HTMLElement): {width: number; height: number
 
 /**
  * How much larger than its layout an element is drawn, across and down: 1 unless it or what it sits in is scaled. Its
- * fractional layout size, not its rounded `offsetHeight`, which would read a 100.4 px box as scaled by 1.004.
+ * fractional layout size, not its rounded `offsetHeight`, which would read a 100.4 px box as scaled by 1.004, and a box
+ * under half a pixel tall as having no size at all.
  */
 export function drawnScale(element: Element | null): {x: number; y: number} {
-  if (!(element instanceof HTMLElement) || !element.offsetWidth || !element.offsetHeight) return {x: 1, y: 1}
-  const {width, height} = element.getBoundingClientRect()
+  if (!(element instanceof HTMLElement)) return {x: 1, y: 1}
   const layout = layoutSize(element)
+  if (!layout.width || !layout.height) return {x: 1, y: 1}
+  const {width, height} = element.getBoundingClientRect()
   return {x: width / layout.width || 1, y: height / layout.height || 1}
 }

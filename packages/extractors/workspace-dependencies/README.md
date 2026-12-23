@@ -236,25 +236,26 @@ its manifest changes nothing.
 | `resolved` | The locked version, or the linked workspace package's version (declarations only). |
 | `alias` | The installed name, when an alias installs a package under another name: `npm:<name>@<range>`, or pnpm's and Bun's `workspace:<name>@<range>`. |
 
-Identities never contain versions, so an upgrade changes data rather than
-identity and compares as a modification. When a name is installed at several
-versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
-line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
-version for copies that share a line; an upgrade within a line is still one
-modified package. An `npm:` alias points at the real package
-(`"number-check": "npm:is-number@^6"` targets `package:is-number`, or
-`package:is-number@6` beside other versions). A `workspace:` dependency must
-name a workspace package. pnpm and Bun also accept a **workspace alias**,
-`workspace:<name>@<range>`, which installs the workspace package `<name>` under
-the dependency's key: `"app": "workspace:@scope/app@*"` points at the member
-named `@scope/app`, with `alias: "app"`. It is split as pnpm splits it: the
-name, scoped or not, runs to the first `@` after its first character, and the
-range after it may be `*`, `^`, `~`, empty, a version or a range. Without the
-`@<range>` it is no alias (`"app": "workspace:@scope/app"` is an error in pnpm
-and Bun too), and neither is a path (`workspace:../app`). Yarn and npm refuse
-workspace aliases, so with them the dependency's key must name a workspace
-package. A workspace alias naming no workspace package is an error that names
-the missing package and says why.
+A package installed at one version has no version in its ID, so an upgrade
+changes data rather than identity and compares as a modification. When a name is
+installed at several versions at once (`is-number` 3, 6 and 7), each ID adds the
+semver-compatible line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`),
+so an upgrade within a line is still one modified package. Copies that share a
+line are the exception: each ID adds its full version instead, so changing one
+of those versions compares as one copy removed and another added. An `npm:`
+alias points at the real package (`"number-check": "npm:is-number@^6"` targets
+`package:is-number`, or `package:is-number@6` beside other versions). A
+`workspace:` dependency must name a workspace package. pnpm and Bun also accept
+a **workspace alias**, `workspace:<name>@<range>`, which installs the workspace
+package `<name>` under the dependency's key: `"app": "workspace:@scope/app@*"`
+points at the member named `@scope/app`, with `alias: "app"`. It is split as
+pnpm splits it: the name, scoped or not, runs to the first `@` after its first
+character, and the range after it may be `*`, `^`, `~`, empty, a version or a
+range. Without the `@<range>` it is no alias (`"app": "workspace:@scope/app"` is
+an error in pnpm and Bun too), and neither is a path (`workspace:../app`). Yarn
+and npm refuse workspace aliases, so with them the dependency's key must name a
+workspace package. A workspace alias naming no workspace package is an error
+that names the missing package and says why.
 
 A workspace package is identified by its place in the workspace, never its name:
 the root is `workspace-root` and each member `workspace:./<path>`, its directory

@@ -67,9 +67,12 @@ record the package's `name`, which an ID may encode (each copy of a package
 installed at several versions is `package:<name>@<line>`), so selecting by name
 covers every version. Declared dependencies (`dependencies`, `devDependencies`,
 `peerDependencies`, and `optionalDependencies`) become typed edges recording
-both the declared range and the resolved version. Because entity IDs exclude
-versions, an upgrade appears as a single modified package rather than a removal
-and an addition. A dependency installed under an alias
+both the declared range and the resolved version. A package's ID leaves out its
+version, or all but its semver-compatible line beside other versions, so an
+upgrade that stays within that appears as a single modified package rather than
+a removal and an addition. Only copies that share a line are named by their full
+version, so changing one of those versions removes that copy and adds another. A
+dependency installed under an alias
 (`"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun
 `workspace:<name>@<range>`) points at the package it installs and records its
 key as `alias`, which the package's card shows:

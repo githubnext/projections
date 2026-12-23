@@ -13,6 +13,9 @@ use std::path::{Path, PathBuf};
 /// The summary of a failure because the module needs a newer Go than the one that ran.
 pub const NEWER_GO_NEEDED: &str = "The module needs a newer Go than the one that ran: install it on PATH or name it in inputs.goPath, or grant GOTOOLCHAIN=auto through execution.environment";
 
+/// The variable that says which Go toolchain runs, and whether it may switch to another.
+pub const VARIABLE: &str = "GOTOOLCHAIN";
+
 /// The `GOTOOLCHAIN` the built-ins run Go with unless a definition grants another: it never switches toolchains.
 pub const LOCAL: &str = "local";
 
@@ -54,16 +57,19 @@ pub fn requirement(root: &Path, module: &Path) -> Option<Requirement> {
     (go.is_some() || toolchain.is_some()).then_some(Requirement { file, go, toolchain })
 }
 
-/// The value of the last `name` directive in a `go.mod` or `go.work`, comments left out.
+/// The value of the last `name` directive in a `go.mod` or `go.work`, comments left out: its first word, after any
+/// whitespace.
 pub(crate) fn directive<'a>(text: &'a str, name: &str) -> Option<&'a str> {
     text.lines()
-        .filter_map(|line| line.split("//").next()?.trim().strip_prefix(name)?.strip_prefix(' '))
-        .map(str::trim)
+        .filter_map(|line| {
+            let mut words = line.split("//").next()?.split_whitespace();
+            (words.next()? == name).then(|| words.next()).flatten()
+        })
         .next_back()
 }
 
 /// Whether `version` is a Go version as a directive writes one: `1.27`, `1.27.5`, `1.28rc1`.
-pub(crate) fn valid(version: &str) -> bool {
+pub fn valid(version: &str) -> bool {
     version.starts_with(|first: char| first.is_ascii_digit()) && version.chars().all(|c| c.is_ascii_alphanumeric() || c == '.')
 }
 
@@ -157,7 +163,7 @@ mod tests {
         std::fs::create_dir_all(&module).unwrap();
         std::fs::write(
             module.join("go.mod"),
-            "module example.com/api\n\ngo 1.27.5 // as CI\n\ntoolchain go1.28.1\n",
+            "module example.com/api\n\ngo\t1.27.5 // as CI\n\ntoolchain go1.28.1\n",
         )
         .unwrap();
         let found = requirement(&root, &module).unwrap();

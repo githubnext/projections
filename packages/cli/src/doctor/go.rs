@@ -18,11 +18,12 @@ use std::{
 /// The built-in extractors that run the module's `go` through the Go SDK module.
 const BUILTINS: [&str; 2] = ["go-public-api", "go-request-flows"];
 
-/// The variable that says whether Go may switch toolchains, and to what.
-const TOOLCHAIN_VARIABLE: &str = "GOTOOLCHAIN";
+/// The `GOTOOLCHAIN` mode that lets Go switch to a newer toolchain the module asks for, downloading it: alone (`auto`,
+/// from its own) or after a name (`go1.27.4+auto`).
+const SWITCHES: &str = "auto";
 
-/// The `GOTOOLCHAIN` that lets Go download the toolchain it switches to, alone (`auto`) or after a name (`go1.27+auto`).
-const DOWNLOADS: &str = "auto";
+/// The `GOTOOLCHAIN` mode that switches only to a toolchain found on `PATH` (`go1.27.5`), which explore doesn't follow.
+const ON_PATH: &str = "path";
 
 /// Where a module cache keeps the toolchains Go downloaded as modules (`golang.org/toolchain`).
 const TOOLCHAIN_MODULES: &str = "cache/download/golang.org/toolchain/@v";
@@ -30,13 +31,38 @@ const TOOLCHAIN_MODULES: &str = "cache/download/golang.org/toolchain/@v";
 /// The variables `go env GOVERSION` is asked with, beside `PATH`: those that locate the user's Go configuration.
 const ASKED_WITH: [&str; 6] = ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "SystemRoot"];
 
-/// How a Go built-in's `go` gets to the toolchain the module asks for, by the `GOTOOLCHAIN` it runs with.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Switching {
-    /// Never: the built-ins' own `local`.
-    Never,
-    /// By downloading it, unless a module cache holds it: `auto`, or a name then `+auto`.
-    Downloads,
+/// Which Go a `GOTOOLCHAIN` runs: the one it starts from (`named`, else the `go` the extractor runs), and whether it
+/// `switches` to a newer one the module asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Policy {
+    named: Option<String>,
+    switches: bool,
+}
+
+impl Policy {
+    /// The policy of the `GOTOOLCHAIN` the extractor runs Go with: `local` unless the definition grants another.
+    /// `None` for one that finds toolchains on `PATH`, or that isn't a Go version.
+    fn of(value: Option<&str>) -> Option<Self> {
+        let value = value.unwrap_or(go_toolchain::LOCAL);
+        let (start, mode) = value.split_once('+').map_or((value, None), |(start, mode)| (start, Some(mode)));
+        let switches = match (start, mode) {
+            (SWITCHES, None) => {
+                return Some(Self {
+                    named: None,
+                    switches: true,
+                });
+            }
+            (ON_PATH, None) | (_, Some(ON_PATH)) => return None,
+            (_, Some(SWITCHES)) => true,
+            (_, None) => false,
+            (_, Some(_)) => return None,
+        };
+        let named = match start {
+            go_toolchain::LOCAL => None,
+            name => Some(name.strip_prefix("go").filter(|version| go_toolchain::valid(version))?.to_owned()),
+        };
+        Some(Self { named, switches })
+    }
 }
 
 /// Why the `go` that `definition` (a Go built-in's, of the project at `project` in the checkout at `root`) runs is
@@ -73,36 +99,56 @@ fn unmet(
         return None;
     }
     let module = project.join(inputs["module"].as_str().unwrap_or_default());
-    let requirement = go_toolchain::requirement(project, &module)?;
-    let switching = match granted(TOOLCHAIN_VARIABLE) {
-        None => Switching::Never,
-        Some(value) if value == go_toolchain::LOCAL => Switching::Never,
-        Some(value) if value == DOWNLOADS || value.ends_with(&format!("+{DOWNLOADS}")) => Switching::Downloads,
-        // A toolchain it names, or one it finds on PATH: what it runs isn't this `go`.
-        Some(_) => return None,
-    };
-    let needed = match switching {
-        Switching::Never => requirement.go.as_deref()?,
-        Switching::Downloads if offline => requirement.newest()?,
-        Switching::Downloads => return None,
-    };
+    // Go finds a workspace's go.work anywhere above the module; one above the checkout is no business of its.
+    let requirement = go_toolchain::requirement(root, &module)?;
+    let policy = Policy::of(granted(go_toolchain::VARIABLE).as_deref())?;
+    let file = requirement
+        .file
+        .strip_prefix(project)
+        .or_else(|_| requirement.file.strip_prefix(root))
+        .unwrap_or(&requirement.file)
+        .to_string_lossy()
+        .replace('\\', "/");
     let go = executable(root, inputs)?;
-    let installed = go_toolchain::running(&version(&go)?)?;
-    if go_toolchain::compare(&installed, needed) != Ordering::Less || (switching == Switching::Downloads && holds(caches, needed)) {
+    let installed = || go_toolchain::running(&version(&go)?);
+    let starts = match &policy.named {
+        Some(named) => named.clone(),
+        None => installed()?,
+    };
+    // Switching, it runs the newest of where it starts and what the module asks for; otherwise where it starts.
+    let runs = match requirement.newest() {
+        Some(asked) if policy.switches && go_toolchain::compare(asked, &starts) == Ordering::Greater => asked.to_owned(),
+        _ => starts.clone(),
+    };
+    let shown = go.display();
+    if let Some(needed) = requirement.go.as_deref()
+        && go_toolchain::compare(&runs, needed) == Ordering::Less
+    {
+        return Some(match &policy.named {
+            None => format!(
+                "{file} requires Go {needed}, but {shown} is Go {runs}, and the Go built-ins run it with GOTOOLCHAIN=local, so it never switches toolchains by itself: {}",
+                go_toolchain::remedy(needed)
+            ),
+            Some(named) => format!(
+                "{file} requires Go {needed}, but the GOTOOLCHAIN the definition grants runs go{named}, which never switches toolchains by itself: grant GOTOOLCHAIN=auto (or go{needed}) instead, or stop granting it and install Go {needed} first on PATH or in inputs.goPath"
+            ),
+        });
+    }
+    // Another toolchain than this `go` is downloaded unless a module cache holds it, and offline it can't be.
+    if !offline || holds(caches, &runs) {
         return None;
     }
-    let file = requirement.file.strip_prefix(project).unwrap_or(&requirement.file);
-    let file = file.to_string_lossy().replace('\\', "/");
-    let go = go.display();
-    Some(match switching {
-        Switching::Never => format!(
-            "{file} requires Go {needed}, but {go} is Go {installed}, and the Go built-ins run it with GOTOOLCHAIN=local, so it never switches toolchains by itself: {}",
-            go_toolchain::remedy(needed)
-        ),
-        Switching::Downloads => format!(
-            "{file} asks for Go {needed}, but {go} is Go {installed}, and offline Go can't download go{needed}, which no module cache here holds: install Go {needed} and put it first on PATH or name it in inputs.goPath, or run without --offline so Go switches to it"
-        ),
-    })
+    let installed = installed()?;
+    if go_toolchain::compare(&runs, &installed) == Ordering::Equal {
+        return None;
+    }
+    let asks = match &policy.named {
+        Some(named) if *named == runs => format!("The GOTOOLCHAIN the definition grants runs Go {runs}"),
+        _ => format!("{file} asks for Go {runs}"),
+    };
+    Some(format!(
+        "{asks}, but {shown} is Go {installed}, and offline Go can't download go{runs}, which no module cache here holds: install Go {runs} and put it first on PATH or name it in inputs.goPath, or run without --offline so Go downloads it"
+    ))
 }
 
 /// The `go` that `inputs.goPath` names (default `go`), as the extractor resolves it; `None` when it isn't there, which
@@ -140,7 +186,7 @@ fn version(go: &Path) -> Option<String> {
                     .chain(ASKED_WITH)
                     .filter_map(|name| Some((name, std::env::var_os(name)?))),
             )
-            .env(TOOLCHAIN_VARIABLE, go_toolchain::LOCAL)
+            .env(go_toolchain::VARIABLE, go_toolchain::LOCAL)
             .env("GOWORK", "off"),
     );
     REPORTED
@@ -248,8 +294,41 @@ mod tests {
         std::fs::create_dir_all(&toolchains).unwrap();
         std::fs::write(toolchains.join("v0.0.1-go1.28.1.linux-amd64.zip"), "").unwrap();
         assert_eq!(unmet(root.path(), &api, &auto, true, &[cache.path().to_owned()]), None);
-        // A toolchain named outright isn't this go.
-        assert_eq!(unmet(root.path(), &api, &[("GOTOOLCHAIN", "go1.28.1")], true, &[]), None);
+        // One found on PATH isn't followed.
+        assert_eq!(unmet(root.path(), &api, &[("GOTOOLCHAIN", "path")], true, &[]), None);
+    }
+
+    #[test]
+    fn a_toolchain_the_definition_names_must_be_new_enough_and_offline_cached() {
+        let (root, _tools, go) = checkout("module m\n\ngo 1.27.5\n");
+        let api = json!({"extractor": "go-public-api", "inputs": {"module": "server", "goPath": go.display().to_string()}});
+        // Named outright, it never switches, so one older than the go line fails whatever is installed.
+        let found = unmet(root.path(), &api, &[("GOTOOLCHAIN", "go1.27.4")], false, &[]).unwrap();
+        assert!(
+            found.starts_with("server/go.mod requires Go 1.27.5, but the GOTOOLCHAIN the definition grants runs go1.27.4"),
+            "{found}"
+        );
+        assert!(found.contains("grant GOTOOLCHAIN=auto (or go1.27.5) instead"), "{found}");
+        // One new enough is downloaded: online that's the network need, offline an install unless it's cached.
+        let named = [("GOTOOLCHAIN", "go1.28.1")];
+        assert_eq!(unmet(root.path(), &api, &named, false, &[]), None);
+        let found = unmet(root.path(), &api, &named, true, &[]).unwrap();
+        assert!(found.starts_with("The GOTOOLCHAIN the definition grants runs Go 1.28.1"), "{found}");
+        let cache = tempfile::tempdir().unwrap();
+        let toolchains = cache.path().join(super::TOOLCHAIN_MODULES);
+        std::fs::create_dir_all(&toolchains).unwrap();
+        std::fs::write(toolchains.join("v0.0.1-go1.28.1.darwin-arm64.zip"), "").unwrap();
+        assert_eq!(unmet(root.path(), &api, &named, true, &[cache.path().to_owned()]), None);
+    }
+
+    #[test]
+    fn a_workspace_above_a_nested_project_is_the_modules() {
+        let (root, _tools, go) = checkout("module m\n\ngo 1.27.0\n");
+        std::fs::write(root.path().join("go.work"), "go 1.27.6\n\nuse ./server\n").unwrap();
+        let project = root.path().join("server");
+        let api = json!({"extractor": "go-public-api", "inputs": {"goPath": go.display().to_string()}});
+        let found = super::unmet(root.path(), &project, &api, |_| None, false, &[], |_| Some("go1.27.4".to_owned())).unwrap();
+        assert!(found.starts_with("go.work requires Go 1.27.6"), "{found}");
     }
 
     #[test]

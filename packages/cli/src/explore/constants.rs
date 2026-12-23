@@ -1,5 +1,9 @@
 //! The limits and word lists explore's proposers share.
 
+/// The largest root manifest or setuptools file (`setup.py`, `setup.cfg`) read: they are a few kilobytes, and each is
+/// read whole.
+pub(super) const MAX_SETUP: u64 = 4 * 1024 * 1024;
+
 /// Libraries below the root an extractor that reads one library at a time proposes at most (`python-public-api`,
 /// `php-public-api`): a repository of many (a monorepo of plugins) lists the rest as not proposed, so a sweep doesn't
 /// try them all. Which ones are proposed is [`super::rank`]'s order, not path order.
@@ -13,6 +17,10 @@ pub(super) const MAX_PRISMA_DISCOVERY_FILE_BYTES: u64 = 32 * 1024 * 1024;
 /// lockfiles): a monorepo of many lists the rest as not proposed, so a sweep doesn't try them all. Which ones are
 /// proposed is [`super::rank`]'s order, not path order.
 pub(super) const PROJECTS_PROPOSED_AT_MOST: usize = 8;
+
+/// Directories of test fixtures and test data whose files never propose a projection, named in any ASCII case:
+/// `testdata`, the `testData` Kotlin and IntelliJ projects keep golden files in, and `Fixtures`.
+pub(super) const FIXTURE_DIRECTORIES: &[&str] = &["testdata", "fixtures", "__fixtures__", "test-fixtures", "test_fixtures"];
 
 /// Words that name a directory of projects nobody publishes: tests, fixtures, examples, demos, documentation (a docs
 /// site's frozen snippets, `versioned_docs`), benchmarks and vendored code. A library under one ranks after every other

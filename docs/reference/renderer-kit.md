@@ -3319,6 +3319,7 @@ How `createGraphTransition` lays out a comparison.
 | `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
 | `junctions` | `junctions?: boolean` | Join complete shared-prerequisite stages (DAGs); see `GraphLayoutOptions.junctions`. |
+| `onePort` | `onePort?: ReadonlySet<string>` | Cards whose routes in all meet at one port and one arrowhead, at the middle of their in face, however many lines their text takes (`LayoutNode.onePort`), such as compact cards (`compactCard`): a quiet card stands for what it folds, so the routes into it read as one. |
 | `orientation` | `orientation?: "horizontal" \| "vertical"` | The layers' direction: `vertical` (the default) runs top to bottom, `horizontal` left to right. |
 | `widths` | `widths?: ReadonlyMap<string, number>` | Each row's card width, sized to its text in either revision (see `graphCardWidth`), the same in every layout so a card never resizes while scrubbing; `cardWidth` for a row without one. |
 
@@ -4049,6 +4050,7 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 | `height` | `height?: number \| undefined` | The card's height, when its text makes it taller than its kind's (see `diffCardText`). |
 | `id` | `id: string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `kind: string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
+| `onePort` | `onePort?: boolean \| undefined` | Whether the routes into the card all meet its in face at one port, its middle, however tall it is, as they do on a one-line card (see `GraphTransitionOptions.onePort`). |
 | `width` | `width?: number \| undefined` | The card's width, when it is sized to its text (see `graphCardWidth`). |
 
 ### `LayoutWrap`

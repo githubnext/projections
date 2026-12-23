@@ -267,8 +267,29 @@ test('a page with more elements than a glide measures still glides each item, bo
     for (const animation of document.getAnimations()) animation.finish()
   })
   await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null}))
-  await page.evaluate(all => globalThis.scopeGlide.render(all), drawn(false))
+  // The striped list held no item in Changes, so the glide measured it without what it holds, room allowing; in All it
+  // holds one again, which fades in, while what it held in both stays, the row below gliding down to make room.
+  const back = await page.evaluate(all => {
+    globalThis.scopeGlide.render(all)
+    const list = document.querySelector('.page .striped')
+    const plays = (element: Element | null | undefined, property: string) =>
+      element
+        ?.getAnimations()
+        .some(
+          animation => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some(frame => property in frame),
+        ) ?? false
+    return {
+      returning: plays(list?.querySelector('[data-entity-id="striped"]'), 'opacity'),
+      kept: [...(list?.querySelectorAll('li:not([data-entity-id])') ?? [])].map(item => [plays(item, 'opacity'), plays(item, 'translate')]),
+    }
+  }, drawn(false))
   expect(await playing(page, 'block'), 'glides back to All').toBe(1)
+  expect(back.returning, 'what the list holds again fades in').toBe(true)
+  expect(back.kept, 'what the list held in both stays, the row below it gliding down').toEqual([
+    [false, false],
+    [false, false],
+    [false, true],
+  ])
 })
 
 test('a switch reversed mid-fade takes away the ghost of what comes back, and only that', async ({page}) => {

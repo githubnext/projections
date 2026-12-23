@@ -232,12 +232,11 @@ fn configuration_is_read_from_helpers_and_through_aliases() {
 }
 
 #[test]
-fn only_calls_on_an_application_nest_factory_created_configure_it() {
+fn nest_s_own_forwarding_calls_and_testing_applications_configure_nothing() {
     let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nasync function bootstrap() {\n  const app: INestApplication = await NestFactory.create(AppModule);\n  configure(app);\n}\n";
     // NestJS's own implementation of the method, outside every application's directory, configures none of them.
     let framework = "export class NestApplication {\n  private readonly config: ApplicationConfig;\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n  public enableVersioning(options: VersioningOptions): this {\n    this.config.enableVersioning(options);\n    return this;\n  }\n}\n";
-    // A helper an application is passed to, through another helper, configures it; an application a testing module
-    // creates configures none.
+    // A helper in the application's directory configures it; an application a testing module creates configures none.
     let setup = "export function configure(app: INestApplication): void {\n  [1].forEach(() => versions(app));\n}\nexport const versions = async (application) =>\n  application.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });\n";
     let test = "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n";
     let files = [
@@ -258,58 +257,27 @@ fn only_calls_on_an_application_nest_factory_created_configure_it() {
 }
 
 #[test]
-fn helpers_in_every_form_and_fluent_calls_configure_the_application() {
-    let main = "import { NestFactory } from '@nestjs/core';\nimport { configure } from './setup';\nconst app = await NestFactory.create(AppModule);\nconfigure(app);\n";
-    for setup in [
-        "export const configure = function apply(app) {\n  app.setGlobalPrefix('api');\n};\n",
-        "export const configure: Configure = (app) => {\n  app.setGlobalPrefix('api');\n};\n",
-        "export function configure(app: INestApplication): { ready: boolean } {\n  app.setGlobalPrefix('api');\n  return { ready: true };\n}\n",
-        "export function configure(app) {\n  app.useGlobalPipes(pipe).setGlobalPrefix('api');\n}\n",
-    ] {
-        let files = [
-            ("src/main.ts", main),
-            ("src/setup.ts", setup),
-            ("src/orders.controller.ts", CONTROLLER),
-        ];
-        let extraction = extract_files(&files, json!({}));
-        assert_eq!(table(&extraction), ["GET /api/orders OrdersController.list"], "{setup}");
-    }
-    let fluent = "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\napp.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' }).setGlobalPrefix('api');\n";
-    let extraction = extract_files(&[("src/main.ts", fluent), ("src/orders.controller.ts", CONTROLLER)], json!({}));
-    assert_eq!(table(&extraction), ["GET /api/v1/orders OrdersController.list"]);
-}
-
-#[test]
-fn configuration_on_what_may_be_the_application_is_unknown() {
+fn calls_on_what_may_be_the_application_configure_it() {
     let core = "import { NestFactory } from '@nestjs/core';\n";
     let factory = format!("{core}export function createApp() {{\n  return NestFactory.create(AppModule);\n}}\n");
     let main = "import { createApp } from './app.factory';\nconst app = await createApp();\napp.setGlobalPrefix('api');\n";
     let then = format!("{core}NestFactory.create(AppModule).then((app) => app.setGlobalPrefix('api'));\n");
     let awaited = format!("{core}(await NestFactory.create(AppModule)).setGlobalPrefix('api');\n");
-    let unused = "export function unused(app) {\n  app.setGlobalPrefix('api');\n}\n";
-    let main_with = format!("{core}const app = await NestFactory.create(AppModule);\n");
+    let unused = "export function configure(app) {\n  app.setGlobalPrefix('api');\n}\n";
+    let created = format!("{core}const app = await NestFactory.create(AppModule);\n");
     let cases: [&[(&str, &str)]; 4] = [
         &[("src/app.factory.ts", &factory), ("src/main.ts", main)],
         &[("src/main.ts", &then)],
         &[("src/main.ts", &awaited)],
-        // A helper no application is passed to by name may still be given one through an import or a callback.
-        &[("src/main.ts", &main_with), ("src/setup.ts", unused)],
+        // A helper that no application is passed to by name may still be given one, through an import or a callback.
+        &[("src/main.ts", &created), ("src/setup.ts", unused)],
     ];
     for files in cases {
         let mut files = files.to_vec();
         files.push(("src/orders.controller.ts", CONTROLLER));
         let extraction = extract_files(&files, json!({}));
-        assert!(table(&extraction).is_empty(), "{files:?}: {:?}", table(&extraction));
-        let reasons: Vec<String> = unresolved(&extraction).into_iter().map(|(_, reason)| reason).collect();
-        assert!(
-            reasons.contains(&"a call to setGlobalPrefix on what may be the application may set it".to_owned()),
-            "{reasons:?}"
-        );
-        // The input says the prefix, as for any prefix the source doesn't show.
-        assert_eq!(
-            table(&extract_files(&files, json!({"globalPrefix": "api"}))),
-            ["GET /api/orders OrdersController.list"]
-        );
+        assert_eq!(table(&extraction), ["GET /api/orders OrdersController.list"], "{files:?}");
+        assert_eq!(unresolved(&extraction), []);
     }
 }
 

@@ -1,8 +1,8 @@
 //! What a source file declares that routes come from: its imports, its decorated classes and their methods, the
 //! calls that configure an application (`NestFactory.create`, `setGlobalPrefix`, `enableVersioning`,
-//! `RouterModule.register`), and the functions it declares and the names it passes them, which tell what an
-//! application is passed to. The facts are as written; deciding what they mean to NestJS is [`crate::controllers`]'
-//! and [`crate::application`]'s.
+//! `RouterModule.register`, a testing module's `createNestApplication`), and the functions it declares, which tell an
+//! implementation of a method from a use of it. The facts are as written; deciding what they mean to NestJS is
+//! [`crate::controllers`]' and [`crate::application`]'s.
 
 mod assigned;
 mod chains;
@@ -114,26 +114,13 @@ pub struct Call {
     pub assigned: Option<String>,
 }
 
-/// A function a file declares by name: `function configure(app) {…}`, a method, or a function expression or arrow
-/// function assigned to a name or property (`const configure = (app) => …`).
+/// A function a file declares by name: `function setGlobalPrefix(prefix) {…}`, a method, or a function expression or
+/// arrow function assigned to a name or property (`const configure = (app) => …`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Function {
     pub name: String,
-    /// Each parameter's name, in order; `None` for one that isn't a name (a destructuring pattern or a rest).
-    pub parameters: Vec<Option<String>>,
     /// The indexes of its body's tokens among the file's.
     pub body: Range<usize>,
-}
-
-/// A call that passes a name to a function: `configure(app)`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Invocation {
-    /// The function's name: the callee's last name (`configure` for `setup.configure(app)`).
-    pub name: String,
-    /// Each argument that is a name or a member (`app`, `this.app`), as written; `None` for any other.
-    pub arguments: Vec<Option<String>>,
-    /// The index of the function's name among the file's tokens.
-    pub at: usize,
 }
 
 impl Call {
@@ -161,10 +148,8 @@ pub struct Scanned {
     pub imports: Vec<Import>,
     pub classes: Vec<Class>,
     pub calls: Vec<Call>,
-    /// The functions it declares by name, which an application may be passed to.
+    /// The functions it declares by name, which tell an implementation of a method from a use of it.
     pub functions: Vec<Function>,
-    /// Its calls that pass a name to a function.
-    pub invocations: Vec<Invocation>,
     pub problems: Vec<Problem>,
 }
 
@@ -172,13 +157,11 @@ pub struct Scanned {
 pub fn scan(source: &str) -> Result<Scanned> {
     let tokens = tokenize(source)?;
     let (imports, problems) = imports(&tokens);
-    let (functions, invocations) = functions(&tokens);
     Ok(Scanned {
         imports,
         classes: classes(&tokens),
         calls: calls(&tokens),
-        functions,
-        invocations,
+        functions: functions(&tokens),
         problems,
     })
 }

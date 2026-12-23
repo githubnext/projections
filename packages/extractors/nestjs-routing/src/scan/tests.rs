@@ -232,53 +232,24 @@ fn the_names_a_call_s_result_is_assigned_to() {
 }
 
 #[test]
-fn functions_their_parameters_and_the_names_passed_to_them() {
-    let source = "export function configure(app: INestApplication, { prefix }, ...rest): void {\n  setup.versions(app, 'v');\n}\nconst versions = async (application) => application.enableVersioning();\nexport const swagger = app => SwaggerModule.setup('docs', app, document);\nclass Setup {\n  constructor(@Inject(APP) private readonly app: INestApplication) {}\n  async apply(app?: INestApplication): Promise<void> {}\n}\nconst plain = function (app) {};\nif (ready(app)) {\n  run(app.select(Module));\n}\n";
+fn functions_declared_by_name_and_their_bodies() {
+    let source = "export function configure(app: INestApplication): void {\n  app.use(x);\n}\nconst versions = async (application) => application.enableVersioning();\nexport const swagger = app => SwaggerModule.setup('docs', app, document);\nclass NestApplication {\n  constructor(private readonly config: ApplicationConfig) {}\n  public setGlobalPrefix(prefix: string, options?: GlobalPrefixOptions): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\nconst plain = function (app) {};\nif (ready(app)) {\n  run(app);\n}\n[1].map((x) => x);\n";
     let scanned = scan(source).unwrap();
-    let functions: Vec<(&str, Vec<Option<&str>>)> = scanned
-        .functions
-        .iter()
-        .map(|function| (function.name.as_str(), function.parameters.iter().map(Option::as_deref).collect()))
-        .collect();
+    let names: Vec<&str> = scanned.functions.iter().map(|function| function.name.as_str()).collect();
     assert_eq!(
-        functions,
-        [
-            ("configure", vec![Some("app"), None, None]),
-            ("versions", vec![Some("application")]),
-            ("swagger", vec![Some("app")]),
-            ("constructor", vec![Some("app")]),
-            ("apply", vec![Some("app")]),
-            ("plain", vec![Some("app")]),
-        ]
+        names,
+        ["configure", "versions", "swagger", "constructor", "setGlobalPrefix", "plain"]
     );
-    let invocations: Vec<(&str, Vec<Option<&str>>)> = scanned
-        .invocations
+    // A call inside a method of its own name is inside that method's body.
+    let forwarded = scanned
+        .calls
         .iter()
-        .map(|invocation| {
-            (
-                invocation.name.as_str(),
-                invocation.arguments.iter().map(Option::as_deref).collect(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        invocations,
-        [
-            ("versions", vec![Some("app"), None]),
-            ("setup", vec![None, Some("app"), Some("document")]),
-            ("Inject", vec![Some("APP")]),
-            ("ready", vec![Some("app")]),
-            ("select", vec![Some("Module")]),
-        ]
-    );
-    // An arrow function's expression body ends at its statement's end.
-    let swagger = &scanned.functions[2];
-    let calls_in_body = scanned
-        .invocations
-        .iter()
-        .filter(|invocation| swagger.body.contains(&invocation.at))
-        .count();
-    assert_eq!(calls_in_body, 1);
+        .find(|call| call.callee == "this.config.setGlobalPrefix")
+        .unwrap();
+    assert!(scanned.functions[4].body.contains(&forwarded.at));
+    let enable = scanned.calls.iter().find(|call| call.method() == "enableVersioning").unwrap();
+    assert!(scanned.functions[1].body.contains(&enable.at));
+    assert!(!scanned.functions[2].body.contains(&enable.at));
 }
 
 #[test]
@@ -287,8 +258,6 @@ fn generic_functions_and_arrows_without_semicolons() {
     let scanned = scan(source).unwrap();
     let names: Vec<&str> = scanned.functions.iter().map(|function| function.name.as_str()).collect();
     assert_eq!(names, ["configure", "cors", "unused", "versions"]);
-    assert_eq!(scanned.invocations[0].name, "configure");
-    assert_eq!(scanned.invocations[0].arguments, [Some("app".to_owned())]);
     // A line break ends an arrow's expression body where the statement can't go on, and nowhere else.
     let (cors, unused, versions) = (&scanned.functions[1], &scanned.functions[2], &scanned.functions[3]);
     assert!(cors.body.end <= unused.body.start, "{cors:?} {unused:?}");

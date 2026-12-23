@@ -52,9 +52,7 @@ fn routes(root: &Path, files: &[String], definition: &Value) -> Option<Vec<Value
     }
     let project = crate::project::directory(root);
     let scope = crate::runtime::effective_scope(definition);
-    // Every selected file, read together: a prefix counts only on an application `NestFactory` created, which a
-    // `configure(app)` helper in any other file may receive or forward.
-    let sources = files
+    let computed = files
         .iter()
         .filter(|file| nestjs_routes::source_file(file) && selected(file, inputs.get("sources")))
         .filter(|file| {
@@ -63,8 +61,9 @@ fn routes(root: &Path, files: &[String], definition: &Value) -> Option<Vec<Value
                 .is_none_or(|scope| crate::runtime::scope::within(scope, &crate::project::path(file)))
         })
         .take(MOST_READ)
-        .filter_map(|file| super::files::whole(&project, file, MAX_SOURCE_BYTES).map(|source| (file, source)));
-    let computed = nestjs_routes::computed_global_prefix(sources);
+        .filter_map(|file| super::files::whole(&project, file, MAX_SOURCE_BYTES).map(|source| (file, source)))
+        .filter(|(_, source)| source.contains("setGlobalPrefix"))
+        .find_map(|(file, source)| nestjs_routes::computed_global_prefix(&source).ok()?.then_some(file));
     computed.map(|file| {
         vec![json!({"kind": "configuration", "message": format!(
             "{file} sets a computed global prefix: set inputs.globalPrefix to its value if it applies to every application, so routes can be resolved"

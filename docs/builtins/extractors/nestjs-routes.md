@@ -86,14 +86,12 @@ Each handler's routes are built the way NestJS's router builds them, joining:
 An application is a file that calls `NestFactory.create`; the `setGlobalPrefix`
 and `enableVersioning` calls in its directory (its `src` folder's parent)
 configure its controllers, including calls in a helper such as `configure(app)`.
-Calls on the application count: on the variable `NestFactory.create`'s result is
-assigned to, or on the parameter of a function it is passed to, found by the
-function's name. NestJS's own implementation of `setGlobalPrefix`, or a test
-that creates an application from a testing module, configures no application. A
-call on anything else that may be an application, such as one a `createApp()`
-factory returns, makes the setting unknown. `NestFactory` and `RouterModule` are
-found through each file's imports, under any name. In a monorepo with several
-applications, each route's ID names its application's directory.
+A call that configures no application is left out: NestJS's own implementation
+of `setGlobalPrefix`, which calls `this.config.setGlobalPrefix(prefix)`, and a
+test's call on an application it creates from a testing module. `NestFactory`
+and `RouterModule` are found through each file's imports, under any name. In a
+monorepo with several applications, each route's ID names its application's
+directory.
 
 Each route becomes a `route` entity labeled with its method and path
 (`GET /api/orders/:id`). Its signature names the controller and handler, then
@@ -118,10 +116,9 @@ reason:
 - **Configuration the source doesn't show**: a global prefix from an environment
   variable or configuration service, versioning options in a variable, a
   `RouterModule.register(routes)` whose routes are a variable, an exclusion that
-  can't be read, two calls that disagree, a call on something that may be the
-  application (one a factory function returns), or a call in a shared library
-  outside every application's directory. It isn't treated as absent: every route
-  that depends on it is unresolved, with the call that couldn't be read. Set
+  can't be read, two calls that disagree, or a call in a shared library outside
+  every application's directory. It isn't treated as absent: every route that
+  depends on it is unresolved, with the call that couldn't be read. Set
   `globalPrefix` when the prefix comes from configuration.
 - **Overridden handlers**: a handler that a class between it and the controller
   (or the controller itself) overrides without a request method decorator. The

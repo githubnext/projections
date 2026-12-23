@@ -1,13 +1,12 @@
 //! The applications a repository bootstraps and what configures their routes: each file that calls
-//! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls on
-//! an application it creates (or a helper it's passed to), in its directory, give every route of its controllers its
-//! global prefix and versioning.
+//! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls in
+//! its directory give every route of its controllers its global prefix and versioning, except the calls
+//! [`not_on_an_application`] proves configure none.
 
+use crate::constants::{CONFIGURES, TESTING_APPLICATION};
 use crate::controllers::{Nest, Versions};
-use crate::scan::Call;
+use crate::scan::{Call, Scanned};
 use crate::syntax::Expr;
-
-pub use crate::receivers::{Receiver, receivers};
 
 /// A global prefix: the prefix, the routes it leaves out and the exclusions that couldn't be read, as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,6 +138,25 @@ pub fn owner(applications: &[Application], file: &str) -> Option<usize> {
 /// says is `NestFactory`.
 pub fn bootstraps(call: &Call, core: &Nest) -> bool {
     call.method() == "create" && core.export(call.receiver()) == Some("NestFactory")
+}
+
+/// Whether `call`, one of `file`'s, is a `setGlobalPrefix` or `enableVersioning` call proven to configure no
+/// application: it is inside an implementation of the method it calls, forwarding it (NestJS's own
+/// `setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix) }`), or on an application `file` assigns from a
+/// testing module's `createNestApplication()`, which no deployment runs. Any other call may be on an application.
+pub fn not_on_an_application(file: &Scanned, call: &Call) -> bool {
+    if !CONFIGURES.contains(&call.method()) {
+        return false;
+    }
+    let forwards = file
+        .functions
+        .iter()
+        .any(|function| function.name == call.method() && function.body.contains(&call.at));
+    let testing = file
+        .calls
+        .iter()
+        .any(|created| created.method() == TESTING_APPLICATION && created.assigned.as_deref() == Some(call.receiver()));
+    forwards || testing
 }
 
 /// The last name of a member written as `VersioningType.URI` or `RequestMethod.GET`.

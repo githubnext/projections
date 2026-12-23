@@ -7,8 +7,7 @@
 //! describes it.
 
 use anyhow::Result;
-use projections_extractor_nestjs_routing::application::Receiver;
-use projections_extractor_nestjs_routing::{NEST_CORE, Nest, Scanned, application, defaults, extract, nest_packages, scan};
+use projections_extractor_nestjs_routing::{application, defaults, extract};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
@@ -16,28 +15,16 @@ pub use projections_extractor_nestjs_routing::sources::{discovered as discovered
 
 pub const ID: &str = "nestjs-routes";
 
-/// The path of the first of `sources` (each a TypeScript file's path and text) that sets a global prefix whose value
-/// the route reader can't infer: a computed `setGlobalPrefix` argument on anything but what the reader proves is no
-/// application `NestFactory` created (NestJS's own `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`,
-/// an application a testing module creates). A file that can't be tokenized is skipped. Each source is scanned as it is
-/// read, and only what it declares is kept.
-pub fn computed_global_prefix<P: AsRef<str>, S: AsRef<str>>(sources: impl IntoIterator<Item = (P, S)>) -> Option<String> {
-    let mut packages = nest_packages();
-    packages.push(NEST_CORE.to_owned());
-    let (paths, files): (Vec<String>, Vec<Scanned>) = sources
-        .into_iter()
-        .filter_map(|(path, source)| Some((path.as_ref().to_owned(), scan(source.as_ref()).ok()?)))
-        .unzip();
-    let scanned: Vec<&Scanned> = files.iter().collect();
-    let core: Vec<Nest> = files.iter().map(|file| Nest::of(&file.imports, &packages)).collect();
-    let receivers = application::receivers(&scanned, &core);
-    let computed = |(file, receivers): (&Scanned, &Vec<Receiver>)| {
-        file.calls.iter().zip(receivers).any(|(call, receiver)| {
-            *receiver != Receiver::Other && call.method() == "setGlobalPrefix" && application::global_prefix(call).is_err()
-        })
-    };
-    let first = files.iter().zip(&receivers).position(computed)?;
-    paths.into_iter().nth(first)
+/// Whether a TypeScript source contains a global prefix whose value the route reader cannot infer: a computed
+/// `setGlobalPrefix` argument, unless the call is proven to configure no application (NestJS's own
+/// `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`, an application a testing module creates).
+pub fn computed_global_prefix(source: &str) -> Result<bool> {
+    let scanned = projections_extractor_nestjs_routing::scan(source)?;
+    Ok(scanned.calls.iter().any(|call| {
+        call.method() == "setGlobalPrefix"
+            && application::global_prefix(call).is_err()
+            && !application::not_on_an_application(&scanned, call)
+    }))
 }
 
 pub fn descriptor() -> Descriptor {
@@ -95,8 +82,7 @@ mod tests {
 
     #[test]
     fn computed_prefix_detection_uses_the_route_scanner() {
-        let main = "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\n";
-        for (call, computed) in [
+        for (source, computed) in [
             ("app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']})", true),
             ("app.setGlobalPrefix('api' + suffix)", true),
             ("app.setGlobalPrefix(`api/${version}`)", true),
@@ -106,34 +92,20 @@ mod tests {
                 false,
             ),
         ] {
-            let source = format!("{main}{call}");
-            assert_eq!(
-                computed_global_prefix([("src/main.ts", source.as_str())]).as_deref(),
-                computed.then_some("src/main.ts"),
-                "{call}"
-            );
+            assert_eq!(computed_global_prefix(source).unwrap(), computed, "{source}");
         }
     }
 
     #[test]
-    fn only_a_computed_prefix_on_an_application_nest_factory_created_counts() {
-        // NestJS's own implementation, and an application a testing module creates, set no application's prefix.
-        let framework =
-            "export class NestApplication {\n  setGlobalPrefix(prefix: string) {\n    this.config.setGlobalPrefix(prefix);\n  }\n}\n";
-        let test = "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n";
-        let main = "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(AppModule);\nconfigure(app);\n";
-        let setup = "export function configure(app) {\n  app.setGlobalPrefix(process.env.PREFIX);\n}\n";
-        let sources = [("packages/core/nest-application.ts", framework), ("integration/e2e.ts", test)];
-        assert_eq!(computed_global_prefix(sources), None);
-        // A helper no application is passed to by name may still set one's prefix; one it is passed to, in another
-        // file, sets it.
-        assert_eq!(computed_global_prefix([("src/setup.ts", setup)]).as_deref(), Some("src/setup.ts"));
-        let sources = [sources[0], ("src/setup.ts", setup), ("src/main.ts", main)];
-        assert_eq!(computed_global_prefix(sources).as_deref(), Some("src/setup.ts"));
-        // Through a helper that only forwards it, and a generic one called with a type argument.
-        let forward = "export function configure(app) {\n  prefix<INestApplication>(app);\n}\n";
-        let prefix = "export function prefix<T extends INestApplication>(app: T) {\n  app.setGlobalPrefix(process.env.PREFIX);\n}\n";
-        let sources = [("src/main.ts", main), ("src/setup.ts", forward), ("src/prefix.ts", prefix)];
-        assert_eq!(computed_global_prefix(sources).as_deref(), Some("src/prefix.ts"));
+    fn a_computed_prefix_proven_on_no_application_is_not_one_to_configure() {
+        // NestJS's own implementation of the method, and an application a testing module creates.
+        for source in [
+            "export class NestApplication {\n  setGlobalPrefix(prefix: string): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\n",
+            "const app = moduleRef.createNestApplication();\napp.setGlobalPrefix(prefix);\n",
+        ] {
+            assert!(!computed_global_prefix(source).unwrap(), "{source}");
+        }
+        // An application a factory returns may be the deployed one.
+        assert!(computed_global_prefix("const app = await createApp();\napp.setGlobalPrefix(prefix);\n").unwrap());
     }
 }

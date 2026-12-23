@@ -82,7 +82,7 @@ fn routes_with_a_computed_global_prefix_need_configuration() {
         ),
         (
             "src/main.ts",
-            "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule); app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});",
+            "const app = await NestFactory.create(AppModule); app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});",
         ),
     ] {
         let path = root.join(file);
@@ -105,16 +105,15 @@ fn routes_with_a_computed_global_prefix_need_configuration() {
 #[test]
 fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
     let root = tempfile::tempdir().unwrap();
-    let app = "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule);";
-    let main = format!("{app} app.setGlobalPrefix(config.get('prefix'), {{exclude: ['/']}});");
-    let spec = format!("{app} app.setGlobalPrefix(computed);");
-    // NestJS's own implementation of the method sets no application's prefix.
-    let framework = "export class NestApplication { setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix); } }";
     for (file, text) in [
-        ("src/main.ts", main.as_str()),
+        ("src/main.ts", "app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});"),
         ("src/literal.ts", "app.setGlobalPrefix('api'); // app.setGlobalPrefix(computed)"),
-        ("src/main.spec.ts", spec.as_str()),
-        ("src/nest-application.ts", framework),
+        ("src/main.spec.ts", "app.setGlobalPrefix(computed);"),
+        // NestJS's own implementation of the method sets no application's prefix.
+        (
+            "src/nest-application.ts",
+            "export class NestApplication { setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix); } }",
+        ),
     ] {
         let path = root.path().join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -142,35 +141,6 @@ fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
     assert!(routes(root.path(), &many, &json!({"extractor": ROUTES})).is_none());
     std::fs::remove_file(root.path().join("src/main.ts")).unwrap();
     assert!(needs(json!({})).is_none());
-}
-
-#[test]
-fn a_computed_prefix_is_found_through_a_helper_that_only_forwards_the_application() {
-    let root = tempfile::tempdir().unwrap();
-    for (file, text) in [
-        (
-            "src/main.ts",
-            "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(AppModule); configure(app);",
-        ),
-        ("src/setup.ts", "export function configure(app) { prefix(app); }"),
-        (
-            "src/prefix.ts",
-            "export function prefix(app) { app.setGlobalPrefix(config.get('prefix')); }",
-        ),
-    ] {
-        let path = root.path().join(file);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-    let files: Vec<String> = ["src/main.ts", "src/setup.ts", "src/prefix.ts"].map(str::to_owned).into();
-    let needs = routes(root.path(), &files, &json!({"inputs": {}})).unwrap();
-    assert!(
-        needs[0]["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("src/prefix.ts sets a computed global prefix"),
-        "{needs:?}"
-    );
 }
 
 #[test]

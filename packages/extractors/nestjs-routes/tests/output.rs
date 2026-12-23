@@ -107,7 +107,7 @@ const COMPUTED: [(&str, &str); 2] = [
 const OUTSIDE: [(&str, &str); 5] = [
     (
         "apps/api/src/main.ts",
-        "import { NestFactory } from '@nestjs/core';\nimport { configure } from '@app/shared';\nconst app = await NestFactory.create(ApiModule);\nconfigure(app);\n",
+        "import { NestFactory } from '@nestjs/core';\nconst app = await NestFactory.create(ApiModule);\n",
     ),
     (
         "apps/api/src/orders.controller.ts",
@@ -188,8 +188,7 @@ fn nestjs_routes_output_is_pinned() {
     );
     check("computed-modules", &computed, json!({"globalPrefix": "api"}));
 
-    // A configuration call outside every application's directory, on an application passed to it, may configure any
-    // of them.
+    // A configuration call outside every application's directory may configure any of them.
     let outside = root("outside");
     for (path, text) in OUTSIDE {
         write(&outside, path, text);

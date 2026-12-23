@@ -1,17 +1,13 @@
 //! The applications stage: each application, and its global prefix, versioning and module paths, read from the calls
-//! in its directory. `setGlobalPrefix` and `enableVersioning` count on an application `NestFactory` created (or a
-//! helper's parameter it's passed to) and are ignored where they are proven not to be on one (an implementation
-//! forwarding the method, a testing module's application). A setting the source doesn't show (a computed argument,
-//! calls that disagree, a call on what may be an application, a call outside every application's directory that may
-//! configure any of them) is unknown, never absent: every route that depends on it is unresolved rather than given the
-//! default.
+//! in its directory. A setting the source doesn't show (a computed argument, calls that disagree, a call outside every
+//! application's directory that may configure any of them) is unknown, never absent: every route that depends on it is
+//! unresolved rather than given the default.
 
-use crate::application::{self, Application, GlobalPrefix, Receiver, Setting, Unread, bootstraps, owner};
-use crate::constants::CONFIGURES;
+use crate::application::{self, Application, GlobalPrefix, Setting, Unread, bootstraps, owner};
 use crate::controllers::{NEST_CORE, Nest};
 use crate::modules::{module_paths, registers};
 use crate::routes::Unresolved;
-use crate::scan::{Call, Scanned};
+use crate::scan::Call;
 use crate::{Routing, SourceFile};
 use anyhow::Result;
 
@@ -137,27 +133,6 @@ fn prefix(
     }
 }
 
-/// Why a configuring call that may be on any application, or on what may be one, can't be read, and why what it sets
-/// can't be told.
-fn unknown_call(call: &Call, outside: bool) -> (&'static str, Unread) {
-    let (call_reason, reason) = if outside {
-        (
-            "it is outside every application's directory",
-            format!("a call to {} outside every application's directory may set it", call.method()),
-        )
-    } else {
-        (
-            "what it is called on may be the application, which the source doesn't show",
-            format!("a call to {} on what may be the application may set it", call.method()),
-        )
-    };
-    let unread = Unread {
-        reason,
-        text: call.text.clone(),
-    };
-    (call_reason, unread)
-}
-
 impl Routing<'_> {
     /// The applications stage: each application the files bootstrap (one at the project's root when none does), the
     /// global prefix and versioning the calls in its directory set (the prefix `global_prefix` sets in place of the
@@ -169,35 +144,25 @@ impl Routing<'_> {
         packages.push(NEST_CORE.to_owned());
         let core: Vec<Nest> = self.files.iter().map(|file| Nest::of(&file.scanned.imports, &packages)).collect();
         let mut applications = bootstrapped(&self.files, &core);
-        let scanned: Vec<&Scanned> = self.files.iter().map(|file| &file.scanned).collect();
-        let receivers = application::receivers(&scanned, &core);
-        // A call proven not to be on an application (NestJS's own `this.config.setGlobalPrefix(prefix)`, a testing
-        // module's application) configures none; one that may be on an application makes what it sets unknown.
-        let calls: Vec<(Located<'_>, &Nest, Receiver)> = self
+        let calls: Vec<(Located<'_>, &Nest)> = self
             .files
             .iter()
             .zip(&core)
-            .zip(&receivers)
-            .flat_map(|((file, core), receivers)| {
-                file.scanned
-                    .calls
-                    .iter()
-                    .zip(receivers)
-                    .filter(|(call, receiver)| **receiver != Receiver::Other || !CONFIGURES.contains(&call.method()))
-                    .map(move |(call, receiver)| ((file, call), core, *receiver))
+            .flat_map(|(file, core)| {
+                // NestJS's own `this.config.setGlobalPrefix(prefix)`, and a testing module's application, configure none.
+                let configuring = |call: &&Call| !application::not_on_an_application(&file.scanned, call);
+                file.scanned.calls.iter().filter(configuring).map(move |call| ((file, call), core))
             })
             .collect();
-        let owners: Vec<Option<usize>> = calls.iter().map(|((file, _), _, _)| owner(&applications, &file.path)).collect();
+        let owners: Vec<Option<usize>> = calls.iter().map(|((file, _), _)| owner(&applications, &file.path)).collect();
         let mut unread = Vec::new();
         for (index, application) in applications.iter_mut().enumerate() {
             let mine = |method: &str| -> Vec<Located<'_>> {
                 calls
                     .iter()
                     .zip(&owners)
-                    .filter(|((located, _, receiver), owner)| {
-                        located.1.method() == method && **owner == Some(index) && *receiver == Receiver::Application
-                    })
-                    .map(|((located, _, _), _)| *located)
+                    .filter(|((located, _), owner)| located.1.method() == method && **owner == Some(index))
+                    .map(|((located, _), _)| *located)
                     .collect()
             };
             let root = application.root.clone();
@@ -210,23 +175,25 @@ impl Routing<'_> {
                 &mut unread,
             );
         }
-        for ((located, core, receiver), owner) in calls.iter().zip(&owners) {
+        for ((located, core), owner) in calls.iter().zip(&owners) {
             let (file, call) = *located;
             // A call outside every application's directory (a shared helper's) may configure any of them.
             let affected: Vec<usize> = match owner {
                 Some(index) => vec![*index],
                 None => (0..applications.len()).collect(),
             };
-            let (call_reason, unknown) = unknown_call(call, owner.is_none());
+            let outside = Unread {
+                reason: format!("a call to {} outside every application's directory may set it", call.method()),
+                text: call.text.clone(),
+            };
             match call.method() {
-                "setGlobalPrefix" | "enableVersioning" if owner.is_none() || *receiver == Receiver::Unknown => {
-                    let root = owner.map(|index| applications[index].root.clone()).unwrap_or_default();
-                    unread.push(unresolved(&root, *located, call_reason));
+                "setGlobalPrefix" | "enableVersioning" if owner.is_none() => {
+                    unread.push(unresolved("", *located, "it is outside every application's directory"));
                     for index in affected {
                         let application = &mut applications[index];
                         match call.method() {
-                            "setGlobalPrefix" if overridden.is_none() => application.prefix = Setting::Unknown(unknown.clone()),
-                            "enableVersioning" => application.versioning = Setting::Unknown(unknown.clone()),
+                            "setGlobalPrefix" if overridden.is_none() => application.prefix = Setting::Unknown(outside.clone()),
+                            "enableVersioning" => application.versioning = Setting::Unknown(outside.clone()),
                             _ => {}
                         }
                     }

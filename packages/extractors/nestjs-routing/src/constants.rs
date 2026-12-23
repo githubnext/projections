@@ -16,13 +16,10 @@ pub const MAX_TYPE_ARGUMENT_TOKENS: usize = 256;
 /// The `@nestjs/testing` method that creates an application from a testing module, which no deployment runs.
 pub const TESTING_APPLICATION: &str = "createNestApplication";
 
-/// The methods of an application that configure its routes, which count only when called on one.
+/// The methods of an application that configure its routes: a call to one counts unless it is proven to be on none.
 pub const CONFIGURES: [&str; 2] = ["setGlobalPrefix", "enableVersioning"];
 
 /// Words before `(` that begin a statement or expression rather than name a function or method.
 pub const HEADS: [&str; 15] = [
     "if", "for", "while", "switch", "catch", "with", "function", "return", "await", "typeof", "new", "yield", "void", "in", "of",
 ];
-
-/// Words before a parameter's name that make it a parameter property.
-pub const PARAMETER_MODIFIERS: [&str; 5] = ["public", "private", "protected", "readonly", "override"];

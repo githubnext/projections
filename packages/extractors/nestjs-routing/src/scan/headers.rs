@@ -1,9 +1,8 @@
-//! A function's header: the type parameters before its parameter list, its parameters' names and its return type.
+//! A function's header: the type parameters before its parameter list, and its return type.
 
-use super::decorator;
-use crate::constants::{MAX_TYPE_ARGUMENT_TOKENS, PARAMETER_MODIFIERS};
+use crate::constants::MAX_TYPE_ARGUMENT_TOKENS;
 use crate::lexer::{Kind, Token};
-use crate::syntax::{closing, skip_angles, split};
+use crate::syntax::{closing, skip_angles};
 
 /// The index of the `<` that opens the type parameters or arguments ending just before `open`, or `open` when none do.
 pub(super) fn type_list_start(tokens: &[Token], open: usize) -> usize {
@@ -46,23 +45,4 @@ pub(super) fn return_type_end(tokens: &[Token], from: usize) -> usize {
         }
     }
     at
-}
-
-/// Each parameter's name, past its decorators and modifiers; `None` for a destructuring pattern or a rest.
-pub(super) fn parameters(tokens: &[Token]) -> Vec<Option<String>> {
-    split(tokens, true).into_iter().map(parameter).collect()
-}
-
-fn parameter(part: &[Token]) -> Option<String> {
-    let mut at = 0;
-    while part.get(at).is_some_and(|token| token.is("@")) {
-        at = decorator(part, at)?.1;
-    }
-    let modifier = |token: &Token| PARAMETER_MODIFIERS.iter().any(|word| token.is_word(word));
-    while part.get(at).is_some_and(modifier) && part.get(at + 1).is_some_and(|next| next.kind == Kind::Ident) {
-        at += 1;
-    }
-    let name = part.get(at).filter(|token| token.kind == Kind::Ident)?;
-    let follows = part.get(at + 1).is_none_or(|next| next.is(":") || next.is("?") || next.is("="));
-    follows.then(|| name.text.clone())
 }

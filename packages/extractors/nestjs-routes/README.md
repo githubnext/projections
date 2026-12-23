@@ -89,17 +89,11 @@ drift in a pull request that changes one without the other.
   `setGlobalPrefix(prefix, {exclude})` and
   `enableVersioning({type, prefix, defaultVersion})` calls, in its directory,
   give its controllers' routes their prefix and versions, whichever file makes
-  them (a `configure(app)` helper needn't import NestJS). Only a call on the
-  application counts: on the name `NestFactory.create`'s result is assigned to,
-  or on a parameter of a function it is passed to, matched by the function's
-  name in any file and through any number of helpers, and a call chained after
-  another on it (`app.enableVersioning().setGlobalPrefix('api')`). A call proven
-  not to be on one configures none: one inside an implementation of the same
-  method (NestJS's own `setGlobalPrefix(prefix)`, which calls
-  `this.config.setGlobalPrefix(prefix)`), or on an application a testing
-  module's `createNestApplication()` creates in its file. A call on anything
-  else, which may be an application (one a `createApp()` factory returns, a
-  `.then(app => …)` callback's), makes what it sets unknown. `NestFactory` and
+  them (a `configure(app)` helper needn't import NestJS), except a call proven
+  to configure no application: one inside an implementation of the same method
+  (NestJS's own `setGlobalPrefix(prefix)`, which calls
+  `this.config.setGlobalPrefix(prefix)`), or one on an application its file
+  assigns from a testing module's `createNestApplication()`. `NestFactory` and
   `RouterModule` are resolved through each file's imports, so
   `import {NestFactory as Factory}` and `core.RouterModule.register` read too.
 - `RouterModule.register([...])` gives each module it names a path (its
@@ -107,14 +101,13 @@ drift in a pull request that changes one without the other.
   `@Module({controllers: [...]})` puts those controllers' routes under it.
 - A setting the source doesn't show is unknown, never absent: a computed global
   prefix, versioning or `RouterModule` routes, an exclusion that can't be read,
-  calls that disagree, a call on what may be an application, a call outside
-  every application's directory (which may configure any of them), or a routed
-  module whose controllers can't all be read. Every route that depends on it is
-  unresolved, with the reason and the call, rather than listed at NestJS's
-  default. `inputs.globalPrefix` supplies a prefix the source doesn't show. A
-  controller outside every application's directory is unresolved too when any
-  application has a prefix or versioning, since which one mounts it can't be
-  told.
+  calls that disagree, a call outside every application's directory (which may
+  configure any of them), or a routed module whose controllers can't all be
+  read. Every route that depends on it is unresolved, with the reason and the
+  call, rather than listed at NestJS's default. `inputs.globalPrefix` supplies a
+  prefix the source doesn't show. A controller outside every application's
+  directory is unresolved too when any application has a prefix or versioning,
+  since which one mounts it can't be told.
 - Paths join as NestJS's `RoutePathFactory` joins them: global prefix (unless an
   exclusion matches), URI version, module path, controller path, handler path.
 

@@ -1,27 +1,24 @@
-//! The functions a file declares by name and the calls that pass names to functions: together they tell what a value,
-//! such as the application `NestFactory.create` returns, is passed to.
+//! The functions a file declares by name, and their bodies: a call to a method inside a function of the same name is
+//! an implementation forwarding it (NestJS's own `setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix) }`),
+//! not a use of it.
 
+use super::Function;
 use super::ends::{continues, ends_expression};
-use super::headers::{parameters, return_type_end, type_list_start};
-use super::{Function, Invocation};
+use super::headers::{return_type_end, type_list_start};
 use crate::constants::HEADS;
 use crate::lexer::{Kind, Token};
-use crate::syntax::{Expr, arguments, closing};
+use crate::syntax::closing;
 use std::ops::Range;
 
-/// The functions `tokens` declare by name, and the calls that pass a name or a member to a function.
-pub fn functions(tokens: &[Token]) -> (Vec<Function>, Vec<Invocation>) {
-    let (mut functions, mut invocations) = (Vec::new(), Vec::new());
+/// The functions `tokens` declare by name.
+pub fn functions(tokens: &[Token]) -> Vec<Function> {
+    let mut functions = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         let arrow = tokens.get(at + 1).is_some_and(|next| next.is("=>"));
         if token.kind == Kind::Ident && arrow {
-            // `app => …`: one parameter without parentheses. An unnamed function's body is never searched for its end.
+            // `prefix => …`: one parameter without parentheses. An unnamed function's body is never searched for its end.
             if let Some((name, body)) = declared(tokens, at, true).and_then(|name| Some((name, body(tokens, at + 1)?))) {
-                functions.push(Function {
-                    name,
-                    parameters: vec![Some(token.text.clone())],
-                    body,
-                });
+                functions.push(Function { name, body });
             }
             continue;
         }
@@ -31,36 +28,19 @@ pub fn functions(tokens: &[Token]) -> (Vec<Function>, Vec<Invocation>) {
         let Some(close) = closing(tokens, at) else {
             continue;
         };
-        // A generic function's name, or a call's, comes before its type parameters or arguments: `configure<T>(`.
+        // A generic function's name comes before its type parameters: `configure<T>(`.
         let head = type_list_start(tokens, at);
         let returns = return_type_end(tokens, close + 1);
         let arrow = tokens.get(returns).is_some_and(|token| token.is("=>"));
-        if arrow || tokens.get(returns).is_some_and(|token| token.is("{")) {
-            if let Some((name, body)) = declared(tokens, head, arrow).and_then(|name| Some((name, body(tokens, returns)?))) {
-                functions.push(Function {
-                    name,
-                    parameters: parameters(&tokens[at + 1..close]),
-                    body,
-                });
-            }
+        let block = tokens.get(returns).is_some_and(|token| token.is("{"));
+        if !(arrow || block) {
             continue;
         }
-        let Some(callee) = head.checked_sub(1).map(|index| &tokens[index]) else {
-            continue;
-        };
-        if callee.kind != Kind::Ident || HEADS.contains(&callee.text.as_str()) {
-            continue;
-        }
-        let names: Vec<Option<String>> = arguments(&tokens[at + 1..close]).iter().map(name).collect();
-        if names.iter().any(Option::is_some) {
-            invocations.push(Invocation {
-                name: callee.text.clone(),
-                arguments: names,
-                at: head - 1,
-            });
+        if let Some((name, body)) = declared(tokens, head, arrow).and_then(|name| Some((name, body(tokens, returns)?))) {
+            functions.push(Function { name, body });
         }
     }
-    (functions, invocations)
+    functions
 }
 
 /// The tokens of a function's body that starts at `from` (after its parameters and return type): a block, or an arrow
@@ -131,13 +111,4 @@ fn declared(tokens: &[Token], start: usize, arrow: bool) -> Option<String> {
     let name = at.checked_sub(1).map(|index| &tokens[index]);
     let property = tokens[at].is(":") && name.is_some_and(|name| name.kind == Kind::Ident);
     property.then(|| name.map(|name| name.text.clone())).flatten().or(own)
-}
-
-/// An argument's name or member, `app` or `this.app`, when it is one.
-fn name(argument: &Expr) -> Option<String> {
-    let Expr::Other(text) = argument else {
-        return None;
-    };
-    let identifier = |part: &str| !part.is_empty() && part.chars().all(|c| c == '_' || c == '$' || c.is_alphanumeric());
-    text.split('.').all(identifier).then(|| text.clone())
 }

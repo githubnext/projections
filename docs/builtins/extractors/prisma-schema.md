@@ -167,6 +167,10 @@ Because IDs come from database names, changing a table's or column's mapped name
 
 ## Limitations
 
+- Prisma 8 contracts marked `// use prisma-8` (or its legacy
+  `// use prisma-next` form) are not supported yet. Explore leaves them out; an
+  extraction that reads one fails with its path. Select supported schema files
+  instead.
 - Implicit many-to-many relations are modeled as relationships between the two
   tables (named after the relation) rather than as Prisma's generated join
   tables; the `database` renderer links the two table headers without an

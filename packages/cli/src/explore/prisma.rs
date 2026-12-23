@@ -56,14 +56,23 @@ pub(super) fn candidates(
     }
     let project = crate::project::directory(root);
     let detected: Vec<&String> = matched.iter().map(|(_, file)| *file).collect();
-    let schemas = schemas(
+    let mut schemas = schemas(
         &detected,
         &named(&project, files),
         |file| std::fs::read_to_string(project.join(file)).is_ok_and(|source| declares_datasource(&source)),
         |folder| prisma_files(&project, folder),
     );
+    let is_prisma_8 = |file: &str| {
+        std::fs::read_to_string(project.join(file)).is_ok_and(|source| projections_extractor_catalog::candidacy::is_prisma_8(&source))
+    };
     if schemas.is_empty() {
-        return None;
+        if !detected.iter().any(|file| is_prisma_8(file)) {
+            return None;
+        }
+        schemas.push(Schema {
+            path: None,
+            files: detected.iter().map(|file| (*file).clone()).collect(),
+        });
     }
     let pattern = matched.first().map_or("**/*.prisma", |(pattern, _)| *pattern);
     let several = schemas.len() > 1;
@@ -79,6 +88,26 @@ pub(super) fn candidates(
                     id(schema.shown(), shared, &mut seen)
                 } else {
                     EXTRACTOR.to_owned()
+                };
+                let supported: Vec<String> = schema.files.iter().filter(|file| !is_prisma_8(file)).cloned().collect();
+                if supported.is_empty() {
+                    return json!({
+                        super::not_proposed::MARK: true,
+                        "projection": id,
+                        "extractor": EXTRACTOR,
+                        "project": schema.shown(),
+                        "reason": "Prisma 8 schemas aren't read yet; select a supported Prisma schema instead",
+                    });
+                }
+                let filtered;
+                let schema = if supported.len() != schema.files.len() {
+                    filtered = Schema {
+                        path: (supported.len() == 1).then(|| supported[0].clone()),
+                        files: supported,
+                    };
+                    &filtered
+                } else {
+                    schema
                 };
                 let mut definition = descriptor["template"].clone();
                 definition["id"] = json!(id);
@@ -332,6 +361,44 @@ mod tests {
     }
 
     const MODEL: &str = "model User {\n  id Int @id\n}\n";
+
+    #[test]
+    fn prisma_8_schemas_are_not_proposed() {
+        let found = propose(&[("contract.prisma", "// use prisma-8\ncapabilities { +postgres18 }\n")]);
+        let (candidates, not_proposed) = super::super::not_proposed::split(found);
+        assert!(candidates.is_empty());
+        assert_eq!(not_proposed.len(), 1);
+        assert_eq!(not_proposed[0]["projection"], "prisma-schema");
+        assert!(
+            not_proposed[0]["reason"]
+                .as_str()
+                .unwrap()
+                .contains("Prisma 8 schemas aren't read yet")
+        );
+    }
+
+    #[test]
+    fn mixed_prisma_schemas_only_propose_supported_files() {
+        let found = propose(&[
+            ("package.json", r#"{"prisma":{"schema":"db"}}"#),
+            ("db/base.prisma", DATASOURCE),
+            ("db/models.prisma", MODEL),
+            ("db/contract.prisma", "// use prisma-8\ncapabilities { +postgres18 }\n"),
+        ]);
+        assert_eq!(
+            read(&found),
+            [("prisma-schema".to_owned(), "db/base.prisma,db/models.prisma".to_owned())]
+        );
+        assert_eq!(found[0]["basis"]["count"], 2);
+        assert_eq!(found[0]["basis"]["examples"], json!(["db/base.prisma", "db/models.prisma"]));
+
+        // Even without a datasource or manifest, the fallback must not read all files.
+        let found = propose(&[
+            ("model.prisma", MODEL),
+            ("contract.prisma", "// use prisma-8\ncapabilities { +postgres18 }\n"),
+        ]);
+        assert_eq!(read(&found), [("prisma-schema".to_owned(), "model.prisma".to_owned())]);
+    }
 
     #[test]
     fn a_folder_names_a_schema_only_when_it_holds_no_other() {

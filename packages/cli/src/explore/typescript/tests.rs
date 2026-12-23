@@ -1066,6 +1066,22 @@ fn non_module_detection_preserves_declarations_and_compiler_forced_modules() {
 }
 
 #[test]
+fn explicitly_module_flavored_files_are_not_suppressed() {
+    for extension in ["mjs", "cjs", "mts", "cts"] {
+        let target = format!("index.{extension}");
+        let manifest = format!(r#"{{"name":"sdk","exports":{{".":"./{target}"}}}}"#);
+        let (root, files) = repository(&[
+            ("package.json", &manifest),
+            ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true,"module":"esnext"}}"#),
+            (&target, "throw new Error('module');"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_ne!(found[0][super::super::not_proposed::MARK], true);
+    }
+}
+
+#[test]
 fn an_adopted_definition_with_explicit_entrypoints_is_not_suppressed() {
     let (root, files) = repository(&[
         ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),

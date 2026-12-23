@@ -112,9 +112,7 @@ fn non_module(
         return false;
     }
     sources.files.iter().all(|file| {
-        [".js", ".cjs", ".mjs", ".ts", ".cts", ".mts"]
-            .iter()
-            .any(|extension| file.ends_with(extension))
+        [".js", ".ts"].iter().any(|extension| file.ends_with(extension))
             && covered.contains(&file)
             && !has_declaration(file)
             && crate::explore::files::whole(project, file, MAX_ENTRY_SOURCE_BYTES).is_some_and(|text| manifest::certainly_not_module(&text))

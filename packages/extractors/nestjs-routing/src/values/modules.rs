@@ -11,9 +11,19 @@ use std::rc::Rc;
 /// What a tsconfig maps module specifiers to, project-relative.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Mapping {
-    /// Each `compilerOptions.paths` pattern (`@app/*`) and its targets.
-    paths: Vec<(String, Vec<String>)>,
+    /// Each `compilerOptions.paths` pattern (`@app/*`) and its targets; `None` when no tsconfig in the chain sets it.
+    paths: Option<Vec<(String, Vec<String>)>>,
     base_url: Option<String>,
+}
+
+impl Mapping {
+    /// It with each option a later base of an `extends` list sets in place of its own, as TypeScript inherits them.
+    fn then(self, later: Mapping) -> Mapping {
+        Mapping {
+            paths: later.paths.or(self.paths),
+            base_url: later.base_url.or(self.base_url),
+        }
+    }
 }
 
 impl Values<'_> {
@@ -28,6 +38,7 @@ impl Values<'_> {
         let mut matched: Vec<(usize, &str, &[String])> = mapping
             .paths
             .iter()
+            .flatten()
             .filter_map(|(pattern, targets)| {
                 let star = match pattern.split_once('*') {
                     None => (pattern == specifier).then_some(""),
@@ -105,7 +116,7 @@ impl Values<'_> {
                 file.push_str(".json");
             }
             if let Some(inherited) = self.tsconfig(&file, depth + 1) {
-                mapping = inherited;
+                mapping = mapping.then(inherited);
             }
         }
         let options = &value["compilerOptions"];
@@ -115,13 +126,11 @@ impl Values<'_> {
         if let Some(paths) = options["paths"].as_object() {
             // Targets are relative to `baseUrl`, else to the tsconfig that sets them.
             let base = mapping.base_url.clone().unwrap_or_else(|| directory.to_owned());
-            mapping.paths = paths
-                .iter()
-                .map(|(pattern, targets)| {
-                    let targets = targets.as_array().into_iter().flatten().filter_map(Value::as_str);
-                    (pattern.clone(), targets.filter_map(|target| join(&base, target)).collect())
-                })
-                .collect();
+            let paths = paths.iter().map(|(pattern, targets)| {
+                let targets = targets.as_array().into_iter().flatten().filter_map(Value::as_str);
+                (pattern.clone(), targets.filter_map(|target| join(&base, target)).collect())
+            });
+            mapping.paths = Some(paths.collect());
         }
         Some(mapping)
     }

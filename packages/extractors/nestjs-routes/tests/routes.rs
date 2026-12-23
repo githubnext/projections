@@ -597,3 +597,66 @@ fn a_computed_path_keeps_its_method_the_rest_of_its_path_and_its_guards() {
     assert_eq!(checkout["paths"], json!(["/carts/${route('checkout')}"]));
     assert_eq!(checkout["guards"], json!([]));
 }
+
+#[test]
+fn static_values_follow_typescript_s_scoping_and_stay_bounded() {
+    let controller = |before: &str, path: &str| {
+        format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\n{before}\n@Controller({path})\nexport class C {{\n  @Get()\n  list() {{}}\n}}\n"
+        )
+    };
+    let routes = |files: &[(&str, &str)]| table(&extract_files(files, json!({})));
+    let orders = ["GET /orders C.list"];
+    // A declarator after one the reader doesn't read is still read.
+    let source = controller("import { ORDERS } from './constants';", "ORDERS");
+    let constants = "export const LIMIT = 10, ORDERS = 'orders';\n";
+    assert_eq!(routes(&[("src/constants.ts", constants), ("src/c.controller.ts", &source)]), orders);
+    // A module's private declaration doesn't hide the export it re-exports under the same name.
+    let source = controller("import { PATH } from './barrel';", "PATH");
+    let barrel = "const PATH = 'internal';\nexport * from './public';\n";
+    let public = "export const PATH = 'orders';\n";
+    let files = [
+        ("src/barrel.ts", barrel),
+        ("src/public.ts", public),
+        ("src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
+    // An enum member's sibling isn't the module's binding of the same name.
+    let source = controller("enum E { Part = 'orders', Full = `${Part}/:id` }\nconst Part = E.Full;", "Part");
+    assert_eq!(routes(&[("src/c.controller.ts", &source)]), ["GET /orders/:id C.list"]);
+    // A later base in an `extends` list keeps the paths an earlier one maps.
+    let source = controller("import { ORDERS } from '@paths';", "ORDERS");
+    let files = [
+        (
+            "tsconfig.json",
+            "{ \"extends\": [\"./tsconfig.paths.json\", \"./tsconfig.strict.json\"] }\n",
+        ),
+        (
+            "tsconfig.paths.json",
+            "{ \"compilerOptions\": { \"paths\": { \"@paths\": [\"src/paths.ts\"] } } }\n",
+        ),
+        ("tsconfig.strict.json", "{ \"compilerOptions\": { \"strict\": true } }\n"),
+        ("src/paths.ts", "export const ORDERS = 'orders';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
+    // Inside a function, a parameter may shadow the module's constant.
+    let nested = "import { Controller, Get } from '@nestjs/common';\nconst PREFIX = 'public';\nexport function make(PREFIX: string) {\n  @Controller(PREFIX)\n  class C {\n    @Get()\n    list() {}\n  }\n  return C;\n}\n";
+    assert!(routes(&[("src/c.controller.ts", nested)]).is_empty());
+    // A template that repeats another, nested, grows past any path's length and stays computed.
+    let mut repeated = "const P0 = 'x';\n".to_owned();
+    for level in 1..=5 {
+        let previous = format!("${{P{}}}", level - 1).repeat(100);
+        repeated.push_str(&format!("const P{level} = `{previous}`;\n"));
+    }
+    let source = controller(&repeated, "P5");
+    let extraction = extract_files(&[("src/c.controller.ts", &source)], json!({}));
+    assert!(table(&extraction).is_empty());
+    assert_eq!(
+        unresolved(&extraction),
+        [(
+            "unresolved:src/c.controller.ts:C.list".to_owned(),
+            "the controller's path is computed".to_owned()
+        )]
+    );
+}

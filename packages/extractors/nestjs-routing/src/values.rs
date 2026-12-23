@@ -7,6 +7,7 @@ mod jsonc;
 mod modules;
 mod scope;
 
+use crate::constants::MAX_VALUE_CHARS;
 use crate::controllers::Paths;
 use crate::lexer::{Kind, Token, template, tokenize};
 use crate::scan::{Scanned, scan};
@@ -94,7 +95,11 @@ impl<'r> Values<'r> {
                 let parts = template(&one.text)?;
                 let mut value = parts.texts.first()?.clone();
                 for (substitution, text) in parts.substitutions.iter().zip(&parts.texts[1..]) {
-                    value.push_str(&self.evaluate(file, substitution, within, depth + 1, seen)?);
+                    let part = self.evaluate(file, substitution, within, depth + 1, seen)?;
+                    if value.len() + part.len() + text.len() > MAX_VALUE_CHARS {
+                        return None;
+                    }
+                    value.push_str(&part);
                     value.push_str(text);
                 }
                 Some(value)
@@ -105,7 +110,7 @@ impl<'r> Values<'r> {
 
     /// The value of the name or member `names` (`PREFIX`, `ApiPath.Rest`, `paths.ApiPath.Rest`) in `file`.
     fn named(&mut self, file: &str, names: &[String], within: Option<&str>, depth: usize, seen: &Seen) -> Option<String> {
-        let key = (file.to_owned(), names.join("."));
+        let key = (file.to_owned(), lookup(names, within));
         if within.is_none()
             && let Some(value) = self.known.get(&key)
         {
@@ -129,6 +134,13 @@ impl<'r> Values<'r> {
         }
         self.imported[path].clone().map(Module::Imported)
     }
+}
+
+/// What a lookup of `names` in a module looks up, inside the enum `within` when it is in a member's initializer, where a
+/// sibling member's name means the member.
+fn lookup(names: &[String], within: Option<&str>) -> String {
+    let names = names.join(".");
+    within.map_or_else(|| names.clone(), |within| format!("{within} {names}"))
 }
 
 /// `tokens` without a last `as` type assertion: `'api' as const`.
@@ -159,15 +171,29 @@ impl Routing<'_> {
     /// computed stays so, for the routes stage to list as unresolved.
     pub fn read_values(&mut self) -> Result<()> {
         let mut values = Values::new(self.cx, &self.files)?;
+        // A class inside a function may see a parameter or local that shadows the module's name, so its paths stay
+        // computed.
+        let module_scope = |file: &str, class: &str| {
+            let declaring = self.files.iter().filter(|source| source.path == file);
+            let mut classes = declaring
+                .flat_map(|source| &source.scanned.classes)
+                .filter(|found| found.name == class);
+            classes.next().is_some_and(|found| found.module_scope) && classes.next().is_none()
+        };
         for controller in &mut self.controllers {
             if let Paths::Computed(text) = &controller.paths
+                && module_scope(&controller.file, &controller.class)
                 && let Some(paths) = values.paths(&controller.file, text)
             {
                 controller.paths = Paths::Listed(paths);
             }
             for handler in &mut controller.handlers {
-                let file = handler.inherited.as_ref().map_or(&controller.file, |(_, file)| file);
+                let (class, file) = handler
+                    .inherited
+                    .as_ref()
+                    .map_or((&controller.class, &controller.file), |(class, file)| (class, file));
                 if let Paths::Computed(text) = &handler.paths
+                    && module_scope(file, class)
                     && let Some(paths) = values.paths(file, text)
                 {
                     handler.paths = Paths::Listed(paths);

@@ -7,6 +7,7 @@
 mod assigned;
 mod declarations;
 mod ends;
+mod enums;
 mod exports;
 mod functions;
 mod headers;
@@ -16,6 +17,7 @@ mod members;
 use crate::lexer::{Token, tokenize};
 use crate::syntax::{Expr, arguments, closing, written};
 use anyhow::Result;
+use std::collections::BTreeSet;
 use std::ops::Range;
 
 pub use functions::functions;
@@ -75,6 +77,9 @@ pub struct Class {
     pub methods: Vec<Method>,
     /// The class it extends, as written (`BaseController<Order>`), when it extends one.
     pub extends: Option<String>,
+    /// Whether it is declared at its module's top level, where a name its decorators use is the module's own; inside a
+    /// function, a parameter or local may shadow it.
+    pub module_scope: bool,
 }
 
 impl Class {
@@ -140,6 +145,8 @@ pub struct Constant {
     /// Its value as written, when it is a string, a template literal or a name or member (`ApiPath.Rest`), an `as`
     /// assertion after it left out; `None` for any other value, or none.
     pub value: Option<String>,
+    /// Whether `export` declares it, so another module may import it by its name.
+    pub exported: bool,
     pub line: usize,
 }
 
@@ -149,6 +156,8 @@ pub struct Enum {
     pub name: String,
     /// Each member and its initializer as written; `None` for a member without one.
     pub members: Vec<(String, Option<String>)>,
+    /// Whether `export` declares it, so another module may import it by its name.
+    pub exported: bool,
     pub line: usize,
 }
 
@@ -241,8 +250,22 @@ pub fn decorator(tokens: &[Token], at: usize) -> Option<(Decorator, usize)> {
 /// Modifiers that may come between a class's decorators and its `class` keyword.
 const CLASS_MODIFIERS: [&str; 4] = ["export", "default", "abstract", "declare"];
 
+/// The indexes of the `class` keywords at the top level of `tokens`, inside no bracket.
+fn top_level_classes(tokens: &[Token]) -> BTreeSet<usize> {
+    let mut found = BTreeSet::new();
+    let mut at = 0;
+    while at < tokens.len() {
+        if tokens[at].is_word("class") {
+            found.insert(at);
+        }
+        at = closing(tokens, at).map_or(at + 1, |close| close + 1);
+    }
+    found
+}
+
 /// Every class in `tokens`, with the decorators before it; a class inside another class's body isn't read.
 fn classes(tokens: &[Token]) -> Vec<Class> {
+    let top = top_level_classes(tokens);
     let mut classes = Vec::new();
     let mut pending = Vec::new();
     let mut at = 0;
@@ -257,7 +280,8 @@ fn classes(tokens: &[Token]) -> Vec<Class> {
         }
         let member = at > 0 && (tokens[at - 1].is(".") || tokens[at - 1].is("?."));
         if token.is_word("class") && !member {
-            let (class, next) = members::class(tokens, at, std::mem::take(&mut pending));
+            let (mut class, next) = members::class(tokens, at, std::mem::take(&mut pending));
+            class.module_scope = top.contains(&at);
             classes.push(class);
             at = next;
             continue;

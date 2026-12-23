@@ -113,8 +113,12 @@ imports, and the `compilerOptions.paths` and `baseUrl` of the nearest
 `tsconfig.json` (and the files it extends within the repository), reading a
 module outside `sources` when a path's value is there. It follows at most 16
 references (imports, re-exports and constants that name another), and a cycle of
-references ends. A package's exports, a `let`, a numeric enum member, an
-object's property, a concatenation (`'a' + b`) and a call stay computed.
+references ends. Only what a module exports is imported from it, as TypeScript
+reads it: a private `const` never hides a name the module re-exports. A
+package's exports, a `let`, a numeric enum member, an object's property, a
+concatenation (`'a' + b`), a call, a value longer than 2,048 characters, and a
+path in a class declared inside a function (where a parameter may shadow the
+module's name) stay computed.
 
 Each route becomes a `route` entity labeled with its method and path
 (`GET /api/orders/:id`). Its signature names the controller and handler, then

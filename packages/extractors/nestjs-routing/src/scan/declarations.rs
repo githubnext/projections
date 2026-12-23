@@ -2,10 +2,11 @@
 //! exports. Values are kept as written, for [`crate::values`] to read; nothing is evaluated.
 
 use super::ends::{continues, ends_expression};
+use super::enums::enumeration;
 use super::exports::exports;
 use super::{Constant, Enum, Export};
 use crate::lexer::{Kind, Token};
-use crate::syntax::{closing, split, written};
+use crate::syntax::{closing, written};
 
 /// What [`declarations`] finds.
 #[derive(Default)]
@@ -26,9 +27,9 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
         let next = if member {
             None
         } else if token.is_word("const") && !tokens.get(at + 1).is_some_and(|next| next.is_word("enum")) {
-            Some(constants(tokens, at + 1, &mut found.constants))
+            Some(constants(tokens, at + 1, exported(tokens, at), &mut found.constants))
         } else if token.is_word("enum") {
-            enumeration(tokens, at, &mut found.enums)
+            enumeration(tokens, at, exported(tokens, at), &mut found.enums)
         } else if token.is_word("export") {
             exports(tokens, at, &mut found.exports)
         } else {
@@ -41,6 +42,16 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
         };
     }
     found
+}
+
+/// Whether the declaration whose keyword is at `at` (`const`, `enum`) is exported: `export` before it, past `declare`
+/// and a `const enum`'s `const`.
+fn exported(tokens: &[Token], at: usize) -> bool {
+    let mut before = at;
+    while before > 0 && (tokens[before - 1].is_word("declare") || tokens[before - 1].is_word("const")) {
+        before -= 1;
+    }
+    before > 0 && tokens[before - 1].is_word("export")
 }
 
 /// The end of the value at `at` that [`crate::values`] may read (a string, a template literal, or a name or member such
@@ -79,8 +90,9 @@ fn ends(tokens: &[Token], end: usize) -> bool {
 }
 
 /// The declarators of the `const` declaration whose first name is at `at`, each with its value as written when it is
-/// one [`operand`] reads; returns where reading stopped. A destructuring pattern declares nothing read.
-fn constants(tokens: &[Token], mut at: usize, found: &mut Vec<Constant>) -> usize {
+/// one [`operand`] reads (`exported` when the declaration is); returns where reading stopped. A destructuring pattern
+/// declares nothing read.
+fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Constant>) -> usize {
     loop {
         let Some(name) = tokens.get(at).filter(|name| name.kind == Kind::Ident) else {
             return at;
@@ -92,20 +104,36 @@ fn constants(tokens: &[Token], mut at: usize, found: &mut Vec<Constant>) -> usiz
         let mut value = None;
         if tokens.get(at).is_some_and(|equals| equals.is("=")) {
             at += 1;
-            if let Some((kept, end)) = operand(tokens, at).filter(|(_, end)| ends(tokens, *end)) {
-                value = Some(written(&tokens[at..kept]));
-                at = end;
+            match operand(tokens, at).filter(|(_, end)| ends(tokens, *end)) {
+                Some((kept, end)) => {
+                    value = Some(written(&tokens[at..kept]));
+                    at = end;
+                }
+                None => at = declarator_end(tokens, at),
             }
         }
         found.push(Constant {
             name: name.text.clone(),
             value,
+            exported,
             line: name.line,
         });
         if !tokens.get(at).is_some_and(|comma| comma.is(",")) {
             return at;
         }
         at += 1;
+    }
+}
+
+/// Where a value that starts at `from` ends: at a `,` or `;` outside its brackets, or a line break where the statement
+/// can't go on.
+fn declarator_end(tokens: &[Token], from: usize) -> usize {
+    let mut at = from;
+    loop {
+        at = closing(tokens, at).map_or(at + 1, |close| close + 1);
+        if at >= tokens.len() || ends(tokens, at) {
+            return at;
+        }
     }
 }
 
@@ -127,31 +155,4 @@ fn annotation_end(tokens: &[Token], from: usize) -> usize {
         at += 1;
     }
     at
-}
-
-/// The enum declared at `at` (its `enum` keyword), each member with its initializer as written; returns the index past
-/// its body.
-fn enumeration(tokens: &[Token], at: usize, found: &mut Vec<Enum>) -> Option<usize> {
-    let name = tokens.get(at + 1).filter(|name| name.kind == Kind::Ident)?;
-    let open = at + 2;
-    let close = tokens.get(open).filter(|open| open.is("{")).and_then(|_| closing(tokens, open))?;
-    let mut members = Vec::new();
-    for part in split(&tokens[open + 1..close], false) {
-        let member = match part.first() {
-            Some(member) if member.kind == Kind::Ident => member.text.clone(),
-            Some(member) if member.kind == Kind::Str => member.value.clone().unwrap_or_default(),
-            _ => continue,
-        };
-        let value = match part {
-            [_, equals, value @ ..] if equals.is("=") && !value.is_empty() => Some(written(value)),
-            _ => None,
-        };
-        members.push((member, value));
-    }
-    found.push(Enum {
-        name: name.text.clone(),
-        members,
-        line: name.line,
-    });
-    Some(close + 1)
 }

@@ -53,7 +53,9 @@ Each layer returns typed facts and never decides what the extraction includes:
   paths a path argument gives, when they are built from string enum members,
   `const` strings and template literals of them, followed through relative
   imports, re-exports and the nearest `tsconfig.json`'s `paths` and `baseUrl`,
-  at most `constants::MAX_REFERENCES` references deep.
+  at most `constants::MAX_REFERENCES` references deep and
+  `constants::MAX_VALUE_CHARS` characters long. The values stage reads only the
+  paths of classes declared at a module's top level (`Class::module_scope`).
 - `Nest::of(imports, packages)` says which of a file's names are NestJS's
   exports; `Controller::read(file, class, nest)` reads a class `@Controller`
   decorates into a `Controller` and its `Handler`s, and

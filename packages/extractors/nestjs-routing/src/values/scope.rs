@@ -1,7 +1,7 @@
 //! What a name means in a module: a `const`, an enum's member, or what an import binds, followed to the module that
 //! exports it through its export lists and re-exports.
 
-use super::{Seen, Values};
+use super::{Seen, Values, lookup};
 use crate::constants::MAX_REFERENCES;
 use crate::scan::Scanned;
 
@@ -9,7 +9,7 @@ impl Values<'_> {
     /// The value `names` has in `file`'s own scope: a sibling member of the enum `within`, a `const`, an enum's member,
     /// or what an import binds.
     pub(super) fn local(&mut self, file: &str, names: &[String], within: Option<&str>, depth: usize, seen: &mut Seen) -> Option<String> {
-        if depth > MAX_REFERENCES || !seen.insert((file.to_owned(), names.join("."))) {
+        if depth > MAX_REFERENCES || !seen.insert((file.to_owned(), lookup(names, within))) {
             return None;
         }
         let module = self.module(file)?;
@@ -61,8 +61,9 @@ impl Values<'_> {
                 }
             };
         }
-        let declared =
-            module.constants.iter().any(|constant| &constant.name == first) || module.enums.iter().any(|declared| &declared.name == first);
+        // Only an exported declaration is the module's export: a private one never hides what it re-exports.
+        let declared = module.constants.iter().any(|constant| constant.exported && &constant.name == first)
+            || module.enums.iter().any(|declared| declared.exported && &declared.name == first);
         if declared {
             return self.local(path, names, None, depth + 1, seen);
         }

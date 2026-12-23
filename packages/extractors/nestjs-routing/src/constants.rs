@@ -39,3 +39,7 @@ pub const SCRIPT_EXTENSIONS: [(&str, &str); 3] = [(".js", ".ts"), (".mjs", ".mts
 /// The tsconfig whose `compilerOptions.paths` and `baseUrl` resolve a file's module specifiers: the nearest one in its
 /// directory or a directory above it.
 pub const TSCONFIG: &str = "tsconfig.json";
+
+/// How many characters a value built from static values may have: far more than any route's path, so a template that
+/// repeats another (`${A}${A}…`, nested) stays computed rather than grows without bound.
+pub const MAX_VALUE_CHARS: usize = 2048;

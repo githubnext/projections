@@ -7,7 +7,7 @@
 //! only what the input requires is direct.
 
 use crate::model::{DEPENDENCIES, Declaration, Dependency, Locked, Lockfile};
-use crate::requirement;
+use crate::requirement::{self, Requirement};
 use anyhow::Result;
 use projections_extractor_sdk::parent;
 use projections_extractor_sdk::redaction::{url_without_credentials, without_credentials};
@@ -177,7 +177,7 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         }
         // Per-requirement options (`--hash=…`) follow the requirement.
         let requirement_text = line.split(" --").next().unwrap_or_default().trim();
-        let indexed = requirement::parse(requirement_text).filter(|r| r.url.is_none());
+        let indexed = requirement::parse(requirement_text).filter(|r| from_index(requirement_text, r));
         match indexed {
             Some(r) => {
                 let version = r.specifier.as_deref().and_then(pinned);
@@ -206,6 +206,38 @@ fn lines(file: &str, text: &str) -> (Vec<Pin>, Vec<String>, Vec<String>) {
         }
     }
     (pins, includes, skipped)
+}
+
+/// The operators a version specifier's clauses start with, longest first (PEP 440).
+const OPERATORS: [&str; 8] = ["===", "~=", "==", "!=", "<=", ">=", "<", ">"];
+/// The endings of a local archive a requirements line can name in place of a package (`demo-1.0.tar.gz`).
+const ARCHIVES: [&str; 6] = [".whl", ".zip", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz"];
+
+/// Whether `requirement`, written `text`, names a package to install from an index, by its name alone or with a version
+/// specifier: not a URL, a VCS reference, a path or an archive, which [`requirement::parse`] reads as a name with what
+/// follows it as a specifier (`https` and `://…`).
+fn from_index(text: &str, requirement: &Requirement) -> bool {
+    let name = text
+        .split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')))
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let archive = ARCHIVES.iter().any(|ending| name.ends_with(ending));
+    let specified = requirement
+        .specifier
+        .as_deref()
+        .is_none_or(|specifier| specifier.split(',').all(version_clause));
+    requirement.url.is_none() && !archive && specified
+}
+
+/// Whether `clause` compares a version (`>=1.2`, `== 1.*`, `!=2.0.0rc1`), as PEP 440 writes a specifier's clause.
+fn version_clause(clause: &str) -> bool {
+    let clause = clause.trim();
+    OPERATORS
+        .iter()
+        .find_map(|operator| clause.strip_prefix(operator))
+        .map(str::trim)
+        .is_some_and(|version| !version.is_empty() && version.chars().all(|c| c.is_ascii_alphanumeric() || ".*+!_-".contains(c)))
 }
 
 /// The one version `specifier` pins (`==1.2.3`, `===1.2.3`), else `None`: it declares a range.
@@ -289,10 +321,13 @@ mod tests {
             &["requirements.txt".into()],
             &read(&[(
                 "requirements.txt",
-                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n-r https://user:canary-python@files.example.test/base.txt\n-rhttps://canary-python@files.example.test/compact.txt?ref=main\n--requirement=https://canary-python@files.example.test/long.txt\n-egit+https://canary-python@git.example.test/b.git#egg=b\n",
+                "-e git+https://canary-python@git.example.test/a.git#egg=a\ntool @ https://user:canary-python@files.example.test/tool.whl\n-r https://user:canary-python@files.example.test/base.txt\n-rhttps://canary-python@files.example.test/compact.txt?ref=main\n--requirement=https://canary-python@files.example.test/long.txt\n-egit+https://canary-python@git.example.test/b.git#egg=b\n\
+                 https://user:canary-python@files.example.test/pkg.whl\n\
+                 git+https://canary-python@git.example.test/c.git#egg=c\ndist/demo-1.0.tar.gz\ndemo-1.0.tar.gz\n",
             )]),
         )
         .unwrap();
+        assert!(lockfile.root.is_empty(), "{:?}", lockfile.root);
         assert_eq!(
             lockfile.skipped,
             [
@@ -301,7 +336,11 @@ mod tests {
                 json!(["requirements.txt", "-r https://files.example.test/base.txt"]),
                 json!(["requirements.txt", "-rhttps://files.example.test/compact.txt?ref=main"]),
                 json!(["requirements.txt", "--requirement=https://files.example.test/long.txt"]),
-                json!(["requirements.txt", "-egit+https://git.example.test/b.git#egg=b"])
+                json!(["requirements.txt", "-egit+https://git.example.test/b.git#egg=b"]),
+                json!(["requirements.txt", "https://files.example.test/pkg.whl"]),
+                json!(["requirements.txt", "git+https://git.example.test/c.git#egg=c"]),
+                json!(["requirements.txt", "dist/demo-1.0.tar.gz"]),
+                json!(["requirements.txt", "demo-1.0.tar.gz"])
             ]
         );
     }

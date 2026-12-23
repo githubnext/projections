@@ -290,7 +290,7 @@ impl<'c> Database<'c> {
                 if !lockfile.skipped.is_empty() {
                     metadata["skipped"] = json!(lockfile.skipped);
                     limitations.push(
-                        "Requirement lines that name no package to install from an index (URLs, editable installs) aren't in the graph; metadata.skipped lists them.",
+                        "Requirement lines that name no package to install from an index (URLs, paths, archives, editable installs) aren't in the graph; metadata.skipped lists them.",
                     );
                 }
             }

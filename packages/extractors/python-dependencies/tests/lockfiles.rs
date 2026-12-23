@@ -1211,6 +1211,21 @@ fn relaxing_a_pinned_requirement_to_a_range_compares_as_a_changed_specifier() {
             "dependency:[\".\",\"dependencies\",\"requirements.txt\",\"click-repl\"] modified"
         ]
     );
+    // A range points at the package without a version, even beside a pin of that name for other environments.
+    let root = scratch(
+        "range-beside-pin",
+        &[(
+            "requirements.txt",
+            "numpy==1.26.4 ; python_version < '3.10'\nnumpy>=2 ; python_version >= '3.10'\n",
+        )],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&root);
+    let numpy: Vec<(&Value, Option<&Value>)> = edges(&extraction, "project-root", "dependencies")
+        .into_iter()
+        .map(|(_, _, data)| (&data["version"], data.get("resolved")))
+        .collect();
+    assert_eq!(numpy, [(&json!(">=2"), None), (&json!("==1.26.4"), Some(&json!("1.26.4")))]);
     // A range changing is a changed specifier too.
     let (before, after) = (requirements(">=0.4.1"), requirements(">=0.4.2"));
     let changes = compare_files("range-change", &[("requirements.txt", &before)], &[("requirements.txt", &after)]);

@@ -91,6 +91,12 @@ impl Declaration {
         self.file.is_some() && self.pinned.is_none()
     }
 
+    /// What it depends on, for a lockfile to resolve: none for a requirements file's range, which points at the package
+    /// by its name without a version, even beside a pin of that name, whose environment can differ.
+    pub fn resolvable(&self) -> Option<&Dependency> {
+        (!self.declares_range()).then_some(&self.dependency)
+    }
+
     /// Whether `lockfile` leaves it unresolved when no locked package is its target: a lockfile was read, and it isn't
     /// a requirements file's range, which nothing resolves without one.
     pub fn unresolved_in(&self, lockfile: Option<&Lockfile>) -> bool {

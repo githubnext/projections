@@ -178,6 +178,17 @@ fn a_name_bound_more_than_once_or_changed_stays_computed() {
         ("imported", format!("{requires}from deps import requires\n")),
         ("a parameter", format!("{requires}def build(requires):\n    pass\n")),
         ("deleted", format!("{requires}del requires\n")),
+        (
+            "unpacked in a loop",
+            format!("{requires}for _, requires in [(None, ['pandas'])]:\n    pass\n"),
+        ),
+        ("aliased", format!("{requires}alias = requires\nalias.append('pandas')\n")),
+        ("passed to a call", format!("{requires}add_extras(requires)\n")),
+        ("after a semicolon", "VERSION = '1'; requires = ['numpy']\n".to_owned()),
+        (
+            "under a one-line if",
+            "if WINDOWS: VERSION = '1'; requires = ['numpy']\n".to_owned(),
+        ),
         ("computed", "requires = load('requirements.txt')\n".to_owned()),
         ("continued", "requires = \\\n    load()\n".to_owned()),
         ("never bound", String::new()),

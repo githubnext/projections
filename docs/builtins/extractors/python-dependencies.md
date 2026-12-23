@@ -158,8 +158,8 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
 - Requirements files record no dependency graph: without `# via` annotations
   every requirement is a direct dependency. A range shows its specifier without
   a resolved version, and what it pulls in isn't in the graph. Lines that name
-  no package to install from an index (URLs, editable installs) are left out and
-  listed in `metadata.skipped`.
+  no package to install from an index (URLs, paths, archives, editable installs)
+  are left out and listed in `metadata.skipped`.
 - `poetry.lock` and `pdm.lock` don't record which of several locked copies of a
   name a dependency uses, so a dependency on such a name points at every copy.
 - Build requirements are recorded as the project's `buildRequires` field, not
@@ -169,8 +169,9 @@ packages") to keep the diff focused; toggle **All packages** to expand them.
   workspaces have several projects.
 - `setup.py` is never run: an `install_requires` or `extras_require` it
   computes, or passes through `**`, isn't read. A name counts as computed unless
-  the module binds it exactly once, at its top level, to a literal, and nothing
-  changes it after (`+=`, `.append`, an assignment under `if`). The extraction's
+  the module binds it exactly once, at its top level, to a literal, and mentions
+  it nowhere else but as a keyword argument of `setup()`: `+=`, `.append`, an
+  alias, a loop or an assignment under `if` keep it computed. The extraction's
   limitations say which, with the line, as they say when nothing declares the
   project's dependencies where it reads them.
 - Because it reads lockfiles rather than querying an index, it doesn't include

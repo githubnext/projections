@@ -14,22 +14,6 @@ impl Token {
     pub(super) fn op(op: &str) -> Token {
         Token::Op(op.to_owned())
     }
-
-    /// The name it is, if it is one.
-    pub(super) fn as_name(&self) -> Option<&str> {
-        match self {
-            Token::Name(name) => Some(name),
-            _ => None,
-        }
-    }
-
-    /// The operator it is, if it is one.
-    pub(super) fn as_op(&self) -> Option<&str> {
-        match self {
-            Token::Op(op) => Some(op),
-            _ => None,
-        }
-    }
 }
 
 /// A token and the line (from 1) it starts on.

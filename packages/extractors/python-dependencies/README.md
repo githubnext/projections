@@ -93,10 +93,11 @@ root's setuptools files without running anything, as setuptools merges them:
   once to such a literal (`requires = [...]` then
   `setup(install_requires=requires)`), read with the assignment's lines as
   evidence. `setup.py` is tokenized, never run, so a value it computes isn't
-  read: a call, `[...] + extra`, an f-string, or a name bound more than once,
-  changed after (`+=`, `.append`), bound under `if`, in a loop or a function, or
-  imported. A keyword `setup.py` passes overrides `setup.cfg`'s, unless it is
-  empty, which setuptools fills from `setup.cfg`.
+  read: a call, `[...] + extra`, an f-string, or a name the module binds more
+  than once, or other than alone at the start of a top-level line, or mentions
+  anywhere but as a keyword argument of `setup()` (`+=`, `.append`, an alias, a
+  loop, an import, a call it's passed to). A keyword `setup.py` passes overrides
+  `setup.cfg`'s, unless it is empty, which setuptools fills from `setup.cfg`.
 - **`setup.cfg`**: `[options] install_requires` and `[options.extras_require]`,
   one requirement per line (a value on one line is split at `;`, as setuptools
   splits it), or a `file:` directive's files.
@@ -145,7 +146,8 @@ Each lockfile is parsed, not resolved by running the manager:
   range instead (`>=`, `~=`, `<`, `!=`, several of them, `==1.*`, or a name
   alone) is a direct dependency with its specifier, extras and marker and no
   resolved version, pointing at a `package:<name>` without one, as a
-  `pyproject.toml` dependency without a lockfile does; it isn't in
+  `pyproject.toml` dependency without a lockfile does, even beside a pin of that
+  name (which may be for another environment); it isn't in
   `metadata.unresolved`. So relaxing a pin to a range, or changing a range,
   compares as a changed specifier, not a removal. Requirements files record no
   graph, except where `pip-compile` or `uv pip compile` annotated each pin with
@@ -154,11 +156,11 @@ Each lockfile is parsed, not resolved by running the manager:
   pin pulls in is that pin's dependency, and only pins an input requires
   (`# via -r requirements.in`, `# via app (pyproject.toml)`) or nothing
   annotates are direct. Lines that name no package to install from an index
-  (URLs, VCS references and `-e` editable installs) are listed in
-  `metadata.skipped`; constraints (`-c`) and index options aren't requirements
-  and are ignored. A pinned package's evidence is the files that pin it, in the
-  order they were read, rather than a lockfile, and so is the evidence of the
-  dependencies a `# via` annotation gives it.
+  (URLs, VCS references, paths, archives and `-e` editable installs) are listed
+  in `metadata.skipped`; constraints (`-c`) and index options aren't
+  requirements and are ignored. A pinned package's evidence is the files that
+  pin it, in the order they were read, rather than a lockfile, and so is the
+  evidence of the dependencies a `# via` annotation gives it.
 
 The packages in the graph are those a project reaches. A package's extras are
 followed only where a dependency in the graph requests them (`httpx[http2]` adds

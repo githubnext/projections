@@ -39,7 +39,8 @@ pub(super) fn setup_py(text: &str) -> SetupPy {
         return py;
     };
     py.called = true;
-    for argument in arguments(&tokens[call + 2..]) {
+    let arguments = arguments(&tokens[call + 2..]);
+    for argument in arguments.iter().copied() {
         match argument {
             [first, ..] if first.token == Token::op("**") => py.splat = py.splat.or(Some(first.line)),
             [name, equals, value @ ..] if equals.token == Token::op("=") => {
@@ -58,7 +59,7 @@ pub(super) fn setup_py(text: &str) -> SetupPy {
                         Spanned {
                             token: Token::Name(bound), ..
                         },
-                    ] if lists => bound_once(&tokens, bound),
+                    ] if lists => bound_once(&tokens, &arguments, bound),
                     value => literal(value),
                 };
                 *slot = Some(Argument { line: name.line, value });

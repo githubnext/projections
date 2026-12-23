@@ -56,7 +56,9 @@ export class Companions {
 
 /**
  * How a container's member keys against a drawn member. An interface's members have no side: one typing a value merged
- * into the export (`declare const Shape: ShapeConstructor`) keys as that value's static.
+ * into the export (`declare const Shape: ShapeConstructor`) keys as that value's static. The container is one declaring
+ * the static's own symbol (`ShapeConstructor`, or `Shape` for `declare const Shape: Shape`), never the export's interface
+ * for a static declared elsewhere, so an instance member of the same name isn't taken for it.
  */
 export function keyIn(ts: typeof TypeScript, container: Node, element: Node, member: Member): MemberKey | undefined {
   const key = elementKey(ts, element)

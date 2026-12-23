@@ -246,3 +246,18 @@ export namespace Widget { export const version = 1 }
   assert.equal(printed.get('Mode'), `export type * from "<module>";\nexport type Mode = 'off' | 'on';`)
   assert.equal(printed.get('Widget'), 'export type * from "<module>";\nexport declare class Widget {\n}')
 })
+
+test("a merged value's static and the type's instance member of the same name each print their own declaration", async t => {
+  const merged = `export interface Shape { make(): string }
+export const Shape = { make(): number { return 1 } };
+export interface Factory { make(): string }
+export declare const Factory: FactoryConstructor;
+interface FactoryConstructor { make(): Factory }
+`
+  const printed = texts(await extract(t, {'src/merged.ts': merged, 'src/index.ts': 'export * from "./merged.js";\n'}))
+  assert.equal(printed.get('Shape:instance:make'), 'make(): string;')
+  assert.equal(printed.get('Shape:static:make'), 'make(): number;')
+  // A static typed by another interface is that interface's member, not the export's own.
+  assert.equal(printed.get('Factory:instance:make'), 'make(): string;')
+  assert.equal(printed.get('Factory:static:make'), 'make(): Factory;')
+})

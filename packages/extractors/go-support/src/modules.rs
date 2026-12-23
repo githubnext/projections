@@ -135,7 +135,7 @@ pub(crate) fn sums(root: &Path, directory: &Path) -> Vec<PathBuf> {
 
 /// `path` with its `.` and `..` resolved as written, when that stays within `root`:
 /// a workspace member elsewhere is no business of the repository's.
-fn within(root: &Path, path: &Path) -> Option<PathBuf> {
+pub(crate) fn within(root: &Path, path: &Path) -> Option<PathBuf> {
     let mut resolved = PathBuf::new();
     for component in path.components() {
         match component {

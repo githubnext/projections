@@ -2,8 +2,8 @@
 //! `projections explore` reads without running the module's Go, so it reports the same shortfall the extraction would
 //! fail with.
 //!
-//! Go reads the requirement from the `go` and `toolchain` lines of the module's `go.mod`, or, when a `go.work` in its
-//! directory or above makes it part of a workspace, from that file's ([`requirement`]). The built-ins run Go with
+//! Go reads the requirement from the `go` and `toolchain` lines of the module's `go.mod`, or, when a `go.work` makes it
+//! part of a workspace, from that file's and those of the modules it uses ([`requirement`]). The built-ins run Go with
 //! `GOTOOLCHAIN=local`, so a `go` older than the `go` line fails rather than switching to a newer toolchain; one granted
 //! `GOTOOLCHAIN=auto` switches, downloading the toolchain unless its module cache holds it.
 
@@ -39,22 +39,63 @@ impl Requirement {
     }
 }
 
-/// The requirement of the module in `module`, within the checkout at `root`: the nearest `go.work` at or above it
-/// within `root`, when there is one, else its `go.mod`. `None` when neither names a version.
-pub fn requirement(root: &Path, module: &Path) -> Option<Requirement> {
-    let workspace = module
-        .ancestors()
-        .take_while(|ancestor| ancestor.starts_with(root))
-        .map(|ancestor| ancestor.join("go.work"))
-        .find(|file| file.is_file());
-    let file = workspace.unwrap_or_else(|| module.join("go.mod"));
-    let text = std::fs::read_to_string(&file).ok()?;
-    let go = directive(&text, "go").filter(|version| valid(version)).map(str::to_owned);
-    let toolchain = directive(&text, "toolchain")
+/// The requirement of the module in `module`, within the checkout at `root`, as Go reads it with `GOWORK` set to
+/// `gowork`. Outside a workspace it is the module's `go.mod`'s. In one (the `go.work` that `gowork` names, else the
+/// nearest at or above `module` within `root`, none when it is `off`) the toolchain line is the `go.work`'s, and the
+/// `go` line the newest of the `go.work`'s and those of the `go.mod` of each module it uses within `root` and of the
+/// module itself: Go needs every one of them. `None` when none names a version.
+pub fn requirement(root: &Path, module: &Path, gowork: Option<&str>) -> Option<Requirement> {
+    let workspace = match gowork.filter(|gowork| !gowork.is_empty()) {
+        Some("off") => None,
+        Some(named) => Some(PathBuf::from(named)),
+        None => module
+            .ancestors()
+            .take_while(|ancestor| ancestor.starts_with(root))
+            .map(|ancestor| ancestor.join("go.work"))
+            .find(|file| file.is_file()),
+    };
+    let read = |file: &Path| std::fs::read_to_string(file).ok();
+    let go_line = |text: &str| directive(text, "go").filter(|version| valid(version)).map(str::to_owned);
+    let module_file = module.join("go.mod");
+    let Some(workspace) = workspace else {
+        let text = read(&module_file)?;
+        let toolchain = toolchain_line(&text);
+        let go = go_line(&text);
+        return (go.is_some() || toolchain.is_some()).then_some(Requirement {
+            file: module_file,
+            go,
+            toolchain,
+        });
+    };
+    let text = read(&workspace)?;
+    let directory = workspace.parent().unwrap_or(Path::new(""));
+    let members = super::modules::members_of(&text)
+        .into_iter()
+        .filter_map(|member| super::modules::within(root, &directory.join(member)))
+        .map(|member| member.join("go.mod"));
+    let mut newest: Option<(String, PathBuf)> = go_line(&text).map(|go| (go, workspace.clone()));
+    for file in members.chain(std::iter::once(module_file)) {
+        let Some(go) = read(&file).as_deref().and_then(go_line) else {
+            continue;
+        };
+        if newest.as_ref().is_none_or(|(known, _)| compare(&go, known) == Ordering::Greater) {
+            newest = Some((go, file));
+        }
+    }
+    let toolchain = toolchain_line(&text);
+    let (go, file) = match newest {
+        Some((go, file)) => (Some(go), file),
+        None => (None, workspace),
+    };
+    (go.is_some() || toolchain.is_some()).then_some(Requirement { file, go, toolchain })
+}
+
+/// The `toolchain` line of a `go.mod` or `go.work`, without its `go` prefix.
+fn toolchain_line(text: &str) -> Option<String> {
+    directive(text, "toolchain")
         .and_then(|toolchain| toolchain.strip_prefix("go"))
         .filter(|version| valid(version))
-        .map(str::to_owned);
-    (go.is_some() || toolchain.is_some()).then_some(Requirement { file, go, toolchain })
+        .map(str::to_owned)
 }
 
 /// The value of the last `name` directive in a `go.mod` or `go.work`, comments left out: its first word, after any
@@ -166,15 +207,30 @@ mod tests {
             "module example.com/api\n\ngo\t1.27.5 // as CI\n\ntoolchain go1.28.1\n",
         )
         .unwrap();
-        let found = requirement(&root, &module).unwrap();
+        let found = requirement(&root, &module, None).unwrap();
         assert_eq!((found.go.as_deref(), found.toolchain.as_deref()), (Some("1.27.5"), Some("1.28.1")));
         assert_eq!(found.newest(), Some("1.28.1"));
+        // In a workspace, the go.work's toolchain line counts, and the newest go line of it and the modules it uses.
         std::fs::write(root.join("go.work"), "go 1.27.6\n\nuse ./services/api\n").unwrap();
-        let found = requirement(&root, &module).unwrap();
+        let found = requirement(&root, &module, None).unwrap();
         assert_eq!(found.file, root.join("go.work"));
         assert_eq!((found.go.as_deref(), found.newest()), (Some("1.27.6"), Some("1.27.6")));
+        std::fs::create_dir_all(root.join("tools")).unwrap();
+        std::fs::write(root.join("tools/go.mod"), "module example.com/tools\n\ngo 1.28.0\n").unwrap();
+        std::fs::write(root.join("go.work"), "go 1.27.6\n\nuse (\n\t./services/api\n\t./tools\n)\n").unwrap();
+        let found = requirement(&root, &module, None).unwrap();
+        assert_eq!(
+            (found.file.clone(), found.go.as_deref()),
+            (root.join("tools/go.mod"), Some("1.28.0"))
+        );
+        // GOWORK=off leaves the workspace out; GOWORK naming one reads it.
+        assert_eq!(requirement(&root, &module, Some("off")).unwrap().file, module.join("go.mod"));
+        let named = root.join("tools/dev.work");
+        std::fs::write(&named, "go 1.29.0\n").unwrap();
+        let found = requirement(&root, &module, named.to_str()).unwrap();
+        assert_eq!((found.file.clone(), found.go.as_deref()), (named, Some("1.29.0")));
         // A go.work above the checkout isn't the module's.
-        assert_eq!(requirement(&module, &module).unwrap().file, module.join("go.mod"));
+        assert_eq!(requirement(&module, &module, None).unwrap().file, module.join("go.mod"));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

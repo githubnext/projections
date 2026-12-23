@@ -25,6 +25,9 @@ const SWITCHES: &str = "auto";
 /// The `GOTOOLCHAIN` mode that switches only to a toolchain found on `PATH` (`go1.27.5`), which explore doesn't follow.
 const ON_PATH: &str = "path";
 
+/// The variable that names the workspace (`go.work`) Go reads, or turns workspaces `off`.
+const WORKSPACE_VARIABLE: &str = "GOWORK";
+
 /// Where a module cache keeps the toolchains Go downloaded as modules (`golang.org/toolchain`).
 const TOOLCHAIN_MODULES: &str = "cache/download/golang.org/toolchain/@v";
 
@@ -99,8 +102,9 @@ fn unmet(
         return None;
     }
     let module = project.join(inputs["module"].as_str().unwrap_or_default());
-    // Go finds a workspace's go.work anywhere above the module; one above the checkout is no business of its.
-    let requirement = go_toolchain::requirement(root, &module)?;
+    // Go finds a workspace's go.work anywhere above the module, unless GOWORK says which or turns it off; one above the
+    // checkout is no business of its.
+    let requirement = go_toolchain::requirement(root, &module, granted(WORKSPACE_VARIABLE).as_deref())?;
     let policy = Policy::of(granted(go_toolchain::VARIABLE).as_deref())?;
     let file = requirement
         .file
@@ -187,7 +191,7 @@ fn version(go: &Path) -> Option<String> {
                     .filter_map(|name| Some((name, std::env::var_os(name)?))),
             )
             .env(go_toolchain::VARIABLE, go_toolchain::LOCAL)
-            .env("GOWORK", "off"),
+            .env(WORKSPACE_VARIABLE, "off"),
     );
     REPORTED
         .get_or_init(Reported::default)
@@ -327,8 +331,12 @@ mod tests {
         std::fs::write(root.path().join("go.work"), "go 1.27.6\n\nuse ./server\n").unwrap();
         let project = root.path().join("server");
         let api = json!({"extractor": "go-public-api", "inputs": {"goPath": go.display().to_string()}});
-        let found = super::unmet(root.path(), &project, &api, |_| None, false, &[], |_| Some("go1.27.4".to_owned())).unwrap();
+        let version = |_: &Path| Some("go1.27.4".to_owned());
+        let found = super::unmet(root.path(), &project, &api, |_| None, false, &[], version).unwrap();
         assert!(found.starts_with("go.work requires Go 1.27.6"), "{found}");
+        // Granted GOWORK=off, Go reads only the module's go.mod.
+        let off = |name: &str| (name == "GOWORK").then(|| "off".to_owned());
+        assert_eq!(super::unmet(root.path(), &project, &api, off, false, &[], version), None);
     }
 
     #[test]

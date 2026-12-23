@@ -63,6 +63,17 @@ skipped because they aren't part of the revision. Nothing executes and no
 }
 ```
 
+### When the build fails
+
+When the package doesn't build, the failure names the compiler's first error at
+its file, line and column (`Source/Features/OfflineRetrier.swift:26:8`) and how
+many errors it reported, rather than SwiftPM's last words
+(`error: Build failed`), which come after long compiler command lines. A first
+error that a module the package imports doesn't exist
+(`no such module 'Network'`, an Apple framework on Linux) adds what to do: guard
+the import with `#if canImport`, or extract where the module is available. All
+that SwiftPM said is in the run's log, the file the failure names locally.
+
 ### Time and caching
 
 Compilation is the main cost. Here are reference timings from an Apple M-series

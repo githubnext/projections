@@ -279,7 +279,9 @@ in both modes. TypeScript 5.9.3.
 | `unbuilt-entry-point` | The entry point is uncommitted build output (boundary) | Fails | Fails, the same report |
 | `unparsed-entry-point` | The entry point doesn't parse (boundary) | Fails: 6 errors | Fails: its 1 syntax error |
 
-Where both extract, both draw the same IDs.
+Where both extract, both draw the same IDs. Six more fixtures, added for what
+the measurements on public repositories found, are listed under
+[Measured on public repositories](#measured-on-public-repositories).
 
 ## Measurements
 
@@ -323,10 +325,12 @@ kit; syntax first extracts it and marks the declarations that use those types
 (`Entity` 57 times, `EntityChange` 56, …).
 
 With `--bare` (nothing installed but `typescript`), the checked analysis fails
-on all 13 revisions and syntax first extracts all 13: 2,457 to 3,293 entities of
-the SDK with 219 to 254 marked (`Static` from TypeBox 110 times, `ReactNode`
-55), all 88 of the state machine library's with none marked, and the renderer
-kit with 319 to 459 marked.
+on all 13 revisions and syntax first extracts all 13: 2,418 to 3,254 entities of
+the SDK with 185 to 224 marked (`Static` from TypeBox 86 times, `ReactNode` 55),
+all 88 of the state machine library's with none marked, and the renderer kit
+with 319 to 459 marked. (Before the fixes under
+[Measured on public repositories](#measured-on-public-repositories), the SDK had
+39 more entities bare, all index signatures a missing base invented.)
 
 **Where both extract, the IDs are identical and `printed` is unchanged.** The
 signatures that differ (3.2% of the SDK's entities, 1 of the machine
@@ -361,6 +365,72 @@ and examples a broad tsconfig includes.
 
 Runs on public repositories' histories, the corpora the bugs came from, are
 next; the script takes a targets file for them.
+
+## Measured on public repositories
+
+Eight TypeScript repositories were measured with the script above, each at six
+recent commits and one older release, with their dependencies installed and with
+nothing installed: vite, astro, NestJS (two packages), hono, Primer React, zod,
+excalidraw and SvelteKit. Where both analyses extracted (48 runs), the IDs were
+identical every time and `contract.printed` never differed. Signatures differed
+for 4.8% to 13.1% of entities (zod the most), mostly shorter: a name the source
+writes for its expansion, such as `keyof Plugin` for a 60-member union or
+`ErrorHttpStatusCode` for a union of enum members. Syntax first extracted every
+revision of vite, astro, NestJS, hono, Primer, zod and SvelteKit (from its
+source entry points) in both modes. Without dependencies the checked analysis
+extracted only zod, which has none.
+
+The runs found defects in the prototype, each now fixed and covered by a
+synthetic fixture:
+
+<!-- prettier-ignore -->
+| Found | Fix | Fixture |
+|---|---|---|
+| A mapped type's members were written as the property they map (vite's plugin hooks lost `ObjectHook<…>` and `Promise`) | An annotation is used only when it states the member's own type | `mapped-members-and-own-aliases` |
+| An alias of an unexported generic alias was written as itself (`type PluginOption = PluginOption`) | An alias's own right side is written out, never by the alias's name | same |
+| A function type the checker wrote inside a union lost its parentheses | Checker text is grouped as a union or intersection operand | same |
+| A destructured parameter kept the source's spacing (`({position}: …)`) | Patterns and names print canonically | same |
+| A renamed import written by its canonical name was captured by a type parameter (`RouteId extends RouteId \| null`) | The name as written is kept where the canonical one is shadowed | `import-alias-beside-a-type-parameter` |
+| An inferred implicit `any` was marked (NestJS `isUUID`), and a JSDoc `@overload`'s return was read from its `@return` tag (SvelteKit `error`, `fail`) | Written `any` and unmarked; the checker gives JSDoc signatures | `inferred-implicit-any-and-jsdoc-overloads` |
+| `export *` from a module that didn't resolve drew nothing and wasn't marked (astro `./zod`: 6,304 entities to 2) | Drawn as one marked entity, `* from "zod/v4"` | `unresolved-star-export` |
+| An interface whose base resolves but is built from one that didn't lost its members unmarked (Primer: 308 members) | Marked with every unresolved type its bases reach, at any distance | `unresolved-base-at-a-distance` |
+| A base that didn't resolve invented `[key: string \| number \| symbol]` index signatures (21 entities in Primer) | Not drawn | same |
+| Nested unexported types took exponential time (excalidraw did not finish) | An expansion known to run past the budget is written by name without expanding again (below) | `nested-unexported-types` |
+| A stage failure was reported as the compiler's errors, which don't fail syntax first | Reported as itself | |
+
+**Cost.** Each time an unexported type was named, its whole expansion was
+rendered, nested unexported types included, before it was checked against the
+320-character budget, so the work grew exponentially with nesting, in both
+analyses. An expansion that runs past the budget is now remembered, with the
+unresolved types it met (which are recorded again for whoever names it next),
+keyed by the type, the name that spells it, how deep it started and the
+declaration being rendered. One that named again a type around it, and so wrote
+that by name, isn't remembered, since elsewhere it could fit. The text is
+exactly what expanding again would give: on the synthetic fixture with and
+without the memory the output is byte-identical, and the existing suites are
+unchanged. On that fixture, 7 levels took 121 s checked and 378 s syntax first
+and now take 1.7 s and 1.3 s; 40 levels, which never finished, take 4.1 s and
+2.5 s. excalidraw needs measuring again.
+
+**Not a syntax-first defect.** SvelteKit's default definition, with entry points
+from `exports`, names its committed dts-buddy bundle, which the package's
+tsconfig doesn't include. Both analyses fail with the same "missing or outside
+the selected tsconfig program". On the revisions where the compiler reported
+errors, the checked analysis reported those errors instead, which made it look
+as if it had found the entry point. The extractor reads such a bundle when
+`inputs.entrypoints` names it; finding it from `exports` alone is a change for
+both analyses.
+
+**Still open:**
+
+- Ambient types that aren't installed (no `@types/node`) still remove what they
+  add without a mark: Node's `Error` statics, 9 entities in hono and 47 in zod.
+- The limitation that lists TypeScript's errors says a missing `types` entry
+  (TS2688) doesn't reach the API, while declarations naming `Buffer` are marked
+  because of it.
+- A tsconfig missing at a revision (astro 5.12.0) crashes both analyses with a
+  raw `ENOENT`, and an empty entry list fails the two analyses differently.
+- excalidraw and the other repositories need measuring again with these fixes.
 
 ## What we lose
 

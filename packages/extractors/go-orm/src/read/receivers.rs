@@ -1,0 +1,147 @@
+//! The expressions calls are made on, and the expressions names are assigned from: what
+//! [`prove`](crate::proof::prove) follows to decide whether a call is made on the ORM.
+
+use super::closing;
+use crate::lex::{Kind, Token};
+
+/// One step of an expression: a name (a variable, package, field, function or method), and whether it is called
+/// (`NewSession()`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    pub name: String,
+    pub called: bool,
+}
+
+/// The index of the token before `at` that isn't a line break, as a selector or call may span lines.
+pub(super) fn previous(tokens: &[Token], at: usize) -> Option<usize> {
+    (0..at).rev().find(|index| tokens[*index].kind != Kind::Newline)
+}
+
+/// The index of the first token from `at` that isn't a line break.
+fn next(tokens: &[Token], at: usize) -> usize {
+    (at..tokens.len())
+        .find(|index| tokens[*index].kind != Kind::Newline)
+        .unwrap_or(tokens.len())
+}
+
+/// The index of the token opening the group that the token at `at` (`)`, `]` or `}`) closes.
+fn opening(tokens: &[Token], at: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for index in (0..=at).rev() {
+        match tokens[index].kind {
+            Kind::Punct(')' | ']' | '}') => depth += 1,
+            Kind::Punct('(' | '[' | '{') => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The expression the call named at `at` is made on, read back from its name: none for a plain function call
+/// (`RegisterModel(…)`), `None` when a step isn't a name or a call of one (an index or a type assertion).
+pub(super) fn receiver(tokens: &[Token], at: usize) -> Option<Vec<Step>> {
+    let mut steps = Vec::new();
+    let mut index = at;
+    while let Some(dot) = previous(tokens, index).filter(|dot| tokens[*dot].is('.')) {
+        let before = previous(tokens, dot)?;
+        let called = tokens[before].is(')');
+        let name = if called {
+            previous(tokens, opening(tokens, before)?)?
+        } else {
+            before
+        };
+        steps.push(Step {
+            name: tokens[name].ident()?.to_owned(),
+            called,
+        });
+        index = name;
+    }
+    steps.reverse();
+    Some(steps)
+}
+
+/// The expression from `at`, a name followed by selectors and calls (`gorm.Open(…)`, `x.NewSession()`), step by step;
+/// `None` when it starts otherwise.
+fn chain(tokens: &[Token], at: usize) -> Option<Vec<Step>> {
+    let mut steps = Vec::new();
+    let mut index = at;
+    loop {
+        let name = tokens.get(index)?.ident()?.to_owned();
+        let called = tokens.get(index + 1).is_some_and(|token| token.is('('));
+        let after = if called { closing(tokens, index + 1) } else { index + 1 };
+        steps.push(Step { name, called });
+        if !tokens.get(after).is_some_and(|token| token.is('.')) {
+            return Some(steps);
+        }
+        index = next(tokens, after + 1);
+    }
+}
+
+/// An assignment of the name at `at` from an expression: `x := …`, `x = …`, `var x = …` or `x, err := …` (the first
+/// name). Not a field assigned (`s.db = …`), nor a later name of a list.
+pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(String, Vec<Step>)> {
+    let name = tokens.get(at)?.ident()?.to_owned();
+    if previous(tokens, at).is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
+        return None;
+    }
+    let mut index = at + 1;
+    while tokens.get(index).is_some_and(|token| token.is(',')) && tokens.get(index + 1).is_some_and(|token| token.ident().is_some()) {
+        index += 2;
+    }
+    if tokens.get(index).is_some_and(|token| token.is(':')) {
+        index += 1;
+    }
+    let assigns = tokens.get(index).is_some_and(|token| token.is('='));
+    if !assigns || tokens.get(index + 1).is_some_and(|token| token.is('=')) {
+        return None;
+    }
+    Some((name, chain(tokens, next(tokens, index + 1))?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lex::tokens;
+
+    fn steps(names: &[(&str, bool)]) -> Vec<Step> {
+        names
+            .iter()
+            .map(|(name, called)| Step {
+                name: (*name).to_owned(),
+                called: *called,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn receivers_are_read_back_through_selectors_and_calls() {
+        let source =
+            tokens("s.db.WithContext(ctx).\n\tAutoMigrate(&User{})\nlocalproxycfg.Sync(x)\nRegisterModel(m)\nengines[0].Sync(x)\n");
+        let found: Vec<Option<Vec<Step>>> = source
+            .iter()
+            .enumerate()
+            .filter(|(index, token)| {
+                ["AutoMigrate", "Sync", "RegisterModel"].contains(&token.ident().unwrap_or("")) && tokens_call(&source, *index)
+            })
+            .map(|(index, _)| receiver(&source, index))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                Some(steps(&[("s", false), ("db", false), ("WithContext", true)])),
+                Some(steps(&[("localproxycfg", false)])),
+                Some(vec![]),
+                None,
+            ]
+        );
+    }
+
+    fn tokens_call(tokens: &[Token], index: usize) -> bool {
+        tokens.get(index + 1).is_some_and(|token| token.is('('))
+    }
+}

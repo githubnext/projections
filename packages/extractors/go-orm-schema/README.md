@@ -41,12 +41,30 @@ The [`go-orm`](../go-orm/README.md) library reads the source:
   alias, else the path's last segment), struct types (single and grouped `type`
   declarations; each field's names, type as written and tag, an embedded field
   having no name), `TableName()` methods returning a string literal (with or
-  without a named or pointer receiver), the registrations (`RegisterModel`,
-  `Sync`, `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally
-  `pkg.T`, a literal's body skipped), the xorm mappers `SetMapper` (tables and
-  columns), `SetTableMapper` and `SetColumnMapper` name, and GORM's
-  `SingularTable: true`. Interpreted strings are unquoted as Go's
-  `strconv.Unquote` does, and so is a tag's quoted value.
+  without a named or pointer receiver), the calls that may register models
+  (`RegisterModel`, `Sync`, `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or
+  `T{}`, `T` optionally `pkg.T`, a literal's body skipped) or set the xorm
+  mappers `SetMapper` (tables and columns), `SetTableMapper` and
+  `SetColumnMapper` name, each with the expression it's called on, the names
+  the file gives the ORM's values (variables, parameters and struct fields of
+  xorm's `Engine`, `EngineGroup`, `Session`, `Interface` or `EngineInterface`
+  or GORM's `DB` or `Migrator`, functions returning one, and names assigned
+  from an expression), and GORM's `schema.NamingStrategy{SingularTable: true}`.
+  Interpreted strings are unquoted as Go's `strconv.Unquote` does, and so is a
+  tag's quoted value.
+- `../go-orm/src/proof.rs` keeps, across files, only the calls made on the ORM.
+  A `Sync`, `Sync2`, `AutoMigrate` or mapper call counts when what it's called
+  on is provably a value of that ORM's package (imported as `xorm.io/xorm`,
+  `github.com/go-xorm/xorm`, `gorm.io/gorm` or `github.com/jinzhu/gorm`): a
+  name declared with one of its types, the result of a call of the package
+  (`gorm.Open(…)`) or of a method of such a value (`x.NewSession()`), a name
+  assigned from either, a struct field or method of such a type that the file's
+  package or a package it imports declares (`s.db`), or a value an imported
+  package of the repository declares (`database.DB`). `RegisterModel` counts
+  when the package it names, its own or the one it's qualified by, declares
+  that function and imports xorm. A function of another package named `Sync`
+  (`localproxycfg.Sync(…)`), or a method of a value whose type the reader can't
+  tell, registers nothing.
 - `../go-orm/src/tags.rs` reads a struct tag as Go's `reflect.StructTag.Get`
   does, then the ORM's own key: xorm's space-separated words (keywords
   case-insensitive, `NAME(argument)` forms, `'column'`, anything else a SQL
@@ -182,7 +200,9 @@ shape of Gitea's (`GonicMapper`, an embedded `db.Base`, `TableName()`, composite
 has-many, many-to-many, named composite indexes, an unresolved model).
 `tests/schema.rs` checks both, and variants of them in scratch copies: struct
 fields stored as one column, a forge migration whose snapshots `Sync` adds no
-tables, a `RegisterModel` call passing a slice, and `exclude`. It writes the
+tables, a `RegisterModel` call passing a slice, `exclude`, and an
+application function of its own named `Sync` that registers nothing beside an
+xorm engine's `Sync` that does. It writes the
 forge's extractions as the `database` renderer's `go-orm-forge` scenario
 (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them). The `go-orm` library's unit tests
 cover the lexer, the reader, the tag readers and the naming rules.

@@ -59,7 +59,15 @@ pub fn apt_packages(file: &Containerfile) -> Vec<Fact> {
         "apt",
         &["apt-get", "apt"],
         "install",
-        &["-o", "-t", "--target-release"],
+        &[
+            "-o",
+            "--option",
+            "-t",
+            "--target-release",
+            "--default-release",
+            "-c",
+            "--config-file",
+        ],
         &['='],
     )
 }
@@ -71,7 +79,18 @@ pub fn apk_packages(file: &Containerfile) -> Vec<Fact> {
         "apk",
         &["apk"],
         "add",
-        &["-t", "--virtual", "-X", "--repository"],
+        &[
+            "-t",
+            "--virtual",
+            "-X",
+            "--repository",
+            "-p",
+            "--root",
+            "--keys-dir",
+            "--repositories-file",
+            "--cache-dir",
+            "--arch",
+        ],
         &['=', '~', '<', '>'],
     )
 }
@@ -89,5 +108,25 @@ mod tests {
             packages(&words, &["-o"], &['=']),
             [("curl".to_owned(), Some("8.5.0-2".to_owned())), ("git".to_owned(), None)]
         );
+    }
+
+    #[test]
+    fn option_values_are_not_packages() {
+        let file = crate::parse(
+            "Dockerfile",
+            "FROM debian:12\nRUN apt-get install -y --default-release bookworm-backports -c apt.conf curl\nRUN apk add --root sysroot --arch x86_64 jq\n",
+        )
+        .unwrap();
+        let names = |facts: Vec<Fact>| -> Vec<String> {
+            facts
+                .into_iter()
+                .filter_map(|fact| match fact {
+                    Fact::Package(package) => Some(package.name),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(names(apt_packages(&file)), ["curl"]);
+        assert_eq!(names(apk_packages(&file)), ["jq"]);
     }
 }

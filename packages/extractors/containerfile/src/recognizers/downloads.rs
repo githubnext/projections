@@ -59,6 +59,65 @@ fn is_url(word: &str) -> bool {
     word.starts_with("https://") || word.starts_with("http://")
 }
 
+/// The short options of `curl` and of `wget` whose value is the next word (`-x http://proxy:3128`).
+const CURL_SHORT: &str = "AbcCdDeEFHKmoPQrTuUwxXyYzt";
+const WGET_SHORT: &str = "aABDeiIloOPQRtTUwX";
+
+/// The long options of `curl` and `wget` whose value, when not after `=`, is the next word and isn't what they download.
+const LONG: [&str; 22] = [
+    "--proxy",
+    "--preproxy",
+    "--referer",
+    "--header",
+    "--proxy-header",
+    "--output",
+    "--output-document",
+    "--user",
+    "--proxy-user",
+    "--data",
+    "--data-raw",
+    "--data-binary",
+    "--form",
+    "--user-agent",
+    "--cacert",
+    "--cookie",
+    "--config",
+    "--write-out",
+    "--base",
+    "--input-file",
+    "--execute",
+    "--directory-prefix",
+];
+
+/// Whether `word`, an argument of `program`, is an option whose value is the next word.
+fn takes_value(program: &str, word: &str) -> bool {
+    if word.starts_with("--") {
+        return LONG.contains(&word);
+    }
+    let shorts = if program == "curl" { CURL_SHORT } else { WGET_SHORT };
+    // In a cluster (`-fsSLx`), only the last option may take a value.
+    word.strip_prefix('-')
+        .and_then(|cluster| cluster.chars().last())
+        .is_some_and(|last| shorts.contains(last))
+}
+
+/// The URL `program` downloads from `arguments`: the first that is one and isn't an option's value (a proxy, a
+/// referer), or the value of `--url`.
+fn first_url(program: &str, arguments: &[String]) -> Option<String> {
+    let mut words = arguments.iter();
+    while let Some(word) = words.next() {
+        if word == "--url" {
+            return words.next().filter(|value| is_url(value)).cloned();
+        }
+        if takes_value(program, word) {
+            words.next();
+        } else if is_url(word) {
+            return Some(word.clone());
+        }
+    }
+    None
+}
+
 /// The URL `command` downloads with `curl` or `wget`, and the file it writes, if it is one.
 fn fetch(command: &ShellCommand) -> Option<(String, String)> {
     let program = command.program()?;
@@ -66,7 +125,7 @@ fn fetch(command: &ShellCommand) -> Option<(String, String)> {
         return None;
     }
     let arguments = command.arguments();
-    let url = arguments.iter().find(|word| is_url(word))?.clone();
+    let url = first_url(program, arguments)?;
     let mut output = None;
     for (index, word) in arguments.iter().enumerate() {
         let next = || arguments.get(index + 1).cloned();
@@ -205,6 +264,29 @@ mod tests {
             "https://example.com/tool.tgz"
         );
         assert_eq!(shown_url("https://example.com/tool.tgz"), "https://example.com/tool.tgz");
+    }
+
+    #[test]
+    fn an_option_value_is_not_the_url() {
+        let words = |text: &str| text.split(' ').map(String::from).collect::<Vec<_>>();
+        let url = "https://example.com/tool.tgz";
+        assert_eq!(
+            first_url("curl", &words(&format!("-x http://proxy:3128 -fsSLO {url}"))).as_deref(),
+            Some(url)
+        );
+        assert_eq!(
+            first_url("curl", &words(&format!("-fsSLx http://proxy:3128 {url}"))).as_deref(),
+            Some(url)
+        );
+        assert_eq!(
+            first_url("curl", &words(&format!("--proxy http://proxy:3128 --url {url}"))).as_deref(),
+            Some(url)
+        );
+        assert_eq!(
+            first_url("wget", &words(&format!("--referer https://example.com/ -q {url}"))).as_deref(),
+            Some(url)
+        );
+        assert_eq!(first_url("curl", &words("-x http://proxy:3128")), None);
     }
 
     #[test]

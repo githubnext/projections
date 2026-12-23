@@ -5,6 +5,7 @@ import {declares, privateMember, writtenValueMember} from './symbols.js'
 import {enumDeclaration} from './enums.js'
 import {textOrder} from './printing.js'
 import {native} from './model.js'
+import {unresolvedType} from './errors.js'
 
 type GenericDeclaration = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.TypeAliasDeclaration
 
@@ -122,6 +123,19 @@ function exportForm(structured: boolean, isClass: boolean, isType: boolean, call
 }
 
 /**
+ * The type an alias or variable export writes, when the checker's type for it is its error type: an alias's right-hand
+ * side or a variable's annotation, which a reference the compiler accepts unresolved is written by (`accepted` in
+ * `typeText`); nothing otherwise, so every other export is written from its type as before.
+ */
+function unresolvedWritten(symbol: ts.Symbol, declaration: ts.Declaration, declared: ts.Type): ts.TypeNode | undefined {
+  const alias = symbol.declarations?.find(ts.isTypeAliasDeclaration)
+  if (!unresolvedType(declared)) return undefined
+  else if (alias) return alias.type
+  else if (ts.isVariableDeclaration(declaration)) return declaration.type
+  else return undefined
+}
+
+/**
  * What an exported symbol declares, as `name`: its signature, contract facts and the surface conflicting exports compare.
  * `sources` holds normalized filenames of the project's own sources, or just this declaration's file for standalone use.
  */
@@ -151,6 +165,8 @@ export function describeExport(
     (item): item is GenericDeclaration => ts.isClassDeclaration(item) || ts.isInterfaceDeclaration(item) || ts.isTypeAliasDeclaration(item),
   )
   const generics = render.typeParameters(genericDeclaration?.typeParameters, new Set())
+  const writes = unresolvedWritten(symbol, declaration, declared)
+  const typeText = (): string => render.written(writes, new Set()) ?? render.type(declared, new Set(), symbol)
   const structuredType = isClass || isInterface
   const heritage = heritageText(checker, render, genericDeclaration)
   const calls = declared.getCallSignatures()
@@ -175,10 +191,9 @@ export function describeExport(
   const signatures: Record<ExportForm, () => string> = {
     class: structuredSignature,
     interface: structuredSignature,
-    alias: () => `type ${name}${generics} = ${render.type(declared, new Set(), symbol)}`,
+    alias: () => `type ${name}${generics} = ${typeText()}`,
     function: () => `${valuePrefix}${calls.map(call => `${name}${render.signature(call)}`).join('; ')}`,
-    value: () =>
-      `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${render.type(declared, new Set(), symbol)}`}`,
+    value: () => `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${typeText()}`}`,
   }
   const signature = signatures[form]()
   // Private members make a class nominal: only its instances are assignable to it.
@@ -210,7 +225,7 @@ export function describeExport(
         native: facts(branding),
       }),
     interface: () => facts({...apiKind('interface'), supertypes: supers, typeParameters}),
-    alias: () => facts({...apiKind('alias'), type: render.fact(declared, symbol), typeParameters}),
+    alias: () => facts({...apiKind('alias'), type: render.fact(declared, symbol, writes), typeParameters}),
     function: () => ({
       ...apiKind('function'),
       term: termFor('function'),
@@ -218,7 +233,7 @@ export function describeExport(
     }),
     value: () => {
       const kind = valueKindOf(symbol)
-      return {...apiKind(kind), term: termFor(kind), type: render.fact(declared, symbol), ...constantValue}
+      return {...apiKind(kind), term: termFor(kind), type: render.fact(declared, symbol, writes), ...constantValue}
     },
   }
   const contract = contracts[form]()

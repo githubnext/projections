@@ -164,8 +164,8 @@ fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::read::Orm;
     use crate::lex::tokens;
+    use crate::read::Orm;
 
     fn at(tokens: &[Token], name: &str) -> usize {
         tokens.iter().position(|token| token.is_ident(name)).unwrap()

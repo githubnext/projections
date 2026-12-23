@@ -2,6 +2,7 @@
 // (`ClientOptions['options']`) is the type at that key, which a change to any of its other members changes, though the
 // declaration that names it doesn't.
 import ts from 'typescript'
+import {unresolvedType} from './errors.js'
 import {textOrder} from './printing.js'
 import type {Trail} from './text.js'
 
@@ -62,4 +63,28 @@ export function annotation(node: ts.Node | undefined): ts.TypeNode | undefined {
   if (!node) return undefined
   if (ts.isParameter(node) || ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)) return node.type
   return ts.isFunctionLike(node) ? node.type : undefined
+}
+
+/** A type's constituents but the `undefined` an optional member's type gains: the same types for the same written type. */
+const defined = (value: ts.Type): readonly ts.Type[] =>
+  (value.isUnion() ? value.types : [value]).filter(item => !(item.flags & ts.TypeFlags.Undefined))
+
+/** Whether two types are the same one; each unresolved reference has an error type of its own, so any two of those are. */
+const same = (left: ts.Type, right: ts.Type | undefined): boolean =>
+  left === right || (right !== undefined && unresolvedType(left) && unresolvedType(right))
+
+/**
+ * The annotation that writes a member's type (`value`): its own declaration's. A member a mapped type makes has none of
+ * its own, only the property it maps, whose annotation writes it only while the member's type is still the one that
+ * annotation gives (`Pick`, `Omit`, `Partial`, `Readonly`), and not one the mapped type gives it instead
+ * (`{[K in keyof Base]: string}`).
+ */
+export function memberAnnotation(checker: ts.TypeChecker, symbol: ts.Symbol, value: ts.Type): ts.TypeNode | undefined {
+  if (symbol.valueDeclaration) return annotation(symbol.valueDeclaration)
+  const mapped = annotation(symbol.declarations?.[0])
+  if (!mapped) return undefined
+  const own = defined(value)
+  const declared = defined(checker.getTypeFromTypeNode(mapped))
+  if (own.length !== declared.length || !own.every((item, index) => same(item, declared[index]))) return undefined
+  return mapped
 }

@@ -569,6 +569,33 @@ test('an indexed access through a named type is written as it is, so a change at
   assert.ok(!modified.some(label => ['getOptionsProp', 'connect', 'maybe', 'current'].includes(label ?? '')), modified.join(', '))
   assert.ok(modified.includes('options'), modified.join(', '))
 })
+test('a mapped member is written as its mapped type, not as the property it maps', async t => {
+  // Reported by @joefeser on #1667: `opts` kept its original annotation whatever the mapped value was.
+  const source = (value: string) => `export interface ClientOptions { options: { timeout: number } }
+    export interface Base { opts: ClientOptions["options"]; count: number }
+    export type AllMapped = { [K in keyof Base]: ${value} };
+    export interface ExtMapped extends AllMapped {}
+    export interface Picked extends Pick<Base, "opts"> {}`
+  const extract = async (value: string) => collectTypeScript(await fixture(t, {'index.ts': source(value)}, 'typescript-public-api'))
+  const member = (extraction: Extraction, id: string) => extraction.entities.find(node => node.id.endsWith(id))
+  const typeText = (extraction: Extraction, id: string): Json | undefined => {
+    const contract = member(extraction, id)?.data?.contract
+    assert.ok(typeof contract === 'object' && contract !== null && !Array.isArray(contract), `a contract for ${id}`)
+    const type = contract.type
+    assert.ok(typeof type === 'object' && type !== null && !Array.isArray(type), `a contract type for ${id}`)
+    return type.text
+  }
+  const before = await extract('string')
+  const after = await extract('number')
+  assert.equal(typeText(before, ':ExtMapped:instance:opts'), 'string')
+  assert.equal(typeText(after, ':ExtMapped:instance:opts'), 'number')
+  assert.equal(stringData(member(after, ':ExtMapped:instance:opts'), 'signature'), 'opts: number')
+  assert.equal(typeText(after, ':ExtMapped:instance:count'), 'number')
+  // A member a mapped type keeps as its property declares it (`Pick`, `Omit`, `Partial`) is still written as declared.
+  assert.equal(typeText(after, ':Picked:instance:opts'), 'ClientOptions["options"]')
+  const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
+  assert.ok(modified.includes('opts') && modified.includes('count'), modified.join(', '))
+})
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
   const after = await fixture(t, {'index.ts': api.replace('count: number', 'count: number | null')}, 'typescript-public-api')

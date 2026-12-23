@@ -4,7 +4,7 @@ import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
-import {annotation} from './written.js'
+import {annotation, memberAnnotation} from './written.js'
 
 interface Member {
   symbol: ts.Symbol
@@ -232,7 +232,7 @@ export class MemberNodes {
           ...common,
           readonly:
             hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
-          type: this.render.fact(value, undefined, annotation(member.symbol.valueDeclaration ?? member.symbol.declarations?.[0])),
+          type: this.render.fact(value, undefined, memberAnnotation(this.checker, member.symbol, value)),
         })
   }
 

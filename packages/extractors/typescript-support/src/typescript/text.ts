@@ -11,7 +11,7 @@ import {
   type Unresolved,
 } from './unresolved.js'
 import {implicitDeclaration} from './implicit.js'
-import {annotation, writtenOf} from './written.js'
+import {annotation, memberAnnotation, writtenOf} from './written.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
@@ -197,7 +197,7 @@ export function typeText(
       if (own !== undefined) return `${prefix}: ${own}`
       return calls.length && symbol.flags & ts.SymbolFlags.Method
         ? calls.map(call => `${prefix}${signature(call, seen)}`).join('; ')
-        : `${prefix}: ${written(annotation(at), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
+        : `${prefix}: ${written(memberAnnotation(checker, symbol, value), seen) ?? (optional ? asWritten(value, at, seen) : type(value, seen))}`
     })
   }
   const tuple = (value: ts.Type, next: Trail): string => {

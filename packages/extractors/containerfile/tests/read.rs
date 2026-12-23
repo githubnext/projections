@@ -202,3 +202,34 @@ fn invalid_syntax_names_its_line() {
     let error = parse("Dockerfile", "FROM alpine\nRUN echo ok\nFROM\n").unwrap_err();
     assert!(format!("{error:#}").contains("line 3"), "{error:#}");
 }
+
+#[test]
+fn no_credential_or_signed_query_reaches_the_extraction() {
+    let extraction = extraction(
+        r#"FROM alpine:3.20
+ARG TOKEN=ghp_secret
+RUN curl -fsSLO "https://${TOKEN}@downloads.example.com/tool/1.0.0/tool.tgz" \
+ && curl -fsSLO "https://user:secret@downloads.example.com/cli/2.0.0/cli.tgz" \
+ && wget "https://downloads.example.com/blob/3.0.0/blob.tgz?X-Amz-Signature=secret&token=secret#secret"
+ADD https://${UNSET}@downloads.example.com/add/4.0.0/add.tgz?sig=secret /tmp/
+"#,
+    );
+    let text = extraction.to_string();
+    assert!(!text.contains("secret"), "{text}");
+    assert!(!text.contains("${UNSET}"), "{text}");
+    let urls: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["data"]["url"].as_str())
+        .collect();
+    assert_eq!(
+        urls,
+        [
+            "https://downloads.example.com/add/4.0.0/add.tgz",
+            "https://downloads.example.com/blob/3.0.0/blob.tgz",
+            "https://downloads.example.com/cli/2.0.0/cli.tgz",
+            "https://downloads.example.com/tool/1.0.0/tool.tgz",
+        ]
+    );
+}

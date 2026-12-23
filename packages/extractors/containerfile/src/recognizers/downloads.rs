@@ -3,6 +3,7 @@
 use super::instructions;
 use crate::image::{At, Download, Fact};
 use crate::model::{Containerfile, ShellCommand};
+use projections_extractor_sdk::redaction::template_url_without_credentials;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -45,6 +46,13 @@ pub fn url_version(url: &str) -> Option<String> {
 fn basename(url: &str) -> &str {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     path.rsplit('/').next().unwrap_or(path)
+}
+
+/// `url` as a download keeps it: without credentials (`https://${TOKEN}@host`, `https://user:password@host`), query or
+/// fragment, where signed URLs and tokens go (`?token=…`, `?X-Amz-Signature=…`), so the extraction never holds one.
+pub fn shown_url(url: &str) -> String {
+    let url = template_url_without_credentials(url);
+    url.split(['?', '#']).next().unwrap_or(&url).to_owned()
 }
 
 fn is_url(word: &str) -> bool {
@@ -123,7 +131,7 @@ pub fn curl_downloads(file: &Containerfile) -> Vec<Fact> {
                         name: download_name(basename(&url)),
                         version: url_version(&url),
                         via: command.program().unwrap_or_default().to_owned(),
-                        url,
+                        url: shown_url(&url),
                         ..Download::default()
                     };
                     downloads.push((download, basename(&written).to_owned()));
@@ -160,7 +168,7 @@ pub fn add_checksums(file: &Containerfile) -> Vec<Fact> {
             facts.push(Fact::Download(Download {
                 at: At::new(file, stage, instruction.line),
                 name: download_name(basename(url)),
-                url: url.clone(),
+                url: shown_url(url),
                 version: url_version(url),
                 checked: checksum.is_some(),
                 checksum: checksum.clone(),
@@ -180,6 +188,23 @@ mod tests {
         assert_eq!(download_name("node-v22.24.0-linux-x64.tar.xz"), "node-linux-x64");
         assert_eq!(download_name("gh_2.108.0_linux_amd64.deb"), "gh-linux-amd64");
         assert_eq!(download_name("install.sh"), "install");
+    }
+
+    #[test]
+    fn shown_urls_keep_no_credentials_query_or_fragment() {
+        assert_eq!(
+            shown_url("https://${GH_TOKEN}@example.com/v1.2/tool.tgz"),
+            "https://example.com/v1.2/tool.tgz"
+        );
+        assert_eq!(
+            shown_url("https://user:secret@example.com/tool.tgz"),
+            "https://example.com/tool.tgz"
+        );
+        assert_eq!(
+            shown_url("https://example.com/tool.tgz?token=secret&X-Amz-Signature=abc#part"),
+            "https://example.com/tool.tgz"
+        );
+        assert_eq!(shown_url("https://example.com/tool.tgz"), "https://example.com/tool.tgz");
     }
 
     #[test]

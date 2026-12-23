@@ -49,7 +49,7 @@ defaults `ARG` and `ENV` declare in the file.
 |---|---|---|
 | `stage` | `stage:<file>#<name or index>` | A build stage: its file, position, name and platform, and whether it is the final one |
 | `image` | `image:<registry>/<repository>` | An image stages start from: its registry (`docker.io` when the reference names none) and repository (`library/node` for `node`). Every stage built on it shares it |
-| `download` | `download:<file>#<stage>/<name>` | A file downloaded with `curl`, `wget` or `ADD`: URL, version, whether a checksum is `checked`, and the `checksum` when the file states it |
+| `download` | `download:<file>#<stage>/<name>` | A file downloaded with `curl`, `wget` or `ADD`: URL (without credentials, query or fragment), version, whether a checksum is `checked`, and the `checksum` when the file states it |
 | `package` | `package:<file>#<stage>/<manager>/<name>` | A package installed with `apt-get install` or `apk add`, and its `version` when pinned |
 
 A stage `builds-on` its base image (or an earlier stage), `copies-from` the

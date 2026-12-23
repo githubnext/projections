@@ -31,7 +31,7 @@ pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).prepare(|de
     if !needs.is_empty() {
         return configuration(needs);
     }
-    configuration(baseline::needs(definition, adopted, scan.listing.every, scan.runner, scan.root))
+    configuration(baseline::needs(definition, adopted, scan.listing, scan.runner, scan.root))
 })];
 
 /// What a proposal of `definition` needs to read a schema: unless it (or the authored definition that adopts it,
@@ -382,7 +382,8 @@ mod tests {
     }
 
     /// The `sql-schema` candidate explore proposes for a new Git repository with a commit of each of `commits` (files
-    /// written or rewritten) and then `uncommitted` files, each holding one table.
+    /// written or rewritten) and then `uncommitted` files, each holding one table, except that a `.gitattributes` marks
+    /// its directory vendored.
     pub(super) fn committed_candidate(commits: &[&[&str]], uncommitted: &[&str]) -> Value {
         let root = tempfile::tempdir().unwrap();
         let root = std::fs::canonicalize(root.path()).unwrap();
@@ -408,7 +409,11 @@ mod tests {
             for file in files {
                 let path = root.join(file);
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-                std::fs::write(path, format!("CREATE TABLE owners_{table} (id integer PRIMARY KEY);")).unwrap();
+                let contents = match path.file_name().and_then(|name| name.to_str()) {
+                    Some(".gitattributes") => "* linguist-vendored".to_owned(),
+                    _ => format!("CREATE TABLE owners_{table} (id integer PRIMARY KEY);"),
+                };
+                std::fs::write(path, contents).unwrap();
             }
         };
         git(&["init", "-q", "--template="]);

@@ -5,6 +5,7 @@
 //! that history (an uncommitted schema, a shallow clone), those in a migration directory beside it do.
 
 use super::{blocking, ignored, names_schema};
+use crate::explore::Listing;
 use crate::runtime::Runner;
 use projections_extractor_catalog::candidacy::discovered_schema;
 use serde_json::Value;
@@ -29,17 +30,23 @@ const MAX_LISTED: usize = 3;
 /// The most output read from Git listing the files of the schema's last commit.
 const MAX_GIT_OUTPUT: usize = 64 * 1024 * 1024;
 
-/// What a proposal of `definition` needs when the one `schema.sql` among `files` (every file, as the extractor lists
-/// them) that the extractor would read is an old baseline: unless it (or the authored definition that adopts it,
-/// `adopted`) names its schema or migrations, a blocking need naming the later JavaScript or TypeScript migrations.
-pub(super) fn needs(definition: &Value, adopted: Option<&Value>, files: &[String], runner: &Runner, root: &Path) -> Vec<Value> {
+/// What a proposal of `definition` needs when the one `schema.sql` among `listing.every` (every file, as the extractor
+/// lists them) that the extractor would read is an old baseline: unless it (or the authored definition that adopts it,
+/// `adopted`) names its schema or migrations, a blocking need naming the later JavaScript or TypeScript migrations among
+/// `listing.subjects`, so vendored ones don't count.
+pub(super) fn needs(definition: &Value, adopted: Option<&Value>, listing: &Listing, runner: &Runner, root: &Path) -> Vec<Value> {
     if names_schema(definition, adopted) {
         return Vec::new();
     }
-    let Some(schema) = discovered_schema(files) else {
+    let Some(schema) = discovered_schema(listing.every) else {
         return Vec::new();
     };
-    let migrations: Vec<&str> = files.iter().map(String::as_str).filter(|file| script_migration(file)).collect();
+    let migrations: Vec<&str> = listing
+        .subjects
+        .iter()
+        .map(String::as_str)
+        .filter(|file| script_migration(file))
+        .collect();
     if migrations.is_empty() {
         return Vec::new();
     }
@@ -190,6 +197,15 @@ mod tests {
         assert!(dumped["needs"].is_null(), "{dumped}");
         let redumped = committed_candidate(&[&[schema], &later, &[schema]], &[]);
         assert!(redumped["needs"].is_null(), "{redumped}");
+        // Later migrations in vendored code aren't the application's.
+        let vendored = committed_candidate(
+            &[
+                &["db/schema.sql"],
+                &["external/.gitattributes", "external/lib/migrations/20240101000000_init.js"],
+            ],
+            &[],
+        );
+        assert!(vendored["needs"].is_null(), "{vendored}");
     }
 
     #[test]
@@ -231,10 +247,15 @@ mod tests {
             "db/schema.sql".to_owned(),
             "db/migrations/20240101000000_create_owners.js".to_owned(),
         ];
+        let listing = Listing {
+            files: &files,
+            subjects: &files,
+            every: &files,
+        };
         let root = tempfile::tempdir().unwrap();
         let runner = crate::runtime::Runner::new(root.path().to_path_buf(), false);
-        assert_eq!(needs(&json!({}), None, &files, &runner, root.path()).len(), 1);
+        assert_eq!(needs(&json!({}), None, &listing, &runner, root.path()).len(), 1);
         let adopted = json!({"extractor": EXTRACTOR, "inputs": {"schema": "db/schema.sql"}});
-        assert!(needs(&json!({}), Some(&adopted), &files, &runner, root.path()).is_empty());
+        assert!(needs(&json!({}), Some(&adopted), &listing, &runner, root.path()).is_empty());
     }
 }

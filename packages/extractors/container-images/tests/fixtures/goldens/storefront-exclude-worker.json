@@ -3,49 +3,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "image": "node",
-        "pin": "digest",
-        "reference": "node:${NODE_TAG}@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "tag": "22-bookworm-slim"
-      },
-      "evidence": [
-        {
-          "kind": "file",
-          "location": {
-            "line": 3
-          },
-          "source": "Dockerfile"
-        }
-      ],
-      "id": "base-image:Dockerfile#build",
-      "kind": "base-image",
-      "label": "node:22-bookworm-slim"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "image": "debian",
-        "pin": "tag",
-        "reference": "debian:12-slim",
-        "tag": "12-slim"
-      },
-      "evidence": [
-        {
-          "kind": "file",
-          "location": {
-            "line": 10
-          },
-          "source": "Dockerfile"
-        }
-      ],
-      "id": "base-image:Dockerfile#runtime",
-      "kind": "base-image",
-      "label": "debian:12-slim"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "checked": true,
         "checksum": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "name": "caddy-linux-amd64",
@@ -88,6 +45,44 @@
       "id": "download:Dockerfile#runtime/healthcheck",
       "kind": "download",
       "label": "healthcheck"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "docker.io",
+        "repository": "library/debian"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 10
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:docker.io/library/debian",
+      "kind": "image",
+      "label": "debian"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "docker.io",
+        "repository": "library/node"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:docker.io/library/node",
+      "kind": "image",
+      "label": "node"
     },
     {
       "confidence": "authoritative",
@@ -188,17 +183,28 @@
   "relationships": [
     {
       "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "pin": "digest",
+        "reference": "node:${NODE_TAG}@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tag": "22-bookworm-slim"
+      },
       "from": "stage:Dockerfile#build",
-      "id": "builds-on:stage%3ADockerfile%23build:base-image%3ADockerfile%23build",
+      "id": "builds-on:stage%3ADockerfile%23build:image%3Adocker.io%2Flibrary%2Fnode",
       "kind": "builds-on",
-      "to": "base-image:Dockerfile#build"
+      "to": "image:docker.io/library/node"
     },
     {
       "confidence": "authoritative",
+      "data": {
+        "pin": "tag",
+        "reference": "debian:12-slim",
+        "tag": "12-slim"
+      },
       "from": "stage:Dockerfile#runtime",
-      "id": "builds-on:stage%3ADockerfile%23runtime:base-image%3ADockerfile%23runtime",
+      "id": "builds-on:stage%3ADockerfile%23runtime:image%3Adocker.io%2Flibrary%2Fdebian",
       "kind": "builds-on",
-      "to": "base-image:Dockerfile#runtime"
+      "to": "image:docker.io/library/debian"
     },
     {
       "confidence": "authoritative",

@@ -3,27 +3,6 @@
     {
       "confidence": "authoritative",
       "data": {
-        "image": "python",
-        "pin": "tag",
-        "reference": "python:3.12-alpine",
-        "tag": "3.12-alpine"
-      },
-      "evidence": [
-        {
-          "kind": "file",
-          "location": {
-            "line": 2
-          },
-          "source": "worker/Containerfile"
-        }
-      ],
-      "id": "base-image:worker/Containerfile#0",
-      "kind": "base-image",
-      "label": "python:3.12-alpine"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
         "checked": true,
         "checksum": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
         "name": "migrate-linux-amd64",
@@ -43,6 +22,25 @@
       "id": "download:worker/Containerfile#0/migrate-linux-amd64",
       "kind": "download",
       "label": "migrate-linux-amd64"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "docker.io",
+        "repository": "library/python"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "worker/Containerfile"
+        }
+      ],
+      "id": "image:docker.io/library/python",
+      "kind": "image",
+      "label": "python"
     },
     {
       "confidence": "authoritative",
@@ -101,10 +99,15 @@
   "relationships": [
     {
       "confidence": "authoritative",
+      "data": {
+        "pin": "tag",
+        "reference": "python:3.12-alpine",
+        "tag": "3.12-alpine"
+      },
       "from": "stage:worker/Containerfile#0",
-      "id": "builds-on:stage%3Aworker%2FContainerfile%230:base-image%3Aworker%2FContainerfile%230",
+      "id": "builds-on:stage%3Aworker%2FContainerfile%230:image%3Adocker.io%2Flibrary%2Fpython",
       "kind": "builds-on",
-      "to": "base-image:worker/Containerfile#0"
+      "to": "image:docker.io/library/python"
     },
     {
       "confidence": "authoritative",

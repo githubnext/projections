@@ -48,13 +48,15 @@ defaults `ARG` and `ENV` declare in the file.
 | Entity | ID | What it says |
 |---|---|---|
 | `stage` | `stage:<file>#<name or index>` | A build stage: its file, position, name and platform, and whether it is the final one |
-| `base-image` | `base-image:<file>#<stage>` | The image a stage starts from: reference as written, name, tag, digest, registry, and `pin` (`digest`, `tag` or `none`) |
+| `image` | `image:<registry>/<repository>` | An image stages start from: its registry (`docker.io` when the reference names none) and repository (`library/node` for `node`). Every stage built on it shares it |
 | `download` | `download:<file>#<stage>/<name>` | A file downloaded with `curl`, `wget` or `ADD`: URL, version, whether a checksum is `checked`, and the `checksum` when the file states it |
 | `package` | `package:<file>#<stage>/<manager>/<name>` | A package installed with `apt-get install` or `apk add`, and its `version` when pinned |
 
 A stage `builds-on` its base image (or an earlier stage), `copies-from` the
 stages its `COPY --from` names, `downloads` its files and `installs` its
-packages.
+packages. A `builds-on` an image says how the stage pins it: the reference as
+written, its tag and digest, and `pin` (`digest`, `tag` or `none`), so a bumped
+tag or a dropped digest is a change to that relationship.
 
 ## Options
 
@@ -70,8 +72,8 @@ packages.
 
 ## What a comparison shows
 
-- A base image whose tag or digest changes, or whose `pin` drops from `digest`
-  to `tag` or `none`.
+- A stage's `builds-on` whose tag or digest changes, or whose `pin` drops from
+  `digest` to `tag` or `none`, and a stage that moves to another image.
 - A download whose version changes, whose checksum changes under the same
   version, or whose check is removed (`checked` turns false).
 - Packages added or removed, and a pin added or dropped.

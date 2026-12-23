@@ -68,14 +68,44 @@ fn the_model_has_stages_flags_and_commands() {
 }
 
 #[test]
-fn base_images_say_how_they_are_pinned() {
+fn base_images_say_how_each_stage_pins_them() {
     let extraction = extraction(BUILD);
-    let node = &entity(&extraction, "base-image:Dockerfile#build")["data"];
-    assert_eq!(node["pin"], "digest");
-    assert_eq!(node["registry"], "registry.example.com");
-    assert_eq!(node["tag"], "22-bookworm");
-    let alpine = &entity(&extraction, "base-image:Dockerfile#1")["data"];
-    assert_eq!(alpine["pin"], "tag");
+    let node = &entity(&extraction, "image:registry.example.com/library/node")["data"];
+    assert_eq!(
+        (node["registry"].clone(), node["repository"].clone()),
+        ("registry.example.com".into(), "library/node".into())
+    );
+    let build = builds_on(&extraction, "stage:Dockerfile#build");
+    assert_eq!(build["to"], "image:registry.example.com/library/node");
+    assert_eq!(build["data"]["pin"], "digest");
+    assert_eq!(build["data"]["tag"], "22-bookworm");
+    let alpine = builds_on(&extraction, "stage:Dockerfile#1");
+    assert_eq!(alpine["to"], "image:docker.io/library/alpine");
+    assert_eq!(alpine["data"]["pin"], "tag");
+}
+
+#[test]
+fn stages_on_one_image_share_its_entity() {
+    let extraction = extraction("FROM node:22 AS a\nFROM docker.io/library/node:20@sha256:abc AS b\n");
+    let images: Vec<&Value> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "image")
+        .collect();
+    assert_eq!(images.len(), 1, "{images:#?}");
+    assert_eq!(builds_on(&extraction, "stage:Dockerfile#a")["data"]["tag"], "22");
+    assert_eq!(builds_on(&extraction, "stage:Dockerfile#b")["data"]["pin"], "digest");
+}
+
+/// The `builds-on` relationship from `stage`.
+fn builds_on<'e>(extraction: &'e Value, stage: &str) -> &'e Value {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|edge| edge["kind"] == "builds-on" && edge["from"] == stage)
+        .unwrap_or_else(|| panic!("no builds-on from {stage}"))
 }
 
 #[test]
@@ -138,7 +168,7 @@ fn stages_relate_to_what_they_build_on_copy_download_and_install() {
         edges.contains(&"stage:Dockerfile#1 copies-from stage:Dockerfile#build".to_owned()),
         "{edges:#?}"
     );
-    assert!(edges.contains(&"stage:Dockerfile#build builds-on base-image:Dockerfile#build".to_owned()));
+    assert!(edges.contains(&"stage:Dockerfile#build builds-on image:registry.example.com/library/node".to_owned()));
     assert!(edges.contains(&"stage:Dockerfile#1 installs package:Dockerfile#1/apk/jq".to_owned()));
 }
 
@@ -155,7 +185,7 @@ fn a_stage_built_on_an_earlier_one_has_no_base_image() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|entity| entity["kind"] == "base-image")
+        .filter(|entity| entity["kind"] == "image")
         .count();
     assert_eq!(images, 1, "scratch and an earlier stage aren't images");
 }

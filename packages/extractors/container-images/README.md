@@ -34,12 +34,12 @@ Each input builds a stage, or selects what the loader reads:
 
 ## What is extracted
 
-| Kind         | ID prefix     | Example                                         |
-| ------------ | ------------- | ----------------------------------------------- |
-| `stage`      | `stage:`      | `stage:Dockerfile#build`                        |
-| `base-image` | `base-image:` | `base-image:Dockerfile#build`                   |
-| `download`   | `download:`   | `download:Dockerfile#runtime/caddy-linux-amd64` |
-| `package`    | `package:`    | `package:Dockerfile#runtime/apt/curl`           |
+| Kind       | ID prefix   | Example                                         |
+| ---------- | ----------- | ----------------------------------------------- |
+| `stage`    | `stage:`    | `stage:Dockerfile#build`                        |
+| `image`    | `image:`    | `image:docker.io/library/node`                  |
+| `download` | `download:` | `download:Dockerfile#runtime/caddy-linux-amd64` |
+| `package`  | `package:`  | `package:Dockerfile#runtime/apt/curl`           |
 
 A stage is named by its `AS` name, else its index. Relationships go from a
 stage: `builds-on` (its base image, or an earlier stage), `copies-from`,

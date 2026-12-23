@@ -57,7 +57,7 @@ pub fn registries(approved: Vec<String>) -> Stage {
         if approved.is_empty() {
             return Ok(());
         }
-        for entity in image.of_kind("base-image") {
+        for entity in image.of_kind("image") {
             let registry = entity["data"]["registry"].as_str().unwrap_or("docker.io");
             let ok = approved.iter().any(|approved| approved == registry);
             entity["data"]["approvedRegistry"] = json!(ok);

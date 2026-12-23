@@ -87,6 +87,16 @@ impl ImageReference {
         let host = first.contains('.') || first.contains(':') || first == "localhost";
         (host && !rest.is_empty()).then_some(first)
     }
+
+    /// The registry and repository it names, as the builder resolves them: `docker.io` when it names no registry, and
+    /// `library/` before a Docker Hub name of one part (`node` is `docker.io/library/node`).
+    pub fn canonical(&self) -> (String, String) {
+        match self.registry() {
+            Some(registry) => (registry.to_owned(), self.name[registry.len() + 1..].to_owned()),
+            None if self.name.contains('/') => ("docker.io".to_owned(), self.name.clone()),
+            None => ("docker.io".to_owned(), format!("library/{}", self.name)),
+        }
+    }
 }
 
 /// A variable an `ARG` or `ENV` declares, with its default as written, if it has one.

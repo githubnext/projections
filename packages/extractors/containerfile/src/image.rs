@@ -145,7 +145,17 @@ impl Image {
     pub fn add(&mut self, facts: impl IntoIterator<Item = Fact>) {
         for fact in facts {
             let (entity, kind, from) = match fact {
-                Fact::BaseImage { at, written, image } => (Some(base_image(&at, &written, &image)), "builds-on", at.stage_id()),
+                Fact::BaseImage { at, written, image } => {
+                    let entity = image_entity(&at, &image);
+                    let id = entity["id"].as_str().unwrap_or_default().to_owned();
+                    if !self.entities.iter().any(|known| known["id"] == id.as_str()) {
+                        self.entities.push(entity);
+                    }
+                    let mut edge = relationship("builds-on", &at.stage_id(), &id);
+                    edge["data"] = reference(&written, &image);
+                    self.relationships.push(edge);
+                    continue;
+                }
                 Fact::BuildsOnStage { at, stage } => {
                     let edge = relationship("builds-on", &at.stage_id(), &stage_id(&at.file, &stage));
                     self.relationships.push(edge);
@@ -215,26 +225,34 @@ pub fn pin(image: &ImageReference) -> &'static str {
     }
 }
 
-fn base_image(at: &At, written: &str, image: &ImageReference) -> Value {
-    let mut data = json!({"reference": written, "image": image.name, "pin": pin(image)});
+/// The ID of the image a `FROM` names: `image:<registry>/<repository>` ([`ImageReference::canonical`]), so every stage
+/// built on it shares it, whatever tag or digest each pins.
+pub fn image_id(image: &ImageReference) -> String {
+    let (registry, repository) = image.canonical();
+    format!("image:{registry}/{repository}")
+}
+
+/// The image a `FROM` names: its registry and repository. How each stage pins it is on its `builds-on`.
+fn image_entity(at: &At, image: &ImageReference) -> Value {
+    let (registry, repository) = image.canonical();
+    let data = json!({"registry": registry, "repository": repository});
+    entity(&image_id(image), "image", &image.name, data, &at.file, at.line)
+}
+
+/// How a stage's `FROM` pins its image, the data of its `builds-on`: the reference as written, its tag and digest, its
+/// [`pin`], and the variables left unresolved.
+fn reference(written: &str, image: &ImageReference) -> Value {
+    let mut data = json!({"reference": written, "pin": pin(image)});
     if let Some(tag) = &image.tag {
         data["tag"] = json!(tag);
     }
     if let Some(digest) = &image.digest {
         data["digest"] = json!(digest);
     }
-    if let Some(registry) = image.registry() {
-        data["registry"] = json!(registry);
-    }
     if !image.unresolved.is_empty() {
         data["unresolved"] = json!(image.unresolved);
     }
-    let label = match &image.tag {
-        Some(tag) => format!("{}:{tag}", image.name),
-        None => image.name.clone(),
-    };
-    let id = format!("base-image:{}#{}", at.file, at.stage);
-    entity(&id, "base-image", &label, data, &at.file, at.line)
+    data
 }
 
 fn download_entity(download: &Download) -> Value {

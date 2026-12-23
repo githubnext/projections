@@ -50,7 +50,7 @@ mod pipeline;
 pub mod recognizers;
 mod shell;
 
-pub use image::{At, Download, Fact, Image, Package, pin, stage_id};
+pub use image::{At, Download, Fact, Image, Package, image_id, pin, stage_id};
 pub use model::{BuildStage, Containerfile, Flag, FromInstruction, ImageReference, Instruction, ShellCommand, ShellPipeline, Variable};
 pub use options::{Options, options};
 pub use parse::{SyntaxError, parse};

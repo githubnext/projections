@@ -49,7 +49,7 @@ entities and relationships.
 
 | Stage                             | Factory            | Adds                                                                                   |
 | --------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| `container-images/base-images`    | `base_images()`    | Each stage's base image (`base-image`), or `builds-on` an earlier stage                |
+| `container-images/base-images`    | `base_images()`    | Each stage's base `image` and how it pins it, or `builds-on` an earlier stage          |
 | `container-images/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                  |
 | `container-images/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
 | `container-images/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
@@ -96,7 +96,7 @@ fn main() -> std::process::ExitCode {
     });
     // A base image not on the mirror (inputs.approvedRegistries) is flagged in a field of the team's own.
     let mirror_rule = Stage::new("mirror-rule", |image| {
-        for entity in image.of_kind("base-image") {
+        for entity in image.of_kind("image") {
             let on_mirror = entity["data"]["approvedRegistry"] == true;
             entity["data"]["acme"] = json!({"offMirror": !on_mirror});
         }
@@ -111,8 +111,7 @@ fn main() -> std::process::ExitCode {
 ```
 
 A stage of the team's own uses its own ID prefixes for any entity it adds, so it
-can't collide with the built-in's (`stage:`, `base-image:`, `download:`,
-`package:`).
+can't collide with the built-in's (`stage:`, `image:`, `download:`, `package:`).
 
 ## Tests
 

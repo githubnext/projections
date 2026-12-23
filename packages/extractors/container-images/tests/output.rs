@@ -124,8 +124,20 @@ fn the_revisions_differ_where_a_reviewer_looks() {
             .map(|entity| entity["data"].clone())
     };
     let changed = |id: &str, field: &str| (data("v1", id).unwrap()[field].clone(), data("v2", id).unwrap()[field].clone());
-    let (before, after) = changed("base-image:Dockerfile#build", "digest");
-    assert_ne!(before, after);
+    let pin = |revision: &str, stage: &str| {
+        let (extraction, _) = run(&fixtures().join(format!("storefront/{revision}")), &json!({}));
+        let extraction = extraction.unwrap();
+        let edges = extraction["relationships"].as_array().unwrap();
+        edges
+            .iter()
+            .find(|edge| edge["kind"] == "builds-on" && edge["from"] == stage)
+            .map(|edge| edge["data"].clone())
+            .unwrap()
+    };
+    assert_ne!(
+        pin("v1", "stage:Dockerfile#build")["digest"],
+        pin("v2", "stage:Dockerfile#build")["digest"]
+    );
     assert_eq!(
         changed("download:Dockerfile#runtime/caddy-linux-amd64", "version"),
         ("2.8.4".into(), "2.9.1".into())
@@ -137,7 +149,13 @@ fn the_revisions_differ_where_a_reviewer_looks() {
         changed("download:worker/Containerfile#0/migrate-linux-amd64", "checked"),
         (true.into(), false.into())
     );
-    assert_eq!(changed("base-image:worker/Containerfile#0", "pin"), ("tag".into(), "none".into()));
+    assert_eq!(
+        (
+            pin("v1", "stage:worker/Containerfile#0")["pin"].clone(),
+            pin("v2", "stage:worker/Containerfile#0")["pin"].clone()
+        ),
+        ("tag".into(), "none".into())
+    );
     assert_eq!(
         changed("package:worker/Containerfile#0/apk/libpq", "pinned"),
         (true.into(), false.into())

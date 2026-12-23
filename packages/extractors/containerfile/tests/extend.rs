@@ -44,7 +44,7 @@ fn install_script() -> Stage {
 /// The team's rule: a base image not on the mirror is flagged, in a field of the team's own.
 fn mirror_rule() -> Stage {
     Stage::new("mirror-rule", |image| {
-        for entity in image.of_kind("base-image") {
+        for entity in image.of_kind("image") {
             let on_mirror = entity["data"]["approvedRegistry"] == true;
             entity["data"]["acme"] = json!({"offMirror": !on_mirror});
         }
@@ -78,21 +78,24 @@ fn a_team_adds_a_recognizer_and_a_rule_without_forking() {
     assert_eq!(terraform["version"], "1.9.0");
     assert_eq!(terraform["checked"], true);
     assert!(entities.contains_key("download:Containerfile#tools/kubectl"));
-    assert_eq!(entities["base-image:Containerfile#tools"]["data"]["acme"]["offMirror"], false);
-    assert_eq!(entities["base-image:Containerfile#1"]["data"]["acme"]["offMirror"], true);
+    assert_eq!(
+        entities["image:mirror.example.com/library/debian"]["data"]["acme"]["offMirror"],
+        false
+    );
+    assert_eq!(entities["image:docker.io/library/debian"]["data"]["acme"]["offMirror"], true);
 }
 
 #[test]
 fn the_defaults_alone_know_nothing_of_the_team_s_script() {
     let entities = entities(defaults(&Options::default()));
     assert!(!entities.keys().any(|id| id.starts_with("download:")), "{:?}", entities.keys());
-    assert!(entities["base-image:Containerfile#1"]["data"].get("approvedRegistry").is_none());
+    assert!(entities["image:docker.io/library/debian"]["data"].get("approvedRegistry").is_none());
 }
 
 #[test]
 fn a_stage_can_be_removed_or_replaced_by_name() {
     let without = entities(defaults(&Options::default()).without(STAGE_REGISTRIES));
-    assert!(without.contains_key("base-image:Containerfile#1"));
+    assert!(without.contains_key("image:docker.io/library/debian"));
     let unknown = extract(vec![], defaults(&Options::default()).without("nope")).unwrap_err();
     assert!(format!("{unknown:#}").contains("nope"), "{unknown:#}");
 }

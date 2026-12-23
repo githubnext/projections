@@ -278,13 +278,17 @@ export const checkDescriptions: Record<CheckId, string> = {
     '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
     '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
     '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
-    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
-    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
-    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
-    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
-    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
-    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
-    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
+    '`env=production`), a version standing alone (`1.2.3`, `v4`) or a range (`^18.2.0`); and for text in the monospace ' +
+    'font that reads as prose: a sentence of four or more plain words (letters only, capitalized at most at the start, ' +
+    'and no brackets or `=`) with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a ' +
+    'full stop, or six or more plain words, unless they are a list of names between commas (`region, group, status`, ' +
+    "`email: String!, password: String!`). A run is the text laid out in one element in one font; a document's own " +
+    "text, quoted as written (`pre`, or text that keeps its spaces, as a text diff's lines do), is left out, as is text " +
+    "whose font the renderer declared (a kit component's `font`, a `DataTable` column's included). Names people say are " +
+    'not code: words joined by one slash (`and/or`), hyphenated words, camelCase, acronyms, `Node.js`, a product named ' +
+    'for its domain (`fonio.ai`, `cal.com`) and a version mentioned among words ("introduced in v5.0"). Set code in ' +
+    'monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and labels, prose, counts ' +
+    'and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */

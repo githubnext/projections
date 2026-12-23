@@ -95,10 +95,10 @@ func (r *Request) listing() ([]string, error) {
 }
 
 // SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a
-// schema file), is one of the project's [Request.Files] or a folder holding some. One that isn't is recorded as a
-// missing input, and [Request.Finish] reports the subject's presence: [Absent] when no anchor checked exists
-// (the extraction must then have no items), else [Present]. Don't check inputs whose absence leaves the subject in
-// place this way.
+// schema file), is one of the project's [Request.Files] or a folder holding some. [Request.Finish] reports the
+// subject's presence: [Absent] when no anchor checked exists (the extraction must then have no items, and names those
+// anchors in MissingInputs), else [Present], when anchors checked beside one that exists, such as a fallback location,
+// aren't missing. Don't check inputs whose absence leaves the subject in place this way.
 func (r *Request) SubjectExists(path string) (bool, error) {
 	name, err := anchorName(path, false)
 	if err != nil {
@@ -119,9 +119,9 @@ func (r *Request) SubjectExists(path string) (bool, error) {
 }
 
 // SubjectMatches is [Request.SubjectExists] for a glob anchor: whether pattern (* within a folder, ** across folders,
-// ? one character) matches one of the project's [Request.Files]. One that matches none is recorded as a missing input.
-// Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-// within the scope.
+// ? one character) matches one of the project's [Request.Files]. One that matches none is a missing input when no
+// anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
+// wildcard is matched within the scope.
 func (r *Request) SubjectMatches(pattern string) (bool, error) {
 	name, err := anchorName(pattern, true)
 	if err != nil {
@@ -141,13 +141,14 @@ func (r *Request) SubjectMatches(pattern string) (bool, error) {
 }
 
 // Finish is e with what the extractor found of its subject through [Request.SubjectExists] and
-// [Request.SubjectMatches]: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report
-// its Presence itself, Presence: [Absent] when none exists, else [Present]. It fails when none exists but e has
-// items, as an absent subject has none. [Main] calls it, as the Rust SDK's serve calls Context::finish; call it
-// yourself before [Result] when you don't use Main.
+// [Request.SubjectMatches]: when none of the anchors it checked exists, or e reports its Presence as [Absent] itself,
+// the anchors it lacks added to MissingInputs (once one exists, those checked beside it aren't missing), and, when it
+// checked any and e doesn't report its Presence itself, Presence: [Absent] when none exists, else [Present]. It fails
+// when none exists but e has items, as an absent subject has none. [Main] calls it, as the Rust SDK's serve calls
+// Context::finish; call it yourself before [Result] when you don't use Main.
 func (r *Request) Finish(e Extraction) (Extraction, error) {
 	e.Warnings = append(slices.Clone(e.Warnings), r.warnings...)
-	if len(r.subject.missing) > 0 {
+	if len(r.subject.missing) > 0 && (!r.subject.found || e.Presence == Absent) {
 		missing := slices.Concat(e.MissingInputs, r.subject.missing)
 		slices.Sort(missing)
 		e.MissingInputs = slices.Compact(missing)

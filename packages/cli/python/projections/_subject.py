@@ -81,7 +81,9 @@ def _by_bytes(name):
 
 
 def _with_subject(document):
-    if _subject["missing"]:
+    # The anchors it lacks are missing inputs when the subject is absent: once one exists, those checked beside it
+    # aren't, unless the extractor reports it absent itself.
+    if _subject["missing"] and (not _subject["found"] or document.get("presence") == "absent"):
         given = document.get("missingInputs")
         # A missingInputs that isn't a list of strings is left as given, for Projections to report.
         if given is None or (isinstance(given, list) and all(isinstance(item, str) for item in given)):

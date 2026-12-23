@@ -32,16 +32,17 @@ public sealed partial class Request
     /// <summary>
     /// <paramref name="extraction"/> ready to write: its entities and relationships in order of ID (UTF-16 code units,
     /// the Engine's order), each checked for its basic shape (an ID, unique across both; an entity's kind and label; a
-    /// relationship's kind, from and to), and what the extractor found of its subject: the anchors it lacks added to
-    /// <c>missingInputs</c>, and, when it checked any and the extraction doesn't report <c>presence</c> itself,
-    /// <c>presence</c> (<c>absent</c> when none exists, which fails if there are items, else <c>present</c>). The runner
-    /// checks the rest.
+    /// relationship's kind, from and to), and what the extractor found of its subject: when none of the anchors it
+    /// checked exists, or the extraction reports <c>presence</c> as <c>absent</c> itself, the anchors it lacks added to
+    /// <c>missingInputs</c> (once one exists, those checked beside it aren't missing), and, when it checked any and the
+    /// extraction doesn't report <c>presence</c> itself, <c>presence</c> (<c>absent</c> when none exists, which fails if
+    /// there are items, else <c>present</c>). The runner checks the rest.
     /// </summary>
     public Extraction Finish(Extraction extraction)
     {
         ArgumentNullException.ThrowIfNull(extraction);
         Normalization.Normalize(extraction);
-        if (_missing.Count > 0)
+        if (_missing.Count > 0 && (!_found || extraction.Presence == Presence.Absent))
         {
             extraction.MissingInputs = [.. new SortedSet<string>(extraction.MissingInputs ?? [], ByteOrder.Instance).Union(_missing).Order(ByteOrder.Instance)];
         }

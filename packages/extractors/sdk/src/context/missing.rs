@@ -26,9 +26,20 @@ impl Context {
         self.missing.lock().expect("missing inputs lock").insert(input.to_owned());
     }
 
-    /// The declared inputs recorded as missing, in byte order.
+    /// The declared inputs recorded as missing, in byte order, with the
+    /// subject's anchors when none of them exists
+    /// ([`Context::subject_exists`]): the `missingInputs` that
+    /// [`Context::finish`] adds.
     pub fn missing_inputs(&self) -> Vec<String> {
-        self.missing.lock().expect("missing inputs lock").iter().cloned().collect()
+        self.missing_with_anchors(false)
+    }
+
+    /// [`Context::missing_inputs`], with the subject's anchors also when the
+    /// extractor reports it absent itself (`reported_absent`).
+    pub(super) fn missing_with_anchors(&self, reported_absent: bool) -> Vec<String> {
+        let mut missing = self.missing.lock().expect("missing inputs lock").clone();
+        missing.extend(self.lacking_anchors(reported_absent));
+        missing.into_iter().collect()
     }
 }
 

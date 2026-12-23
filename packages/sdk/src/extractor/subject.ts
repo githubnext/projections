@@ -95,14 +95,16 @@ export function globExpression(pattern: string): RegExp {
 }
 
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
- * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
- * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
- * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: when none of the anchors it checked exists, or `document`
+ * reports `presence: absent` itself, the anchors it lacks added to `missingInputs` (their union with those it gives, in
+ * byte order); once one exists, those checked beside it aren't missing. When it checked any and `document` doesn't
+ * report `presence` itself, `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an
+ * array of strings is left as given, for the runner to report. Fails when none exists but `document` has items: an
+ * absent subject has none.
  */
 export function withSubject(document: Record<string, unknown>): Record<string, unknown> {
   const subject = currentSubject()
-  if (subject.missing.size) {
+  if (subject.missing.size && (!subject.found || document.presence === 'absent')) {
     const given = document.missingInputs
     if (given === undefined || isStrings(given)) {
       document.missingInputs = [...new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)

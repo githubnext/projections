@@ -210,9 +210,10 @@ class Request(dict):
         """Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
         file), is one of the project's `files()` or a folder holding some.
 
-        One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no
-        anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose
-        absence leaves the subject in place this way.
+        `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then
+        have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that
+        exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in
+        place this way.
         """
         name = _anchor_name(path)
         _require_in_scope(name, self.project, self.repository)
@@ -223,9 +224,9 @@ class Request(dict):
 
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-        character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-        within the scope."""
+        character) matches one of the project's `files()`. One that matches none is a missing input when no anchor
+        exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
+        wildcard is matched within the scope."""
         name = _anchor_name(pattern, glob=True)
         _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)

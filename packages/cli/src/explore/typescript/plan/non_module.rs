@@ -4,9 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::{Expansion, Export, Package, Sources, Tsconfig, entries, manifest};
-
-/// At most this many bytes are read to decide whether an entry point is certainly a script.
-const MAX_ENTRY_SOURCE_BYTES: u64 = 256 * 1024;
+use crate::explore::constants::MAX_ENTRY_SOURCE_BYTES;
 
 /// Subpaths whose condition branches all certainly resolve only to scripts.
 pub(super) fn omitted(

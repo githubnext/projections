@@ -1,5 +1,8 @@
 //! The limits and word lists explore's proposers share.
 
+/// Maximum bytes read from an entry point when checking whether it is a module.
+pub(super) const MAX_ENTRY_SOURCE_BYTES: u64 = 256 * 1024;
+
 /// Libraries below the root an extractor that reads one library at a time proposes at most (`python-public-api`,
 /// `php-public-api`): a repository of many (a monorepo of plugins) lists the rest as not proposed, so a sweep doesn't
 /// try them all. Which ones are proposed is [`super::rank`]'s order, not path order.

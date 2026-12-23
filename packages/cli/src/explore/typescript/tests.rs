@@ -1082,6 +1082,40 @@ fn explicitly_module_flavored_files_are_not_suppressed() {
 }
 
 #[test]
+fn an_oversized_entrypoint_is_kept_when_it_cannot_be_read_whole() {
+    let source = format!(
+        "throw new Error('private');{}",
+        " ".repeat(crate::explore::constants::MAX_ENTRY_SOURCE_BYTES as usize)
+    );
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", &source),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1);
+    assert_ne!(found[0][super::super::not_proposed::MARK], true);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_entrypoint_is_kept_when_it_cannot_be_read_safely() {
+    use std::os::unix::fs::symlink;
+
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", ""),
+        ("target.js", "throw new Error('private');"),
+    ]);
+    std::fs::remove_file(root.path().join("index.js")).unwrap();
+    symlink("target.js", root.path().join("index.js")).unwrap();
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1);
+    assert_ne!(found[0][super::super::not_proposed::MARK], true);
+}
+
+#[test]
 fn an_adopted_definition_with_explicit_entrypoints_is_not_suppressed() {
     let (root, files) = repository(&[
         ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),

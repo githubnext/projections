@@ -14,6 +14,19 @@ export const loose = (node: ts.TypeNode): boolean =>
 export const looserThanPostfix = (node: ts.TypeNode): boolean =>
   loose(node) || ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node) || ts.isTypeOperatorNode(node)
 
+/**
+ * Whether the printer writes a type node from its syntax as one that binds as tightly as a postfix `[]` or `[K]` (an
+ * indexed access, a tuple, a type literal, an array, a literal): whatever type it stands for, its text needs no group.
+ */
+export const tightAsWritten = (node: ts.TypeNode): boolean =>
+  !computedFromValue(node) &&
+  !keyedByValue(node) &&
+  (ts.isIndexedAccessTypeNode(node) ||
+    ts.isTupleTypeNode(node) ||
+    ts.isTypeLiteralNode(node) ||
+    ts.isArrayTypeNode(node) ||
+    ts.isLiteralTypeNode(node))
+
 /** Whether a type node uses the type of a value (`typeof schema`) anywhere in it. */
 export const usesValue = (node: ts.Node): boolean =>
   ts.isTypeQueryNode(node) || (ts.forEachChild(node, child => usesValue(child) || undefined) ?? false)
@@ -61,14 +74,6 @@ export function targetOf(checker: ts.TypeChecker, name: ts.Node): ts.Symbol | un
   const symbol = found && found.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(found) : found
   if (symbol?.declarations === undefined || symbol.declarations.length === 0) return undefined
   else return symbol
-}
-
-/** Whether `name` names something other than `symbol` where `node` is (a type parameter beside an import renamed from it). */
-export function shadowed(checker: ts.TypeChecker, node: ts.Node, name: string, symbol: ts.Symbol): boolean {
-  const resolved = (item: ts.Symbol): ts.Symbol => (item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item)
-  return checker
-    .getSymbolsInScope(node, ts.SymbolFlags.Type | ts.SymbolFlags.Namespace)
-    .some(item => item.name === name && resolved(item) !== symbol)
 }
 
 /** Text the checker writes for a type by its name alone (`Options`, `API.Left`, `Box<string | number>`). */

@@ -365,8 +365,53 @@ export function go(route: AppRouteId): void {}
     checked: 'extracts',
     syntaxFirst: 'extracts',
     signatures: {
-      Load: 'interface Load<RouteId extends AppRouteId | null = AppRouteId | null>',
+      Load: 'interface Load<RouteId extends import("shape").RouteId | null = import("shape").RouteId | null>',
       go: 'go(route: RouteId): void',
+    },
+  },
+  {
+    id: 'local-names-where-the-canonical-one-is-shadowed',
+    title: "A shadowed name written by its module, not by a local name readers can't write",
+    files: {
+      'package.json': manifest('@fixture/sockets'),
+      'tsconfig.json': tsconfig(),
+      ...installed('@fixture/core', 'export interface SomeType { kind: string }\nexport interface MinifyOptions { mangle: boolean }\n'),
+      'src/ws.ts': 'export declare class WebSocket { readonly protocol: string }\n',
+      'src/index.ts': `import type {WebSocket as WebSocketTypes} from './ws.js'
+import type {MinifyOptions as MinifyOptions$1} from '@fixture/core'
+import * as core from '@fixture/core'
+export type {WebSocket as WebSocketAlias} from './ws.js'
+export interface Client { socket: WebSocketTypes }
+export class WebSocket { client?: Client }
+export interface MinifyOptions extends MinifyOptions$1 { compress: boolean }
+export type SomeType = core.SomeType | string
+export function narrow<B extends core.SomeType>(value: B): B { return value }
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {
+      'Client:instance:socket': 'socket: import("ws").WebSocket',
+      MinifyOptions: 'interface MinifyOptions extends import("@fixture/core").MinifyOptions',
+      narrow: 'narrow<B extends import("@fixture/core").SomeType>(value: B): B',
+    },
+  },
+  {
+    id: 'indexed-access-of-an-indexed-access',
+    title: 'An indexed access of an indexed access, grouped only where the type it indexes binds looser',
+    files: {
+      'package.json': manifest('@fixture/graph'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': `interface ClassNode { metadata: { type: 'provider' | 'controller' } }
+type Node = ({ id: string } & ClassNode) | ({ id: string } & { metadata: { type: 'module' } })
+export function insert(type: Exclude<Node['metadata']['type'], 'module'>, ids: Node['id'][]): void {}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {
+      insert:
+        'insert(type: Exclude<({ id: string } & { metadata: { type: "controller" | "provider" } } | { id: string } & { metadata: { type: "module" } })["metadata"]["type"], "module">, ids: Array<({ id: string } & { metadata: { type: "controller" | "provider" } } | { id: string } & { metadata: { type: "module" } })["id"]>): void',
     },
   },
   {

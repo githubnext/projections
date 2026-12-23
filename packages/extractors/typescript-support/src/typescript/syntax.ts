@@ -17,13 +17,14 @@ import {
   loose,
   looserThanPostfix,
   NAMED,
-  shadowed,
   targetOf,
+  tightAsWritten,
   parameterList,
   tupleElement,
   typeLiteral,
   type Write,
 } from './syntax-nodes.js'
+import {Shadows} from './shadows.js'
 
 /** What writing an annotation from its syntax needs of the type renderer (syntax first). */
 export interface SyntaxRenderer {
@@ -73,15 +74,16 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   }
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
     nodes !== undefined && nodes.length > 0 ? `<${nodes.map(item => write(item, seen)).join(', ')}>` : ''
+  const shadows = new Shadows(checker)
   /**
    * The name a symbol is spelled by here: its canonical name, unless that names something else where it's written (an
-   * import renamed `AppShape` beside a type parameter `Shape`), when it's the name as written.
+   * import renamed `AppShape` beside a type parameter `Shape`), when it's qualified by its module (see
+   * `Shadows.qualified`): the name as written is often one only its file knows (an import's local name).
    */
   const spelledHere = (node: ts.Node, name: ts.EntityName | ts.Expression, symbol: ts.Symbol): string => {
     const canonical = render.nameOf(symbol)
-    const written = entityText(name)
     const [first = canonical] = canonical.split('.')
-    if (written !== canonical && shadowed(checker, node, first, symbol)) return written
+    if (entityText(name) !== canonical && shadows.shadowed(node, first, symbol)) return shadows.qualified(symbol, name)
     else return canonical
   }
 
@@ -128,11 +130,16 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     if (loose(inner) || union) return `(${text})`
     else return render.operand(text)
   }
-  /** A type written before a postfix `[]` or `[K]`, grouped where it binds looser, checker text included. */
+  /**
+   * A type written before a postfix `[]` or `[K]`, grouped where it binds looser: as written, or, for the checker's
+   * text, as the type it writes (`tightAsWritten` says which).
+   */
   const postfix = (node: ts.TypeNode, seen: Trail): string => {
     const inner = unwrap(node)
     const text = write(inner, seen)
-    if (looserThanPostfix(inner) || compound(inner, text) || render.operand(text) !== text) return `(${text})`
+    if (looserThanPostfix(inner)) return `(${text})`
+    if (tightAsWritten(inner)) return text
+    if (compound(inner, text) || render.operand(text) !== text) return `(${text})`
     else return text
   }
   /** An array, as the checker writes one: `Array<T>`, `ReadonlyArray<T>`, whichever way the source spells it. */

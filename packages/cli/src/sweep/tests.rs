@@ -716,6 +716,25 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     assert!(stops.skip("slow", "next").is_none());
     assert!(stops.skip("p", "next").is_some());
     assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
+    // Failed comparisons run among changes, apart from failed extractions, which number revisions.
+    let memory = json!({"error": "Comparator api-compatibility failed (memory-limit)"});
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
+    failed(&stops, 0, "Comparator api-compatibility failed (memory-limit)");
+    stops.compare_failed("p", 1, &memory);
+    stops.compare_failed("p", 2, &memory);
+    assert!(stops.skip("p", "next").is_none());
+    stops.compare_failed("p", 3, &memory);
+    assert!(
+        stops.skip("p", "next").unwrap()["error"]
+            .as_str()
+            .unwrap()
+            .contains("comparing 3 consecutive changes")
+    );
+    let stops = super::stops::Stops::new(super::StopEarly::Never);
+    for index in 0..5 {
+        stops.compare_failed("p", index, &memory);
+    }
+    assert!(stops.skip("p", "next").is_none());
 }
 
 #[test]
@@ -1688,6 +1707,102 @@ fn a_reused_change_between_failures_breaks_their_run() {
     assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
     assert_eq!(cells.iter().filter(|cell| cell["status"] == "failed").count(), 2, "{cells:?}");
     assert!(swept.notes.is_empty(), "{:?}", swept.notes);
+}
+
+/// A projection whose comparator fails the same way on 3 consecutive changes, though both revisions of each extracted,
+/// has the rest of its revisions skipped rather than extracted only for its comparator to fail again, each skipped cell
+/// and the sweep's note saying why.
+#[test]
+#[cfg(unix)]
+fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
+    let repository = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    // Every revision extracts, each extraction counted in a log outside the repository; comparing any two fails.
+    let log = cache.path().join("extractions.log");
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("cat >/dev/null; echo x >> '{}'; printf '%s' '{extraction}'", log.display());
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(root.join(".projections/broken.comparator.yaml"), "rules: [").unwrap();
+    std::fs::write(
+        root.join(".projections/a.json"),
+        json!({"id": "a", "title": "A", "renderer": "graph", "comparator": ".projections/broken.comparator.yaml",
+            "extractor": {"command": ["/bin/sh", "-c", script]}})
+        .to_string(),
+    )
+    .unwrap();
+    let revisions: Vec<String> = (0..7)
+        .map(|revision| {
+            std::fs::write(root.join("file.txt"), revision.to_string()).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", &revision.to_string()]);
+            git(&["rev-parse", "HEAD"])
+        })
+        .collect();
+    // Newest first, as a sweep takes them.
+    let changes: Vec<Change> = (0..6)
+        .rev()
+        .map(|before| super::Change {
+            before: revisions[before].clone(),
+            after: revisions[before + 1].clone(),
+            title: String::new(),
+            number: None,
+            kind: "commit",
+            date: String::new(),
+            author: None,
+            bot: false,
+        })
+        .collect();
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let cells = std::sync::Mutex::new(Vec::new());
+    let swept = super::run(
+        &runner,
+        super::Request {
+            projections: vec!["a".to_owned()],
+            changes,
+            cache: &Cache::default(),
+            concurrency: 1,
+            stop_early: super::StopEarly::OnRepeatedFailuresOrTimeouts,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| cells.lock().unwrap().push(cell.value),
+    )
+    .unwrap();
+    let cells = cells.into_inner().unwrap();
+    assert_eq!(cells.len(), 6, "{cells:?}");
+    assert!(cells.iter().all(|cell| cell["status"] == "failed"), "{cells:?}");
+    let (skipped, compared): (Vec<_>, Vec<_>) = cells.iter().partition(|cell| cell["skipped"] == true);
+    // The 3 newest changes compared and failed; the 3 older ones were skipped, never extracting their 3 older revisions.
+    assert_eq!((compared.len(), skipped.len()), (3, 3), "{cells:?}");
+    let reason = compared[0]["error"].as_str().unwrap();
+    assert!(compared.iter().all(|cell| cell["error"] == reason), "{cells:?}");
+    assert_eq!(
+        skipped[0]["error"],
+        format!("Skipped: it failed the same way comparing 3 consecutive changes before this one: {reason}")
+    );
+    assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 4);
+    assert_eq!(
+        swept.notes,
+        vec![format!(
+            "a failed the same way comparing 3 consecutive changes, so the sweep skipped the 3 revisions it had left: {reason}"
+        )]
+    );
 }
 
 #[test]

@@ -381,9 +381,8 @@ what broke and where), or skipped:
   surfaces) skip it and list your reason; the behavior checks (selection, hover,
   accessibility and the rest) still apply inside it.
   [Subtrees off the design system](../../packages/renderers/testing/off-system.md)
-  lists which check is which, and
-  [draw data-driven colors, fonts and images](data-driven-content.md) shows how
-  to carry such content into the renderer and draw it.
+  lists which check is which; [data-driven content](data-driven-content.md)
+  shows how to draw it.
 - **Selection round trip** — Clicking an entity must report it to the host,
   clicking it again or clicking the background must clear the selection, and
   selections pushed from the host must display and clear cleanly. Renderers

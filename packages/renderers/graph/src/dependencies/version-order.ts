@@ -11,6 +11,8 @@ export interface ParsedVersion {
   post?: number | undefined
   /** A PEP 440 development release's number (`.dev0`), if it is one. */
   dev?: number | undefined
+  /** A PEP 440 local version's segments, lowercased (`+Linux.1`: `linux`, `1`); SemVer's build metadata isn't kept. */
+  local: string[]
 }
 
 /** A plain or range-prefixed semantic version (`1.2.3`, `^18.3.0`, `v2`, `4.0.0.0-rc.1+build`). */
@@ -22,7 +24,7 @@ const semanticVersion = /^(?:[\^~=v]|[<>]=?)?\s*(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-
  * `8.5.1.dev0`), and a local version (`+cu121`).
  */
 const pep440Version =
-  /^(?:[\^~=v]|[<>]=?)?\s*(?:(\d+)!)?(\d+(?:\.\d+)*)(?:[-_.]?(alpha|beta|preview|pre|rc|[abc])[-_.]?(\d*))?(?:[-_.]?post[-_.]?(\d*))?(?:[-_.]?dev[-_.]?(\d*))?(?:\+[0-9a-z.]+)?$/iu
+  /^(?:[\^~=v]|[<>]=?)?\s*(?:(\d+)!)?(\d+(?:\.\d+)*)(?:[-_.]?(alpha|beta|preview|pre|rc|[abc])[-_.]?(\d*))?(?:[-_.]?post[-_.]?(\d*))?(?:[-_.]?dev[-_.]?(\d*))?(?:\+([0-9a-z]+(?:[-_.][0-9a-z]+)*))?$/iu
 
 /** PEP 440's normal spelling of each pre-release phase: `alpha` is `a`, `beta` `b`, and `c`, `pre` and `preview` `rc`. */
 const preReleasePhases: Record<string, string> = {
@@ -39,21 +41,19 @@ const preReleasePhases: Record<string, string> = {
 /** A PEP 440 segment's number, which a version may leave out: none written is 0. */
 const segmentNumber = (digits: string | undefined): number | undefined => (digits === undefined ? undefined : Number(digits || '0'))
 
-/**
- * A semantic version, else a PEP 440 one (`1.2.2.post1`, `8.5.1.dev`, `1.0rc1`); anything else (commit hashes, tags,
- * compound ranges) isn't ordered. Both read the cases in packages/schemas/fixtures/pep440-versions.json alike with the
- * CLI's sweep.
- */
-export function parseVersion(text: string): ParsedVersion | undefined {
-  const trimmed = text.trim()
-  const semantic = semanticVersion.exec(trimmed)
-  if (semantic) {
-    const [, release = '', pre] = semantic
-    return {epoch: 0, core: release.split('.').map(Number), pre: pre ? pre.split('.') : []}
-  }
-  const pep440 = pep440Version.exec(trimmed)
+/** A semantic version, if `text` is one. */
+function parseSemantic(text: string): ParsedVersion | undefined {
+  const semantic = semanticVersion.exec(text.trim())
+  if (!semantic) return undefined
+  const [, release = '', pre] = semantic
+  return {epoch: 0, core: release.split('.').map(Number), pre: pre ? pre.split('.') : [], local: []}
+}
+
+/** A PEP 440 version, if `text` is one. */
+function parsePep440(text: string): ParsedVersion | undefined {
+  const pep440 = pep440Version.exec(text.trim())
   if (!pep440) return undefined
-  const [, epoch = '0', release = '', phase, preNumber, post, dev] = pep440
+  const [, epoch = '0', release = '', phase, preNumber, post, dev, local] = pep440
   const preReleasePhase = phase && preReleasePhases[phase.toLowerCase()]
   return {
     epoch: Number(epoch),
@@ -61,7 +61,22 @@ export function parseVersion(text: string): ParsedVersion | undefined {
     pre: preReleasePhase ? [preReleasePhase, String(segmentNumber(preNumber))] : [],
     post: segmentNumber(post),
     dev: segmentNumber(dev),
+    local: local ? local.toLowerCase().split(/[-_.]/u) : [],
   }
+}
+
+/**
+ * Two versions read by one scheme, so their pre-releases compare alike: semantic versions when both are, else PEP 440
+ * versions when both are (`1.0-rc1` and `1.0rc2`, `1.2.2.post1` and `1.3.0`); anything else (commit hashes, tags,
+ * compound ranges) isn't ordered. The cases in packages/schemas/fixtures/pep440-versions.json read alike here and in
+ * the CLI's sweep.
+ */
+export function parseVersions(before: string, after: string): [ParsedVersion, ParsedVersion] | undefined {
+  const semantic = [parseSemantic(before), parseSemantic(after)] as const
+  if (semantic[0] && semantic[1]) return [semantic[0], semantic[1]]
+  const pep440 = [parsePep440(before), parsePep440(after)] as const
+  if (pep440[0] && pep440[1]) return [pep440[0], pep440[1]]
+  return undefined
 }
 
 function comparePre(left: string[], right: string[]): number {
@@ -118,12 +133,43 @@ function compareSegments(left: number | undefined, right: number | undefined, ab
   else return left - right
 }
 
-/** The order of two versions of the same release: by phase, pre-release, post-release, then development release. */
+/** The order of two versions of the same release by what makes one a pre-release: phase, pre-release, development release. */
+export function comparePrerelease(left: ParsedVersion, right: ParsedVersion): number {
+  return (
+    phaseOrder.indexOf(phaseOf(left)) - phaseOrder.indexOf(phaseOf(right)) ||
+    comparePre(left.pre, right.pre) ||
+    compareSegments(left.dev, right.dev, 'last')
+  )
+}
+
+/**
+ * The order of two PEP 440 local versions, segment by segment: none comes first, then a shorter one, a number after a
+ * word, numbers by value and words alphabetically.
+ */
+export function compareLocal(left: string[], right: string[]): number {
+  for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
+    const a = left[index],
+      b = right[index]
+    if (a === undefined || b === undefined) return a === undefined ? -1 : 1
+    const numeric = /^\d+$/u.test(a),
+      otherNumeric = /^\d+$/u.test(b)
+    if (numeric !== otherNumeric) return numeric ? 1 : -1
+    const order = numeric ? Number(a) - Number(b) : a.localeCompare(b, 'en')
+    if (order) return order
+  }
+  return 0
+}
+
+/**
+ * The order of two versions of the same release, as PEP 440 orders them: by phase and pre-release, post-release,
+ * development release, then local version.
+ */
 export function compareWithinRelease(left: ParsedVersion, right: ParsedVersion): number {
   return (
     phaseOrder.indexOf(phaseOf(left)) - phaseOrder.indexOf(phaseOf(right)) ||
     comparePre(left.pre, right.pre) ||
     compareSegments(left.post, right.post, 'first') ||
-    compareSegments(left.dev, right.dev, 'last')
+    compareSegments(left.dev, right.dev, 'last') ||
+    compareLocal(left.local, right.local)
   )
 }

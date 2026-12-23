@@ -609,6 +609,9 @@ test('PEP 440 versions are ordered, and their changes named, as PEP 440 orders t
   assert.equal(compareVersions('1.0.dev', '1.0.dev0'), 'changed')
   assert.equal(compareVersions('1.0.RC1', '1.0rc1'), 'changed')
   assert.equal(compareVersions('2.0beta', '2.0b0'), 'changed')
+  // A SemVer-spelled pre-release reads as PEP 440 beside a PEP 440 version, so the two schemes never mix.
+  assert.equal(compareVersions('1.0-rc1', '1.0rc1'), 'changed')
+  assert.equal(compareVersions('1.0.0-rc.1', '1.0.0-beta.2'), 'downgraded')
 })
 
 test('without a lockfile, a package shows its declared range, and a range update modifies it', () => {

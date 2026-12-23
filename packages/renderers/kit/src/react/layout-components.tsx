@@ -145,7 +145,7 @@ export interface GroupProps {
  */
 export function Group({
   title,
-  titleFont: givenTitleFont,
+  titleFont,
   icon,
   meta,
   count,
@@ -168,9 +168,9 @@ export function Group({
   const heading = useId()
   const described = useId()
   const Heading: ElementType = `h${level}`
-  const titleFont = fontOr(givenTitleFont)
+  const shownTitleFont = fontOr(titleFont)
   // A font the renderer gave is declared (`declaredFont`), so the `code-font` check takes the title at its word.
-  const titleMarks = {...(titleFont === 'code' ? identifierAttributes : {}), ...declaredFont(givenTitleFont)}
+  const titleMarks = {...(shownTitleFont === 'code' ? identifierAttributes : {}), ...declaredFont(titleFont)}
   const marks = mark !== undefined ? changeMark(mark) : {}
   useDrawnGroup({id, change, mark, holdsChanges})
   // The wrap-before-truncating rule: a text title wraps between its words (`BreakableText`), the band growing to hold
@@ -323,11 +323,11 @@ export function EntityCard({
   id,
   aliases,
   label,
-  titleFont: givenTitleFont,
+  titleFont,
   kind,
   icon,
   subtitle,
-  subtitleFont: givenSubtitleFont,
+  subtitleFont,
   aside,
   identifier,
   selected,
@@ -343,17 +343,17 @@ export function EntityCard({
   const change = statusRoomFor(given, useComparing())
   const selectControl = useSelectControl()
   const pane = useHeldPane()
-  const titleFont = fontOr(givenTitleFont)
-  const subtitleFont = fontOr(givenSubtitleFont)
+  const shownTitleFont = fontOr(titleFont)
+  const shownSubtitleFont = fontOr(subtitleFont)
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
   const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
       <span
-        className={titleClass(titleFont, mark !== undefined)}
-        {...(titleFont === 'code' ? identifierAttributes : {})}
-        {...declaredFont(givenTitleFont)}
+        className={titleClass(shownTitleFont, mark !== undefined)}
+        {...(shownTitleFont === 'code' ? identifierAttributes : {})}
+        {...declaredFont(titleFont)}
       >
         {breakable(label)}
       </span>
@@ -399,10 +399,10 @@ export function EntityCard({
         {has(subtitle) && (
           <span
             className="pk-entity-card-subtitle pk-type-meta"
-            {...(subtitleFont === 'code' ? identifierAttributes : {})}
-            {...declaredFont(givenSubtitleFont)}
+            {...(shownSubtitleFont === 'code' ? identifierAttributes : {})}
+            {...declaredFont(subtitleFont)}
           >
-            {inFont(subtitle, subtitleFont)}
+            {inFont(subtitle, shownSubtitleFont)}
           </span>
         )}
       </button>
@@ -448,7 +448,7 @@ export function RelationshipItem({
   id,
   selected,
   onSelect,
-  font: givenFont,
+  font,
   presence = 1,
   mark,
   emphasis = 0,
@@ -470,7 +470,7 @@ export function RelationshipItem({
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
-  const font = fontOr(givenFont)
+  const shownFont = fontOr(font)
   const style = {
     ...(mark !== undefined ? {'--emphasis': emphasis} : {}),
     ...(presence < 1 ? {opacity: presence, maxHeight: `${foldedRowHeightEm * presence}em`} : {}),
@@ -486,10 +486,10 @@ export function RelationshipItem({
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
         <span
           className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'}
-          {...(font === 'code' ? identifierAttributes : {})}
-          {...declaredFont(givenFont)}
+          {...(shownFont === 'code' ? identifierAttributes : {})}
+          {...declaredFont(font)}
         >
-          {inFont(children, font)}
+          {inFont(children, shownFont)}
         </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>

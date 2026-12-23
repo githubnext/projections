@@ -97,7 +97,10 @@ for (const drawn of ['table', 'wide'] as const) {
               if (!previous.has(row.getAttribute('data-entity-id'))) continue
               const box = row.getBoundingClientRect()
               if (box.top < 0 || box.bottom > innerHeight || box.height === 0 || Number(getComputedStyle(row).opacity) < 0.01) continue
-              const x = Math.max(0, Math.min(innerWidth - 1, (Math.max(box.left, 0) + Math.min(box.right, innerWidth)) / 2))
+              const visibleLeft = Math.max(box.left, clip.left, 0)
+              const visibleRight = Math.min(box.right, clip.right, innerWidth)
+              if (visibleRight <= visibleLeft) continue
+              const x = (visibleLeft + visibleRight) / 2
               const atPoint = document.elementFromPoint(x, (box.top + box.bottom) / 2)
               const painted = !!atPoint && row.contains(atPoint)
               samples++
@@ -116,7 +119,9 @@ for (const drawn of ['table', 'wide'] as const) {
           }
           record()
           globalThis.scopeOpening.switchTo(!scoped)
-          await new Promise(resolve => setTimeout(resolve, ms))
+          await new Promise(resolve => {
+            setTimeout(resolve, ms)
+          })
           reading = false
           return {failures, samples, verticalScroll, movedAcross, left}
         },
@@ -147,7 +152,9 @@ test('content after a shrinking table stays below its moving rows', async ({page
     }
     record()
     globalThis.scopeOpening.switchTo(true)
-    await new Promise(resolve => setTimeout(resolve, ms))
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
     reading = false
     return result
   }, readMs)
@@ -174,7 +181,9 @@ test('reversing a table switch mid-glide keeps rows and following content togeth
     record()
     globalThis.scopeOpening.switchTo(true)
     setTimeout(() => globalThis.scopeOpening.switchTo(false), 100)
-    await new Promise(resolve => setTimeout(resolve, ms))
+    await new Promise(resolve => {
+      setTimeout(resolve, ms)
+    })
     reading = false
     return result
   }, readMs)

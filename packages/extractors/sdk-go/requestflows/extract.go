@@ -5,6 +5,7 @@ package requestflows
 import (
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -140,14 +141,13 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if !found {
 		return absent, nil
 	}
+	// The directory, repository-relative and cleaned (`./api/.` is `api`), as the project's file list names it and as
+	// MissingInputs names a missing anchor.
 	inRepository := func(relative string) string {
-		if options.Module == "" {
-			return relative
+		if options.Module != "" {
+			relative = options.Module + "/" + relative
 		}
-		if relative == "." {
-			return options.Module
-		}
-		return options.Module + "/" + strings.TrimPrefix(relative, "./")
+		return path.Clean(relative)
 	}
 	var present, missing []string
 	for _, pattern := range options.Patterns {

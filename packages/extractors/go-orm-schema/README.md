@@ -49,7 +49,8 @@ The [`go-orm`](../go-orm/README.md) library reads the source:
   it's in, the names the file binds (variables, parameters and method receivers
   declared with a type, and names declared by assigning an expression or a
   composite literal, `:=`, `var x =` or a line of a `var (…)` group), each in
-  its block (the package, a function's, or one within it) from its position on,
+  its block (the package, a function's, an `if`, `for`, `switch` or `select`
+  statement's, a `case` clause's, or a block within one) from its position on,
   every declaration hiding the same name outside its block whether or not the
   reader can follow it, the types of its struct fields (an embedded field by its
   type's name) and of what its functions and methods return (named results too),

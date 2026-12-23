@@ -494,6 +494,32 @@ func migrate(ctx context.Context) {
     }
 
     #[test]
+    fn a_statement_s_names_are_its_own() {
+        let main = r#"package main
+
+import "gorm.io/gorm"
+
+func migrate(db *gorm.DB, caches []*Cache) {
+	for _, db := range caches {
+		db.AutoMigrate(&Config{})
+	}
+	if db := new(Cache); db != nil {
+		db.AutoMigrate(&Setting{})
+	}
+	switch n {
+	case 1:
+		db := new(Cache)
+		db.AutoMigrate(&Option{})
+	case 2:
+		db.AutoMigrate(&Post{})
+	}
+	db.AutoMigrate(&User{})
+}
+"#;
+        assert_eq!(registered(&[("main.go", main)]), ["Post", "User"]);
+    }
+
+    #[test]
     fn a_function_literal_s_parameters_are_its_own() {
         let main = r#"package main
 

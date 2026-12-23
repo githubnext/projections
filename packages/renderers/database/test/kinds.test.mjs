@@ -150,6 +150,47 @@ function partialIndexes() {
       ...index('h_unique_where', {where: '(yanked_at IS NULL)'}),
       data: {table, type: 'unique', databaseName: 'h_unique_where', columns: ['rubygem_id'], where: '(yanked_at IS NULL)'},
     },
+    // A migration's source text it doesn't read is drawn as written, never as a call.
+    index('j_condition_source', {
+      definition: {class: 'django.db.models.Index', args: [], options: {condition: {expression: 'models.Q(a=1) | models.Q(b=2)'}}},
+    }),
+    // Nested expressions come before lookups, as Python's arguments go; a compound one joined with ^ is grouped.
+    index(
+      'k_condition_and_nested',
+      q(
+        'expression',
+        [
+          ['latest', true],
+          {
+            expression: 'django.db.models.Q',
+            args: [
+              ['position', 0],
+              ['position', 1],
+            ],
+            kwargs: {_connector: 'OR'},
+          },
+        ],
+        {},
+      ),
+    ),
+    index(
+      'l_condition_xor',
+      q(
+        'expression',
+        [
+          {
+            expression: 'django.db.models.Q',
+            args: [
+              ['latest', true],
+              ['position', 0],
+            ],
+            kwargs: {_connector: 'OR'},
+          },
+          ['yanked_at__isnull', true],
+        ],
+        {_connector: 'XOR'},
+      ),
+    ),
     // A Django check's condition is what it checks, not a predicate.
     {
       ...index('i_check', {}),
@@ -175,6 +216,9 @@ test('a partial index draws its predicate after the columns it covers, apart fro
     g_condition_unread: 'rubygem_id, position',
     h_unique_where: 'rubygem_id WHERE (yanked_at IS NULL)',
     i_check: 'i_check',
+    j_condition_source: 'rubygem_id, position WHERE models.Q(a=1) | models.Q(b=2)',
+    k_condition_and_nested: 'rubygem_id, position WHERE Q(Q(position=0) | Q(position=1), latest=True)',
+    l_condition_xor: 'rubygem_id, position WHERE (Q(latest=True) | Q(position=0)) ^ Q(yanked_at__isnull=True)',
   })
   assert.match(markupOf(partialIndexes()), /WHERE \(latest = true\)/u)
 })

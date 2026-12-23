@@ -2428,6 +2428,11 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
     'import type {UserConfig} from "bundler";',
     'export interface SiteConfig extends Omit<UserConfig, "root"> { site?: string }',
     'export declare function defineConfig(config: SiteConfig): SiteConfig;',
+    '// @ts-ignore `theme-addon` may not be installed',
+    'import type {Theme, makeTheme} from "theme-addon";',
+    'export type SiteTheme = Theme;',
+    'export declare const theme: Theme;',
+    'export declare const made: typeof makeTheme<string>;',
   ].join('\n')
   const extraction = await collectTypeScript(await fixture(t, library(source), 'typescript-public-api'))
   const signature = (label: string): string =>
@@ -2438,6 +2443,9 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
   // Written by name, as declared, rather than as the `any` the checker makes of it.
   assert.equal(signature('devtools'), 'devtools?: DevToolsConfig | boolean')
   assert.equal(signature('inspector'), 'inspector?: Inspector')
+  assert.equal(signature('SiteTheme'), 'type SiteTheme = Theme')
+  assert.equal(signature('theme'), 'theme: Theme')
+  assert.equal(signature('made'), 'made: typeof makeTheme<string>')
   const limitations = JSON.stringify(extraction.metadata?.limitations)
   assert.match(
     limitations,
@@ -2449,6 +2457,12 @@ test('an unresolved type a dependency tells TypeScript to ignore is extracted wi
   await assert.rejects(
     collectTypeScript(await fixture(t, reported, 'typescript-public-api')),
     /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\)/u,
+  )
+  // Nor does a name that doesn't resolve, written as an argument of an accepted one, pass as accepted.
+  const argument = library(`${source}\nexport declare const wrapped: Theme<Unknown>;`)
+  await assert.rejects(
+    collectTypeScript(await fixture(t, argument, 'typescript-public-api')),
+    /didn't resolve: \x60Unknown\x60 \(index\.ts:9\)/u,
   )
 })
 test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {

@@ -393,7 +393,9 @@ export function typeText(
    * writes with its type arguments, recorded as accepted: the checker's text for it would be `any`.
    */
   function accepted(node: ts.TypeNode, seen: Trail): string | undefined {
-    const write = (argument: ts.TypeNode): string => asNamed(argument, () => checker.getTypeFromTypeNode(argument), seen)
+    // Each argument is its own frame, so one that doesn't resolve is judged by its own names, not the reference's.
+    const write = (argument: ts.TypeNode): string =>
+      within(argument, () => asNamed(argument, () => checker.getTypeFromTypeNode(argument), seen))
     return acceptedReference(checker, node, untyped, write, place => recordUnresolved(ignored, [place]))
   }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as it writes it (see `writtenOf`). */

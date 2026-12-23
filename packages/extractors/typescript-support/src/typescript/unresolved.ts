@@ -75,7 +75,9 @@ export function acceptedReference(
   accept(place)
   const typeArguments = node.typeArguments ?? []
   if (typeArguments.length === 0) return place.name
-  return `${place.name}<${typeArguments.map(write).join(', ')}>`
+  // A query's name as written holds its arguments (`typeof make<string>`); a reference's doesn't.
+  const base = ts.isTypeQueryNode(node) ? `typeof ${node.exprName.getText(node.getSourceFile())}` : place.name
+  return `${base}<${typeArguments.map(write).join(', ')}>`
 }
 
 /** Record each unresolved type by where it is and its name, once. */

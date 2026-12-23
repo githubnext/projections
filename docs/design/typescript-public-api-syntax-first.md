@@ -279,7 +279,7 @@ in both modes. TypeScript 5.9.3.
 | `unbuilt-entry-point` | The entry point is uncommitted build output (boundary) | Fails | Fails, the same report |
 | `unparsed-entry-point` | The entry point doesn't parse (boundary) | Fails: 6 errors | Fails: its 1 syntax error |
 
-Where both extract, both draw the same IDs. Six more fixtures, added for what
+Where both extract, both draw the same IDs. Nine more fixtures, added for what
 the measurements on public repositories found, are listed under
 [Measured on public repositories](#measured-on-public-repositories).
 
@@ -386,31 +386,35 @@ synthetic fixture:
 <!-- prettier-ignore -->
 | Found | Fix | Fixture |
 |---|---|---|
-| A mapped type's members were written as the property they map (vite's plugin hooks lost `ObjectHook<…>` and `Promise`) | An annotation is used only when it states the member's own type | `mapped-members-and-own-aliases` |
+| A mapped type's members were written as the property they map (vite's plugin hooks lost `ObjectHook<…>` and `Promise`) | An annotation is used only when it states the member's own type (main has since adopted the same rule for both analyses, [#1708](https://github.com/githubnext/projections/pull/1708)) | `mapped-members-and-own-aliases` |
 | An alias of an unexported generic alias was written as itself (`type PluginOption = PluginOption`) | An alias's own right side is written out, never by the alias's name | same |
 | A function type the checker wrote inside a union lost its parentheses | Checker text is grouped as a union or intersection operand | same |
 | A destructured parameter kept the source's spacing (`({position}: …)`) | Patterns and names print canonically | same |
-| A renamed import written by its canonical name was captured by a type parameter (`RouteId extends RouteId \| null`) | The name as written is kept where the canonical one is shadowed | `import-alias-beside-a-type-parameter` |
+| A renamed import written by its canonical name was captured by a type parameter (`RouteId extends RouteId \| null`) | Where the canonical name is shadowed, it is qualified by its module (second run, below) | `import-alias-beside-a-type-parameter` |
 | An inferred implicit `any` was marked (NestJS `isUUID`), and a JSDoc `@overload`'s return was read from its `@return` tag (SvelteKit `error`, `fail`) | Written `any` and unmarked; the checker gives JSDoc signatures | `inferred-implicit-any-and-jsdoc-overloads` |
 | `export *` from a module that didn't resolve drew nothing and wasn't marked (astro `./zod`: 6,304 entities to 2) | Drawn as one marked entity, `* from "zod/v4"` | `unresolved-star-export` |
 | An interface whose base resolves but is built from one that didn't lost its members unmarked (Primer: 308 members) | Marked with every unresolved type its bases reach, at any distance | `unresolved-base-at-a-distance` |
 | A base that didn't resolve invented `[key: string \| number \| symbol]` index signatures (21 entities in Primer) | Not drawn | same |
-| Nested unexported types took exponential time (excalidraw did not finish) | An expansion known to run past the budget is written by name without expanding again (below) | `nested-unexported-types` |
+| Nested unexported types took exponential time (excalidraw did not finish) | Expansions are remembered (below) | `nested-unexported-types`, `mutually-recursive-unexported-types` |
 | A stage failure was reported as the compiler's errors, which don't fail syntax first | Reported as itself | |
 
 **Cost.** Each time an unexported type was named, its whole expansion was
 rendered, nested unexported types included, before it was checked against the
 320-character budget, so the work grew exponentially with nesting, in both
-analyses. An expansion that runs past the budget is now remembered, with the
-unresolved types it met (which are recorded again for whoever names it next),
-keyed by the type, the name that spells it, how deep it started and the
-declaration being rendered. One that named again a type around it, and so wrote
-that by name, isn't remembered, since elsewhere it could fit. The text is
-exactly what expanding again would give: on the synthetic fixture with and
-without the memory the output is byte-identical, and the existing suites are
-unchanged. On that fixture, 7 levels took 121 s checked and 378 s syntax first
-and now take 1.7 s and 1.3 s; 40 levels, which never finished, take 4.1 s and
-2.5 s. excalidraw needs measuring again.
+analyses. Every attempt is now remembered: its text, or that it ran past the
+budget, with the unresolved types it met, which are recorded again for whoever
+names it next. The key is the type, the name that spells it, how deep it
+started, the declaration and type-parameter scopes being rendered, and which of
+the types it checked for (to write by name where they recur) were around it. It
+is reused only where exactly those are around, so every check, and with them the
+whole expansion, runs the same. One whose unresolved type is judged by a
+declaration outside it isn't remembered. The text is exactly what expanding
+again would give: the output is byte-identical with and without the memory, in
+both analyses, on the fixtures and on this repository's own APIs. The first
+version, which remembered only expansions that ran past the budget and met no
+type around them, is what the checked analysis ships
+([#1743](https://github.com/githubnext/projections/pull/1743)); the second run
+showed why that wasn't enough.
 
 **Not a syntax-first defect.** SvelteKit's default definition, with entry points
 from `exports`, names its committed dts-buddy bundle, which the package's
@@ -421,6 +425,34 @@ as if it had found the entry point. The extractor reads such a bundle when
 `inputs.entrypoints` names it; finding it from `exports` alone is a change for
 both analyses.
 
+### Second run
+
+The same repositories were measured again with these fixes. (a)–(g) held on real
+code, IDs were again identical and `contract.printed` never differed, and main's
+checked analysis and the prototype's agreed in all 146 runs. It found four more
+problems, each now fixed with a synthetic repro or fixture. The times below are
+from synthetic repros on one laptop (Node.js 26, TypeScript 5.9.3); the
+repositories themselves need measuring again.
+
+<!-- prettier-ignore -->
+| Found | Fix | Before → after |
+|---|---|---|
+| Syntax first became slower than checked on zod (1.32×, from 0.88×): the shadow check listed every name in scope, lib's globals included, at each qualified reference (about 45,000 times, 30% of the time) | A name is looked up through the declarations around it, and each file's names are listed once | 3,000 references over `core.T<n>`: 4.7 s → 2.1 s (checked: 3.2 s), the same output |
+| excalidraw's largest definitions still didn't finish, or ran out of heap bare: 99.8% of expansions past the budget met a type around them, so none was remembered, and expansions that fit were never remembered at all | Every attempt is remembered by the context it depends on (above) | 8 element kinds and 3 helpers, mutually recursive: checked 34.7 s → 4.6 s, syntax first 8.4 s → 1.1 s; attempts at 6 kinds 1.02 million → 301,000 and characters rendered 220 million → 36 million (checked), the same output |
+| Where the canonical name was shadowed, syntax first wrote the source's local name, which readers can't write (`WebSocketTypes`, `MinifyOptions$1`, `core.SomeType`) | The name is qualified by its module: the package a written import names (`import("zod/v4/core").SomeType`), else the declaring file's module (`import("ws").WebSocket`), else `globalThis` | `local-names-where-the-canonical-one-is-shadowed` |
+| An indexed access of an indexed access was grouped twice (`((A \| B)["metadata"])["type"]`) | Syntax-written text that binds tightly isn't grouped again | `indexed-access-of-an-indexed-access` |
+
+The memory is a fix for both analyses; on everything measured its output is
+unchanged, so it could ship to the checked analysis on its own, as the first
+version did. What it doesn't change: an expansion past the budget is still
+rendered whole once before it is compared with the budget. On the synthetic
+shapes that is now most of what's left (78 million characters at 8 kinds,
+checked); a renderer that stopped early would need every part of the text
+tallied as it is built. A per-extraction cap on characters, writing names once
+it's reached, would bound the time for certain, but would change text depending
+on what was rendered first, so it isn't proposed unless the measurements need
+it.
+
 **Still open:**
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they
@@ -430,7 +462,8 @@ both analyses.
   because of it.
 - A tsconfig missing at a revision (astro 5.12.0) crashes both analyses with a
   raw `ENOENT`, and an empty entry list fails the two analyses differently.
-- excalidraw and the other repositories need measuring again with these fixes.
+- excalidraw's 9-package group and `packages/excalidraw`, and zod's and astro's
+  times, need measuring again with the second run's fixes.
 
 ## What we lose
 

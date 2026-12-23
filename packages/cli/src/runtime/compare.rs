@@ -185,7 +185,7 @@ impl Runner {
     /// projection `id` and the working tree does. A bare repository has no
     /// working tree to fall back to: the usual diagnostic says what would work.
     pub(super) fn fallback_definition(&self, id: &str, revisions: &[&Revision]) -> Result<Option<Revision>> {
-        if self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? == "true" {
+        if !self.has_working_tree()? {
             return Ok(None);
         }
         for revision in revisions {
@@ -289,7 +289,8 @@ impl Runner {
 
     /// Why a comparison can't use the `sides.definition` revision's definition,
     /// and an option that would work: the other revision's definition when it
-    /// has one, else the working tree's or `HEAD`'s.
+    /// has one, else the working tree's or `HEAD`'s. It names only the places it
+    /// read: a bare repository has no working tree, and an empty one no `HEAD`.
     fn undefined_advice(&self, id: &str, other: &Revision, sides: Sides<'_>) -> String {
         let Sides {
             definition: side,
@@ -304,12 +305,18 @@ impl Runner {
             self.discover(reference)
                 .is_ok_and(|definitions| definitions.iter().any(|definition| definition["id"] == id))
         };
-        match [WORKING_TREE, "HEAD"].into_iter().find(|reference| defines(reference)) {
-            Some(reference) => format!(
+        let read = self.fallback_references();
+        if let Some((reference, _)) = read.iter().find(|(reference, _)| defines(reference)) {
+            return format!(
                 "Projection {id} is not defined at the base or the head revision; compare with --definition-revision {reference} to apply the {} definition to both",
                 definition_name(reference)
-            ),
-            None => format!("Projection {id} is not defined at the base or the head revision, the working tree or HEAD"),
+            );
+        }
+        let revisions = "the base or the head revision";
+        match read[..] {
+            [] => format!("Projection {id} is not defined at {revisions}"),
+            [(_, place)] => format!("Projection {id} is not defined at {revisions}, or {place}"),
+            [(_, first), (_, second), ..] => format!("Projection {id} is not defined at {revisions}, {first} or {second}"),
         }
     }
 

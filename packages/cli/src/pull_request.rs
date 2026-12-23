@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use regex::Regex;
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
     sync::{
@@ -22,6 +22,9 @@ const SHA256_HEX_LENGTH: usize = 64;
 
 /// How long one `gh` or `git fetch` of a pull request's acquisition may run.
 const ACQUISITION_TIMEOUT_MS: u64 = 30_000;
+
+/// What `pr` reads definitions from, for messages that say where it looked.
+const COMMITTED_ONLY: &str = "projections pr reads only the definitions committed at the pull request's merge base and head, never a local checkout's working tree: commit a projection's definition to the base branch to review pull requests with it";
 
 pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, ids: &[String], cancel: Arc<AtomicBool>) -> Result<Value> {
     ensure!(
@@ -173,7 +176,14 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         let merge_base = runner.git_text(temporary.path(), &["merge-base", base, head])?;
         ensure!(sha.is_match(&merge_base), "Invalid merge base");
         active.store(false, Ordering::SeqCst);
-        let comparisons = runner.compare_all(&merge_base, head, ids, DefinitionSource::Base)?;
+        let definitions = definitions(&runner, &[&merge_base, head])?;
+        ensure!(
+            !ids.is_empty() || !definitions.valid.is_empty(),
+            "{}",
+            nothing_to_compare(&definitions, &merge_base, head)
+        );
+        let mut comparisons = runner.compare_all(&merge_base, head, ids, DefinitionSource::Base)?;
+        explain_undefined(&mut comparisons, &definitions, &merge_base, head);
         // Projections whose definition or component code the PR changes are
         // called out; the comparison still uses the reviewed base definition.
         let changed: Vec<Value> = comparisons["results"]
@@ -207,6 +217,68 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
             .context(reason.clone()));
     }
     result
+}
+
+/// The projections a pull request's revisions hold definition files for.
+struct Definitions {
+    /// The IDs of the valid definitions.
+    valid: BTreeSet<String>,
+    /// The IDs of the definition files that aren't valid, where a file names one.
+    invalid: BTreeSet<String>,
+    /// The paths of the definition files that aren't valid.
+    invalid_paths: BTreeSet<String>,
+}
+
+/// The projections the `revisions` define, as the comparison reads them.
+fn definitions(runner: &Runner, revisions: &[&str]) -> Result<Definitions> {
+    let mut found = Definitions {
+        valid: BTreeSet::new(),
+        invalid: BTreeSet::new(),
+        invalid_paths: BTreeSet::new(),
+    };
+    for revision in revisions {
+        let (valid, invalid) = runner.discover_all(revision)?;
+        for definition in valid {
+            found.valid.insert(definition["id"].as_str().context("Missing ID")?.to_owned());
+        }
+        for file in invalid {
+            found.invalid.extend(file["id"].as_str().map(str::to_owned));
+            found.invalid_paths.extend(file["path"].as_str().map(str::to_owned));
+        }
+    }
+    Ok(found)
+}
+
+/// Why a pull request whose merge base and head define no projections has nothing to compare.
+fn nothing_to_compare(definitions: &Definitions, merge_base: &str, head: &str) -> String {
+    let mut message = format!(
+        "Neither the merge base ({merge_base}) nor the head ({head}) of the pull request defines any projections, so there is nothing to compare."
+    );
+    if !definitions.invalid_paths.is_empty() {
+        let paths: Vec<&str> = definitions.invalid_paths.iter().map(String::as_str).collect();
+        message.push_str(&format!(" These definition files aren't valid: {}.", paths.join(", ")));
+    }
+    format!("{message} {COMMITTED_ONLY}")
+}
+
+/// Says, for each projection the batch names that neither the merge base nor the head has a definition file for,
+/// where `pr` looked: the shared diagnostic would name places, such as the working tree, that a pull request's
+/// isolated cache doesn't have.
+fn explain_undefined(comparisons: &mut Value, definitions: &Definitions, merge_base: &str, head: &str) {
+    for item in comparisons["results"].as_array_mut().into_iter().flatten() {
+        let Some(id) = item["id"].as_str().map(str::to_owned) else {
+            continue;
+        };
+        if item["status"] != "error" || definitions.valid.contains(&id) || definitions.invalid.contains(&id) {
+            continue;
+        }
+        let message = format!(
+            "Projection {id} is not defined at the merge base ({merge_base}) or the head ({head}) of the pull request. {COMMITTED_ONLY}"
+        );
+        for diagnostic in item["diagnostics"].as_array_mut().into_iter().flatten() {
+            diagnostic["message"] = json!(message);
+        }
+    }
 }
 
 /// The variables the GitHub CLI and Git need to reach GitHub as the person: their home, `gh`'s configuration and

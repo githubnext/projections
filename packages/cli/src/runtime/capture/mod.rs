@@ -209,6 +209,24 @@ impl Runner {
             .to_owned())
     }
 
+    /// Whether this repository has a working tree: a bare one doesn't.
+    pub(in crate::runtime) fn has_working_tree(&self) -> Result<bool> {
+        Ok(self.git_text(&self.repository_root()?, &["rev-parse", "--is-bare-repository"])? != "true")
+    }
+
+    /// The references a comparison can take a definition from when neither compared revision has one, with what to
+    /// call each: the working tree, unless the repository is bare, and `HEAD`, once it has a commit.
+    pub(in crate::runtime) fn fallback_references(&self) -> Vec<(&'static str, &'static str)> {
+        let mut references = Vec::new();
+        if self.has_working_tree().unwrap_or(false) {
+            references.push((super::compare::WORKING_TREE, "the working tree"));
+        }
+        if self.repository_root().is_ok_and(|root| self.resolve(&root, "HEAD").is_ok()) {
+            references.push(("HEAD", "HEAD"));
+        }
+        references
+    }
+
     pub fn repository_root(&self) -> Result<PathBuf> {
         let root = projections_extractor_sdk::canonical(&self.repo)?;
         let bare = self.git_text(&root, &["rev-parse", "--is-bare-repository"])? == "true";

@@ -20,6 +20,13 @@ records the exact base and head commits along with their computed merge base,
 then compares merge-base to head **untrusted**, using the merge base's
 definitions (`"definition": "base"`).
 
+Only definitions committed at the merge base and head count: `pr` never reads
+your checkout's working tree, so a projection you have adopted but not committed
+isn't compared. Commit its definition to the base branch to review pull requests
+with it. When neither revision defines any projections, `pr` fails and says so
+rather than reporting an empty review, and a projection named with `--id` that
+neither revision defines fails with a message naming both commits.
+
 `changedProjections` lists every projection whose definition or component code
 the pull request modifies, along with its notices; any projection newly added by
 the pull request is shown at the head revision alone (`head-only`). Parser-only

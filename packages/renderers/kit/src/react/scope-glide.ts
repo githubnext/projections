@@ -117,8 +117,11 @@ function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGEle
   const layer = layerOf(root, captured)
   layer.setAttribute(glideGhostAttribute, '')
   root.appendChild(layer)
-  const scale = drawnScale(root).x
-  layer.style.left = `${(left - layer.getBoundingClientRect().left) / scale}px`
+  // Measure the layer itself: offsetWidth rounds fractional roots and can make the layer extend past the document.
+  layer.style.width = `${width}px`
+  const drawn = layer.getBoundingClientRect()
+  const scale = drawn.width / width || 1
+  layer.style.left = `${(left - drawn.left) / scale}px`
   layer.style.width = `${width / scale}px`
   return layer
 }

@@ -400,12 +400,16 @@ functions:
   first:
     params: [before]
     body: "before[0]"
+  ignores:
+    params: [value]
+    body: "true"
 metadata:
   values:
     ecosystem: "ecosystem(before)"
     known: "known('after', 'x')"
     first: "first([1])"
     items: "has(after.schema) ? size(after.entities) : 0"
+    ignored: "ignores(after.metadata.files)"
 "#,
         )
         .unwrap();
@@ -413,8 +417,12 @@ metadata:
         let read = |name: &str| format!("{:?}", rules.reads.field(name));
         // Through a function, as its parameter's fields; a parameter named `before` is its own.
         assert_eq!(read("before"), r#"Fields({"metadata": Fields({"ecosystem": All})})"#);
-        // `has` reads a field, a library function all of what it is given.
-        assert_eq!(read("after"), r#"Fields({"entities": All, "schema": All})"#);
+        // `has` reads a field, and a library function all of what it is given. An argument is evaluated even when
+        // its function doesn't read it.
+        assert_eq!(
+            read("after"),
+            r#"Fields({"entities": All, "metadata": Fields({"files": All}), "schema": All})"#
+        );
         // A computed index reads any field.
         assert_eq!(read("lookup"), r#"Fields({"*": Fields({"entities": All})})"#);
         assert_eq!(rules.reads.field("lookup").field("before").field("relationships"), Reads::None);

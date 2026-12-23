@@ -3,16 +3,17 @@
 //!
 //! A change's items (`item`, `befores`, `afters`) are converted when the
 //! change is evaluated. The inputs that hold whole revisions, `before`,
-//! `after` and `lookup`, are built with only the fields the rules read
-//! ([`Reads`]): a file that reads `lookup.before.entities[id]` and
-//! `before.schema` gets those, not every relationship three times over. They
-//! are built item by item, straight into the values expressions see, so no
-//! revision is ever held as a whole in another form.
+//! `after` and `lookup`, are built with the values of only the fields the
+//! rules read ([`Reads`]), the others `null`: a file that reads
+//! `lookup.before.entities[id]` and `before.schema` gets those, not every
+//! relationship three times over. They are built item by item, straight into
+//! the values expressions see, so no revision is ever held as a whole in
+//! another form.
 
 use crate::rules::Reads;
 use crate::value::{item_to_cel, to_cel};
 use cel::Value as Cel;
-use cel::common::types::{CelList, CelMap, CelMapKey};
+use cel::common::types::{CelList, CelMap, CelMapKey, CelNull};
 use cel::common::value::Val;
 use projections_engine::{Collection, Extraction, ItemRef};
 use serde_json::Value;
@@ -61,59 +62,58 @@ impl<'a> Side<'a> {
         Some(item_to_cel(&item.to_json()))
     }
 
-    /// `before` or `after`: the extraction's fields that `reads` reads.
+    /// `before` or `after`: the extraction, with the values of the fields
+    /// `reads` reads.
     pub fn extraction(&self, reads: &Reads) -> Box<dyn Val> {
-        let mut fields: Vec<(String, Box<dyn Val>)> = Vec::new();
-        for collection in Collection::ALL {
-            if reads.field(collection.name()).any() {
-                let listed: Vec<Box<dyn Val>> = items(self.extraction, collection).map(item_val).collect();
-                fields.push((collection.name().to_owned(), Box::new(CelList::from(listed))));
-            }
+        // A value no expression reads needs no fields.
+        if !reads.any() {
+            return map([]);
         }
-        let others = match reads {
-            Reads::All => true,
-            Reads::None => false,
-            Reads::Fields(read) => read.keys().any(|name| !is_collection(name)),
-        };
-        if let (true, Value::Object(written)) = (others, self.extraction.fields_to_json()) {
+        let mut fields: Vec<(String, Box<dyn Val>)> = Collection::ALL
+            .into_iter()
+            .map(|collection| {
+                let listed =
+                    || -> Box<dyn Val> { Box::new(CelList::from(items(self.extraction, collection).map(item_val).collect::<Vec<_>>())) };
+                (collection.name().to_owned(), read_or_null(reads.field(collection.name()), listed))
+            })
+            .collect();
+        if let Value::Object(written) = self.extraction.fields_to_json() {
             for (name, value) in written {
-                if reads.field(&name).any() {
-                    fields.push((name, val(to_cel(&value))));
-                }
+                let converted = read_or_null(reads.field(&name), || val(to_cel(&value)));
+                fields.push((name, converted));
             }
         }
         map(fields)
     }
 
-    /// One side of `lookup`, with the parts `reads` reads: entities and
-    /// relationships by ID, and relationships by the entity they point to
-    /// (`incoming`) and from (`outgoing`).
+    /// One side of `lookup`, with the values of the parts `reads` reads:
+    /// entities and relationships by ID, and relationships by the entity they
+    /// point to (`incoming`) and from (`outgoing`).
     fn lookup(&self, reads: &Reads) -> Box<dyn Val> {
-        let mut fields: Vec<(String, Box<dyn Val>)> = Vec::new();
-        for collection in Collection::ALL {
-            if reads.field(collection.name()).any() {
-                let by_id = items(self.extraction, collection).map(|item| (item.id.to_owned(), item_val(item)));
-                fields.push((collection.name().to_owned(), map(by_id)));
-            }
-        }
+        let mut fields: Vec<(String, Box<dyn Val>)> = Collection::ALL
+            .into_iter()
+            .map(|collection| {
+                let by_id = || map(items(self.extraction, collection).map(|item| (item.id.to_owned(), item_val(item))));
+                (collection.name().to_owned(), read_or_null(reads.field(collection.name()), by_id))
+            })
+            .collect();
         for (name, incoming) in [("incoming", true), ("outgoing", false)] {
-            if !reads.field(name).any() {
-                continue;
-            }
-            let mut by_endpoint: BTreeMap<&str, Vec<Box<dyn Val>>> = BTreeMap::new();
-            for relationship in self.extraction.relationships() {
-                let endpoint = if incoming {
-                    &relationship.shape.to
-                } else {
-                    &relationship.shape.from
-                };
-                by_endpoint.entry(endpoint).or_default().push(item_val(relationship.view()));
-            }
-            let lists = by_endpoint.into_iter().map(|(id, listed)| {
-                let listed: Box<dyn Val> = Box::new(CelList::from(listed));
-                (id.to_owned(), listed)
-            });
-            fields.push((name.to_owned(), map(lists)));
+            let by_endpoint = || {
+                let mut by_endpoint: BTreeMap<&str, Vec<Box<dyn Val>>> = BTreeMap::new();
+                for relationship in self.extraction.relationships() {
+                    let endpoint = if incoming {
+                        &relationship.shape.to
+                    } else {
+                        &relationship.shape.from
+                    };
+                    by_endpoint.entry(endpoint).or_default().push(item_val(relationship.view()));
+                }
+                map(by_endpoint.into_iter().map(|(id, listed)| {
+                    let listed: Box<dyn Val> = Box::new(CelList::from(listed));
+                    (id.to_owned(), listed)
+                }))
+            };
+            fields.push((name.to_owned(), read_or_null(reads.field(name), by_endpoint)));
         }
         map(fields)
     }
@@ -121,15 +121,19 @@ impl<'a> Side<'a> {
 
 /// `lookup`, with the parts `reads` reads of each side.
 pub fn lookup(sides: &Sides, reads: &Reads) -> Box<dyn Val> {
-    map(NAMES
-        .into_iter()
-        .zip(sides)
-        .filter(|(name, _)| reads.field(name).any())
-        .map(|(name, side)| (name.to_owned(), side.lookup(&reads.field(name)))))
+    map(NAMES.into_iter().zip(sides).map(|(name, side)| {
+        let read = reads.field(name);
+        let built = read_or_null(read.clone(), || side.lookup(&read));
+        (name.to_owned(), built)
+    }))
 }
 
-fn is_collection(name: &str) -> bool {
-    Collection::ALL.iter().any(|collection| collection.name() == name)
+/// A field's value when it is read, and `null` when it isn't. Every field
+/// stays, so a map is as large as it would be whole: the cost meter charges
+/// for a map by its size, and a file costs what it did when every value was
+/// built.
+fn read_or_null(reads: Reads, build: impl FnOnce() -> Box<dyn Val>) -> Box<dyn Val> {
+    if reads.any() { build() } else { Box::new(CelNull) }
 }
 
 fn items(extraction: &Extraction, collection: Collection) -> Box<dyn Iterator<Item = ItemRef<'_>> + '_> {

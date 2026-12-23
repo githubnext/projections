@@ -27,7 +27,8 @@ pub type ParamReads = HashMap<String, Vec<Reads>>;
 /// (`lookup.before.entities[id]`, `lookup[side].entities`, `has(before.schema)`,
 /// `before.?metadata`) reads the value at that path; a computed index reads
 /// [`Reads::ANY`] field. A path passed to an author function is read as the
-/// function reads that parameter (`functions`, from its own body). Any other
+/// function reads that parameter (`functions`, from its own body), and all of
+/// it when the function doesn't read it, since it is evaluated all the same. Any other
 /// use of an identifier, such as an argument to a library function or a
 /// comprehension's range, reads all of it.
 ///
@@ -57,6 +58,8 @@ fn read_as(expr: &IdedExpr, how: &Reads, params: &[&str], functions: &ParamReads
         && taken.len() == call.args.len()
     {
         for (arg, how) in call.args.iter().zip(taken) {
+            // An argument is evaluated even when the function doesn't read it, so its path must lead somewhere.
+            let how = if how.any() { how } else { &Reads::All };
             read_as(arg, how, params, functions, globals, locals);
         }
         return;

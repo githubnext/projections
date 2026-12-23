@@ -758,10 +758,9 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let review = first_document(&String::from_utf8_lossy(&output.stdout));
     let message = review["comparisons"]["results"][0]["diagnostics"][0]["message"].as_str().unwrap();
     assert!(
-        message.contains(&format!(
-            "Projection files is not defined at the merge base ({before}) or the head ({after})"
-        )) && message.contains("never a local checkout's working tree")
-            && !message.contains("the working tree or HEAD"),
+        message.starts_with(
+            "Projection files is not defined at the base or the head revision. projections pr reads only the definitions committed at the pull request's merge base and head, never a local checkout's working tree"
+        ) && message.contains(&format!("not defined in \"{before}\"")),
         "{message}"
     );
 
@@ -804,10 +803,13 @@ fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
     let review = first_document(&String::from_utf8_lossy(&output.stdout));
     let item = &review["comparisons"]["results"][0];
     let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
-    assert!(
-        message.contains("Definition path must be a regular directory") && !message.contains("the merge base ("),
-        "{item}"
-    );
+    assert!(message.contains("Definition path must be a regular directory"), "{item}");
+    // And so does a built-in that one of them would supply.
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "workspace-dependencies"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Definition path must be a regular directory"), "{item}");
 }
 
 /// Runs `projections pr 11 -R example/tiny` with `arguments` in `root`, through `gh` and `git` stand-ins: `gh` answers

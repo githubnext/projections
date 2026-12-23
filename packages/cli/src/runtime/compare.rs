@@ -312,12 +312,7 @@ impl Runner {
                 definition_name(reference)
             );
         }
-        let revisions = "the base or the head revision";
-        match read[..] {
-            [] => format!("Projection {id} is not defined at {revisions}"),
-            [(_, place)] => format!("Projection {id} is not defined at {revisions}, or {place}"),
-            [(_, first), (_, second), ..] => format!("Projection {id} is not defined at {revisions}, {first} or {second}"),
-        }
+        self.undefined_message(id, &read)
     }
 
     /// Explains how `other` defines the projection differently, if it does.

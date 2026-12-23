@@ -283,9 +283,13 @@ pub fn review(repository: &str, number: u64, host: &str, cache: Option<&Path>, i
         let merge_base = runner.git_text(temporary.path(), &["merge-base", base, head])?;
         ensure!(sha.is_match(&merge_base), "Invalid merge base");
         active.store(false, Ordering::SeqCst);
-        let definitions = definitions::inventory(&runner, &merge_base, head, ids)?;
-        let mut comparisons = runner.compare_all(&merge_base, head, ids, DefinitionSource::Base)?;
-        definitions::explain_undefined(&mut comparisons, definitions.as_ref(), &merge_base, head);
+        runner.undefined_note = Some(definitions::COMMITTED_ONLY.to_owned());
+        let comparisons = runner.compare_all(&merge_base, head, ids, DefinitionSource::Base)?;
+        ensure!(
+            !ids.is_empty() || comparisons["results"].as_array().is_some_and(|results| !results.is_empty()),
+            "{}",
+            definitions::nothing_to_compare(&runner, &merge_base, head)
+        );
         // Projections whose definition or component code the PR changes are
         // called out; the comparison still uses the reviewed base definition.
         let changed: Vec<Value> = comparisons["results"]

@@ -23,9 +23,10 @@ definitions (`"definition": "base"`).
 Only definitions committed at the merge base and head count: `pr` never reads
 your checkout's working tree, so a projection you have adopted but not committed
 isn't compared. Commit its definition to the base branch to review pull requests
-with it. When neither revision defines any projections, `pr` fails and says so
-rather than reporting an empty review, and a projection named with `--id` that
-neither revision defines fails with a message naming both commits.
+with it. When neither revision defines any projections, `pr` fails with a
+message naming both commits, rather than reporting an empty review. A projection
+named with `--id` that neither revision defines fails with a message saying
+where `pr` looked.
 
 `changedProjections` lists every projection whose definition or component code
 the pull request modifies, along with its notices; any projection newly added by

@@ -162,6 +162,9 @@ pub struct File {
     /// The names it binds, each in its scope: variables, parameters and receivers declared with a type
     /// (`x *xorm.Engine`, `s *Store`), and names assigned (`db, err := gorm.Open(…)`, `sess := x.NewSession()`).
     pub bindings: Vec<Binding>,
+    /// Each block's enclosing block (`None` for the package), by the block's index: where a name bound in a block is
+    /// seen, and which bindings hide which.
+    pub blocks: Vec<Option<usize>>,
     /// The first result type of each function it declares, by name.
     pub functions: BTreeMap<String, Type>,
     /// The first result type of each method it declares, by its receiver's type and its name.
@@ -212,7 +215,7 @@ pub fn read(path: &str, source: &str) -> File {
     let mut at = 0;
     while at < tokens.len() {
         let token = &tokens[at];
-        scopes.visit(token);
+        scopes.visit(&tokens, at);
         let scope = scopes.current;
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
@@ -238,6 +241,7 @@ pub fn read(path: &str, source: &str) -> File {
         }
     }
     struct_fields(&mut file);
+    file.blocks = scopes.parents;
     file
 }
 

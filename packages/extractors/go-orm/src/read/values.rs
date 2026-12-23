@@ -3,13 +3,13 @@
 //! what functions and methods return. And whether GORM's naming strategy keeps table names singular.
 
 use super::receivers::{Assigned, Step, assignment, previous};
-use super::types::{KEYWORDS, Type, field_type, literal_type, result, type_at};
+use super::types::{KEYWORDS, Type, field_type, literal_type, result, starts_type, type_at};
 use super::{File, GORM_SCHEMA, NAMING_STRATEGY, REGISTRY, SINGULAR_TABLE, closing, is_call};
 use crate::lex::{Kind, Token};
 use std::collections::BTreeMap;
 
-/// Where a name is bound: the package (`None`), or the file's nth top-level function, with its receiver, parameters,
-/// results, body and the function literals in it.
+/// Where a name is bound: the package (`None`), or one of the file's blocks, by its index in [`File::blocks`]: a
+/// function's (with its receiver, parameters and results) or a block within one.
 pub type Scope = Option<usize>;
 
 /// What a name is bound to.
@@ -19,6 +19,9 @@ pub enum Bound {
     Typed(Type),
     /// The value of an expression: `db, err := gorm.Open(…)`, `sess := x.NewSession()`.
     Assigned(Vec<Step>),
+    /// A declaration whose type or value the reader can't follow (`c := new(Cache)`, `xs []int`): the name still hides
+    /// the same name outside its block.
+    Opaque,
 }
 
 /// A name bound in a scope.
@@ -42,21 +45,25 @@ pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) 
         file.singular_tables = true;
     }
     if let Some((names, declared)) = declared_type(tokens, at, imports) {
+        let bound = declared.map_or(Bound::Opaque, Bound::Typed);
         let bindings = names.into_iter().map(|name| Binding {
             scope,
             name,
-            bound: Bound::Typed(declared.clone()),
+            bound: bound.clone(),
         });
         file.bindings.extend(bindings);
     }
-    let Some((name, assigned)) = assignment(tokens, at) else {
+    let Some((names, assigned)) = assignment(tokens, at) else {
         return;
     };
-    let bound = match assigned {
-        Assigned::Expression(steps) => Some(Bound::Assigned(steps)),
-        Assigned::Literal(steps) => literal_type(&steps, &file.imports).map(Bound::Typed),
+    let first = match assigned {
+        Some(Assigned::Expression(steps)) => Bound::Assigned(steps),
+        Some(Assigned::Literal(steps)) => literal_type(&steps, &file.imports).map_or(Bound::Opaque, Bound::Typed),
+        None => Bound::Opaque,
     };
-    file.bindings.extend(bound.map(|bound| Binding { scope, name, bound }));
+    let bounds = std::iter::once(first).chain(std::iter::repeat(Bound::Opaque));
+    let bindings = names.into_iter().zip(bounds).map(|(name, bound)| Binding { scope, name, bound });
+    file.bindings.extend(bindings);
 }
 
 /// Reads the function declared from the token after `func` at `at`, whose own scope is `scope`, into `file`: its
@@ -65,6 +72,9 @@ pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) 
 pub(super) fn declared_function(tokens: &[Token], at: usize, scope: Scope, file: &mut File) {
     let method = tokens.get(at).is_some_and(|token| token.is('('));
     let name_at = if method { closing(tokens, at) } else { at };
+    let Some(name) = tokens.get(name_at).and_then(Token::ident).filter(|_| is_call(tokens, name_at)) else {
+        return;
+    };
     let receiver = if method { receiver(&tokens[at + 1..name_at - 1]) } else { None };
     if let Some((Some(name), receiver_type)) = &receiver {
         let bound = Bound::Typed(Type::Named {
@@ -77,9 +87,6 @@ pub(super) fn declared_function(tokens: &[Token], at: usize, scope: Scope, file:
             bound,
         });
     }
-    let Some(name) = tokens.get(name_at).and_then(Token::ident).filter(|_| is_call(tokens, name_at)) else {
-        return;
-    };
     file.declares_registry |= !method && name == REGISTRY;
     let Some(result) = result(tokens, closing(tokens, name_at + 1), &file.imports) else {
         return;
@@ -144,13 +151,14 @@ fn starts_list(token: &Token) -> bool {
     token.kind == Kind::Newline || token.is('(') || token.is(',') || token.is('{') || token.is(';') || token.is_ident("var")
 }
 
-/// The names the name at `at` starts or ends declaring with a type, and the type: `x *xorm.Engine`, `a, b *Store`.
-fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(Vec<String>, Type)> {
+/// The names the name at `at` starts or ends declaring with a type, and the type when the reader can follow it:
+/// `x *xorm.Engine`, `a, b *Store`, `xs []int`.
+fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(Vec<String>, Option<Type>)> {
     let name = tokens.get(at)?.ident()?;
-    if KEYWORDS.contains(&name) || previous(tokens, at).is_some_and(|before| tokens[before].is('.')) {
+    if KEYWORDS.contains(&name) || previous(tokens, at).is_some_and(|before| tokens[before].is('.')) || !starts_type(tokens, at + 1) {
         return None;
     }
-    let declared = type_at(tokens, at + 1, imports)?;
+    let declared = type_at(tokens, at + 1, imports);
     let mut names = vec![name.to_owned()];
     let mut index = at;
     while index >= 3 && tokens[index - 1].is(',') && starts_list(&tokens[index - 3]) {
@@ -181,30 +189,23 @@ mod tests {
     #[test]
     fn names_are_declared_with_types() {
         let imports = BTreeMap::from([("xorm".to_owned(), "xorm.io/xorm".to_owned())]);
-        let source = tokens("func f(n int, a, b *xorm.Engine, w *Worker, s xorm.Statement) {\n\treturn n\n}\n");
+        let source = tokens("func f(n int, a, b *xorm.Engine, w *Worker, s xorm.Statement, xs []int) {\n\treturn n\n}\n");
+        let declared = |name: &str, imports: &BTreeMap<String, String>| declared_type(&source, at(&source, name), imports);
         assert_eq!(
-            declared_type(&source, at(&source, "b"), &imports),
-            Some((vec!["b".to_owned(), "a".to_owned()], Type::Orm(Orm::Xorm)))
+            declared("b", &imports),
+            Some((vec!["b".to_owned(), "a".to_owned()], Some(Type::Orm(Orm::Xorm))))
         );
-        assert_eq!(
-            declared_type(&source, at(&source, "n"), &imports),
-            Some((vec!["n".to_owned()], named("int")))
-        );
-        assert_eq!(
-            declared_type(&source, at(&source, "w"), &imports),
-            Some((vec!["w".to_owned()], named("Worker")))
-        );
-        // Another type of the ORM's package, and a keyword, declare nothing.
-        assert_eq!(declared_type(&source, at(&source, "s"), &imports), None);
-        assert_eq!(declared_type(&source, at(&source, "return"), &imports), None);
+        assert_eq!(declared("n", &imports), Some((vec!["n".to_owned()], Some(named("int")))));
+        assert_eq!(declared("w", &imports), Some((vec!["w".to_owned()], Some(named("Worker")))));
+        // Another type of the ORM's package, or a slice, declares a name the reader can't follow; a keyword, nothing.
+        assert_eq!(declared("s", &imports), Some((vec!["s".to_owned()], None)));
+        assert_eq!(declared("xs", &imports), Some((vec!["xs".to_owned()], None)));
+        assert_eq!(declared("return", &imports), None);
         let other = BTreeMap::from([("xorm".to_owned(), "example.com/not/xorm".to_owned())]);
         let engine = Type::Named {
             path: Some("example.com/not/xorm".to_owned()),
             name: "Engine".to_owned(),
         };
-        assert_eq!(
-            declared_type(&source, at(&source, "b"), &other).map(|(_, declared)| declared),
-            Some(engine)
-        );
+        assert_eq!(declared("b", &other).map(|(_, declared)| declared), Some(Some(engine)));
     }
 }

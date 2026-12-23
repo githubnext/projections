@@ -75,6 +75,22 @@ pub(super) fn result(tokens: &[Token], at: usize, imports: &BTreeMap<String, Str
     type_at(tokens, first, imports)
 }
 
+/// The keywords that start a type.
+const TYPE_KEYWORDS: [&str; 5] = ["chan", "func", "interface", "map", "struct"];
+
+/// Whether a type starts at `at`, after a name it declares: a name (`T`, `pkg.T`), a pointer, a slice (`[]T`), or a
+/// channel, function, interface, map or struct type.
+pub(super) fn starts_type(tokens: &[Token], at: usize) -> bool {
+    let Some(token) = tokens.get(at) else {
+        return false;
+    };
+    let follows = |character| tokens.get(at + 1).is_some_and(|next| next.is(character));
+    match token.ident() {
+        Some(name) => !KEYWORDS.contains(&name) || TYPE_KEYWORDS.contains(&name),
+        None => (token.is('*') && tokens.get(at + 1).is_some_and(|next| next.ident().is_some())) || (token.is('[') && follows(']')),
+    }
+}
+
 /// The type at `at`, `T`, `*T`, `pkg.T` or `*xorm.Engine`, by the import paths `imports` gives aliases; `None` for a
 /// slice, map, channel, function or anonymous struct, or an expression.
 pub(super) fn type_at(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<Type> {

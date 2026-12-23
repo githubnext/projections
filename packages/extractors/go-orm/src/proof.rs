@@ -1,6 +1,6 @@
 //! Which of the calls the reader found are made on an ORM. A `Sync`, `Sync2` or `AutoMigrate` call, or one that sets
 //! xorm's mappers, counts only when what it's called on is provably a value of that ORM's package, followed step by
-//! step from a name bound in the call's function or its package: a name declared with one of the ORM's types
+//! step from the name declared in the nearest block around the call, or its package: a name declared with one of the ORM's types
 //! (`x *xorm.Engine`) or assigned from an expression that is one (`gorm.Open(…)`, `x.NewSession()`), a field or method
 //! of the struct type a name is declared with (`s.db` for `s *Store`, whose `db` is a `*gorm.DB`), a struct that embeds
 //! one of the ORM's types, or a value or function a repository package declares (`database.DB`). A `RegisterModel`
@@ -48,8 +48,11 @@ struct Package {
 
 struct Packages<'a> {
     packages: BTreeMap<&'a str, Package>,
-    /// Each function's names, by its file's index and its own.
+    /// The values of the names bound in each block, by its file's index and its own.
     locals: BTreeMap<(usize, usize), BTreeMap<String, Value>>,
+    /// Every name declared in a block, by its file's index and the block's, followed or not: it hides the same name
+    /// outside the block.
+    declared: BTreeSet<(usize, usize, String)>,
     modules: &'a [Module],
     directories: BTreeSet<&'a str>,
 }
@@ -84,6 +87,7 @@ impl<'a> Packages<'a> {
         let mut found = Packages {
             packages: BTreeMap::new(),
             locals: BTreeMap::new(),
+            declared: BTreeSet::new(),
             modules,
             directories: files.iter().map(|file| file.directory.as_str()).collect(),
         };
@@ -125,9 +129,14 @@ impl<'a> Packages<'a> {
             .iter()
             .filter_map(|binding| match &binding.bound {
                 Bound::Typed(declared) => Some((binding.scope, binding.name.clone(), self.typed(declared, file))),
-                Bound::Assigned(_) => None,
+                Bound::Assigned(_) | Bound::Opaque => None,
             })
             .collect();
+        for binding in &file.bindings {
+            if let Some(block) = binding.scope {
+                self.declared.insert((index, block, binding.name.clone()));
+            }
+        }
         let package = self.packages.entry(file.directory.as_str()).or_default();
         package.functions.extend(functions);
         package.methods.extend(methods);
@@ -150,7 +159,7 @@ impl<'a> Packages<'a> {
 
     fn bind(&mut self, index: usize, file: &'a File, scope: Scope, name: String, value: Value) {
         let names = match scope {
-            Some(function) => self.locals.entry((index, function)).or_default(),
+            Some(block) => self.locals.entry((index, block)).or_default(),
             None => &mut self.packages.entry(file.directory.as_str()).or_default().values,
         };
         names.entry(name).or_insert(value);
@@ -158,7 +167,7 @@ impl<'a> Packages<'a> {
 
     fn is_bound(&self, index: usize, file: &File, scope: Scope, name: &str) -> bool {
         match scope {
-            Some(function) => self.locals.get(&(index, function)).is_some_and(|names| names.contains_key(name)),
+            Some(block) => self.locals.get(&(index, block)).is_some_and(|names| names.contains_key(name)),
             None => self
                 .package(&file.directory)
                 .is_some_and(|package| package.values.contains_key(name)),
@@ -233,12 +242,11 @@ impl<'a> Packages<'a> {
             .fold(self.first(index, file, scope, first), |value, step| self.then(value, step))
     }
 
-    /// What an expression's first name is: a name of its function, else an import, else its package's variable or
-    /// function.
+    /// What an expression's first name is: the name declared in the nearest block around it, else an import, else
+    /// its package's variable or function.
     fn first(&self, index: usize, file: &File, scope: Scope, step: &Step) -> Value {
-        let local = scope.and_then(|function| self.locals.get(&(index, function))?.get(&step.name));
-        if let Some(value) = local {
-            return if step.called { Value::Unknown } else { value.clone() };
+        if let Some(local) = self.local(index, file, scope, &step.name) {
+            return if step.called { Value::Unknown } else { local };
         }
         if let Some(path) = file.imports.get(&step.name) {
             return match Orm::of_import(path) {
@@ -247,6 +255,22 @@ impl<'a> Packages<'a> {
             };
         }
         self.package(&file.directory).map_or(Value::Unknown, |package| package.member(step))
+    }
+
+    /// The value of `name` as the nearest block from `scope` that declares it binds it (unknown when it can't be
+    /// followed), or `None` when no block declares it.
+    fn local(&self, index: usize, file: &File, scope: Scope, name: &str) -> Option<Value> {
+        let mut block = scope;
+        while let Some(current) = block {
+            if let Some(value) = self.locals.get(&(index, current)).and_then(|names| names.get(name)) {
+                return Some(value.clone());
+            }
+            if self.declared.contains(&(index, current, name.to_owned())) {
+                return Some(Value::Unknown);
+            }
+            block = file.blocks.get(current).copied().flatten();
+        }
+        None
     }
 
     /// What `step` after `value` is: a call of an ORM's package, or a method of its value, gives an ORM's value; a
@@ -392,6 +416,45 @@ func migrate(db *gorm.DB) { db.AutoMigrate(&User{}) }
 func run(db *Cache) { db.AutoMigrate(&Config{}) }
 "#;
         assert_eq!(registered(&[("main.go", scoped)]), ["User"]);
+    }
+
+    #[test]
+    fn a_declaration_hides_the_same_name_outside_its_block() {
+        let main = r#"package main
+
+import "xorm.io/xorm"
+
+var engine *xorm.Engine
+
+func run(x *xorm.Engine) {
+	{
+		x := &Cache{}
+		x.Sync(new(Config))
+	}
+	x.Sync(new(User))
+}
+
+func other() {
+	engine := new(Cache)
+	engine.Sync(new(Setting))
+}
+
+func sync() { engine.Sync(new(Repo)) }
+"#;
+        assert_eq!(registered(&[("main.go", main)]), ["User", "Repo"]);
+    }
+
+    #[test]
+    fn a_function_literal_s_parameters_are_its_own() {
+        let main = r#"package main
+
+import "gorm.io/gorm"
+
+func migrate(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error { return tx.AutoMigrate(&User{}) })
+}
+"#;
+        assert_eq!(registered(&[("main.go", main)]), ["User"]);
     }
 
     #[test]

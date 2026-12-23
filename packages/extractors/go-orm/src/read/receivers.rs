@@ -89,36 +89,40 @@ pub(super) enum Assigned {
     Literal(Vec<Step>),
 }
 
-/// An assignment of the name at `at` from an expression or a composite literal: `x := …`, `x = …`, `var x = …`,
-/// `x := &T{…}` or `x, err := …` (the first name). Not a field assigned (`s.db = …`), nor a later name of a list.
-pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(String, Assigned)> {
-    let name = tokens.get(at)?.ident()?.to_owned();
-    if previous(tokens, at).is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
+/// A declaration of the names from `at` by assignment, `x := …`, `x, err := …` or `var x = …`: the names, and what
+/// the first is assigned (an expression's steps or a composite literal's type, `&Store{…}`), `None` when it's neither.
+/// Not an assignment to a name declared before (`x = …`), a field (`s.db = …`), nor a later name of a list.
+pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(Vec<String>, Option<Assigned>)> {
+    let before = previous(tokens, at);
+    if before.is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
         return None;
     }
+    let mut names = vec![tokens.get(at)?.ident()?.to_owned()];
     let mut index = at + 1;
-    while tokens.get(index).is_some_and(|token| token.is(',')) && tokens.get(index + 1).is_some_and(|token| token.ident().is_some()) {
+    while tokens.get(index).is_some_and(|token| token.is(',')) {
+        names.push(tokens.get(index + 1)?.ident()?.to_owned());
         index += 2;
     }
-    if tokens.get(index).is_some_and(|token| token.is(':')) {
-        index += 1;
-    }
-    let assigns = tokens.get(index).is_some_and(|token| token.is('='));
-    if !assigns || tokens.get(index + 1).is_some_and(|token| token.is('=')) {
+    let short = tokens.get(index).is_some_and(|token| token.is(':'));
+    let declared = short || before.is_some_and(|before| tokens[before].is_ident("var"));
+    let index = if short { index + 1 } else { index };
+    let assigns = tokens.get(index).is_some_and(|token| token.is('=')) && !tokens.get(index + 1).is_some_and(|token| token.is('='));
+    if !declared || !assigns {
         return None;
     }
     let mut start = next(tokens, index + 1);
     if tokens.get(start).is_some_and(|token| token.is('&')) {
         start += 1;
     }
-    let (steps, after) = chain(tokens, start)?;
-    let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
-    let assigned = if literal {
-        Assigned::Literal(steps)
-    } else {
-        Assigned::Expression(steps)
-    };
-    Some((name, assigned))
+    let assigned = chain(tokens, start).map(|(steps, after)| {
+        let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
+        if literal {
+            Assigned::Literal(steps)
+        } else {
+            Assigned::Expression(steps)
+        }
+    });
+    Some((names, assigned))
 }
 
 #[cfg(test)]
@@ -160,22 +164,41 @@ mod tests {
     }
 
     #[test]
-    fn assignments_from_expressions_and_literals() {
-        let source = tokens("sess, err := a.NewSession()\ns.x = y\nok := n == 1\nstore := &models.Store{DB: db}\n");
+    fn declarations_by_assignment() {
+        let source = tokens(
+            "sess, err := a.NewSession()\ns.x = y\nz = w\nok := n == 1\nstore := &models.Store{DB: db}\nvar v = f()\nc := new(Cache)\nfor _, item := range items {}\n",
+        );
         let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
+        let expression = |names: &[(&str, bool)]| Some(Assigned::Expression(steps(names)));
         assert_eq!(
             assignment(&source, at("sess")),
             Some((
-                "sess".to_owned(),
-                Assigned::Expression(steps(&[("a", false), ("NewSession", true)]))
+                vec!["sess".to_owned(), "err".to_owned()],
+                expression(&[("a", false), ("NewSession", true)])
             ))
         );
         assert_eq!(assignment(&source, at("err")), None);
         assert_eq!(assignment(&source, at("x")), None);
-        assert_eq!(assignment(&source, at("ok")).map(|(name, _)| name), Some("ok".to_owned()));
+        assert_eq!(assignment(&source, at("z")), None);
+        assert_eq!(assignment(&source, at("ok")).map(|(names, _)| names), Some(vec!["ok".to_owned()]));
         assert_eq!(
             assignment(&source, at("store")),
-            Some(("store".to_owned(), Assigned::Literal(steps(&[("models", false), ("Store", false)]))))
+            Some((
+                vec!["store".to_owned()],
+                Some(Assigned::Literal(steps(&[("models", false), ("Store", false)])))
+            ))
+        );
+        assert_eq!(
+            assignment(&source, at("v")),
+            Some((vec!["v".to_owned()], expression(&[("f", true)])))
+        );
+        assert_eq!(
+            assignment(&source, at("c")),
+            Some((vec!["c".to_owned()], expression(&[("new", true)])))
+        );
+        assert_eq!(
+            assignment(&source, at("_")).map(|(names, _)| names),
+            Some(vec!["_".to_owned(), "item".to_owned()])
         );
     }
 

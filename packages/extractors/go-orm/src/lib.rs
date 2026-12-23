@@ -56,7 +56,7 @@ pub use pipeline::{
     models_stage,
 };
 pub use proof::prove;
-pub use read::{Call, Field, File, MapperTarget, Orm, Registration, Step, Struct, declares, read};
+pub use read::{Binding, Bound, Call, Field, File, MapperTarget, Orm, Registration, Scope, Step, Struct, Type, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 
 use anyhow::Result;

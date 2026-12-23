@@ -322,8 +322,8 @@ top in a custom extractor, without forking or patching the built-in.
   annotates an entity's `data` or leaves one out with `api.remove(id)` (an
   export with its members).
 - **Utilities.** `tagsOf(symbol)` and `hasTag(symbol, 'internal')` read JSDoc
-  tags; `strippedInternal(api, checker, symbol)` and
-  `strippedMember(api, member)` tell whether the compiler's `stripInternal`
+  tags; `strippedInternal(api, checker, symbol)`, `strippedExport(api, item)`
+  and `strippedMember(api, member)` tell whether the compiler's `stripInternal`
   leaves every declaration of a symbol, an export by the statements exporting
   it, or a drawn member, out of the declaration files it emits
   (`stripsInternal(api, checker)`, whether its program sets the option, and

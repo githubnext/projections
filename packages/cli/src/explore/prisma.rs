@@ -45,7 +45,7 @@ impl Schema {
 }
 
 /// The proposals for the detected `.prisma` files `matched` (pattern, file; project-relative, as `files` are), one per
-/// schema; `None` for another extractor. Without a datasource or named schema, the proposal names the detected files.
+/// schema; `None` for another extractor, or to use the unscoped template when no schema or unsupported file is found.
 pub(super) fn candidates(
     descriptor: &Value,
     root: &Path,
@@ -84,6 +84,9 @@ pub(super) fn candidates(
             .is_some_and(|source| projections_extractor_catalog::candidacy::is_prisma_8(source))
     };
     if schemas.is_empty() {
+        if !omitted && !detected.iter().any(|file| is_prisma_8(file)) {
+            return None;
+        }
         schemas.push(Schema {
             path: (detected.len() == 1).then(|| detected[0].clone()),
             files: detected.iter().map(|file| (*file).clone()).collect(),

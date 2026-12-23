@@ -43,8 +43,9 @@ use [`django-schema`](django-schema.md).
   path a `package.json` names in `prisma.schema`, else each file that declares a
   `datasource` with the `.prisma` files nearest it (its folder when that holds
   nothing else, otherwise the files in `schemas`). It proposes each independent
-  schema on its own. Without a named schema or datasource, it proposes the
-  detected files explicitly.
+  schema on its own. Without a named schema or datasource, it proposes all
+  files, unless detected Prisma 8 or unreadable files require an explicit
+  selection.
 - `datasource` (its `provider`), `model`, `view`, `enum`, and composite `type`
   blocks, along with field types, modifiers, and database-shaping attributes:
   `@id`, `@unique`, `@default`, `@relation`, `@map`, `@updatedAt`, `@ignore`,

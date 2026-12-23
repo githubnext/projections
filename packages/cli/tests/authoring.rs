@@ -1211,7 +1211,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     let shown = runner.show("prisma-schema", "HEAD", None).unwrap();
     assert_eq!(shown["extraction"]["schema"], "database/v0");
 
-    // An unscoped definition reads every schema, not just the proposed file.
+    // An authored definition with the extractor marks it adopted.
     succeed(cli(
         root,
         &["init", "data", "--extractor", "prisma-schema", "--renderer", "database"],
@@ -1224,20 +1224,6 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
         .find(|item| item["id"] == "prisma-schema")
         .unwrap()
         .clone();
-    assert!(prisma["adopted"].is_null());
-
-    // An authored definition selecting the same schema adopts the proposal.
-    let path = root.join(".github/projections/data/projection.json");
-    let mut definition: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    definition["inputs"] = prisma["definition"]["inputs"].clone();
-    fs::write(path, serde_json::to_string_pretty(&definition).unwrap()).unwrap();
-    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
-    let prisma = listed["candidates"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|item| item["id"] == "prisma-schema")
-        .unwrap();
     assert_eq!(prisma["adopted"], "data");
 }
 

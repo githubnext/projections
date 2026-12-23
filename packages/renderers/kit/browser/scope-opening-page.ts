@@ -68,11 +68,12 @@ const rows: TableRow<Option>[] = Array.from({length: count}, (_, index) =>
 )
 
 /**
- * The same rows, but one Changes folds has a long name: restored in All, it widens the name column, which, in a frame
- * too narrow for every column to fit, narrows the descriptions beside it, so they wrap onto more lines and the rows both
- * scopes draw grow taller as they glide.
+ * The same rows, but one Changes folds has a long name, one identifier with nowhere to break: restored in All, it
+ * widens the name column to fit it, which, in a frame too narrow for every column to fit, narrows the descriptions
+ * beside it, so they wrap onto more lines and the rows both scopes draw grow taller as they glide. A name with spaces
+ * would wrap in its fitted column instead, by as much as its font's words happen to take.
  */
-const longName = 'option5 is the one option whose name runs on long enough to need a wider column'
+const longName = 'option5_has_one_long_identifier_with_nowhere_to_break'
 const rewrapRows: TableRow<Option>[] = rows.map(row =>
   row.id === 'option:5' && row.before && row.after
     ? {...row, before: {...row.before, name: longName}, after: {...row.after, name: longName}}

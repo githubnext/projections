@@ -11,8 +11,8 @@ type Node = TypeScript.Node
 export type MemberKey = string
 
 /**
- * A drawn member's key, as `elementKey` keys a container's: its side and name, or its kind for an unnamed one, which a
- * merged value's (`static call`, `static variable`) prefixes with its side.
+ * A drawn member's key, as `elementKey` keys a container's: its side and name (`static call` for a static named `call`),
+ * or its kind for an unnamed one, which a merged value's (`static-call`, `static-variable`) prefixes with its side.
  */
 export function memberKey(member: Member): MemberKey {
   const contract: Json | undefined = member.entity.data?.contract
@@ -23,16 +23,24 @@ export function memberKey(member: Member): MemberKey {
   return `${UNNAMED_SIDE[side]}${kind}`
 }
 
-/** How a container's member is keyed against the drawn members: `instance name`, `static name`, or its kind. */
+/**
+ * How a container's member is keyed against the drawn members: `instance name`, `static name`, or its kind, a class's
+ * static index signature's prefixed with its side (`static-index`), so it isn't taken for the instance one.
+ */
 export function elementKey(ts: typeof TypeScript, element: Node): MemberKey | undefined {
   if (ts.isConstructorDeclaration(element)) return 'constructor'
-  if (ts.isIndexSignatureDeclaration(element)) return 'index'
+  const isStatic = ts.canHaveModifiers(element) && (ts.getModifiers(element) ?? []).some(m => m.kind === ts.SyntaxKind.StaticKeyword)
+  if (ts.isIndexSignatureDeclaration(element)) return `${UNNAMED_SIDE[isStatic ? 'static' : 'instance']}index`
   if (ts.isCallSignatureDeclaration(element)) return 'call'
   if (ts.isConstructSignatureDeclaration(element)) return 'construct'
   const name = resolvedName(ts, memberNameOf(ts, element))
   if (name === undefined) return undefined
-  const isStatic = ts.canHaveModifiers(element) && (ts.getModifiers(element) ?? []).some(m => m.kind === ts.SyntaxKind.StaticKeyword)
   return `${isStatic ? 'static' : 'instance'} ${name}`
+}
+
+/** Whether a drawn member's key is a static's: named (`static make`) or unnamed (`static-call`). */
+export function isStaticKey(key: MemberKey): boolean {
+  return key.startsWith('static ') || key.startsWith(UNNAMED_SIDE.static)
 }
 
 /** Whether a class's member belongs to its value, the class itself: a constructor, or a static member. */

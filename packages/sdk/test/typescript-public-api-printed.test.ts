@@ -261,3 +261,99 @@ interface FactoryConstructor { make(): Factory }
   assert.equal(printed.get('Factory:instance:make'), 'make(): string;')
   assert.equal(printed.get('Factory:static:make'), 'make(): Factory;')
 })
+
+test('a type exported only as a type keeps the values its types name, so a change to their type shows', async t => {
+  const merged = (k: string) => `export interface Option {}
+export namespace Option { export const k = ${k}; export type K = typeof k; export const unused = 1 }
+`
+  const printed = async (k: string) =>
+    texts(await extract(t, {'src/merged.ts': merged(k), 'src/index.ts': 'export type * from "./merged.js";\n'})).get('Option')
+  const one = await printed('1')
+  // `K` is `typeof k`, so `k`'s declaration stays, as emit prints it; `unused`, which no type names, is left out.
+  assert.equal(
+    one,
+    'export type * from "<module>";\nexport interface Option {\n}\nexport declare namespace Option {\n    const k = 1;\n    type K = typeof k;\n}',
+  )
+  assert.notEqual(await printed('2'), one)
+})
+
+test('a type-only export finds the values its types name by scope, and keeps only those', async t => {
+  const merged = `export interface Option { k: typeof Option.top }
+export namespace Option {
+  export const top = 1;
+  export const a: typeof b = 2; export const b = 2;
+  export type A = typeof a;
+  export namespace Inner { export const deep = 'x'; export const skip = 1 }
+  export type D = typeof Inner.deep;
+  export class Entry { static create(): Entry { return new Entry() } static other = 1; id = 1 }
+  export type C = ReturnType<typeof Entry.create>;
+  export function parse(x: string): number { return 1 }
+  export type P = ReturnType<typeof parse>;
+  export const key: unique symbol = Symbol();
+  export interface Keyed { [key]: string }
+}
+export interface Top { v: typeof Top }
+export const Top = 3;
+export class Table { static s = 1; static t = 1; x: typeof Table.s = 1 }
+`
+  const printed = texts(await extract(t, {'src/merged.ts': merged, 'src/index.ts': 'export type * from "./merged.js";\n'}))
+  // A drawn member's type names a value too (`Option.top`), and a kept value's type names another (`a`'s `b`).
+  assert.equal(
+    printed.get('Option'),
+    [
+      'export type * from "<module>";',
+      'export interface Option {',
+      '}',
+      'export declare namespace Option {',
+      '    const top = 1;',
+      '    const a: typeof b;',
+      '    const b = 2;',
+      '    type A = typeof a;',
+      '    namespace Inner {',
+      '        const deep = "x";',
+      '    }',
+      '    type D = typeof Inner.deep;',
+      '    class Entry {',
+      '        static create(): Entry;',
+      '        id: number;',
+      '    }',
+      '    type C = ReturnType<typeof Entry.create>;',
+      '    function parse(x: string): number;',
+      '    type P = ReturnType<typeof parse>;',
+      '    const key: unique symbol;',
+      '    interface Keyed {',
+      '        [key]: string;',
+      '    }',
+      '}',
+    ].join('\n'),
+  )
+  assert.equal(printed.get('Top'), 'export type * from "<module>";\nexport interface Top {\n}\nexport declare const Top = 3;')
+  assert.equal(printed.get('Table'), 'export type * from "<module>";\nexport declare class Table {\n    static s: number;\n}')
+})
+
+test('a call signature and a static named call, construct or constructor each print their own declaration', async t => {
+  const source = (call: string) => `export interface Companion { readonly id: string }
+export declare const Companion: { (): Companion; new (): Companion; call: ${call}; construct: boolean; constructor: symbol };
+`
+  const printed = async (call: string) =>
+    texts(await extract(t, {'src/impl.ts': source(call), 'src/index.ts': 'export * from "./impl.js";\n'}))
+  const before = await printed('string')
+  assert.equal(before.get('Companion:static-call'), '(): Companion;')
+  assert.equal(before.get('Companion:static:call'), 'call: string;')
+  assert.equal(before.get('Companion:constructor'), 'new (): Companion;')
+  assert.equal(before.get('Companion:static:construct'), 'construct: boolean;')
+  assert.equal(before.get('Companion:static:constructor'), 'constructor: symbol;')
+  // Changing only the property changes only the property's text.
+  const after = await printed('number')
+  assert.equal(after.get('Companion:static:call'), 'call: number;')
+  for (const id of ['Companion', 'Companion:static-call', 'Companion:constructor']) assert.equal(after.get(id), before.get(id))
+  // A class's static index signature isn't its instance one, which is drawn: it stays in the class's text.
+  const table = texts(
+    await extract(t, {
+      'src/impl.ts': 'export declare class Table { [k: string]: unknown; static [k: string]: unknown }\n',
+      'src/index.ts': 'export * from "./impl.js";\n',
+    }),
+  )
+  assert.equal(table.get('Table:index:string'), '[k: string]: unknown;')
+  assert.equal(table.get('Table'), 'export * from "<module>";\nexport declare class Table {\n    static [k: string]: unknown;\n}')
+})

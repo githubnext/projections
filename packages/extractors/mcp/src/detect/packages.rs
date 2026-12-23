@@ -47,16 +47,34 @@ pub(super) fn node_bin(file: &str, files: &[String], read: &dyn Fn(&str) -> Opti
 
 /// What in a source file says it starts a stdio MCP server: the official SDKs' stdio server transport
 /// (`StdioServerTransport`, from `@modelcontextprotocol/sdk/server/stdio.js` or `@modelcontextprotocol/server`), or
-/// FastMCP started on stdio. A client's `StdioClientTransport`, or a server only an HTTP transport serves, isn't one.
+/// FastMCP started on stdio by name. A client's `StdioClientTransport`, or a server only an HTTP transport serves,
+/// isn't one.
 static STDIO_SERVER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"\bStdioServerTransport\b|\btransportType\s*:\s*["']stdio["']"#).expect("valid pattern"));
 
-/// An import of mcp-framework, whose servers serve stdio unless their `transport` names another.
-static MCP_FRAMEWORK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"["']mcp-framework["']"#).expect("valid pattern"));
+/// A framework whose servers serve stdio unless they're given another transport.
+struct Framework {
+    /// An import of it.
+    import: Regex,
+    /// The transport a server is given, captured.
+    transport: Regex,
+}
 
-/// The transport an mcp-framework server is given (`transport: { type: "http-stream" }`), captured.
-static FRAMEWORK_TRANSPORT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r#"\btransport\s*:\s*\{\s*type\s*:\s*["']([A-Za-z-]+)["']"#).expect("valid pattern"));
+/// The frameworks whose servers default to stdio: FastMCP (`server.start()`, unless its options' `transportType` is
+/// `httpStream`, say) and mcp-framework (`new MCPServer()`, unless its `transport: { type: "http-stream" }`, say).
+static STDIO_FRAMEWORKS: LazyLock<[Framework; 2]> = LazyLock::new(|| {
+    let pattern = |expression: &str| Regex::new(expression).expect("valid pattern");
+    [
+        Framework {
+            import: pattern(r#"["']fastmcp["']"#),
+            transport: pattern(r#"\btransportType\s*:\s*["']([A-Za-z-]+)["']"#),
+        },
+        Framework {
+            import: pattern(r#"["']mcp-framework["']"#),
+            transport: pattern(r#"\btransport\s*:\s*\{\s*type\s*:\s*["']([A-Za-z-]+)["']"#),
+        },
+    ]
+});
 
 /// The extensions of the JavaScript and TypeScript sources a Node package's server is written in.
 const SOURCE_EXTENSIONS: [&str; 8] = ["js", "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx"];
@@ -97,13 +115,15 @@ fn serves_stdio(directory: &str, bin: &str, files: &[String], read: &dyn Fn(&str
         .any(|file| read(file).is_some_and(|text| starts_stdio_server(&text)))
 }
 
-/// Whether a source file's `text` starts a stdio server: it uses [`STDIO_SERVER`], or imports mcp-framework without
-/// giving it a transport other than stdio.
+/// Whether a source file's `text` starts a stdio server: it uses [`STDIO_SERVER`], or imports one of the
+/// [`STDIO_FRAMEWORKS`] without giving it a transport other than stdio.
 fn starts_stdio_server(text: &str) -> bool {
     if STDIO_SERVER.is_match(text) {
         true
     } else {
-        MCP_FRAMEWORK.is_match(text) && FRAMEWORK_TRANSPORT.captures_iter(text).all(|transport| &transport[1] == "stdio")
+        STDIO_FRAMEWORKS.iter().any(|framework| {
+            framework.import.is_match(text) && framework.transport.captures_iter(text).all(|transport| &transport[1] == "stdio")
+        })
     }
 }
 

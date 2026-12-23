@@ -330,7 +330,19 @@ mod tests {
             ("packages/agents/src/client.ts", client),
             ("packages/agents/test/fixtures/server.mjs", STDIO),
             ("packages/agents/test.js", STDIO),
-            // An mcp-framework server given an HTTP transport.
+            // FastMCP and mcp-framework servers given an HTTP transport.
+            ("packages/stream/package.json", sdk),
+            ("packages/stream/bin/app", ""),
+            (
+                "packages/stream/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nserver.start({ transportType: \"httpStream\", httpStream: { port: 8080 } });\n",
+            ),
+            ("packages/sse/package.json", sdk),
+            ("packages/sse/bin/app", ""),
+            (
+                "packages/sse/src/index.ts",
+                "import { FastMCP } from 'fastmcp';\nserver.start({ transportType: 'sse' });\n",
+            ),
             ("packages/http/package.json", sdk),
             ("packages/http/bin/app", ""),
             (
@@ -350,6 +362,19 @@ mod tests {
             ("packages/fast/package.json", sdk),
             ("packages/fast/bin/app", ""),
             ("packages/fast/src/index.ts", "server.start({ transportType: \"stdio\" });\n"),
+            // FastMCP started with no options, or with options that name no transport, serves stdio.
+            ("packages/bare/package.json", sdk),
+            ("packages/bare/bin/app", ""),
+            (
+                "packages/bare/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nconst server = new FastMCP({ name: \"bare\" });\nserver.start();\n",
+            ),
+            ("packages/options/package.json", sdk),
+            ("packages/options/bin/app", ""),
+            (
+                "packages/options/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nserver.start({ ping: { enabled: false } });\n",
+            ),
             ("packages/framework/package.json", sdk),
             ("packages/framework/bin/app", ""),
             (
@@ -359,7 +384,14 @@ mod tests {
         ]);
         assert_eq!(
             bins(&servers),
-            ["packages/browser", "packages/fast", "packages/framework", "packages/notes"]
+            [
+                "packages/bare",
+                "packages/browser",
+                "packages/fast",
+                "packages/framework",
+                "packages/notes",
+                "packages/options"
+            ]
         );
     }
 

@@ -82,15 +82,20 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. Once a declared prepare step builds the package, the
-need is met for every revision and explore no longer lists it. A step builds it
-when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
-`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
-the package's directory or above it, or for a selection (`--filter`,
-`--workspace`, `--scope`, `--projects`) that names the package or a pattern
-matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
-and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
-need stays listed.
+`compilerOptions.paths`. The same goes for an entry of the tsconfig's
+`compilerOptions.types` (or one under its `typeRoots`) that names such a
+package, imported or not: the compiler fails the whole program when it can't
+find it (TS2688), and `compilerOptions.paths` doesn't map it, so only a build
+meets that need. When an extraction fails because it couldn't find a package's
+build output, its error says it needs a build rather than an install. Once a
+declared prepare step builds the package, the need is met for every revision and
+explore no longer lists it. A step builds it when its argument list runs `tsc`
+without `--noEmit`, or runs a `build` or `compile` task through npm, pnpm, Yarn,
+Bun, Turborepo, Nx or Lerna, either from the package's directory or above it, or
+for a selection (`--filter`, `--workspace`, `--scope`, `--projects`) that names
+the package or a pattern matching it. A selection by dependency (`pkg...`) or by
+change isn't resolved, and explore doesn't read a shell script (`sh -c`,
+`cmd /c`), so for those the need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from
@@ -199,10 +204,11 @@ its tsconfig, and so does one that runs out of time.
   doesn't bundle a compiler, so run your package manager install (`npm ci`)
   first. Third-party declarations come from your checkout's installed packages,
   while workspace source files always come from the revision being extracted.
-  With `--trust`, a past commit whose JavaScript lockfile differs from your
-  checkout's installs its own packages in a workspace, with scripts disabled, so
-  a package it imports that you no longer install still resolves; if that
-  install fails, it borrows your checkout's and is labelled approximate (see
+  With `--trust` and `--remote`, a past commit whose JavaScript lockfile differs
+  from your checkout's installs its own packages in a workspace, with scripts
+  disabled, so a package it imports that you no longer install still resolves;
+  without `--remote`, or if that install fails, it borrows your checkout's and
+  is labeled approximate (see
   [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type

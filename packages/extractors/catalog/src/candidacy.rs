@@ -3,6 +3,9 @@
 //! its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 
 pub use projections_extractor_drizzle_schema::{is_config as is_drizzle_config, migration_root as drizzle_migrations};
+/// Which Go a module needs, and what to do when the `go` the Go built-ins run is older: they run it with
+/// `GOTOOLCHAIN=local`, so it never switches toolchains by itself.
+pub use projections_extractor_go_support::toolchain as go_toolchain;
 /// Whether a GraphQL file defines or extends part of a schema, rather than holding only operations and fragments, which
 /// `graphql-schema` reads.
 pub use projections_extractor_graphql_schema::declares_schema as declares_graphql_schema;
@@ -27,6 +30,9 @@ pub use projections_extractor_php_support::laravel::applications as laravel_appl
 /// Whether a project's root `setup.py` or `setup.cfg` lists dependencies or extras `python-dependencies` reads, or
 /// names ones it can't read statically. Explore proposes it for one that does.
 pub use projections_extractor_python_dependencies::setuptools_lists_dependencies as python_setuptools_dependencies;
+/// The `packages` a project's `setup.py` passes to `setup()`, read without running it. `python-public-api` doesn't read
+/// them, so explore doesn't propose it for them, but says they are there.
+pub use projections_extractor_python_packages::setuptools::{Packages as SetupPyPackages, packages as setup_py_packages};
 /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
 pub use projections_extractor_python_public_api::interpreter as python_interpreter;
 /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
@@ -51,3 +57,5 @@ pub use projections_extractor_sql_schema::unchosen_migrations;
 pub use projections_extractor_sql_schema::unchosen_schemas;
 /// How `typescript-public-api` reads a package's public API from `package.json`.
 pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
+/// The workspace lockfiles that require an explicit package manager before extraction can select one.
+pub use projections_extractor_workspace_dependencies::unchosen_package_manager as workspace_unchosen_package_manager;

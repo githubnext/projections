@@ -11,7 +11,7 @@
 //! ([`rank`]), the rest listed as not proposed with where they ranked. Each proposal says why it is a library in
 //! `basis.reason`.
 
-use projections_extractor_catalog::candidacy::python_public_api as layout;
+use projections_extractor_catalog::candidacy::{python_public_api as layout, python_public_api_modules};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -166,20 +166,10 @@ fn name(text: Option<&str>) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
-/// The Python files among `files` that `packages` publish: those under a package's directory, or a single module.
+/// The modules among `files` (sorted) that `packages` publish, as the extractor reads them: a stub in its source's
+/// place, and none in a subpackage the build backend doesn't ship.
 fn source_files(packages: &[layout::Package], files: &[String]) -> usize {
-    files
-        .iter()
-        .filter(|file| {
-            packages.iter().any(|package| {
-                if package.module {
-                    file.strip_suffix(".py") == Some(package.path.as_str())
-                } else {
-                    file.ends_with(".py") && file.strip_prefix(package.path.as_str()).is_some_and(|rest| rest.starts_with('/'))
-                }
-            })
-        })
-        .count()
+    packages.iter().map(|package| python_public_api_modules(package, files).len()).sum()
 }
 
 fn id_for(directory: &str) -> String {
@@ -366,5 +356,34 @@ mod tests {
                 .starts_with("a library past the 8 below the root explore proposes, ranked 9 of 9 (under docs/, named \"package7\", 5 directories deep, 1 source file)"),
             "{left:?}"
         );
+    }
+    #[test]
+    fn a_library_is_as_large_as_the_modules_the_extractor_reads() {
+        // Equally deep and named: seven of three modules, one of a single module, and one of two stubs.
+        let mut owned: Vec<(String, String)> = Vec::new();
+        for index in 0..7 {
+            let name = format!("plugin{index}");
+            owned.push((format!("plugins/{name}/pyproject.toml"), format!("[project]\nname = \"{name}\"\n")));
+            for module in ["__init__", "a", "b"] {
+                owned.push((format!("plugins/{name}/{name}/{module}.py"), String::new()));
+            }
+        }
+        owned.push((
+            "plugins/small/pyproject.toml".to_owned(),
+            "[project]\nname = \"small\"\n".to_owned(),
+        ));
+        owned.push(("plugins/small/small.py".to_owned(), String::new()));
+        owned.push((
+            "plugins/stubs/pyproject.toml".to_owned(),
+            "[project]\nname = \"stubs\"\n".to_owned(),
+        ));
+        owned.push(("plugins/stubs/stubs/__init__.pyi".to_owned(), String::new()));
+        owned.push(("plugins/stubs/stubs/client.pyi".to_owned(), String::new()));
+        let files: Vec<(&str, &str)> = owned.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+        let found = explored(&files, &[]);
+        let left: Vec<&Value> = found.iter().filter(|c| c[super::super::not_proposed::MARK] == true).collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert_eq!(left[0]["project"], "plugins/small");
+        assert!(left[0]["reason"].as_str().unwrap().contains("1 source file)"), "{left:?}");
     }
 }

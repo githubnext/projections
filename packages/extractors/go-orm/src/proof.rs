@@ -1,32 +1,22 @@
 //! Which of the calls the reader found are made on an ORM. A `Sync`, `Sync2` or `AutoMigrate` call, or one that sets
-//! xorm's mappers, counts only when what it's called on is provably a value of that ORM's package: a name declared with
-//! one of its types (`x *xorm.Engine`, a struct field `db *gorm.DB`, a function returning one), a value obtained from
-//! one (`gorm.Open(…)`, `x.NewSession()`, a name assigned either), or such a name an imported package of the
-//! repository declares (`database.DB`). A `RegisterModel` call counts only when the package it names (its own, or the
-//! one it's qualified by) declares that function and imports xorm, as a wrapper that keeps the list of xorm models
-//! does. A call on anything else (a plain package function such as `localproxycfg.Sync`, or a value of a type the
-//! reader can't tell) declares nothing.
+//! xorm's mappers, counts only when what it's called on is provably a value of that ORM's package, followed step by
+//! step from a name bound in the call's function or its package: a name declared with one of the ORM's types
+//! (`x *xorm.Engine`) or assigned from an expression that is one (`gorm.Open(…)`, `x.NewSession()`), a field or method
+//! of the struct type a name is declared with (`s.db` for `s *Store`, whose `db` is a `*gorm.DB`), a struct that embeds
+//! one of the ORM's types, or a value or function a repository package declares (`database.DB`). A `RegisterModel`
+//! call counts only when the package it names (its own, or the one it's qualified by) declares that function and
+//! imports xorm, as a wrapper that keeps the list of xorm models does. A call on anything else (a plain function of
+//! another package such as `localproxycfg.Sync`, or a value whose type the source read doesn't declare) declares
+//! nothing.
 
 use crate::model::{Module, package_directory};
-use crate::read::{Call, File, Orm, REGISTRY, Step};
+use crate::read::{Bound, Call, File, Orm, REGISTRY, Scope, Step, Type};
 use std::collections::{BTreeMap, BTreeSet};
-
-/// What one package (a directory) says about an ORM, across its files.
-#[derive(Default)]
-struct Package {
-    /// The names of its values of an ORM's types, and the names assigned from them.
-    values: BTreeMap<String, Orm>,
-    /// The struct fields and methods of an ORM's types.
-    fields: BTreeMap<String, Orm>,
-    /// The ORMs its files import.
-    orms: BTreeSet<Orm>,
-    declares_registry: bool,
-}
 
 /// What an expression is, as far as an ORM goes.
 #[derive(Clone, Debug, PartialEq)]
 enum Value {
-    /// Something not provably an ORM's.
+    /// Something not provably an ORM's, nor a struct the source declares.
     Unknown,
     /// A value of an ORM's types, or obtained from one.
     Orm(Orm),
@@ -34,10 +24,32 @@ enum Value {
     OrmPackage(Orm),
     /// Another imported package, by its directory when it's the repository's.
     Package(Option<String>),
+    /// A value of a named type: its package's directory and its name.
+    Struct(String, String),
+}
+
+/// What one package (a directory) declares, across its files.
+#[derive(Default)]
+struct Package {
+    /// Its package-level variables.
+    values: BTreeMap<String, Value>,
+    /// What its functions return, by name.
+    functions: BTreeMap<String, Value>,
+    /// What its methods return, by receiver type and name.
+    methods: BTreeMap<(String, String), Value>,
+    /// Its struct fields, by struct and name.
+    fields: BTreeMap<(String, String), Value>,
+    /// The ORM type each struct that embeds one embeds.
+    embeds: BTreeMap<String, Orm>,
+    /// The ORMs its files import.
+    orms: BTreeSet<Orm>,
+    declares_registry: bool,
 }
 
 struct Packages<'a> {
     packages: BTreeMap<&'a str, Package>,
+    /// Each function's names, by its file's index and its own.
+    locals: BTreeMap<(usize, usize), BTreeMap<String, Value>>,
     modules: &'a [Module],
     directories: BTreeSet<&'a str>,
 }
@@ -49,7 +61,8 @@ pub fn prove(files: &mut [File], modules: &[Module]) {
         let packages = Packages::of(files, modules);
         files
             .iter()
-            .map(|file| file.calls.iter().map(|call| packages.made_on_orm(file, call)).collect())
+            .enumerate()
+            .map(|(index, file)| file.calls.iter().map(|call| packages.made_on_orm(index, file, call)).collect())
             .collect()
     };
     for (file, kept) in files.iter_mut().zip(kept) {
@@ -68,47 +81,114 @@ pub fn prove(files: &mut [File], modules: &[Module]) {
 
 impl<'a> Packages<'a> {
     fn of(files: &'a [File], modules: &'a [Module]) -> Self {
-        let mut packages: BTreeMap<&str, Package> = BTreeMap::new();
-        for file in files {
-            let package = packages.entry(file.directory.as_str()).or_default();
-            package
-                .values
-                .extend(file.orm_values.iter().map(|(name, orm)| (name.clone(), *orm)));
-            package
-                .fields
-                .extend(file.orm_fields.iter().map(|(name, orm)| (name.clone(), *orm)));
-            package.orms.extend(file.imports.values().filter_map(|path| Orm::of_import(path)));
-            package.declares_registry |= file.declares_registry;
-        }
         let mut found = Packages {
-            packages,
+            packages: BTreeMap::new(),
+            locals: BTreeMap::new(),
             modules,
             directories: files.iter().map(|file| file.directory.as_str()).collect(),
         };
-        // Code that imports no ORM has no value of one to follow.
-        if found.packages.values().any(|package| !package.orms.is_empty()) {
-            found.assign(files);
+        for file in files {
+            let package = found.packages.entry(file.directory.as_str()).or_default();
+            package.orms.extend(file.imports.values().filter_map(|path| Orm::of_import(path)));
+            package.declares_registry |= file.declares_registry;
         }
+        // Code that imports no ORM has no value of one to follow.
+        if found.packages.values().all(|package| package.orms.is_empty()) {
+            return found;
+        }
+        for (index, file) in files.iter().enumerate() {
+            found.declare(index, file);
+        }
+        found.assign(files);
         found
     }
 
-    /// Adds the names assigned from an ORM's values to their packages' values, until no more are.
+    /// Adds what `file` declares with a type: its functions', methods' and struct fields' types, and its names.
+    fn declare(&mut self, index: usize, file: &'a File) {
+        let functions: Vec<_> = file
+            .functions
+            .iter()
+            .map(|(name, declared)| (name.clone(), self.typed(declared, file)))
+            .collect();
+        let methods: Vec<_> = file
+            .methods
+            .iter()
+            .map(|(key, declared)| (key.clone(), self.typed(declared, file)))
+            .collect();
+        let fields: Vec<_> = file
+            .fields
+            .iter()
+            .map(|(key, declared)| (key.clone(), self.typed(declared, file)))
+            .collect();
+        let names: Vec<_> = file
+            .bindings
+            .iter()
+            .filter_map(|binding| match &binding.bound {
+                Bound::Typed(declared) => Some((binding.scope, binding.name.clone(), self.typed(declared, file))),
+                Bound::Assigned(_) => None,
+            })
+            .collect();
+        let package = self.packages.entry(file.directory.as_str()).or_default();
+        package.functions.extend(functions);
+        package.methods.extend(methods);
+        package.fields.extend(fields);
+        package.embeds.extend(file.embeds.iter().map(|(name, orm)| (name.clone(), *orm)));
+        for (scope, name, value) in names {
+            self.bind(index, file, scope, name, value);
+        }
+    }
+
+    /// What a value of the type `declared`, as `file` writes it, is.
+    fn typed(&self, declared: &Type, file: &File) -> Value {
+        match declared {
+            Type::Orm(orm) => Value::Orm(*orm),
+            Type::Named { path: None, name } => Value::Struct(file.directory.clone(), name.clone()),
+            Type::Named { path: Some(path), name } => package_directory(path, self.modules, &self.directories)
+                .map_or(Value::Unknown, |directory| Value::Struct(directory, name.clone())),
+        }
+    }
+
+    fn bind(&mut self, index: usize, file: &'a File, scope: Scope, name: String, value: Value) {
+        let names = match scope {
+            Some(function) => self.locals.entry((index, function)).or_default(),
+            None => &mut self.packages.entry(file.directory.as_str()).or_default().values,
+        };
+        names.entry(name).or_insert(value);
+    }
+
+    fn is_bound(&self, index: usize, file: &File, scope: Scope, name: &str) -> bool {
+        match scope {
+            Some(function) => self.locals.get(&(index, function)).is_some_and(|names| names.contains_key(name)),
+            None => self
+                .package(&file.directory)
+                .is_some_and(|package| package.values.contains_key(name)),
+        }
+    }
+
+    /// Binds the names assigned from expressions whose values are known, until no more are.
     fn assign(&mut self, files: &'a [File]) {
         loop {
             let mut assigned = Vec::new();
-            for file in files {
-                let known = &self.packages[file.directory.as_str()].values;
-                for (name, steps) in file.assignments.iter().filter(|(name, _)| !known.contains_key(name)) {
-                    if let Value::Orm(orm) = self.value(file, steps) {
-                        assigned.push((file.directory.as_str(), name.clone(), orm));
+            for (index, file) in files.iter().enumerate() {
+                for binding in file
+                    .bindings
+                    .iter()
+                    .filter(|binding| !self.is_bound(index, file, binding.scope, &binding.name))
+                {
+                    let Bound::Assigned(steps) = &binding.bound else {
+                        continue;
+                    };
+                    let value = self.value(index, file, binding.scope, steps);
+                    if value != Value::Unknown {
+                        assigned.push((index, file, binding.scope, binding.name.clone(), value));
                     }
                 }
             }
             if assigned.is_empty() {
                 return;
             }
-            for (directory, name, orm) in assigned {
-                self.packages.entry(directory).or_default().values.insert(name, orm);
+            for (index, file, scope, name, value) in assigned {
+                self.bind(index, file, scope, name, value);
             }
         }
     }
@@ -117,15 +197,15 @@ impl<'a> Packages<'a> {
         self.packages.get(directory)
     }
 
-    /// Whether `call`, in `file`, is made on the ORM it belongs to.
-    fn made_on_orm(&self, file: &File, call: &Call) -> bool {
+    /// Whether `call`, in the file `file` at `index`, is made on the ORM it belongs to.
+    fn made_on_orm(&self, index: usize, file: &File, call: &Call) -> bool {
         let Some(receiver) = &call.receiver else {
             return false;
         };
         if call.name == REGISTRY {
             let directory = match receiver.as_slice() {
                 [] => Some(file.directory.clone()),
-                [step] if !step.called => match self.first(file, step) {
+                [step] if !step.called => match self.first(index, file, call.scope, step) {
                     Value::Package(directory) => directory,
                     _ => None,
                 },
@@ -135,23 +215,30 @@ impl<'a> Packages<'a> {
                 .and_then(|directory| self.package(&directory))
                 .is_some_and(|package| package.declares_registry && package.orms.contains(&Orm::Xorm));
         }
-        !receiver.is_empty() && self.value(file, receiver) == Value::Orm(call.orm)
+        match self.value(index, file, call.scope, receiver) {
+            Value::Orm(orm) => orm == call.orm,
+            Value::Struct(directory, name) => self
+                .package(&directory)
+                .is_some_and(|package| package.embeds.get(&name) == Some(&call.orm)),
+            _ => false,
+        }
     }
 
-    /// What the expression `steps` in `file` is.
-    fn value(&self, file: &File, steps: &[Step]) -> Value {
+    /// What the expression `steps`, in `scope` of the file `file` at `index`, is.
+    fn value(&self, index: usize, file: &File, scope: Scope, steps: &[Step]) -> Value {
         let Some((first, rest)) = steps.split_first() else {
             return Value::Unknown;
         };
         rest.iter()
-            .fold(self.first(file, first), |value, step| self.then(file, value, step))
+            .fold(self.first(index, file, scope, first), |value, step| self.then(value, step))
     }
 
-    /// What an expression's first name is: one of the file's own values, else an import, else one of its package's
-    /// values.
-    fn first(&self, file: &File, step: &Step) -> Value {
-        if let Some(orm) = file.orm_values.get(&step.name) {
-            return Value::Orm(*orm);
+    /// What an expression's first name is: a name of its function, else an import, else its package's variable or
+    /// function.
+    fn first(&self, index: usize, file: &File, scope: Scope, step: &Step) -> Value {
+        let local = scope.and_then(|function| self.locals.get(&(index, function))?.get(&step.name));
+        if let Some(value) = local {
+            return if step.called { Value::Unknown } else { value.clone() };
         }
         if let Some(path) = file.imports.get(&step.name) {
             return match Orm::of_import(path) {
@@ -159,37 +246,42 @@ impl<'a> Packages<'a> {
                 None => Value::Package(package_directory(path, self.modules, &self.directories)),
             };
         }
-        self.package(&file.directory)
-            .and_then(|package| package.values.get(&step.name))
-            .map_or(Value::Unknown, |orm| Value::Orm(*orm))
+        self.package(&file.directory).map_or(Value::Unknown, |package| package.member(step))
     }
 
-    /// What `step` after `value` is: a call of an ORM's package or value gives an ORM's value; a repository package's
-    /// name is the value it declares; any other selector is an ORM's when the file's package, or one it imports,
-    /// declares a struct field or method by that name of an ORM's type.
-    fn then(&self, file: &File, value: Value, step: &Step) -> Value {
+    /// What `step` after `value` is: a call of an ORM's package, or a method of its value, gives an ORM's value; a
+    /// repository package's name is the variable or function it declares; a struct's, its field or method (an embedded
+    /// ORM type's methods being its own).
+    fn then(&self, value: Value, step: &Step) -> Value {
         match value {
-            Value::OrmPackage(orm) if step.called => Value::Orm(orm),
-            Value::OrmPackage(_) | Value::Package(None) => Value::Unknown,
-            Value::Package(Some(directory)) => self
+            Value::OrmPackage(orm) | Value::Orm(orm) if step.called => Value::Orm(orm),
+            Value::Package(Some(directory)) => self.package(&directory).map_or(Value::Unknown, |package| package.member(step)),
+            Value::Struct(directory, name) => self
                 .package(&directory)
-                .and_then(|package| package.values.get(&step.name))
-                .map_or(Value::Unknown, |orm| Value::Orm(*orm)),
-            Value::Orm(orm) if step.called => Value::Orm(orm),
-            Value::Orm(_) | Value::Unknown => self.field(file, &step.name),
+                .map_or(Value::Unknown, |package| package.struct_member(&name, step)),
+            _ => Value::Unknown,
         }
     }
+}
 
-    /// An ORM's struct field or method `name` declares, in `file`'s package or a repository package it imports.
-    fn field(&self, file: &File, name: &str) -> Value {
-        let imported = file
-            .imports
-            .values()
-            .filter_map(|path| package_directory(path, self.modules, &self.directories));
-        std::iter::once(file.directory.clone())
-            .chain(imported)
-            .find_map(|directory| self.package(&directory)?.fields.get(name).copied())
-            .map_or(Value::Unknown, Value::Orm)
+impl Package {
+    /// The package-level variable, or the result of the function, `step` names.
+    fn member(&self, step: &Step) -> Value {
+        let names = if step.called { &self.functions } else { &self.values };
+        names.get(&step.name).cloned().unwrap_or(Value::Unknown)
+    }
+
+    /// The field, or the result of the method, `step` names on a value of the struct `name`.
+    fn struct_member(&self, name: &str, step: &Step) -> Value {
+        let key = (name.to_owned(), step.name.clone());
+        if !step.called {
+            return self.fields.get(&key).cloned().unwrap_or(Value::Unknown);
+        }
+        match (self.methods.get(&key), self.embeds.get(name)) {
+            (Some(value), _) => value.clone(),
+            (None, Some(orm)) => Value::Orm(*orm),
+            (None, None) => Value::Unknown,
+        }
     }
 }
 
@@ -266,6 +358,63 @@ func engine() *xorm.Engine { return nil }
             registered(&[("main.go", main), ("database/database.go", database)]),
             ["Order", "User", "Post", "Repo", "Star"]
         );
+    }
+
+    #[test]
+    fn a_receiver_s_own_type_and_function_decide() {
+        // A field named as the ORM's field of another struct is the type its own struct declares.
+        let worker = r#"package main
+
+import "gorm.io/gorm"
+
+type Store struct {
+	db *gorm.DB
+}
+
+type Worker struct {
+	db *Cache
+}
+
+type Cache struct{}
+
+func (w *Worker) Run() { w.db.AutoMigrate(&Config{}) }
+
+func (s *Store) Migrate() { s.db.AutoMigrate(&User{}) }
+"#;
+        assert_eq!(registered(&[("main.go", worker)]), ["User"]);
+        // A parameter is its own function's: another function's of the same name is another value.
+        let scoped = r#"package main
+
+import "gorm.io/gorm"
+
+func migrate(db *gorm.DB) { db.AutoMigrate(&User{}) }
+
+func run(db *Cache) { db.AutoMigrate(&Config{}) }
+"#;
+        assert_eq!(registered(&[("main.go", scoped)]), ["User"]);
+    }
+
+    #[test]
+    fn named_results_literals_and_embedded_orm_types() {
+        let main = r#"package main
+
+import "gorm.io/gorm"
+
+type Store struct {
+	*gorm.DB
+}
+
+func open() (db *gorm.DB, err error) { return nil, nil }
+
+func main() {
+	conn, err := open()
+	conn.AutoMigrate(&User{})
+	store := &Store{DB: conn}
+	store.AutoMigrate(&Order{})
+	store.DB.AutoMigrate(&Post{})
+}
+"#;
+        assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post"]);
     }
 
     #[test]

@@ -65,9 +65,9 @@ pub(super) fn receiver(tokens: &[Token], at: usize) -> Option<Vec<Step>> {
     Some(steps)
 }
 
-/// The expression from `at`, a name followed by selectors and calls (`gorm.Open(…)`, `x.NewSession()`), step by step;
-/// `None` when it starts otherwise.
-fn chain(tokens: &[Token], at: usize) -> Option<Vec<Step>> {
+/// The expression from `at`, a name followed by selectors and calls (`gorm.Open(…)`, `x.NewSession()`), step by step,
+/// and the index after it; `None` when it starts otherwise.
+fn chain(tokens: &[Token], at: usize) -> Option<(Vec<Step>, usize)> {
     let mut steps = Vec::new();
     let mut index = at;
     loop {
@@ -76,15 +76,22 @@ fn chain(tokens: &[Token], at: usize) -> Option<Vec<Step>> {
         let after = if called { closing(tokens, index + 1) } else { index + 1 };
         steps.push(Step { name, called });
         if !tokens.get(after).is_some_and(|token| token.is('.')) {
-            return Some(steps);
+            return Some((steps, after));
         }
         index = next(tokens, after + 1);
     }
 }
 
-/// An assignment of the name at `at` from an expression: `x := …`, `x = …`, `var x = …` or `x, err := …` (the first
-/// name). Not a field assigned (`s.db = …`), nor a later name of a list.
-pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(String, Vec<Step>)> {
+/// What a name is assigned: an expression's steps, or a composite literal's type (`&Store{…}`, `models.Store{}`).
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Assigned {
+    Expression(Vec<Step>),
+    Literal(Vec<Step>),
+}
+
+/// An assignment of the name at `at` from an expression or a composite literal: `x := …`, `x = …`, `var x = …`,
+/// `x := &T{…}` or `x, err := …` (the first name). Not a field assigned (`s.db = …`), nor a later name of a list.
+pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(String, Assigned)> {
     let name = tokens.get(at)?.ident()?.to_owned();
     if previous(tokens, at).is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
         return None;
@@ -100,7 +107,18 @@ pub(super) fn assignment(tokens: &[Token], at: usize) -> Option<(String, Vec<Ste
     if !assigns || tokens.get(index + 1).is_some_and(|token| token.is('=')) {
         return None;
     }
-    Some((name, chain(tokens, next(tokens, index + 1))?))
+    let mut start = next(tokens, index + 1);
+    if tokens.get(start).is_some_and(|token| token.is('&')) {
+        start += 1;
+    }
+    let (steps, after) = chain(tokens, start)?;
+    let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
+    let assigned = if literal {
+        Assigned::Literal(steps)
+    } else {
+        Assigned::Expression(steps)
+    };
+    Some((name, assigned))
 }
 
 #[cfg(test)]
@@ -138,6 +156,26 @@ mod tests {
                 Some(vec![]),
                 None,
             ]
+        );
+    }
+
+    #[test]
+    fn assignments_from_expressions_and_literals() {
+        let source = tokens("sess, err := a.NewSession()\ns.x = y\nok := n == 1\nstore := &models.Store{DB: db}\n");
+        let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
+        assert_eq!(
+            assignment(&source, at("sess")),
+            Some((
+                "sess".to_owned(),
+                Assigned::Expression(steps(&[("a", false), ("NewSession", true)]))
+            ))
+        );
+        assert_eq!(assignment(&source, at("err")), None);
+        assert_eq!(assignment(&source, at("x")), None);
+        assert_eq!(assignment(&source, at("ok")).map(|(name, _)| name), Some("ok".to_owned()));
+        assert_eq!(
+            assignment(&source, at("store")),
+            Some(("store".to_owned(), Assigned::Literal(steps(&[("models", false), ("Store", false)]))))
         );
     }
 

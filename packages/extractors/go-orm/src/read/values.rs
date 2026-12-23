@@ -1,14 +1,37 @@
-//! The names a file gives an ORM's values (variables, parameters, struct fields and functions declared with one of its
-//! types, and names assigned from an expression), and whether GORM's naming strategy keeps table names singular.
+//! The names a file binds and the types it declares them with: variables, parameters and method receivers by the
+//! function (or the package) they are in, names assigned from an expression, struct fields and embedded types, and
+//! what functions and methods return. And whether GORM's naming strategy keeps table names singular.
 
-use super::receivers::{assignment, previous};
-use super::{File, GORM_SCHEMA, NAMING_STRATEGY, ORM_TYPES, Orm, REGISTRY, SINGULAR_TABLE, closing, is_call};
+use super::receivers::{Assigned, Step, assignment, previous};
+use super::types::{KEYWORDS, Type, field_type, literal_type, result, type_at};
+use super::{File, GORM_SCHEMA, NAMING_STRATEGY, REGISTRY, SINGULAR_TABLE, closing, is_call};
 use crate::lex::{Kind, Token};
 use std::collections::BTreeMap;
 
-/// Reads what the name at `at` says of an ORM into `file`: a name declared with an ORM's type, a name assigned from
-/// an expression, or GORM's naming strategy with `SingularTable: true`.
-pub(super) fn names(tokens: &[Token], at: usize, file: &mut File) {
+/// Where a name is bound: the package (`None`), or the file's nth top-level function, with its receiver, parameters,
+/// results, body and the function literals in it.
+pub type Scope = Option<usize>;
+
+/// What a name is bound to.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Bound {
+    /// A declared type: `x *xorm.Engine`, `s *Store`, `x := &Store{…}`.
+    Typed(Type),
+    /// The value of an expression: `db, err := gorm.Open(…)`, `sess := x.NewSession()`.
+    Assigned(Vec<Step>),
+}
+
+/// A name bound in a scope.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Binding {
+    pub scope: Scope,
+    pub name: String,
+    pub bound: Bound,
+}
+
+/// Reads what the name at `at`, in `scope`, binds into `file`: names declared with a type, a name assigned, or GORM's
+/// naming strategy with `SingularTable: true`.
+pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, file: &mut File) {
     let imports = &file.imports;
     if tokens[at]
         .ident()
@@ -18,32 +41,83 @@ pub(super) fn names(tokens: &[Token], at: usize, file: &mut File) {
     {
         file.singular_tables = true;
     }
-    if let Some((names, orm)) = declared_type(tokens, at, imports) {
-        file.orm_values.extend(names.into_iter().map(|name| (name, orm)));
+    if let Some((names, declared)) = declared_type(tokens, at, imports) {
+        let bindings = names.into_iter().map(|name| Binding {
+            scope,
+            name,
+            bound: Bound::Typed(declared.clone()),
+        });
+        file.bindings.extend(bindings);
     }
-    file.assignments.extend(assignment(tokens, at));
+    let Some((name, assigned)) = assignment(tokens, at) else {
+        return;
+    };
+    let bound = match assigned {
+        Assigned::Expression(steps) => Some(Bound::Assigned(steps)),
+        Assigned::Literal(steps) => literal_type(&steps, &file.imports).map(Bound::Typed),
+    };
+    file.bindings.extend(bound.map(|bound| Binding { scope, name, bound }));
 }
 
-/// Reads what the function declared from the token after `func` at `at` says of an ORM into `file`: whether it returns
-/// an ORM's value, and whether it's a `RegisterModel` function.
-pub(super) fn declared_function(tokens: &[Token], at: usize, file: &mut File) {
-    if let Some((name, method, orm)) = returns(tokens, at, &file.imports) {
-        let names = if method { &mut file.orm_fields } else { &mut file.orm_values };
-        names.insert(name, orm);
+/// Reads the function declared from the token after `func` at `at`, whose own scope is `scope`, into `file`: its
+/// receiver's name, what it returns (a function's by its name, a method's by its receiver's type and name), and whether
+/// it's a `RegisterModel` function.
+pub(super) fn declared_function(tokens: &[Token], at: usize, scope: Scope, file: &mut File) {
+    let method = tokens.get(at).is_some_and(|token| token.is('('));
+    let name_at = if method { closing(tokens, at) } else { at };
+    let receiver = if method { receiver(&tokens[at + 1..name_at - 1]) } else { None };
+    if let Some((Some(name), receiver_type)) = &receiver {
+        let bound = Bound::Typed(Type::Named {
+            path: None,
+            name: receiver_type.clone(),
+        });
+        file.bindings.push(Binding {
+            scope,
+            name: name.clone(),
+            bound,
+        });
     }
-    file.declares_registry |= tokens.get(at).is_some_and(|token| token.is_ident(REGISTRY)) && is_call(tokens, at);
+    let Some(name) = tokens.get(name_at).and_then(Token::ident).filter(|_| is_call(tokens, name_at)) else {
+        return;
+    };
+    file.declares_registry |= !method && name == REGISTRY;
+    let Some(result) = result(tokens, closing(tokens, name_at + 1), &file.imports) else {
+        return;
+    };
+    match receiver {
+        Some((_, receiver_type)) => file.methods.insert((receiver_type, name.to_owned()), result),
+        None => file.functions.insert(name.to_owned(), result),
+    };
 }
 
-/// Reads the struct fields of `file` declared with an ORM's type into its `orm_fields`.
+/// A method receiver's tokens (`s *Store`, `*Store`, `s Store[T]`): its name, if it has one, and its type's name.
+fn receiver(tokens: &[Token]) -> Option<(Option<String>, String)> {
+    let mut idents = tokens.iter().take_while(|token| !token.is('[')).filter_map(Token::ident);
+    let first = idents.next()?.to_owned();
+    match idents.next() {
+        Some(type_name) => Some((Some(first), type_name.to_owned())),
+        None => Some((None, first)),
+    }
+}
+
+/// Reads the types of `file`'s struct fields into its `fields`, an embedded field by its type's name, and the ORM types
+/// a struct embeds into its `embeds`.
 pub(super) fn struct_fields(file: &mut File) {
-    for field in file.structs.iter().flat_map(|declared| &declared.fields) {
-        if let Some((type_name, orm)) = field_type(&field.r#type, &file.imports) {
-            let names = if field.names.is_empty() {
-                vec![type_name]
-            } else {
-                field.names.clone()
+    for declared in &file.structs {
+        for field in &declared.fields {
+            let Some((type_name, written)) = field_type(&field.r#type, &file.imports) else {
+                continue;
             };
-            file.orm_fields.extend(names.into_iter().map(|name| (name, orm)));
+            if field.names.is_empty() {
+                if let Type::Orm(orm) = written {
+                    file.embeds.insert(declared.name.clone(), orm);
+                }
+                file.fields.insert((declared.name.clone(), type_name), written);
+                continue;
+            }
+            for name in &field.names {
+                file.fields.insert((declared.name.clone(), name.clone()), written.clone());
+            }
         }
     }
 }
@@ -70,28 +144,13 @@ fn starts_list(token: &Token) -> bool {
     token.kind == Kind::Newline || token.is('(') || token.is(',') || token.is('{') || token.is(';') || token.is_ident("var")
 }
 
-/// An ORM's type at `at`, `xorm.Engine` or `*gorm.DB` by the alias `imports` gives its package: the ORM and the
-/// type's name.
-fn orm_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(Orm, String)> {
-    let at = if tokens.get(at)?.is('*') { at + 1 } else { at };
-    let orm = Orm::of_import(imports.get(tokens.get(at)?.ident()?)?)?;
-    if !tokens.get(at + 1)?.is('.') {
-        return None;
-    }
-    let name = tokens.get(at + 2)?.ident()?;
-    ORM_TYPES
-        .iter()
-        .any(|(type_name, of)| *type_name == name && *of == orm)
-        .then(|| (orm, name.to_owned()))
-}
-
-/// The names the name at `at` starts or ends declaring with an ORM's type: `x *xorm.Engine`, `a, b *gorm.DB`.
-fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(Vec<String>, Orm)> {
+/// The names the name at `at` starts or ends declaring with a type, and the type: `x *xorm.Engine`, `a, b *Store`.
+fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(Vec<String>, Type)> {
     let name = tokens.get(at)?.ident()?;
-    if previous(tokens, at).is_some_and(|before| tokens[before].is('.')) {
+    if KEYWORDS.contains(&name) || previous(tokens, at).is_some_and(|before| tokens[before].is('.')) {
         return None;
     }
-    let (orm, _) = orm_type(tokens, at + 1, imports)?;
+    let declared = type_at(tokens, at + 1, imports)?;
     let mut names = vec![name.to_owned()];
     let mut index = at;
     while index >= 3 && tokens[index - 1].is(',') && starts_list(&tokens[index - 3]) {
@@ -99,72 +158,53 @@ fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>
         names.push(earlier.to_owned());
         index -= 2;
     }
-    Some((names, orm))
-}
-
-/// A struct field's type as written, `*gorm.DB` or `xorm.Engine`, when it's an ORM's: the type's name (an embedded
-/// field's name) and the ORM.
-fn field_type(written: &str, imports: &BTreeMap<String, String>) -> Option<(String, Orm)> {
-    let (alias, name) = written.trim_start_matches('*').split_once('.')?;
-    let orm = Orm::of_import(imports.get(alias)?)?;
-    ORM_TYPES
-        .iter()
-        .any(|(type_name, of)| *type_name == name && *of == orm)
-        .then(|| (name.to_owned(), orm))
-}
-
-/// A function declared from the token after `func` at `at` whose first result is an ORM's type: its name, whether it's
-/// a method, and the ORM.
-fn returns(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>) -> Option<(String, bool, Orm)> {
-    let method = tokens.get(at)?.is('(');
-    let name_at = if method { closing(tokens, at) } else { at };
-    let name = tokens.get(name_at)?.ident()?.to_owned();
-    if !tokens.get(name_at + 1)?.is('(') {
-        return None;
-    }
-    let after = closing(tokens, name_at + 1);
-    let result = if tokens.get(after)?.is('(') { after + 1 } else { after };
-    let (orm, _) = orm_type(tokens, result, imports)?;
-    Some((name, method, orm))
+    Some((names, declared))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::read::Orm;
     use crate::lex::tokens;
-    use crate::read::Step;
 
     fn at(tokens: &[Token], name: &str) -> usize {
         tokens.iter().position(|token| token.is_ident(name)).unwrap()
     }
 
-    fn steps(names: &[(&str, bool)]) -> Vec<Step> {
-        names
-            .iter()
-            .map(|(name, called)| Step {
-                name: (*name).to_owned(),
-                called: *called,
-            })
-            .collect()
+    fn named(name: &str) -> Type {
+        Type::Named {
+            path: None,
+            name: name.to_owned(),
+        }
     }
 
     #[test]
-    fn names_declared_and_assigned_from_the_orm() {
+    fn names_are_declared_with_types() {
         let imports = BTreeMap::from([("xorm".to_owned(), "xorm.io/xorm".to_owned())]);
-        let source = tokens("func f(n int, a, b *xorm.Engine) {\n\tsess, err := a.NewSession(), nil\n\ts.x = y\n\tok := n == 1\n}\n");
+        let source = tokens("func f(n int, a, b *xorm.Engine, w *Worker, s xorm.Statement) {\n\treturn n\n}\n");
         assert_eq!(
             declared_type(&source, at(&source, "b"), &imports),
-            Some((vec!["b".to_owned(), "a".to_owned()], Orm::Xorm))
+            Some((vec!["b".to_owned(), "a".to_owned()], Type::Orm(Orm::Xorm)))
         );
-        assert_eq!(declared_type(&source, at(&source, "n"), &imports), None);
         assert_eq!(
-            assignment(&source, at(&source, "sess")),
-            Some(("sess".to_owned(), steps(&[("a", false), ("NewSession", true)])))
+            declared_type(&source, at(&source, "n"), &imports),
+            Some((vec!["n".to_owned()], named("int")))
         );
-        assert_eq!(assignment(&source, at(&source, "err")), None);
-        assert_eq!(assignment(&source, at(&source, "x")), None);
-        assert_eq!(assignment(&source, at(&source, "ok")).map(|(name, _)| name), Some("ok".to_owned()));
+        assert_eq!(
+            declared_type(&source, at(&source, "w"), &imports),
+            Some((vec!["w".to_owned()], named("Worker")))
+        );
+        // Another type of the ORM's package, and a keyword, declare nothing.
+        assert_eq!(declared_type(&source, at(&source, "s"), &imports), None);
+        assert_eq!(declared_type(&source, at(&source, "return"), &imports), None);
         let other = BTreeMap::from([("xorm".to_owned(), "example.com/not/xorm".to_owned())]);
-        assert_eq!(declared_type(&source, at(&source, "b"), &other), None);
+        let engine = Type::Named {
+            path: Some("example.com/not/xorm".to_owned()),
+            name: "Engine".to_owned(),
+        };
+        assert_eq!(
+            declared_type(&source, at(&source, "b"), &other).map(|(_, declared)| declared),
+            Some(engine)
+        );
     }
 }

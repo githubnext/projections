@@ -7,12 +7,17 @@ use crate::lex::{Kind, Token, tokens};
 use std::collections::BTreeMap;
 
 mod receivers;
+mod scopes;
 mod structs;
+mod types;
 mod values;
 
 pub use receivers::Step;
 use receivers::receiver;
+use scopes::Scopes;
 use structs::types;
+pub use types::Type;
+pub use values::{Binding, Bound, Scope};
 use values::{declared_function, names, struct_fields};
 
 /// An ORM whose models this reads.
@@ -125,6 +130,8 @@ pub struct Call {
     pub models: Vec<Registration>,
     /// The mappers a mapper call names, with what each names.
     pub mappers: Vec<(MapperTarget, String)>,
+    /// The function it's in, whose names its receiver may be.
+    pub scope: Scope,
     pub line: usize,
 }
 
@@ -152,15 +159,17 @@ pub struct File {
     pub table_names: BTreeMap<String, (String, usize)>,
     /// The calls that may register models or set xorm's mappers, made on the ORM or not.
     pub calls: Vec<Call>,
-    /// The names it gives values of an ORM's types: variables and parameters declared with one (`x *xorm.Engine`),
-    /// and functions returning one.
-    pub orm_values: BTreeMap<String, Orm>,
-    /// The struct fields declared with an ORM's type (`db *gorm.DB`, an embedded `*gorm.DB` by its type's name), and
-    /// methods returning one: what a selector (`s.db`) names.
-    pub orm_fields: BTreeMap<String, Orm>,
-    /// Names assigned from an expression (`db, err := gorm.Open(…)`, `sess := x.NewSession()`): the name (the first
-    /// assigned) and the expression's steps.
-    pub assignments: Vec<(String, Vec<Step>)>,
+    /// The names it binds, each in its scope: variables, parameters and receivers declared with a type
+    /// (`x *xorm.Engine`, `s *Store`), and names assigned (`db, err := gorm.Open(…)`, `sess := x.NewSession()`).
+    pub bindings: Vec<Binding>,
+    /// The first result type of each function it declares, by name.
+    pub functions: BTreeMap<String, Type>,
+    /// The first result type of each method it declares, by its receiver's type and its name.
+    pub methods: BTreeMap<(String, String), Type>,
+    /// The type of each struct field it declares, by its struct and its name (an embedded field's is its type's name).
+    pub fields: BTreeMap<(String, String), Type>,
+    /// The ORM type each struct that embeds one embeds, by the struct's name: its methods are the struct's.
+    pub embeds: BTreeMap<String, Orm>,
     /// Whether it declares a `RegisterModel` function, as a wrapper that keeps the list of xorm models does.
     pub declares_registry: bool,
     /// The models of the calls made on the ORM, by [`prove`](crate::proof::prove).
@@ -199,9 +208,12 @@ pub fn read(path: &str, source: &str) -> File {
         directory,
         ..File::default()
     };
+    let mut scopes = Scopes::default();
     let mut at = 0;
     while at < tokens.len() {
         let token = &tokens[at];
+        scopes.visit(token);
+        let scope = scopes.current;
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
             Some("type") => at = types(&tokens, at + 1, &mut file.structs),
@@ -211,15 +223,15 @@ pub fn read(path: &str, source: &str) -> File {
                 if let Some((receiver, table, line)) = table_name(&tokens, at + 1) {
                     file.table_names.insert(receiver, (table, line));
                 }
-                declared_function(&tokens, at + 1, &mut file);
+                declared_function(&tokens, at + 1, scope, &mut file);
                 at = declared_name(&tokens, at + 1);
             }
             Some(name) if is_call(&tokens, at) => {
-                file.calls.extend(call(&tokens, at, name));
+                file.calls.extend(call(&tokens, at, name, scope));
                 at += 1;
             }
             Some(_) => {
-                names(&tokens, at, &mut file);
+                names(&tokens, at, scope, &mut file);
                 at += 1;
             }
             _ => at += 1,
@@ -229,8 +241,9 @@ pub fn read(path: &str, source: &str) -> File {
     file
 }
 
-/// The call named at `at`, when it may register models or set xorm's mappers, with the expression it's called on.
-fn call(tokens: &[Token], at: usize, name: &str) -> Option<Call> {
+/// The call named at `at`, in `scope`, when it may register models or set xorm's mappers, with the expression it's
+/// called on.
+fn call(tokens: &[Token], at: usize, name: &str, scope: Scope) -> Option<Call> {
     let (orm, models, mappers) = if let Some((_, orm)) = REGISTRATIONS.iter().find(|(call, _)| *call == name) {
         (*orm, registered(tokens, at + 2, *orm, name == REGISTRY), vec![])
     } else {
@@ -244,6 +257,7 @@ fn call(tokens: &[Token], at: usize, name: &str) -> Option<Call> {
         orm,
         models,
         mappers,
+        scope,
         line: tokens[at].line,
     })
 }

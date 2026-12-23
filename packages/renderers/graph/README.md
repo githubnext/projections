@@ -298,14 +298,17 @@ the structure that explains a change and summarizes the rest:
   declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
   from the whole comparison, so every scope shows the same ranges. When the set
   of ranges it is declared with changes (a declaration changes its range, or one
-  is added or removed, to or from a range no other dependent declares), the
-  package is modified with it: its card reads `^1.2 → ^1.3`, it is counted with
-  the upgrades and downgrades (or as changed otherwise), and it changes in the
-  first step that changes one of its declarations
-  (`src/dependencies/ranges.ts`). A declaration added, removed, moved to another
-  group (an extra becoming a dependency group, say) or updated to a range the
-  package is already declared with doesn't modify the package, since its card
-  would show the same ranges on both sides: the change shows on the edge alone.
+  is added or removed, to or from a range no other dependent declares, or keeps
+  its range but declares another package, which takes the range from one and
+  gives it to the other), the package is modified with it: its card reads
+  `^1.2 → ^1.3`, it is counted with the upgrades and downgrades (or as changed
+  otherwise), and it changes in the first step after which its declarations name
+  other ranges than they started with, so a range two dependents drop in
+  separate steps goes with the second (`src/dependencies/ranges.ts`). A
+  declaration added, removed, moved to another group (an extra becoming a
+  dependency group, say) or updated to a range the package is already declared
+  with doesn't modify the package, since its card would show the same ranges on
+  both sides: the change shows on the edge alone.
 - **Aliases:** a package a dependency installs under another name (an npm alias,
   `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
   alias), whose dependency records that name as `data.alias`, says it under its

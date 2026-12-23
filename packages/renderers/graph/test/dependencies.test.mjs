@@ -801,6 +801,94 @@ test('a declaration added or removed with a range its package already has leaves
   )
 })
 
+/** A version-less package graph whose declarations of each package name ranges, for the declared-range tests. */
+function rangeModel(names, relationships, steps, reverseSteps) {
+  const entities = names.map(name => {
+    const item = {id: `package:${name}`, kind: 'package', label: name}
+    return {id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'}
+  })
+  const rowsOf = new Map(entities.map(row => [row.id, row.id]))
+  const step = (changed, index) => ({index, kind: 'restructure', entities: [], relationships: changed})
+  return {
+    mode: 'comparison',
+    schema: 'graph/v0',
+    before: {},
+    after: {},
+    entities,
+    relationships,
+    entityRow: {before: rowsOf, after: rowsOf},
+    steps: steps.map(step),
+    ...(reverseSteps ? {reverse: 'explicit', reverseSteps: reverseSteps.map(step)} : {reverse: 'mirror'}),
+  }
+}
+
+const declaration = (from, to, version, id = `dependency:["${from}","depends","${to}"]`) => ({
+  id,
+  kind: 'depends',
+  from: `package:${from}`,
+  to: `package:${to}`,
+  data: {version},
+})
+
+test('a declaration that keeps its range but declares another package moves the range between them', () => {
+  // `app` declared `a >=1` and now declares `b >=1` under the same relationship ID: a loses the range, b gains it.
+  const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
+  const id = 'dependency:["app","depends","dep"]'
+  const relationships = [
+    {
+      id,
+      before: declaration('app', 'a', '>=1', id),
+      after: declaration('app', 'b', '>=1', id),
+      status: 'modified',
+      correspondence: 'exact',
+    },
+    same(declaration('web', 'a', '^3')),
+    same(declaration('web', 'b', '^2')),
+  ]
+  const model = rangeModel(['app', 'web', 'a', 'b'], relationships, [[id]])
+  const view = dependencyView(model, model.steps, new Set())
+  const shown = name => {
+    const row = viewRow(view, name)
+    return [row.status, shownVersionOf(row.before), shownVersionOf(row.after)]
+  }
+  assert.deepEqual(shown('package:a'), ['modified', '>=1, ^3', '^3'])
+  assert.deepEqual(shown('package:b'), ['modified', '^2', '>=1, ^2'])
+  assert.deepEqual(
+    view.schedule.map(step => step.entities.toSorted()),
+    [['package:a', 'package:b']],
+  )
+  assert.deepEqual(
+    dependencyFacts(model).map(fact => [fact.id, fact.ids.toSorted()]),
+    [['changed', ['package:a', 'package:b']]],
+  )
+})
+
+test('a range two dependents drop in separate steps leaves the package with the second', () => {
+  // p and q both declare `x >=1` and drop it one step apart: x still has `>=1` from q between the two steps.
+  const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
+  const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
+  const first = declaration('p', 'x', '>=1'),
+    second = declaration('q', 'x', '>=1')
+  const relationships = [removed(first), removed(second), same(declaration('r', 'x', '^2'))]
+  // Played backward, undoing the first removal brings `>=1` back at once.
+  const model = rangeModel(['p', 'q', 'r', 'x'], relationships, [[first.id], [second.id]], [[first.id], [second.id]])
+  const view = dependencyView(model, model.steps, new Set())
+  const row = viewRow(view, 'package:x')
+  assert.deepEqual([row.status, shownVersionOf(row.before), shownVersionOf(row.after)], ['modified', '>=1, ^2', '^2'])
+  assert.deepEqual(
+    view.schedule.map(step => step.entities),
+    [[], ['package:x']],
+  )
+  assert.deepEqual(
+    view.model.steps.map(step => step.entities),
+    [[], ['package:x']],
+  )
+  assert.deepEqual(
+    view.model.reverseSteps.map(step => step.entities),
+    [['package:x'], []],
+  )
+})
+
 test('a package installed under an npm alias says the name it is imported as under its own', async () => {
   // `"web-vitals": "^6.2.1"` beside `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, as workspace-dependencies reads
   // it: two copies of web-vitals, the alias's key on its dependency.

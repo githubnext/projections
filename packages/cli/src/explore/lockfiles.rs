@@ -133,25 +133,8 @@ fn named(extractor: &str, project: &Path, matched: &[(&str, &String)], directory
             .map(gem)
     } else {
         let text = super::files::whole(project, &format!("{directory}/{MIX_MANIFEST}"), MAX_MIX_MANIFEST)?;
-        mix_app(&text)
+        projections_extractor_catalog::candidacy::mix_application(&text)
     }
-}
-
-/// The application a `mix.exs` names: the atom of its first `app:` key (`app: :notifier`).
-fn mix_app(text: &str) -> Option<String> {
-    const KEY: &str = "app:";
-    text.match_indices(KEY).find_map(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        if before.is_some_and(|character| character.is_alphanumeric() || character == '_') {
-            return None;
-        }
-        let atom = text[at + KEY.len()..].trim_start().strip_prefix(':')?;
-        let name: String = atom
-            .chars()
-            .take_while(|character| character.is_alphanumeric() || *character == '_')
-            .collect();
-        (!name.is_empty()).then_some(name)
-    })
 }
 
 /// The file `name` in `file`'s directory.
@@ -521,8 +504,14 @@ mod tests {
         let reason = left[0]["reason"].as_str().unwrap();
         assert!(reason.contains("ranked 9 of 9 (under docs/,"), "{reason}");
         assert!(reason.ends_with(&format!("with inputs.root {last:?}")), "{reason}");
-        // An umbrella's mix.exs names no application; a key that only ends in `app:` isn't one.
-        assert_eq!(mix_app(manifest).as_deref(), Some("notifier"));
-        assert_eq!(mix_app("[apps_path: \"apps\", deps_app: :x]"), None);
+        // As the extractor reads it: a commented-out key isn't one, a quoted atom is, and an umbrella names none.
+        let read = projections_extractor_catalog::candidacy::mix_application;
+        let project = |keys: &str| format!("defmodule P.MixProject do\n  def project do\n    [\n{keys}    ]\n  end\nend\n");
+        assert_eq!(read(manifest).as_deref(), Some("notifier"));
+        assert_eq!(
+            read(&project("      # app: :old_name,\n      app: :\"acme-client\",\n")).as_deref(),
+            Some("acme-client")
+        );
+        assert_eq!(read(&project("      # app: :old_name,\n      apps_path: \"apps\",\n")), None);
     }
 }

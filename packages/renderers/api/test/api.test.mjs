@@ -1283,6 +1283,65 @@ test('declarations are drawn in sections by the kind of their outermost containe
   )
 })
 
+test('operation parameters stay inside their operation in every comparison mode', async () => {
+  const operation = signature => ({...declaration('operation:list', signature, 'operation'), label: 'GET /items'})
+  const parameter = (name, type) => ({
+    ...declaration(`parameter:${name}`, `query ${name}?: ${type}`, 'parameter'),
+    label: name,
+  })
+  const document = (signature, parameters) => ({
+    ...api([operation(signature), ...parameters, parameter('shared', 'string')]),
+    relationships: parameters.map(({id}) => ({id: `contains:${id}`, kind: 'contains', from: 'operation:list', to: id})),
+  })
+  const model = await comparison(
+    document('list(removed, changed)', [parameter('removed', 'string'), parameter('changed', 'string')]),
+    document('list(added, changed)', [parameter('added', 'number'), parameter('changed', 'boolean')]),
+  )
+  for (const options of [{diff: true}, {progress: 0}, {progress: 1}]) {
+    const markup = render(props(model, options))
+    assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list', 'parameter:shared'])
+    assert.match(markup, /<summary[^>]*>Parameters/u)
+    if (options.diff) {
+      const text = plain(markup)
+      assert.match(text, /query removed/u)
+      assert.match(text, /query added/u)
+      assert.match(text, /string/u)
+      assert.match(text, /boolean/u)
+      assert.match(markup, /<details class="api-operation-parameters" open="">/u)
+    }
+  }
+})
+
+test('parameter-only changes keep their operation visible in Changes scope', async () => {
+  const operation = {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'}
+  const doc = type => ({
+    ...api([operation, {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}]),
+    relationships: [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+  })
+  const model = await comparison(doc('string'), doc('number'))
+  const changes = new Set(['parameter:filter'])
+  const markup = render({...props(model, {diff: true}), scope: {changes, context: new Set(), shown: changes}})
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list'])
+  assert.match(markup, /<details class="api-operation-parameters" open="">/u)
+  assert.match(plain(markup), /string/u)
+  assert.match(plain(markup), /number/u)
+})
+
+test('removed operation parameters are collapsed when the operation signature shows their removal', async () => {
+  const document = (signature, include) => ({
+    ...api([
+      {...declaration('operation:list', signature, 'operation'), label: 'GET /items'},
+      ...(include ? [{...declaration('parameter:filter', 'query filter?: string', 'parameter'), label: 'filter'}] : []),
+    ]),
+    relationships: include ? [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}] : [],
+  })
+  const model = await comparison(document('list(filter)', true), document('list()', false))
+  const markup = render(props(model, {diff: true}))
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list'])
+  assert.match(markup, /<details class="api-operation-parameters">/u)
+  assert.match(markup, /<summary>Parameters \(1 changed\)<\/summary>/u)
+})
+
 test("a section's header counts the declarations it lists: both revisions' in the diff, its own in a pane", async () => {
   // The default comparison removes `legacy` and adds `added`: four declarations a side, five in the diff.
   const model = await comparison()

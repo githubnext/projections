@@ -276,6 +276,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               <EdgeLabelLayer
                 placed={labels.placed}
                 opacityOf={key => labels.opacities.get(key) ?? 0}
+                inkOf={key => linkByKey.get(key)?.paint.stroke}
                 recedes={key => {
                   const link = linkByKey.get(key)
                   return link !== undefined && linkRecedes(link, draw)

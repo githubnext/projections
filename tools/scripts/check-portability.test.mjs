@@ -81,6 +81,25 @@ test('a shebang and a Rust unit test module are not shipped code', () => {
   assert.deepEqual(rulesIn('packages/x/src/a.rs', source), [])
 })
 
+test('comments are not read, but code before a comment is', () => {
+  for (const comment of ['/// `/usr/bin/curl` is `curl`', '//! Runs `/bin/sh`', "    // spawn('/bin/sh')"]) {
+    assert.deepEqual(rulesIn('packages/x/src/a.rs', comment), [], comment)
+  }
+  const block = "/**\n * Not `spawn('/bin/sh')`:\n * '/usr/bin/env' isn't on Windows.\n */\nspawn('/bin/sh')"
+  assert.deepEqual(
+    findings('packages/x/src/a.ts', block).map(finding => finding.line),
+    [5],
+  )
+  assert.deepEqual(rulesIn('packages/x/src/a.ts', "/* '/bin/sh' */ spawn('/usr/bin/env')"), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.ts', "/* a /* b */ spawn('/bin/sh')"), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.rs', '/* outer /* inner */ // text */ Command::new("sh");'), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.rs', '/* outer\n/* inner */\nCommand::new("sh");\n*/'), [])
+  assert.deepEqual(rulesIn('packages/x/src/a.ts', "spawn('/bin/sh') // a shell"), ['posix-shell'])
+  assert.deepEqual(rulesIn('packages/x/src/a.rs', 'Command::new("sh") // a shell'), ['posix-shell'])
+  assert.deepEqual(rulesIn('action.yml', "      # '/usr/bin/env node' is not portable\n      run: node install.mjs"), [])
+  assert.deepEqual(rulesIn('action.yml', "      run: '/usr/bin/env node' # a shell"), ['posix-shell'])
+})
+
 test('tests, fixtures and browser suites are not shipped; the CLI and the action are', () => {
   for (const path of [
     'packages/cli/test/cli.test.mjs',

@@ -63,6 +63,151 @@ fn routes_are_proposed_for_nest_controllers_and_not_angularjs_ones() {
 }
 
 #[test]
+fn routes_with_a_computed_global_prefix_need_configuration() {
+    let root = tempfile::tempdir().unwrap();
+    let root = std::fs::canonicalize(root.path()).unwrap();
+    let initialized = std::process::Command::new("git")
+        .args(["init", "-q", "--template="])
+        .current_dir(&root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .output()
+        .unwrap();
+    assert!(initialized.status.success(), "{initialized:?}");
+    for (file, text) in [
+        ("package.json", r#"{"dependencies":{"@nestjs/common":"^11.0.0"}}"#),
+        (
+            "src/orders.controller.ts",
+            "import {Controller, Get} from '@nestjs/common'; @Controller('orders') class Orders { @Get() list() {} }",
+        ),
+        (
+            "src/main.ts",
+            "const app = await NestFactory.create(AppModule); app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});",
+        ),
+    ] {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+    let routes = candidates.iter().find(|candidate| candidate["extractor"] == ROUTES).unwrap();
+    assert!(
+        routes["needs"]
+            .as_array()
+            .is_some_and(|needs| needs.iter().any(|need| need["kind"] == "configuration"
+                && need["message"]
+                    .as_str()
+                    .is_some_and(|message| message.contains("inputs.globalPrefix")))),
+        "{routes}"
+    );
+}
+
+#[test]
+fn routes_only_need_a_prefix_for_selected_computed_calls_without_an_override() {
+    let root = tempfile::tempdir().unwrap();
+    for (file, text) in [
+        ("src/main.ts", "app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']});"),
+        ("src/literal.ts", "app.setGlobalPrefix('api'); // app.setGlobalPrefix(computed)"),
+        ("src/main.spec.ts", "app.setGlobalPrefix(computed);"),
+        // NestJS's own implementation of the method sets no application's prefix.
+        (
+            "src/nest-application.ts",
+            "export class NestApplication { setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix); } }",
+        ),
+    ] {
+        let path = root.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let files: Vec<String> = ["src/main.ts", "src/literal.ts", "src/main.spec.ts", "src/nest-application.ts"]
+        .map(str::to_owned)
+        .into();
+    let needs = |inputs: Value| routes(root.path(), &files, &[], &json!({"inputs": inputs}));
+    assert!(needs(json!({})).is_some());
+    assert!(needs(json!({"globalPrefix": "api"})).is_none());
+    assert!(needs(json!({"globalPrefix": ""})).is_none());
+    assert!(needs(json!({"sources": "src/literal.ts"})).is_none());
+    assert!(needs(json!({"sources": "src/nest-application.ts"})).is_none());
+    assert!(needs(json!({"sources": "src/main.ts"})).is_some());
+    assert!(needs(json!({"sources": "src"})).is_some());
+    assert!(needs(json!({"sources": "**/*.spec.ts"})).is_some());
+    let scoped = |scope: Value| {
+        routes(
+            root.path(),
+            &files,
+            &[],
+            &json!({"extractor": ROUTES, "execution": {"scope": scope}}),
+        )
+    };
+    assert!(scoped(json!(["src/literal.ts"])).is_none());
+    assert!(scoped(json!(["src/main.ts"])).is_some());
+    assert!(scoped(json!(["other/**"])).is_none());
+    assert!(scoped(json!(["src/*.ts"])).is_some());
+    // A file past the cap isn't read, and the need says so rather than nothing.
+    let mut many = vec!["src/literal.ts".to_owned(); MOST_READ];
+    many.push("src/main.ts".to_owned());
+    let partial = routes(root.path(), &many, &[], &json!({"extractor": ROUTES})).unwrap();
+    assert!(partial[0]["message"].as_str().unwrap().contains("leaving 1 unread"), "{partial:?}");
+    std::fs::remove_file(root.path().join("src/main.ts")).unwrap();
+    assert!(needs(json!({})).is_none());
+}
+
+#[test]
+fn a_computed_prefix_past_the_cap_is_read_beside_its_bootstrap_or_reported_unread() {
+    let root = tempfile::tempdir().unwrap();
+    let controller = "apps/worker/src/app/health/health.controller.ts".to_owned();
+    for (file, text) in [
+        ("libs/shared/src/constants.ts", "export const CONTEXT_PATH = '';"),
+        (
+            "apps/worker/src/bootstrap.ts",
+            "import {NestFactory} from '@nestjs/core'; const app = await NestFactory.create(WorkerModule); configure(app);",
+        ),
+        (
+            "apps/worker/src/setup.ts",
+            "export function configure(app) { app.setGlobalPrefix(`${CONTEXT_PATH}v1`); }",
+        ),
+        (
+            controller.as_str(),
+            "import {Controller, Get} from '@nestjs/common'; @Controller('health') class Health { @Get() check() {} }",
+        ),
+    ] {
+        let path = root.path().join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    // The application's files come after more files than the cap, as novu's worker does.
+    let mut files = vec!["libs/shared/src/constants.ts".to_owned(); MOST_READ];
+    files.extend(["apps/worker/src/bootstrap.ts", "apps/worker/src/setup.ts", controller.as_str()].map(str::to_owned));
+    let matched = [("**/*.controller.ts", &controller)];
+    let needs = routes(root.path(), &files, &matched, &json!({"extractor": ROUTES})).unwrap();
+    let message = needs[0]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("apps/worker/src/setup.ts sets a computed global prefix"),
+        "{message}"
+    );
+    // Without a controller to find the bootstrap by, the cap leaves the application's files unread, and the need says so.
+    let needs = routes(root.path(), &files, &[], &json!({"extractor": ROUTES})).unwrap();
+    let message = needs[0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("leaving 3 unread") && message.contains("inputs.globalPrefix"),
+        "{message}"
+    );
+}
+
+#[test]
+fn a_bootstrap_is_read_only_as_a_small_enough_file() {
+    let root = tempfile::tempdir().unwrap();
+    let controller = "src/health.controller.ts".to_owned();
+    let large = format!("NestFactory.create(AppModule);{}", " ".repeat(MAX_SOURCE_BYTES as usize));
+    for (file, text) in [("src/main.ts", large.as_str()), (controller.as_str(), "export class Health {}")] {
+        std::fs::create_dir_all(root.path().join("src")).unwrap();
+        std::fs::write(root.path().join(file), text).unwrap();
+    }
+    let files: Vec<String> = ["src/main.ts", controller.as_str()].map(str::to_owned).into();
+    assert!(bootstraps(root.path(), &files, &[("**/*.controller.ts", &controller)]).is_empty());
+}
+
+#[test]
 fn an_application_in_a_workspace_package_is_found_with_its_own_typescript() {
     let root = tempfile::tempdir().unwrap();
     let write = |path: &str, text: &str| {

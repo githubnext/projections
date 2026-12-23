@@ -30,7 +30,10 @@ projections init effects --extractor effect-di
 Explore looks for a direct `effect` dependency in `package.json`. The extractor
 uses the root TypeScript configuration by default. Set `inputs.tsconfig` to the
 repository-relative configuration for a workspace package or to narrow the files
-under analysis.
+under analysis. Options that make the compiler report on its own work
+(`traceResolution`, `diagnostics`, `extendedDiagnostics`, `explainFiles`,
+`listFiles` and `listEmittedFiles`) are ignored, so a configuration that turns
+them on for local builds still extracts.
 
 ## Effect versions
 
@@ -58,7 +61,10 @@ registrations and implementations.
   service even when no Layer provides it, and two tags for one type are two
   services. Input types become dependency edges. An Effect 4 `Context.Reference`
   has a default value and never appears in a Layer's types, so it isn't a
-  service in the graph.
+  service in the graph. A service is labeled by its type's name; a type without
+  one, such as a tuple or a module's namespace, is labeled by its text as
+  `typescript-public-api` writes it (`typeof import("schemas")`), never by a
+  path on disk.
 - `Layer.merge`, `mergeAll`, `provide`, and `provideMerge` reveal the
   participating Layers and retain their individual requirements after
   composition. Layers held in variables and static class properties are

@@ -1,9 +1,10 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
+use crate::constants::{BYTE_ORDER_MARK, MAX_SOURCE_BYTES};
 use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout, options};
-use anyhow::{Result, ensure};
+use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, fail, glob, parse_json, parse_yaml, strings};
 use serde_json::Value;
 
@@ -129,6 +130,21 @@ pub fn sqlc_config(files: &[String]) -> Option<&String> {
     configs.next().is_none().then_some(config)
 }
 
+/// The one SSDT project among `files` outside ignored directories, whose files the files stage reads without inputs.
+pub(crate) fn ssdt_project(files: &[String]) -> Option<&String> {
+    let mut projects = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f));
+    let project = projects.next()?;
+    projects.next().is_none().then_some(project)
+}
+
+/// The `schema.sql` files among `files` outside ignored directories and the migration directories `found`.
+pub(crate) fn schema_files<'f>(files: &'f [String], found: &[String]) -> Vec<&'f String> {
+    files
+        .iter()
+        .filter(|f| name(f) == SCHEMA_FILE && !ignored(f) && !found.iter().any(|d| d == parent(f)))
+        .collect()
+}
+
 fn ignored(path: &str) -> bool {
     path.split('/').rev().skip(1).any(|segment| IGNORED.contains(&segment))
 }
@@ -181,7 +197,7 @@ fn migration_group(files: &[String], directory: &str) -> Vec<String> {
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
 /// outside ignored directories.
-fn migration_directories(files: &[String]) -> Vec<String> {
+pub(crate) fn migration_directories(files: &[String]) -> Vec<String> {
     let mut found: Vec<String> = files
         .iter()
         .filter(|file| file.ends_with(".sql") && !ignored(file) && MIGRATION_DIRECTORIES.contains(&name(parent(file))))
@@ -192,10 +208,35 @@ fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
-/// The source at `path`, failing with `summary` when it can't be read as one.
+/// The text of the source at `path` ([`decode`]), failing with `summary` when it can't be read as one.
 fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
-    cx.read_source(path)
-        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+    let unreadable = |error: anyhow::Error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None)));
+    let bytes = cx.read_bytes(path, MAX_SOURCE_BYTES).map_err(unreadable)?;
+    decode(bytes)
+        .with_context(|| format!("Cannot read UTF-8 or UTF-16 extractor input {path}"))
+        .map_err(unreadable)
+}
+
+/// The text of a file's `bytes`: UTF-16 when they start with its byte order mark (SQL Server Management Studio saves
+/// scripts so), else UTF-8. A leading byte order mark isn't text, as databases' tools don't read it as text: SSDT and
+/// other editors on Windows start UTF-8 files with one.
+fn decode(bytes: Vec<u8>) -> Result<String> {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| -> Result<String> {
+        let (pairs, odd) = rest.as_chunks::<2>();
+        ensure!(odd.is_empty(), "UTF-16 text of an odd number of bytes");
+        Ok(String::from_utf16(&pairs.iter().map(|pair| unit(*pair)).collect::<Vec<_>>())?)
+    };
+    match bytes.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => {
+            let mut text = String::from_utf8(bytes)?;
+            if text.starts_with(BYTE_ORDER_MARK) {
+                text.remove(0);
+            }
+            Ok(text)
+        }
+    }
 }
 
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
@@ -370,17 +411,13 @@ impl Database<'_> {
             groups.extend(reylo_by_lock(named, layout));
             return Ok(false);
         }
-        let projects: Vec<&String> = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f)).collect();
-        if let [project] = projects.as_slice() {
+        if let Some(project) = ssdt_project(files) {
             cx.subject_found(project, true);
             schemas.extend(ssdt(files, parent(project)));
             return Ok(true);
         }
         let found = migration_directories(files);
-        let schema_files: Vec<&String> = files
-            .iter()
-            .filter(|f| name(f) == SCHEMA_FILE && !ignored(f) && !found.iter().any(|d| d == parent(f)))
-            .collect();
+        let schema_files = schema_files(files, &found);
         let listed: Vec<String> = files
             .iter()
             .filter(|f| schema_files.contains(f) || f.ends_with(".sql") && found.iter().any(|d| d == parent(f)))

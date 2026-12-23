@@ -1,7 +1,7 @@
 // A switch between the Changes scope and All, moved: each circle from where the old scope's packing put it to where the
-// new one does, the view with them, and the circles only the new packing draws fading in, on the kit's view change
-// clock (`useScopeMorph`).
-import {arrivalPresence} from '@githubnext/projections-renderer-kit'
+// new one does, the view with them, the circles only the new packing draws fading in and those only the old one drew
+// fading out, on the kit's view change clock (`useScopeMorph`).
+import {arrivalPresence, departurePresence} from '@githubnext/projections-renderer-kit'
 import type {Circle} from './transition.js'
 
 /** What a packing draws: its circles and the part of the plane in view, with how large it is drawn. */
@@ -34,8 +34,29 @@ const placed = (where: Within, folder: Circle) => ({
 })
 
 /**
+ * The circles only the old packing drew (`old`, not in `now`), `mix` of the way through the move: each closing where
+ * it was as it fades out (`departurePresence`), within its folder as drawn (`drawn`) where its folder stays, so it
+ * moves with it; one inside a folder that leaves too closes with it. Parents before children, as `old` has them.
+ */
+function leaving(old: readonly Circle[], now: ReadonlyMap<string, Circle>, drawn: Map<string, Circle>, mix: number): Circle[] {
+  const presence = departurePresence(mix, false)
+  if (presence <= 0) return []
+  const was = new Map(old.map(circle => [circle.id, circle]))
+  return old.flatMap(circle => {
+    if (now.has(circle.id)) return []
+    const [folder, holder] = circle.parent === undefined ? [undefined, undefined] : [was.get(circle.parent), drawn.get(circle.parent)]
+    const start = folder && holder && folder.r > 0 ? within(circle, folder) : undefined
+    const place = start && holder ? placed({...start, r: start.r * (1 - mix)}, holder) : {x: circle.x, y: circle.y, r: circle.r * (1 - mix)}
+    const moved = {...circle, ...place, opacity: circle.opacity * presence}
+    drawn.set(circle.id, moved)
+    return [moved]
+  })
+}
+
+/**
  * The frame `mix` (0 to 1) of the way from `from` to `to`: a circle both draw moves and resizes between them, one only
- * `to` draws opens its room where it goes and fades in (`arrivalPresence`), and the view moves between theirs. A circle
+ * `to` draws opens its room where it goes and fades in (`arrivalPresence`), one only `from` drew closes where it was
+ * and fades out (`departurePresence`), and the view moves between theirs. A circle
  * in a folder moves within it, where it sits in the folder moving from one packing's to the other's as the folder
  * itself moves and grows, and one arriving opens in the folder as drawn: so each stays inside its folder throughout.
  * Siblings that swap places pass over each other on the way, as cards do in the other renderers' moves.
@@ -64,6 +85,7 @@ export function morphPacking(from: PackingView, to: PackingView, mix: number): P
     drawn.set(circle.id, moved)
     return moved
   })
+  circles.push(...leaving(from.circles, now, drawn, mix))
   const [a, b] = [from.view, to.view]
   // Drawn as wide as the stage is, between the two: its scale is that width over the part of the plane in view.
   const width = mixed(a.width, b.width, mix)

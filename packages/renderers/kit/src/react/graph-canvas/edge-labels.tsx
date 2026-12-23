@@ -1,16 +1,20 @@
 // Edge labels as drawn (#739): pills on their routes, and a note under a drawing whose labels didn't all fit.
 import {labelText, type EdgeLabel, type EdgeLabelPart} from '../../graph-canvas/edge-labels.js'
-import type {PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
+import type {LabelBox, PlacedEdgeLabel} from '../../graph-canvas/edge-label-placement.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 import {edgeLabelMetrics} from '../../constants/react.js'
+import {pathPrecision} from '../../constants.js'
 import {changeTextFill} from '../../emphasis.js'
-import {useRef} from 'react'
+import {useRef, type CSSProperties} from 'react'
 import {useFilteredWith} from './filtered-with.js'
 
-/** A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`). */
+/**
+ * A part's paint: muted text by its class, or its change hue blended in by its emphasis (`changeTextFill`), with the
+ * stylesheet's share of the text color in that hue (`--pk-edge-label-word-share`) so it reads on its tinted pill.
+ */
 function partFill(part: EdgeLabelPart): {fill: string} | undefined {
   if (part.tone === 'muted') return undefined
-  return {fill: changeTextFill(part.tone, part.emphasis)}
+  return {fill: changeTextFill(part.tone, part.emphasis, undefined, 'var(--pk-edge-label-word-share, 0%)')}
 }
 
 /**
@@ -23,9 +27,12 @@ export function EdgeLabelLayer({
   placed,
   opacityOf,
   recedes,
+  inkOf,
 }: {
   placed: readonly PlacedEdgeLabel[]
   opacityOf: (key: string) => number
+  /** The color the arrow carrying a label is stroked in (`edgePaint`), its pill's fill and border are tinted from. */
+  inkOf: (key: string) => string | undefined
   /** Whether the arrow carrying a label recedes outside the focus (GraphCanvas `focus`, `linkRecedes`): its pill does too. */
   recedes: (key: string) => boolean
 }) {
@@ -37,17 +44,20 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, centre}) => (
+      {placed.map(({label, box, centre, hang, crowded}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
           opacity={opacityOf(label.key)}
+          style={inkStyle(inkOf(label.key))}
+          {...(hang ? {'data-edge-label-hang': hang} : {})}
+          {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
           data-edge-label-centre={`${centre.x},${centre.y}`}
         >
           <title>{labelText(label)}</title>
-          <rect className="pk-edge-label-back" x={box.x} y={box.y} width={box.width} height={box.height} rx={box.height / 2} />
+          <PillShape box={box} />
           <text
             className="pk-edge-label-text"
             x={box.x + box.width / 2}
@@ -64,6 +74,30 @@ export function EdgeLabelLayer({
       ))}
     </g>
   )
+}
+
+/**
+ * A pill's fill, and its border painted inside its box, at any zoom: a stroke twice the border's width, clipped to the
+ * pill's own shape, so what is drawn never reaches past the box placement keeps clear of other lines and cards. The clip
+ * is named by its geometry, not render order, so a frame's markup is the same however it was reached (as cards' are).
+ */
+function PillShape({box}: {box: LabelBox}) {
+  const shape = {x: box.x, y: box.y, width: box.width, height: box.height, rx: box.height / 2}
+  const id = `pk-edge-label-shape-${[box.x, box.y, box.width, box.height].map(value => String(Math.round(value * pathPrecision) / pathPrecision).replaceAll(/[^0-9-]/gu, '_')).join('-')}`
+  return (
+    <>
+      <rect className="pk-edge-label-back" {...shape} />
+      <clipPath id={id}>
+        <rect {...shape} />
+      </clipPath>
+      <rect className="pk-edge-label-border" {...shape} clipPath={`url(#${id})`} />
+    </>
+  )
+}
+
+/** A pill's ink, its arrow's color (`--pk-edge-label-ink`), which its fill and border are tinted from in the stylesheet. */
+function inkStyle(ink: string | undefined): (CSSProperties & Record<'--pk-edge-label-ink', string>) | undefined {
+  return ink ? {'--pk-edge-label-ink': ink} : undefined
 }
 
 /**

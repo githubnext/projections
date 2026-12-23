@@ -13,6 +13,7 @@ import {Fold} from '../src/react/fold.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
 import {ValueList} from '../src/react/facts.js'
+import {BreakableText} from '../src/react/breakable.js'
 import '../react.css'
 
 interface Package {
@@ -20,6 +21,8 @@ interface Package {
   version: string
   files: number
   summary?: string
+  /** A short mark (`yes`), or none. */
+  typed?: string
 }
 
 export interface TableMode {
@@ -64,6 +67,16 @@ export interface TableMode {
   endFirst?: boolean
   /** The first column centres its cells (`align: 'center'`). */
   centerFirst?: boolean
+  /**
+   * Adds a centered column of short marks (`align: 'center'`), plain values with no `render`, under a heading no wider
+   * than its mark: one row's mark appears (from none to `yes`), a lone added pill.
+   */
+  marked?: boolean
+  /**
+   * Adds a column of each package's homepage, a URL in the code font longer than `--pk-table-fit-max`, drawn by `render`
+   * with the kit's `BreakableText`, as a custom renderer draws a long default so it wraps between its segments.
+   */
+  breakable?: boolean
   /** The width of the box the table is drawn in, CSS px, narrower than the table wants. */
   frameWidth?: number
   /** The first column is tinted (`tint`). */
@@ -294,6 +307,26 @@ const wideColumns: DataTableColumn<Package>[] = [
   })),
 ]
 
+// A centered column of short marks, its heading as narrow as its marks, so the column is as wide as a mark's pill.
+const markedColumns: DataTableColumn<Package>[] = [...columns, {id: 'typed', label: 'TS', value: item => item.typed ?? '', align: 'center'}]
+const markedRows: TableRow<Package>[] = rows.map(row => {
+  const marks: Record<string, [string, string]> = {engine: ['', 'yes'], export: ['yes', 'yes'], events: ['', 'yes']}
+  const [before, after] = marks[row.id] ?? ['', '']
+  return {
+    ...row,
+    ...(row.before ? {before: {...row.before, typed: before}} : {}),
+    ...(row.after ? {after: {...row.after, typed: after}} : {}),
+  }
+})
+
+// A homepage as long as a project's documentation URL, past the widest a fitted column grows, so it wraps there.
+const homepageOf = (item: Package) =>
+  `https://packages.example.com/${item.name.toLowerCase()}/releases/${item.version}/documentation/getting-started/installation`
+const breakableColumns: DataTableColumn<Package>[] = [
+  ...columns,
+  {id: 'homepage', label: 'Homepage', value: homepageOf, font: 'code', render: item => h(BreakableText, {text: homepageOf(item)})},
+]
+
 /** The columns a mode shows: with the exports list, with the summary, nine wide ones, or the plain ones. */
 function columnsOf({
   columnar = false,
@@ -303,7 +336,11 @@ function columnsOf({
   wide = false,
   rendered,
   columnLines,
+  marked = false,
+  breakable = false,
 }: TableMode): DataTableColumn<Package>[] {
+  if (marked) return markedColumns
+  if (breakable) return breakableColumns
   if (columnar) {
     const layout: Record<string, Partial<DataTableColumn<Package>>> = {
       version: {width: 'equal', align: 'center', divider: true},
@@ -367,7 +404,8 @@ const gainedRows: TableRow<Package>[] = [
 ]
 
 /** The rows a mode shows: in groups, with long summaries, with a run the Changes scope folds, or the plain ones. */
-function rowsOf({long = false, folded = false, grouped = false, headed = false, rendered}: TableMode): TableRow<Package>[] {
+function rowsOf({long = false, folded = false, grouped = false, headed = false, marked = false, rendered}: TableMode): TableRow<Package>[] {
+  if (marked) return markedRows
   if (grouped) return groupedRows
   if (long && rendered) return gainedRows
   if (long || headed) return longRows

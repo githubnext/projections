@@ -10,6 +10,8 @@ import {
   extractionModel,
   fieldLines,
   isChanged,
+  relationshipFieldLines,
+  relationshipLines,
   sampleSpline,
   scheduleSteps,
   scopedModel,
@@ -20,6 +22,7 @@ import {dependencyView} from '../node_modules/.cache/test/dependencies/model.js'
 import {dependencyContext} from '../node_modules/.cache/test/dependencies/scope.js'
 import {reachNote} from '../node_modules/.cache/test/dependencies/view.js'
 import {packageFields} from '../node_modules/.cache/test/dependencies/package-fields.js'
+import {dependencyFields, kindsText} from '../node_modules/.cache/test/dependencies/dependency-fields.js'
 import {sourceChange, sourceHosts, sourceStatus, sourceText} from '../node_modules/.cache/test/dependencies/sources.js'
 import {importNote} from '../node_modules/.cache/test/dependencies/import-names.js'
 import {displayKind, isCompactSummary} from '../node_modules/.cache/test/dependencies/kinds.js'
@@ -660,6 +663,70 @@ test('without a lockfile, a package shows its declared range, and a range update
   const scoped = {...model, relationships: relationships.filter(row => !row.id.includes('"api"'))}
   const scopedView = dependencyView(scoped, scoped.steps, new Set(), 'all', model)
   assert.equal(shownVersionOf(viewRow(scopedView, 'package:ms').after), '^1.2, ^1.3')
+})
+
+test('a declaration moved to another group with the same range leaves its version-less package unchanged', () => {
+  // A Python project's `test` extra becomes a `[dependency-groups]` group: each declaration's relationship is re-keyed,
+  // removed and added, with the same dependent and range.
+  const root = {id: 'project:app', kind: 'project', label: 'app', data: {workspaceMember: true}}
+  const pkg = name => ({id: `package:${name}`, kind: 'package', label: name})
+  const declare = (type, name, data) => ({
+    id: `dependency:["app","${type}","test","${name}"]`,
+    kind: type,
+    from: root.id,
+    to: `package:${name}`,
+    data,
+  })
+  const same = item => ({id: item.id, before: item, after: item, status: 'unchanged', correspondence: 'exact'})
+  const removed = before => ({id: before.id, before, status: 'removed', correspondence: 'exact'})
+  const added = after => ({id: after.id, after, status: 'added', correspondence: 'exact'})
+  const moved = (name, version) => {
+    const range = version ? {version} : {}
+    return [
+      removed(declare('optionalDependencies', name, {extra: 'test', ...range})),
+      added(declare('devDependencies', name, {group: 'test', ...range})),
+    ]
+  }
+  const entities = [same(root), ...['pytest', 'pytest-cov', 'trustme'].map(name => same(pkg(name)))]
+  const relationships = [
+    ...moved('pytest', '>=3'),
+    // Without a range, as before.
+    ...moved('pytest-cov'),
+    // A move that also changes the range still modifies the package.
+    removed(declare('optionalDependencies', 'trustme', {extra: 'test', version: '>=1'})),
+    added(declare('devDependencies', 'trustme', {group: 'test', version: '>=2'})),
+  ]
+  const rowsOf = new Map(entities.map(row => [row.id, row.id]))
+  const model = {
+    mode: 'comparison',
+    schema: 'graph/v0',
+    before: {},
+    after: {},
+    entities,
+    relationships,
+    entityRow: {before: rowsOf, after: rowsOf},
+    steps: [{index: 0, kind: 'restructure', entities: [], relationships: relationships.map(row => row.id)}],
+    reverse: 'mirror',
+  }
+  const view = dependencyView(model, model.steps, new Set())
+  const shown = id => {
+    const row = viewRow(view, id)
+    return [row.status, shownVersionOf(row.before), shownVersionOf(row.after)]
+  }
+  assert.deepEqual(shown('package:pytest'), ['unchanged', '>=3', '>=3'])
+  assert.deepEqual(shown('package:pytest-cov'), ['unchanged', undefined, undefined])
+  assert.deepEqual(shown('package:trustme'), ['modified', '>=1', '>=2'])
+  assert.deepEqual(
+    view.schedule.map(step => step.entities),
+    [['package:trustme']],
+  )
+  assert.deepEqual(
+    dependencyFacts(model).map(fact => [fact.id, fact.ids]),
+    [
+      ['major-upgraded', ['package:trustme']],
+      ['direct', ['package:trustme']],
+    ],
+  )
 })
 
 test('a package installed under an npm alias says the name it is imported as under its own', async () => {
@@ -1450,4 +1517,55 @@ test('an integrity hash gained or lost at the same version shows on the card, is
   // And gained.
   const gained = (await compare(after, before)).entities.find(item => item.id === 'package:ms')
   assert.deepEqual(packageFields(gained, new Set()), [{key: 'integrity', after: kept}])
+})
+
+test("a dependency's changed kinds read in words on the card it points to, never as the list's paths", async () => {
+  // cargo-dependencies: helix-term moves same-file from [dev-dependencies] to [dependencies].
+  const crate = (name, member) => ({
+    id: `cargo:${name}:${member ? 'local' : 'registry'}`,
+    kind: 'package',
+    label: name,
+    data: {name, version: '1.0.1', workspaceMember: member},
+  })
+  const [term, sameFile] = [crate('helix-term', true), crate('same-file', false)]
+  const graph = kinds => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [term, sameFile],
+    relationships: [
+      {
+        id: `depends-on:${term.id}:${sameFile.id}:same-file`,
+        kind: 'depends-on',
+        from: term.id,
+        to: sameFile.id,
+        data: {name: 'same-file', kinds},
+      },
+    ],
+  })
+  const model = await compare(graph([{kind: 'dev', target: null}]), graph([{kind: 'normal', target: null}]))
+  const [edge] = model.relationships
+  assert.equal(edge.status, 'modified')
+  assert.deepEqual(dependencyFields(edge), [{key: 'kinds', before: 'dev', after: 'normal'}])
+  assert.deepEqual(relationshipFieldLines(model, dependencyFields).get(sameFile.id), [
+    {key: '← helix-term kinds', before: 'dev', after: 'normal', of: [edge.id]},
+  ])
+  // Several kinds, and a target condition, in the order Cargo lists them.
+  assert.equal(
+    kindsText([
+      {kind: 'normal', target: null},
+      {kind: 'build', target: 'cfg(unix)'},
+    ]),
+    'normal, build for cfg(unix)',
+  )
+  // Kinds of another shape stay as extracted.
+  assert.equal(kindsText(['dev']), undefined)
+  assert.equal(kindsText([]), undefined)
+  // An item with another field too stays as extracted, so a change to that field still shows.
+  assert.equal(kindsText([{kind: 'dev', target: null, optional: false}]), undefined)
+  const optional = await compare(
+    graph([{kind: 'dev', target: null, optional: false}]),
+    graph([{kind: 'dev', target: null, optional: true}]),
+  )
+  assert.deepEqual(dependencyFields(optional.relationships[0]), relationshipLines(optional.relationships[0]))
+  assert.equal(dependencyFields(optional.relationships[0]).length, 1)
 })

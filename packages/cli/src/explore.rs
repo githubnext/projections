@@ -12,12 +12,14 @@ use serde_json::{Value, json};
 use std::path::Path;
 pub(crate) use typescript::tsconfig::jsonc;
 
+mod agentic_workflows;
 mod aspire;
 mod authored;
 mod azure;
 pub mod cap;
 mod committed;
 mod comparators;
+mod constants;
 mod covered;
 mod django;
 mod dotnet;
@@ -47,6 +49,7 @@ mod policies;
 mod prisma;
 mod python;
 mod python_api;
+mod rank;
 mod rust;
 mod scip;
 mod spring;
@@ -71,12 +74,15 @@ const PER_FILE_SHOWN: usize = 5;
 /// Directories whose files never propose a projection: tests, fixtures,
 /// examples and vendored code describe other systems, and Projections' own
 /// files describe projections.
-const IGNORED: [&str; 10] = [
+const IGNORED: [&str; 13] = [
     "test",
     "tests",
     "__tests__",
     "testdata",
     "fixtures",
+    "__fixtures__",
+    "test-fixtures",
+    "test_fixtures",
     "examples",
     "vendor",
     "node_modules",
@@ -499,6 +505,16 @@ mod tests {
         assert!(ignored(".github/projections/map/renderer/tsconfig.json"));
         assert!(!ignored("infra/main.tf"));
         assert!(!ignored("contest/main.tf"));
+    }
+
+    #[test]
+    fn test_fixture_directories_are_ignored() {
+        // Acceptance-test inputs, such as a provider's OpenAPI documents for the resources it tests.
+        assert!(ignored("internal/service/apigateway/test-fixtures/rest_api_put_v1.yaml"));
+        assert!(ignored("pkg/test_fixtures/openapi.json"));
+        assert!(ignored("src/__fixtures__/swagger.yaml"));
+        assert!(!ignored("internal/service/apigateway/openapi.yaml"));
+        assert!(!ignored("latest-fixtures-report/openapi.yaml"));
     }
 
     #[test]

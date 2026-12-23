@@ -179,7 +179,7 @@ fn decode(png: &[u8]) -> Result<Canvas> {
             .as_chunks::<2>()
             .0
             .iter()
-            .flat_map(|pixel| [pixel[0], pixel[0], pixel[0], pixel[1]])
+            .flat_map(|&[gray, alpha]| [gray, gray, gray, alpha])
             .collect(),
         other => bail!("A frame decoded as {other:?}, not RGBA"),
     };

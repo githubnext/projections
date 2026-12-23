@@ -152,22 +152,59 @@ fn a_program_with_no_node_module_of_its_own_may_load_any() {
 
 #[test]
 fn a_package_runner_in_its_command_or_code_may_run_executables() {
-    let spawns = (
-        ".projections/extract.mjs",
-        "import {spawnSync} from 'node:child_process'\nspawnSync('npx', ['tool'])\n",
-    );
     let executables = |files: &[(&str, &str)], command| loaded(files, &[], command).unwrap().executables;
-    assert!(executables(&[spawns], json!(["node", ".projections/extract.mjs"])));
-    let plain = (".projections/extract.mjs", "export {}\n");
-    for command in [
-        json!(["npx", "tsx", ".projections/extract.mjs"]),
-        json!(["node_modules/.bin/tsx", "x"]),
-    ] {
-        assert!(executables(&[plain], command));
+    let spawns = [
+        "import {spawnSync} from 'node:child_process'\nspawnSync('npx', ['tool'])\n",
+        "import {execSync} from 'node:child_process'\nexecSync('cd tools && yarn tool')\n",
+    ];
+    for text in spawns {
+        assert!(
+            executables(&[(".projections/extract.mjs", text)], json!(["node", ".projections/extract.mjs"])),
+            "{text}"
+        );
     }
-    let script = (".projections/extract.py", "import subprocess\nsubprocess.run(['yarn', 'tool'])\n");
-    assert!(executables(&[script], json!(["python3", ".projections/extract.py"])));
+    let plain = (".projections/extract.mjs", "// Run it in the Yarn workspace.\nexport {}\n");
+    assert!(executables(&[plain], json!(["npx", "tsx", ".projections/extract.mjs"])));
     assert!(!executables(&[plain], json!(["node", ".projections/extract.mjs"])));
+}
+
+/// What can't be read from the extractor's source makes every lent workspace package count: `None`.
+#[test]
+fn what_its_source_does_not_say_it_loads_is_unread() {
+    let unread = |files: &[(&str, &str)], command: Value| {
+        assert_eq!(loaded(files, &ACME, command.clone()), None, "{files:?} {command}");
+    };
+    let node = json!(["node", "tools/extract.mjs"]);
+    // An installed package reached by path, not name.
+    unread(
+        &[("tools/extract.mjs", "export {}\n")],
+        json!(["node", "node_modules/@acme/core/bin.js"]),
+    );
+    for text in [
+        "require('../node_modules/@acme/core')\n",
+        "await import(new URL('../node_modules/@acme/core/x.js', import.meta.url))\n",
+        // Resolution it doesn't read.
+        "const path = require.resolve('@acme/core')\n",
+        "const url = import.meta.resolve('@acme/core')\n",
+        "import {createRequire} from 'node:module'\nconst load = createRequire(import.meta.url)\nload('@acme/core')\n",
+        // Node run as a program.
+        "import {spawnSync} from 'node:child_process'\nspawnSync('node', ['-e', script])\n",
+        "import {execSync} from 'node:child_process'\nexecSync(`node -e \"require('@acme/core')\"`)\n",
+        "import {fork} from 'node:child_process'\nfork(worker)\n",
+    ] {
+        unread(&[("tools/extract.mjs", text)], node.clone());
+    }
+    // A shell's command.
+    unread(&[("tools/extract.mjs", "export {}\n")], json!(["sh", "-c", "npx acme extract"]));
+    unread(&[("tools/extract.mjs", "export {}\n")], json!(["/bin/bash", "tools/extract.sh"]));
+    // A program that isn't Node's but runs it, or a package's executable.
+    for script in [
+        "import subprocess\nsubprocess.run(['node', 'tools/helper.js'])\n",
+        "import subprocess\nsubprocess.run(['yarn', 'tool'])\n",
+        "import subprocess\nsubprocess.run(['./node_modules/@acme/core/bin.js'])\n",
+    ] {
+        unread(&[("tools/extract.py", script)], json!(["python3", "tools/extract.py"]));
+    }
 }
 
 #[test]

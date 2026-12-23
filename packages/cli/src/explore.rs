@@ -65,7 +65,7 @@ mod vendored;
 
 use authored::authored;
 /// What Node source imports, read without running it: the runtime's checks use it too.
-pub(crate) use typescript::{computed_imports, file_url_imports, specifiers};
+pub(crate) use typescript::{computed_imports, file_url_imports, other_resolution, specifiers, string_contents};
 
 /// Files listed at most, so discovery stays bounded in very large checkouts.
 const MAX_FILES: usize = 200_000;

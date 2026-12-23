@@ -2581,11 +2581,10 @@ fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
 }
 
-/// In a Yarn workspace every workspace package is linked from `node_modules` (`@acme/core → packages/core`), beside a
-/// `.bin`, and a copy of the definition's own files holds none of them. An extractor that reads files and imports
-/// only built-ins and an installed package loads none of them, so check doesn't say it may.
-#[test]
-fn check_does_not_attribute_workspace_links_the_extractor_never_imports() {
+/// `items` in a Yarn workspace, where every workspace package is linked from `node_modules` (`@acme/core →
+/// packages/core`), beside a `.bin`, and a copy of the definition's own files holds none of them: its extractor reads
+/// files and imports only built-ins and an installed package, `items-sdk`.
+fn items_in_a_yarn_workspace() -> tempfile::TempDir {
     let root = items_repository(false, Value::Null);
     fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
     let modules = root.path().join("node_modules");
@@ -2607,15 +2606,62 @@ fn check_does_not_attribute_workspace_links_the_extractor_never_imports() {
     )
     .unwrap();
     fs::write(sdk.join("index.js"), "export const kind = 'item'\n").unwrap();
-    let extractor = root.path().join("tools/extract.mjs");
-    let text = fs::read_to_string(&extractor).unwrap();
-    fs::write(&extractor, format!("import {{kind}} from 'items-sdk'\n{text}")).unwrap();
+    prepend_to_extractor(root.path(), "import {kind} from 'items-sdk'\n");
     commit(root.path());
+    root
+}
+
+/// Puts `code` at the start of `items`' extractor.
+fn prepend_to_extractor(root: &Path, code: &str) {
+    let extractor = root.join("tools/extract.mjs");
+    let text = fs::read_to_string(&extractor).unwrap();
+    fs::write(&extractor, format!("{code}{text}")).unwrap();
+}
+
+/// An extractor that reads files and imports only built-ins and an installed package loads none of a Yarn workspace's
+/// linked packages, so check doesn't say it may.
+#[test]
+fn check_does_not_attribute_workspace_links_the_extractor_never_imports() {
+    let root = items_in_a_yarn_workspace();
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     let step = own_files_step(&report);
     assert_eq!(step["status"], "pass", "{report}");
     assert!(!step["message"].as_str().unwrap().contains("→"), "{report}");
     assert!(ok, "{report}");
+}
+
+/// What can't be read from the extractor's source (a package reached by path, a `require` made with
+/// `createRequire`, a shell's command) makes every linked workspace package count, as before.
+#[test]
+fn check_still_attributes_workspace_links_when_what_the_extractor_loads_is_unread() {
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    let cases: [(&str, Option<Value>); 3] = [
+        ("import '../node_modules/@acme/core/index.js'\n", None),
+        (
+            "import {createRequire} from 'node:module'\ncreateRequire(import.meta.url)('@acme/core')\n",
+            None,
+        ),
+        ("", Some(json!(["sh", "-c", format!("{node} tools/extract.mjs")]))),
+    ];
+    for (code, command) in cases {
+        let root = items_in_a_yarn_workspace();
+        prepend_to_extractor(root.path(), code);
+        if let Some(command) = &command {
+            let definition = root.path().join(".projections/items.json");
+            let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+            items["extractor"]["command"] = command.clone();
+            fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+        }
+        commit(root.path());
+        let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+        let step = own_files_step(&report);
+        assert_eq!(step["status"], "warn", "{code} {command:?}: {report}");
+        assert!(
+            step["message"].as_str().unwrap().contains("@acme/core → packages/core"),
+            "{code} {command:?}: {report}"
+        );
+        assert!(ok, "{report}");
+    }
 }
 
 /// A scope verified before a workspace package outside it was linked is no longer verified once check finds it.

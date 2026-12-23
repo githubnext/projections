@@ -14,11 +14,13 @@ use std::{
 
 use serde_json::Value;
 
-use crate::runtime::{
-    constants::{MOST_READ_MANIFESTS, MOST_SCANNED_OWN_FILES},
-    lending::Via,
-    scope::within,
-};
+use crate::runtime::{constants::MOST_SCANNED_OWN_FILES, lending::Via, scope::within};
+
+use command::{NodeOption, PACKAGE_RUNNERS, node_options, node_program, runs_executables, unread_command};
+use installed::dependencies;
+
+mod command;
+mod installed;
 
 /// The extensions of the sources Node loads as modules, directly or through a TypeScript loader (`tsx`).
 const NODE_SOURCES: [&str; 8] = [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"];
@@ -30,33 +32,22 @@ const DECLARATIONS: [&str; 3] = [".d.ts", ".d.mts", ".d.cts"];
 /// `./model.ts`).
 const TYPESCRIPT_FOR: [(&str, &str); 4] = [(".js", ".ts"), (".js", ".tsx"), (".mjs", ".mts"), (".cjs", ".cts")];
 
-/// The programs that run a package's executable by name, putting `node_modules/.bin` on `PATH`.
-const PACKAGE_RUNNERS: [&str; 7] = ["npx", "pnpx", "bunx", "npm", "pnpm", "yarn", "bun"];
+/// The directory installed packages are in: a path through it loads a lent package without importing it by name.
+const INSTALLED: &str = "node_modules";
 
-/// A package runner's subcommands that come before the executable it runs (`npm exec tsx`).
-const RUNNER_SUBCOMMANDS: [&str; 4] = ["exec", "dlx", "x", "run"];
+/// A package runner's name (`npx`, `yarn strapi`) or a `.bin` directory, as a word: how a string a program passes to
+/// a shell or another program (`execSync('cd x && npx tool')`), or other code, runs a package's executable.
+static RUNS_EXECUTABLES: LazyLock<Option<regex::Regex>> =
+    LazyLock::new(|| regex::Regex::new(&format!(r"\b(?:{})\b|(?:^|[^\w.])\.bin\b", PACKAGE_RUNNERS.join("|"))).ok());
 
-/// Node's options whose value is code it runs (`node -e "require('x')"`).
-const INLINE_CODE: [&str; 5] = ["-e", "--eval", "-p", "--print", "-pe"];
+/// Node run as a command in a string a program passes to a shell or another program (`spawn('node', …)`,
+/// `execSync('node -e …')`): what it loads isn't read.
+static RUNS_NODE: LazyLock<Option<regex::Regex>> = LazyLock::new(|| regex::Regex::new(r"\bnode(?:\.exe)?(?:\s|$)").ok());
 
-/// Node's options whose value is a module it loads first (`node --import tsx`).
-const PRELOADS: [&str; 5] = ["-r", "--require", "--import", "--loader", "--experimental-loader"];
-
-/// Node's short options whose value may be attached (`-ritems-hook`).
-const ATTACHED: [&str; 3] = ["-e", "-p", "-r"];
-
-/// The fields of a package's manifest naming the packages it may import.
-const DEPENDENCY_FIELDS: [&str; 3] = ["dependencies", "optionalDependencies", "peerDependencies"];
-
-/// A string in code that starts with a package runner's name (`'npx'`, `"yarn strapi"`), or names a `.bin` directory
-/// (`node_modules/.bin`, `'.bin'`): how code runs a package's executable.
-static RUNS_EXECUTABLES: LazyLock<Option<regex::Regex>> = LazyLock::new(|| {
-    regex::Regex::new(&format!(
-        r#"['"`](?:{})\b|node_modules[/\\]\.bin\b|['"`]\.bin['"`/\\]"#,
-        PACKAGE_RUNNERS.join("|")
-    ))
-    .ok()
-});
+/// Node, a package runner or installed packages, named in a program that isn't Node's (a Python extractor): it may
+/// run Node, whose loads aren't read.
+static MENTIONS_NODE: LazyLock<Option<regex::Regex>> =
+    LazyLock::new(|| regex::Regex::new(&format!(r"\b(?:node|{})\b|{INSTALLED}", PACKAGE_RUNNERS.join("|"))).ok());
 
 /// What the extractor's own code may load through the lent `node_modules` ([`read`]).
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -85,8 +76,10 @@ impl Loaded {
 /// (repository-relative) and runs it in `project` (the project's directory, repository-relative). Its modules are
 /// those of its own code and those they import by path; a program with no Node module of its own (a Python extractor)
 /// may run any of the copy's, as may a module that imports a file URL or a path that can't be resolved. `None` when
-/// that can't be told from its source: a module imports or requires one it computes (`import(name)`), a module can't
-/// be read, or there are more modules or manifests than are read.
+/// that can't be told from its source ([`unread_command`], [`Reading::source`]): a module imports or requires one it
+/// computes (`import(name)`), resolves one another way (`require.resolve`), runs Node itself, or reaches an
+/// installed package by path; the command runs a shell, or a path through `node_modules`; a program that isn't Node's
+/// names Node; a module can't be read; or there are more modules or manifests than are read.
 pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &str, definition: &Value, code: &[String]) -> Option<Loaded> {
     let command: Vec<&str> = definition["extractor"]["command"]
         .as_array()
@@ -94,6 +87,9 @@ pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &s
         .flatten()
         .filter_map(Value::as_str)
         .collect();
+    if unread_command(&command) {
+        return None;
+    }
     let mut reading = Reading {
         copy,
         listed: files.iter().map(String::as_str).collect(),
@@ -107,6 +103,7 @@ pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &s
             .collect(),
         imported: Vec::new(),
         executables: command.iter().any(|argument| runs_executables(argument)),
+        unread: false,
     };
     let options = node_options(&command);
     if reading.pending.is_empty() && options.is_empty() {
@@ -128,11 +125,21 @@ pub(super) fn read(repository: &Path, copy: &Path, files: &[String], project: &s
         let bytes = fs::read(copy.join(&file)).ok()?;
         reading.source(parent(&file), &String::from_utf8_lossy(&bytes))?;
     }
-    // The extractor's other code (a Python program) may run a package's executable too.
+    if reading.unread {
+        return None;
+    }
+    // The extractor's other code (a Python program) may run a package's executable too, and when its program isn't
+    // Node's, Node.
+    let node_program = command.first().is_some_and(|program| node_program(program));
     for file in files.iter().filter(|file| !node_source(file) && within(code, file)) {
-        if let Ok(bytes) = fs::read(copy.join(file)) {
-            reading.executables |= runs(&String::from_utf8_lossy(&bytes));
+        let Ok(bytes) = fs::read(copy.join(file)) else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        if !node_program && matches(&MENTIONS_NODE, &text) {
+            return None;
         }
+        reading.executables |= matches(&RUNS_EXECUTABLES, &text);
     }
     let roots: Vec<PathBuf> = [repository, copy].iter().filter_map(|root| fs::canonicalize(root).ok()).collect();
     let packages = dependencies(reading.imported)?
@@ -159,17 +166,24 @@ struct Reading<'a> {
     pending: Vec<String>,
     imported: Vec<(PathBuf, String)>,
     executables: bool,
+    /// Whether a module imports one by a path through `node_modules`, which loads an installed package by path.
+    unread: bool,
 }
 
 impl Reading<'_> {
-    /// Reads `text`, a module (or code the command runs) in `directory` (repository-relative). `None` when it imports
-    /// a module it computes.
+    /// Reads `text`, a module (or code the command runs) in `directory` (repository-relative). `None` when what it
+    /// loads can't be read from it: it imports a module it computes, resolves one another way, runs Node, or imports a
+    /// file URL and names `node_modules`.
     fn source(&mut self, directory: &str, text: &str) -> Option<()> {
-        self.executables |= runs(text);
-        if crate::explore::computed_imports(text) {
+        let strings = crate::explore::string_contents(text);
+        self.executables |= matches(&RUNS_EXECUTABLES, &strings);
+        if crate::explore::computed_imports(text) || crate::explore::other_resolution(text) || matches(&RUNS_NODE, &strings) {
             return None;
         }
         if crate::explore::file_url_imports(text) {
+            if strings.contains(INSTALLED) {
+                return None;
+            }
             self.any_module();
         }
         for specifier in crate::explore::specifiers(text) {
@@ -197,6 +211,10 @@ impl Reading<'_> {
         let Some(path) = joined(directory, specifier) else {
             return;
         };
+        if path.split('/').any(|part| part == INSTALLED) {
+            self.unread = true;
+            return;
+        }
         let extended = NODE_SOURCES.iter().map(|extension| format!("{path}{extension}"));
         let indexes = NODE_SOURCES.iter().map(|extension| format!("{path}/index{extension}"));
         let typescript = TYPESCRIPT_FOR
@@ -263,116 +281,14 @@ fn strings(value: &Value, found: &mut Vec<String>) {
     }
 }
 
-/// What the command evaluates or preloads through Node's options ([`INLINE_CODE`], [`PRELOADS`]), each followed by
-/// its value or given it attached: only Node's own, before the script (and before `--`), or a package runner's
-/// executable's.
-fn node_options<'a>(command: &[&'a str]) -> Vec<NodeOption<'a>> {
-    let mut programs = usize::from(command.first().is_some_and(|program| runs_executables(program)));
-    let mut options = Vec::new();
-    let mut arguments = command.iter().skip(1).copied();
-    while let Some(argument) = arguments.next() {
-        if argument == "--" {
-            break;
-        }
-        if !argument.starts_with('-') {
-            if programs == 0 {
-                break;
-            }
-            if !RUNNER_SUBCOMMANDS.contains(&argument) {
-                programs -= 1;
-            }
-            continue;
-        }
-        let (flag, attached) = option_value(argument);
-        let takes = INLINE_CODE.contains(&flag) || PRELOADS.contains(&flag);
-        let Some(value) = attached.or_else(|| arguments.next().filter(|_| takes)) else {
-            continue;
-        };
-        if INLINE_CODE.contains(&flag) {
-            options.push(NodeOption::Code(value));
-        } else if PRELOADS.contains(&flag) {
-            options.push(NodeOption::Preload(value));
-        }
-    }
-    options
-}
-
-/// An option `argument`'s flag and the value attached to it: after `=` for a long one, after the letter for a short one
-/// that takes one ([`ATTACHED`]).
-fn option_value(argument: &str) -> (&str, Option<&str>) {
-    if argument.starts_with("--") {
-        return argument
-            .split_once('=')
-            .map_or((argument, None), |(flag, value)| (flag, Some(value)));
-    }
-    match ATTACHED.iter().find(|flag| argument.starts_with(**flag)) {
-        Some(flag) if argument.len() > flag.len() && !INLINE_CODE.contains(&argument) => (flag, Some(&argument[flag.len()..])),
-        _ => (argument, None),
-    }
-}
-
-/// Code the command runs, or a module it loads first.
-enum NodeOption<'a> {
-    Code(&'a str),
-    Preload(&'a str),
-}
-
-/// Where `imported`, the packages imported by name from a directory, and every package they depend on, are installed,
-/// as Node finds each, followed through any link. `None` when there are more manifests than are read.
-fn dependencies(imported: Vec<(PathBuf, String)>) -> Option<BTreeSet<PathBuf>> {
-    let mut packages = BTreeSet::new();
-    let mut pending = imported;
-    while let Some((from, name)) = pending.pop() {
-        let Some(package) = installed(&from, &name) else {
-            continue;
-        };
-        if !packages.insert(package.clone()) {
-            continue;
-        }
-        if packages.len() > MOST_READ_MANIFESTS {
-            return None;
-        }
-        let Some(manifest) = fs::read(package.join("package.json"))
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-        else {
-            continue;
-        };
-        let depended = DEPENDENCY_FIELDS
-            .iter()
-            .filter_map(|field| manifest[*field].as_object())
-            .flat_map(|dependencies| dependencies.keys());
-        pending.extend(depended.map(|dependency| (package.clone(), dependency.clone())));
-    }
-    Some(packages)
-}
-
-/// Where Node finds the package `name` imported from the directory `from`: the first `node_modules` holding it, in
-/// that directory or above it, followed through any link.
-fn installed(from: &Path, name: &str) -> Option<PathBuf> {
-    from.ancestors()
-        .map(|directory| directory.join("node_modules").join(name))
-        .find(|package| package.join("package.json").is_file())
-        .and_then(|package| fs::canonicalize(package).ok())
-}
-
 /// Whether `file` is a source Node loads as a module.
 fn node_source(file: &str) -> bool {
     NODE_SOURCES.iter().any(|extension| file.ends_with(extension)) && !DECLARATIONS.iter().any(|extension| file.ends_with(extension))
 }
 
-/// Whether code `text` may run a package's executable ([`RUNS_EXECUTABLES`]).
-fn runs(text: &str) -> bool {
-    RUNS_EXECUTABLES.as_ref().is_none_or(|runs| runs.is_match(text))
-}
-
-/// Whether a command's `argument` runs a package's executable: a package runner, or a path through `.bin`.
-fn runs_executables(argument: &str) -> bool {
-    let program = Path::new(argument)
-        .file_stem()
-        .map(|stem| stem.to_string_lossy())
-        .unwrap_or_default();
-    PACKAGE_RUNNERS.contains(&program.as_ref()) || argument.split(['/', '\\']).any(|part| part == ".bin")
+/// Whether `pattern` matches `text`; one that can't be built matches everything.
+fn matches(pattern: &LazyLock<Option<regex::Regex>>, text: &str) -> bool {
+    pattern.as_ref().is_none_or(|pattern| pattern.is_match(text))
 }
 
 /// The directory holding `file` (repository-relative), `""` at the root.
@@ -406,5 +322,5 @@ fn package(specifier: &str) -> Option<String> {
     (name.len() == parts).then(|| name.join("/"))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;

@@ -74,6 +74,7 @@ fn offline_hints_for_a_snapshot_name_the_input_rather_than_a_command() {
         let projections_extractor_sdk::Offline::Unavailable(Some(instead)) = need.offline else {
             panic!("{id} has no offline hint");
         };
+        assert_eq!(instead, projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT, "{id}");
         assert!(instead.starts_with("set inputs.snapshot to "), "{id}: {instead}");
         assert!(
             network(&json!({"extractor": id, "inputs": {"snapshot": "s.json"}})).is_none(),

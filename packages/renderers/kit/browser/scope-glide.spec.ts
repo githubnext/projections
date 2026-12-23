@@ -261,6 +261,11 @@ test('a page with more elements than a glide measures still glides each item, bo
   }, drawn(true))
   expect(await playing(page, 'block'), 'glides to Changes').toBe(1)
   expect(leaving, 'what only All drew fades out').toBe(true)
+  // Landed, so the switch back starts from Changes: an engine that hasn't drawn a frame of the glide still draws the
+  // block where All had it, with nowhere to move.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+  })
   await page.evaluate(() => globalThis.scopeGlide.send({type: 'filter', query: '', changesOnly: false, ids: null, scope: null}))
   await page.evaluate(all => globalThis.scopeGlide.render(all), drawn(false))
   expect(await playing(page, 'block'), 'glides back to All').toBe(1)

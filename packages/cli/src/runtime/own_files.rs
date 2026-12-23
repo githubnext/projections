@@ -39,9 +39,16 @@ impl Runner {
         let own = self.materialize_paths("working-tree", Some(&paths))?;
         let lent = super::lending::lend(&self.repository_root()?, own.root(), &own.files, None)?;
         let code = extractor_code(&definition);
-        let loaded = loaded::read(own.root(), &own.files, &definition, &code);
+        let loaded = loaded::read(
+            &self.repository_root()?,
+            own.root(),
+            &own.files,
+            crate::project::prefix(),
+            &definition,
+            &code,
+        );
         let linked =
-            lent.linked_source_via(|how, name, path| !is_own(&code, path) && loaded.as_ref().is_none_or(|loaded| loaded.loads(how, name)));
+            lent.linked_source_via(|how, _, path| !is_own(&code, path) && loaded.as_ref().is_none_or(|loaded| loaded.loads(how, path)));
         let own_files = paths.into_iter().filter(|path| own.root().join(path).exists()).collect();
         let digest = self.definition_digest(&definition, &working)?;
         *self.current.lock().expect("revision lock") = working.repository.clone();

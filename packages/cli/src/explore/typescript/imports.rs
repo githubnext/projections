@@ -212,9 +212,21 @@ static CALLS: std::sync::LazyLock<Option<regex::Regex>> =
 /// (`pathToFileURL(…)`, `new URL(…)`), which Node loads as it is, never through `node_modules`.
 const FILE_URLS: [&str; 3] = ["pathToFileURL(", "url.pathToFileURL(", "new URL("];
 
+/// Whether `text` imports or requires a file URL it makes from a path ([`FILE_URLS`]), its comments and strings aside:
+/// whatever file that is.
+pub(crate) fn file_url_imports(text: &str) -> bool {
+    let Some(calls) = CALLS.as_ref() else {
+        return true;
+    };
+    let code = masked(text);
+    calls
+        .find_iter(&code)
+        .any(|call| FILE_URLS.iter().any(|start| code[call.end()..].starts_with(start)))
+}
+
 /// Whether `text` imports or requires a module it computes (`import(name)`, `require('items-' + name)`,
 /// `require(\`${x}\`)`), whose specifier can't be read from it, its comments and strings aside: only a quoted
-/// specifier that is the whole first argument ([`specifiers`] reads it), or a file URL ([`FILE_URLS`]), isn't.
+/// specifier that is the whole first argument ([`specifiers`] reads it), or a file URL ([`file_url_imports`]), isn't.
 pub(crate) fn computed_imports(text: &str) -> bool {
     let Some(calls) = CALLS.as_ref() else {
         return true;

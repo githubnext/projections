@@ -35,7 +35,7 @@ use super::steps::Toolchain;
 pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
 pub(super) use imports::Reader;
-pub(crate) use imports::{computed_imports, specifiers};
+pub(crate) use imports::{computed_imports, file_url_imports, specifiers};
 use imports::{placeholder_module, unbuilt, workspace_packages};
 pub(super) use install::{install_command, installed};
 use plan::{Package, Program, plan, timeout};

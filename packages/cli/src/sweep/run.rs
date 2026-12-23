@@ -8,7 +8,7 @@ use super::{
     Cache, Cell, Change, Request,
     cache::Uses,
     reuse::{Plan, Swept, digest, pure},
-    stops::{Stops, either},
+    stops::{Stops, either, without_revision},
     versions::{attributes, version_only},
 };
 use crate::{
@@ -313,9 +313,11 @@ impl Sweep<'_> {
                 // Materializing the revision failed, for every projection that needed it: each counts it as a failed
                 // extraction, so one whose every revision fails to materialize the same way stops too.
                 let failure = json!({"error": format!("{error:#}")});
+                // What it says can name the revision (a Git command that timed out on it); failing the same way doesn't.
+                let same = json!({"error": without_revision(&format!("{error:#}"), commit)});
                 for projection in missing {
                     let id = &self.prepared[projection].0;
-                    self.stops.failed(id, self.ordinal(projection, commit, index), &error, &failure);
+                    self.stops.failed(id, self.ordinal(projection, commit, index), &error, &same);
                     self.fail(id, commit, failure.clone());
                     self.finish(projection, commit);
                 }
@@ -351,12 +353,13 @@ impl Sweep<'_> {
         self.ordinals[projection].get(commit).copied().unwrap_or(index)
     }
 
-    /// Records that comparing the projection at `projection`'s extractions of `change`'s two revisions failed with `failure`, so a projection whose
-    /// comparisons keep failing the same way stops ([`Stops::compare_failed`]), and returns the failed cell.
-    fn compare_failed(&self, projection: usize, change: &Change, base: Value, failure: Value) -> Cell {
+    /// Records that comparing the projection at `projection`'s extractions of `change`'s two revisions failed with
+    /// `failure` for `reason`, so a projection whose comparisons keep failing the same way stops
+    /// ([`Stops::compare_failed`]), and returns the failed cell.
+    fn compare_failed(&self, projection: usize, change: &Change, base: Value, failure: Value, reason: &str) -> Cell {
         let ordinal = self.change_ordinals[projection].get(&(change.before.clone(), change.after.clone()));
         if let Some(&ordinal) = ordinal {
-            self.stops.compare_failed(&self.prepared[projection].0, ordinal, &failure);
+            self.stops.compare_failed(&self.prepared[projection].0, ordinal, reason);
         }
         failed(base, failure, BOTH)
     }
@@ -415,8 +418,18 @@ impl Sweep<'_> {
         }
     }
 
-    /// One projection on one change: its comparison, or why it failed.
+    /// One projection on one change: its comparison, or why it failed, recording a skipped one.
     fn cell(&self, projection: usize, change: &Change) -> Cell {
+        let cell = self.outcome(projection, change);
+        if cell.value["skipped"] == true {
+            self.stops
+                .skipped_change(&self.prepared[projection].0, &change.before, &change.after);
+        }
+        cell
+    }
+
+    /// One projection on one change: its comparison, or why it failed.
+    fn outcome(&self, projection: usize, change: &Change) -> Cell {
         let (id, definition) = &self.prepared[projection];
         let mut base = json!({"projection": id, "before": change.before, "after": change.after});
         if change.bot {
@@ -435,8 +448,11 @@ impl Sweep<'_> {
                 return failed(base, either(before.err(), after.err()), extracted);
             }
         };
+        if let Some(skipped) = self.stops.skip_comparison(id) {
+            return failed(base, skipped, BOTH);
+        }
         if let Some(error) = absent(&self.project, &before, &after) {
-            return self.compare_failed(projection, change, base, json!({"error": error}));
+            return self.compare_failed(projection, change, base, json!({"error": error}), &error);
         }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()).and_then(|comparison| {
             let counted = super::counts::counted(&comparison)?;
@@ -452,8 +468,21 @@ impl Sweep<'_> {
                 }
                 cell
             }
-            Err(error) => self.compare_failed(projection, change, base, json!({"error": format!("{error:#}")})),
+            Err(error) => {
+                let reason = comparison_reason(&error);
+                self.compare_failed(projection, change, base, json!({"error": format!("{error:#}")}), &reason)
+            }
         }
+    }
+}
+
+/// What makes two failed comparisons the same: a comparator that ran out of something the runtime bounds (its memory,
+/// say) failed the same way whatever limit its input's size gave it, which its message names; any other failure, by its
+/// whole message.
+pub(super) fn comparison_reason(error: &anyhow::Error) -> String {
+    match error.chain().find_map(|cause| cause.downcast_ref::<artifact::ComparatorFailed>()) {
+        Some(failed) if failed.out_of_bounds() => format!("{} failed ({})", failed.comparator, failed.code),
+        _ => format!("{error:#}"),
     }
 }
 

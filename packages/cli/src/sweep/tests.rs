@@ -717,13 +717,13 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     assert!(stops.skip("p", "next").is_some());
     assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
     // Failed comparisons run among changes, apart from failed extractions, which number revisions.
-    let memory = json!({"error": "Comparator api-compatibility failed (memory-limit)"});
+    let memory = "Comparator api-compatibility failed (memory-limit)";
     let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
     failed(&stops, 0, "Comparator api-compatibility failed (memory-limit)");
-    stops.compare_failed("p", 1, &memory);
-    stops.compare_failed("p", 2, &memory);
+    stops.compare_failed("p", 1, memory);
+    stops.compare_failed("p", 2, memory);
     assert!(stops.skip("p", "next").is_none());
-    stops.compare_failed("p", 3, &memory);
+    stops.compare_failed("p", 3, memory);
     assert!(
         stops.skip("p", "next").unwrap()["error"]
             .as_str()
@@ -732,9 +732,61 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     );
     let stops = super::stops::Stops::new(super::StopEarly::Never);
     for index in 0..5 {
-        stops.compare_failed("p", index, &memory);
+        stops.compare_failed("p", index, memory);
     }
     assert!(stops.skip("p", "next").is_none());
+}
+
+#[test]
+fn failures_are_the_same_whatever_revision_or_limit_they_name() {
+    // A Git command that timed out on each revision names it, in full or abbreviated.
+    let commit = "4c8be4122a5f0e1d2c3b4a5968778695a4b3c2d1";
+    let timed_out = |commit: &str| format!("`git ls-tree -r -z {commit}` timed out after 60000 ms (at {})", &commit[..12]);
+    assert_eq!(
+        super::stops::without_revision(&timed_out(commit), commit),
+        "`git ls-tree -r -z <revision>` timed out after 60000 ms (at <revision>)"
+    );
+    let other = "9f0e8d7c6b5a4938271605f4e3d2c1b0a9876543";
+    assert_eq!(
+        super::stops::without_revision(&timed_out(commit), commit),
+        super::stops::without_revision(&timed_out(other), other)
+    );
+    // Hex digits that aren't the commit's, or too few of them, stay.
+    assert_eq!(
+        super::stops::without_revision("deadbeef 4c8be4 added", commit),
+        "deadbeef 4c8be4 added"
+    );
+    // A comparator out of memory fails the same way whatever limit its input's size gave it; other failures by their
+    // whole message.
+    let failed = |code: &'static str, message: &str| {
+        anyhow::Error::new(crate::artifact::ComparatorFailed {
+            comparator: "Comparator api-compatibility".to_owned(),
+            code,
+            message: message.to_owned(),
+        })
+    };
+    let limit = |bytes: usize| {
+        failed(
+            "memory-limit",
+            &format!("comparator tried to grow its memory beyond the {bytes}-byte limit"),
+        )
+    };
+    assert_eq!(
+        super::run::comparison_reason(&limit(268_435_456)),
+        "Comparator api-compatibility failed (memory-limit)"
+    );
+    assert_eq!(
+        super::run::comparison_reason(&limit(268_435_456)),
+        super::run::comparison_reason(&limit(301_989_888))
+    );
+    assert_eq!(
+        super::run::comparison_reason(&failed("comparator-error", "no rule for kind")),
+        "Comparator api-compatibility failed (comparator-error): no rule for kind"
+    );
+    assert_eq!(
+        format!("{:#}", limit(268_435_456)),
+        "Comparator api-compatibility failed (memory-limit): comparator tried to grow its memory beyond the 268435456-byte limit"
+    );
 }
 
 #[test]
@@ -1709,12 +1761,11 @@ fn a_reused_change_between_failures_breaks_their_run() {
     assert!(swept.notes.is_empty(), "{:?}", swept.notes);
 }
 
-/// A projection whose comparator fails the same way on 3 consecutive changes, though both revisions of each extracted,
-/// has the rest of its revisions skipped rather than extracted only for its comparator to fail again, each skipped cell
-/// and the sweep's note saying why.
-#[test]
+/// Sweeps, newest first, the changes between consecutive commits of `contents` (each a revision's `file.txt`) with a
+/// projection `a` whose comparator file can't compile, so every comparison fails the same way: its cells, what the
+/// sweep says, and how many extractions it ran.
 #[cfg(unix)]
-fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
+fn broken_comparator_sweep(contents: &[&str]) -> (Vec<serde_json::Value>, super::Swept, usize) {
     let repository = tempfile::tempdir().unwrap();
     let cache = tempfile::tempdir().unwrap();
     let root = repository.path();
@@ -1745,16 +1796,17 @@ fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
         .to_string(),
     )
     .unwrap();
-    let revisions: Vec<String> = (0..7)
-        .map(|revision| {
-            std::fs::write(root.join("file.txt"), revision.to_string()).unwrap();
+    let revisions: Vec<String> = contents
+        .iter()
+        .enumerate()
+        .map(|(revision, content)| {
+            std::fs::write(root.join("file.txt"), content).unwrap();
             git(&["add", "-A"]);
-            git(&["commit", "-q", "-m", &revision.to_string()]);
+            git(&["commit", "-q", "--allow-empty", "-m", &revision.to_string()]);
             git(&["rev-parse", "HEAD"])
         })
         .collect();
-    // Newest first, as a sweep takes them.
-    let changes: Vec<Change> = (0..6)
+    let changes: Vec<Change> = (0..revisions.len() - 1)
         .rev()
         .map(|before| super::Change {
             before: revisions[before].clone(),
@@ -1784,7 +1836,17 @@ fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
         &|cell| cells.lock().unwrap().push(cell.value),
     )
     .unwrap();
-    let cells = cells.into_inner().unwrap();
+    let extractions = std::fs::read_to_string(&log).map_or(0, |log| log.lines().count());
+    (cells.into_inner().unwrap(), swept, extractions)
+}
+
+/// A projection whose comparator fails the same way on 3 consecutive changes, though both revisions of each extracted,
+/// has the rest of its revisions skipped rather than extracted only for its comparator to fail again, each skipped cell
+/// and the sweep's note saying why.
+#[test]
+#[cfg(unix)]
+fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
+    let (cells, swept, extractions) = broken_comparator_sweep(&["0", "1", "2", "3", "4", "5", "6"]);
     assert_eq!(cells.len(), 6, "{cells:?}");
     assert!(cells.iter().all(|cell| cell["status"] == "failed"), "{cells:?}");
     let (skipped, compared): (Vec<_>, Vec<_>) = cells.iter().partition(|cell| cell["skipped"] == true);
@@ -1796,12 +1858,37 @@ fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
         skipped[0]["error"],
         format!("Skipped: it failed the same way comparing 3 consecutive changes before this one: {reason}")
     );
-    assert_eq!(std::fs::read_to_string(&log).unwrap().lines().count(), 4);
+    assert_eq!(extractions, 4);
     assert_eq!(
         swept.notes,
         vec![format!(
-            "a failed the same way comparing 3 consecutive changes, so the sweep skipped the 3 revisions it had left: {reason}"
+            "a failed the same way comparing 3 consecutive changes, so the sweep skipped its other 3 changes: {reason}"
         )]
+    );
+}
+
+/// Once its comparisons stopped a projection, a change whose revisions it already holds (here, every one: the
+/// revisions alternate between two trees, so all but two come from the sweep's cache) is skipped too, rather than
+/// compared only to fail again.
+#[test]
+#[cfg(unix)]
+fn a_stopped_comparator_skips_changes_whose_revisions_are_cached() {
+    let (cells, swept, extractions) = broken_comparator_sweep(&["a", "b", "a", "b", "a", "b", "a"]);
+    assert_eq!(extractions, 2);
+    let (skipped, compared): (Vec<_>, Vec<_>) = cells.iter().partition(|cell| cell["skipped"] == true);
+    assert_eq!((compared.len(), skipped.len()), (3, 3), "{cells:?}");
+    assert!(
+        skipped.iter().all(|cell| cell["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("Skipped: it failed the same way comparing 3")),
+        "{cells:?}"
+    );
+    assert_eq!(swept.notes.len(), 1, "{:?}", swept.notes);
+    assert!(
+        swept.notes[0].contains("so the sweep skipped its other 3 changes"),
+        "{:?}",
+        swept.notes
     );
 }
 

@@ -10,6 +10,7 @@
 //! revision it extracted in between, or hasn't finished, breaks a run; changes likewise among those it samples
 //! ([`Stops::compare_failed`]'s `index`).
 
+use super::constants::{MIN_COMMIT_ABBREVIATION, REVISION_PLACEHOLDER};
 use super::{CONSECUTIVE_FAILURES, CONSECUTIVE_TIMEOUTS};
 use crate::runtime::Prepared;
 use serde_json::{Value, json};
@@ -58,6 +59,8 @@ struct Projection {
     repeated: Option<Repeated>,
     /// Revisions skipped once it stopped.
     skipped: BTreeSet<String>,
+    /// Changes, by their before and after commits, whose cells were skipped once it stopped.
+    skipped_changes: BTreeSet<(String, String)>,
 }
 
 impl Projection {
@@ -108,12 +111,23 @@ impl Repeated {
         }
     }
 
-    /// The `skipped` revisions it skipped, as the sweep's note says them: its other revisions, after failing on
-    /// revisions, else the revisions it had left.
-    fn skipped(&self, skipped: usize) -> String {
+    /// What it skipped, as the sweep's note says it: its other revisions, after failing on revisions, else its other
+    /// changes.
+    fn skipped(&self, projection: &Projection) -> String {
         match self.step {
-            Step::Extraction => format!("its other {skipped}"),
-            Step::Comparison => format!("the {skipped} {} it had left", plural(skipped, "revision", "revisions")),
+            Step::Extraction => format!("its other {}", projection.skipped.len()),
+            Step::Comparison => {
+                let changes = projection.skipped_changes.len();
+                format!("its other {changes} {}", plural(changes, "change", "changes"))
+            }
+        }
+    }
+
+    /// How many it skipped, as [`Repeated::skipped`] counts them.
+    fn count(&self, projection: &Projection) -> usize {
+        match self.step {
+            Step::Extraction => projection.skipped.len(),
+            Step::Comparison => projection.skipped_changes.len(),
         }
     }
 }
@@ -157,11 +171,11 @@ impl Stops {
         projection.stopped |= consecutive(&projection.revisions, index) >= CONSECUTIVE_TIMEOUTS;
     }
 
-    /// Records that comparing `id`'s extractions of both revisions of the `index`th of its changes failed, described by
-    /// `failure` (its comparator's error, say), stopping it once it failed for the same reason ([`same_reason`]) on
+    /// Records that comparing `id`'s extractions of both revisions of the `index`th of its changes failed for `reason`
+    /// (its comparator ran out of memory, say), stopping it once it failed for the same reason on
     /// [`CONSECUTIVE_FAILURES`] consecutive changes: its comparator would only fail again on the next, after the
     /// extractions it needs, which can take minutes each.
-    pub(super) fn compare_failed(&self, id: &str, index: usize, failure: &Value) {
+    pub(super) fn compare_failed(&self, id: &str, index: usize, reason: &str) {
         if self.mode == StopEarly::Never {
             return;
         }
@@ -169,7 +183,25 @@ impl Stops {
         projections
             .entry(id.to_owned())
             .or_default()
-            .record(Step::Comparison, index, same_reason(failure));
+            .record(Step::Comparison, index, reason.to_owned());
+    }
+
+    /// The failure to record for `id`'s cell on a change whose revisions it has both extracted, when its comparisons
+    /// stopped it: its comparator would only fail again, though no extraction is left to skip (both were cached, or
+    /// extracted before it stopped). `None` when they didn't stop it.
+    pub(super) fn skip_comparison(&self, id: &str) -> Option<Value> {
+        let projections = self.projections.lock().unwrap();
+        let repeated = projections.get(id)?.repeated.as_ref()?;
+        matches!(repeated.step, Step::Comparison)
+            .then(|| json!({"error": format!("Skipped: it {} before this one: {}", repeated.failed(), repeated.reason), "skipped": true}))
+    }
+
+    /// Records that `id`'s cell on the change from `before` to `after` was skipped.
+    pub(super) fn skipped_change(&self, id: &str, before: &str, after: &str) {
+        let mut projections = self.projections.lock().unwrap();
+        if let Some(projection) = projections.get_mut(id) {
+            projection.skipped_changes.insert((before.to_owned(), after.to_owned()));
+        }
     }
 
     /// The failure to record for `id` at `commit` when `id` stopped, counting `commit` as skipped; `None` when it
@@ -217,12 +249,11 @@ impl Stops {
             .filter_map(|(id, _)| {
                 let projection = projections.get(id).filter(|projection| !projection.stopped)?;
                 let repeated = projection.repeated.as_ref()?;
-                let skipped = projection.skipped.len();
-                (skipped > 0).then(|| {
+                (repeated.count(projection) > 0).then(|| {
                     format!(
                         "{id} {}, so the sweep skipped {}: {}",
                         repeated.failed(),
-                        repeated.skipped(skipped),
+                        repeated.skipped(projection),
                         repeated.reason
                     )
                 })
@@ -239,6 +270,29 @@ pub(super) fn same_reason(failure: &Value) -> String {
         .or_else(|| failure["error"].as_str())
         .unwrap_or_default()
         .to_owned()
+}
+
+/// `text` with `commit`'s ID, whole or abbreviated to [`MIN_COMMIT_ABBREVIATION`] hex digits or more, replaced by
+/// [`REVISION_PLACEHOLDER`], so a failure that names the revision it failed on (a Git command that timed out on it,
+/// say) reads the same on every revision.
+pub(super) fn without_revision(text: &str, commit: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(|character: char| character.is_ascii_hexdigit()) {
+        result.push_str(&rest[..start]);
+        let length = rest[start..]
+            .find(|character: char| !character.is_ascii_hexdigit())
+            .unwrap_or(rest.len() - start);
+        let digits = &rest[start..start + length];
+        if digits.len() >= MIN_COMMIT_ABBREVIATION && commit.starts_with(digits) {
+            result.push_str(REVISION_PLACEHOLDER);
+        } else {
+            result.push_str(digits);
+        }
+        rest = &rest[start + length..];
+    }
+    result.push_str(rest);
+    result
 }
 
 /// Records `row` in `rows`, replacing an earlier row for its projection: a

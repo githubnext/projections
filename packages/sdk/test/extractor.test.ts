@@ -216,7 +216,9 @@ test('result writes what JSON.stringify would, with its numbers and reserved for
       instance: new Limits(),
       boxed: [new Number(1e308)],
       dropped: {exactNumber: '12', extra: undefined},
-    }}]})`,
+      droppedLater: {exactNumber: '12', extra: {toJSON: () => undefined}},
+      boxedLater: {toJSON: () => new Number(1e308)},
+    }}], metadata: {toJSON: () => ({limit: 1e308})}})`,
   )
   assert.deepEqual(JSON.parse(written), {
     protocolVersion: 0,
@@ -232,9 +234,12 @@ test('result writes what JSON.stringify would, with its numbers and reserved for
           instance: {max: {exactNumber: '9223372036854775807'}},
           boxed: [{exactNumber: '1e+308'}],
           dropped: {'~exactNumber': '12'},
+          droppedLater: {'~exactNumber': '12'},
+          boxedLater: {exactNumber: '1e+308'},
         },
       },
     ],
+    metadata: {limit: {exactNumber: '1e+308'}},
   })
 })
 

@@ -73,8 +73,18 @@ test("a link's shaft runs into its arrowhead in one straight piece, however shor
   const pieces = []
   for (let step = 0; step <= 320; step++) {
     const y = 54 + step / 10
-    const link = {points: [{x: 506, y}, {x: 440, y: 54}], sides: ['left', 'right'], shape: 'curved', tracks: [0]}
-    const numbers = linkPath(link).match(/-?\d+(\.\d+)?/gu).map(Number)
+    const link = {
+      points: [
+        {x: 506, y},
+        {x: 440, y: 54},
+      ],
+      sides: ['left', 'right'],
+      shape: 'curved',
+      tracks: [0],
+    }
+    const numbers = linkPath(link)
+      .match(/-?\d+(\.\d+)?/gu)
+      .map(Number)
     const points = []
     for (let index = 0; index + 1 < numbers.length; index += 2) points.push({x: numbers[index], y: numbers[index + 1]})
     // Cubics after the move to the first point, by their four points; those straight along the arrowhead's line.

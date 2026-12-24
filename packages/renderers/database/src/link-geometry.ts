@@ -98,8 +98,8 @@ export function linkRoute(link: Pick<FrameLink, 'points' | 'sides' | 'shape' | '
  * (as a scope switch moves a row), and drawn as a piece of its own, a stub that short reads as part of the turn.
  */
 function beforeLeadIn(route: Spline): number {
-  const end = route.at(-1)!
-  const onLine = (point: {y: number}) => Math.abs(point.y - end.y) <= pointEpsilon
+  const end = route.at(-1)
+  const onLine = (point: {y: number}) => end !== undefined && Math.abs(point.y - end.y) <= pointEpsilon
   let start = route.length - 1 - cubicPoints
   while (start >= cubicPoints && route.slice(start - cubicPoints, start).every(onLine)) start -= cubicPoints
   return start + 1
@@ -110,6 +110,6 @@ export function linkPath(link: FrameLink, outset = 0): string {
   if (!link.points.length) return ''
   const route = linkRoute(link)
   const head = linkHead(link, outset)
-  const kept = beforeLeadIn(route)
-  return splinePath(joinSplines(route.slice(0, kept), lineSpline(route[kept - 1]!, head.base)))
+  const shaft = route.slice(0, beforeLeadIn(route))
+  return splinePath(joinSplines(shaft, lineSpline(shaft.at(-1) ?? head.base, head.base)))
 }

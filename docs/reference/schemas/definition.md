@@ -17,7 +17,6 @@ definitions into [`packages/schemas/schemas/definition/v0.json`](../../../packag
 | `comparator` | [`builtinComparator`](#builtincomparator) or [`comparatorFile`](#comparatorfile) or object or object or object |  | How changes are matched, explained and ordered. A built-in comparator's ID (`api-compatibility`) or an object with `builtin` names a comparator that ships with the CLI; a path or an object with `file` names a custom comparator file (`comparator.yaml` or `<name>.comparator.yaml`); an object with neither is the default comparator, with its options. Omitted, the default comparator with no options. |
 | `renderer` | [`renderer`](#renderer) | Yes |  |
 | `inputs` | [`data`](extraction.md#data) |  |  |
-| `reservedForms` | [`reservedForms`](extraction.md#reservedforms) |  | The reserved forms (see "Reserved forms" in the extractions contract) its `inputs` and comparator options hold escaped, and hold as forms. Without it, none: they are read literally. |
 | `correspondence` | map of array of string |  |  |
 | `execution` | object |  |  |
 | `execution.timeoutMs` | integer |  | At least 1. At most 3600000. |

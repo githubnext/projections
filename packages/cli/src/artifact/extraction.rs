@@ -126,30 +126,14 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
         .as_str()
         .context("Extraction digest mismatch: the document has no digest")?;
     ensure!(
-        hex(digest, &[64]) && (canonical["digest"].as_str() == Some(digest) || saved_before_reserved_forms(&value["extraction"], digest)?),
+        hex(digest, &[64]) && canonical["digest"].as_str() == Some(digest),
         "Extraction digest mismatch: {DIGEST_MISMATCH}"
     );
     Ok(json!({
         "format": "projections.extraction", "version": 0,
         "projection": metadata, "extraction": extraction,
-        "provenance": normalized_provenance, "digest": canonical["digest"],
+        "provenance": normalized_provenance, "digest": digest,
     }))
-}
-
-/// Whether `digest` is the digest of `saved` as it was saved, before the Engine escaped reserved forms it doesn't
-/// declare ("Reserved forms" in the extractions contract): an extraction saved by an earlier release can hold a literal
-/// `{"exactNumber": …}` the Engine now escapes, which changes its digest though its content is intact. Read as declaring
-/// them, nothing is escaped, so its digest is checked against exactly what was saved; the document then keeps the escaped
-/// extraction and its digest.
-fn saved_before_reserved_forms(saved: &Value, digest: &str) -> Result<bool> {
-    let field = projections_engine::reserved_forms::FIELD;
-    if saved.get(field).is_some() {
-        return Ok(false);
-    }
-    let mut declared = saved.clone();
-    declared[field] = json!(projections_engine::reserved_forms::NAMES);
-    let canonical = crate::engine("canonicalize", json!({"extraction": declared}))?;
-    Ok(canonical["digest"].as_str() == Some(digest))
 }
 
 /// Why a saved extraction's digest doesn't match it, and what to do instead.

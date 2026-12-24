@@ -28,6 +28,13 @@ function written(directory, names = []) {
   }
 }
 
+/** The generation store's snapshot a case's `generations` entries make, as JSON Lines, written in its directory. */
+function snapshot(directory, entries) {
+  const file = join(directory, '.generations.jsonl')
+  writeFileSync(file, entries.map(entry => `${JSON.stringify(entry)}\n`).join(''))
+  return file
+}
+
 /**
  * A protocol case ready for a driver: its revision, a fresh directory holding its `files`, in place of the root its
  * request names, in the request and in what it expects, so an SDK that opens the revision when it reads the request
@@ -37,10 +44,11 @@ function preparedProtocol(testCase) {
   const {directory, cleanup} = temporary()
   written(directory, testCase.files)
   const named = testCase.stdin.repository.root
-  const stdin =
+  const request =
     named === undefined
       ? testCase.stdin
       : {...testCase.stdin, repository: {...moved(testCase.stdin.repository, named, directory), root: directory}}
+  const stdin = testCase.generations ? {...request, generations: {file: snapshot(directory, testCase.generations)}} : request
   const outcomes = Object.fromEntries(['expected', 'report'].filter(key => testCase[key] !== undefined).map(key => [key, testCase[key]]))
   const expected = named === undefined ? outcomes : moved(outcomes, named, directory)
   return {testCase: {...testCase, stdin, ...expected}, cleanup}

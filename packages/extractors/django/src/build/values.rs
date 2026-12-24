@@ -11,10 +11,16 @@ pub fn value(expr: &Expr) -> Value {
         Expr::Str(text) => json!(text),
         Expr::Number(text) => {
             let plain = text.replace('_', "");
+            let digits = plain.strip_prefix('-').unwrap_or(&plain);
+            let integer = !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit());
+            // Every integer exactly, past 64 bits as its digits; the extraction writes one past JavaScript's
+            // safe-integer range as an exact number.
             plain
                 .parse::<i64>()
                 .map(Value::from)
                 .ok()
+                .or_else(|| plain.parse::<u64>().ok().map(Value::from))
+                .or_else(|| integer.then(|| projections_extractor_sdk::numbers::parse(&plain).ok()).flatten())
                 .or_else(|| plain.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map(Value::Number))
                 .unwrap_or_else(|| json!({"expression": text}))
         }

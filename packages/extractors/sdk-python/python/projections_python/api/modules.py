@@ -4,6 +4,8 @@ explore` applies in Rust too (`packages/extractors/python-api/src/modules.rs`)."
 
 from __future__ import annotations
 
+import bisect
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from .constants import PACKAGE_INIT, SOURCE_EXTENSION, STUB_EXTENSION
@@ -22,7 +24,7 @@ class ModuleFile:
     package: bool
 
 
-def modules(package: Package, files: list[str]) -> list[ModuleFile]:
+def modules(package: Package, files: Sequence[str]) -> list[ModuleFile]:
     """The modules of `package` among `files` (sorted, relative to the project), sorted by name. A file whose path isn't a
     dotted Python identifier (a `my-scripts/` directory, `setup-helpers.py`) can't be imported, so it isn't one."""
     found: dict[str, tuple[str, bool, bool]] = {}
@@ -36,16 +38,13 @@ def modules(package: Package, files: list[str]) -> list[ModuleFile]:
         found[name] = (path, is_package, stub)
 
     if package.module:
-        listed = set(files)
         for extension in (SOURCE_EXTENSION, STUB_EXTENSION):
             path = f"{package.path}.{extension}"
-            if path in listed:
+            if _contains(files, path):
                 add(package.name, path, False)
     else:
         prefix = f"{package.path}/"
-        for file in files:
-            if not file.startswith(prefix):
-                continue
+        for file in _under(files, prefix):
             relative = file[len(prefix) :]
             if "." not in relative:
                 continue
@@ -64,6 +63,20 @@ def modules(package: Package, files: list[str]) -> list[ModuleFile]:
         for name, (path, is_package, _) in sorted(found.items())
         if not _excluded(package, name, is_package)
     ]
+
+
+def _contains(files: Sequence[str], path: str) -> bool:
+    """Whether `path` is one of `files`, sorted."""
+    index = bisect.bisect_left(files, path)
+    return index < len(files) and files[index] == path
+
+
+def _under(files: Sequence[str], prefix: str) -> Iterator[str]:
+    """The files of `files`, sorted, that start with `prefix`, found by where they start rather than by reading all."""
+    index = bisect.bisect_left(files, prefix)
+    while index < len(files) and files[index].startswith(prefix):
+        yield files[index]
+        index += 1
 
 
 def _excluded(package: Package, name: str, is_package: bool) -> bool:

@@ -236,6 +236,42 @@ fn a_revision_without_the_manifest_is_absent_and_runs_nothing() {
 }
 
 #[test]
+fn an_empty_list_of_packages_finds_them_from_the_manifest_so_a_revision_without_it_runs_nothing() {
+    let root = scratch();
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {"root": "lib", "packages": []}});
+    let extraction = testing::extract(&testing::context(&root, definition), collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["lib/pyproject.toml"]));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_revision_before_the_manifest_a_glob_scope_declares_is_absent() {
+    let root = scratch();
+    fs::write(root.join("README.md"), "# Before the package\n").unwrap();
+    // The runner expands the declared globs against the revision: nothing matches them here.
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "api", "definition": {"id": "api", "extractor": ID, "inputs": {}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root,
+            "project": "",
+            "scope": [".projections-scope-matches-nothing"],
+            "declaredScope": ["**/pyproject.toml", "**/*.py"],
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap().with_tools(|call| panic!("{} ran", call.argv[0]));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["pyproject.toml"]));
+    assert_eq!(extraction["entities"], json!([]));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn an_application_without_a_package_fails_and_names_the_input_that_fixes_it() {
     let root = scratch();
     fs::write(root.join(PYPROJECT), "[project]\nname = \"site\"\n").unwrap();

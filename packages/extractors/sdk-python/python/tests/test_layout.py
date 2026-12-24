@@ -125,6 +125,29 @@ class ModulesTest(unittest.TestCase):
         found = [(module.name, module.path, module.package) for module in modules(package, files)]
         self.assertEqual(found, [("acme", "src/acme/__init__.py", True), ("acme.core", "src/acme/core.pyi", False)])
 
+    def test_a_packages_modules_are_found_where_its_files_start_without_reading_the_others(self):
+        class Counted(list):
+            """A sorted listing that counts how many of its files are read."""
+
+            reads = 0
+
+            def __getitem__(self, index):
+                Counted.reads += 1
+                return super().__getitem__(index)
+
+            def __iter__(self):
+                Counted.reads += len(self)
+                return super().__iter__()
+
+        others = [f"docs/page{index:05}.md" for index in range(5000)] + [f"zeta/m{index:05}.py" for index in range(5000)]
+        files = Counted(sorted([*others, "src/acme/__init__.py", "src/acme/core.py", "src/acme.py"]))
+        package = Package("acme", "src/acme", False, "project.name")
+        found = [(module.name, module.path) for module in modules(package, files)]
+        self.assertEqual(found, [("acme", "src/acme/__init__.py"), ("acme.core", "src/acme/core.py")])
+        single = Package("acme", "src/acme", True, "project.name")
+        self.assertEqual([module.path for module in modules(single, files)], ["src/acme.py"])
+        self.assertLess(Counted.reads, 100)
+
 
 if __name__ == "__main__":
     unittest.main()

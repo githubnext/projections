@@ -113,11 +113,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
 }
 
 /// Whether the revision lacks the manifest the library reads, when that is all it would find: valid inputs that name
-/// no packages. Anything else, and any input the library refuses, is the program's to say.
+/// no packages (`inputs.packages` missing or empty, which finds them from the manifest). Anything else, and any input
+/// the library refuses, is the program's to say.
 fn without_manifest(cx: &Context) -> Result<bool> {
     let inputs = &cx.definition()["inputs"];
     let valid = |name: &str| inputs.get(name).is_none_or(|value| text(value, name).is_ok());
-    if inputs.get("packages").is_some() || !valid("root") || !valid("python") {
+    let names_none = inputs
+        .get("packages")
+        .is_none_or(|packages| packages.as_array().is_some_and(Vec::is_empty));
+    if !names_none || !valid("root") || !valid("python") {
         return Ok(false);
     }
     let root = inputs.get("root").and_then(Value::as_str).unwrap_or(".");
@@ -129,10 +133,8 @@ fn without_manifest(cx: &Context) -> Result<bool> {
     } else {
         format!("{root}/{PYPROJECT}")
     };
-    // Checked as the subject only when it is missing, so the program's own check of it is the only one that finds it.
-    if cx.exists(&manifest)? {
-        return Ok(false);
-    }
+    // The subject, as the library checks it: absent too where a declared scope's glob holds it but the revision lacks it.
+    // When it exists, the program reads it and says the extraction is present.
     Ok(!cx.subject_exists(&manifest)?)
 }
 

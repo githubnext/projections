@@ -426,13 +426,6 @@ test("an exact number is a one-key object holding a number's canonical text, and
   }
   const value = {exactNumber: '9223372036854775807'}
   assert.equal(validate('extraction', {...extraction, metadata: {max: value, bounds: [value, {nested: value}]}}), true)
-  // An extraction or a definition declares the reserved forms its free-form data holds, each known and once.
-  assert.equal(validate('extraction', {...extraction, reservedForms: ['exactNumber']}), true)
-  assert.equal(validate('definition', {...definition, reservedForms: ['exactNumber']}), true)
-  for (const reservedForms of [['exactNumber', 'exactNumber'], ['bigint'], 'exactNumber']) {
-    assert.equal(validate('extraction', {...extraction, reservedForms}), false, JSON.stringify(reservedForms))
-    assert.equal(validate('definition', {...definition, reservedForms}), false, JSON.stringify(reservedForms))
-  }
 })
 
 test('comparison schema bounds shapes structurally without replacing engine validation', () => {

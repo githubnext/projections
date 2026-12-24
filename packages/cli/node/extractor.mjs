@@ -131,445 +131,6 @@ function described(value) {
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
 }
-// ../schemas/dist/constants.js
-/** The field an extraction or a definition declares the reserved forms its free-form data holds in. */
-const reservedFormsField = 'reservedForms'
-/**
- * Colors a definition may give a kind (`presentation.kinds.<kind>.color`): a meaning (`danger`, `warning`, `success`,
- * `info`, `neutral`) or one of the theme's sixteen categorical hues, in palette order. Renderers paint them with theme
- * tokens, never a fixed value, so they follow every host's theme.
- */
-const kindTones = ['danger', 'warning', 'success', 'info', 'neutral']
-/** The theme's sixteen categorical hues a kind may take, in palette order. */
-const kindHues = [
-  'blue',
-  'teal',
-  'pink',
-  'lime',
-  'purple',
-  'cyan',
-  'indigo',
-  'sky',
-  'orange',
-  'green',
-  'red',
-  'violet',
-  'emerald',
-  'rose',
-  'amber',
-  'citron',
-]
-;[...kindTones, ...kindHues]
-String.raw`^[A-Za-z_][A-Za-z0-9_]*(\([A-Za-z0-9_]+\))?$`
-/** Who can use a declaration or accessor: everyone, or only subclasses (and, for .NET's `protected internal`, its assembly). */
-const visibility = {
-  type: 'enum',
-  values: ['public', 'protected'],
-}
-/** The kinds of declaration every ecosystem's contract facts name; `term` keeps the ecosystem's own word. */
-const apiDeclarations = [
-  'package',
-  'module',
-  'class',
-  'struct',
-  'union',
-  'enum',
-  'interface',
-  'alias',
-  'type',
-  'function',
-  'method',
-  'constructor',
-  'property',
-  'field',
-  'variant',
-  'constant',
-  'variable',
-  'event',
-  'index',
-  'call',
-  'construct',
-  'associated-type',
-  'implementation',
-  're-export',
-  'macro',
-]
-const apiType = {
-  type: 'record',
-  name: 'typeRef',
-  about: 'A type where values flow: its text as the language writes it, and, when the extractor resolves it, its union constituents.',
-  fields: {
-    text: {
-      type: 'string',
-      required: true,
-      description: 'The type as the language writes it, such as `System.Int32` or `number | undefined`.',
-    },
-    union: {
-      type: 'array',
-      items: {
-        type: 'record',
-        name: 'constituent',
-        about: 'One member of a union type.',
-        fields: {
-          text: {
-            type: 'string',
-            required: true,
-            description: 'The constituent as the language writes it, such as `"low"`.',
-          },
-          primitive: {
-            type: 'string',
-            description: 'The primitive it is, or a literal of it widens to, such as `string` or `undefined`; absent for other types.',
-          },
-          array: {
-            type: 'enum',
-            values: ['mutable', 'readonly'],
-            description:
-              "The language's own array it is, as the compiler recognizes it, when its text writes it as one with its elements: `mutable` (TypeScript's `T[]`, written `Array<T>`) or `readonly` (`readonly T[]`, written `ReadonlyArray<T>`); absent for other types, including an array written by an alias's name and a type of the project's that has an array's name.",
-          },
-        },
-      },
-      description: 'Each constituent of the type, a single one when it is no union; absent when the extractor resolves no unions.',
-    },
-  },
-}
-const apiTypeParameters = {
-  type: 'array',
-  items: {
-    type: 'record',
-    name: 'typeParameter',
-    about: 'A generic parameter.',
-    fields: {
-      name: {
-        type: 'string',
-        required: true,
-        description: "The parameter's name, such as `T` or Rust's lifetime `'a`.",
-      },
-      constraints: {
-        type: 'strings',
-        required: true,
-        description: 'What an argument must satisfy, each as the language writes it: bounds, constraints or a single constraint type.',
-      },
-      default: {
-        type: 'string',
-        description: 'The argument used when none is given.',
-      },
-      type: {
-        type: 'string',
-        description: "A value parameter's type, such as a Rust `const` generic's `usize`.",
-      },
-    },
-  },
-}
-const apiContract = {
-  type: 'record',
-  name: 'contract',
-  about:
-    "The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false. Facts only one ecosystem's rules read are in `native`.",
-  fields: {
-    declaration: {
-      type: 'enum',
-      values: apiDeclarations,
-      required: true,
-      description: 'What kind of declaration it is.',
-    },
-    term: {
-      type: 'text',
-      required: true,
-      description:
-        "The ecosystem's own word for the kind of declaration, such as Rust's `trait-method`, Go's `func` or .NET's `record class`; a change of `term` is a change of kind.",
-    },
-    visibility: {
-      ...visibility,
-      required: true,
-      description: 'Who can use it.',
-    },
-    static: {
-      type: 'boolean',
-      description: 'It belongs to its type rather than to instances.',
-    },
-    abstract: {
-      type: 'boolean',
-      description:
-        "It has no implementation: implementers or subclasses must provide it (.NET `abstract` members and interface members without a default body, TypeScript's `abstract`, Rust trait items without a default, Go interface methods); a class that is abstract can't be instantiated.",
-    },
-    sealed: {
-      type: 'boolean',
-      description:
-        "Consumers can't inherit or implement it: a .NET type that is sealed, static or has no accessible constructor; a Rust trait with a supertrait outside the public API; a Go interface with unexported methods.",
-    },
-    readonly: {
-      type: 'boolean',
-      description:
-        "Consumers can read it but not assign it: .NET `readonly` fields, TypeScript `readonly` properties, Rust statics that aren't `mut`.",
-    },
-    required: {
-      type: 'boolean',
-      description: 'Code creating an instance must set it: .NET `required` members.',
-    },
-    optional: {
-      type: 'boolean',
-      description: 'It may be absent: a TypeScript optional (`?`) member.',
-    },
-    nonExhaustive: {
-      type: 'boolean',
-      description:
-        'It may gain members without a breaking change, so consumers may not match every variant or name every field in literals and patterns: Rust `#[non_exhaustive]`.',
-    },
-    hiddenMembers: {
-      type: 'boolean',
-      description:
-        "It has fields or variants consumers can't see, so they can't construct it from its fields or destructure it exhaustively: Rust private fields and hidden variants.",
-    },
-    type: {
-      ...apiType,
-      description:
-        "Its type: a field's, property's, variable's, constant's or event's; the type an alias names; the type an implementation is for; a Go function's or method's type.",
-    },
-    value: {
-      type: 'string',
-      description: "A constant's or enum member's value, as the language writes it.",
-    },
-    underlying: {
-      type: 'string',
-      description: "The type an enum or a defined type is represented by: a .NET enum's, a Go defined type's.",
-    },
-    source: {
-      type: 'string',
-      description: 'What a re-export re-exports, as a path.',
-    },
-    access: {
-      type: 'record',
-      name: 'access',
-      about: "A property's accessors, each with who can use it; an accessor that is absent doesn't exist.",
-      fields: {
-        read: {
-          ...visibility,
-          description: 'The getter.',
-        },
-        write: {
-          ...visibility,
-          description: 'The setter.',
-        },
-        init: {
-          ...visibility,
-          description: 'An accessor that sets it only while an instance is created: .NET `init`.',
-        },
-      },
-      description: "A property's accessors.",
-    },
-    attributes: {
-      type: 'strings',
-      description: 'Its attributes or annotations, each as the language writes it, such as .NET `System.ObsoleteAttribute("Use Run")`.',
-    },
-    signatures: {
-      type: 'array',
-      items: {
-        type: 'record',
-        name: 'signature',
-        about: 'One way to call or construct a declaration.',
-        fields: {
-          parameters: {
-            type: 'array',
-            required: true,
-            items: {
-              type: 'record',
-              name: 'parameter',
-              about: 'A parameter, in position order.',
-              fields: {
-                name: {
-                  type: 'string',
-                  required: true,
-                  description: "The parameter's name.",
-                },
-                type: {
-                  ...apiType,
-                  required: true,
-                  description: "The parameter's type.",
-                },
-                optional: {
-                  type: 'boolean',
-                  required: true,
-                  description: 'Callers may omit it.',
-                },
-                variadic: {
-                  type: 'boolean',
-                  required: true,
-                  description: 'It takes any number of arguments: a TypeScript rest parameter, a .NET `params` array.',
-                },
-                default: {
-                  type: 'string',
-                  description: 'The value an omitted argument takes, as the language writes it.',
-                },
-                passing: {
-                  type: 'enum',
-                  values: ['value', 'ref', 'out', 'in', 'ref readonly'],
-                  required: true,
-                  description: 'How the argument is passed: by `value`, or by reference as .NET `ref`, `out`, `in` and `ref readonly`.',
-                },
-                attributes: {
-                  type: 'strings',
-                  description: "The parameter's attributes, as the language writes them.",
-                },
-              },
-            },
-            description: 'Its parameters, in order.',
-          },
-          returns: {
-            ...apiType,
-            required: true,
-            description: "What a call returns; a constructor its instance, or the language's void.",
-          },
-          returnAttributes: {
-            type: 'strings',
-            description: 'Attributes of what it returns, as the language writes them.',
-          },
-          typeParameters: {
-            ...apiTypeParameters,
-            description: 'Its generic parameters.',
-          },
-        },
-      },
-      description:
-        'How it is called or constructed: one signature, or each overload in order. An indexer has one, whose parameters are its keys.',
-    },
-    typeParameters: {
-      ...apiTypeParameters,
-      description: "Its generic parameters; a callable's are its signatures'.",
-    },
-    supertypes: {
-      type: 'array',
-      items: {
-        type: 'record',
-        name: 'supertype',
-        about: 'A type a declaration derives from or implements.',
-        fields: {
-          relation: {
-            type: 'enum',
-            values: ['extends', 'implements'],
-            required: true,
-            description:
-              'Whether it derives from the type (a base class, a supertrait, an interface an interface extends) or implements it.',
-          },
-          type: {
-            type: 'string',
-            required: true,
-            description: 'The type, as the language writes it.',
-          },
-        },
-      },
-      description:
-        'What it derives from or implements, as its ecosystem lists them: .NET base types and every implemented interface, TypeScript heritage clauses, Rust supertraits and the trait an implementation implements, the Go interfaces of the package a type implements.',
-    },
-    constraints: {
-      type: 'strings',
-      description: 'What an associated type must satisfy, each as the language writes it.',
-    },
-    printed: {
-      type: 'string',
-      description:
-        "The declaration as its language's own toolchain prints it (TypeScript's declaration emit), normalized: a container's text leaves out the members drawn as declarations of their own. A change only this fact shows is still a change, classified `unknown`; a `printed` present on only one side of a comparison is ignored.",
-    },
-    native: {
-      type: 'object',
-      description:
-        "Ecosystem-specific facts, read only by that ecosystem's compatibility rules. Each public API extractor documents its own.",
-    },
-  },
-}
-// ../schemas/dist/database-rules.js
-/** The typed `data` fields of `database/v0`'s entities and relationships. */
-const databaseRules = [
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['table', 'view', 'enum'],
-    fields: {
-      namespace: {
-        type: 'nullable-string',
-        description:
-          "The database namespace the item is in: its schema, such as PostgreSQL's `billing`, or what the database calls it (a catalog-qualified `sales.billing`, a MySQL database). Null or absent when the item is in the default one, or it's unknown.",
-      },
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['column'],
-    fields: {
-      type: {
-        type: 'text',
-        required: true,
-        description: "The column's type as the framework or source declares it, such as Prisma's `String` or Django's `CharField`.",
-      },
-      databaseType: {
-        type: 'nullable-string',
-        description: "The column's native database type with its arguments, such as `varchar(200)`; null or absent when unknown.",
-      },
-      nullable: {
-        type: 'boolean',
-        description: 'Whether the column accepts null.',
-      },
-      list: {
-        type: 'boolean',
-        description: "Whether the column holds a list of `type` values, such as Prisma's `String[]`.",
-      },
-      primaryKey: {
-        type: 'boolean',
-        description: "Whether the column is (part of) its table's primary key.",
-      },
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['constraint'],
-    fields: {
-      type: {
-        type: 'string',
-        description: 'The kind of constraint, such as `primary-key`, `unique` or `foreign-key`.',
-      },
-      table: {
-        type: 'string',
-        description: "The constrained table's label, when no relationship connects them.",
-      },
-      columns: {
-        type: 'strings',
-        description: 'The constrained columns, by label.',
-      },
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'entities',
-    kinds: ['primary-key'],
-    fields: {
-      table: {
-        type: 'string',
-        description: "The keyed table's label, when no relationship connects them.",
-      },
-      columns: {
-        type: 'strings',
-        description: 'The key columns, by label.',
-      },
-    },
-  },
-  {
-    schema: 'database/v0',
-    collection: 'relationships',
-    kinds: ['foreign-key', 'relation'],
-    fields: {
-      columns: {
-        type: 'strings',
-        description: 'The dependent table’s columns, by label, when the relationship connects tables.',
-      },
-      principalColumns: {
-        type: 'strings',
-        description: 'The referenced columns, by label, in the order of `columns`.',
-      },
-    },
-  },
-]
-;[{...apiContract}, ...databaseRules]
 // src/extractor/exact-numbers.ts
 /** The reserved name of an exact number. */
 const exactNumber = 'exactNumber'
@@ -615,52 +176,35 @@ function colliding(value) {
   if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === exactNumber) return entry
   else return void 0
 }
-/** How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or wrote any. */
-var Writer = class {
-  declared = false
-  escaping
-  constructor(escaping) {
-    this.escaping = escaping
+/** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
+function writtenFields(fields) {
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, writtenValue(value)]))
+}
+function writtenValue(value) {
+  if (value instanceof HeldNumber) return exact(value.text)
+  if (typeof value === 'number' || typeof value === 'bigint') {
+    const text = exactText(value)
+    if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
+    else return exact(text)
   }
-  /** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
-  fields(fields) {
-    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, this.value(value)]))
-  }
-  value(value) {
-    if (value instanceof HeldNumber) {
-      this.declared = true
-      return exact(value.text)
-    }
-    if (typeof value === 'number' || typeof value === 'bigint') {
-      const text = exactText(value)
-      if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
-      this.declared = true
-      return exact(text)
-    }
-    if (Array.isArray(value)) return value.map(item => this.value(item))
-    if (!isFields(value)) return value
-    const escaped = this.escaping ? colliding(value) : void 0
-    if (escaped === void 0) return this.fields(value)
-    this.declared = true
-    return {[`~${escaped[0]}`]: this.value(escaped[1])}
-  }
+  if (Array.isArray(value)) return value.map(writtenValue)
+  if (!isFields(value)) return value
+  const escaped = colliding(value)
+  if (escaped === void 0) return writtenFields(value)
+  else return {[`~${escaped[0]}`]: writtenValue(escaped[1])}
 }
 /**
  * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
  * `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
  * safe-integer range (an integer-valued `number`, or a `bigint`) as an exact number, `{"exactNumber": "<text>"}`, and
- * each `bigint` within it as a `number`. It declares `exactNumber` in its `reservedForms` when it escaped or wrote any;
- * one that declares it already is escaped already, so only its numbers are written. A new document: `document` is
- * unchanged.
+ * each `bigint` within it as a `number`. A new document: `document` is unchanged.
  */
 function written(document) {
-  const names = [...(document['reservedForms'] ?? [])]
-  const writer = new Writer(!names.includes(exactNumber))
   const item = given =>
     isFields(given.data)
       ? {
           ...given,
-          data: writer.fields(given.data),
+          data: writtenFields(given.data),
         }
       : given
   const output = {
@@ -668,8 +212,7 @@ function written(document) {
     entities: document.entities.map(item),
     relationships: document.relationships.map(item),
   }
-  if (isFields(document.metadata)) output.metadata = writer.fields(document.metadata)
-  if (writer.declared && writer.escaping) output[reservedFormsField] = [...names, exactNumber]
+  if (isFields(document.metadata)) output.metadata = writtenFields(document.metadata)
   return output
 }
 /**
@@ -700,26 +243,11 @@ function decodedValue(value) {
 }
 /**
  * `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
- * replays, or the inputs of a definition that declares its reserved forms): each exact number as the number it is, an
- * integer as a `bigint` and a double as a `number`, and each escaped key with one `~` less. `result()` writes it back
- * as it was.
+ * replays): each exact number as the number it is, an integer as a `bigint` and a double as a `number`, and each
+ * escaped key with one `~` less. `result()` writes it back as it was.
  */
 function decoded$1(value) {
   return decodedValue(value)
-}
-/**
- * A definition whose inputs are read as written when it declares its reserved forms (see `decoded`): each input's
- * value, as `inputs` itself only names them.
- */
-function definitionAsWritten(definition) {
-  if (!definition['reservedForms']?.includes(exactNumber) || definition.inputs === void 0) return definition
-  else {
-    const inputs = Object.fromEntries(Object.entries(definition.inputs).map(([name, value]) => [name, decoded$1(value)]))
-    return {
-      ...definition,
-      inputs,
-    }
-  }
 }
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
@@ -1815,7 +1343,7 @@ function reportFailures() {
   process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
-const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
+const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
 const requiredFields = {
   entities: ['kind', 'label'],
   relationships: ['kind', 'from', 'to'],
@@ -1982,8 +1510,8 @@ let resultWritten = false
  * `extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
  * everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
  * safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
- * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~`, and the
- * extraction then declares `reservedForms` ("Exact numbers" in the extractions contract). A value JSON can't hold
+ * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~` ("Exact
+ * numbers" in the extractions contract). A value JSON can't hold
  * (a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
@@ -3667,12 +3195,9 @@ var Request = class {
   get id() {
     return this.projection?.id
   }
-  /**
-   * The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a writer
-   * writes them, which are read as written: each exact number a `bigint` or a `number`, each escaped key unescaped.
-   */
+  /** The projection's definition. */
   get definition() {
-    return definitionAsWritten(this.#given().projection?.definition ?? {})
+    return this.#given().projection?.definition ?? {}
   }
   /** The definition's `inputs`, or `{}`. */
   get inputs() {

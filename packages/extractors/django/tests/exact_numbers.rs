@@ -47,7 +47,6 @@ fn defaults_past_javascripts_safe_integer_range_are_exact_numbers() {
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
     let extraction = testing::extract(&cx, |cx| extract(cx, defaults)).unwrap();
     projections_extractor_sdk::normalize_extraction(&extraction).unwrap();
-    assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
     let default = |column: &str| -> Value {
         let id = format!("column:table%3Ashop_limit/{column}");
         let entity = extraction["entities"]

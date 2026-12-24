@@ -28,7 +28,7 @@ import sys
 
 from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
-from ._exact_numbers import _decoded, _with_exact_numbers
+from ._exact_numbers import _with_exact_numbers
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
@@ -259,14 +259,8 @@ class Request(dict):
 
     @property
     def definition(self):
-        """The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a
-        writer writes them, which are read as written: in each input's value (`inputs` itself only names them), each
-        exact number an `int` or a `float`, each escaped key unescaped."""
-        definition = (self.get("projection") or {}).get("definition") or {}
-        inputs = definition.get("inputs")
-        if "exactNumber" not in (definition.get("reservedForms") or ()) or not isinstance(inputs, dict):
-            return definition
-        return dict(definition, inputs={name: _decoded(value) for name, value in inputs.items()})
+        """The projection's definition."""
+        return (self.get("projection") or {}).get("definition") or {}
 
     @property
     def inputs(self):
@@ -398,8 +392,8 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
     """Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it as written. Call it
     once, with everything; see `extraction()`. It is the extraction's writer: in its items' `data` and its `metadata`, a
     number past JavaScript's safe-integer range (an `int`, or an integer-valued `float`) is an exact number,
-    `{"exactNumber": "<text>"}`, a real object that looks like one is escaped with `~`, and the extraction then
-    declares `reservedForms` ("Exact numbers" in the extractions contract)."""
+    `{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" in the
+    extractions contract)."""
     global _written
     if _written:
         raise RuntimeError(_say("result_written_twice", function="result()"))

@@ -232,7 +232,6 @@ fn a_kept_extension_that_starts_with_the_integer_mark_is_written_as_its_document
         written["entities"][0]["data"]["attributes"],
         json!([{"name": "x-one", "value": "\u{E000}123"}, {"name": "x-two", "value": "\u{E000}\u{E000}x"}])
     );
-    assert!(written.get("reservedForms").is_none());
 }
 
 #[test]

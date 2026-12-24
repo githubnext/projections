@@ -453,7 +453,6 @@ fn integers_past_javascripts_safe_range_are_exact_numbers() {
     fs::write(root.path().join("crd.yaml"), BOUNDED_CRD).unwrap();
     let extraction = extract(root.path(), json!({})).unwrap();
     projections_engine::normalize(&extraction, "").unwrap();
-    assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
     let values = &entity(&extraction, "apiextensions.k8s.io/CustomResourceDefinition:routes.example.com")["data"]["values"];
     let value = |path: &str| values[format!("{BOUNDED_SCHEMA}.{path}")].clone();
     assert_eq!(value("priority.maximum"), json!({"exactNumber": "9223372036854775000"}));

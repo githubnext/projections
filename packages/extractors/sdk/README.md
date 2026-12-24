@@ -136,18 +136,17 @@ example with tests.
   extraction's writer, `Context::finish` (which `serve` and `testing::extract`
   call), writes each number past JavaScript's safe-integer range in its
   free-form data, such as an `int64` bound of `9223372036854775807` copied from
-  a manifest, as an exact number, `{"exactNumber": "9223372036854775807"}`,
-  escapes a real object that looks like one, and declares `reservedForms` (see
+  a manifest, as an exact number, `{"exactNumber": "9223372036854775807"}`, and
+  escapes a real object that looks like one (see
   [exact numbers](../../../docs/contracts/extractions.md#exact-numbers)), so an
   extractor copies what a document says as it is. Reading the request does the
-  reverse: a generated value `Generations` replays, and the inputs of a
-  definition that declares `reservedForms`, come back as the numbers they were
-  (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one, `f64`,
-  or a double's text no `f64` holds, such as `1e+400`, kept the same way), so
-  writing one again gives what was stored. Such a number is a string that starts
-  with U+E000, which `numbers::parse` gives a document's own such string a
-  second one of; a string an extractor makes itself that starts with U+E000 and
-  a number's text reads as that number.
+  reverse: a generated value `Generations` replays comes back as the numbers it
+  held (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one,
+  `f64`, or a double's text no `f64` holds, such as `1e+400`, kept the same
+  way), so writing one again gives what was stored. Such a number is a string
+  that starts with U+E000, which `numbers::parse` gives a document's own such
+  string a second one of; a string an extractor makes itself that starts with
+  U+E000 and a number's text reads as that number.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys

@@ -18,7 +18,6 @@ definitions into [`packages/schemas/schemas/extraction/v0.json`](../../../packag
 | `missingInputs` | array of string |  | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. At most 256 items. Items are unique. |
 | `presence` | `"present"` or `"absent"` |  | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `metadata` | [`data`](#data) |  | Data about the extraction as a whole. |
-| `reservedForms` | [`reservedForms`](#reservedforms) |  |  |
 
 No other properties are allowed.
 
@@ -43,12 +42,6 @@ A number past ±(2^53 − 1), or an integer-valued double of that magnitude, wri
 | `exactNumber` | string | Yes | Pattern `^-?(0\|[1-9][0-9]*)$\|^-?[1-9](\.[0-9]*[1-9])?e[+-](0\|[1-9][0-9]*)$`. |
 
 No other properties are allowed.
-
-### `reservedForms`
-
-The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds escaped, and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each one-key object whose key is a reserved name after any `~`, as a writer would have, and declares the name.
-
-Type: array of `"exactNumber"`. Items are unique.
 
 ### `json`
 

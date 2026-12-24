@@ -105,20 +105,6 @@ impl Context {
             request["projection"]["definition"].is_object(),
             "Extractor request has no projection definition"
         );
-        // A definition that declares its reserved forms holds its inputs as a writer writes them: read them as written.
-        let definition = &mut request["projection"]["definition"];
-        let field = projections_engine::reserved_forms::FIELD;
-        if definition[field]
-            .as_array()
-            .is_some_and(|names| names.iter().any(|name| name == "exactNumber"))
-        {
-            // `inputs` names them: each input's value is free-form, the map itself never a form.
-            if let Some(Value::Object(inputs)) = definition.get_mut("inputs") {
-                for value in inputs.values_mut() {
-                    *value = crate::numbers::decode(value.take());
-                }
-            }
-        }
         let mode = request["repository"]["mode"].as_str().unwrap_or("materialized").to_owned();
         let reader = if mode == "git-objects" {
             let git = &request["repository"]["git"];
@@ -447,10 +433,9 @@ impl Context {
     /// returned items: an absent subject has none. It is the extraction's
     /// writer: each number past JavaScript's safe-integer range in its free-form
     /// data, and each integer [`crate::numbers::parse`] kept, becomes an exact
-    /// number, `{"exactNumber": "9223372036854775807"}`, a real object that looks
-    /// like one is escaped with `~`, and the extraction then declares
-    /// `exactNumber` in its `reservedForms` ("Exact numbers" and "Reserved
-    /// forms" in the extractions contract). [`crate::serve`] applies it to what
+    /// number, `{"exactNumber": "9223372036854775807"}`, and a real object that
+    /// looks like one is escaped with `~` ("Exact numbers" and "Reserved forms"
+    /// in the extractions contract). [`crate::serve`] applies it to what
     /// an extractor returns, and [`crate::testing::extract`] to what a test
     /// extracts.
     pub fn finish(&self, mut extraction: Value) -> Result<Value> {

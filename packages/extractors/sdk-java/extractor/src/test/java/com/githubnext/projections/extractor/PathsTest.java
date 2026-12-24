@@ -220,6 +220,40 @@ final class PathsTest {
     }
 
     @Test
+    void readsThroughTheOperatingSystemsOwnNoFollowCallsFromJava22() throws Exception {
+        if (!NativeReads.available()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("projections-java-native");
+        Files.createDirectories(root.resolve("a/b"));
+        Files.writeString(root.resolve("a/b/c.txt"), "é");
+        Files.writeString(root.resolve("outside.txt"), "outside");
+        Path shown = Path.of("shown");
+        assertEqual("é", new String(NativeReads.read(root, List.of("a", "b", "c.txt"), shown, 8), StandardCharsets.UTF_8));
+        assertThrows(java.nio.file.NoSuchFileException.class, () -> NativeReads.read(root, List.of("a", "missing"), shown, 8));
+        java.io.IOException large = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "b", "c.txt"), shown, 1));
+        assertTrue(large.getMessage().contains("exceeded 1 bytes"), large.getMessage());
+        java.io.IOException directory = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "b"), shown, 8));
+        assertEqual("Not a regular file: shown", directory.getMessage());
+        try {
+            Files.createSymbolicLink(root.resolve("a/linked"), root.resolve("a/b"));
+            Files.createSymbolicLink(root.resolve("a/link.txt"), root.resolve("outside.txt"));
+        } catch (UnsupportedOperationException | java.io.IOException noLinks) {
+            // Windows without the privilege to create symlinks: nothing to refuse.
+            return;
+        }
+        // A link at any component is refused, never followed: in the middle of the path and at its end.
+        assertThrows(java.nio.file.FileSystemException.class, () -> NativeReads.read(root, List.of("a", "linked", "c.txt"), shown, 8));
+        assertThrows(java.nio.file.FileSystemException.class, () -> NativeReads.read(root, List.of("a", "link.txt"), shown, 8));
+        if (new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() == 0) {
+            long start = System.nanoTime();
+            java.io.IOException fifo = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("pipe"), shown, 8));
+            assertEqual("Not a regular file: shown", fifo.getMessage());
+            assertTrue(System.nanoTime() - start < 10_000_000_000L, "a FIFO opens without waiting for a writer");
+        }
+    }
+
+    @Test
     void closesWhatAnAbandonedOpenOpensLate() throws Exception {
         java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         assertThrows(NoFollow.StalledException.class, () -> NoFollow.bounded(() -> {

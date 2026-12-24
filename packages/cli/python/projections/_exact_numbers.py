@@ -6,9 +6,8 @@ from decimal import Decimal
 
 # The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
 _SAFE_INTEGER = 2**53 - 1
-# The reserved name of an exact number, and the field an extraction declares it in.
+# The reserved name of an exact number.
 _EXACT_NUMBER = "exactNumber"
-_RESERVED_FORMS = "reservedForms"
 
 
 def _exponential(value):
@@ -51,65 +50,49 @@ def _float_or_held(text):
     return value if math.isfinite(value) and _exponential(value) == text else _HeldFloat(text)
 
 
-class _Writer:
-    """How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or
-    wrote any."""
+def _written_fields(fields):
+    """Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms."""
+    return {key: _written(value) for key, value in fields.items()}
 
-    def __init__(self, escaping):
-        self.escaping = escaping
-        self.declared = False
 
-    def fields(self, fields):
-        """Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms."""
-        return {key: self.value(value) for key, value in fields.items()}
-
-    def value(self, value):
-        text = value.text if isinstance(value, _HeldFloat) else _exact_text(value)
-        if text is not None:
-            self.declared = True
-            return {_EXACT_NUMBER: text}
-        if isinstance(value, (list, tuple)):
-            return [self.value(item) for item in value]
-        if not isinstance(value, dict):
-            return value
-        if self.escaping and len(value) == 1:
-            ((key, inner),) = value.items()
-            if isinstance(key, str) and key.lstrip("~") == _EXACT_NUMBER:
-                self.declared = True
-                return {f"~{key}": self.value(inner)}
-        return self.fields(value)
+def _written(value):
+    text = value.text if isinstance(value, _HeldFloat) else _exact_text(value)
+    if text is not None:
+        return {_EXACT_NUMBER: text}
+    if isinstance(value, (list, tuple)):
+        return [_written(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if len(value) == 1:
+        ((key, inner),) = value.items()
+        if isinstance(key, str) and key.lstrip("~") == _EXACT_NUMBER:
+            return {f"~{key}": _written(inner)}
+    return _written_fields(value)
 
 
 def _with_exact_numbers(document):
     """`document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
     `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
-    safe-integer range as an exact number, `{"exactNumber": "<text>"}`. It declares `exactNumber` in its
-    `reservedForms` when it escaped or wrote any; one that declares it already is escaped already, so only its numbers
-    are written. A new document: `document` is unchanged."""
-    names = document.get(_RESERVED_FORMS)
-    names = list(names) if isinstance(names, (list, tuple)) else []
-    writer = _Writer(_EXACT_NUMBER not in names)
+    safe-integer range as an exact number, `{"exactNumber": "<text>"}`. A new document: `document` is unchanged."""
 
     def items(listed):
         if not isinstance(listed, list):
             return listed
         return [
-            dict(item, data=writer.fields(item["data"])) if isinstance(item, dict) and isinstance(item.get("data"), dict) else item
+            dict(item, data=_written_fields(item["data"])) if isinstance(item, dict) and isinstance(item.get("data"), dict) else item
             for item in listed
         ]
 
     output = dict(document, entities=items(document.get("entities")), relationships=items(document.get("relationships")))
     if isinstance(document.get("metadata"), dict):
-        output["metadata"] = writer.fields(document["metadata"])
-    if writer.declared and writer.escaping:
-        output[_RESERVED_FORMS] = [*names, _EXACT_NUMBER]
+        output["metadata"] = _written_fields(document["metadata"])
     return output
 
 
 def _decoded(value):
     """`value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
-    replays, or the inputs of a definition that declares its reserved forms): each exact number as the number it is,
-    an integer as an `int` and a double as a `float`, and each escaped key with one `~` less. `result()` writes it back
+    replays): each exact number as the number it is, an integer as an `int` and a double as a `float`, and each escaped
+    key with one `~` less. `result()` writes it back
     as it was."""
     if isinstance(value, list):
         return [_decoded(item) for item in value]

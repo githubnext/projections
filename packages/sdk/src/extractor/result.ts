@@ -1,6 +1,6 @@
 // `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
-import {reservedFormsField, type Entity, type Extraction, type Json, type Relationship} from '@githubnext/projections-schemas'
+import type {Entity, Extraction, Json, Relationship} from '@githubnext/projections-schemas'
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
@@ -44,7 +44,7 @@ export interface ExtractionFields extends Partial<
     | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
+const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 
@@ -162,8 +162,8 @@ let resultWritten = false
  * `extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
  * everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
  * safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
- * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~`, and the
- * extraction then declares `reservedForms` ("Exact numbers" in the extractions contract). A value JSON can't hold
+ * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~` ("Exact
+ * numbers" in the extractions contract). A value JSON can't hold
  * (a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {

@@ -197,7 +197,7 @@ func TestValuesEncodingJSONWritesItsOwnWayAreWrittenAsItWritesThem(t *testing.T)
 	want := `"metadata":{"escaped":{"~exactNumber":1},"keys":{"1":{"exactNumber":"1e+308"}},` +
 		`"plain":{"N":1},"pointer":{"n":{"exactNumber":"9223372036854775807"}},` +
 		`"raw":{"n":{"exactNumber":"9223372036854775807"},"tag":{"~exactNumber":"1"}},` +
-		`"struct":{"N":{"exactNumber":"9223372036854775807"}}},"reservedForms":["exactNumber"]}`
+		`"struct":{"N":{"exactNumber":"9223372036854775807"}}}}`
 	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
 		t.Fatalf("wrote %s", out.String())
 	}
@@ -396,8 +396,7 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 	}
 	// Past JavaScript's safe-integer range, exact numbers the Engine holds.
 	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",` +
-		`"data":{"n":{"exactNumber":"9007199254740993"}}}],"relationships":[],"metadata":{"n":{"exactNumber":"9007199254740993"}},` +
-		`"reservedForms":["exactNumber"]}`
+		`"data":{"n":{"exactNumber":"9007199254740993"}}}],"relationships":[],"metadata":{"n":{"exactNumber":"9007199254740993"}}}`
 	if out.String() != want {
 		t.Fatalf("got %s, want %s", out.String(), want)
 	}

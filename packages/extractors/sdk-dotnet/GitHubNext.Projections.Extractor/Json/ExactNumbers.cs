@@ -34,34 +34,27 @@ internal static partial class ExactNumbers
     /// metadata, each one-key object whose key is <c>exactNumber</c> after any <c>~</c> escaped with one more
     /// <c>~</c>, whatever its value, then each number past JavaScript's safe-integer range (a <c>long</c>,
     /// <c>ulong</c>, <c>Int128</c>, <c>BigInteger</c>, an integer-valued <c>double</c>, or a JSON number by its text) as
-    /// an exact number, <c>{"exactNumber": "&lt;text&gt;"}</c>, declaring <c>exactNumber</c> in its
-    /// <c>reservedForms</c> when it escaped or wrote any. One that declares it already is escaped already, so only its
-    /// numbers are written. Each item's data and the metadata are replaced, never changed in place.
+    /// an exact number, <c>{"exactNumber": "&lt;text&gt;"}</c>. Each item's data and the metadata are replaced, never
+    /// changed in place.
     /// </summary>
     public static void Write(Extraction extraction)
     {
-        var writer = new Writer(!(extraction.ReservedForms?.Contains(ExactNumber) ?? false));
         foreach (var entity in extraction.Entities)
         {
-            entity.Data = writer.Fields(entity.Data);
+            entity.Data = Fields(entity.Data);
         }
 
         foreach (var relationship in extraction.Relationships)
         {
-            relationship.Data = writer.Fields(relationship.Data);
+            relationship.Data = Fields(relationship.Data);
         }
 
-        extraction.Metadata = writer.Fields(extraction.Metadata);
-        if (writer.Declared && writer.Escaping)
-        {
-            extraction.ReservedForms = [.. extraction.ReservedForms ?? [], ExactNumber];
-        }
+        extraction.Metadata = Fields(extraction.Metadata);
     }
 
     /// <summary>
     /// <paramref name="value"/> as an extractor holds it, read back from what a writer wrote (a generated value the
-    /// generation store replays, or the inputs of a definition that declares its reserved forms): each exact number as
-    /// a JSON number of its text, which <see cref="Write"/> writes back as it was, and each escaped key with one
+    /// generation store replays): each exact number as a JSON number of its text, which <see cref="Write"/> writes back as it was, and each escaped key with one
     /// <c>~</c> less.
     /// </summary>
     public static JsonNode? Decoded(JsonNode? value) => value switch
@@ -71,10 +64,6 @@ internal static partial class ExactNumbers
         JsonObject fields => Plain(fields),
         _ => value?.DeepClone(),
     };
-
-    /// <summary>Whether a definition's <c>reservedForms</c> declares <c>exactNumber</c>.</summary>
-    public static bool Declares(JsonObject definition) =>
-        definition["reservedForms"] is JsonArray names && names.Any(name => name?.GetValueKind() == JsonValueKind.String && name.GetValue<string>() == ExactNumber);
 
     private static JsonObject Plain(JsonObject fields)
     {
@@ -187,50 +176,40 @@ internal static partial class ExactNumbers
         return value.TryGetValue(out float single) ? Double(single) : null;
     }
 
-    /// <summary>How one extraction is written: whether it escapes, and whether it escaped or wrote any.</summary>
-    private sealed class Writer(bool escaping)
+    /// <summary>Each value of <paramref name="fields"/>, never the object itself: data and metadata aren't forms.</summary>
+    private static JsonObject? Fields(JsonObject? fields)
     {
-        public bool Escaping { get; } = escaping;
-
-        public bool Declared { get; private set; }
-
-        /// <summary>Each value of <paramref name="fields"/>, never the object itself: data and metadata aren't forms.</summary>
-        public JsonObject? Fields(JsonObject? fields)
+        if (fields is null)
         {
-            if (fields is null)
-            {
-                return null;
-            }
-
-            var written = new JsonObject();
-            foreach (var (key, item) in fields)
-            {
-                written[key] = Value(item);
-            }
-
-            return written;
+            return null;
         }
 
-        private JsonNode? Value(JsonNode? value)
+        var written = new JsonObject();
+        foreach (var (key, item) in fields)
         {
-            switch (value)
-            {
-                case JsonArray items:
-                    return new JsonArray([.. items.Select(Value)]);
-                case JsonObject fields when Escaping && fields.Count == 1 && Collides(fields.First().Key):
-                    Declared = true;
-                    var (key, inner) = fields.First();
-                    return new JsonObject { [$"~{key}"] = Value(inner) };
-                case JsonObject fields:
-                    return Fields(fields);
-                case JsonValue number when Number(number) is { } text:
-                    Declared = true;
-                    return new JsonObject { [ExactNumber] = text };
-                case JsonValue other when other.TryGetValue(out BigInteger big):
-                    return JsonValue.Create((long)big);
-                default:
-                    return value?.DeepClone();
-            }
+            written[key] = Value(item);
+        }
+
+        return written;
+    }
+
+    private static JsonNode? Value(JsonNode? value)
+    {
+        switch (value)
+        {
+            case JsonArray items:
+                return new JsonArray([.. items.Select(Value)]);
+            case JsonObject fields when fields.Count == 1 && Collides(fields.First().Key):
+                var (key, inner) = fields.First();
+                return new JsonObject { [$"~{key}"] = Value(inner) };
+            case JsonObject fields:
+                return Fields(fields);
+            case JsonValue number when Number(number) is { } text:
+                return new JsonObject { [ExactNumber] = text };
+            case JsonValue other when other.TryGetValue(out BigInteger big):
+                return JsonValue.Create((long)big);
+            default:
+                return value?.DeepClone();
         }
     }
 }

@@ -5,12 +5,10 @@ import (
 	"strings"
 )
 
-// The reader for what the exact-number writer (exact.go) wrote: a generated value the generation store replays, and
-// the inputs of a definition that declares its reserved forms.
+// The reader for what the exact-number writer (exact.go) wrote: a generated value the generation store replays.
 
-// decoded is value as an extractor holds it, read back from what a writer wrote (a generated value the generation
-// store replays, or the inputs of a definition that declares its reserved forms): each exact number as a json.Number
-// of its text, which Write writes back as it was, and each escaped key with one ~ less.
+// decoded is value as an extractor holds it, read back from what a writer wrote: each exact number as a json.Number of
+// its text, which Write writes back as it was, and each escaped key with one ~ less.
 func decoded(value any) any {
 	switch value := value.(type) {
 	case []any:
@@ -33,15 +31,4 @@ func decoded(value any) any {
 		return plain
 	}
 	return value
-}
-
-// declares is whether a definition or an extraction's reservedForms declares exactNumber.
-func declares(names any) bool {
-	list, _ := names.([]any)
-	for _, name := range list {
-		if name == exactNumber {
-			return true
-		}
-	}
-	return false
 }

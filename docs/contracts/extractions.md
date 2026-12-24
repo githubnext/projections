@@ -3,9 +3,8 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `missingInputs`, `presence`,
-`metadata` and [`reservedForms`](#which-extractions-hold-reserved-forms) fields;
-`failure` and `warnings` are reserved for what the extractor protocol carries
-beside an extraction (see
+and `metadata` fields; `failure` and `warnings` are reserved for what the
+extractor protocol carries beside an extraction (see
 [failures and warnings](extractors.md#failures-and-warnings)) and are never its
 fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
 `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
@@ -172,12 +171,12 @@ See [exact numbers](../design/proposals/exact-numbers.md) for the design.
 
 ## Reserved forms
 
-A reserved form is a value the protocol reserves inside free-form data: an
-item's `data`, an extraction's `metadata`, a definition's `inputs` and a
-comparator's options. It's a single-key object whose key is one of the reserved
-names below, and it may appear anywhere in that data. An object with a reserved
-name and any other key is ordinary data. This list is the only place a name is
-reserved ([0059](../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+A reserved form is a value the protocol reserves inside an extraction's
+free-form data: an item's `data` and the extraction's `metadata`. It's a
+single-key object whose key is one of the reserved names below, and it may
+appear anywhere in that data. An object with a reserved name and any other key
+is ordinary data. This list is the only place a name is reserved
+([0059](../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
 
 <!-- prettier-ignore -->
 | Name | Value | Form |
@@ -194,62 +193,25 @@ only objects of exactly that shape, and never fails.
 
 - Each extractor SDK's output writer escapes as it writes, before it writes its
   own reserved forms, so no extractor or builder escapes for itself.
-- Each extractor SDK's request reader reads back what a writer wrote: in a
-  generated value the generation store replays, and in the inputs of a
-  definition that declares its reserved forms, each exact number becomes the
+- Each extractor SDK's request reader reads back what a writer wrote in a
+  generated value the generation store replays: each exact number becomes the
   language's exact number type and each escaped key loses one `~`. So writing a
   replayed value again gives what was stored.
-- `data`, `metadata` and `inputs` themselves are never forms or escaped: an
-  input named `exactNumber` is only a name. The values inside them are, however
-  deep.
+- `data` and `metadata` themselves are never forms or escaped; the values inside
+  them are, however deep.
+- A volatile `path`, a tolerance's `spread` and a generated value's `basis` name
+  keys as the extractor wrote them, before its writer escaped any. A segment
+  such as `exactNumber` also finds the one-key object escaping it
+  (`~exactNumber`), so `/data/value/exactNumber` still resolves, a `*` binds the
+  name the extractor wrote, and a basis part named like a reserved form keeps
+  its name and its digest.
+- From this release, a single-key `exactNumber` object is a tag; a literal one
+  written by an older release is read as a tag. The Engine escapes and
+  interprets nothing, so extractions and their digests are as their writers
+  wrote them.
 
-### Which extractions hold reserved forms
-
-An extraction written before a name was reserved can hold a literal object with
-that name, which a reader would misread as the form, or unescape. So an
-extraction declares, in its optional top-level `reservedForms`, the reserved
-names its writer escaped and wrote (`"reservedForms": ["exactNumber"]`), each
-listed above and declared once. An extraction without the field declares none.
-
-When the Engine reads an extraction, it escapes every listed name the extraction
-doesn't declare, in its items' `data` and its `metadata`, as a writer that knew
-the name would have, and then declares each name it escaped, so reading the
-result again escapes nothing more. It interprets nothing. After that, a
-single-key `exactNumber` object is always an exact number, however old the
-extraction, so renderers, the kit, comparators and the CLI read normalized
-extractions with no version check. An old literal
-`{"exactNumber": "9223372036854775807"}` becomes
-`{"~exactNumber": "9223372036854775807"}`, so it never compares equal to a new
-exact number. The Engine rejects a name it doesn't list
-(`unknown-reserved-form`) and one declared twice (`duplicate-reserved-form`).
-
-- **Digests.** The digest covers the escaped items, and never `reservedForms`
-  itself: once normalized, the items say which forms they hold. So an extraction
-  without such an object keeps its digest, and so does one that needed escaping
-  only in `metadata`. A saved extraction whose items needed escaping is still
-  read: its digest is checked against it as saved, and the document then holds
-  the escaped extraction and its new digest.
-- **Paths.** A volatile `path`, a tolerance's `spread` and a generated value's
-  `basis` name keys as the extractor wrote them. A segment such as `exactNumber`
-  also finds the one-key object escaping it (`~exactNumber`), so
-  `/data/value/exactNumber` still resolves, a `*` binds the name the extractor
-  wrote, and a basis part named like a reserved form keeps its name and its
-  digest. `data` itself is never escaped.
-- **Limits.** A comparison saved before its extractions' items needed escaping
-  can name a varied path through the literal key (`/data/value/exactNumber`),
-  which now reads `/data/value/~0exactNumber`: its extractions still load, but
-  the saved comparison doesn't verify against them, so compare them again.
-  Likewise, a generated value the generation store kept from before its
-  extractor's SDK wrote reserved forms is replayed as if a writer wrote it: a
-  literal one-key `exactNumber` object in it reads as the number, and a key
-  `~exactNumber` loses its `~`. Only such literal objects are affected; a value
-  generated again is stored as its writer writes it.
-
-A definition's `inputs` and a comparator's options have no writer: people write
-them. A definition opts in with the same `reservedForms` field, and its author
-then escapes a colliding object; without it, they are read literally. A name
-added to the list later is declared only by writers that know it, so older
-extractions are upgraded the same way.
+A definition's `inputs` and a comparator's options have no writer (people write
+them), so they hold no reserved forms and are read literally.
 
 ## Label formats
 
@@ -506,11 +468,11 @@ paired with the declaration's `path`, it keys the runner's
 Canonical bytes are produced by sorting `entities` and `relationships` by UTF-16
 code-unit ID order and serializing with RFC 8785 JSON canonicalization. Omitted
 item `data` becomes `{}`. Evidence, previous IDs, label formats (`labelFormat`
-and `labelParts`), extraction metadata and `reservedForms` are excluded, while
-kind, label, data, confidence, relationship endpoints, IDs, normalized
-`volatile` declarations, `missingInputs`, and `presence` (when written) are
-included. Because volatile values are still ordinary data, two runs that differ
-within tolerance produce different digests. Negative zero canonicalizes to zero,
-and object keys and numeric formatting follow RFC 8785 rather than locale
-sorting or host insertion order. The extraction digest is the lowercase SHA-256
-of these UTF-8 bytes.
+and `labelParts`), and extraction metadata are excluded, while kind, label,
+data, confidence, relationship endpoints, IDs, normalized `volatile`
+declarations, `missingInputs`, and `presence` (when written) are included.
+Because volatile values are still ordinary data, two runs that differ within
+tolerance produce different digests. Negative zero canonicalizes to zero, and
+object keys and numeric formatting follow RFC 8785 rather than locale sorting or
+host insertion order. The extraction digest is the lowercase SHA-256 of these
+UTF-8 bytes.

@@ -5,28 +5,23 @@ import (
 	"encoding/json"
 	"math/big"
 	"reflect"
-	"slices"
 	"strings"
 )
 
 // The writer for numbers past JavaScript's safe-integer range and the objects that look like the form it writes them
 // in ("Exact numbers" and "Reserved forms" in the extractions contract), and the reader that reads them back.
 
-// exactNumber is the reserved name of an exact number, and reservedForms the field an extraction declares it in.
-const (
-	exactNumber   = "exactNumber"
-	reservedForms = "reservedForms"
-)
+// exactNumber is the reserved name of an exact number.
+const exactNumber = "exactNumber"
 
 // collides is whether a key is exactNumber after zero or more ~.
 func collides(key string) bool {
 	return strings.TrimLeft(key, "~") == exactNumber
 }
 
-// writer writes one extraction's free-form data: whether it escapes (one already written doesn't), and whether it
-// escaped or wrote any.
+// writer writes one extraction's free-form data, and records whether it escaped or wrote any.
 type writer struct {
-	escaping, declared bool
+	changed bool
 }
 
 // fields writes each value of fields, never fields itself: an item's data and the metadata aren't forms.
@@ -42,7 +37,7 @@ func (w *writer) fields(fields map[string]any) map[string]any {
 }
 
 func (w *writer) exact(text string) any {
-	w.declared = true
+	w.changed = true
 	return map[string]any{exactNumber: text}
 }
 
@@ -136,12 +131,12 @@ func (w *writer) marshaled(value any) any {
 	if err != nil || decodeNumbers(text, &generic) != nil {
 		return value
 	}
-	inner := &writer{escaping: w.escaping}
+	inner := &writer{}
 	walked := inner.value(generic)
-	if !inner.declared {
+	if !inner.changed {
 		return value
 	}
-	w.declared = true
+	w.changed = true
 	return walked
 }
 
@@ -155,8 +150,8 @@ func (w *writer) object(of reflect.Value) any {
 	iterator := of.MapRange()
 	for iterator.Next() {
 		key := iterator.Key().String()
-		if w.escaping && of.Len() == 1 && collides(key) {
-			w.declared = true
+		if of.Len() == 1 && collides(key) {
+			w.changed = true
 			key = "~" + key
 		}
 		written[key] = w.value(iterator.Value().Interface())
@@ -167,10 +162,9 @@ func (w *writer) object(of reflect.Value) any {
 // written is e as the Engine holds it: in its items' data and its metadata, each one-key object whose key is
 // exactNumber after any ~ escaped with one more ~, then each number past JavaScript's safe-integer range (an integer
 // of any width, a *big.Int, an integer-valued float, or a json.Number by its grammar) as an exact number,
-// {"exactNumber": "<text>"}. It declares exactNumber in ReservedForms when it escaped or wrote any; one that declares
-// it already is escaped already, so only its numbers are written. It doesn't change e.
+// {"exactNumber": "<text>"}. It doesn't change e.
 func written(e Extraction) Extraction {
-	w := &writer{escaping: !slices.Contains(e.ReservedForms, exactNumber)}
+	w := &writer{}
 	entities := make([]Entity, len(e.Entities))
 	for index, entity := range e.Entities {
 		entity.Data = w.fields(entity.Data)
@@ -182,8 +176,5 @@ func written(e Extraction) Extraction {
 		relationships[index] = relationship
 	}
 	e.Entities, e.Relationships, e.Metadata = entities, relationships, w.fields(e.Metadata)
-	if w.declared && w.escaping {
-		e.ReservedForms = append(slices.Clone(e.ReservedForms), exactNumber)
-	}
 	return e
 }

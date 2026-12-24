@@ -32,29 +32,9 @@ public sealed partial class Request
     [JsonIgnore]
     public string Id => Projection.Id;
 
-    /// <summary>
-    /// The projection's definition. One that declares its reserved forms (<c>reservedForms</c>) holds its inputs as a
-    /// writer writes them, which it gives as written: each exact number a JSON number of its text, each escaped key
-    /// unescaped.
-    /// </summary>
+    /// <summary>The projection's definition.</summary>
     [JsonIgnore]
-    public JsonObject Definition => Projection.Definition["inputs"] is JsonObject inputs && ExactNumbers.Declares(Projection.Definition)
-        ? WithInputs(Projection.Definition, inputs)
-        : Projection.Definition;
-
-    /// <summary>A copy of <paramref name="definition"/> with each input's value decoded: <c>inputs</c> only names them.</summary>
-    private static JsonObject WithInputs(JsonObject definition, JsonObject inputs)
-    {
-        var copy = definition.DeepClone().AsObject();
-        var decoded = new JsonObject();
-        foreach (var (name, value) in inputs)
-        {
-            decoded[name] = ExactNumbers.Decoded(value);
-        }
-
-        copy["inputs"] = decoded;
-        return copy;
-    }
+    public JsonObject Definition => Projection.Definition;
 
     /// <summary>The definition's <c>inputs</c>, or an empty object.</summary>
     [JsonIgnore]

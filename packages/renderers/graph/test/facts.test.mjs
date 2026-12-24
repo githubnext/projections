@@ -89,7 +89,7 @@ test("a field's exact numbers badge, color and size cards as numbers, and their 
   assert.deepEqual(badgeValues(one, 'name'), [])
   assert.equal(colorValue(one, '/data/connections'), '9223372036854775807')
   const was = extraction([entity('db', 'store', {connections: 10})], [])
-  const now = {...extraction([entity('db', 'store', {connections: max})], []), reservedForms: ['exactNumber']}
+  const now = extraction([entity('db', 'store', {connections: max})], [])
   const sized = comparisonModel(was, now, await engine.compare(was, now))
   assert.deepEqual(factFields(sized).numbers, ['connections'])
   // A header can't tell two exact numbers apart, so their change keeps its own line.

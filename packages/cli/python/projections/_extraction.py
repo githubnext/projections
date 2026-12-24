@@ -7,8 +7,8 @@ from ._messages import _article, _described, _quoted, _say
 from ._subject import _with_subject
 
 # An extraction's optional fields, besides its entities and relationships.
-_OPTIONAL = ("metadata", "missingInputs", "presence", "vocabularies", "volatile", "reservedForms")
-_PYTHONIC = {"missing_inputs": "missingInputs", "reserved_forms": "reservedForms"}
+_OPTIONAL = ("metadata", "missingInputs", "presence", "vocabularies", "volatile")
+_PYTHONIC = {"missing_inputs": "missingInputs"}
 _REQUIRED = {
     "entities": (("kind", "label"), "entity"),
     "relationships": (("kind", "from", "to"), "relationship"),

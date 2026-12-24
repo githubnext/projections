@@ -151,84 +151,56 @@ fn starts_with_mark(text: &str) -> bool {
 /// Writes an extraction's free-form data (its items' `data` and its `metadata`) as the Engine holds it ("Reserved forms"
 /// in the extractions contract): first each one-key object whose key is `exactNumber` after any `~` escaped with one
 /// more `~`, then each number past JavaScript's safe-integer range, and each integer [`parse`] marked, as an exact
-/// number. A string [`parse`] gave a second mark loses it. An extraction that already declares `exactNumber` (one an
-/// extractor passes on as it was written) is escaped already, so only its numbers are written. Declares `exactNumber`
-/// in its `reservedForms` when it escaped or wrote any.
+/// number. A string [`parse`] gave a second mark loses it.
 pub(crate) fn write(extraction: &mut Map<String, Value>) {
-    let field = projections_engine::reserved_forms::FIELD;
-    let names = |extraction: &Map<String, Value>| extraction.get(field).and_then(Value::as_array).cloned().unwrap_or_default();
-    let escaping = !names(extraction).iter().any(|name| name == EXACT_NUMBER);
-    let writer = Writer { escaping };
-    let mut declared = false;
     for collection in ["entities", "relationships"] {
         let Some(Value::Array(items)) = extraction.get_mut(collection) else {
             continue;
         };
         for item in items {
             if let Some(Value::Object(data)) = item.get_mut("data") {
-                declared |= writer.fields(data);
+                fields(data);
             }
         }
     }
     if let Some(Value::Object(metadata)) = extraction.get_mut("metadata") {
-        declared |= writer.fields(metadata);
-    }
-    if declared && escaping {
-        let mut declared = names(extraction);
-        declared.push(Value::from(EXACT_NUMBER));
-        extraction.insert(field.to_owned(), Value::Array(declared));
+        fields(metadata);
     }
 }
 
-/// How [`write`] writes one extraction: whether it escapes, which one it has written already doesn't need.
-struct Writer {
-    escaping: bool,
+/// Writes each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms.
+fn fields(fields: &mut Map<String, Value>) {
+    for value in fields.values_mut() {
+        written(value);
+    }
 }
 
-impl Writer {
-    /// Writes each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms.
-    fn fields(&self, fields: &mut Map<String, Value>) -> bool {
-        let mut declared = false;
-        for value in fields.values_mut() {
-            declared |= self.written(value);
+fn written(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            if let Some(text) = exact_text(number) {
+                *value = exact(text);
+            }
         }
-        declared
-    }
-
-    fn written(&self, value: &mut Value) -> bool {
-        match value {
-            Value::Number(number) => match exact_text(number) {
-                Some(text) => {
-                    *value = exact(text);
-                    true
-                }
-                None => false,
-            },
-            // An extraction written already holds its strings as written.
-            Value::String(_) if !self.escaping => false,
-            Value::String(text) => {
-                if let Some(canonical) = marked_exact(text) {
-                    *value = exact(canonical);
-                    return true;
-                }
+        Value::String(text) => {
+            if let Some(canonical) = marked_exact(text) {
+                *value = exact(canonical);
+            } else if text.starts_with(INTEGER) && text[INTEGER.len_utf8()..].starts_with(INTEGER) {
                 // A document's own string that starts with the mark: the second one `parse` gave it goes.
-                if text.starts_with(INTEGER) && text[INTEGER.len_utf8()..].starts_with(INTEGER) {
-                    text.replace_range(..INTEGER.len_utf8(), "");
-                }
-                false
+                text.replace_range(..INTEGER.len_utf8(), "");
             }
-            Value::Array(items) => items.iter_mut().fold(false, |declared, item| self.written(item) | declared),
-            Value::Object(object) => {
-                let escaped = self.escaping && escape(object);
-                self.fields(object) | escaped
-            }
-            Value::Null | Value::Bool(_) => false,
         }
+        Value::Array(items) => items.iter_mut().for_each(written),
+        Value::Object(object) => {
+            escape(object);
+            fields(object);
+        }
+        Value::Null | Value::Bool(_) => {}
     }
 }
 
-/// `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store replays,
-/// or inputs a definition declares its reserved forms in): each exact number as the number it is (an `i64`, a `u64`, a
+/// `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
+/// replays): each exact number as the number it is (an `i64`, a `u64`, a
 /// marked integer past 64 bits as [`parse`] keeps one, or an `f64`), each escaped key with one `~` less, and each
 /// string that starts with the mark given a second one, as [`parse`] gives it. Writing the result again gives `value`.
 pub(crate) fn decode(value: Value) -> Value {
@@ -299,16 +271,14 @@ fn exact_value(object: &Map<String, Value>) -> Option<Value> {
 }
 
 /// Escapes a one-key object whose key is `exactNumber` after any `~` with one more `~`, whatever its value.
-fn escape(object: &mut Map<String, Value>) -> bool {
+fn escape(object: &mut Map<String, Value>) {
     let Some(key) = object.keys().next().filter(|_| object.len() == 1).cloned() else {
-        return false;
+        return;
     };
-    if key.trim_start_matches('~') != EXACT_NUMBER {
-        return false;
+    if key.trim_start_matches('~') == EXACT_NUMBER {
+        let inner = object.remove(&key).unwrap_or_default();
+        object.insert(format!("~{key}"), inner);
     }
-    let inner = object.remove(&key).unwrap_or_default();
-    object.insert(format!("~{key}"), inner);
-    true
 }
 
 fn exact(text: String) -> Value {
@@ -356,24 +326,20 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn written_data(data: Value) -> (Value, bool) {
+    fn written_data(data: Value) -> Value {
         let mut extraction = json!({"entities": [{"id": "a", "data": data}], "relationships": []});
         write(extraction.as_object_mut().unwrap());
-        let declared = extraction.get("reservedForms").is_some();
-        if declared {
-            assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
-        }
-        (extraction["entities"][0]["data"].clone(), declared)
+        assert!(extraction.get("reservedForms").is_none());
+        extraction["entities"][0]["data"].clone()
     }
 
     #[test]
     fn numbers_past_javascripts_safe_range_are_exact_numbers_in_canonical_text() {
-        let (data, declared) = written_data(json!({
+        let data = written_data(json!({
             "integers": [i64::MIN, 9_223_372_036_854_775_000_i64, u64::MAX, 9_007_199_254_740_992_u64],
             "doubles": [1e308, -1e308, 9_223_372_036_854_775_808.0_f64, 1e21, 9_007_199_254_740_992.0_f64],
             "safe": [9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 1.5, 1e15, 0, 0.1],
         }));
-        assert!(declared);
         let exact = |text: &str| json!({"exactNumber": text});
         assert_eq!(
             data["integers"],
@@ -402,30 +368,19 @@ mod tests {
 
     #[test]
     fn an_object_like_a_reserved_form_is_escaped_whatever_its_value() {
-        let (data, declared) = written_data(json!({
+        let data = written_data(json!({
             "tag": {"exactNumber": "12"},
             "escaped": {"~exactNumber": 5},
             "nested": [{"exactNumber": {"exactNumber": "1"}}],
             "wider": {"exactNumber": "1", "unit": "B"},
         }));
-        assert!(declared);
         assert_eq!(data["tag"], json!({"~exactNumber": "12"}));
         assert_eq!(data["escaped"], json!({"~~exactNumber": 5}));
         assert_eq!(data["nested"], json!([{"~exactNumber": {"~exactNumber": "1"}}]));
         assert_eq!(data["wider"], json!({"exactNumber": "1", "unit": "B"}));
         // An item's data is never a form itself, and an extraction without one declares none.
-        let (data, declared) = written_data(json!({"exactNumber": "12"}));
-        assert!(!declared);
+        let data = written_data(json!({"exactNumber": "12"}));
         assert_eq!(data, json!({"exactNumber": "12"}));
-        // One that declares the form is written already: its forms stay, and only its numbers are written.
-        let mut extraction = json!({"entities": [{"id": "a", "data": {"tag": {"exactNumber": "12"}, "big": u64::MAX}}],
-            "relationships": [], "reservedForms": ["exactNumber"]});
-        write(extraction.as_object_mut().unwrap());
-        assert_eq!(
-            extraction["entities"][0]["data"],
-            json!({"tag": {"exactNumber": "12"}, "big": {"exactNumber": "18446744073709551615"}})
-        );
-        assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
     }
 
     #[test]
@@ -443,8 +398,7 @@ mod tests {
             text(&document),
             "{\"other\":-123456789012345678901234567890,\"\u{E000}key\":[340282366920938463463374607431768211455,\"\u{E000}340282366920938463463374607431768211455\",\"\u{E000}x\",\"plain\"]}"
         );
-        let (data, declared) = written_data(document);
-        assert!(declared);
+        let data = written_data(document);
         assert_eq!(
             data["\u{E000}key"],
             json!([
@@ -467,14 +421,13 @@ mod tests {
             "text": "\u{E000}\u{E000}123",
             "plain": [1, 1.5, "x"],
         });
-        let (written, declared) = written_data(data);
-        assert!(declared);
+        let written = written_data(data);
         assert_eq!(written["text"], json!("\u{E000}123"));
         let replayed = decode(written.clone());
         assert_eq!(replayed["integers"][0], json!(9_223_372_036_854_775_807_i64));
         assert_eq!(replayed["literal"], json!({"exactNumber": "12"}));
         assert_eq!(replayed["doubles"][0], json!(1e308));
-        let (again, _) = written_data(replayed);
+        let again = written_data(replayed);
         assert_eq!(again, written);
     }
 
@@ -482,8 +435,7 @@ mod tests {
     fn a_doubles_text_no_f64_holds_decodes_to_what_writes_it_again() {
         for text in ["1e+400", "-1e+400", "1.00000000000000000001e+20"] {
             let written = json!({"value": {"exactNumber": text}});
-            let (again, declared) = written_data(decode(written.clone()));
-            assert!(declared, "{text}");
+            let again = written_data(decode(written.clone()));
             assert_eq!(again, written, "{text}");
         }
         assert!(!exponent_text("1.0e+5") && !exponent_text("01e+5") && !exponent_text("1e+05") && !exponent_text("1e5"));

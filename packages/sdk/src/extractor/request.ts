@@ -7,7 +7,6 @@ import {lstatSync, readFileSync, readdirSync} from 'node:fs'
 import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 import type {Definition, ExtractorRequest} from '@githubnext/projections-schemas'
-import {definitionAsWritten} from './exact-numbers.ts'
 import {quoted, say} from './messages.ts'
 import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
@@ -216,12 +215,9 @@ export class Request {
     return this.projection?.id
   }
 
-  /**
-   * The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a writer
-   * writes them, which are read as written: each exact number a `bigint` or a `number`, each escaped key unescaped.
-   */
+  /** The projection's definition. */
   get definition(): Definition {
-    return definitionAsWritten(this.#given().projection?.definition ?? ({} as Definition))
+    return this.#given().projection?.definition ?? ({} as Definition)
   }
 
   /** The definition's `inputs`, or `{}`. */

@@ -19,6 +19,5 @@ public class ExactNumbersTests
         var expected = JsonNode.Parse(
             """{"near":{"exactNumber":"9.007199254740992e+15"},"safe":1.5,"integral":{"exactNumber":"9007199254740993"}}""");
         Assert.True(JsonNode.DeepEquals(expected, extraction.Metadata), extraction.Metadata!.ToJsonString());
-        Assert.Equal(["exactNumber"], extraction.ReservedForms!);
     }
 }

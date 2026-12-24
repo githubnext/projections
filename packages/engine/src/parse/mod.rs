@@ -14,7 +14,7 @@ mod fields;
 mod items;
 mod json;
 mod request;
-pub mod reserved;
+pub(crate) mod reserved;
 mod revision;
 mod volatile;
 

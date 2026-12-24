@@ -1,9 +1,12 @@
 //! What `setup.py` passes to `setup()`, read from its tokens without running it.
 
+use super::bindings::bound_once;
+use super::packages::{Packages, packages};
 use super::tokens::{Spanned, Token, tokenize};
 use super::without_comment;
 
-/// A keyword argument passed to `setup()`: the line it starts on, and its value when it is a literal.
+/// A keyword argument passed to `setup()`: the line it starts on, and its value when it is a literal (or, for a
+/// requirements keyword, a name the module binds exactly once to one).
 #[derive(Debug)]
 pub(super) struct Argument {
     pub(super) line: usize,
@@ -17,6 +20,8 @@ pub(super) struct SetupPy {
     pub(super) python_requires: Option<Argument>,
     pub(super) install_requires: Option<Argument>,
     pub(super) extras_require: Option<Argument>,
+    /// The `packages` it passes, with the line of the keyword.
+    pub(super) packages: Option<(usize, Packages)>,
     /// The line of a `**` argument, which can pass either.
     pub(super) splat: Option<usize>,
     /// Whether it calls `setup()` where it can be read.
@@ -24,7 +29,8 @@ pub(super) struct SetupPy {
 }
 
 /// Reads the first call of `setup` (or `<module>.setup`) in `setup.py`'s tokens, never running it: its `name`,
-/// `python_requires`, `install_requires` and `extras_require` keyword arguments, and whether it passes others with `**`.
+/// `python_requires`, `install_requires`, `extras_require` and `packages` keyword arguments, and whether it passes
+/// others with `**`.
 pub(super) fn setup_py(text: &str) -> SetupPy {
     let tokens = tokenize(text);
     let mut py = SetupPy::default();
@@ -37,24 +43,34 @@ pub(super) fn setup_py(text: &str) -> SetupPy {
         return py;
     };
     py.called = true;
-    for argument in arguments(&tokens[call + 2..]) {
+    let arguments = arguments(&tokens[call + 2..]);
+    for argument in arguments.iter().copied() {
         match argument {
             [first, ..] if first.token == Token::op("**") => py.splat = py.splat.or(Some(first.line)),
             [name, equals, value @ ..] if equals.token == Token::op("=") => {
                 let Token::Name(keyword) = &name.token else {
                     continue;
                 };
-                let slot = match keyword.as_str() {
-                    "name" => &mut py.name,
-                    "python_requires" => &mut py.python_requires,
-                    "install_requires" => &mut py.install_requires,
-                    "extras_require" => &mut py.extras_require,
+                if keyword == "packages" {
+                    py.packages = packages(value).map(|packages| (name.line, packages));
+                    continue;
+                }
+                let (slot, lists) = match keyword.as_str() {
+                    "name" => (&mut py.name, false),
+                    "python_requires" => (&mut py.python_requires, false),
+                    "install_requires" => (&mut py.install_requires, true),
+                    "extras_require" => (&mut py.extras_require, true),
                     _ => continue,
                 };
-                *slot = Some(Argument {
-                    line: name.line,
-                    value: literal(value),
-                });
+                let value = match value {
+                    [
+                        Spanned {
+                            token: Token::Name(bound), ..
+                        },
+                    ] if lists => bound_once(&tokens, &arguments, bound),
+                    value => literal(value),
+                };
+                *slot = Some(Argument { line: name.line, value });
             }
             _ => {}
         }
@@ -96,7 +112,7 @@ pub(super) enum Literal {
 }
 
 /// The literal `tokens` spell, whole; `None` for anything computed (a name, a call, an f-string, `a + b`).
-fn literal(tokens: &[Spanned]) -> Option<Literal> {
+pub(super) fn literal(tokens: &[Spanned]) -> Option<Literal> {
     let mut at = 0;
     let value = value(tokens, &mut at, 0)?;
     (at == tokens.len()).then_some(value)

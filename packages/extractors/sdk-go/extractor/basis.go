@@ -126,7 +126,8 @@ func LoadGenerations(r *Request) *Generations {
 		if json.Unmarshal(line, &entry) != nil || entry.Path == nil || entry.Basis == nil || entry.Value == nil {
 			continue
 		}
-		g.values[key(*entry.Path, *entry.Basis)] = slices.Clone(entry.Value)
+		// As the extractor wrote it: the store holds what Write wrote ("Reserved forms").
+		g.values[key(*entry.Path, *entry.Basis)] = asWritten(entry.Value)
 	}
 	return g
 }
@@ -148,13 +149,26 @@ func (g *Generations) Get(path string, basis Basis) (json.RawMessage, bool) {
 }
 
 // Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
-// generated now.
+// generated now. Numbers in untyped values are json.Number, as written, so a number past float64's precision is kept.
 func Generate[T any](g *Generations, path string, basis Basis, produce func() (T, error)) (T, error) {
 	if stored, ok := g.Get(path, basis); ok {
 		var value T
-		if json.Unmarshal(stored, &value) == nil {
+		if decodeNumbers(stored, &value) == nil {
 			return value, nil
 		}
 	}
 	return produce()
+}
+
+// asWritten is a stored value as the extractor wrote it ([decoded]), as JSON; the value as it is when it isn't JSON.
+func asWritten(stored json.RawMessage) json.RawMessage {
+	var value any
+	if decodeNumbers(stored, &value) != nil {
+		return slices.Clone(stored)
+	}
+	text, err := marshal(decoded(value))
+	if err != nil {
+		return slices.Clone(stored)
+	}
+	return text
 }

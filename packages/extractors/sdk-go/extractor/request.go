@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -111,18 +112,25 @@ func (r *Request) ID() string {
 	return r.Projection.ID
 }
 
-// Definition is the projection's definition, never nil.
+// Definition is the projection's definition, never nil. One that declares its reserved forms (reservedForms) holds its
+// inputs as a writer writes them, which it gives as written: each exact number a json.Number of its text, each escaped
+// key unescaped.
 func (r *Request) Definition() map[string]any {
-	if r.Projection.Definition == nil {
+	definition := r.Projection.Definition
+	if definition == nil {
 		return map[string]any{}
 	}
-	return r.Projection.Definition
+	if inputs, ok := definition["inputs"]; ok && declares(definition[reservedForms]) {
+		definition = maps.Clone(definition)
+		definition["inputs"] = decoded(inputs)
+	}
+	return definition
 }
 
 // Inputs is the definition's inputs, never nil. Their numbers are json.Number, as written; [Request.DecodeInputs]
 // decodes them into your own types.
 func (r *Request) Inputs() map[string]any {
-	if inputs, ok := r.Projection.Definition["inputs"].(map[string]any); ok {
+	if inputs, ok := r.Definition()["inputs"].(map[string]any); ok {
 		return inputs
 	}
 	return map[string]any{}

@@ -33,6 +33,9 @@ type Extraction struct {
 	Presence Presence
 	// Metadata is data about the extraction as a whole.
 	Metadata map[string]any
+	// ReservedForms are the reserved forms its data holds escaped and written, such as exactNumber ("Reserved forms"
+	// in the extractions contract). [Write] declares them as it writes them, so an extractor leaves it empty.
+	ReservedForms []string
 	// Warnings are what the extractor reported about the revision without failing ([Request.Warn]), written beside
 	// the extraction; the runner takes them off before it reads it. [Request.Finish] fills them in.
 	Warnings []Diagnostic
@@ -94,6 +97,7 @@ type document struct {
 	MissingInputs   []string       `json:"missingInputs,omitempty"`
 	Presence        Presence       `json:"presence,omitempty"`
 	Metadata        map[string]any `json:"metadata,omitempty"`
+	ReservedForms   []string       `json:"reservedForms,omitempty"`
 	Warnings        []Diagnostic   `json:"warnings,omitempty"`
 }
 
@@ -110,7 +114,7 @@ func (e Extraction) document() document {
 		relationships = []Relationship{}
 	}
 	return document{ProtocolVersion, schema, entities, relationships, e.Vocabularies, e.Volatile, e.MissingInputs, e.Presence, e.Metadata,
-		e.Warnings}
+		e.ReservedForms, e.Warnings}
 }
 
 // MarshalJSON writes the extraction as the protocol has it: protocolVersion and schema filled in, and entities and
@@ -127,7 +131,7 @@ func (e *Extraction) UnmarshalJSON(text []byte) error {
 		return err
 	}
 	*e = Extraction{d.Schema, d.Entities, d.Relationships, d.Vocabularies, d.Volatile, d.MissingInputs, d.Presence, d.Metadata,
-		d.Warnings}
+		d.ReservedForms, d.Warnings}
 	return nil
 }
 
@@ -199,13 +203,17 @@ func itemNamed(name string, evidence []Evidence) string {
 	return fmt.Sprintf("%s (%s:%d)", name, first.Source, first.Location.Line)
 }
 
-// Write writes the normalized extraction to w as JSON, and returns it. A value JSON can't hold (a non-finite number,
-// a channel) is an error naming its item.
+// Write writes the normalized extraction to w as JSON, and returns it as written. It is the extraction's writer: in
+// its items' Data and its Metadata, a number past JavaScript's safe-integer range (an integer of any width, a
+// *big.Int, an integer-valued float, or a json.Number) is an exact number, {"exactNumber": "<text>"}, a real map that
+// looks like one is escaped with ~, and the extraction then declares ReservedForms ("Exact numbers" in the
+// extractions contract). A value JSON can't hold (a non-finite number, a channel) is an error naming its item.
 func Write(w io.Writer, e Extraction) (Extraction, error) {
 	normalized, err := Normalize(e)
 	if err != nil {
 		return normalized, err
 	}
+	normalized = written(normalized)
 	for _, entity := range normalized.Entities {
 		if _, err := marshal(entity); err != nil {
 			return normalized, unrepresentable(quoted(entity.ID), err)

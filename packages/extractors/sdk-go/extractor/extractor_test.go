@@ -324,8 +324,10 @@ func TestNumbersKeepTheirPrecision(t *testing.T) {
 	if _, err := Write(&out, read); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{"n":9007199254740993}}],` +
-		`"relationships":[],"metadata":{"n":9007199254740993}}`
+	// Past JavaScript's safe-integer range, exact numbers the Engine holds.
+	want := `{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A",` +
+		`"data":{"n":{"exactNumber":"9007199254740993"}}}],"relationships":[],"metadata":{"n":{"exactNumber":"9007199254740993"}},` +
+		`"reservedForms":["exactNumber"]}`
 	if out.String() != want {
 		t.Fatalf("got %s, want %s", out.String(), want)
 	}

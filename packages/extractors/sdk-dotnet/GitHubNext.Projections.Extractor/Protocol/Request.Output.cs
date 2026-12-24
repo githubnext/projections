@@ -62,10 +62,17 @@ public sealed partial class Request
     /// <summary>
     /// Writes <paramref name="extraction"/> to <paramref name="output"/> as the protocol's JSON, with the warnings
     /// <see cref="Warn"/> reported beside it (the runner takes them off before reading it). Call <see cref="Finish"/>
-    /// first; the entry point does both.
+    /// first; the entry point does both. It is the extraction's writer: in its items' data and its metadata, a number
+    /// past JavaScript's safe-integer range (a <c>long</c>, <c>ulong</c>, <c>Int128</c>, <c>BigInteger</c>, an
+    /// integer-valued <c>double</c>, or a JSON number) is an exact number, <c>{"exactNumber": "&lt;text&gt;"}</c>, a
+    /// real object that looks like one is escaped with <c>~</c>, and the extraction then declares
+    /// <c>reservedForms</c> ("Exact numbers" in the extractions contract). Each item's data and the metadata are
+    /// replaced with what is written.
     /// </summary>
     public void Write(Extraction extraction, Stream output)
     {
+        ArgumentNullException.ThrowIfNull(extraction);
+        ExactNumbers.Write(extraction);
         var document = JsonSerializer.SerializeToNode(extraction, Words.Unescaped)!.AsObject();
         if (_warnings.Count > 0)
         {

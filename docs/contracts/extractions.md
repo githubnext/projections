@@ -149,9 +149,9 @@ canonical text.
 - **Who writes it.** Each extractor SDK's output writer converts the numbers an
   extractor holds as it writes the extraction, so extractors never build the
   form themselves. A writer keeps what it's given: an integer already read into
-  a double has lost its digits, so exactness needs exact readers too. The SDKs'
-  writers take this on in turn; until an SDK's does, an extractor written with
-  it writes the form itself.
+  a double has lost its digits, so exactness needs exact readers too. The Rust,
+  TypeScript, Python, Go and .NET SDKs' writers do; an extractor written without
+  an SDK writes the form itself.
 - **Comparison.** Because the text is canonical, the Engine's structural
   comparison is exact: two exact numbers are equal exactly when their numbers
   and numeric types are, and a value that crosses the range between revisions is

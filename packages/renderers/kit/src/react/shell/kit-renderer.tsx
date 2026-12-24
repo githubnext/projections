@@ -174,9 +174,8 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   // A switch between Changes and All moves the page from the old scope's view to the new one's, once the page draws a
-  // view (`content`) rather than the placeholder it shows until the first document is modeled.
-  const opened = init !== undefined && model !== undefined
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, opened)
+  // view (`content`): not the placeholder it shows until the host's first document is modeled.
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, Boolean(model))
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,

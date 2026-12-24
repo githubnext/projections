@@ -230,6 +230,8 @@ declare global {
     show: (scoped: boolean, replay: boolean, page?: ScopeOpeningPage, withTail?: boolean, still?: boolean) => void
     /** The host switches to the scope given: its filter, then the renderer drawing it. */
     switchTo: (scoped: boolean) => void
+    /** The renderer draws the page again as it is, as it does each frame of playback. */
+    redraw: () => void
     /** A departing block visible outside its narrow, positioned root. */
     showOutsideGhost: (scale: number) => {left: number; right: number; top: number; bottom: number}
   }
@@ -337,6 +339,8 @@ function Table({
   })
 }
 
+/** The scope the page last drew, which it draws again (`redraw`). */
+let shownScoped = false
 /** Whether the page is drawn under the host's reduced motion (`show`'s `still`). */
 let stillMotion = false
 
@@ -376,6 +380,7 @@ globalThis.scopeOpening = {
   show(scoped, replay, page = 'table', withTail = false, still = false) {
     root?.unmount()
     stillMotion = still
+    shownScoped = scoped
     root = createRoot(container)
     drawn = page
     tail = withTail
@@ -386,7 +391,11 @@ globalThis.scopeOpening = {
   },
   switchTo(scoped) {
     send(filter(scoped))
+    shownScoped = scoped
     flushSync(() => root?.render(h(Shell, {scoped, page: drawn, withTail: tail})))
+  },
+  redraw() {
+    flushSync(() => root?.render(h(Shell, {scoped: shownScoped, page: drawn, withTail: tail})))
   },
   showOutsideGhost(scale) {
     const stage = document.createElement('div')

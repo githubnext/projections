@@ -35,6 +35,8 @@ const stepShare = 0.25
 /** The frame heights the opening is placed for on first load, and again as the frame resizes, CSS px. */
 const short = 300
 const tall = 400
+/** How many times a test draws the page again as it is, as frames of playback do. */
+const redraws = 5
 /** How large the thin stage is drawn. */
 const thinScale = 0.5
 /** How many steps a glide held still is drawn at, from its start to its end. */
@@ -424,6 +426,30 @@ test("a table's rows lay out at its columns' new widths in the commit that chang
   const later = await page.evaluate(() => document.querySelector('.pk-table-scroll')?.getBoundingClientRect().height ?? Number.NaN)
   expect(switched, 'the table is as tall at once as when drawn in All from the start').toBeCloseTo(fresh, 0)
   expect(later, 'and stays so').toBeCloseTo(fresh, 0)
+})
+
+test('a table that has switched scope lays itself out again only when its rows change, not each time it is drawn', async ({page}) => {
+  await page.setContent(await openingPage())
+  await page.evaluate(() => globalThis.scopeOpening.show(false, false, 'table', false, true))
+  await settled(page)
+  const laidOut = await page.evaluate(times => {
+    const table = document.querySelector('.pk-table')
+    if (!table) throw new Error('The table is missing')
+    // Each time the table lays itself out again, it sets `contain` on its style and takes it back.
+    const observer = new MutationObserver(() => undefined)
+    observer.observe(table, {attributes: true, attributeFilter: ['style'], attributeOldValue: true})
+    const relaidOut = () => observer.takeRecords().filter(record => record.oldValue?.includes('contain') === true).length
+    // A switch of scope changes the rows: once.
+    globalThis.scopeOpening.switchTo(true)
+    const switched = relaidOut()
+    // Drawn again as it is, as each frame of playback draws it: never.
+    for (let frame = 0; frame < times; frame++) globalThis.scopeOpening.redraw()
+    const redrawn = relaidOut()
+    observer.disconnect()
+    return {switched, redrawn}
+  }, redraws)
+  expect(laidOut.switched, 'the switch lays the table out again').toBe(1)
+  expect(laidOut.redrawn, 'drawing it again as it is does not').toBe(0)
 })
 
 test('a table box of fractional height shrinks from exactly where it was, with the content after it', async ({page}) => {

@@ -9,6 +9,7 @@ import {isMcpSurface, paneParameterChanges, parameterChanges} from '../node_modu
 import {detailChanges, fieldChanges} from '../node_modules/.cache/test/mcp-fields.js'
 import {itemText} from '../node_modules/.cache/test/item-text.js'
 import {dataChanges} from '../node_modules/.cache/test/data-changes.js'
+import {DataChanges} from '../node_modules/.cache/test/data-changes-view.js'
 import {apiFacts, apiNouns} from '../node_modules/.cache/test/summary.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 
@@ -185,6 +186,11 @@ test("an int64 bound past JavaScript's range reads exactly, as its number, in an
   // A constant's value is a value, never an object whose `exactNumber` field changed.
   const constant = (value, extra) => ({id: 'c', kind: 'constant', label: 'c', data: {signature: 'const c', contract: {value}, ...extra}})
   assert.deepEqual(dataChanges(constant(5000), constant(max)), [{path: 'contract.value', before: 5000, after: max}])
+  // An exact number and its digits as a string read alike, so the string is quoted and the change still shows.
+  const drawn = renderToStaticMarkup(
+    createElement(DataChanges, {row: {status: 'modified', before: constant(max), after: constant(max.exactNumber)}, emphasis: 1}),
+  )
+  assert.match(drawn, /<del[^>]*>.*>9223372036854775807<.*<\/del>.*<ins[^>]*>.*>&quot;9223372036854775807&quot;<.*<\/ins>/su)
   assert.deepEqual(dataChanges(constant(1, {meta: {'~exactNumber': {a: 1}}}), constant(1, {meta: {'~exactNumber': {a: 2}}})), [
     {path: 'meta.exactNumber.a', before: 1, after: 2},
   ])

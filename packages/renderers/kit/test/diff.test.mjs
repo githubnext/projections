@@ -834,10 +834,15 @@ test("a list's change reads as the list: both whole, only what one side alone ha
   assert.deepEqual(listChange(['a', 'a'], ['a']).before, [{text: 'a'}, {text: 'a', change: 'removed'}])
   assert.deepEqual(listChange(['a', 'b'], ['b', 'a']), {before: [{text: 'a'}, {text: 'b'}], after: [{text: 'b'}, {text: 'a'}]})
   assert.equal(listChange('a', ['a']), undefined)
-  // Items that read alike though they differ are written as JSON, so a swap between them still shows.
+  // Items that read alike though they differ are written as literals' items, so a swap between them still shows.
   assert.deepEqual(listChange([1, '1'], ['1', 1]), {
     before: [{text: '1'}, {text: '"1"'}],
     after: [{text: '"1"'}, {text: '1'}],
+  })
+  // An exact number among them is still its bare text, beside its digits as a quoted string.
+  assert.deepEqual(listChange([{exactNumber: '9223372036854775807'}], ['9223372036854775807']), {
+    before: [{text: '9223372036854775807', change: 'removed'}],
+    after: [{text: '"9223372036854775807"', change: 'added'}],
   })
   // All of them, so a string that is itself quoted JSON never reads as another item's JSON.
   assert.deepEqual(listChange([1, '1', '"1"'], [1, '"1"', '1']), {

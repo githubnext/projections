@@ -19,8 +19,9 @@ import javax.tools.ToolProvider;
  * </pre>
  *
  * <p>Every source compiles for Java 17 ({@code --release 17}), the SDK's floor, with every lint as an error. The output
- * directory holds {@code classes/}, the SDK, its testing harness, the built-ins' libraries ({@code spring/}) and the
- * driver, and {@code test-classes/}; it is {@code build/} under this directory unless {@code --out} names another.
+ * directory holds {@code classes/}, the SDK, its testing harness, the built-ins' libraries ({@code spring/}, with
+ * their resources) and the driver, and {@code test-classes/}; it is {@code build/} under this directory unless
+ * {@code --out} names another.
  */
 public final class Build {
     /** The Java release every source compiles for: the SDK's floor. */
@@ -46,6 +47,7 @@ public final class Build {
                 sdk.resolve("extractor-testing/src/main/java"),
                 sdk.resolve("spring/src/main/java"),
                 sdk.resolve("conformance/src/main/java")));
+        copy(sdk.resolve("spring/src/main/resources"), classes);
         switch (command) {
             case "compile" -> {}
             case "test" -> {
@@ -95,6 +97,17 @@ public final class Build {
             }
         }
         return sources;
+    }
+
+    /** Copies every file under {@code resources} into {@code output}, where the classes beside them are. */
+    private static void copy(Path resources, Path output) throws IOException {
+        try (Stream<Path> files = Files.walk(resources)) {
+            for (Path file : files.filter(Files::isRegularFile).sorted().toList()) {
+                Path copied = output.resolve(resources.relativize(file).toString());
+                Files.createDirectories(copied.getParent());
+                Files.copy(file, copied);
+            }
+        }
     }
 
     /** Compiles {@code sources} into {@code output}, against {@code classpath}, failing on any warning. */

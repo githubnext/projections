@@ -119,6 +119,46 @@ public final class OptionsTest {
         assertDoesNotThrow(() -> SpringDi.extract(snapshot, SpringDi::defaults, never));
     }
 
+    @Test
+    void readingTheApplicationRejectsWhatTheInputsRejectBeforeItLooksForTheProject() {
+        Request request = Request.read(Fixtures.request(Json.parse("{}"), true));
+        Map<SpringDiOptions, String> given = Map.of(
+                new SpringDiOptions(null, "", null, Include.APPLICATION, null, Map.of(), null), "{\"project\":\"\"}",
+                new SpringDiOptions(null, ".", null, Include.APPLICATION, " ", Map.of(), null), "{\"mainClass\":\" \"}",
+                new SpringDiOptions(null, ".", null, Include.APPLICATION, null, Map.of("a=b", "x"), null),
+                "{\"properties\":{\"a=b\":\"x\"}}",
+                new SpringDiOptions(null, ".", null, Include.APPLICATION, null, Map.of(), List.of("")), "{\"profiles\":[\"\"]}");
+        given.forEach((options, inputs) -> assertEqual(
+                inputError(inputs),
+                assertThrows(ExtractorFailedException.class, () -> Application.read(request, options)).getMessage()));
+    }
+
+    @Test
+    void analysisRejectsAnApplicationItsInputsWouldRejectBeforeItRunsAnything() {
+        Request trusted = Request.read(Fixtures.request(Json.parse("{}"), true));
+        java.nio.file.Path here = Fixtures.directory().resolve("revision");
+        assertEqual(
+                inputError("{\"mainClass\":\"\"}"),
+                assertThrows(ExtractorFailedException.class, () -> SpringDi.analyze(
+                                trusted, new Application(here, BuildTool.GRADLE, "", Map.of())))
+                        .getMessage());
+        assertEqual(
+                inputError("{\"properties\":{\"a\":\"two\\nlines\"}}"),
+                assertThrows(ExtractorFailedException.class, () -> SpringDi.analyze(
+                                trusted, new Application(here, BuildTool.GRADLE, null, Map.of("a", "two\nlines"))))
+                        .getMessage());
+        assertEqual(
+                "inputs.project isn't a directory in the repository: set it to the Spring Boot application's project directory. First: inputs.project must be the application's project directory",
+                assertThrows(ExtractorFailedException.class, () -> SpringDi.analyze(
+                                trusted, new Application(here.resolve("missing"), BuildTool.GRADLE, null, Map.of())))
+                        .getMessage());
+        // Running the application requires trust before anything is checked.
+        Request untrusted = Request.read(Fixtures.request(Json.parse("{}"), false));
+        IllegalStateException refused = assertThrows(IllegalStateException.class, () -> SpringDi.analyze(
+                untrusted, new Application(here, BuildTool.GRADLE, "", Map.of())));
+        assertTrue(refused.getMessage().contains("--trust"), refused.getMessage());
+    }
+
     private static void assertDoesNotThrow(com.githubnext.projections.extractor.TestRunner.Throwing run) {
         try {
             run.run();

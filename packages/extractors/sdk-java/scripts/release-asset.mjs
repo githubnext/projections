@@ -10,7 +10,7 @@
 // workflow). check-maven.mjs proves the zip.
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {delimiter, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -92,7 +92,10 @@ function build(artifact, version, scratch, classpath, files) {
   const manifestFile = join(scratch, artifact.artifactId, 'MANIFEST.MF')
   writeFileSync(manifestFile, manifest(artifact, version))
   const base = join(files, `${artifact.artifactId}-${version}`)
-  jdk('jar', ['--create', '--file', `${base}.jar`, '--manifest', manifestFile, '-C', classes, '.'])
+  // Resources (spring-di's helper sources, compiled at extraction time) ship beside the classes.
+  const resources = join(sdk, artifact.directory, 'src/main/resources')
+  const bundled = existsSync(resources) ? ['-C', resources, '.'] : []
+  jdk('jar', ['--create', '--file', `${base}.jar`, '--manifest', manifestFile, '-C', classes, '.', ...bundled])
   jdk('jar', ['--create', '--no-manifest', '--file', `${base}-sources.jar`, '-C', sources, '.'])
   jdk('javadoc', ['-quiet', '-Xdoclint:all,-missing', '-d', docs, ...compiled])
   jdk('jar', ['--create', '--no-manifest', '--file', `${base}-javadoc.jar`, '-C', docs, '.'])

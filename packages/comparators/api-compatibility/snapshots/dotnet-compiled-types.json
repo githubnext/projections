@@ -117,6 +117,64 @@
     },
     {
       "after": [
+        "M:Lib.GenericKeywordRename.M``1(``0)"
+      ],
+      "before": [
+        "M:Lib.GenericKeywordRename.M``1(``0)"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericKeywordRename",
+          "contains:T:Lib.GenericKeywordRename:M:Lib.GenericKeywordRename.M``1(``0)"
+        ],
+        "before": [
+          "T:Lib.GenericKeywordRename",
+          "contains:T:Lib.GenericKeywordRename:M:Lib.GenericKeywordRename.M``1(``0)"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Lib.GenericKeywordRename.M``1(``0)",
+      "status": "modified",
+      "summary": "Compatible: Return type changed from `T` to `@class` only in the names of generic parameters; Parameter `p`'s type changed from `T` to `@class` only in the names of generic parameters; Type parameter `T` was renamed to `class`."
+    },
+    {
+      "after": [
+        "M:Lib.GenericNested`1.A.B.C.M"
+      ],
+      "before": [
+        "M:Lib.GenericNested`1.A.B.C.M"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "T:Lib.GenericNested`1.A.B",
+          "T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A.B.C:M:Lib.GenericNested`1.A.B.C.M",
+          "contains:T:Lib.GenericNested`1.A.B:T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ],
+        "before": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "T:Lib.GenericNested`1.A.B",
+          "T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A.B.C:M:Lib.GenericNested`1.A.B.C.M",
+          "contains:T:Lib.GenericNested`1.A.B:T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Lib.GenericNested`1.A.B.C.M",
+      "status": "modified",
+      "summary": "Compatible: Return type changed from `T` to `U` only in the names of generic parameters."
+    },
+    {
+      "after": [
         "M:Lib.GenericSecondRename.M``2(``1)"
       ],
       "before": [
@@ -301,6 +359,29 @@
     },
     {
       "after": [
+        "M:Lib.TupleNamedLikeGeneric.M``1"
+      ],
+      "before": [
+        "M:Lib.TupleNamedLikeGeneric.M``1"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.TupleNamedLikeGeneric",
+          "contains:T:Lib.TupleNamedLikeGeneric:M:Lib.TupleNamedLikeGeneric.M``1"
+        ],
+        "before": [
+          "T:Lib.TupleNamedLikeGeneric",
+          "contains:T:Lib.TupleNamedLikeGeneric:M:Lib.TupleNamedLikeGeneric.M``1"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Lib.TupleNamedLikeGeneric.M``1",
+      "status": "modified",
+      "summary": "Breaking (source): Return type changed from `(System.Int32 T, System.Int32 b)` to `(System.Int32 U, System.Int32 b)`; code compiled earlier still runs."
+    },
+    {
+      "after": [
         "M:Lib.TupleRefParameter.M(System.ValueTuple{System.Int32,System.Int32}@)"
       ],
       "before": [
@@ -458,7 +539,7 @@
       "correspondence": "exact",
       "id": "P:Lib.TupleUnderivableIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
       "status": "modified",
-      "summary": "Compatible: Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees."
+      "summary": "Breaking (source): Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs."
     },
     {
       "after": [
@@ -482,6 +563,100 @@
       "id": "P:Lib.TupleVirtualIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
       "status": "modified",
       "summary": "Breaking (source): Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs."
+    },
+    {
+      "after": [
+        "T:Lib.GenericNested`1"
+      ],
+      "before": [
+        "T:Lib.GenericNested`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Lib.GenericNested`1",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `T` was renamed to `U`."
+    },
+    {
+      "after": [
+        "T:Lib.GenericNested`1.A"
+      ],
+      "before": [
+        "T:Lib.GenericNested`1.A"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericNested`1",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ],
+        "before": [
+          "T:Lib.GenericNested`1",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "T:Lib.GenericNested`1.A",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
+        "T:Lib.GenericNested`1.A.B"
+      ],
+      "before": [
+        "T:Lib.GenericNested`1.A.B"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ],
+        "before": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "T:Lib.GenericNested`1.A.B",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
+        "T:Lib.GenericNested`1.A.B.C"
+      ],
+      "before": [
+        "T:Lib.GenericNested`1.A.B.C"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1.A.B:T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ],
+        "before": [
+          "T:Lib.GenericNested`1",
+          "T:Lib.GenericNested`1.A",
+          "T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1.A.B:T:Lib.GenericNested`1.A.B.C",
+          "contains:T:Lib.GenericNested`1.A:T:Lib.GenericNested`1.A.B",
+          "contains:T:Lib.GenericNested`1:T:Lib.GenericNested`1.A"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "T:Lib.GenericNested`1.A.B.C",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
     },
     {
       "after": [
@@ -587,6 +762,38 @@
           ],
           "level": "breaking",
           "reason": "Return type changed from `dynamic` to `System.Object`; code compiled earlier still runs"
+        },
+        "M:Lib.GenericKeywordRename.M``1(``0)": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Return type changed from `T` to `@class` only in the names of generic parameters",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Parameter `p`'s type changed from `T` to `@class` only in the names of generic parameters",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `T` was renamed to `class`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Return type changed from `T` to `@class` only in the names of generic parameters; Parameter `p`'s type changed from `T` to `@class` only in the names of generic parameters; Type parameter `T` was renamed to `class`"
+        },
+        "M:Lib.GenericNested`1.A.B.C.M": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Return type changed from `T` to `U` only in the names of generic parameters",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Return type changed from `T` to `U` only in the names of generic parameters"
         },
         "M:Lib.GenericSecondRename.M``2(``1)": {
           "findings": [
@@ -718,6 +925,28 @@
           "level": "breaking",
           "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs"
         },
+        "M:Lib.TupleNamedLikeGeneric.M``1": {
+          "findings": [
+            {
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Return type changed from `(System.Int32 T, System.Int32 b)` to `(System.Int32 U, System.Int32 b)`; code compiled earlier still runs",
+              "rule": "compile-time-type"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `T` was renamed to `U`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Return type changed from `(System.Int32 T, System.Int32 b)` to `(System.Int32 U, System.Int32 b)`; code compiled earlier still runs"
+        },
         "M:Lib.TupleRefParameter.M(System.ValueTuple{System.Int32,System.Int32}@)": {
           "findings": [
             {
@@ -817,13 +1046,19 @@
         "P:Lib.TupleUnderivableIndexer.Item(System.ValueTuple{System.Int32,System.Int32})": {
           "findings": [
             {
-              "level": "compatible",
-              "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees",
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs",
               "rule": "compile-time-type"
             }
           ],
-          "level": "compatible",
-          "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees"
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs"
         },
         "P:Lib.TupleVirtualIndexer.Item(System.ValueTuple{System.Int32,System.Int32})": {
           "findings": [
@@ -842,6 +1077,50 @@
           "level": "breaking",
           "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs"
         },
+        "T:Lib.GenericNested`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `T` was renamed to `U`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `T` was renamed to `U`"
+        },
+        "T:Lib.GenericNested`1.A": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
+        "T:Lib.GenericNested`1.A.B": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
+        "T:Lib.GenericNested`1.A.B.C": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
         "T:Lib.GenericTypePointerRename`1": {
           "findings": [
             {
@@ -856,8 +1135,8 @@
       },
       "counts": {
         "additive": 0,
-        "breaking": 16,
-        "compatible": 6,
+        "breaking": 18,
+        "compatible": 11,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -878,6 +1157,8 @@
         "M:Lib.ControlReturn.M",
         "M:Lib.ConventionOrderParameter.M([])|fp0:delegate%2A%20unmanaged%5BCdecl%2C%20SuppressGCTransition%5D%3CSystem.Int32%2C%20System.Void%3E%5B%5D",
         "M:Lib.DynamicReturn.M",
+        "M:Lib.GenericKeywordRename.M``1(``0)",
+        "M:Lib.GenericNested`1.A.B.C.M",
         "M:Lib.GenericSecondRename.M``2(``1)",
         "M:Lib.GenericTypePointerRename`1.M()|fp0:delegate%2A%3C%600%2C%20System.Void%3E",
         "M:Lib.Mixed.#ctor(System.ValueTuple{System.Object,System.Int32})",
@@ -886,6 +1167,7 @@
         "M:Lib.TupleConstructorParameter.#ctor(System.ValueTuple{System.Int32,System.Int32})",
         "M:Lib.TupleGenericConstructorParameter.#ctor(System.Action{System.ValueTuple{System.Int32,System.Int32}})",
         "M:Lib.TupleMethodParameter.M(System.ValueTuple{System.Int32,System.Int32})",
+        "M:Lib.TupleNamedLikeGeneric.M``1",
         "M:Lib.TupleRefParameter.M(System.ValueTuple{System.Int32,System.Int32}@)",
         "M:Lib.TupleReturn.M",
         "P:Lib.ITupleIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
@@ -894,6 +1176,10 @@
         "P:Lib.TupleSealedOverrideIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
         "P:Lib.TupleUnderivableIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
         "P:Lib.TupleVirtualIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
+        "T:Lib.GenericNested`1",
+        "T:Lib.GenericNested`1.A",
+        "T:Lib.GenericNested`1.A.B",
+        "T:Lib.GenericNested`1.A.B.C",
         "T:Lib.GenericTypePointerRename`1"
       ],
       "kind": "restructure"

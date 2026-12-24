@@ -1159,16 +1159,17 @@ functions:
   dotnetWithoutMethodGroup:
     description: >-
       Whether only passing arguments to a member's parameters reaches them: a class's or struct's constructor, or an
-      indexer of a type no consumer can derive from (a struct, or an effectively sealed class). No method group names
-      them (a method's would give a lambda the parameter's type), and a consumer's type can't override an indexer or,
-      by deriving and declaring an interface, implement one with it, either of which must repeat its tuple names.
+      indexer of a struct or a `sealed` class. No method group names them (a method's would give a lambda the
+      parameter's type), and a consumer's type can't override an indexer or, by deriving and declaring an interface,
+      implement one with it, either of which must repeat its tuple names. A class that is only effectively sealed,
+      without an accessible constructor, can still have a subclass a consumer derives from.
     params: ['d']
     variables:
       - name: parent
         expression: parentOf(d)
     body: |-
       kindOf(variables.parent) in ['class', 'struct']
-        && (kind(d) == 'constructor' || (kind(d) == 'property' && is(variables.parent, 'sealed')))
+        && (kind(d) == 'constructor' || (kind(d) == 'property' && holds(variables.parent, 'sealed')))
   dotnetTokens:
     description: >-
       A type's text, as Roslyn writes it, in tokens: each delimiter (`(`, `)`, `<`, `>`, `[`, `]`, `,`, `*`, `?` and a
@@ -1198,27 +1199,51 @@ functions:
         .map(e, e[1])
   dotnetGenericScopes:
     description: >-
-      The generic parameters a member's types can name, innermost first: its own, then each containing type's.
+      The generic parameters a member's types can name, innermost first: its own, then each of up to eight containing
+      types'. Rules can't recurse, so a name from a type nested deeper stays a name, and a rename of it keeps CP0002.
     params: ['d']
     variables:
-      - name: parent
-        expression: parentOf(d)
-      - name: grandparent
-        expression: 'variables.parent == null ? null : parentOf(variables.parent)'
-      - name: outermost
-        expression: 'variables.grandparent == null ? null : parentOf(variables.grandparent)'
+      - name: t1
+        expression: dotnetContaining(d)
+      - name: t2
+        expression: dotnetContaining(variables.t1)
+      - name: t3
+        expression: dotnetContaining(variables.t2)
+      - name: t4
+        expression: dotnetContaining(variables.t3)
+      - name: t5
+        expression: dotnetContaining(variables.t4)
+      - name: t6
+        expression: dotnetContaining(variables.t5)
+      - name: t7
+        expression: dotnetContaining(variables.t6)
+      - name: t8
+        expression: dotnetContaining(variables.t7)
     body: |-
-      [signatureList(d, 'typeParameters')] + [variables.parent, variables.grandparent, variables.outermost]
-        .map(t, t == null ? [] : listed(t, 'typeParameters'))
+      [signatureList(d, 'typeParameters')] + [variables.t1, variables.t2, variables.t3, variables.t4, variables.t5,
+        variables.t6, variables.t7, variables.t8].map(t, t == null ? [] : listed(t, 'typeParameters'))
+  dotnetContaining:
+    description: 'The declaration that contains `d`: null for none, or when `d` is null.'
+    params: ['d']
+    body: 'd == null ? null : parentOf(d)'
   dotnetGenericsNumbered:
     description: >-
       Tokens with each generic parameter's name replaced by its place: which scope declares it, innermost first, and
-      where in that scope's list.
+      where in that scope's list. A tuple element's name stays, even one a generic parameter has.
     params: [{name: tokens, type: list<string>}, 'scopes']
     returns: list<string>
     body: |-
-      tokens.map(t, lists.enumerate(scopes).filter(s, s[1].exists(p, p.name == t))
-        .map(s, '`' + string(s[0]) + '.' + string(lists.enumerate(s[1]).filter(p, p[1].name == t)[0][0]))[?0].orValue(t))
+      lists.enumerate(tokens).map(e, dotnetTupleName(tokens, e[0]) ? e[1] : dotnetGenericNumber(e[1], scopes))
+  dotnetGenericNumber:
+    description: >-
+      A token's place as a generic parameter, or the token: a contract names `@class` as `class`, while a type's text
+      writes it escaped.
+    params: [{name: t, type: string}, 'scopes']
+    returns: string
+    body: |-
+      lists.enumerate(scopes).filter(s, s[1].exists(p, p.name == t || '@' + p.name == t))
+        .map(s, '`' + string(s[0]) + '.'
+          + string(lists.enumerate(s[1]).filter(p, p[1].name == t || '@' + p[1].name == t)[0][0]))[?0].orValue(t)
   dotnetErased:
     description: >-
       A type's text as compiled code has it: `dynamic` is `System.Object`, `nint` and `nuint` are `System.IntPtr` and

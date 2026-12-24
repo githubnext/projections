@@ -19,6 +19,7 @@ public class TupleUnderivableIndexer
     public static TupleUnderivableIndexer Create() => new();
     public virtual int this[(int x, int y) p] => p.Item1;
 }
+public class TupleUnderivableIndexerSubclass : TupleUnderivableIndexer { }
 public interface ITupleIndexer { int this[(int x, int y) p] { get; } }
 public abstract class TupleAbstractParameter { public abstract void M((int x, int y) p); }
 public interface ITupleParameter { void M((int x, int y) p); }
@@ -32,6 +33,7 @@ public static class TupleEvent
     public static event Action<(int x, int y)> E;
     public static void Raise() => E?.Invoke((1, 2));
 }
+public static class TupleNamedLikeGeneric { public static (int U, int b) M<U>() => (1, 2); }
 public static class TupleGenericParameter { public static void M(List<(int x, int y)> p) { } }
 public class TupleGenericConstructorParameter { public TupleGenericConstructorParameter(Action<(int x, int y)> f) => f((1, 2)); }
 public static class TupleGenericReturn { public static List<(int x, int y)> M() => [(1, 2)]; }
@@ -43,6 +45,11 @@ public static class GenericSecondRename { public static W M<T, W>(W p) => p; }
 public abstract class GenericAbstractRename { public abstract U M<U>(U p); }
 public static unsafe class GenericPointerRename { public static void M<U>(delegate*<U, void> p) { } }
 public unsafe class GenericTypePointerRename<U> { public void M(delegate*<U, void> p) { } }
+public static class GenericKeywordRename { public static @class M<@class>(@class p) => p; }
+public class GenericNested<U>
+{
+    public class A { public class B { public class C { public static U M() => default; } } }
+}
 
 // dynamic and object, swapped from A.
 public static class DynamicReturn { public static object M() => "text"; }

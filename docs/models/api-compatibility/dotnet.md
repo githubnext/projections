@@ -105,7 +105,7 @@ the names of its generic parameters, and classifies the change by what differs:
 | What differs | Rule | Classification |
 |---|---|---|
 | Only the names of generic parameters | `type-parameter-name` | `compatible` |
-| Only tuple element names, in a parameter passed by value to a constructor, or to an indexer of a struct or a class no consumer can derive from, outside any generic argument or function pointer | `compile-time-type` | `compatible` |
+| Only tuple element names, in a parameter passed by value to a constructor, or to an indexer of a struct or a `sealed` class, outside any generic argument or function pointer | `compile-time-type` | `compatible` |
 | Only tuple element names, `dynamic` for `object`, or `nint` and `nuint` for `System.IntPtr` and `System.UIntPtr`, anywhere else | `compile-time-type` | `breaking` (source) |
 | Only the order of unmanaged calling conventions | CP0002 | `breaking` (binary) |
 | Anything else | CP0002 | `breaking` (binary, source) |
@@ -117,8 +117,13 @@ implementation, which must repeat the names. A method's parameter is one of
 them, because a method group's type carries it: after `var f = C.M;`,
 `Use(f, t => t.a)` infers `t`'s type from `M`'s parameter. Constructors and
 indexers have no method group, but a consumer's class that derives from an
-indexer's class can declare an interface the inherited indexer implements, which
-must repeat the names too.
+indexer's class can override it, or declare an interface the inherited indexer
+implements, and either must repeat the names. That includes a class without an
+accessible constructor, which a public subclass can open to consumers.
+
+The names of generic parameters are read from the member's own and from up to
+eight containing types'. A rename of a generic parameter of a type nested deeper
+keeps CP0002, because the rules can't follow an unbounded chain.
 
 Each classification rests on consumers that were compiled against revision A and
 run; run again, without recompiling, with B's assembly in place of A's; then
@@ -140,7 +145,7 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | | `var f = C.M; Use(f, t => t.a)` | runs | CS1061 | |
 | Tuple names in a constructor's parameter | `new C((1, 2))`, and `base((a: 1, b: 2))` | runs | compiles | `compatible` |
 | Tuple names in a sealed type's indexer parameter | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
-| Tuple names in the parameter of a virtual indexer in a class no consumer can derive from | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
+| Tuple names in a virtual indexer's parameter, in a class without an accessible constructor but with a public subclass | `c[(a: 1, b: 2)]`; an override in a class derived from the subclass | runs | compiles; CS8139 | `breaking` (source) |
 | Tuple names in a sealed override or non-virtual indexer's parameter, in a class consumers can derive from | `c[(a: 1, b: 2)]`; `class D : C, IIndexed;` | runs | compiles; CS8141 | `breaking` (source) |
 | Tuple names in a virtual, overriding or interface indexer's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
 | Tuple names in an abstract method's or interface method's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
@@ -150,8 +155,9 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | Tuple names in a constructor's `Action<(int a, int b)>` | `new C(t => t.a)` | runs | CS1061 | `breaking` (source) |
 | Tuple names in a generic return type | `C.M()[0].a` | runs | CS1061 | `breaking` (source) |
 | Tuple names in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |
-| A method's generic parameter renamed: plain, the second of two, abstract or in a function pointer | `C.M(1)`, an override, `C.M<int>(&Target)` | runs | compiles | `compatible` |
-| A type's generic parameter renamed, in a member's function pointer | `new C<int>().M(&Target)` | runs | compiles | `compatible` |
+| A method's generic parameter renamed: plain, the second of two, to `@class`, abstract or in a function pointer | `C.M(1)`, an override, `C.M<int>(&Target)` | runs | compiles | `compatible` |
+| A type's generic parameter renamed, in a member's function pointer, and in the return type of a member four types deeper | `new C<int>().M(&Target)`, `Outer<int>.A.B.C.M()` | runs | compiles | `compatible` |
+| Tuple names in a return type, renamed with the generic parameter one shares a name with (`(int T, int b) M<T>()`) | `C.M<int>().T` | runs | CS1061 | `breaking` (source) |
 | `dynamic` return type to `object` | `C.M().Length` | runs | CS1061 | `breaking` (source) |
 | `object` to `dynamic` in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |
 | `nint` and `nuint` to `System.IntPtr` and `System.UIntPtr`, in a function pointer and a return type, in a `netstandard2.1` library | `C.M(&Target)`, `C.M() + 1` | runs | compiles | `breaking` (source), conservatively |

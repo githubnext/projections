@@ -195,12 +195,12 @@ What an extraction holds, for `extraction()` and `result()`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } } }> \| undefined` |  |
-| `metadata` | `readonly metadata?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } }` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
+| `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: undefined \| { readonly [key: string]: Json \| ReadonlyArray<unknown> \| bigint \| { readonly [key: string]: unknown } } }> \| undefined` | The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
+| `metadata` | `readonly metadata?: undefined \| { readonly [key: string]: Json \| ReadonlyArray<unknown> \| bigint \| { readonly [key: string]: unknown } }` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
-| `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } } }> \| undefined` |  |
+| `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: undefined \| { readonly [key: string]: Json \| ReadonlyArray<unknown> \| bigint \| { readonly [key: string]: unknown } } }> \| undefined` | The relationships, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
 | `reservedForms` | `reservedForms?: Array<"exactNumber">` |  |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |

@@ -1,6 +1,6 @@
 // `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
-import {reservedFormsField, type Entity, type Extraction, type Relationship} from '@githubnext/projections-schemas'
+import {reservedFormsField, type Entity, type Extraction, type Json, type Relationship} from '@githubnext/projections-schemas'
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
@@ -16,14 +16,6 @@ export type Items<Item extends {readonly id: string}> =
   | ReadonlyMap<string, Omit<Item, 'id'> & {readonly id?: string}>
   | Readonly<Record<string, Omit<Item, 'id'> & {readonly id?: string}>>
 
-/** A value in an item's `data` or the `metadata` as `result()` takes it: JSON, with a `bigint` anywhere a number is. */
-type Writable = null | boolean | number | bigint | string | readonly Writable[] | {readonly [key: string]: Writable}
-
-/** An item as `result()` takes it: its `data` may hold a `bigint` anywhere a number is. */
-type WritableItem<Item extends Entity | Relationship> = Omit<Item, 'data'> & {
-  readonly data?: {readonly [key: string]: Writable} | undefined
-}
-
 /** What an extraction holds, for `extraction()` and `result()`. */
 export interface ExtractionFields extends Partial<
   Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships' | 'metadata'>
@@ -33,9 +25,23 @@ export interface ExtractionFields extends Partial<
   /** The domain schema (default `graph/v0`). */
   readonly schema?: Extraction['schema'] | undefined
   /** Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). */
-  readonly metadata?: {readonly [key: string]: Writable} | undefined
-  readonly entities?: Items<WritableItem<Entity>> | undefined
-  readonly relationships?: Items<WritableItem<Relationship>> | undefined
+  readonly metadata?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+  /** The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). */
+  readonly entities?:
+    | Items<
+        Omit<Entity, 'data'> & {
+          readonly data?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+        }
+      >
+    | undefined
+  /** The relationships, whose `data` may hold a `bigint` anywhere a number is (see `result()`). */
+  readonly relationships?:
+    | Items<
+        Omit<Relationship, 'data'> & {
+          readonly data?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+        }
+      >
+    | undefined
 }
 
 const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
@@ -85,8 +91,8 @@ function byCodeUnits(left: string, right: string): number {
 
 /** Sort and check IDs without applying process-wide subject state. @internal */
 export function sortedItems(
-  entities: Items<WritableItem<Entity>>,
-  relationships: Items<WritableItem<Relationship>>,
+  entities: NonNullable<ExtractionFields['entities']>,
+  relationships: NonNullable<ExtractionFields['relationships']>,
 ): Pick<Extraction, 'entities' | 'relationships'> {
   const sorted = {
     entities: listed(entities, 'entities') as unknown as Entity[],

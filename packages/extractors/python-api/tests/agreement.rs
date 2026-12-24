@@ -18,13 +18,34 @@ use std::process::{Command, Stdio};
 /// The interpreter versions each requirement is checked against.
 const VERSIONS: [&str; 4] = ["Python 3.8.10", "Python 3.12.3", "Python 3.14.0rc1", "Python 3.99.0"];
 
-/// What the library answers for the cases (`layouts`, `specifiers`, `names`): the same JSON [`answers`] builds.
+/// What the library answers for the cases (`layouts`, `specifiers`, `names`, `documents`): the same JSON [`answers`]
+/// builds.
 const DRIVER: &str = r#"
+import datetime
 import json
 import sys
 
+from projections_python._toml import TomlError
 from projections_python.api import layout, requires
 from projections_python.api.modules import modules
+
+
+def normalized(value):
+    if isinstance(value, (datetime.date, datetime.time)):
+        return "datetime"
+    if isinstance(value, dict):
+        return {key: normalized(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [normalized(item) for item in value]
+    return value
+
+
+def document(text):
+    try:
+        return normalized(layout.manifest(text))
+    except TomlError:
+        return None
+
 
 cases = json.loads(sys.stdin.buffer.read())
 versions = cases["versions"]
@@ -71,6 +92,7 @@ answers = {
     "versions": [pair(requires.version(specifier)) for specifier in cases["specifiers"]],
     "importNames": [layout.import_name(name) for name in cases["names"]],
     "identifiers": [layout.is_identifier(name) for name in cases["names"]],
+    "documents": [document(text) for text in cases["documents"]],
 }
 json.dump(answers, sys.stdout, ensure_ascii=False, sort_keys=True)
 "#;
@@ -268,6 +290,20 @@ fn layouts() -> Vec<Value> {
         case(acme.clone(), &[], "lib", &subpackages, &[("lib/setup.py", setup_py)]),
         case(acme, &[], "", &subpackages, &[("setup.py", "setup(python_requires=MINIMUM)\n")]),
     ]);
+    // Manifests only TOML 1.1 allows, which configure the same packages for both.
+    let inline = r#"[project]
+name = "acme-ledger"
+[tool]
+setuptools = {
+  packages = ["acme", "acme.core",],
+  package-dir = {"" = "src",},
+}
+"#;
+    let escaped = "[project]\nname = \"\\x61cme\"\ndescription = \"\\e[1m\"\nurls = {home = \"https://acme.test\",}\n";
+    cases.extend([
+        case(json!(inline), &[], "", &tree, &[]),
+        case(json!(escaped), &[], "", &subpackages, &[]),
+    ]);
     // The built-in's fixtures, their manifests parsed by each.
     let ledgerkit = fixtures().join("ledgerkit");
     cases.extend([
@@ -354,8 +390,62 @@ fn answers(cases: &Value) -> Value {
         "versions": parsed,
         "importNames": names.iter().map(|name| layout::import_name(name)).collect::<Vec<_>>(),
         "identifiers": names.iter().map(|name| layout::is_identifier(name)).collect::<Vec<_>>(),
+        "documents": texts(&cases["documents"])
+            .iter()
+            .map(|text| layout::manifest(text).ok().map(normalized))
+            .collect::<Vec<_>>(),
     })
 }
+
+/// The key the `toml` crate writes a date or time under, read into JSON.
+const DATETIME: &str = "$__toml_private_datetime";
+
+/// A parsed manifest with each date and time as `"datetime"`, which the two parsers each represent in their own way.
+fn normalized(value: Value) -> Value {
+    match value {
+        Value::Object(object) if object.len() == 1 && object.contains_key(DATETIME) => json!("datetime"),
+        Value::Object(object) => Value::Object(object.into_iter().map(|(key, item)| (key, normalized(item))).collect()),
+        Value::Array(items) => Value::Array(items.into_iter().map(normalized).collect()),
+        value => value,
+    }
+}
+
+/// TOML documents both must read alike, or both refuse: TOML 1.0, what TOML 1.1 adds (a newline and a trailing comma in
+/// an inline table, the `\e` and `\xHH` escapes, times without seconds), and documents neither version allows.
+const DOCUMENTS: [&str; 18] = [
+    "[project]\nname = \"acme\"\n",
+    r#"[project]
+name = "acme"
+urls = {home = "https://acme.test",}
+"#,
+    r#"[tool.setuptools]
+package-dir = {
+  "" = "src",  # the root package
+}
+packages = ["acme",]
+"#,
+    r#"[project]
+name = "\x61cme"
+description = "\e[1mbold\e[0m"
+"#,
+    "released = 1979-05-27T07:32Z\nlocal = 1979-05-27T07:32\nat = 07:32\nday = 1979-05-27\n",
+    "released = 1979-05-27T07:32:00.999999-07:00\nat = 07:32:00\n",
+    "numbers = [0x2a, 0o52, 0b101010, 1_000, 6.02e23, -0.0, +1.5, 3]\n",
+    r#"strings = ['literal \n', '''multi
+line''', """basic \
+  folded""", "\u00e9\U0001F600"]
+"#,
+    "[[project.authors]]\nname = \"A\"\n[[project.authors]]\nname = \"B\"\n",
+    "a.b.\"c d\" = 1\n[x]\ny.z = 2\n",
+    "[project]\nname = \"acme\n",
+    "[project\nname = 1\n",
+    "[project]\nname = \"a\"\nname = \"b\"\n",
+    "a = {b = 1, b = 2}\n",
+    "a = \"\\q\"\n",
+    "a = 1979-05-27T7:32Z\n",
+    "a = {b = 1}\na.c = 2\n",
+    "a = [1,,2]\n",
+];
 
 /// What the library answers for `cases`, run with this machine's Python 3.
 fn library_answers(cases: &Value) -> Value {
@@ -414,7 +504,13 @@ fn the_rules_and_the_librarys_copy_agree() {
         "",
         "acme1",
     ];
-    let cases = json!({"layouts": layouts(), "specifiers": specifiers, "names": names, "versions": VERSIONS});
+    let cases = json!({
+        "layouts": layouts(),
+        "specifiers": specifiers,
+        "names": names,
+        "versions": VERSIONS,
+        "documents": DOCUMENTS,
+    });
     let (rules, library) = (answers(&cases), library_answers(&cases));
     let pairs = rules["layouts"]
         .as_array()
@@ -423,6 +519,14 @@ fn the_rules_and_the_librarys_copy_agree() {
         .zip(library["layouts"].as_array().unwrap());
     for (index, (rule, copy)) in pairs.enumerate() {
         assert_eq!(rule, copy, "layout {index}: {}", cases["layouts"][index]);
+    }
+    let documents = rules["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(library["documents"].as_array().unwrap());
+    for (index, (rule, copy)) in documents.enumerate() {
+        assert_eq!(rule, copy, "document {index}: {:?}", DOCUMENTS[index]);
     }
     assert_eq!(rules, library);
 }

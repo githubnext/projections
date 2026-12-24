@@ -42,10 +42,11 @@ python3 -m pip install \
 - `layout` finds the packages from `pyproject.toml`, each rule a named function:
   `inputs.packages`, the build backend's configuration (`_declared_by_backend`),
   the `[project]` name's import name (`_named_after_project`), then every
-  package in `src/` (`_packages_in_src`). It reads TOML with the standard
-  library's `tomllib`, or on Python 3.9 and 3.10 with the copy of
-  [`tomli`](projections_python/_vendor/tomli/LICENSE) 2.2.1 (MIT) the library
-  ships, privately, in `projections_python._vendor`.
+  package in `src/` (`_packages_in_src`). It reads TOML 1.1, as the Rust rules
+  do, with the copy of [`tomli`](projections_python/_vendor/tomli/LICENSE) 2.5.0
+  (MIT) the library ships, privately, in `projections_python._vendor`, on every
+  Python, never the standard library's `tomllib`, so a manifest reads the same
+  whichever Python runs it.
 - `modules` lists a package's modules: every `.py` and `.pyi` whose path is a
   dotted identifier, a stub standing in for its module, outside the subpackages
   setuptools doesn't ship.

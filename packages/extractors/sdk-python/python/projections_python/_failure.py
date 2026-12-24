@@ -103,8 +103,4 @@ def toml(summary: str, path: str, error: BaseException) -> Failure:
     held = found(error)
     if held is not None or not isinstance(error, TomlError):
         return failing(summary, error, path)
-    first: dict = {"message": error.message, "path": path}
-    if error.line is not None:
-        first["line"] = error.line
-        first["column"] = error.column
-    return Failure(summary, first)
+    return Failure(summary, {"message": error.message, "path": path, "line": error.line, "column": error.column})

@@ -20,6 +20,8 @@ import {
   selectTypeScript,
   slash,
   sort,
+  ignoredTypes,
+  ignoredWarning,
   toleratedErrors,
   toleratedErrorsText,
   toleratedWarning,
@@ -173,9 +175,10 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
     throw new Error(`Cannot resolve public export ${code(`${entry.pkg.name}:${item.name}`)}; fix module diagnostics`)
   }
   const render = api.renderer(entry)
+  const sources = new Set(api.analysis.project.sources.map(({source}) => native(source.fileName)))
   // An unresolved type met while rendering an export is looked for in its declaration.
   const described = render.within(declaration, () =>
-    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly)),
+    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly), sources),
   )
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== described.surface) {
@@ -297,6 +300,12 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
     )
   }
   const warnings: Diagnostic[] = []
+  // A type the compiler accepts unresolved, as an optional dependency's, is extracted by name, with what that misses.
+  const ignored = api.ignored()
+  if (ignored.length) {
+    limitations.push(ignoredTypes(project.root, ignored))
+    warnings.push(ignoredWarning(project.root, ignored))
+  }
   if (project.errors.length) {
     // The run's log has TypeScript's messages; what may be shared names only where each error is and its code.
     process.stderr.write(`Warning: ${toleratedErrorsText(project.root, project.errors)}\n`)

@@ -25,10 +25,11 @@ factory of its own (`DotnetPublicApi.Assembly()` and `Declarations()`). Each
 reads the context's `Model` and draws into its `Graph`; the context holds data,
 never settings, so a stage with settings takes them from the factory that makes
 it. The context's `Metadata` holds the project and the ecosystem, `dotnet`,
-which compatibility judges the contracts by. `DotnetPublicApi.Draw(model, stages)`
-runs them and returns the extraction. `DotnetPublicApi.Main(stages)` is the
-whole extractor: it reads the model, runs the stages and writes the extraction.
-The built-in is `DotnetPublicApi.Main()` with `Defaults`
+which compatibility judges the contracts by.
+`DotnetPublicApi.Draw(model, stages)` runs them and returns the extraction.
+`DotnetPublicApi.Main(stages)` is the whole extractor: it reads the model, runs
+the stages and writes the extraction. The built-in is `DotnetPublicApi.Main()`
+with `Defaults`
 ([`cmd/dotnet-public-api`](../cmd/dotnet-public-api/Program.cs)).
 
 ## Extending

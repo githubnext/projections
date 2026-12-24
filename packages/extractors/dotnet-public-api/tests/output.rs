@@ -178,7 +178,9 @@ impl Run {
         let mut request = testing::request(root, definition, trusted);
         // A scratch copy, not a Git checkout, as the CLI says of a materialized revision.
         request["repository"]["mode"] = json!("materialized");
-        Context::new("dotnet-public-api", request).unwrap().with_environment(self.variables.clone())
+        Context::new("dotnet-public-api", request)
+            .unwrap()
+            .with_environment(self.variables.clone())
     }
 
     /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json`, or the failure as `<name>.txt`.

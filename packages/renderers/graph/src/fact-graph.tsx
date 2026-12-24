@@ -98,10 +98,13 @@ export function FactGraph(
   )
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
-    const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
+    const pointers = [badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
     if (model.schema === 'architecture/v0') pointers.push('implementationDigest')
+    // The size and the metrics are drawn in the header, which can't tell two exact numbers apart (`shownMetrics`).
+    const size = pointerField(sizeBy)
+    const headed = [...(size === undefined ? [] : [{field: size}]), ...metrics]
     return (row: EntityChange<Entity>) =>
-      cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields, basisFields(model, row))
+      cardChanges(row, [...pointers, ...shownMetrics(row, headed)], locale, leadingFields, basisFields(model, row))
   }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields, model])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])

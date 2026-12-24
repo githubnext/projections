@@ -79,7 +79,10 @@ fn python_here() -> bool {
 #[test]
 fn a_program_runs_with_the_machines_python_the_sdk_and_its_libraries() {
     if !python_here() {
-        eprintln!("no Python {}.{} or newer is on PATH, so a program isn't run", MINIMUM_PYTHON.0, MINIMUM_PYTHON.1);
+        eprintln!(
+            "no Python {}.{} or newer is on PATH, so a program isn't run",
+            MINIMUM_PYTHON.0, MINIMUM_PYTHON.1
+        );
         return;
     }
     let installed = Installed::new(
@@ -163,7 +166,10 @@ fn the_first_python_new_enough_runs_the_program() {
             .with_tools(move |invocation| {
                 let program = Path::new(&invocation.argv[0]).file_stem().unwrap().to_string_lossy().into_owned();
                 runs.lock().unwrap().push(invocation.argv.to_vec());
-                let version = versions.iter().find(|(name, _)| *name == program).map_or("", |(_, version)| version);
+                let version = versions
+                    .iter()
+                    .find(|(name, _)| *name == program)
+                    .map_or("", |(_, version)| version);
                 if invocation.argv.iter().any(|argument| argument.ends_with("main.py")) {
                     return Ok(Output {
                         stdout: r#"{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}"#.to_owned(),
@@ -193,5 +199,8 @@ fn the_first_python_new_enough_runs_the_program() {
         "echo needs Python 3.9 or newer on PATH, which runs its program: install Python 3"
     );
     let first = failed.first.unwrap().message;
-    assert!(first.contains("python3 is Python 3.8; python is Python 2.7; py isn't on PATH"), "{first}");
+    assert!(
+        first.contains("python3 is Python 3.8; python is Python 2.7; py isn't on PATH"),
+        "{first}"
+    );
 }

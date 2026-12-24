@@ -1,0 +1,187 @@
+// Python source read as text, for the built-ins check's Python adapter (languages/python.mjs), without an interpreter:
+// code with its comments and string literals blanked, its imports, its functions and its packages.
+import {escape} from './bodies.mjs'
+import {normalize, parent} from './paths.mjs'
+
+/** The Python SDK's module, `packages/cli/python/projections`: it and its public submodules are public API. */
+export const pythonSdkModule = 'projections'
+
+/**
+ * `source` with every comment and string literal (docstrings, bytes and f-strings included) blanked to spaces, newlines
+ * kept, so brackets, names and line numbers are code's. An f-string's replacement fields are blanked too: a name the
+ * check looks for is code, not formatting.
+ */
+export function pythonCode(source) {
+  let out = ''
+  let at = 0
+  while (at < source.length) {
+    const character = source[at]
+    if (character === '#') {
+      const end = source.indexOf('\n', at)
+      const stop = end < 0 ? source.length : end
+      out += ' '.repeat(stop - at)
+      at = stop
+      continue
+    }
+    // A literal's prefix (`r`, `b`, `f`, `rb`…) and its quote; a name's last letters before a quote are no prefix.
+    const literal = /^([bfru]{0,2})("""|'''|"|')/iu.exec(source.slice(at, at + 5))
+    const startsName = /\w/u.test(source[at - 1] ?? '')
+    if (literal && !startsName) {
+      const quote = literal[2]
+      const raw = /r/iu.test(literal[1])
+      let end = at + literal[0].length
+      while (end < source.length && !source.startsWith(quote, end)) {
+        if (source[end] === '\\' && !raw) end++
+        else if (source[end] === '\\' && raw && source[end + 1] === quote[0]) end++
+        if (quote.length === 1 && source[end] === '\n') break
+        end++
+      }
+      end = Math.min(source.length, end + quote.length)
+      out += source.slice(at, end).replaceAll(/[^\n]/gu, ' ')
+      at = end
+      continue
+    }
+    out += character
+    at++
+  }
+  return out
+}
+
+/** Whether a module's dotted name, or a path within a package, is private: one of its parts starts with `_`. */
+export const pythonPrivate = name => name.split(/[./]/u).some(part => part.startsWith('_') && !/^__\w+__$/u.test(part))
+
+/**
+ * The imports of `source`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
+ * `level` the leading dots of a relative import and `names` what it binds: `[{name, as}]`, `name` the module's own for
+ * `import a.b` (bound as `a`), else each imported name.
+ */
+export function pythonImports(source) {
+  const code = pythonCode(source).replaceAll('\\\n', ' ')
+  const imports = []
+  for (const match of code.matchAll(/^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n;]+)/gmu)) {
+    const [dots] = /^\.*/u.exec(match[1])
+    const names = match[2]
+      .replaceAll(/[()]/gu, ' ')
+      .split(',')
+      .map(part => part.trim())
+      .filter(Boolean)
+      .map(part => {
+        const [name, alias] = part.split(/\s+as\s+/u)
+        return {name: name.trim(), as: (alias ?? name).trim()}
+      })
+    imports.push({module: match[1].slice(dots.length), level: dots.length, names})
+  }
+  for (const match of code.matchAll(/^[ \t]*import[ \t]+([^\n;]+)/gmu)) {
+    for (const part of match[1]
+      .split(',')
+      .map(item => item.trim())
+      .filter(Boolean)) {
+      const [module, alias] = part.split(/\s+as\s+/u).map(item => item.trim())
+      imports.push({module, level: 0, names: [{name: module, as: alias ?? module.split('.')[0]}]})
+    }
+  }
+  return imports
+}
+
+/** The indentation of a line: its leading spaces and tabs. */
+const indentOf = line => /^[ \t]*/u.exec(line)[0].length
+
+/**
+ * Each function `def` of `code` (blanked by `pythonCode`), at any depth: `{name, parameters, body, text, indent,
+ * index}`, `body` the lines after its signature indented deeper than the `def`, `text` its signature and body.
+ */
+export function pythonFunctions(code) {
+  const functions = []
+  for (const match of code.matchAll(/^([ \t]*)(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\(/gmu)) {
+    const indent = match[1].length
+    let depth = 0
+    let at = match.index + match[0].length - 1
+    for (; at < code.length; at++) {
+      if ('([{'.includes(code[at])) depth++
+      else if (')]}'.includes(code[at]) && --depth === 0) break
+    }
+    const parameters = code.slice(match.index + match[0].length, at)
+    const colon = code.indexOf(':', at)
+    let lineEnd = code.indexOf('\n', colon)
+    if (lineEnd < 0) lineEnd = code.length
+    // A one-line body (`def f(): return x`) is the rest of its line.
+    let end = lineEnd
+    if (!code.slice(colon + 1, lineEnd).trim()) {
+      let next = lineEnd + 1
+      while (next < code.length) {
+        const stop = next + code.slice(next).split('\n', 1)[0].length
+        const line = code.slice(next, stop)
+        if (line.trim() && indentOf(line) <= indent) break
+        end = stop
+        next = stop + 1
+      }
+    }
+    functions.push({
+      name: match[2],
+      parameters,
+      body: code.slice(colon + 1, end),
+      text: code.slice(match.index, end),
+      indent,
+      index: match.index,
+    })
+  }
+  return functions
+}
+
+/** Whether a function declares `name` itself: a parameter, an assignment, a loop or `with` target, or an import. */
+export function pythonShadows(text, name) {
+  const at = escape(name)
+  const signature = /\(([\s\S]*?)\)\s*(?:->[^:]*)?:/u.exec(text)?.[1] ?? ''
+  if (new RegExp(`(?:^|[,(*\\s])${at}\\s*(?:[:=,]|$)`, 'u').test(signature.trim())) return true
+  return [
+    new RegExp(`^[ \\t]*${at}\\s*(?::[^=\\n]*)?=(?!=)`, 'mu'),
+    new RegExp(`^[ \\t]*(?:\\w+\\s*,\\s*)*${at}(?:\\s*,\\s*\\w+)*\\s*=(?!=)`, 'mu'),
+    new RegExp(`\\bfor\\s+(?:\\w+\\s*,\\s*)*${at}(?:\\s*,\\s*\\w+)*\\s+in\\b`, 'u'),
+    new RegExp(`\\bas\\s+${at}\\b`, 'u'),
+    new RegExp(`^[ \\t]*(?:async[ \\t]+)?def\\s+${at}\\s*\\(`, 'mu'),
+  ].some(pattern => pattern.test(text.slice(text.indexOf(':') + 1)))
+}
+
+/** The distribution `pyproject.toml` nearest above `directory`, `{path, text, root}`, or undefined. */
+export function pythonDistribution(repo, directory) {
+  for (let at = directory; at && at !== '.'; at = parent(at)) {
+    const text = repo.read(`${at}/pyproject.toml`)
+    if (text !== undefined) return {path: `${at}/pyproject.toml`, text, root: at}
+    if (!at.includes('/')) break
+  }
+  return undefined
+}
+
+/** The dotted module a package directory is, relative to its distribution's root, or undefined outside one. */
+export function pythonModule(repo, directory) {
+  const distribution = pythonDistribution(repo, directory)
+  if (!distribution) return undefined
+  const relative = normalize(directory).slice(distribution.root.length + 1)
+  if (!relative) return undefined
+  return relative.replaceAll('/', '.')
+}
+
+/** The packages a distribution's `pyproject.toml` lists under `[tool.setuptools]` (`packages = [...]`). */
+export function pythonPackages(text) {
+  const header = /^\[tool\.setuptools\][ \t]*$/mu.exec(text)
+  if (!header) return []
+  const rest = text.slice(header.index + header[0].length)
+  const next = /^\[/mu.exec(rest)
+  const table = next ? rest.slice(0, next.index) : rest
+  const list = /^packages\s*=\s*\[([^\]]*)\]/mu.exec(table)?.[1] ?? ''
+  return [...list.matchAll(/["']([\w.]+)["']/gu)].map(([, name]) => name)
+}
+
+/**
+ * The `.py` files of a package directory, as paths within it: its own and its subpackages' (a directory with an
+ * `__init__.py`), never a directory of data or scripts beside them (a helper another Python runs).
+ */
+export function pythonSources(repo, directory, within = '') {
+  const here = within ? `${directory}/${within}` : directory
+  const at = name => (within ? `${within}/${name}` : name)
+  const files = (repo.list(here) ?? []).filter(name => name.endsWith('.py')).map(at)
+  for (const name of repo.directories?.(here) ?? []) {
+    if (repo.read(`${here}/${name}/__init__.py`) !== undefined) files.push(...pythonSources(repo, directory, at(name)))
+  }
+  return files
+}

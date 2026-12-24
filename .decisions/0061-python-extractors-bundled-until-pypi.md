@@ -1,5 +1,5 @@
 ---
-id: '0060'
+id: '0061'
 title: "Interim: the CLI bundles the Python extractors, in Python, until they publish to PyPI"
 status: accepted
 date: 2026-12-24
@@ -50,10 +50,10 @@ the libraries publish to PyPI: then the extractors move out as packages a team
 installs ([0018](0018-integrations-as-extractors.md)), and the bridge is
 deleted.
 
-The Django built-ins' library is the distribution `githubnext-projections-django`,
-imported as `projections_django`; `django-schema`'s core is its module
-`projections_django.schema`. Each later Django built-in is a module of the same
-package.
+The Django built-ins' library is the distribution
+`githubnext-projections-django`, imported as `projections_django`;
+`django-schema`'s core is its module `projections_django.schema`. Each later
+Django built-in is a module of the same package.
 
 ## Why
 
@@ -69,13 +69,13 @@ definition twice.
   `helpers/python-sdk` and `helpers/python-extractors`), so it can be deleted at
   the switch.
 - The program runs with the machine's Python (`python3`, `python` or `py -3` on
-  `PATH`), never an interpreter the examined repository holds or names; what
-  the library runs in the project, such as `django-schema`'s helper under
+  `PATH`), never an interpreter the examined repository holds or names; what the
+  library runs in the project, such as `django-schema`'s helper under
   `inputs.python`, it runs through the SDK's tool runner, behind `--trust`.
 - Each Rust Python duplicate is removed in the release its Python extractor
   ships: `django-models` with `django-schema`'s.
-- `django-migrations` reads migrations without Python today, so it stays in
-  Rust until moving it, and so requiring Python, is decided.
+- `django-migrations` reads migrations without Python today, so it stays in Rust
+  until moving it, and so requiring Python, is decided.
 
 ## Rejected alternatives
 

@@ -252,7 +252,12 @@ impl Suite {
             .arg(manifest().join(HELPER))
             .current_dir(&root)
             .env_clear()
-            .envs([("LANG", "C.UTF-8"), ("LC_ALL", "C.UTF-8"), ("TZ", "UTC"), ("PYTHONDONTWRITEBYTECODE", "1")])
+            .envs([
+                ("LANG", "C.UTF-8"),
+                ("LC_ALL", "C.UTF-8"),
+                ("TZ", "UTC"),
+                ("PYTHONDONTWRITEBYTECODE", "1"),
+            ])
             .env("DJANGO_SETTINGS_MODULE", settings)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

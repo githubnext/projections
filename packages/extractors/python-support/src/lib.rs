@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0060-python-extractors-bundled-until-pypi.md`): the bridge from a Rust built-in to its Python
+//! Interim (`.decisions/0061-python-extractors-bundled-until-pypi.md`): the bridge from a Rust built-in to its Python
 //! extractor, deleted when the Python extractors publish to PyPI and move out of the CLI.
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
@@ -63,7 +63,10 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
     let mut environment = cx.environment(&cx.granted()?);
     let separator = if cfg!(windows) { ";" } else { ":" };
-    let mut search = path.iter().map(|directory| directory.to_string_lossy().into_owned()).collect::<Vec<_>>();
+    let mut search = path
+        .iter()
+        .map(|directory| directory.to_string_lossy().into_owned())
+        .collect::<Vec<_>>();
     search.extend(environment.get("PYTHONPATH").filter(|given| !given.is_empty()).cloned());
     environment.insert("PYTHONPATH".into(), search.join(separator));
     environment.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());

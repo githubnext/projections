@@ -14,11 +14,15 @@
 //   undefined for a library the stage rules don't read.
 import {csharp} from './csharp.mjs'
 import {go} from './go.mjs'
+import {python} from './python.mjs'
 import {rust} from './rust.mjs'
 import {typescript} from './typescript.mjs'
 
-/** The adapters, in the order a library's kind is decided: an npm specifier, a crate, a C# project, then a Go package. */
-export const adapters = [typescript, rust, csharp, go]
+/**
+ * The adapters, in the order a library's kind is decided: an npm specifier, a crate, a C# project, a Go package, then a
+ * Python package.
+ */
+export const adapters = [typescript, rust, csharp, go, python]
 
 /** The adapter whose library `library` is, or undefined. */
 export const adapterOfLibrary = (repo, library) => adapters.find(adapter => adapter.libraryKind(repo, library))

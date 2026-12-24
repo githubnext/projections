@@ -234,16 +234,32 @@ final class Helper {
     }
 
     /**
-     * A new directory in the system's temporary directory, outside the examined revision, where only its owner can
-     * enter on a POSIX system: build output there never shows in the user's checkout.
+     * A new directory in the temporary directory (see {@link #temporaryDirectory}), outside the examined revision, where
+     * only its owner can enter on a POSIX system: build output there never shows in the user's checkout.
      */
     private static Path scratch() throws IOException {
-        Path temporary = Path.of(System.getProperty("java.io.tmpdir")).toRealPath();
+        Path temporary = temporaryDirectory(System.getenv(), ToolErrors.WINDOWS).toRealPath();
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             return Files.createTempDirectory(
                     temporary, ".projections-spring-", PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
         return Files.createTempDirectory(temporary, ".projections-spring-");
+    }
+
+    /**
+     * The temporary directory as Rust's {@code std::env::temp_dir} finds it: {@code TMPDIR}, or on Windows {@code TMP}
+     * then {@code TEMP}, else the JDK's own. The runner points these at a directory of its own that it removes when the
+     * extractor finishes or is killed, so a build cut short leaves nothing behind; the JDK's {@code java.io.tmpdir}
+     * doesn't read them.
+     */
+    static Path temporaryDirectory(Map<String, String> environment, boolean windows) {
+        for (String name : windows ? List.of("TMP", "TEMP") : List.of("TMPDIR")) {
+            String value = environment.get(name);
+            if (value != null && !value.isEmpty()) {
+                return Path.of(value);
+            }
+        }
+        return Path.of(System.getProperty("java.io.tmpdir"));
     }
 
     /** Removes {@code directory} and everything in it, as far as it can. */

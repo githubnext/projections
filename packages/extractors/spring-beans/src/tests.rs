@@ -61,7 +61,7 @@ fn builds_are_detected_and_wrappers_preferred() {
     assert_eq!(detect(&maven), Some(Build::Maven));
     assert_eq!(detect(&root), None);
     assert_eq!(launcher(&gradle, &gradle, "gradlew", "gradle"), "gradle");
-    let wrapper = if cfg!(windows) { "gradlew.cmd" } else { "gradlew" };
+    let wrapper = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
     fs::write(root.join(wrapper), "").unwrap();
     assert_eq!(
         launcher(&root, &gradle, "gradlew", "gradle"),

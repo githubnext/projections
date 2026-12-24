@@ -72,10 +72,11 @@ final class Toolchain {
 
     /**
      * The project's build wrapper ({@code gradlew}, {@code mvnw}) in the project or a parent directory within the
-     * repository at {@code root}, or the tool on PATH.
+     * repository at {@code root}, or the tool on PATH. On Windows the wrapper is Gradle's {@code gradlew.bat} or
+     * Maven's {@code mvnw.cmd}.
      */
     static String launcher(Path root, Path project, String wrapper, String tool) {
-        String named = ToolErrors.WINDOWS ? wrapper + ".cmd" : wrapper;
+        String named = ToolErrors.WINDOWS ? wrapper + (wrapper.equals("gradlew") ? ".bat" : ".cmd") : wrapper;
         for (Path directory = project; directory != null; directory = directory.getParent()) {
             Path candidate = directory.resolve(named);
             if (Files.isRegularFile(candidate)) {

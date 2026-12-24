@@ -72,10 +72,11 @@ pub fn detect(project: &Path) -> Option<Build> {
 }
 
 /// The project's build wrapper (`gradlew`, `mvnw`) in the project or a parent
-/// directory within the repository, or the tool on PATH.
+/// directory within the repository, or the tool on PATH. On Windows the
+/// wrapper is Gradle's `gradlew.bat` or Maven's `mvnw.cmd`.
 pub fn launcher(root: &Path, project: &Path, wrapper: &str, tool: &str) -> String {
     let wrapper = if cfg!(windows) {
-        format!("{wrapper}.cmd")
+        format!("{wrapper}.{}", if wrapper == "gradlew" { "bat" } else { "cmd" })
     } else {
         wrapper.to_owned()
     };

@@ -85,11 +85,12 @@ public final class LiveRuns {
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-cp",
                 System.getProperty("java.class.path"),
-                "-Djava.io.tmpdir=" + temporary,
                 LiveExtractor.class.getName());
         Map<String, String> environment = builder.environment();
         environment.clear();
         environment.put("PATH", path.toString());
+        // The runner's temporary directory, as it passes it to an extractor.
+        environment.put(ToolErrors.WINDOWS ? "TMP" : "TMPDIR", temporary.toString());
         if (javaHome != null) {
             environment.put("JAVA_HOME", javaHome.toString());
         }

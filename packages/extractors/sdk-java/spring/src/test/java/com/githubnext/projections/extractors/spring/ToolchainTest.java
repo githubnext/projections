@@ -59,11 +59,21 @@ public final class ToolchainTest {
         assertEqual(BuildTool.MAVEN, BuildTool.detect(maven));
         assertEqual(null, BuildTool.detect(root));
         assertEqual("gradle", Toolchain.launcher(gradle, gradle, "gradlew", "gradle"));
-        String wrapper = ToolErrors.WINDOWS ? "gradlew.cmd" : "gradlew";
+        String wrapper = ToolErrors.WINDOWS ? "gradlew.bat" : "gradlew";
         Files.writeString(root.resolve(wrapper), "");
         // The wrapper in a parent directory within the repository.
         assertEqual(root.resolve(wrapper).toString(), Toolchain.launcher(root, gradle, "gradlew", "gradle"));
         LiveRuns.remove(root);
+    }
+
+    @Test
+    void theTemporaryDirectoryIsTheRunnersAsRustFindsIt() {
+        assertEqual(Path.of("/runner/tmp"), Helper.temporaryDirectory(Map.of("TMPDIR", "/runner/tmp"), false));
+        assertEqual(Path.of("C:/runner/tmp"), Helper.temporaryDirectory(Map.of("TEMP", "C:/runner/tmp"), true));
+        assertEqual(Path.of("C:/tmp"), Helper.temporaryDirectory(Map.of("TMP", "C:/tmp", "TEMP", "C:/other"), true));
+        Path jdk = Path.of(System.getProperty("java.io.tmpdir"));
+        assertEqual(jdk, Helper.temporaryDirectory(Map.of("TMPDIR", ""), false));
+        assertEqual(jdk, Helper.temporaryDirectory(Map.of("TMPDIR", "/ignored"), true));
     }
 
     @Test

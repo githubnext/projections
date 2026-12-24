@@ -13,6 +13,7 @@ import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS} from './extractor/constants/contract.generated.ts'
 import {say} from './extractor/messages.ts'
+import {decoded} from './extractor/exact-numbers.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION, extraction, result} from './extractor/result.ts'
 export type {ExtractionFields, Items} from './extractor/result.ts'
@@ -121,7 +122,8 @@ export async function generations(request: {readonly generations?: {readonly fil
       try {
         const entry = JSON.parse(line) as {path?: unknown; basis?: unknown; value?: Json}
         if (typeof entry.path === 'string' && typeof entry.basis === 'string' && 'value' in entry) {
-          values.set(key(entry.path, entry.basis), entry.value)
+          // As the extractor wrote it: the store holds what result() wrote ("Reserved forms").
+          values.set(key(entry.path, entry.basis), decoded(entry.value))
         }
       } catch {
         // A damaged line is skipped: the value is generated again.

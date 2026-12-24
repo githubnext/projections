@@ -291,7 +291,7 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 |---|---|---|
 | `cache_directory` | `cache_directory` | The custom extractor's own cache directory for its projection (also PROJECTIONS_EXTRACTOR_CACHE), or None: kept across runs and revisions for what it builds and downloads, never its extractions. |
 | `checkout` | `checkout` | The project's directory where its dependencies (a virtualenv, node_modules) are installed, or None. |
-| `definition` | `definition` | The projection's definition. |
+| `definition` | `definition` | The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a writer writes them, which are read as written: each exact number an `int` or a `float`, each escaped key unescaped. |
 | `estimate_tokens` | `def estimate_tokens(self, text, family=None)` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `files` | `def files(self)` | The project's files in the examined revision, project-relative, `/`-separated and in byte order. |
 | `granted_variables` | `granted_variables` | The names of the environment variables the definition grants its tools (`execution.environment`). |

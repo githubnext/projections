@@ -28,7 +28,7 @@ import sys
 
 from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
-from ._exact_numbers import _with_exact_numbers
+from ._exact_numbers import _decoded, _with_exact_numbers
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
@@ -259,8 +259,13 @@ class Request(dict):
 
     @property
     def definition(self):
-        """The projection's definition."""
-        return (self.get("projection") or {}).get("definition") or {}
+        """The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a
+        writer writes them, which are read as written: each exact number an `int` or a `float`, each escaped key
+        unescaped."""
+        definition = (self.get("projection") or {}).get("definition") or {}
+        if "exactNumber" not in (definition.get("reservedForms") or ()) or "inputs" not in definition:
+            return definition
+        return dict(definition, inputs=_decoded(definition["inputs"]))
 
     @property
     def inputs(self):

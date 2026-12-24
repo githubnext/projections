@@ -85,3 +85,21 @@ def _with_exact_numbers(document):
     if writer.declared and writer.escaping:
         output[_RESERVED_FORMS] = [*names, _EXACT_NUMBER]
     return output
+
+
+def _decoded(value):
+    """`value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
+    replays, or the inputs of a definition that declares its reserved forms): each exact number as the number it is,
+    an integer as an `int` and a double as a `float`, and each escaped key with one `~` less. `result()` writes it back
+    as it was."""
+    if isinstance(value, list):
+        return [_decoded(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if len(value) == 1:
+        ((key, inner),) = value.items()
+        if key == _EXACT_NUMBER and isinstance(inner, str):
+            return float(inner) if "e" in inner else int(inner)
+        if isinstance(key, str) and key.startswith("~") and key.lstrip("~") == _EXACT_NUMBER:
+            return {key[1:]: _decoded(inner)}
+    return {key: _decoded(item) for key, item in value.items()}

@@ -1,6 +1,13 @@
 // The extraction's writer for numbers past JavaScript's safe-integer range and the objects that look like the form it
 // writes them in ("Exact numbers" and "Reserved forms" in the extractions contract).
-import {reservedFormsField, type Entity, type ExactNumber, type Extraction, type Relationship} from '@githubnext/projections-schemas'
+import {
+  reservedFormsField,
+  type Definition,
+  type Entity,
+  type ExactNumber,
+  type Extraction,
+  type Relationship,
+} from '@githubnext/projections-schemas'
 
 /** The reserved name of an exact number. */
 const exactNumber = 'exactNumber'
@@ -83,4 +90,45 @@ export function written(document: Extraction): Extraction {
   if (writer.declared && writer.escaping) output[reservedFormsField] = [...names, exactNumber]
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The same extraction with its numbers written; result() then rejects any value JSON can't hold.
   return output as unknown as Extraction
+}
+
+/** The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a `number`. */
+function exactValue(value: Fields): bigint | number | undefined {
+  const entries = Object.entries(value)
+  const [entry] = entries
+  if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return undefined
+  else if (/^-?\d+$/u.test(entry[1])) return BigInt(entry[1])
+  else return Number(entry[1])
+}
+
+function decodedValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(decodedValue)
+  if (!isFields(value)) return value
+  const number = exactValue(value)
+  if (number !== undefined) return number
+  const entries = Object.entries(value)
+  const only = entries.length === 1
+  return Object.fromEntries(
+    entries.map(([key, item]) => [
+      only && key.startsWith('~') && key.replace(/^~*/u, '') === exactNumber ? key.slice(1) : key,
+      decodedValue(item),
+    ]),
+  )
+}
+
+/**
+ * `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
+ * replays, or the inputs of a definition that declares its reserved forms): each exact number as the number it is, an
+ * integer as a `bigint` and a double as a `number`, and each escaped key with one `~` less. `result()` writes it back
+ * as it was.
+ */
+export function decoded<Value>(value: Value): Value {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- The same value as an extractor holds it: an exact number is a bigint, which JSON's types leave out.
+  return decodedValue(value) as Value
+}
+
+/** A definition whose inputs are read as written when it declares its reserved forms (see `decoded`). */
+export function definitionAsWritten(definition: Definition): Definition {
+  if (!definition[reservedFormsField]?.includes(exactNumber) || definition.inputs === undefined) return definition
+  else return {...definition, inputs: decoded(definition.inputs)}
 }

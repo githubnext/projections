@@ -570,6 +570,125 @@ const databaseRules = [
   },
 ]
 ;[{...apiContract}, ...databaseRules]
+// src/extractor/exact-numbers.ts
+/** The reserved name of an exact number. */
+const exactNumber = 'exactNumber'
+const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** An exact number of `text`. */
+const exact = text => ({[exactNumber]: text})
+/**
+ * The canonical text of a number the Engine can't hold, undefined for one it can: a `bigint` outside ±(2^53 − 1) as
+ * its digits, and an integer-valued `number` of that magnitude, a double, in exponent form as `toExponential()` writes
+ * it (`1e+308`, `9.223372036854776e+18`), so it never shares a text with an integer.
+ */
+function exactText(value) {
+  const safe = BigInt(Number.MAX_SAFE_INTEGER)
+  if (typeof value === 'bigint') {
+    if (value > safe || value < -safe) return String(value)
+    return
+  } else if (Number.isInteger(value) && !Number.isSafeInteger(value)) return value.toExponential()
+  else return
+}
+/** A one-key object's key and value, when its key is `exactNumber` after zero or more `~`. */
+function colliding(value) {
+  const entries = Object.entries(value)
+  const [entry] = entries
+  if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === exactNumber) return entry
+  else return void 0
+}
+/** How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or wrote any. */
+var Writer = class {
+  declared = false
+  escaping
+  constructor(escaping) {
+    this.escaping = escaping
+  }
+  /** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
+  fields(fields) {
+    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, this.value(value)]))
+  }
+  value(value) {
+    if (typeof value === 'number' || typeof value === 'bigint') {
+      const text = exactText(value)
+      if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
+      this.declared = true
+      return exact(text)
+    }
+    if (Array.isArray(value)) return value.map(item => this.value(item))
+    if (!isFields(value)) return value
+    const escaped = this.escaping ? colliding(value) : void 0
+    if (escaped === void 0) return this.fields(value)
+    this.declared = true
+    return {[`~${escaped[0]}`]: this.value(escaped[1])}
+  }
+}
+/**
+ * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
+ * `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
+ * safe-integer range (an integer-valued `number`, or a `bigint`) as an exact number, `{"exactNumber": "<text>"}`, and
+ * each `bigint` within it as a `number`. It declares `exactNumber` in its `reservedForms` when it escaped or wrote any;
+ * one that declares it already is escaped already, so only its numbers are written. A new document: `document` is
+ * unchanged.
+ */
+function written(document) {
+  const names = [...(document['reservedForms'] ?? [])]
+  const writer = new Writer(!names.includes(exactNumber))
+  const item = given =>
+    isFields(given.data)
+      ? {
+          ...given,
+          data: writer.fields(given.data),
+        }
+      : given
+  const output = {
+    ...document,
+    entities: document.entities.map(item),
+    relationships: document.relationships.map(item),
+  }
+  if (isFields(document.metadata)) output.metadata = writer.fields(document.metadata)
+  if (writer.declared && writer.escaping) output[reservedFormsField] = [...names, exactNumber]
+  return output
+}
+/** The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a `number`. */
+function exactValue(value) {
+  const entries = Object.entries(value)
+  const [entry] = entries
+  if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return void 0
+  else if (/^-?\d+$/u.test(entry[1])) return BigInt(entry[1])
+  else return Number(entry[1])
+}
+function decodedValue(value) {
+  if (Array.isArray(value)) return value.map(decodedValue)
+  if (!isFields(value)) return value
+  const number = exactValue(value)
+  if (number !== void 0) return number
+  const entries = Object.entries(value)
+  const only = entries.length === 1
+  return Object.fromEntries(
+    entries.map(([key, item]) => [
+      only && key.startsWith('~') && key.replace(/^~*/u, '') === exactNumber ? key.slice(1) : key,
+      decodedValue(item),
+    ]),
+  )
+}
+/**
+ * `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
+ * replays, or the inputs of a definition that declares its reserved forms): each exact number as the number it is, an
+ * integer as a `bigint` and a double as a `number`, and each escaped key with one `~` less. `result()` writes it back
+ * as it was.
+ */
+function decoded$1(value) {
+  return decodedValue(value)
+}
+/** A definition whose inputs are read as written when it declares its reserved forms (see `decoded`). */
+function definitionAsWritten(definition) {
+  if (!definition['reservedForms']?.includes(exactNumber) || definition.inputs === void 0) return definition
+  else
+    return {
+      ...definition,
+      inputs: decoded$1(definition.inputs),
+    }
+}
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
 var Unparsed = class extends Error {}
@@ -1662,85 +1781,6 @@ function reportFailures() {
   })
   process.on('uncaughtException', end)
   process.on('unhandledRejection', end)
-}
-// src/extractor/exact-numbers.ts
-/** The reserved name of an exact number. */
-const exactNumber = 'exactNumber'
-const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
-/** An exact number of `text`. */
-const exact = text => ({[exactNumber]: text})
-/**
- * The canonical text of a number the Engine can't hold, undefined for one it can: a `bigint` outside ±(2^53 − 1) as
- * its digits, and an integer-valued `number` of that magnitude, a double, in exponent form as `toExponential()` writes
- * it (`1e+308`, `9.223372036854776e+18`), so it never shares a text with an integer.
- */
-function exactText(value) {
-  const safe = BigInt(Number.MAX_SAFE_INTEGER)
-  if (typeof value === 'bigint') {
-    if (value > safe || value < -safe) return String(value)
-    return
-  } else if (Number.isInteger(value) && !Number.isSafeInteger(value)) return value.toExponential()
-  else return
-}
-/** A one-key object's key and value, when its key is `exactNumber` after zero or more `~`. */
-function colliding(value) {
-  const entries = Object.entries(value)
-  const [entry] = entries
-  if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === exactNumber) return entry
-  else return void 0
-}
-/** How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or wrote any. */
-var Writer = class {
-  declared = false
-  escaping
-  constructor(escaping) {
-    this.escaping = escaping
-  }
-  /** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
-  fields(fields) {
-    return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, this.value(value)]))
-  }
-  value(value) {
-    if (typeof value === 'number' || typeof value === 'bigint') {
-      const text = exactText(value)
-      if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
-      this.declared = true
-      return exact(text)
-    }
-    if (Array.isArray(value)) return value.map(item => this.value(item))
-    if (!isFields(value)) return value
-    const escaped = this.escaping ? colliding(value) : void 0
-    if (escaped === void 0) return this.fields(value)
-    this.declared = true
-    return {[`~${escaped[0]}`]: this.value(escaped[1])}
-  }
-}
-/**
- * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
- * `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
- * safe-integer range (an integer-valued `number`, or a `bigint`) as an exact number, `{"exactNumber": "<text>"}`, and
- * each `bigint` within it as a `number`. It declares `exactNumber` in its `reservedForms` when it escaped or wrote any;
- * one that declares it already is escaped already, so only its numbers are written. A new document: `document` is
- * unchanged.
- */
-function written(document) {
-  const names = [...(document['reservedForms'] ?? [])]
-  const writer = new Writer(!names.includes(exactNumber))
-  const item = given =>
-    isFields(given.data)
-      ? {
-          ...given,
-          data: writer.fields(given.data),
-        }
-      : given
-  const output = {
-    ...document,
-    entities: document.entities.map(item),
-    relationships: document.relationships.map(item),
-  }
-  if (isFields(document.metadata)) output.metadata = writer.fields(document.metadata)
-  if (writer.declared && writer.escaping) output[reservedFormsField] = [...names, exactNumber]
-  return output
 }
 // src/extractor/result.ts
 const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
@@ -3595,9 +3635,12 @@ var Request = class {
   get id() {
     return this.projection?.id
   }
-  /** The projection's definition. */
+  /**
+   * The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a writer
+   * writes them, which are read as written: each exact number a `bigint` or a `number`, each escaped key unescaped.
+   */
   get definition() {
-    return this.#given().projection?.definition ?? {}
+    return definitionAsWritten(this.#given().projection?.definition ?? {})
   }
   /** The definition's `inputs`, or `{}`. */
   get inputs() {
@@ -4090,7 +4133,7 @@ async function generations(request) {
       try {
         const entry = JSON.parse(line)
         if (typeof entry.path === 'string' && typeof entry.basis === 'string' && 'value' in entry)
-          values.set(key(entry.path, entry.basis), entry.value)
+          values.set(key(entry.path, entry.basis), decoded$1(entry.value))
       } catch {}
     }
   }

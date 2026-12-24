@@ -17,6 +17,7 @@ import {
   loose,
   groupedBeforePostfix,
   NAMED,
+  survivingMembers,
   targetOf,
   parameterList,
   tupleElement,
@@ -159,7 +160,7 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     if (ts.isImportTypeNode(node) || ts.isTypeQueryNode(node)) return query(node, seen)
     if (ts.isTupleTypeNode(node)) return `[${node.elements.map(item => tupleElement(item, next, postfixed)).join(', ')}]`
     if (ts.isUnionTypeNode(node)) {
-      return node.types
+      return survivingMembers(node, typeOf)
         .map(item => operand(item, seen, false))
         .toSorted(textOrder)
         .join(' | ')

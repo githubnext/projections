@@ -2,6 +2,7 @@
 // writes the parts of a type built from members (type literals, parameter lists, tuples) given how to write a type.
 import ts from 'typescript'
 import {importedModule, parameterName, textOrder} from './printing.js'
+import {unresolvedType} from './errors.js'
 
 /** How the printer writes one type node: from its syntax, or as the checker gives it. */
 export type Write = (node: ts.TypeNode) => string
@@ -153,4 +154,23 @@ export function tupleElement(node: ts.TypeNode, write: Write, postfix: Write): s
   if (ts.isOptionalTypeNode(node)) return `${postfix(node.type)}?`
   if (ts.isRestTypeNode(node)) return `...${write(node.type)}`
   return write(node)
+}
+
+/**
+ * A union's members as the compiler keeps them: one none of whose types is left in the union, because another member
+ * absorbs it (`"baseline"` beside `string`), is left out. Every member is kept where a type didn't resolve, since then
+ * what absorbs what can't be told.
+ */
+export function survivingMembers(node: ts.UnionTypeNode, typeOf: (node: ts.TypeNode) => ts.Type): readonly ts.TypeNode[] {
+  const whole = typeOf(node)
+  if (!whole.isUnion()) return node.types
+  const left = new Set(whole.types)
+  const parts = node.types.map(member => {
+    const value = typeOf(member)
+    return value.isUnion() ? value.types : [value]
+  })
+  if (parts.some(types => types.some(unresolvedType))) return node.types
+  const kept = node.types.filter((_, index) => parts[index]?.some(type => left.has(type)) === true)
+  if (kept.length > 0) return kept
+  else return node.types
 }

@@ -480,6 +480,23 @@ export interface Client { event: Lib.Event }
     signatures: {'Client:instance:event': 'event: import("@fixture/event-lib").Event'},
   },
   {
+    id: 'union-member-a-wider-member-absorbs',
+    title: 'A union member another one absorbs (a literal beside its primitive), left out as the compiler leaves it out',
+    files: {
+      'package.json': manifest('@fixture/build'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': `export type Target = string | string[]
+export interface BuildOptions { target?: 'baseline' | Target | false; mode?: 'fast' | 'slow' | (string & {}); omitted?: boolean }
+export interface Resolved extends Required<Omit<BuildOptions, 'omitted'>> {}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    sameAsChecked: ['BuildOptions:instance:target', 'Resolved:instance:target'],
+    // \`string & {}\` keeps the literals beside it, as the compiler does.
+    signatures: {'BuildOptions:instance:mode': 'mode?: "fast" | "slow" | string & {}'},
+  },
+  {
     id: 'indexed-access-of-an-indexed-access',
     title: 'An indexed access of an indexed access, grouped only where the type it indexes binds looser',
     files: {

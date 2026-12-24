@@ -2954,7 +2954,8 @@ formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
 A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
-would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
+would otherwise read alike, so the line still shows the change: an exact number and its digits as a string read
+`9223372036854775807 → "9223372036854775807"`. Two lists or objects too long or deep to write
 (`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
 
 ### `formatValue`
@@ -2963,8 +2964,8 @@ would otherwise read alike, so the line still shows the change. Two lists or obj
 formatValue(value: unknown): string
 ```
 
-An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
-short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
+An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself (an
+exact number as its text, `9223372036854775807`), a short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
 never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
@@ -4077,7 +4078,8 @@ leafChanges(a: unknown, b: unknown, path: string): Array<{ after: unknown; befor
 What differs between two values, down to the leaves: objects by key
 (`hardwareProfile.vmSize`) and arrays of the same length by index
 (`ingress[0].from_port`), in key order; anything else, or arrays whose
-length changed, whole.
+length changed, whole. An exact number is a leaf (`limits.max`, never
+`limits.max.exactNumber`).
 
 ### `LegendItem`
 
@@ -4258,7 +4260,7 @@ One item of a list as `listChange` reads it: unmarked when both lists have it, e
 | Member | Signature | Description |
 |---|---|---|
 | `change` | `change?: "added" \| "removed"` | `added` in the After list when the Before one has fewer of it, `removed` in the Before list the other way round. |
-| `text` | `text: string` | The item as written (`formatValue`), or as JSON, with every other item, when two items of the lists would read the same. |
+| `text` | `text: string` | The item as written (`formatValue`), or, with every other item, as a literal's item (a string quoted) when two items of the lists would read the same. |
 
 ### `listMembers`
 
@@ -7286,7 +7288,8 @@ valueLiteral(value: unknown): string | undefined
 ```
 
 A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
-itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+itself (an exact number as its text, the SDK's `valueText`, and a real object escaped as one, `{"~exactNumber": …}`,
+unescaped), a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
 (`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
 Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
 on a line.

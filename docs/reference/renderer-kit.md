@@ -2632,7 +2632,8 @@ revision has is added or removed, its one value written and the absent side `und
 numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
 is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
 deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
-`payload details changed: [5].type`), so no change is ever drawn as JSON.
+`payload details changed: [5].type`), so no change is ever drawn as JSON; but a list of strings, numbers or booleans
+whose members say what changed shows them, however long the list, never the index of an item that changed (`[0]`).
 
 ### `FieldLine`
 
@@ -2694,7 +2695,8 @@ fieldLineWords(line: FieldLine): string
 
 A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
 `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
-after the field it names (`payload changed`).
+after the field it names (`payload changed`). A modified list whose members the card draws says them
+(`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
 
 ### `fieldStatus`
 
@@ -7713,8 +7715,9 @@ CardGrid({ children, label }: { children: ReactNode; label?: string }): Element
 
 Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
 `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
-(`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
-under the Changes scope.
+(`GridFoldCard`), under the Changes scope too, as a graph canvas folds them. A run of a dozen or more unchanged ones
+folds into a band across the grid (`GridBand`), but not under the Changes scope, which shows its unchanged cards as
+context.
 
 ### `CardIconGlyph`
 
@@ -8210,8 +8213,8 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
-| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
+| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word. |
+| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word. |
 
 ### `Fact`
 
@@ -8536,7 +8539,7 @@ Props of `Group`: only `title` and `children` are required.
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
 | `style` | `style?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `title: ReactNode` | What the group holds, in a few words or as a code name. |
-| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. Given, it is declared (`declaredFont`): the `code-font` check takes the title at its word. |
 
 ### `HeldPane`
 
@@ -8583,9 +8586,10 @@ HttpRoute({ method, path, was }: HttpRouteProps): Element
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
 cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
-side has it). Its own change (added,
-removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
-does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+side has it). The cut keeps a list of routes one line a row, so it is marked a density cut (`densityCut`), which the
+`wrap-before-cut` check passes by; for a path that wraps instead, compose `HttpMethod` with an `Identifier`. Its own
+change (added, removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the
+text around it does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
 `parseHttpRoute`.
 
 ### `HttpRouteProps`
@@ -8792,7 +8796,7 @@ One axis of a `MatrixGrid`: its name, in words, and its values.
 | Member | Signature | Description |
 |---|---|---|
 | `code` | `code?: boolean` | The older spelling of `font: 'code'`, kept for renderers written before `font`. |
-| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. |
+| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. Given (or `code`), it is declared (`declaredFont`): the `code-font` check takes the values at their word. |
 | `name` | `name: ReactNode` | What the axis is ("os", "compiler"), in the label role. |
 | `values` | `values: ReadonlyArray<MatrixValue>` | The axis's values, in the order their headings run. |
 
@@ -8976,7 +8980,9 @@ playGlide(root: Element, captured: GlideCapture): void
 Moves the page under `root` from the view `captured` measured to the one drawn now: each block both draw from its old
 box to its new one, and each block only the new view draws fading in where it goes, or out of the fold that presented
 it (`planGlide`), all on the view change clock. A block keeps its own translate, transform and opacity: the glide adds
-its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity. The animations carry `viewChangeAnimationId`, so a check can wait for them.
+its offset to its translate (before its transform, so the block's own scale doesn't scale it) and ends on its opacity.
+The animations carry `viewChangeAnimationId`, so a check can wait for them. While they play, the browser's scroll
+anchoring leaves the page where the glide measured it.
 
 ### `Prose`
 

@@ -1,9 +1,10 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
+use crate::constants::{BYTE_ORDER_MARK, MAX_SOURCE_BYTES};
 use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout, options};
-use anyhow::{Result, ensure};
+use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, fail, glob, parse_json, parse_yaml, strings};
 use serde_json::Value;
 
@@ -129,29 +130,15 @@ pub fn sqlc_config(files: &[String]) -> Option<&String> {
     configs.next().is_none().then_some(config)
 }
 
-/// The `schema.sql` files among `files` that the files stage can't choose between without inputs, so that it fails
-/// asking for `inputs.schema`: two or more outside test, fixture and vendored directories, where no sqlc configuration,
-/// SSDT project or migration directory is read instead. Empty when it can choose.
-pub fn unchosen_schemas(files: &[String]) -> Vec<&String> {
-    if sqlc_config(files).is_some() || ssdt_project(files).is_some() || !migration_directories(files).is_empty() {
-        return Vec::new();
-    }
-    let schemas = schema_files(files, &[]);
-    match schemas.len() {
-        0 | 1 => Vec::new(),
-        _ => schemas,
-    }
-}
-
 /// The one SSDT project among `files` outside ignored directories, whose files the files stage reads without inputs.
-fn ssdt_project(files: &[String]) -> Option<&String> {
+pub(crate) fn ssdt_project(files: &[String]) -> Option<&String> {
     let mut projects = files.iter().filter(|f| f.ends_with(SQLPROJ) && !ignored(f));
     let project = projects.next()?;
     projects.next().is_none().then_some(project)
 }
 
 /// The `schema.sql` files among `files` outside ignored directories and the migration directories `found`.
-fn schema_files<'f>(files: &'f [String], found: &[String]) -> Vec<&'f String> {
+pub(crate) fn schema_files<'f>(files: &'f [String], found: &[String]) -> Vec<&'f String> {
     files
         .iter()
         .filter(|f| name(f) == SCHEMA_FILE && !ignored(f) && !found.iter().any(|d| d == parent(f)))
@@ -210,7 +197,7 @@ fn migration_group(files: &[String], directory: &str) -> Vec<String> {
 
 /// The migration directories among `files`: each named as [`MIGRATION_DIRECTORIES`] are, with SQL files directly in it,
 /// outside ignored directories.
-fn migration_directories(files: &[String]) -> Vec<String> {
+pub(crate) fn migration_directories(files: &[String]) -> Vec<String> {
     let mut found: Vec<String> = files
         .iter()
         .filter(|file| file.ends_with(".sql") && !ignored(file) && MIGRATION_DIRECTORIES.contains(&name(parent(file))))
@@ -221,10 +208,35 @@ fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
-/// The source at `path`, failing with `summary` when it can't be read as one.
+/// The text of the source at `path` ([`decode`]), failing with `summary` when it can't be read as one.
 fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
-    cx.read_source(path)
-        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+    let unreadable = |error: anyhow::Error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None)));
+    let bytes = cx.read_bytes(path, MAX_SOURCE_BYTES).map_err(unreadable)?;
+    decode(bytes)
+        .with_context(|| format!("Cannot read UTF-8 or UTF-16 extractor input {path}"))
+        .map_err(unreadable)
+}
+
+/// The text of a file's `bytes`: UTF-16 when they start with its byte order mark (SQL Server Management Studio saves
+/// scripts so), else UTF-8. A leading byte order mark isn't text, as databases' tools don't read it as text: SSDT and
+/// other editors on Windows start UTF-8 files with one.
+fn decode(bytes: Vec<u8>) -> Result<String> {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| -> Result<String> {
+        let (pairs, odd) = rest.as_chunks::<2>();
+        ensure!(odd.is_empty(), "UTF-16 text of an odd number of bytes");
+        Ok(String::from_utf16(&pairs.iter().map(|pair| unit(*pair)).collect::<Vec<_>>())?)
+    };
+    match bytes.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => {
+            let mut text = String::from_utf8(bytes)?;
+            if text.starts_with(BYTE_ORDER_MARK) {
+                text.remove(0);
+            }
+            Ok(text)
+        }
+    }
 }
 
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
@@ -477,20 +489,6 @@ mod tests {
         assert!(bookkeeping("public.GOOSE_DB_VERSION"));
         assert!(bookkeeping("sqlite_sequence"));
         assert!(!bookkeeping("users"));
-    }
-
-    #[test]
-    fn several_schema_files_are_unchosen_only_when_nothing_else_is_read() {
-        let files = |paths: &[&str]| paths.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>();
-        let dialects = ["db/h2/schema.sql", "db/mysql/schema.sql", "db/postgres/schema.sql"];
-        assert_eq!(unchosen_schemas(&files(&dialects)), dialects);
-        assert!(unchosen_schemas(&files(&["db/schema.sql"])).is_empty());
-        assert!(unchosen_schemas(&files(&["db/schema.sql", "tests/fixtures/schema.sql"])).is_empty());
-        for first in ["sqlc.yaml", "db/Db.sqlproj", "db/migrations/001_users.sql"] {
-            let mut listed = files(&dialects);
-            listed.push(first.to_owned());
-            assert!(unchosen_schemas(&listed).is_empty(), "{first}");
-        }
     }
 
     #[test]

@@ -25,12 +25,12 @@ export interface ExtractionFields extends Partial<
   /** The domain schema (default `graph/v0`). */
   readonly schema?: Extraction['schema'] | undefined
   /** Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). */
-  readonly metadata?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+  readonly metadata?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
   /** The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). */
   readonly entities?:
     | Items<
         Omit<Entity, 'data'> & {
-          readonly data?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+          readonly data?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
         }
       >
     | undefined
@@ -38,7 +38,7 @@ export interface ExtractionFields extends Partial<
   readonly relationships?:
     | Items<
         Omit<Relationship, 'data'> & {
-          readonly data?: {readonly [key: string]: Json | bigint | readonly unknown[] | {readonly [key: string]: unknown}} | undefined
+          readonly data?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
         }
       >
     | undefined

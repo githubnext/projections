@@ -189,6 +189,25 @@ test('result writes a bigint in data as a number, or past the safe-integer range
   })
 })
 
+test('result writes an object with its own JSON, such as a Date or a URL, as JSON.stringify does', () => {
+  const written = run(
+    `result({entities: [{id: 'a', kind: 'k', label: 'A', data: {at: new Date(0), url: new URL('https://example.com/a'), list: [new Date(0)]}}]})`,
+  )
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {
+        id: 'a',
+        kind: 'k',
+        label: 'A',
+        data: {at: '1970-01-01T00:00:00.000Z', url: 'https://example.com/a', list: ['1970-01-01T00:00:00.000Z']},
+      },
+    ],
+    relationships: [],
+  })
+})
+
 test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {
   const read = new Error('Cannot read the schema', {cause: new Error('the file is empty')})
   assert.equal(failureSummary(read, 'messages'), 'Cannot read the schema: the file is empty')

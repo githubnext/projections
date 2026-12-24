@@ -2242,6 +2242,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
+ "serde",
  "serde_json",
  "tempfile",
 ]

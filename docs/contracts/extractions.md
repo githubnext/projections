@@ -176,7 +176,7 @@ free-form data: an item's `data` and the extraction's `metadata`. It's a
 single-key object whose key is one of the reserved names below, and it may
 appear anywhere in that data. An object with a reserved name and any other key
 is ordinary data. This list is the only place a name is reserved
-([0059](../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+([0064](../../.decisions/0064-reserved-forms-only-in-written-data.md)).
 
 <!-- prettier-ignore -->
 | Name | Value | Form |
@@ -196,7 +196,9 @@ only objects of exactly that shape, and never fails.
 - Each extractor SDK's request reader reads back what a writer wrote in a
   generated value the generation store replays: each exact number becomes the
   language's exact number type and each escaped key loses one `~`. So writing a
-  replayed value again gives what was stored.
+  replayed value again gives what was stored. A single-key `exactNumber` object
+  whose text isn't canonical (`"n/a"`, `"007"`, `"1E+20"`) holds no exact
+  number: it's read as an ordinary object, which writing again escapes.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
 - The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or

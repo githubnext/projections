@@ -2,12 +2,17 @@
 writes them in ("Exact numbers" and "Reserved forms" in the extractions contract)."""
 
 import math
+import re
 from decimal import Decimal
 
 # The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
 _SAFE_INTEGER = 2**53 - 1
 # The reserved name of an exact number.
 _EXACT_NUMBER = "exactNumber"
+# An integer's text as an exact number writes it.
+_INTEGER_TEXT = re.compile(r"-?(?:0|[1-9][0-9]*)")
+# A double's text as an exact number writes it.
+_EXPONENT_TEXT = re.compile(r"-?[1-9](?:\.[0-9]*[1-9])?e[+-](?:0|[1-9][0-9]*)")
 
 
 def _exponential(value):
@@ -92,16 +97,18 @@ def _with_exact_numbers(document):
 def _decoded(value):
     """`value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
     replays): each exact number as the number it is, an integer as an `int` and a double as a `float`, and each escaped
-    key with one `~` less. `result()` writes it back
-    as it was."""
+    key with one `~` less. `result()` writes it back as it was. An `exactNumber` object whose text isn't canonical
+    (`"n/a"`, `"007"`, `"1E+20"`) holds no number: it is an ordinary object."""
     if isinstance(value, list):
         return [_decoded(item) for item in value]
     if not isinstance(value, dict):
         return value
     if len(value) == 1:
         ((key, inner),) = value.items()
-        if key == _EXACT_NUMBER and isinstance(inner, str):
-            return _float_or_held(inner) if "e" in inner else int(inner)
+        if key == _EXACT_NUMBER and isinstance(inner, str) and _INTEGER_TEXT.fullmatch(inner):
+            return int(inner)
+        if key == _EXACT_NUMBER and isinstance(inner, str) and _EXPONENT_TEXT.fullmatch(inner):
+            return _float_or_held(inner)
         if isinstance(key, str) and key.startswith("~") and key.lstrip("~") == _EXACT_NUMBER:
             return {key[1:]: _decoded(inner)}
     return {key: _decoded(item) for key, item in value.items()}

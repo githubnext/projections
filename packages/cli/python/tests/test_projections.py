@@ -163,6 +163,13 @@ class ResultTest(unittest.TestCase):
         written = json.loads(stdout.buffer.getvalue().decode("utf-8"))
         self.assertEqual(written["entities"][0]["data"]["v"], {"exactNumber": "9.223372036854776e+18"})
 
+    def test_reads_an_exact_number_whose_text_isnt_canonical_as_an_ordinary_object(self):
+        from projections._exact_numbers import _decoded
+
+        for text in ["n/a", "007", "+5", "1E+20", "1e20", "1e+05", ""]:
+            with self.subTest(text=text):
+                self.assertEqual(_decoded({"exactNumber": text}), {"exactNumber": text})
+
 
 class CanonicalTest(unittest.TestCase):
     def test_an_integer_too_large_for_a_float_is_an_infinity(self):

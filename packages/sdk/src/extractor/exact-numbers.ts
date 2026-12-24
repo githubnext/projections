@@ -10,6 +10,22 @@ type Fields = Record<string, unknown>
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /**
+ * Whether `value` is a plain object, made by a literal, `Object.create(null)` or `JSON.parse`. Any other object (a
+ * `Date`, a `URL`, a class's instance) is written as `JSON.stringify` writes it, its `toJSON()` included.
+ */
+function isPlain(value: unknown): value is Fields {
+  if (!isFields(value)) return false
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+/** An integer's text as an exact number writes it. */
+const integerText = /^-?(?:0|[1-9]\d*)$/u
+
+/** A double's text as an exact number writes it. */
+const exponentText = /^-?[1-9](?:\.\d*[1-9])?e[+-](?:0|[1-9]\d*)$/u
+
+/**
  * A double's text an exact number held that no `number` holds (`1e+400`, or more digits than a double has), as a
  * reader gives it: it reads as the nearest `number`, and the writer writes its text back unchanged.
  */
@@ -70,7 +86,7 @@ function writtenValue(value: unknown): unknown {
     else return exact(text)
   }
   if (Array.isArray(value)) return value.map(writtenValue)
-  if (!isFields(value)) return value
+  if (!isPlain(value)) return value
   const escaped = colliding(value)
   if (escaped === undefined) return writtenFields(value)
   else return {[`~${escaped[0]}`]: writtenValue(escaped[1])}
@@ -92,13 +108,15 @@ export function written(document: Extraction): Extraction {
 
 /**
  * The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a
- * `number`, or a `HeldNumber` when no `number` writes its text.
+ * `number`, or a `HeldNumber` when no `number` writes its text. Undefined for any other object, one whose text isn't
+ * canonical (`"n/a"`, `"007"`, `"1E+20"`) included: that is an ordinary object.
  */
 function exactValue(value: Fields): bigint | number | HeldNumber | undefined {
   const entries = Object.entries(value)
   const [entry] = entries
   if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return undefined
-  else if (/^-?\d+$/u.test(entry[1])) return BigInt(entry[1])
+  else if (integerText.test(entry[1])) return BigInt(entry[1])
+  else if (!exponentText.test(entry[1])) return undefined
   else if (Number.isFinite(Number(entry[1])) && Number(entry[1]).toExponential() === entry[1]) return Number(entry[1])
   else return new HeldNumber(entry[1])
 }

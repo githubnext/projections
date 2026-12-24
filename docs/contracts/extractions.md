@@ -176,7 +176,7 @@ free-form data: an item's `data` and the extraction's `metadata`. It's a
 single-key object whose key is one of the reserved names below, and it may
 appear anywhere in that data. An object with a reserved name and any other key
 is ordinary data. This list is the only place a name is reserved
-([0059](../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+([0064](../../.decisions/0064-reserved-forms-only-in-written-data.md)).
 
 <!-- prettier-ignore -->
 | Name | Value | Form |

@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {coverageTable, measure, writeSummary, type WorkspaceCoverage} from '../../lib/coverage.ts'
 import {bound, TOOLS} from '../../lib/gates.ts'
 import {crateName, findUnit, hasScripts, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
-import {parseProblems, tail, type Problem} from '../../lib/problems.ts'
+import {parseProblems, plain, tail, type Problem} from '../../lib/problems.ts'
 import {type Command, readJson, run} from '../../lib/repo.ts'
 import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
@@ -59,8 +59,8 @@ const COVERED_BY_DEFAULT = 'packages/renderers/'
 
 /** Counts from node:test (TAP and spec reporters), cargo test and Playwright summaries. */
 export function counts(printed: string): {passed?: number; failed?: number} {
-  // Windows tools end their lines with CRLF, which `$` doesn't match before.
-  const output = printed.replaceAll('\r\n', '\n')
+  // Colored or with Windows' CRLF, as dotnet test's summary is on Windows, `$` wouldn't match a line's end.
+  const output = plain(printed)
   let passed = 0
   let failed = 0
   let seen = false
@@ -80,7 +80,7 @@ export function counts(printed: string): {passed?: number; failed?: number} {
     else if (match[2] === 'failed') failed += Number(match[1])
   }
   // Microsoft.Testing.Platform's summary (dotnet test): `  succeeded: 4` and `  failed: 0`.
-  for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)$/gmu)) {
+  for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)\s*$/gmu)) {
     seen = true
     if (match[1] === 'succeeded') passed += Number(match[2])
     else failed += Number(match[2])

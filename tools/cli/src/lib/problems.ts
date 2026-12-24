@@ -26,6 +26,11 @@ export interface Problem {
 // eslint-disable-next-line no-control-regex -- ANSI escape sequences start with ESC.
 const ansi = /\x1b\[[0-9;]*[A-Za-z]/gu
 
+/** `output` without ANSI escape sequences, its lines ending in LF: text for line-anchored patterns to read. */
+export function plain(output: string): string {
+  return output.replaceAll(ansi, '').replaceAll('\r\n', '\n')
+}
+
 /** Paths relative to the workspace root: strips the root, `file://` and a workspace directory prefix. */
 export function normalizePath(path: string, root: string, cwd = ''): string {
   let normalized = path.replace(/^file:\/\//u, '').trim()

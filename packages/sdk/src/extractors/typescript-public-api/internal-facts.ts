@@ -2,7 +2,7 @@
 // a namespace of types doesn't describe it either (see `internal.ts`).
 import type * as TypeScript from 'typescript'
 import {describeNamespace, native as nativeName, typesOnlyNamespace, type Json} from '@githubnext/projections-typescript-support/api'
-import type {Api, Declaration} from './api.ts'
+import type {Api, Declaration, Member} from './api.ts'
 import {allInternal, strippedInternal, stripsInternal} from './internal.ts'
 
 /**
@@ -34,7 +34,7 @@ export function withoutInternal(api: Api, declaration: Declaration): void {
   const members = checker
     .getExportsOfModule(symbol)
     .map(member => (member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member))
-  if (!members.some(internal)) return
+  if (!members.some(member => internal(member) || typesOnlyNamespace(member))) return
   const render = api.renderer(declaration.exported.entry)
   const described = render.within(node, () =>
     describeNamespace(checker, render, symbol, declaration.exported.name, ownSources(api), member => !internal(member)),
@@ -59,4 +59,34 @@ function objectOf(value: Json | undefined): Record<string, Json> {
 /** The project's own sources, by normalized filename, as the declarations stage describes exports with them. */
 function ownSources(api: Api): ReadonlySet<string> {
   return new Set(api.analysis.project.sources.map(({source}) => nativeName(source.fileName)))
+}
+
+/** A public getter is read-only when emit leaves out every setter. Keep static and visibility modifiers. */
+export function withoutInternalSetter(api: Api, member: Member): void {
+  const parent = api.declaration(member.parent)
+  const ts = api.analysis.compiler
+  const nodes = member.symbol?.declarations ?? []
+  if (!parent || !nodes.some(ts.isGetAccessorDeclaration)) return
+  if (!allInternal(api, parent.exported.checker, nodes.filter(ts.isSetAccessorDeclaration))) return
+  const {entity} = member
+  const contract = objectOf(entity.data?.contract)
+  const signature = entity.data?.signature
+  if (contract.readonly === true || typeof signature !== 'string') return
+  entity.data = {
+    ...entity.data,
+    signature: signature.replace(/^((?:(?:static|protected|abstract) )*)/u, '$1readonly '),
+    contract: {...contract, readonly: true},
+  }
+}
+
+/** Replace compiler facts, but keep native extension keys. Never restore a brand the compiler removed. */
+export function reboundData(
+  original: Record<string, Json> | undefined,
+  replacement: Record<string, Json> | undefined,
+): Record<string, Json> {
+  const data = {...original, ...replacement}
+  const {nominalBrand: _brand, staticNominalBrand: _static, ...extra} = objectOf(objectOf(original?.contract).native)
+  if (!Object.keys(extra).length) return data
+  const contract = objectOf(data.contract)
+  return {...data, contract: {...contract, native: {...extra, ...objectOf(contract.native)}}}
 }

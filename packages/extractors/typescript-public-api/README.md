@@ -200,20 +200,27 @@ or declared in a class, interface or namespace that is. A class is nominal only
 by the private members its declaration file keeps (a `#private` field always
 is), and a namespace of types is the exports it keeps, and an enum the members
 it keeps. A declaration merged with others that aren't marked stays, as does a
-method with an overload that isn't marked; an `@internal` overload, or a call,
-construct or index signature, beside others that aren't is kept. A type
-literal's or object literal's members, and declaration files, aren't stripped by
-the compiler, so they aren't here either. Each declaration follows the
-`stripInternal` of the project that emits it: a referenced project's own setting
-for its files, the program's for the rest. An export an `@internal` re-export
-leaves out is reported under another entry that still exports it publicly, such
-as a wildcard subpath. Without `stripInternal`, `@internal` declarations are the
-API, as the compiler emits them. Not yet stripped: a call, construct or index
-signature, or a constructor, a subtype inherits from an `@internal` one; an
-`@internal` member of a namespace's value or of an interface a namespace of
-types holds; a getter's `@internal` setter (the property reads as `readonly`);
-an `@internal` value merged into a public type; and an `@internal`
-`export * from …` in a barrel an entry point's own `export *` reaches.
+method with an overload that isn't marked; an `@internal` method overload beside
+unmarked ones is kept. A type literal's or object literal's members, and
+declaration files, aren't stripped by the compiler, so they aren't here either.
+Each declaration follows the `stripInternal` of the project that emits it: a
+referenced project's own setting for its files, the program's for the rest. An
+export an `@internal` re-export leaves out is reported under another entry that
+still exports it publicly, such as a wildcard subpath. Without `stripInternal`,
+`@internal` declarations are the API, as the compiler emits them.
+
+When stripping a call, construct or index signature or a class constructor, the
+remaining signatures can include an inherited one. For example, if a class's
+only constructor is stripped, its declaration has an implicit constructor with
+the base class's parameters, or no parameters without a base. A public getter
+with only an `@internal` setter reads as `readonly`. A public interface or type
+alias stays when its companion value is stripped, but the value's statics do
+not. A name reached through a chain of `export *` statements needs a surviving
+route. If a stripped named export masked a public star, the surviving route
+determines the symbol and whether it is exported only as a type.
+
+Not yet stripped: an `@internal` member of a namespace's value or of an
+interface a namespace of types holds.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

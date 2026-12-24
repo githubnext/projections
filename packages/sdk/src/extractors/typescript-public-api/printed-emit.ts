@@ -3,6 +3,7 @@
 import type * as TypeScript from 'typescript'
 import type {Api} from './api.ts'
 import {DECLARATION_EMIT_OPTIONS} from './constants.ts'
+import {ownerOf} from './internal.ts'
 import {nameOf} from './printed-names.ts'
 
 type Node = TypeScript.Node
@@ -18,7 +19,7 @@ export class Emitter {
   readonly #ts: typeof TypeScript
   readonly #api: Api
   /** Each program's declaration-emitting twin, created once. */
-  readonly #emitting = new Map<TypeScript.Program, TypeScript.Program>()
+  readonly #emitting = new Map<TypeScript.Program | TypeScript.ResolvedProjectReference, TypeScript.Program>()
   /** Each source file's emitted declaration file, parsed once. */
   readonly #emitted = new Map<string, TypeScript.SourceFile | undefined>()
   /** Each emitted declaration file's source file. */
@@ -33,7 +34,7 @@ export class Emitter {
   emittedFor(declaration: TypeScript.Declaration): Emitted {
     const ts = this.#ts
     const source = declaration.getSourceFile()
-    const emitted = source.isDeclarationFile ? source : this.#emittedFile(source)
+    const emitted = source.isDeclarationFile ? source : this.emittedFile(source)
     const name = nameOf(ts, declaration)
     if (!emitted || name === undefined) return {nodes: []}
     const statements = this.#scope(emitted, ts.isVariableDeclaration(declaration) ? declaration.parent.parent : declaration)
@@ -102,17 +103,18 @@ export class Emitter {
     return nameOf(ts, item) === name ? [item] : []
   }
 
-  #emittedFile(source: TypeScript.SourceFile): TypeScript.SourceFile | undefined {
+  /** The in-memory declaration file, also used to resolve signatures after stripping. */
+  emittedFile(source: TypeScript.SourceFile): TypeScript.SourceFile | undefined {
     const key = source.fileName
     if (this.#emitted.has(key)) return this.#emitted.get(key)
     const program = this.#api.analysis.project.programs.find(candidate => candidate.getSourceFile(key) === source)
     let text: string | undefined
-    const target = program && this.#emittingFor(program).getSourceFile(key)
+    const target = program && this.#emittingFor(program, source).getSourceFile(key)
     if (program && target) {
       const write = (file: string, data: string) => {
         if (/\.d\.[cm]?ts$/u.test(file)) text = data
       }
-      this.#emittingFor(program).emit(target, write, undefined, true)
+      this.#emittingFor(program, source).emit(target, write, undefined, true)
     }
     const parsed = text === undefined ? undefined : this.#ts.createSourceFile(`${key}.d.ts`, text, this.#ts.ScriptTarget.Latest, true)
     this.#emitted.set(key, parsed)
@@ -124,30 +126,36 @@ export class Emitter {
    * A twin of `program` that emits declarations, over the same source files: the project may not emit, or may emit
    * JavaScript. Emitting writes nothing; the text is read from the callback.
    */
-  #emittingFor(program: TypeScript.Program): TypeScript.Program {
-    const existing = this.#emitting.get(program)
+  #emittingFor(program: TypeScript.Program, source: TypeScript.SourceFile): TypeScript.Program {
+    const owner = ownerOf(program, source)
+    const existing = this.#emitting.get(owner ?? program)
     if (existing) return existing
     const ts = this.#ts
-    const options: TypeScript.CompilerOptions = {...program.getCompilerOptions(), ...DECLARATION_EMIT_OPTIONS}
+    const options: TypeScript.CompilerOptions = {
+      ...(owner?.commandLine.options ?? program.getCompilerOptions()),
+      ...DECLARATION_EMIT_OPTIONS,
+    }
     delete options.outFile
     delete options.outDir
     delete options.declarationDir
     delete options.tsBuildInfoFile
     const base = ts.createCompilerHost(options, true)
-    const host: TypeScript.CompilerHost = {
+    const host = {
       ...base,
+      useSourceOfProjectReferenceRedirect: () => true,
+      getCurrentDirectory: () => program.getCurrentDirectory(),
       getSourceFile: (fileName, version, onError, create) =>
         program.getSourceFile(fileName) ?? base.getSourceFile(fileName, version, onError, create),
-    }
-    const references = program.getProjectReferences()
+    } satisfies TypeScript.CompilerHost & {useSourceOfProjectReferenceRedirect: () => boolean}
+    const references = owner ? owner.commandLine.projectReferences : program.getProjectReferences()
     const emitting = ts.createProgram({
-      rootNames: program.getRootFileNames(),
+      rootNames: owner?.commandLine.fileNames ?? program.getRootFileNames(),
       options,
       host,
-      oldProgram: program,
+      ...(!owner ? {oldProgram: program} : {}),
       ...(references ? {projectReferences: references} : {}),
     })
-    this.#emitting.set(program, emitting)
+    this.#emitting.set(owner ?? program, emitting)
     return emitting
   }
 }

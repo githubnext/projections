@@ -1,5 +1,8 @@
 // The `printed` stage's re-export hops: from an entry point to the module declaring an export, each `export … from` or
 // `import` it passes printed and narrowed to that one name.
+import type {Api} from './api.ts'
+import {starPath, type Seen} from './internal-path.ts'
+import {omitted, strippedDeclaration} from './internal.ts'
 import path from 'node:path'
 import type * as TypeScript from 'typescript'
 import {slash} from '@githubnext/projections-typescript-support/api'
@@ -15,7 +18,7 @@ type Statement = TypeScript.Statement
  */
 interface Walk {
   readonly checker: TypeScript.TypeChecker
-  readonly seen: Set<Node>
+  readonly seen: Seen
   readonly nominal: TypeScript.Declaration | undefined
   typeOnly: boolean
 }
@@ -31,9 +34,11 @@ export class Routes {
   readonly #root: string
   readonly #print: (node: Node, file: TypeScript.SourceFile) => string
 
-  constructor(ts: typeof TypeScript, root: string, print: (node: Node, file: TypeScript.SourceFile) => string) {
-    this.#ts = ts
-    this.#root = root
+  readonly #api: Api
+  constructor(api: Api, print: (node: Node, file: TypeScript.SourceFile) => string) {
+    this.#api = api
+    this.#ts = api.analysis.compiler
+    this.#root = api.analysis.project.root
     this.#print = print
   }
 
@@ -42,7 +47,7 @@ export class Routes {
    * compares by where it is declared, so its hops keep that module.
    */
   route(checker: TypeScript.TypeChecker, source: TypeScript.SourceFile, name: string, nominal: TypeScript.Declaration | undefined): Route {
-    const walk: Walk = {checker, seen: new Set(), nominal, typeOnly: false}
+    const walk: Walk = {checker, seen: new Map(), nominal, typeOnly: false}
     const hops = this.#route(walk, source, name) ?? []
     return {hops, typeOnly: walk.typeOnly}
   }
@@ -53,14 +58,17 @@ export class Routes {
   }
 
   #route(walk: Walk, source: TypeScript.SourceFile | TypeScript.ModuleBlock, name: string): string[] | undefined {
-    if (walk.seen.has(source)) return undefined
-    walk.seen.add(source)
+    const names = walk.seen.get(source) ?? new Map<string, undefined>()
+    if (names.has(name)) return undefined
+    names.set(name, undefined)
+    walk.seen.set(source, names)
     // A local declaration or a local `export {local as name}` wins over every star export.
-    for (const statement of source.statements) {
-      const local = this.#local(walk, source.statements, statement, name)
+    const statements = source.statements.filter(statement => !strippedStatement(this.#api, walk.checker, statement))
+    for (const statement of statements) {
+      const local = this.#local(walk, statements, statement, name)
       if (local) return local
     }
-    return this.#star(walk, source.statements, name)
+    return this.#star(walk, statements, name)
   }
 
   /** The hops when `statement` exports `name` itself: by declaring it, by a named export, or as a namespace. */
@@ -86,16 +94,12 @@ export class Routes {
 
   /** The hops through the first `export * from` whose module exports `name`, a value one before a type-only one. */
   #star(walk: Walk, statements: readonly Statement[], name: string): string[] | undefined {
-    const ts = this.#ts
-    // A value star exporting the name makes it a value, whatever type-only star exports it too.
-    const stars = statements.toSorted((a, b) => Number(typeOnlyStar(ts, a)) - Number(typeOnlyStar(ts, b)))
-    for (const statement of stars) {
-      if (!ts.isExportDeclaration(statement) || statement.exportClause || !statement.moduleSpecifier) continue
-      const target = walk.checker.getSymbolAtLocation(statement.moduleSpecifier)
-      if (!target || !walk.checker.getExportsOfModule(target).some(item => item.name === name)) continue
-      return [this.#hop(walk, statement, undefined), ...(this.#follow(walk, statement.moduleSpecifier, name) ?? [])]
-    }
-    return undefined
+    // Block back edges without marking speculative routes as hops we actually printed.
+    const seen: Seen = new Map()
+    for (const [file, names] of walk.seen) seen.set(file, new Map(names))
+    const {statement} = starPath(this.#api, walk.checker, statements, name, seen)
+    if (!statement?.moduleSpecifier) return undefined
+    return [this.#hop(walk, statement, undefined), ...(this.#follow(walk, statement.moduleSpecifier, name) ?? [])]
   }
 
   #follow(walk: Walk, specifier: TypeScript.Expression, name: string): string[] | undefined {
@@ -173,7 +177,11 @@ export class Routes {
   }
 }
 
-/** Whether a statement is a type-only star export, `export type * from`. */
-function typeOnlyStar(ts: typeof TypeScript, statement: Statement): boolean {
-  return ts.isExportDeclaration(statement) && !statement.exportClause && statement.isTypeOnly
+/** A local declaration, just like a named re-export, can mask a public star until emit. */
+function strippedStatement(api: Api, checker: TypeScript.TypeChecker, statement: TypeScript.Statement): boolean {
+  const ts = api.analysis.compiler
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.every(node => strippedDeclaration(api, checker, node))
+  }
+  return (ts.isExportDeclaration(statement) || ts.isDeclarationStatement(statement)) && omitted(api, checker, statement)
 }

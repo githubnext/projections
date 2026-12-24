@@ -25,6 +25,11 @@ export function memberKey(member: Member): MemberKey {
   return `${UNNAMED_SIDE[side]}${kind}`
 }
 
+/** The part of a merged declaration supplied by its value, not its interface or type alias. */
+export function valueKey(key: MemberKey): boolean {
+  return key.startsWith('static ') || key.startsWith('static:') || key === 'constructor'
+}
+
 /**
  * How a container's member is keyed against the drawn members: `instance name`, `static name`, or its kind, a class's
  * static index signature's prefixed with its side (`static:index`), so it isn't taken for the instance one.
@@ -62,14 +67,21 @@ export function elementsOf(ts: typeof TypeScript, statement: Node): readonly Nod
  * including a constructor's parameter properties, which are instance members. With `instanceOnly`, as for a class
  * exported only as a type, its constructors and statics, which aren't exported, don't count themselves.
  */
-export function hasNominalMembers(ts: typeof TypeScript, declaration: TypeScript.ClassDeclaration, instanceOnly = false): boolean {
+export function hasNominalMembers(
+  ts: typeof TypeScript,
+  declaration: TypeScript.ClassDeclaration,
+  instanceOnly = false,
+  keep: (member: TypeScript.ClassElement | TypeScript.ParameterDeclaration) => boolean = () => true,
+): boolean {
   const restricted = (node: Node) =>
     ts.canHaveModifiers(node) &&
     (ts.getModifiers(node) ?? []).some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)
   return declaration.members.some(member => {
-    if (ts.isConstructorDeclaration(member) && member.parameters.some(restricted)) return true
+    // Emit collects parameter properties independently of the constructor signature.
+    if (ts.isConstructorDeclaration(member) && member.parameters.some(p => keep(p) && restricted(p))) return true
     if (instanceOnly && valueSide(ts, member)) return false
-    return (member.name !== undefined && ts.isPrivateIdentifier(member.name)) || restricted(member)
+    // A private identifier emits a nominal placeholder even when marked internal.
+    return (member.name !== undefined && ts.isPrivateIdentifier(member.name)) || (keep(member) && restricted(member))
   })
 }
 

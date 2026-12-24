@@ -83,3 +83,15 @@ passes all checks. The release workflow runs the same verification against the
 attached tarball using the release's own Linux executable, ensuring the
 scaffolded renderer works against the tarball's release URL
 (`node packages/sdk/scripts/check-pack.mjs --tarball FILE`).
+
+## .NET extractor packages
+
+The .NET extractor SDK and the .NET built-ins' libraries are NuGet packages
+under `GitHubNext.Projections.*`, at the CLI's version. They aren't on NuGet.org
+yet: every release attaches each `.nupkg` with a `.sha256` and the release's
+attestation, and a team adds them as a local folder source
+([installing](../../packages/extractors/sdk-dotnet/README.md#installing)). CI
+packs them on every change to the SDK and fails when a package's contents or
+metadata drift from what `packages/extractors/sdk-dotnet/packages.json` records,
+and the release installs them from a local folder before attaching them
+([NuGet publishing](../maintainers/nuget-publishing.md)).

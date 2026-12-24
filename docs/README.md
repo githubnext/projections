@@ -137,6 +137,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
+  [NuGet publishing](maintainers/nuget-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),

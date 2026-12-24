@@ -69,8 +69,29 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test('the .NET packages gate packs each .NET solution with a pack check, after publishing the helper', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-dotnet-packages-'))
+  try {
+    mkdirSync(join(root, 'sdk/scripts'), {recursive: true})
+    writeFileSync(join(root, 'sdk/scripts/check-pack.mjs'), '')
+    const units = [unit('sdk', {kinds: ['dotnet']}), unit('other', {kinds: ['dotnet']})]
+    assert.equal(
+      skipOf(plan('dotnet-packages', {root, units, affected: affected(['other'], [], ['dotnet'])})),
+      'no packed .NET solution changed',
+    )
+    assert.equal(skipOf(plan('dotnet-packages', {root, units: [unit('other', {kinds: ['dotnet']})]})), 'no packed .NET solution')
+    const planned = plan('dotnet-packages', {root, units})
+    // Without a .NET SDK the gate is skipped, or a problem in CI; the commands are what runs with one.
+    if ('commands' in planned) {
+      assert.deepEqual(argvs(planned), ['node packages/extractors/dotnet-support/scripts/publish.mjs', 'node sdk/scripts/check-pack.mjs'])
+    } else assert.ok('skip' in planned || 'internal' in planned)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
 })
 
 test("the structural rules gate enforces the repository's own rules with the built CLI, except for documentation alone", () => {

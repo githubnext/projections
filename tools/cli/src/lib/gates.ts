@@ -4,7 +4,7 @@ import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
-import {dotnetPlan} from './dotnet.ts'
+import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
@@ -311,6 +311,13 @@ export const gates: Gate[] = [
       '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
     plan: dotnetPlan,
     fix: `${TOOLS} fix --only dotnet-format`,
+  },
+  {
+    name: 'dotnet-packages',
+    description:
+      "The .NET packages pack with the contents and metadata their solution's packages.json records, and install from a local folder source (npm run check:dotnet-packages)",
+    after: ['dotnet'],
+    plan: dotnetPackagesPlan,
   },
   {
     name: 'build',

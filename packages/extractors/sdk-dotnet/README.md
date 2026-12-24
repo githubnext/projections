@@ -11,8 +11,9 @@ It targets `net10.0` and depends on the base class library alone, and it passes
 every tier of the
 [conformance suite](../../../docs/contracts/extractors.md#conformance)
 (`.sdks/dotnet.yaml`; the cases its types rule out are declared in
-[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Its packages aren't
-published yet.
+[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Its packages aren't on
+NuGet.org yet: each release attaches them, for a local folder source
+([installing](#installing)).
 
 ```csharp
 using GitHubNext.Projections.Extractor;
@@ -77,6 +78,64 @@ types) from the SDK contract
 schemas, and the facts types from their schemas in `Facts/schemas`; don't edit
 them, `tools fix --only sdkgen` regenerates them. Everything else is written by
 hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
+
+## Installing
+
+The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di` and
+`efcore-schema`, so a definition names them as it always has
+([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)). To
+build on a library now, for a local extractor or a stage of your own, take its
+packages from a release. Each release attaches every package as
+`GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a
+`.sha256` and the release's attestation. Download the ones you use into a
+directory in your repository, such as `nuget/`:
+
+```sh
+version=0.12.0 # for example: the version of the CLI that runs your extractor
+gh release download "v$version" --repo githubnext/projections --dir nuget \
+  --pattern "GitHubNext.Projections.*.$version.nupkg"
+for package in nuget/*.nupkg; do gh attestation verify "$package" --repo githubnext/projections; done
+```
+
+Add the directory as a local folder source for `GitHubNext.Projections.*` beside
+your usual source, in your `nuget.config`:
+
+```xml
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <add key="projections" value="nuget" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="projections">
+      <package pattern="GitHubNext.Projections.*" />
+    </packageSource>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+
+Then reference a package at the release's version, the version of the CLI that
+runs your extractor:
+
+```xml
+<PackageReference Include="GitHubNext.Projections.Extractors.EfCore" Version="0.12.0" />
+```
+
+`GitHubNext.Projections.Extractors.DotnetServices` and `.EfCore` carry the
+prebuilt .NET helper, which your build copies beside your program as
+`projections-dotnet-helper/`; each depends on `GitHubNext.Projections.Extractor`
+at the same version, so you reference only the library.
+
+Once the packages publish to NuGet.org, drop the local source and the downloads:
+`dotnet add package GitHubNext.Projections.Extractors.EfCore --version <version>`
+restores from your usual source. Then the CLI stops bundling the .NET
+extractors, and a definition names the extractor whose package your project
+references. Maintainers:
+[NuGet publishing](../../../docs/maintainers/nuget-publishing.md) says how the
+packages are packed, checked and published.
 
 ## Building and testing
 

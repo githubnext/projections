@@ -25,7 +25,7 @@ export const isLockfile = shape({packages: optional(recordOf(isRecord))})
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
@@ -87,6 +87,15 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
         file: pythonPackage.file,
         ...(pythonPackage.version ? {line: lineOf(pythonPackage.text, pythonPackage.version.index)} : {}),
         message: `The Python package is ${pythonPackage.version?.value ?? 'unversioned'}, not the release version ${version}: set [project] version`,
+      })
+    }
+  }
+  for (const props of dotnet) {
+    if (props.version?.value !== version) {
+      problems.push({
+        file: props.file,
+        ...(props.version ? {line: lineOf(props.text, props.version.index)} : {}),
+        message: `The .NET packages are ${props.version?.value ?? 'unversioned'}, not the release version ${version}: set <Version>`,
       })
     }
   }

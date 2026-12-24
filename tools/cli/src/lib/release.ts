@@ -3,8 +3,8 @@
 // `[workspace.package] version`, which every crate in `packages/` inherits, and the version of every npm workspace in
 // `packages/`. Workspaces and crates elsewhere (`tools/`, `examples/`) are never released: they stay private at 0.0.0.
 // Workspaces and crates depend on each other at exact versions, and both lockfiles record them. The workspaces and
-// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, and the Python packages from the
-// `pyproject.toml` manifests `.sdks/` names, so nothing here lists paths.
+// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, and the Python and .NET packages from
+// the manifests `.sdks/` names (a `pyproject.toml`, a `Directory.Build.props`), so nothing here lists paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {parse} from 'yaml'
@@ -109,18 +109,22 @@ export interface PythonPackage {
   version: {value: string; index: number} | undefined
 }
 
+/** The .NET packages in `packages/`: their `Directory.Build.props`, and the `<Version>` in it, which every project shares. */
+export type DotnetPackages = PythonPackage
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
   crates: Crate[]
   workspaces: Workspace[]
   python: PythonPackage[]
+  dotnet: DotnetPackages[]
 }
 
 const isSdkDeclaration = shape({manifest: optional(isString)})
 
-/** The Python packages that release: each `pyproject.toml` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
-export function pythonPackages(root: string): PythonPackage[] {
+/** The manifests in `packages/` that the extractor SDKs (`.sdks/`) name, whose file name ends with `suffix`. */
+function sdkManifests(root: string, suffix: string): {file: string; text: string}[] {
   const directory = join(root, '.sdks')
   if (!existsSync(directory)) return []
   return readdirSync(directory)
@@ -129,12 +133,32 @@ export function pythonPackages(root: string): PythonPackage[] {
     .flatMap(name => {
       const declared: unknown = parse(readText(root, `.sdks/${name}`) ?? '')
       const file = isSdkDeclaration(declared) ? declared.manifest : undefined
-      if (file === undefined || !isReleased(file) || !file.endsWith('pyproject.toml')) return []
-      const text = readText(root, file)
-      if (text === undefined) return []
-      const version = tableVersion(text, 'project')
-      return [{file, text, version: typeof version === 'object' ? version : undefined}]
+      const text = file !== undefined && isReleased(file) && file.endsWith(suffix) ? readText(root, file) : undefined
+      return file === undefined || text === undefined ? [] : [{file, text}]
     })
+}
+
+/** The Python packages that release: each `pyproject.toml` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function pythonPackages(root: string): PythonPackage[] {
+  return sdkManifests(root, 'pyproject.toml').map(({file, text}) => {
+    const version = tableVersion(text, 'project')
+    return {file, text, version: typeof version === 'object' ? version : undefined}
+  })
+}
+
+/** `<Version>…</Version>` in an MSBuild file: its value and the index of the value in the file. */
+export function msbuildVersion(text: string): {value: string; index: number} | undefined {
+  const match = /<Version>([^<]*)<\/Version>/u.exec(text)
+  const value = match?.[1]
+  return match && value !== undefined ? {value, index: match.index + '<Version>'.length} : undefined
+}
+
+/**
+ * The .NET packages that release: each `Directory.Build.props` in `packages/` an extractor SDK (`.sdks/`) names as its
+ * manifest, whose `<Version>` every project under it packs with.
+ */
+export function dotnetPackages(root: string): DotnetPackages[] {
+  return sdkManifests(root, 'Directory.Build.props').map(({file, text}) => ({file, text, version: msbuildVersion(text)}))
 }
 
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
@@ -160,5 +184,5 @@ export function readRelease(root: string): Release {
     const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
-  return {version, crates, workspaces, python: pythonPackages(root)}
+  return {version, crates, workspaces, python: pythonPackages(root), dotnet: dotnetPackages(root)}
 }

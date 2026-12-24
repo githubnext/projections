@@ -82,7 +82,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]',
   )
 })
 
@@ -92,7 +92,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|tag-go-module|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -118,13 +118,15 @@ test('the generated workflow pins every action and announces only after every pr
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
   // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
-  // The JSON Schemas and the npm package are published only once the release is announced. The npm job dispatches
-  // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml, and
-  // the schemas site dispatches schemas-pages.yml on the default branch, the only one the github-pages environment allows.
+  // The JSON Schemas and the npm and NuGet packages are published only once the release is announced. The npm and NuGet
+  // jobs dispatch publish-npm.yml and publish-nuget.yml at the release's tag, so each registry's trusted publishing sees
+  // that workflow rather than release.yml, and the schemas site dispatches schemas-pages.yml on the default branch, the
+  // only one the github-pages environment allows.
   for (const [job, permissions] of [
     ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -394,6 +396,65 @@ test('every release attaches the package tarball, proved with the release CLI in
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-npm-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('every release attaches the .NET packages, packed with the helper it embeds, checked and installed from a local folder', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['nuget-packages']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.ok(
+    steps.some(
+      step => step.uses?.startsWith('actions/download-artifact@') && step.with.name === 'embedded-inputs' && step.with.path === 'packages',
+    ),
+    'the helper the release embeds',
+  )
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  assert.equal(
+    steps.find(step => step.name === 'Pack, check and install the packages').run,
+    'node packages/extractors/sdk-dotnet/scripts/release-asset.mjs release',
+  )
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-nuget-packages', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/*.nupkg', 'release/*.nupkg.sha256'])
+})
+
+test('NuGet.org publishing is inert until configured, and publishes only the attested release assets', async () => {
+  const nuget = await workflow('publish-nuget.yml')
+  assert.deepEqual(nuget.permissions, {})
+  assert.deepEqual(Object.keys(nuget.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = nuget.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.NUGET_PUBLISHING }}')
+  assert.match(configured.steps[0].run, /^\s+trusted\)$/mu, 'trusted publishing is the only method')
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true'/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-nuget\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'nuget')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  for (const step of publish.steps) {
+    if (step.uses) assertLocked('publish-nuget.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  assert.equal(
+    publish.steps.some(step => step.uses?.startsWith('actions/checkout@')),
+    false,
+    'it publishes what the release attached, never a repack',
+  )
+  const names = publish.steps.map(step => step.name ?? step.uses)
+  const verify = publish.steps.find(step => step.name === "Download and verify the release's packages").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(
+    verify,
+    /gh attestation verify "\$package" --repo "\$REPOSITORY" \\\n\s+--signer-workflow "\$REPOSITORY\/\.github\/workflows\/release-approval\.yml"/u,
+  )
+  assert.ok(
+    names.indexOf("Download and verify the release's packages") < names.indexOf('nuget/login@v1.2.0'),
+    'verified before a key exists',
+  )
+  assert.match(
+    publish.steps.at(-1).run,
+    /dotnet nuget push "\$package" .*--source https:\/\/api\.nuget\.org\/v3\/index\.json --skip-duplicate/u,
+  )
 })
 
 /** Runs the release approval's environment check against canned API replies: `{path: [status, body]}`. */

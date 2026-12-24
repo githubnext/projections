@@ -3,6 +3,8 @@
        base class library alone. -->
   <PropertyGroup>
     <RootNamespace>GitHubNext.Projections.Extractor</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>The Projections extractor SDK for .NET: the extractor protocol, its contract, and the runtime an extractor's entry point needs, with the base class library alone.</Description>
     <!-- Paths/NoFollow.cs opens files without following a symlink, which the base class library can't. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -11,5 +13,8 @@
     <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Testing" />
     <InternalsVisibleTo Include="GitHubNext.Projections.Extractor.Conformance" />
     <InternalsVisibleTo Include="GitHubNext.Projections.Extractors.Dotnet.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 </Project>

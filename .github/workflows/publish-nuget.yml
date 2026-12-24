@@ -1,0 +1,154 @@
+name: Publish NuGet packages
+# A dist post-announce job (post-announce-jobs in dist-workspace.toml): once a release is announced, publishes the .NET
+# extractor SDK's packages (GitHubNext.Projections.*) to NuGet.org. It publishes the .nupkg files the release attached,
+# which release-proof.yml packed and checked and release-approval.yml attested once a person approved the release: it
+# verifies each one's .sha256 and attestation, and never packs again. Run it by hand to publish a release again; a
+# version already on NuGet.org is left as it is.
+#
+# Every publish runs as this workflow, started by workflow_dispatch: NuGet.org's trusted publishing policy names one
+# workflow file, and when release.yml calls this one the run's workflow is release.yml. The release therefore dispatches
+# this workflow at its tag rather than publishing itself, as it does publish-npm.yml.
+#
+# Inert until configured: until the NUGET_PUBLISHING repository variable is `trusted`, it only says so. NuGet.org
+# publishing awaits the owner's approval, so it stays unconfigured; meanwhile every release attaches the packages, which
+# teams add as a local folder source. docs/maintainers/nuget-publishing.md describes the one-time setup.
+on:
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to publish, such as v0.2.0
+        required: true
+        type: string
+permissions: {}
+jobs:
+  configured:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        shell: bash
+        # Repository variables: this job can't see the nuget environment's.
+        env:
+          METHOD: ${{ vars.NUGET_PUBLISHING }}
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          case "$METHOD" in
+            trusted)
+              if [ -z "$NUGET_USER" ]; then
+                echo "::error title=No NuGet.org user::NUGET_PUBLISHING is trusted, but the NUGET_USER repository variable doesn't name the NuGet.org account that owns the trusted publishing policy (docs/maintainers/nuget-publishing.md)."
+                exit 1
+              fi
+              echo ready=true >> "$GITHUB_OUTPUT"
+              ;;
+            '') echo "::notice title=NuGet packages not published::NuGet.org publishing isn't configured. Set it up as docs/maintainers/nuget-publishing.md describes (the NUGET_PUBLISHING and NUGET_USER repository variables), then run Publish NuGet packages for this release." ;;
+            *)
+              echo "::error title=Unknown NuGet publishing method::NUGET_PUBLISHING is '$METHOD'; set it to trusted (docs/maintainers/nuget-publishing.md)."
+              exit 1
+              ;;
+          esac
+  # Called by the release: start this workflow at the release's tag, so the publish runs as publish-nuget.yml. Workflow
+  # runs that GITHUB_TOKEN starts by workflow_dispatch are allowed, unlike its other events.
+  dispatch:
+    needs: configured
+    if: needs.configured.outputs.ready == 'true' && inputs.plan != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Only the tag: the whole plan can exceed the 128 KiB limit on one environment variable.
+          TAG: ${{ fromJson(inputs.plan).announcement_tag }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run publish-nuget.yml --repo "$REPOSITORY" --ref "$TAG" -f tag="$TAG"
+          echo "::notice title=NuGet publish started::Publish NuGet packages is publishing $TAG in its own run."
+  publish:
+    needs: configured
+    if: needs.configured.outputs.ready == 'true' && inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # NuGet.org's trusted publishing policy names this repository, this workflow and this environment.
+    environment: nuget
+    concurrency:
+      group: publish-nuget
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      # The release's attestations, verified before anything is pushed.
+      attestations: read
+      # Trusted publishing exchanges the job's OIDC token for a short-lived NuGet.org API key.
+      id-token: write
+    steps:
+      - id: release
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=Not a release tag::$TAG is not a release tag such as v0.2.0."
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Download and verify the release's packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --repo "$REPOSITORY" --dir packages --pattern 'GitHubNext.Projections.*.nupkg' \
+            --pattern 'GitHubNext.Projections.*.nupkg.sha256'
+          shopt -s nullglob
+          packages=(packages/*.nupkg)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error title=No packages::$TAG has no GitHubNext.Projections.*.nupkg assets. Nothing was published."
+            exit 1
+          fi
+          for package in "${packages[@]}"; do
+            name=$(basename "$package")
+            case "$name" in
+              GitHubNext.Projections.*."$VERSION".nupkg) ;;
+              *)
+                echo "::error title=Not this release's version::$name isn't $VERSION. Nothing was published."
+                exit 1
+                ;;
+            esac
+            (cd packages && sha256sum --check --strict "$name.sha256")
+            # Attested by the release's approval, at this tag, in this repository.
+            gh attestation verify "$package" --repo "$REPOSITORY" \
+              --signer-workflow "$REPOSITORY/.github/workflows/release-approval.yml" --source-ref "refs/tags/$TAG" > /dev/null
+            echo "$name: its checksum and attestation match"
+          done
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          dotnet-version: 10.0.x
+      - id: login
+        uses: nuget/login@v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish with trusted publishing
+        shell: bash
+        # A key that lasts an hour and can push only what the policy's owner may push; --skip-duplicate leaves a version
+        # already on NuGet.org as it is, so rerunning is safe.
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          for package in packages/*.nupkg; do
+            dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done

@@ -41,6 +41,16 @@
       }
     },
     {
+      "name": "A change to what the .NET packages hold, or to their pack check, runs the .NET job, which packs them",
+      "each": true,
+      "files": ["packages/extractors/sdk-dotnet/packages.json", "packages/extractors/sdk-dotnet/scripts/packages.mjs"],
+      "expect": {
+        "jobs": {
+          "dotnet": true
+        }
+      }
+    },
+    {
       "name": "Markdown a crate embeds or a generator reads or writes runs the Linux checks alone",
       "each": true,
       "files": [

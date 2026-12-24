@@ -2,6 +2,10 @@
   <!-- The dotnet-di extractor: its model of the application's executed service collection, which the prebuilt .NET helper reads, the stages that draw the services and the constructor graph, Defaults and Main. -->
   <PropertyGroup>
     <RootNamespace>GitHubNext.Projections.Extractors.DotnetServices</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>The Projections dotnet-di extractor's library: a model of an application's executed service collection, read by the prebuilt .NET helper the package carries, and the stages that draw it.</Description>
+    <!-- NU5100: the helper's assemblies are content beside the program, run in their own process, never referenced. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <!-- The orchestration the .NET built-ins share around the prebuilt helper, compiled in. -->
@@ -15,5 +19,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

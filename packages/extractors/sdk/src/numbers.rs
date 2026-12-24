@@ -204,6 +204,8 @@ impl Writer {
                 }
                 None => false,
             },
+            // An extraction written already holds its strings as written.
+            Value::String(_) if !self.escaping => false,
             Value::String(text) => {
                 if let Some(canonical) = marked_digits(text).map(canonical_integer) {
                     *value = exact(canonical);
@@ -223,6 +225,45 @@ impl Writer {
             Value::Null | Value::Bool(_) => false,
         }
     }
+}
+
+/// `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store replays,
+/// or inputs a definition declares its reserved forms in): each exact number as the number it is (an `i64`, a `u64`, a
+/// marked integer past 64 bits as [`parse`] keeps one, or an `f64`), each escaped key with one `~` less, and each
+/// string that starts with the mark given a second one, as [`parse`] gives it. Writing the result again gives `value`.
+pub(crate) fn decode(value: Value) -> Value {
+    match value {
+        Value::String(text) if text.starts_with(INTEGER) => Value::String(format!("{INTEGER}{text}")),
+        Value::Array(items) => Value::Array(items.into_iter().map(decode).collect()),
+        Value::Object(object) => {
+            if let Some(number) = exact_value(&object) {
+                return number;
+            }
+            let only = object.len() == 1;
+            object
+                .into_iter()
+                .map(|(key, item)| match key.strip_prefix('~') {
+                    Some(name) if only && name.trim_start_matches('~') == EXACT_NUMBER => (name.to_owned(), decode(item)),
+                    _ => (key, decode(item)),
+                })
+                .collect::<Map<_, _>>()
+                .into()
+        }
+        other => other,
+    }
+}
+
+/// The number an exact number holds, `None` for any other object.
+fn exact_value(object: &Map<String, Value>) -> Option<Value> {
+    let text = object.get(EXACT_NUMBER).filter(|_| object.len() == 1)?.as_str()?;
+    if text.contains('e') {
+        return text.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map(Value::Number);
+    }
+    text.parse::<i64>()
+        .map(Value::from)
+        .or_else(|_| text.parse::<u64>().map(Value::from))
+        .ok()
+        .or_else(|| parse(text).ok())
 }
 
 /// Escapes a one-key object whose key is `exactNumber` after any `~` with one more `~`, whatever its value.
@@ -382,5 +423,26 @@ mod tests {
             ])
         );
         assert_eq!(data["other"], json!({"exactNumber": "-123456789012345678901234567890"}));
+    }
+
+    #[test]
+    fn what_a_writer_wrote_decodes_to_what_writes_it_again() {
+        let data = json!({
+            "integers": [9_223_372_036_854_775_807_i64, u64::MAX, "\u{E000}340282366920938463463374607431768211455"],
+            "doubles": [1e308, 9_223_372_036_854_775_808.0_f64],
+            "literal": {"exactNumber": "12"},
+            "escaped": {"~exactNumber": 5},
+            "text": "\u{E000}\u{E000}123",
+            "plain": [1, 1.5, "x"],
+        });
+        let (written, declared) = written_data(data);
+        assert!(declared);
+        assert_eq!(written["text"], json!("\u{E000}123"));
+        let replayed = decode(written.clone());
+        assert_eq!(replayed["integers"][0], json!(9_223_372_036_854_775_807_i64));
+        assert_eq!(replayed["literal"], json!({"exactNumber": "12"}));
+        assert_eq!(replayed["doubles"][0], json!(1e308));
+        let (again, _) = written_data(replayed);
+        assert_eq!(again, written);
     }
 }

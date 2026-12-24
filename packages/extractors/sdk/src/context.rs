@@ -105,6 +105,17 @@ impl Context {
             request["projection"]["definition"].is_object(),
             "Extractor request has no projection definition"
         );
+        // A definition that declares its reserved forms holds its inputs as a writer writes them: read them as written.
+        let definition = &mut request["projection"]["definition"];
+        let field = projections_engine::reserved_forms::FIELD;
+        if definition[field]
+            .as_array()
+            .is_some_and(|names| names.iter().any(|name| name == "exactNumber"))
+        {
+            if let Some(inputs) = definition.get_mut("inputs") {
+                *inputs = crate::numbers::decode(inputs.take());
+            }
+        }
         let mode = request["repository"]["mode"].as_str().unwrap_or("materialized").to_owned();
         let reader = if mode == "git-objects" {
             let git = &request["repository"]["git"];

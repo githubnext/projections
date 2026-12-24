@@ -1,7 +1,9 @@
-//! Protocol cases' native numbers: `{"native": [type, text]}`, built as a Rust extractor holds them, since a number read
-//! from the case's JSON would already have been rounded.
+//! Protocol cases' native values: `{"native": [type, text]}`, a number built as a Rust extractor holds it, since one
+//! read from the case's JSON would already have been rounded; `{"replayed": [path, model]}`, the value the generation
+//! store replays; and `{"input": name}`, an input as the extractor reads it.
 
-use anyhow::{Result, bail};
+use anyhow::{Context as _, Result, bail};
+use projections_extractor_sdk::{Basis, Context};
 use serde_json::Value;
 
 /// `value` with each `{"native": [type, text]}` in it the number a Rust extractor holds: an `i64`, a `u64`, an `f64`, or
@@ -9,8 +11,22 @@ use serde_json::Value;
 /// 64 bits.
 ///
 /// [`numbers::parse`]: projections_extractor_sdk::numbers::parse
-pub fn native(value: Value) -> Result<Value> {
+pub fn native(cx: &Context, value: Value) -> Result<Value> {
     Ok(match value {
+        Value::Object(object) if object.len() == 1 && object.contains_key("replayed") => {
+            let (path, model) = (
+                object["replayed"][0].as_str().unwrap_or_default(),
+                object["replayed"][1].as_str().unwrap_or_default(),
+            );
+            let basis = Basis::new().keep("model", model)?;
+            cx.generations()
+                .get(path, &basis)
+                .cloned()
+                .context("the generation store holds no such value")?
+        }
+        Value::Object(object) if object.len() == 1 && object.contains_key("input") => {
+            cx.definition()["inputs"][object["input"].as_str().unwrap_or_default()].clone()
+        }
         Value::Object(object) if object.len() == 1 && object.contains_key("native") => {
             let (kind, text) = (object["native"][0].as_str(), object["native"][1].as_str().unwrap_or_default());
             match kind {
@@ -28,10 +44,10 @@ pub fn native(value: Value) -> Result<Value> {
         Value::Object(object) => Value::Object(
             object
                 .into_iter()
-                .map(|(key, item)| Ok((key, native(item)?)))
+                .map(|(key, item)| Ok((key, native(cx, item)?)))
                 .collect::<Result<_>>()?,
         ),
-        Value::Array(items) => Value::Array(items.into_iter().map(native).collect::<Result<_>>()?),
+        Value::Array(items) => Value::Array(items.into_iter().map(|item| native(cx, item)).collect::<Result<_>>()?),
         other => other,
     })
 }

@@ -194,6 +194,11 @@ only objects of exactly that shape, and never fails.
 
 - Each extractor SDK's output writer escapes as it writes, before it writes its
   own reserved forms, so no extractor or builder escapes for itself.
+- Each extractor SDK's request reader reads back what a writer wrote: in a
+  generated value the generation store replays, and in the inputs of a
+  definition that declares its reserved forms, each exact number becomes the
+  language's exact number type and each escaped key loses one `~`. So writing a
+  replayed value again gives what was stored.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
 

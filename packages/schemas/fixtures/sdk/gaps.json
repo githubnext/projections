@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 69,
+  "ceiling": 77,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -21,7 +21,9 @@
       "protocol/an-integer-and-a-double-never-share-an-exact-number": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-extraction-without-exact-numbers-is-written-as-before": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-object-like-an-exact-number-is-escaped-whatever-its-value": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/inputs-a-definition-declares-its-forms-in-are-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -66,21 +68,27 @@
       "protocol/an-integer-and-a-double-never-share-an-exact-number": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-extraction-without-exact-numbers-is-written-as-before": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-object-like-an-exact-number-is-escaped-whatever-its-value": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/inputs-a-definition-declares-its-forms-in-are-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "python": {
       "protocol/numbers-past-the-safe-range-are-exact-numbers": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-integer-and-a-double-never-share-an-exact-number": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-extraction-without-exact-numbers-is-written-as-before": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-object-like-an-exact-number-is-escaped-whatever-its-value": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/inputs-a-definition-declares-its-forms-in-are-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "typescript": {
       "protocol/numbers-past-the-safe-range-are-exact-numbers": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-integer-and-a-double-never-share-an-exact-number": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-extraction-without-exact-numbers-is-written-as-before": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/an-object-like-an-exact-number-is-escaped-whatever-its-value": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/inputs-a-definition-declares-its-forms-in-are-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     }
   }
 }

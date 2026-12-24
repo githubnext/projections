@@ -139,7 +139,14 @@ example with tests.
   a manifest, as an exact number, `{"exactNumber": "9223372036854775807"}`,
   escapes a real object that looks like one, and declares `reservedForms` (see
   [exact numbers](../../../docs/contracts/extractions.md#exact-numbers)), so an
-  extractor copies what a document says as it is.
+  extractor copies what a document says as it is. Reading the request does the
+  reverse: a generated value `Generations` replays, and the inputs of a
+  definition that declares `reservedForms`, come back as the numbers they were
+  (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one, `f64`),
+  so writing one again gives what was stored. An integer past 64 bits is a
+  string that starts with U+E000, which `numbers::parse` gives a document's own
+  such string a second one of; a string an extractor makes itself that starts
+  with U+E000 and digits reads as that number.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys

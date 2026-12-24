@@ -2,7 +2,7 @@
 //! agent skill. Each part is optional and separate:
 //!
 //! - an extractor: a starter program in the project's own toolchain (Node,
-//!   Python, Go or Swift, never assumed), a built-in extractor or an existing command;
+//!   Python, Java, Go or Swift, never assumed), a built-in extractor or an existing command;
 //! - a renderer: a built-in one (`graph` by default) or a custom renderer, an
 //!   ordinary TypeScript, Vite and React package using the renderer SDK and kit;
 //! - a comparator, rarely needed: a starter comparator file and the tests beside it.
@@ -28,8 +28,10 @@ pub use package::{
 use package::{checkout_for, local_tarball};
 use parts::Draft;
 
+pub use java_sdk::{JAVA_PACKAGES_VARIABLE, JavaSdk};
 pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
 
+mod java_sdk;
 mod matching_sdk;
 mod package;
 mod parts;
@@ -38,6 +40,7 @@ mod sources;
 const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");
 const EXTRACT_GO: &str = include_str!("../../templates/extract.go");
+const EXTRACT_JAVA: &str = include_str!("../../templates/Extract.java");
 const EXTRACT_SWIFT: &str = include_str!("../../templates/extract.swift");
 const COMPARATOR: &str = include_str!("../../templates/starter.comparator.yaml");
 const COMPARATOR_TESTS: &str = include_str!("../../templates/starter.comparator.test.yaml");
@@ -68,6 +71,8 @@ const COMPILED_STARTER_TIMEOUT_MS: u64 = 120_000;
 pub enum Language {
     Node,
     Python,
+    /// A Java program run by Java's source launcher against the Java extractor SDK's jar beside it.
+    Java,
     Go,
     /// A Swift script, which speaks the extractor protocol itself: Swift has no extractor SDK yet.
     Swift,
@@ -78,6 +83,7 @@ impl Language {
         match self {
             Self::Node => "extract.mjs",
             Self::Python => "extract.py",
+            Self::Java => "Extract.java",
             Self::Go => "extract.go",
             Self::Swift => "extract.swift",
         }
@@ -86,6 +92,8 @@ impl Language {
         match self {
             Self::Node => json!(["node", program]),
             Self::Python => json!(["python3", program]),
+            // The JDK warns once that the SDK's Java 22 classes call the operating system: the flag says it may.
+            Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", "-cp", java_jar(program), program]),
             Self::Go => json!(["go", "run", program]),
             Self::Swift => json!(["swift", program]),
         }
@@ -99,7 +107,7 @@ impl Language {
     /// which Windows needs).
     fn execution(self) -> Option<Value> {
         match self {
-            Self::Node | Self::Python => None,
+            Self::Node | Self::Python | Self::Java => None,
             Self::Go => Some(json!({
                 "environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GOPATH", "GOCACHE", "GOMODCACHE"],
                 "timeoutMs": COMPILED_STARTER_TIMEOUT_MS,
@@ -114,9 +122,20 @@ impl Language {
         match self {
             Self::Node => EXTRACT_NODE,
             Self::Python => EXTRACT_PYTHON,
+            Self::Java => EXTRACT_JAVA,
             Self::Go => EXTRACT_GO,
             Self::Swift => EXTRACT_SWIFT,
         }
+    }
+}
+
+/// The SDK jar a Java starter at `program` runs against: `lib/projections-extractor-<version>.jar` beside it.
+fn java_jar(program: &str) -> String {
+    let directory = program.rsplit_once('/').map_or("", |(directory, _)| directory);
+    let jar = java_sdk::jar_name(VERSION);
+    match directory {
+        "" => format!("{}/{jar}", java_sdk::LIB_DIRECTORY),
+        directory => format!("{directory}/{}/{jar}", java_sdk::LIB_DIRECTORY),
     }
 }
 
@@ -162,6 +181,8 @@ pub struct Report {
     /// The custom renderer package directory, when one was created.
     pub renderer: Option<String>,
     pub renderer_package: PackageSource,
+    /// Where a Java starter's SDK jar came from, when init scaffolded one.
+    pub java_sdk: Option<JavaSdk>,
     /// Where the agent skill was written, linked or kept; `None` with `--no-skill`.
     pub skill: Option<crate::skill::install::Installed>,
 }
@@ -176,6 +197,8 @@ pub fn detect_language(root: &Path) -> Option<Language> {
         .any(|name| exists(name))
     {
         Some(Language::Python)
+    } else if ["pom.xml", "build.gradle", "build.gradle.kts"].iter().any(|name| exists(name)) {
+        Some(Language::Java)
     } else if exists("go.mod") {
         Some(Language::Go)
     } else if exists("Package.swift") {
@@ -379,6 +402,7 @@ pub fn init(options: Options) -> Result<Report> {
         definition,
         files: Vec::new(),
         copies: Vec::new(),
+        java_sdk: None,
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
@@ -398,8 +422,13 @@ pub fn init(options: Options) -> Result<Report> {
         draft.comparator();
     }
     let Draft {
-        definition, files, copies, ..
+        definition,
+        files,
+        copies,
+        java_sdk,
+        ..
     } = draft;
+    report.java_sdk = java_sdk;
 
     artifact::validate_definition(&definition).context("The scaffolded definition is invalid")?;
 

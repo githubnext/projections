@@ -373,10 +373,14 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
-`--command` uses an existing program in any language). Swift has no extractor
-SDK: its starter decodes the request and encodes the extraction itself, with
-Foundation. The starter extractor, which lists the
+`package.json`, Python, Java for `pom.xml` or `build.gradle`, Go, or Swift for
+`Package.swift`; `--language` chooses; `--command` uses an existing program in
+any language). Swift has no extractor SDK: its starter decodes the request and
+encodes the extraction itself, with Foundation. Java's starter runs with Java's
+source launcher against the Java extractor SDK's jar in `lib/` beside it, which
+init copies from the directory `PROJECTIONS_JAVA_PACKAGES` names or says how to
+fetch from the release; commit the jar with the projection. Its `READ` stage is
+where your own reader goes. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
 Each projection is a folder named for its ID, `.github/projections/<id>/`:

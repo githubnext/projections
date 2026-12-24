@@ -107,7 +107,10 @@ The publish job, in the `nuget` environment:
 3. **Pushes each package** with `dotnet nuget push --skip-duplicate`, so a
    version already on NuGet.org is left as it is and rerunning is safe.
 
-Until publishing is configured, the job logs a notice and exits cleanly.
+Before any of this, once publishing is configured, the workflow checks the
+`nuget` environment as release-approval checks `release`: it must exist, require
+a reviewer, and let only `v*.*.*` tags deploy, or nothing is published. Until
+publishing is configured, the workflow logs a notice and exits cleanly.
 
 ## Set up
 
@@ -123,9 +126,15 @@ owner's, once.
    [ID prefix reservation](https://learn.microsoft.com/nuget/nuget-org/id-prefix-reservation)
    describes, so only it can publish `GitHubNext.Projections.*` and each package
    shows as verified.
-3. **Create a GitHub environment named `nuget`** under Settings → Environments.
-   Limit deployments to release tags (deployment branches and tags: `v*`), and
-   optionally require reviewers for a sign-off before each publish.
+3. **Create a GitHub environment named `nuget`** under Settings → Environments,
+   and protect it; both settings are required. Under **Deployment branches and
+   tags**, choose **Selected branches and tags** and add one tag rule, `v*.*.*`,
+   and nothing else. Under **Required reviewers**, add at least one person or
+   team, who signs off before each publish. The workflow checks both before it
+   publishes and fails, publishing nothing, if the environment is missing or
+   either setting differs: GitHub would create a missing environment
+   unprotected, and the trusted publishing policy names no branch, so without
+   the tag rule a branch that edits the workflow could publish.
 4. **Add the trusted publishing policy.** On NuGet.org, under your username →
    **Trusted Publishing**, add a GitHub Actions policy owned by the owner from
    step 1:

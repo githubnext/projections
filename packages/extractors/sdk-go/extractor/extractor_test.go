@@ -173,6 +173,36 @@ func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
 	}
 }
 
+// hidden has a pointer-only marshaler that hides its field.
+type hidden struct{ N int64 }
+
+func (h *hidden) MarshalJSON() ([]byte, error) { return []byte(`{"n":9223372036854775807}`), nil }
+
+func TestValuesEncodingJSONWritesItsOwnWayAreWrittenAsItWritesThem(t *testing.T) {
+	type tagged struct {
+		Number int64 `json:"exactNumber"`
+	}
+	var out bytes.Buffer
+	_, err := Write(&out, Extraction{Metadata: map[string]any{
+		"struct":  struct{ N int64 }{9223372036854775807},
+		"raw":     json.RawMessage(`{"n":9223372036854775807,"tag":{"exactNumber":"1"}}`),
+		"pointer": &hidden{N: 1},
+		"escaped": tagged{Number: 1},
+		"keys":    map[int]float64{1: 1e308},
+		"plain":   struct{ N int }{1},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"metadata":{"escaped":{"~exactNumber":1},"keys":{"1":{"exactNumber":"1e+308"}},` +
+		`"plain":{"N":1},"pointer":{"n":{"exactNumber":"9223372036854775807"}},` +
+		`"raw":{"n":{"exactNumber":"9223372036854775807"},"tag":{"~exactNumber":"1"}},` +
+		`"struct":{"N":{"exactNumber":"9223372036854775807"}}},"reservedForms":["exactNumber"]}`
+	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
+		t.Fatalf("wrote %s", out.String())
+	}
+}
+
 func TestWithoutASnapshotEveryValueIsGenerated(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.jsonl")
 	for _, request := range []*Request{nil, {}, {Generations: &GenerationSnapshot{File: missing}}} {

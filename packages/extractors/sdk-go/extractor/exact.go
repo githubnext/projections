@@ -1,6 +1,7 @@
 package extractor
 
 import (
+	"encoding"
 	"encoding/json"
 	"math"
 	"math/big"
@@ -123,9 +124,13 @@ func (w *writer) value(value any) any {
 	return w.reflected(reflect.ValueOf(value), value)
 }
 
-// reflected writes a value by its kind: numbers of every width, and maps, slices and arrays of any element type.
-// Anything else (a string, a bool, a struct) is written as it is.
+// reflected writes a value by its kind: numbers of every width, and maps, slices and arrays of any element type. A
+// value encoding/json writes its own way (a marshaler, a struct, a map with other keys) is written as encoding/json
+// writes it ([writer.marshaled]); anything else (a string, a bool) as it is.
 func (w *writer) reflected(of reflect.Value, value any) any {
+	if marshals(of.Type()) || of.Kind() == reflect.Struct {
+		return w.marshaled(value)
+	}
 	switch of.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		if text := exactInteger(big.NewInt(of.Int())); text != "" {
@@ -146,7 +151,7 @@ func (w *writer) reflected(of reflect.Value, value any) any {
 		return w.value(of.Elem().Interface())
 	case reflect.Map:
 		if of.Type().Key().Kind() != reflect.String {
-			return value
+			return w.marshaled(value)
 		}
 		return w.object(of)
 	case reflect.Slice, reflect.Array:
@@ -160,6 +165,39 @@ func (w *writer) reflected(of reflect.Value, value any) any {
 		return items
 	}
 	return value
+}
+
+// marshals is whether encoding/json writes a type with its own method: a json.Marshaler or an
+// encoding.TextMarshaler, on the type or on a pointer to it (json.RawMessage, time.Time, one only a pointer has).
+func marshals(of reflect.Type) bool {
+	for _, kind := range []reflect.Type{of, reflect.PointerTo(of)} {
+		if kind.Implements(jsonMarshaler) || kind.Implements(textMarshaler) {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	jsonMarshaler = reflect.TypeFor[json.Marshaler]()
+	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// marshaled writes a value as encoding/json writes it, read back with every number its text, then walked. One with
+// nothing to write is kept as it is, so Write writes it as before, its error included.
+func (w *writer) marshaled(value any) any {
+	text, err := marshal(value)
+	var generic any
+	if err != nil || decodeNumbers(text, &generic) != nil {
+		return value
+	}
+	inner := &writer{escaping: w.escaping}
+	walked := inner.value(generic)
+	if !inner.declared {
+		return value
+	}
+	w.declared = true
+	return walked
 }
 
 // object writes a map: a one-key map whose key is exactNumber after any ~ escaped with one more ~, whatever its

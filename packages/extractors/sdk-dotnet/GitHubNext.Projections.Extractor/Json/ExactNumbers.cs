@@ -175,7 +175,8 @@ internal static partial class ExactNumbers
 
         if (value.TryGetValue(out decimal exact))
         {
-            return decimal.Truncate(exact) == exact ? Integer(new BigInteger(exact)) : null;
+            // A fractional one is read as the double it is nearest, as the Engine reads its JSON.
+            return decimal.Truncate(exact) == exact ? Integer(new BigInteger(exact)) : Double((double)exact);
         }
 
         if (value.TryGetValue(out double number))

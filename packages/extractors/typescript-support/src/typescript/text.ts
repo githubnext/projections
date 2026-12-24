@@ -61,6 +61,7 @@ export function typeText(
   untyped?: UntypedModule,
   syntaxFirst = false,
   exportNames: ReadonlyMap<ts.Symbol, string> = new Map(),
+  read: (fileName: string) => string | undefined = () => undefined,
 ) {
   /** Unresolved types met, by name and place. */
   const unresolved = new Map<string, Unresolved>()
@@ -447,6 +448,7 @@ export function typeText(
       unresolved: (node: ts.Node, name: string) => met.recordAt(node, name),
       recorded: () => met.recorded,
       exportedName: (symbol: ts.Symbol) => exportNames.get(symbol),
+      read,
     })
   function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {
     writer ??= syntaxFirst ? syntaxWriter() : writtenOf(checker, {type, operand, byName, accepted})

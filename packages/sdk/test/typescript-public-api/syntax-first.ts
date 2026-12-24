@@ -33,6 +33,11 @@ export interface Fixture {
   readonly sameAsChecked?: readonly string[]
   /** Syntax-first signatures, by the entity's ID after the package and subpath. */
   readonly signatures?: Readonly<Record<string, string>>
+  /**
+   * Files of the checkout the runner lends the revision its installed `node_modules` from, where the revision has
+   * none: read from the checkout, though the compiler names them under the revision.
+   */
+  readonly lent?: Files
 }
 
 const manifest = (name: string): string => JSON.stringify({name, type: 'module'})
@@ -542,6 +547,32 @@ interface Mode { slow: boolean }
       Options: 'interface Options extends Options$1',
       'Options:instance:mode': 'mode?: import("@fixture/chunked/shared").Mode',
     },
+  },
+  {
+    id: 'shadowed-name-inside-a-lent-dependency',
+    title: 'A shadowed name inside a dependency the checkout lends the revision: by the manifest the compiler read there',
+    files: {
+      'package.json': manifest('@fixture/lending'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': "export type {Options} from '@fixture/lent-chunks'\n",
+    },
+    lent: {
+      'node_modules/@fixture/lent-chunks/package.json': JSON.stringify({
+        name: '@fixture/lent-chunks',
+        version: '1.0.0',
+        type: 'module',
+        exports: {'.': {types: './index.d.mts'}},
+      }),
+      'node_modules/@fixture/lent-chunks/index.d.mts': "import {a as Options} from './shared/options-abc123.mjs'\nexport {type Options}\n",
+      'node_modules/@fixture/lent-chunks/shared/base-def456.d.mts': 'interface Options { compress?: boolean }\nexport {Options as B}\n',
+      'node_modules/@fixture/lent-chunks/shared/options-abc123.d.mts': `import {B as Options$1} from './base-def456.mjs'
+interface Options extends Options$1 { map?: string }
+export {Options as a}
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {Options: 'interface Options extends Options$1'},
   },
   {
     id: 'indexed-access-of-an-indexed-access',

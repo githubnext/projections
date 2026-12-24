@@ -1,8 +1,9 @@
 // The specifier a consumer imports a dependency's declaration file by: the package's name and the subpath its manifest
 // exposes the file at (`exports`, or `types`/`typings` and any path where there's no `exports`), never a path into the
 // package. A type package's own name is the package it types (`@types/react` is `react`). Nothing for a file the
-// manifest doesn't expose, such as a bundler's internal chunk: no import reaches it.
-import {readFileSync} from 'node:fs'
+// manifest doesn't expose, such as a bundler's internal chunk: no import reaches it. Nor for a package whose manifest the
+// compiler didn't read: manifests are read as the compiler read them (`read`), which may be from a checkout that lent
+// the revision its `node_modules`, so whether there is one isn't a guess.
 import path from 'node:path'
 
 /** A declaration file's extension, and the extensions of the module files it types. */
@@ -88,6 +89,12 @@ export const dependency = (fileName: string): boolean => slashed(fileName).inclu
 
 export class PublicSpecifiers {
   readonly #manifests = new Map<string, Manifest | undefined>()
+  readonly #read: (fileName: string) => string | undefined
+
+  /** `read` gives a file's text as the compiler read it, or nothing for one it didn't. */
+  constructor(read: (fileName: string) => string | undefined) {
+    this.#read = read
+  }
 
   /** How a consumer imports the dependency's declaration file `fileName`; nothing where it isn't a dependency's or isn't exposed. */
   of(fileName: string): string | undefined {
@@ -99,7 +106,8 @@ export class PublicSpecifiers {
     const root = file.slice(0, at + NODE_MODULES.length) + inside.slice(0, length).join('/')
     const relative = inside.slice(length).join('/')
     const manifest = this.#manifest(root)
-    const own = typeof manifest?.name === 'string' ? manifest.name : inside.slice(0, length).join('/')
+    if (manifest === undefined) return undefined
+    const own = typeof manifest.name === 'string' ? manifest.name : inside.slice(0, length).join('/')
     const name = typedPackage(own)
     const subpath = subpathOf(manifest, relative)
     if (subpath === undefined) return undefined
@@ -109,9 +117,10 @@ export class PublicSpecifiers {
 
   #manifest(root: string): Manifest | undefined {
     if (this.#manifests.has(root)) return this.#manifests.get(root)
+    const text = this.#read(path.join(root, 'package.json'))
     let manifest: Manifest | undefined
     try {
-      const parsed: unknown = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+      const parsed: unknown = text === undefined ? undefined : JSON.parse(text)
       manifest = parsed !== null && typeof parsed === 'object' ? parsed : undefined
     } catch {
       manifest = undefined

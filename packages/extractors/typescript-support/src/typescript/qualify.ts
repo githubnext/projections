@@ -97,16 +97,18 @@ export class Qualifier {
   readonly #checker: ts.TypeChecker
   readonly #means: (node: ts.Node, name: string) => ts.Symbol | undefined
   readonly #exportedName: (symbol: ts.Symbol) => string | undefined
-  readonly #specifiers = new PublicSpecifiers()
+  readonly #specifiers: PublicSpecifiers
 
   constructor(
     checker: ts.TypeChecker,
     means: (node: ts.Node, name: string) => ts.Symbol | undefined,
     exportedName: (symbol: ts.Symbol) => string | undefined,
+    read: (fileName: string) => string | undefined,
   ) {
     this.#checker = checker
     this.#means = means
     this.#exportedName = exportedName
+    this.#specifiers = new PublicSpecifiers(read)
   }
 
   /** The name to write for `symbol`, written `written` at `node`, where its own name means something else. */

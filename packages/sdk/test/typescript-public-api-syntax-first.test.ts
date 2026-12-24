@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import {realpathSync} from 'node:fs'
-import test from 'node:test'
+import {cpSync, realpathSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import path from 'node:path'
+import test, {type TestContext} from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {
   ANALYSIS,
@@ -11,13 +13,25 @@ import {
   UNRESOLVED_FACT,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {scratch, writeFiles} from './typescript-public-api/package.ts'
-import {FIXTURES, type Fixture, type Outcome} from './typescript-public-api/syntax-first.ts'
+import {FIXTURES, type Files, type Fixture, type Outcome} from './typescript-public-api/syntax-first.ts'
 
 // The repository's root, where the workspace installs `typescript`, as a project's checkout would.
-const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
+const repositoryCheckout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
+
+/**
+ * A checkout of a fixture's own (`lent`), holding its files and the workspace's `typescript`, copied as a package
+ * manager installs it: the extractor refuses a compiler that resolves outside the checkout.
+ */
+function lendingCheckout(t: TestContext, fixture: Fixture & {lent: Files}): string {
+  const directory = scratch(t, `syntax-first-${fixture.id}-checkout-`)
+  writeFiles(directory, fixture.lent)
+  const compiler = path.dirname(createRequire(import.meta.url).resolve('typescript/package.json'))
+  cpSync(compiler, path.join(directory, 'node_modules/typescript'), {recursive: true})
+  return directory
+}
 
 /** The request for a fixture written at `root`: its tracked files, outside `node_modules`, and its inputs. */
-function contextFor(root: string, fixture: Fixture): ExtractorContext {
+function contextFor(root: string, fixture: Fixture, checkout: string): ExtractorContext {
   const inputs = fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}
   return {
     extractor: 'typescript-public-api',
@@ -33,9 +47,9 @@ function contextFor(root: string, fixture: Fixture): ExtractorContext {
 }
 
 /** A fixture's extraction under `mode`, or what failed. */
-async function outcome(root: string, fixture: Fixture, mode: AnalysisMode): Promise<Extraction | Error> {
+async function outcome(root: string, fixture: Fixture, mode: AnalysisMode, checkout: string): Promise<Extraction | Error> {
   try {
-    return await extract(contextFor(root, fixture), undefined, {mode})
+    return await extract(contextFor(root, fixture, checkout), undefined, {mode})
   } catch (error) {
     return error instanceof Error ? error : new Error(String(error))
   }
@@ -72,8 +86,10 @@ for (const fixture of FIXTURES) {
   test(`syntax first: ${fixture.title} (${fixture.id})`, {timeout: FIXTURE_TIMEOUT_MS}, async t => {
     const root = scratch(t, `syntax-first-${fixture.id}-`)
     writeFiles(root, fixture.files)
-    const checked = await outcome(root, fixture, ANALYSIS.checked)
-    const syntaxFirst = await outcome(root, fixture, ANALYSIS.syntaxFirst)
+    const {lent} = fixture
+    const checkout = lent === undefined ? repositoryCheckout : lendingCheckout(t, {...fixture, lent})
+    const checked = await outcome(root, fixture, ANALYSIS.checked, checkout)
+    const syntaxFirst = await outcome(root, fixture, ANALYSIS.syntaxFirst, checkout)
     assert.equal(outcomeOf(checked), fixture.checked, `checked: ${checked instanceof Error ? checked.message : 'extracted'}`)
     assert.equal(
       outcomeOf(syntaxFirst),

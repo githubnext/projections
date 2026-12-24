@@ -2,6 +2,7 @@ import type ts from 'typescript'
 import {
   containsId,
   entrySource,
+  native,
   packageOwners,
   renderer,
   untypedModules,
@@ -140,6 +141,8 @@ export class Api {
       program && untypedModules(program),
       this.analysis.mode === ANALYSIS.syntaxFirst,
       this.names,
+      // As the compiler read it: the texts are keyed by native path.
+      file => project.texts.get(native(file)),
     )
     this.renderers.set(entry, created)
     return created

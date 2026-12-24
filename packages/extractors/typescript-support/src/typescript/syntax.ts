@@ -46,6 +46,8 @@ export interface SyntaxRenderer {
   recorded: () => number
   /** The name an entry point exports a symbol by, if one does. */
   exportedName: (symbol: ts.Symbol) => string | undefined
+  /** A file's text as the compiler read it (a dependency's manifest), or nothing for one it didn't. */
+  read: (fileName: string) => string | undefined
 }
 
 /**
@@ -80,7 +82,7 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
     nodes !== undefined && nodes.length > 0 ? `<${nodes.map(item => write(item, seen)).join(', ')}>` : ''
   const shadows = new Shadows(checker)
-  const qualifier = new Qualifier(checker, (node, name) => shadows.means(node, name), render.exportedName)
+  const qualifier = new Qualifier(checker, (node, name) => shadows.means(node, name), render.exportedName, render.read)
   /**
    * The name a symbol is spelled by here: its canonical name, unless that names something else where it's written (an
    * import renamed `AppShape` beside a type parameter `Shape`), when it's a name that means it wherever the API is read

@@ -110,8 +110,8 @@ function valueOf(argv, option) {
 }
 
 /** A checkout holding only the workspace's `typescript`, for revisions measured as if nothing were installed. */
-function typescriptOnly(scratch) {
-  const directory = path.join(scratch, 'toolchain')
+function typescriptOnly(scratch, name = 'toolchain') {
+  const directory = path.join(scratch, name)
   const require = createRequire(path.join(repositoryRoot, 'package.json'))
   mkdirSync(path.join(directory, 'node_modules'), {recursive: true})
   // A copy, as a package manager installs it: the extractor refuses a compiler that resolves outside the checkout.
@@ -173,19 +173,30 @@ function definitionInputs(repository, commit, file, listed) {
   return definition.inputs ?? {}
 }
 
-/** A fixture: written, and each analysis run with the repository's `typescript`. */
-async function measureFixture(scratch, fixture) {
-  const root = path.join(scratch, `fixture-${fixture.id}`)
-  for (const [file, text] of Object.entries(fixture.files)) {
+/** Write `files` under `root`, creating their directories. */
+function writeAll(root, files) {
+  for (const [file, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, file)), {recursive: true})
     writeFileSync(path.join(root, file), text)
   }
+}
+
+/**
+ * A fixture: written, and each analysis run with the repository's `typescript`, or, for one a checkout lends its
+ * `node_modules` (`lent`), with a checkout of its own that holds them and a copy of `typescript`.
+ */
+async function measureFixture(scratch, fixture) {
+  const root = path.join(scratch, `fixture-${fixture.id}`)
+  writeAll(root, fixture.files)
+  const checkout = fixture.lent ? typescriptOnly(scratch, `fixture-${fixture.id}-checkout`) : repositoryRoot
+  if (fixture.lent) writeAll(checkout, fixture.lent)
   try {
     const listed = Object.keys(fixture.files).filter(file => !file.startsWith('node_modules/'))
-    const context = contextFor(root, listed, fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}, repositoryRoot, 'fixture')
+    const context = contextFor(root, listed, fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}, checkout, 'fixture')
     return compare(`fixture ${fixture.id}`, 'fixture', scratch, context)
   } finally {
     rmSync(root, {recursive: true, force: true})
+    if (checkout !== repositoryRoot) rmSync(checkout, {recursive: true, force: true})
   }
 }
 

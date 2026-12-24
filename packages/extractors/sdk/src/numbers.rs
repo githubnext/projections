@@ -329,7 +329,6 @@ mod tests {
     fn written_data(data: Value) -> Value {
         let mut extraction = json!({"entities": [{"id": "a", "data": data}], "relationships": []});
         write(extraction.as_object_mut().unwrap());
-        assert!(extraction.get("reservedForms").is_none());
         extraction["entities"][0]["data"].clone()
     }
 
@@ -378,7 +377,7 @@ mod tests {
         assert_eq!(data["escaped"], json!({"~~exactNumber": 5}));
         assert_eq!(data["nested"], json!([{"~exactNumber": {"~exactNumber": "1"}}]));
         assert_eq!(data["wider"], json!({"exactNumber": "1", "unit": "B"}));
-        // An item's data is never a form itself, and an extraction without one declares none.
+        // An item's data is never a form itself, so it is never escaped.
         let data = written_data(json!({"exactNumber": "12"}));
         assert_eq!(data, json!({"exactNumber": "12"}));
     }

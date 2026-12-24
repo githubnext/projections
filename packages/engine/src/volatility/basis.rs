@@ -25,7 +25,8 @@ pub(super) fn basis_value(value: &Datum, path: &str) -> Result<(), Failure> {
     }
     for (name, part) in parts {
         let part_path = pointer(path, name);
-        if !part_name(name) {
+        // A part named like a reserved form is escaped in the extraction; its name is the one the extractor wrote.
+        if !part_name(crate::parse::reserved::unescaped_name(name, parts.len() == 1)) {
             return Err(invalid(
                 &part_path,
                 "A part's name is a letter, then up to 63 letters, digits, _ or -",

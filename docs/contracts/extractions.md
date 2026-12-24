@@ -203,15 +203,26 @@ listed above and declared once. An extraction without the field declares none.
 When the Engine reads an extraction, it escapes every listed name the extraction
 doesn't declare, in its items' `data` and its `metadata`, as a writer that knew
 the name would have, and then declares each name it escaped, so reading the
-result again escapes nothing more. It interprets nothing. An extraction without
-such an object is unchanged, and so is its digest. After that, a single-key
-`exactNumber` object is always an exact number, however old the extraction, so
-renderers, the kit, comparators and the CLI read normalized extractions with no
-version check. An old literal `{"exactNumber": "9223372036854775807"}` becomes
+result again escapes nothing more. It interprets nothing. After that, a
+single-key `exactNumber` object is always an exact number, however old the
+extraction, so renderers, the kit, comparators and the CLI read normalized
+extractions with no version check. An old literal
+`{"exactNumber": "9223372036854775807"}` becomes
 `{"~exactNumber": "9223372036854775807"}`, so it never compares equal to a new
 exact number. The Engine rejects a name it doesn't list
 (`unknown-reserved-form`) and one declared twice (`duplicate-reserved-form`).
-Digests and comparisons cover the escaped form, which is canonical.
+
+- **Digests.** The digest covers the escaped items, and never `reservedForms`
+  itself: once normalized, the items say which forms they hold. So an extraction
+  without such an object keeps its digest, and so does one that needed escaping
+  only in `metadata`. A saved extraction whose items needed escaping is still
+  read: its digest is checked against it as saved, and the document then holds
+  the escaped extraction and its new digest.
+- **Paths.** A volatile `path`, a tolerance's `spread` and a generated value's
+  `basis` name keys as the extractor wrote them. A segment such as `exactNumber`
+  also finds the one-key object escaping it (`~exactNumber`), so
+  `/data/value/exactNumber` still resolves, and a basis part named like a
+  reserved form keeps its name and its digest.
 
 A definition's `inputs` and a comparator's options have no writer: people write
 them. A definition opts in with the same `reservedForms` field, and its author
@@ -474,11 +485,11 @@ paired with the declaration's `path`, it keys the runner's
 Canonical bytes are produced by sorting `entities` and `relationships` by UTF-16
 code-unit ID order and serializing with RFC 8785 JSON canonicalization. Omitted
 item `data` becomes `{}`. Evidence, previous IDs, label formats (`labelFormat`
-and `labelParts`), and extraction metadata are excluded, while kind, label,
-data, confidence, relationship endpoints, IDs, normalized `volatile`
-declarations, `missingInputs`, and `presence` (when written) are included.
-Because volatile values are still ordinary data, two runs that differ within
-tolerance produce different digests. Negative zero canonicalizes to zero, and
-object keys and numeric formatting follow RFC 8785 rather than locale sorting or
-host insertion order. The extraction digest is the lowercase SHA-256 of these
-UTF-8 bytes.
+and `labelParts`), extraction metadata and `reservedForms` are excluded, while
+kind, label, data, confidence, relationship endpoints, IDs, normalized
+`volatile` declarations, `missingInputs`, and `presence` (when written) are
+included. Because volatile values are still ordinary data, two runs that differ
+within tolerance produce different digests. Negative zero canonicalizes to zero,
+and object keys and numeric formatting follow RFC 8785 rather than locale
+sorting or host insertion order. The extraction digest is the lowercase SHA-256
+of these UTF-8 bytes.

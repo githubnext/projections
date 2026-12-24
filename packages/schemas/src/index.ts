@@ -88,6 +88,8 @@ export {
   minRendererPaceStepMs,
   protocolVersion,
   rendererCapabilityFlags,
+  reservedFormNames,
+  reservedFormsField,
   schemaBaseUrl,
   schemaUrl,
   undeclaredLabelFormat,

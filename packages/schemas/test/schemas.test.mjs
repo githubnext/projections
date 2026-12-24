@@ -415,6 +415,7 @@ test("an exact number is a one-key object holding a number's canonical text, and
     {exactNumber: '10e+20'},
     {exactNumber: '1.50e+20'},
     {exactNumber: '1E+20'},
+    {exactNumber: '1e+0308'},
     {exactNumber: 'NaN'},
     {exactNumber: ' 12'},
     {exactNumber: '12', unit: 'B'},

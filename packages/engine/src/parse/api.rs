@@ -39,11 +39,16 @@ pub fn normalize(extraction: &Value, path: &str) -> Result<Value, Failure> {
 }
 
 /// Canonical bytes and lowercase SHA-256 digest of a normalized extraction.
-/// Everything but `metadata`, evidence, identity claims and label formats is
-/// covered, including volatile declarations and volatile values.
+/// Everything but `metadata`, evidence, identity claims, label formats and
+/// `reservedForms` is covered, including volatile declarations and volatile
+/// values. A normalized extraction's items say which reserved forms they hold
+/// (every one-key `~*exactNumber` object is escaped, every bare one a form),
+/// so its declaration adds nothing, and leaving it out keeps a digest the same
+/// when only `metadata` needed escaping.
 pub fn canonicalize(extraction: &Value) -> Result<(String, String), Failure> {
     let mut value = extraction.clone();
     value.as_object_mut().unwrap().remove("metadata");
+    value.as_object_mut().unwrap().remove(super::reserved::FIELD);
     for collection in COLLECTIONS {
         value[collection] = Value::Array(extraction[collection].as_array().unwrap().iter().map(semantic).collect());
     }
@@ -135,7 +140,8 @@ pub fn generated_values(extraction: &Value) -> Vec<Generated> {
             id: found.id.to_owned(),
             declared: found.declared.to_owned(),
             path: found.path,
-            basis: basis_digest(&to_value(found.basis)).expect("a validated basis canonicalizes"),
+            // As the extractor wrote it, so the digest is the one it computed before its writer escaped a part.
+            basis: basis_digest(&super::reserved::unescaped(to_value(found.basis))).expect("a validated basis canonicalizes"),
             value: to_value(found.value),
         })
         .collect()

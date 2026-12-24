@@ -85,6 +85,22 @@ impl<'a> Node<'a> {
     }
 }
 
+/// The key a declared segment names in the data: the key as written, or, when
+/// it is a reserved name after zero or more `~` and the object on either side
+/// is the one-key object escaping it, that escaped key ("Reserved forms" in the
+/// extractions contract), so a path the extractor wrote for its document still
+/// matches.
+fn escaped_key(sides: [Option<Node>; 2], key: &str) -> String {
+    let escaped = format!("~{key}");
+    let reserved = crate::parse::reserved::NAMES.contains(&key.trim_start_matches('~'));
+    let holds = |node: Node| node.keys() == [escaped.as_str()];
+    if reserved && sides.into_iter().flatten().any(holds) {
+        escaped
+    } else {
+        key.to_owned()
+    }
+}
+
 /// Every concrete path a declared path matches in either item's `data`,
 /// with the keys its `*` segments bound.
 pub(crate) fn expand(segments: &[Segment], data: [Option<&Fields>; 2]) -> Vec<(Concrete, Vec<String>)> {
@@ -115,7 +131,7 @@ fn walk(
     };
     let wild = *segment == Segment::Any;
     let all = match segment {
-        Segment::Key(key) => vec![key.clone()],
+        Segment::Key(key) => vec![escaped_key(sides, key)],
         Segment::Any => {
             let mut all = sides[0].map(Node::keys).unwrap_or_default();
             for key in sides[1].map(Node::keys).unwrap_or_default() {

@@ -58,7 +58,9 @@ export interface TestRun {
 const COVERED_BY_DEFAULT = 'packages/renderers/'
 
 /** Counts from node:test (TAP and spec reporters), cargo test and Playwright summaries. */
-export function counts(output: string): {passed?: number; failed?: number} {
+export function counts(printed: string): {passed?: number; failed?: number} {
+  // Windows tools end their lines with CRLF, which `$` doesn't match before.
+  const output = printed.replaceAll('\r\n', '\n')
   let passed = 0
   let failed = 0
   let seen = false

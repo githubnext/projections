@@ -172,6 +172,7 @@ test('oxfmt lists, stale reference pages, counts and tails', () => {
   )
   assert.deepEqual(counts('test result: ok. 12 passed; 0 failed; 0 ignored\n  3 passed (2.1s)\n  1 failed\n'), {passed: 15, failed: 1})
   assert.deepEqual(counts('Test run summary: Failed!\n  total: 5\n  failed: 1\n  succeeded: 4\n  skipped: 0\n'), {passed: 4, failed: 1})
+  assert.deepEqual(counts('Test run summary: Passed!\r\n  total: 5\r\n  failed: 0\r\n  succeeded: 5\r\n'), {passed: 5, failed: 0})
   assert.deepEqual(counts('nothing'), {})
   assert.deepEqual(tail('a\n\n\x1b[31mb\x1b[0m\nc\n', 2), ['b', 'c'])
   assert.equal(normalizePath('file:///repo/x/y.ts', root), 'x/y.ts')

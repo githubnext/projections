@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
+import {realpathSync} from 'node:fs'
 import test, {type TestContext} from 'node:test'
-import type {Extraction} from '@githubnext/projections-sdk/extractors/typescript-public-api'
-import {extract, PACKAGE} from './typescript-public-api/package.ts'
+import {fileURLToPath} from 'node:url'
+import {
+  type Extraction,
+  type ExtractorContext,
+  extract as extractDefinition,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {extract, PACKAGE, scratch, writeFiles} from './typescript-public-api/package.ts'
+
+// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
+const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
 
 const compilerOptions = {strict: true, module: 'nodenext', moduleResolution: 'nodenext', target: 'es2022', noEmit: true, skipLibCheck: true}
 
@@ -257,4 +266,60 @@ test('under stripInternal, what only an @internal export statement exports is no
   assert.deepEqual([...stripped].toSorted(), ['Inner', 'both', 'kept'])
   const kept = ids(await extract(t, files(false), {printed: false}))
   assert.deepEqual([...kept].toSorted(), ['Inner', 'aliased', 'both', 'kept', 'local', 'named', 'space', 'starred'])
+})
+
+/** Two composite projects: B, built with `stripInternal`, re-exports what A, built without it, emits. */
+const referenced = {
+  'packages/a/package.json': JSON.stringify({name: '@fixture/a', type: 'module', exports: {'.': './src/index.ts'}}),
+  'packages/a/tsconfig.json': JSON.stringify({
+    compilerOptions: {...compilerOptions, noEmit: false, composite: true, rootDir: 'src', outDir: 'dist', stripInternal: false},
+    include: ['src'],
+  }),
+  'packages/a/src/index.ts': 'export const pubA = 1\n/** @internal */\nexport function helperA(): string {\n  return ""\n}\n',
+  'packages/b/package.json': JSON.stringify({name: '@fixture/b', type: 'module', exports: {'.': './src/index.ts'}}),
+  'packages/b/tsconfig.json': JSON.stringify({
+    compilerOptions: {
+      ...compilerOptions,
+      noEmit: false,
+      composite: true,
+      rootDir: 'src',
+      outDir: 'dist',
+      stripInternal: true,
+      paths: {'@fixture/a': ['../a/src/index.ts']},
+    },
+    references: [{path: '../a'}],
+    include: ['src'],
+  }),
+  'packages/b/src/index.ts': 'export { pubA, helperA } from "@fixture/a"\nexport const pubB = 2\n',
+}
+
+test("a re-export of another project's declaration is stripped by that project's stripInternal, not the reader's", async t => {
+  const root = scratch(t, 'referenced-')
+  writeFiles(root, referenced)
+  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {tsconfig: 'packages/b/tsconfig.json'}}
+  const context: ExtractorContext = {
+    extractor: 'typescript-public-api',
+    files: Object.keys(referenced),
+    toolchain: {checkout},
+    input: {
+      protocolVersion: 0,
+      projection: {id: 'api', definition},
+      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
+      capabilities: {trusted: false, network: false},
+    },
+  }
+  const extraction = await extractDefinition(context)
+  const names = extraction.entities.map(entity => entity.label).toSorted()
+  assert.deepEqual(names, ['helperA', 'pubA', 'pubB'])
+})
+
+test('an export an @internal root re-export leaves out is reported by the public subpath that still exports it', async t => {
+  const files = {
+    'tsconfig.json': tsconfig(true),
+    'src/foo.ts': 'export interface Foo { x: string }\n',
+    'src/index.ts': 'export const rootPub = 1\n/** @internal */\nexport { type Foo } from "./foo.js"\n',
+  }
+  const extraction = await extract(t, files, {printed: false, entrypoints: {'.': 'src/index.ts', './*': 'src/*.ts'}})
+  const found = extraction.entities.map(entity => entity.id.slice(`ts-api:${encodeURIComponent(PACKAGE)}:`.length)).toSorted()
+  assert.deepEqual(found, ['.%2Ffoo:Foo', '.%2Ffoo:Foo:instance:x', '.:rootPub'])
 })

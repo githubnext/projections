@@ -219,20 +219,16 @@ bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
 
 When your tsconfig sets `stripInternal`, exports and members marked `@internal`
-are left out as the compiler leaves them out of the declaration files it emits,
-so they aren't your API and removing one isn't a change. That covers what
-declaration emit looks at: the comment just before an export (a destructured one
-too) or before the `export { … }`, `export * as`, `export *` or `export import`
-statement that alone exports it, a class's or interface's member, constructor,
-call, construct or index signature, or a constructor's parameter property, or
-before the class, interface or namespace declaring it. A class with private
-members is nominal only by those its declaration file keeps, and a namespace of
-types holds only the exports it keeps, and an enum only the members it keeps. A
-declaration merged with one that isn't marked stays, as does an `@internal`
-overload or signature beside others that aren't, and members of type literals,
-object literals and declaration files, which the compiler doesn't strip. Without
-`stripInternal`, `@internal` declarations are part of the API, as your published
-declarations include them.
+are left out as the compiler leaves them out of the declaration files it emits
+(each by the `stripInternal` of the project emitting it), so removing one isn't
+a change: an export, or the `export { … }`, `export * as`, `export *` or
+`export import` statement that alone exports it, a class's or interface's
+member, signature or parameter property, and everything in a class, interface or
+namespace so marked. A subpath that still exports one publicly still reports it.
+Classes, namespaces of types and enums are described by what their declaration
+files keep. Merged declarations and overloads beside unmarked ones stay, as do
+members of type literals, object literals and declaration files. Without
+`stripInternal`, `@internal` declarations are part of the API.
 
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any

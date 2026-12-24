@@ -13,10 +13,41 @@ const SIGNATURES = new Map<string, (type: TypeScript.Type) => readonly TypeScrip
   ['construct', type => type.getConstructSignatures()],
 ])
 
-/** Whether the program `checker` belongs to compiles with `stripInternal`, so its `@internal` declarations aren't emitted. */
-export function stripsInternal(api: Api, checker: TypeScript.TypeChecker): boolean {
+/**
+ * Whether the project that emits `file` compiles with `stripInternal`, so its `@internal` declarations aren't in the
+ * declaration file it emits: a referenced project (at any depth) emits its own files with its own options, and the
+ * program `checker` belongs to emits the rest. Without `file`, whether any of them does.
+ */
+export function stripsInternal(api: Api, checker: TypeScript.TypeChecker, file?: TypeScript.SourceFile): boolean {
   const program = api.analysis.project.programs.find(candidate => candidate.getTypeChecker() === checker)
-  return program?.getCompilerOptions().stripInternal === true
+  if (!program) return false
+  const references = referencesOf(program.getResolvedProjectReferences())
+  if (file === undefined) {
+    return [program.getCompilerOptions(), ...references.map(reference => reference.commandLine.options)].some(
+      options => options.stripInternal === true,
+    )
+  }
+  // The program's own source files, by its file names' rules (a case-insensitive file system's too).
+  const owner = references.find(reference => reference.commandLine.fileNames.some(each => program.getSourceFile(each) === file))
+  return (owner?.commandLine.options ?? program.getCompilerOptions()).stripInternal === true
+}
+
+/** Every resolved project reference, and theirs, each once. */
+function referencesOf(
+  references: readonly (TypeScript.ResolvedProjectReference | undefined)[] | undefined,
+  seen = new Set<TypeScript.ResolvedProjectReference>(),
+): TypeScript.ResolvedProjectReference[] {
+  for (const reference of references ?? []) {
+    if (!reference || seen.has(reference)) continue
+    seen.add(reference)
+    referencesOf(reference.references, seen)
+  }
+  return [...seen]
+}
+
+/** Whether the project emitting `declaration`'s file strips it: it sets `stripInternal`, and the declaration is `@internal`. */
+export function strippedDeclaration(api: Api, checker: TypeScript.TypeChecker, declaration: TypeScript.Declaration): boolean {
+  return internalDeclaration(api.analysis.compiler, declaration) && stripsInternal(api, checker, declaration.getSourceFile())
 }
 
 /**
@@ -38,11 +69,11 @@ export function internalDeclaration(ts: typeof TypeScript, declaration: TypeScri
 }
 
 /**
- * Whether a program with `stripInternal` (`stripsInternal`) leaves every declaration of `symbol` it would emit out of
- * its declaration files: a function's or method's implementation isn't emitted beside its overloads, so only they count.
+ * Whether the projects emitting `symbol`'s declarations leave every one they would emit out of their declaration files
+ * (`strippedDeclaration`): a function's or method's implementation isn't emitted beside its overloads, so only they count.
  */
 export function strippedInternal(api: Api, checker: TypeScript.TypeChecker, symbol: TypeScript.Symbol | undefined): boolean {
-  return stripsInternal(api, checker) && allInternal(api.analysis.compiler, symbol?.declarations ?? [])
+  return stripsInternal(api, checker) && allInternal(api, checker, symbol?.declarations ?? [])
 }
 
 /**
@@ -52,9 +83,11 @@ export function strippedInternal(api: Api, checker: TypeScript.TypeChecker, symb
  */
 export function strippedMember(api: Api, member: Member): boolean {
   const parent = api.declaration(member.parent)
-  if (!parent || !stripsInternal(api, parent.exported.checker)) return false
+  if (!parent) return false
+  const {checker} = parent.exported
+  if (!stripsInternal(api, checker)) return false
   const ts = api.analysis.compiler
-  if (member.symbol) return allInternal(ts, member.symbol.declarations ?? [])
+  if (member.symbol) return allInternal(api, checker, member.symbol.declarations ?? [])
   const key = memberKey(member)
   const elements = (parent.exported.symbol.declarations ?? [])
     .flatMap(declaration => elementsOf(ts, declaration))
@@ -66,15 +99,16 @@ export function strippedMember(api: Api, member: Member): boolean {
   const inherited = SIGNATURES.get(key)?.(parent.description.declared).some(
     signature => !elements.some(element => element === signature.declaration),
   )
-  return !inherited && allInternal(ts, elements)
+  return !inherited && allInternal(api, checker, elements)
 }
 
-/** Whether `declarations` is some declarations, and every one emit would write is marked `@internal`. */
-export function allInternal(ts: typeof TypeScript, declarations: readonly TypeScript.Declaration[]): boolean {
+/** Whether `declarations` is some declarations, and every one emit would write is stripped (`strippedDeclaration`). */
+export function allInternal(api: Api, checker: TypeScript.TypeChecker, declarations: readonly TypeScript.Declaration[]): boolean {
   if (!declarations.length) return false
+  const ts = api.analysis.compiler
   const overloaded = declarations.some(declaration => overloadable(ts, declaration) && declaration.body === undefined)
   const emitted = declarations.filter(declaration => !(overloaded && overloadable(ts, declaration) && declaration.body !== undefined))
-  return emitted.every(declaration => internalDeclaration(ts, declaration))
+  return emitted.every(declaration => strippedDeclaration(api, checker, declaration))
 }
 
 /** Whether `element` is the index signature a member labelled `label` (`[string]`) draws, or isn't an index signature. */

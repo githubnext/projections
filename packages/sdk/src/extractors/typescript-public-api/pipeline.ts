@@ -231,26 +231,42 @@ export function drawMembers(api: Api, parent: string): void {
 
 /**
  * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
- * drawn export and member the compiler leaves out of its declaration files is left out (`strippedInternal`,
- * `strippedExport`, `strippedMember`), an export with its members, and a kept export's facts are those its declaration file gives
- * (`withoutInternal`, `withoutInternalEnumMembers`): a class's nominal brands, a namespace of types' exports, an enum's
- * members.
+ * export and drawn member the compiler leaves out of its declaration files is left out (`strippedInternal`,
+ * `strippedExport`, `strippedMember`), an export with its members, and a kept export's facts are those its declaration
+ * file gives (`withoutInternal`, `withoutInternalEnumMembers`): a class's nominal brands, a namespace of types' exports,
+ * an enum's members.
  */
 export function stripInternal(): ApiStage {
   return own(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, context => {
     const api = context.analysis
+    withoutStrippedExports(api)
     for (const declaration of api.declarations()) {
-      const {checker, symbol} = declaration.exported
-      if (strippedInternal(api, checker, symbol) || strippedExport(api, declaration.exported)) api.remove(declaration.entity.id)
-      else {
-        withoutInternal(api, declaration)
-        withoutInternalEnumMembers(api, declaration)
-      }
+      withoutInternal(api, declaration)
+      withoutInternalEnumMembers(api, declaration)
     }
     for (const member of api.members()) {
       if (strippedMember(api, member)) api.remove(member.entity.id)
     }
   })
+}
+
+/**
+ * Leave out the exports the compiler strips, and draw each declaration one of them reported under the export that
+ * reports it now: a public wildcard subpath's, say, in place of an `@internal` re-export's at the root. An export a
+ * stage before this one left out stays out.
+ */
+function withoutStrippedExports(api: Api): void {
+  const stripped = new Set(api.exports.filter(item => strippedInternal(api, item.checker, item.symbol) || strippedExport(api, item)))
+  if (!stripped.size) return
+  for (const item of stripped) api.remove(item.id)
+  const kept = api.exports.filter(item => !stripped.has(item))
+  api.exports = reporting(kept)
+  const surfaces = new Map<string, string>()
+  for (const [index, item] of api.exports.entries()) {
+    if (kept[index]?.reported || !item.reported || api.has(item.id)) continue
+    declare(api, item, surfaces)
+    if (api.declaration(item.id)?.description.structured) drawMembers(api, item.id)
+  }
 }
 
 /**

@@ -203,8 +203,12 @@ it keeps. A declaration merged with others that aren't marked stays, as does a
 method with an overload that isn't marked; an `@internal` overload, or a call,
 construct or index signature, beside others that aren't is kept. A type
 literal's or object literal's members, and declaration files, aren't stripped by
-the compiler, so they aren't here either. Without `stripInternal`, `@internal`
-declarations are the API, as the compiler emits them.
+the compiler, so they aren't here either. Each declaration follows the
+`stripInternal` of the project that emits it: a referenced project's own setting
+for its files, the program's for the rest. An export an `@internal` re-export
+leaves out is reported under another entry that still exports it publicly, such
+as a wildcard subpath. Without `stripInternal`, `@internal` declarations are the
+API, as the compiler emits them.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

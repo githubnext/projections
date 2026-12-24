@@ -4,7 +4,7 @@ import type * as TypeScript from 'typescript'
 import {enumDeclaration, type Json} from '@githubnext/projections-typescript-support/api'
 import type {Api, Declaration} from './api.ts'
 import {OBJECT_TYPE, MEMBER_SEPARATOR} from './constants.ts'
-import {internalDeclaration, stripsInternal} from './internal.ts'
+import {strippedDeclaration, stripsInternal} from './internal.ts'
 
 /**
  * A drawn enum without the members a program with `stripInternal` leaves out: its signature written without them, and
@@ -15,7 +15,7 @@ export function withoutInternalEnumMembers(api: Api, declaration: Declaration): 
   const ts = api.analysis.compiler
   const enums = (symbol.declarations ?? []).filter(ts.isEnumDeclaration)
   if (!enums.length || enums.length !== symbol.declarations?.length || !stripsInternal(api, checker)) return
-  const internal = enums.flatMap(item => item.members).filter(member => internalDeclaration(ts, member))
+  const internal = enums.flatMap(item => item.members).filter(member => strippedDeclaration(api, checker, member))
   if (!internal.length) return
   const {entity} = declaration
   const keep = (member: TypeScript.EnumMember) => !internal.includes(member)

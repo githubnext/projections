@@ -30,7 +30,7 @@ export function withoutInternal(api: Api, declaration: Declaration): void {
     entity.data = {...entity.data, contract: Object.keys(left).length ? {...rest, native: left} : rest}
   }
   if (!typesOnlyNamespace(symbol)) return
-  const internal = (member: TypeScript.Symbol) => allInternal(ts, member.declarations ?? [])
+  const internal = (member: TypeScript.Symbol) => allInternal(api, checker, member.declarations ?? [])
   const members = checker
     .getExportsOfModule(symbol)
     .map(member => (member.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(member) : member))

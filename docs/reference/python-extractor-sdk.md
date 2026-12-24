@@ -319,8 +319,11 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 def result(entities=(), relationships=(), *, schema=None, **fields)
 ```
 
-Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it. Call it once, with
-everything; see `extraction()`.
+Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it as written. Call it
+once, with everything; see `extraction()`. It is the extraction's writer: in its items' `data` and its `metadata`, a
+number past JavaScript's safe-integer range (an `int`, or an integer-valued `float`) is an exact number,
+`{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" in the
+extractions contract).
 
 ### `set_summaries`
 

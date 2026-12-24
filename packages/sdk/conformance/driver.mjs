@@ -11,7 +11,7 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {basis, fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -34,7 +34,7 @@ function requestFrom(text) {
 }
 
 /** A protocol case, run in this process as an extractor: what it writes, or `error: <message>` on stderr. */
-function extract(testCase) {
+async function extract(testCase) {
   if (testCase.accessors) {
     process.stdout.write(JSON.stringify(Object.fromEntries(testCase.accessors.map(name => [name, request[name] ?? null]))))
     return
@@ -42,8 +42,28 @@ function extract(testCase) {
   const checked = (testCase.checks ?? []).map(([name, argument]) => request[name](argument))
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
-  if (testCase.result) result(testCase.result)
+  const store = testCase.generations ? await generations(request) : undefined
+  if (testCase.result) result(native(testCase.result, store))
   else process.stdout.write(JSON.stringify(checked))
+}
+
+/**
+ * `value` with each `{"native": [type, text]}` in it the number a TypeScript extractor holds: a `double` as a
+ * `number`, and an `int64`, `uint64` or any-size `integer` as a `bigint`, as an exact reader gives one; each
+ * `{"replayed": [path, model]}` the value `store` holds for that path and a basis of that model alone; and each
+ * `{"input": name}` that input as `request.inputs` reads it.
+ */
+function native(value, store) {
+  if (Array.isArray(value)) return value.map(item => native(item, store))
+  if (typeof value !== 'object' || value === null) return value
+  const keys = Object.keys(value)
+  if (keys.length === 1 && keys[0] === 'native') {
+    const [type, text] = value.native
+    return type === 'double' ? Number(text) : BigInt(text)
+  }
+  if (keys.length === 1 && keys[0] === 'replayed') return store.get(value.replayed[0], basis({model: value.replayed[1]}))
+  if (keys.length === 1 && keys[0] === 'input') return request.inputs[value.input]
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, native(item, store)]))
 }
 
 /** A protocol case, run as an extractor runs: its stdout's value, its failure report, or its message. */
@@ -193,7 +213,7 @@ if (process.argv.includes('--failure')) {
   void failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
 } else if (process.argv.includes('--extract')) {
   try {
-    extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+    await extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {
     process.stderr.write(`error: ${error.message}\n`)
     process.exitCode = 1

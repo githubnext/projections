@@ -1,6 +1,7 @@
 """Tests of the `projections` Python module: python3 -m unittest discover -s packages/cli/python/tests."""
 
 import contextlib
+import decimal
 import io
 import builtins
 import json
@@ -153,6 +154,21 @@ class ResultTest(unittest.TestCase):
             with self.subTest(message=message), fresh_result() as stdout, self.assertRaisesRegex(ValueError, f'"b".*{message}'):
                 projections.result(entities=[{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B", "data": {"v": value}}])
             self.assertEqual(stdout.buffer.getvalue(), b"", "nothing is written")
+
+
+    def test_writes_a_doubles_exponent_form_whatever_the_decimal_context(self):
+        with fresh_result() as stdout, decimal.localcontext() as context:
+            context.prec = 6
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"v": float(2**63)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(written["entities"][0]["data"]["v"], {"exactNumber": "9.223372036854776e+18"})
+
+    def test_reads_an_exact_number_whose_text_isnt_canonical_as_an_ordinary_object(self):
+        from projections._exact_numbers import _decoded
+
+        for text in ["n/a", "007", "+5", "1E+20", "1e20", "1e+05", ""]:
+            with self.subTest(text=text):
+                self.assertEqual(_decoded({"exactNumber": text}), {"exactNumber": text})
 
 
 class CanonicalTest(unittest.TestCase):

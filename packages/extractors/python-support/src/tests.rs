@@ -14,7 +14,7 @@ const ECHO: Program = Program {
 
 /// The Python SDK's `projections` module in this checkout.
 fn sdk() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join(SOURCE_SDK).join("projections")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cli/python").join("projections")
 }
 
 fn copy(from: &Path, to: &Path) {

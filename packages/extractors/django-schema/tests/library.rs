@@ -7,9 +7,9 @@ use std::process::Command;
 
 #[test]
 fn the_librarys_own_tests_pass() {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let library = manifest.join("../sdk-python/django");
-    let path = std::env::join_paths([manifest.join("../../cli/python"), library.clone()]).unwrap();
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-python/django");
+    let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cli/python");
+    let path = std::env::join_paths([sdk, library.clone()]).unwrap();
     let output = Command::new("python3")
         .args(["-m", "unittest", "discover", "-s", "tests"])
         .current_dir(&library)

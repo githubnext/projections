@@ -76,10 +76,10 @@ exclude = [
   "packages/extractors/typescript-support/test/fixtures/nestjs-output/*.json",
   # typescript-public-api helper output goldens, likewise.
   "packages/extractors/typescript-support/test/fixtures/typescript-output/*/*.json",
-  # The facts the Django helper writes for the django-models conformance test's fixture: the library's own format,
-  # with no published schema. `Facts::from_value` reads them into typed values, and django-schema's output test pins
+  # The facts the Django helper writes for the projections_django conformance test's fixture: the library's own format,
+  # with no published schema. `Facts.from_value` reads them into typed values, and django-schema's output test pins
   # them byte for byte.
-  "packages/extractors/django-models/tests/fixtures/*.facts.json",
+  "packages/extractors/sdk-python/django/tests/fixtures/*.facts.json",
   # The .NET helper's service facts, which the DotnetServices library's conformance test reads: a facts document of
   # the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
   # dotnet-di's output test pins it byte for byte.

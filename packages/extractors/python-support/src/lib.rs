@@ -23,12 +23,6 @@ pub const SDK_ASSET: &str = "helpers/python-sdk";
 /// directory: `packages/extractors/sdk-python`'s `cmd` and each library's package.
 pub const EXTRACTORS_ASSET: &str = "helpers/python-extractors";
 
-/// The Python SDK's directory in a source checkout, relative to this crate: it holds the `projections` module.
-const SOURCE_SDK: &str = "../../cli/python";
-
-/// The Python built-ins' directory in a source checkout, relative to this crate.
-const SOURCE_EXTRACTORS: &str = "../sdk-python";
-
 /// The oldest Python the SDK and the libraries run on.
 pub const MINIMUM_PYTHON: (u64, u64) = (3, 9);
 
@@ -97,9 +91,19 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
 /// `program`'s `main.py` and the directories its `PYTHONPATH` lists: the SDK's, then each library's. An installed
 /// distribution keeps them in its helper directory, and a source checkout in `packages/`.
 fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let sdk = cx.helper(SDK_ASSET, manifest.join(SOURCE_SDK))?;
-    let extractors = cx.helper(EXTRACTORS_ASSET, manifest.join(SOURCE_EXTRACTORS))?;
+    // In a source checkout, the SDK's directory (holding the `projections` module) and the Python built-ins'.
+    let sdk = cx.helper(
+        SDK_ASSET,
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("cli")
+            .join("python"),
+    )?;
+    let extractors = cx.helper(
+        EXTRACTORS_ASSET,
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-python"),
+    )?;
     let main = extractors.join("cmd").join(program.id).join("main.py");
     let mut path = vec![sdk.clone()];
     path.extend(program.libraries.iter().map(|library| extractors.join(library)));

@@ -13,7 +13,7 @@ use serde_json::{Map, Value};
 
 /// Marks a string holding an integer's digits: a private-use character. A document's own string that starts with it
 /// gains a second one when [`parse`] reads it, so one mark followed by digits is only ever an integer.
-const INTEGER: char = '\u{E000}';
+pub(crate) const INTEGER: char = '\u{E000}';
 
 /// The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
 const SAFE_INTEGER: u64 = (1 << 53) - 1;
@@ -111,8 +111,8 @@ fn marked(source: &str) -> String {
                     characters.next();
                 }
                 let number = &source[start..end];
-                let integer = number.bytes().all(|byte| byte == b'-' || byte.is_ascii_digit());
-                if integer && number.parse::<i64>().is_err() && number.parse::<u64>().is_err() && number.len() > 1 {
+                // Only an integer JSON's grammar allows: anything else is left for the JSON parser to reject.
+                if integer_text(number) && number.parse::<i64>().is_err() && number.parse::<u64>().is_err() {
                     result.push('"');
                     result.push(INTEGER);
                     result.push_str(number);
@@ -449,6 +449,21 @@ mod tests {
         }
         assert!(!exponent_text("1.0e+5") && !exponent_text("01e+5") && !exponent_text("1e+05") && !exponent_text("1e5"));
         assert!(exponent_text("9.223372036854776e+18") && exponent_text("-1e-7") && exponent_text("1e+0"));
+    }
+
+    #[test]
+    fn a_yaml_documents_string_that_starts_with_the_mark_is_written_as_it_was() {
+        let document = crate::yaml::parse_yaml("value: \"\\uE000123\"\nother: \"\\uE000\\uE000x\"\n", "test.yaml").unwrap();
+        assert_eq!(string(&document["value"]), Some("\u{E000}123"));
+        let data = written_data(document);
+        assert_eq!(data, json!({"value": "\u{E000}123", "other": "\u{E000}\u{E000}x"}));
+    }
+
+    #[test]
+    fn a_malformed_integer_is_left_for_the_json_parser_to_reject() {
+        for source in ["{\"maximum\":012345678901234567890}", "[--1]", "[-012345678901234567890]"] {
+            assert!(parse(source).is_err(), "{source}");
+        }
     }
 
     #[test]

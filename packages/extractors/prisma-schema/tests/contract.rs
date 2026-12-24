@@ -1,7 +1,7 @@
 //! Prisma 8 projects: prisma-schema reads the `contract.json` Prisma emits from a schema marked `// use prisma-8`, which
 //! the project commits, with the IDs prisma-schema gives the same tables in a Prisma 7 schema.
 //!
-//! `tests/contracts` holds contracts Prisma 8.0.0-rc.28 emitted (`prisma contract emit`) from the schema beside each,
+//! `tests/fixtures/contracts` holds contracts Prisma 8.0.0-rc.28 emitted (`prisma contract emit`) from the schema beside each,
 //! with its `prisma.config.ts`: `prisma7` and `prisma7-indexes` from a Prisma 7 schema through `prisma7Schema`, the
 //! others from Prisma 8 schemas. Two are edited by hand into the form Prisma emits from 8.0.0-rc.29 on, an index
 //! column with an order as `{name, direction?, nulls?}`, since rc.28 emits none: `prisma7-indexes`' `createdAt(sort:
@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 fn contracts() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/contracts")
 }
 
 /// Each item's semantic content (without evidence), keyed by ID.
@@ -89,7 +89,10 @@ fn a_prisma_7_schema_and_the_contract_prisma_8_emits_from_it_extract_the_same_it
         assert!(semantic(&schema).len() > 20, "{name}");
         assert_eq!(semantic(&contract), semantic(&schema), "{name}");
         assert_eq!(contract["metadata"]["sources"], json!(["prisma/contract.json"]));
-        assert_eq!(contract["metadata"]["authority"], "Prisma 8 contract (formatVersion 1), as Prisma emitted it");
+        assert_eq!(
+            contract["metadata"]["authority"],
+            "Prisma 8 contract (formatVersion 1), as Prisma emitted it"
+        );
         assert_eq!(
             contract["entities"][0]["evidence"],
             json!([{"kind":"prisma-contract","source":"prisma/contract.json"}])
@@ -105,7 +108,10 @@ fn an_implicit_many_to_many_relation_is_a_relationship_not_its_join_table() {
     let email = entity(&extraction, "column:table%3A%2Fusers/email_address");
     assert_eq!(email["data"]["nativeType"], json!(["VarChar", ["160"]]));
     assert_eq!(email["data"]["databaseType"], "varchar(160)");
-    assert_eq!(entity(&extraction, "column:table%3A%2Fusers/publicId")["data"]["default"], json!({"name": "uuid", "args": [4]}));
+    assert_eq!(
+        entity(&extraction, "column:table%3A%2Fusers/publicId")["data"]["default"],
+        json!({"name": "uuid", "args": [4]})
+    );
     assert_eq!(entity(&extraction, "column:table%3A%2Fusers/updated_at")["data"]["updatedAt"], true);
 }
 
@@ -115,15 +121,24 @@ fn an_index_prisma_8_named_itself_carries_its_columns_orders_in_its_id_and_one_w
     let plain = entity(&extraction, "constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D");
     assert_eq!(plain["label"], "index (placed_at)");
     assert_eq!(plain["data"]["fields"], json!([{"name": "placed_at"}]));
-    let placed = entity(&extraction, "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D");
+    let placed = entity(
+        &extraction,
+        "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D",
+    );
     assert_eq!(placed["label"], "index (placed_at desc nulls last)");
-    assert_eq!(placed["data"]["fields"], json!([{"name": "placed_at", "sortOrder": "desc nulls last"}]));
+    assert_eq!(
+        placed["data"]["fields"],
+        json!([{"name": "placed_at", "sortOrder": "desc nulls last"}])
+    );
     let lines = entity(
         &extraction,
         "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D",
     );
     assert_eq!(lines["label"], "index (order_id, quantity desc)");
-    assert_eq!(lines["data"]["fields"], json!([{"name": "order_id"}, {"name": "quantity", "sortOrder": "desc"}]));
+    assert_eq!(
+        lines["data"]["fields"],
+        json!([{"name": "order_id"}, {"name": "quantity", "sortOrder": "desc"}])
+    );
     // `customers_name_idx` is Prisma 7's name for its column: identified by the column alone, as prisma-schema
     // identifies an unnamed Prisma 7 index, beside the sorted index Prisma 8 named on the same column.
     let name = entity(&extraction, "constraint:table%3A%2Fcustomers/index/%5B%22name%22%5D");
@@ -155,8 +170,13 @@ fn an_index_prisma_8_named_itself_carries_its_type_and_predicate_in_its_id() {
 fn a_prisma_7_name_beside_an_unqualified_index_prisma_8_named_on_the_same_columns_keeps_the_first() {
     let mut contract: Value =
         serde_json::from_str(&fs::read_to_string(contracts().join("qualified-indexes/prisma/contract.json")).unwrap()).unwrap();
-    let indexes_ = contract.pointer_mut("/storage/namespaces/public/entries/table/articles/indexes").unwrap();
-    indexes_.as_array_mut().unwrap().insert(0, json!({"columns": ["slug"], "name": "articles_slug_idx", "type": "brin", "unique": false}));
+    let indexes_ = contract
+        .pointer_mut("/storage/namespaces/public/entries/table/articles/indexes")
+        .unwrap();
+    indexes_.as_array_mut().unwrap().insert(
+        0,
+        json!({"columns": ["slug"], "name": "articles_slug_idx", "type": "brin", "unique": false}),
+    );
     let root = tempfile::tempdir().unwrap();
     write(root.path(), "prisma/contract.prisma", "// use prisma-8\n");
     write(root.path(), "prisma/contract.json", &contract.to_string());
@@ -177,15 +197,22 @@ fn an_expression_index_is_identified_by_the_name_the_schema_gave_it_with_its_sql
     );
     let email = entity(&extraction, "constraint:table%3A%2Faccounts/index/accounts_email_lower_idx");
     assert_eq!(email["label"], "accounts_email_lower_idx");
-    assert!(!extraction["relationships"].as_array().unwrap().iter().any(|item| {
-        item["kind"] == "constrains" && (item["from"] == handle["id"] || item["from"] == email["id"])
-    }));
+    assert!(
+        !extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| { item["kind"] == "constrains" && (item["from"] == handle["id"] || item["from"] == email["id"]) })
+    );
 }
 
 #[test]
 fn a_late_bound_namespace_is_the_default_schema_and_codecs_read_as_prisma_scalars() {
     let extraction = committed("mysql", json!({"schema": "prisma/contract.prisma"})).unwrap();
-    assert_eq!(entity(&extraction, "table:/Account")["data"], json!({"namespace": null, "provider": "mysql"}));
+    assert_eq!(
+        entity(&extraction, "table:/Account")["data"],
+        json!({"namespace": null, "provider": "mysql"})
+    );
     let handle = entity(&extraction, "column:table%3A%2FAccount/handle");
     assert_eq!(handle["data"]["type"], "String");
     assert_eq!(handle["data"]["nativeType"], Value::Null);

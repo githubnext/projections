@@ -15,7 +15,8 @@ fn copy(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
-        if entry.file_name() == "goldens" || entry.file_name() == "expected" {
+        // Prisma 8 contracts are pinned on their own (`prisma_8_contract_output_is_pinned`).
+        if entry.file_name() == "goldens" || entry.file_name() == "expected" || entry.file_name() == "contracts" {
             continue;
         }
         if entry.file_type().unwrap().is_dir() {
@@ -191,11 +192,11 @@ fn prisma_schema_output_is_pinned() {
     }
 }
 
-/// A Prisma 8 project's committed contract (`tests/contracts`, see tests/contract.rs), read for its schema marked
+/// A Prisma 8 project's committed contract (`tests/fixtures/contracts`, see tests/contract.rs), read for its schema marked
 /// `// use prisma-8`; and one without its contract, or with a MongoDB one, refused.
 #[test]
 fn prisma_8_contract_output_is_pinned() {
-    let contracts = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts");
+    let contracts = fixtures().join("contracts");
     let goldens = contracts.join("goldens");
     for case in ["expression-indexes", "mongo", "mysql", "qualified-indexes", "sorted-indexes"] {
         check_in(&goldens, case, &contracts.join(case), json!({}));

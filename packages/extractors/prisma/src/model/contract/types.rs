@@ -11,8 +11,8 @@ fn scalar_of(base: &str) -> Option<&'static str> {
         "float4" | "float8" | "float" | "double" | "real" => "Float",
         "numeric" | "decimal" | "money" => "Decimal",
         "bool" | "boolean" => "Boolean",
-        "text" | "varchar" | "char" | "bpchar" | "uuid" | "citext" | "xml" | "inet" | "bit" | "varbit" | "tinytext"
-        | "mediumtext" | "longtext" => "String",
+        "text" | "varchar" | "char" | "bpchar" | "uuid" | "citext" | "xml" | "inet" | "bit" | "varbit" | "tinytext" | "mediumtext"
+        | "longtext" => "String",
         "timestamp" | "timestamptz" | "date" | "time" | "timetz" | "datetime" => "DateTime",
         "json" | "jsonb" => "Json",
         "bytea" | "blob" | "tinyblob" | "mediumblob" | "longblob" | "binary" | "varbinary" => "Bytes",

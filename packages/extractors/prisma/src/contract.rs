@@ -21,7 +21,13 @@ const NOT_THE_PROJECTS: [&str; 2] = ["node_modules", "migrations"];
 fn beside(schema: &str) -> [String; 2] {
     let (folder, file) = schema.rsplit_once('/').map_or(("", schema), |(folder, file)| (folder, file));
     let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
-    let at = |name: &str| if folder.is_empty() { name.to_owned() } else { format!("{folder}/{name}") };
+    let at = |name: &str| {
+        if folder.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{folder}/{name}")
+        }
+    };
     [at(&format!("{stem}.json")), at(CONTRACT)]
 }
 
@@ -36,7 +42,12 @@ fn missing(schema: &str) -> anyhow::Error {
     let [expected, _] = beside(schema);
     fail(
         "A Prisma 8 schema is read from the contract Prisma emits from it, which the revision doesn't have: run `prisma contract emit` and commit the contract.json it writes",
-        Some(Diagnostic::new(format!("This file opts into Prisma 8, and its contract, {expected}, isn't committed")).at(schema, None)),
+        Some(
+            Diagnostic::new(format!(
+                "This file opts into Prisma 8, and its contract, {expected}, isn't committed"
+            ))
+            .at(schema, None),
+        ),
     )
 }
 
@@ -44,7 +55,10 @@ fn missing(schema: &str) -> anyhow::Error {
 /// that Prisma writes by default, else the revision's only `contract.json` (one a config's `output` put elsewhere).
 pub(crate) fn locate(files: &[String], marked: &[String]) -> Result<String> {
     let present = |path: &String| files.contains(path);
-    let mut found: Vec<String> = marked.iter().filter_map(|schema| beside(schema).into_iter().find(present)).collect();
+    let mut found: Vec<String> = marked
+        .iter()
+        .filter_map(|schema| beside(schema).into_iter().find(present))
+        .collect();
     found.sort();
     found.dedup();
     if found.len() > 1 {
@@ -83,13 +97,19 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Value> {
         Some(version) => version.as_u64().filter(|version| *version >= 1),
     };
     let Some(version) = version else {
-        return Err(unreadable(path, format!("Its formatVersion {} isn't a format version", value["formatVersion"])));
+        return Err(unreadable(
+            path,
+            format!("Its formatVersion {} isn't a format version", value["formatVersion"]),
+        ));
     };
     if version > NEWEST_FORMAT_VERSION {
         return Err(fail(
             "A Prisma 8 contract.json is of a format newer than this prisma-schema reads: update Projections",
             Some(
-                Diagnostic::new(format!("It has formatVersion {version}; this prisma-schema reads {NEWEST_FORMAT_VERSION}")).at(path, None),
+                Diagnostic::new(format!(
+                    "It has formatVersion {version}; this prisma-schema reads {NEWEST_FORMAT_VERSION}"
+                ))
+                .at(path, None),
             ),
         ));
     }
@@ -112,8 +132,13 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Value> {
 
 /// Reads the contract at `path` in the revision `cx` examines.
 pub(crate) fn read(cx: &Context, path: &str) -> Result<String> {
-    cx.read_source(path)
-        .map_err(|error| failure::failing("A Prisma 8 contract.json can't be read as text: emit it again with `prisma contract emit`", Some(path), error))
+    cx.read_source(path).map_err(|error| {
+        failure::failing(
+            "A Prisma 8 contract.json can't be read as text: emit it again with `prisma contract emit`",
+            Some(path),
+            error,
+        )
+    })
 }
 
 #[cfg(test)]
@@ -122,7 +147,10 @@ mod tests {
 
     #[test]
     fn a_schemas_contract_is_beside_it_as_prisma_writes_it() {
-        assert_eq!(beside("prisma/contract.prisma"), ["prisma/contract.json".to_owned(), "prisma/contract.json".to_owned()]);
+        assert_eq!(
+            beside("prisma/contract.prisma"),
+            ["prisma/contract.json".to_owned(), "prisma/contract.json".to_owned()]
+        );
         assert_eq!(beside("schema.prisma"), ["schema.json".to_owned(), "contract.json".to_owned()]);
         assert!(is_candidate("db/contract.json"));
         assert!(!is_candidate("migrations/snapshots/abc/contract.json"));

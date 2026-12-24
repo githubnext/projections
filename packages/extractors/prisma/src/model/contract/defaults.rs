@@ -77,12 +77,21 @@ mod tests {
     fn defaults_read_as_a_prisma_7_schema_writes_them() {
         assert_eq!(function("autoincrement()"), json!({"name": "autoincrement", "args": []}));
         assert_eq!(function("now()"), json!({"name": "now", "args": []}));
-        assert_eq!(function("gen_random_uuid()"), json!({"name": "dbgenerated", "args": ["gen_random_uuid()"]}));
-        assert_eq!(function("concat('a,b', 'c')"), json!({"name": "dbgenerated", "args": ["concat('a,b', 'c')"]}));
+        assert_eq!(
+            function("gen_random_uuid()"),
+            json!({"name": "dbgenerated", "args": ["gen_random_uuid()"]})
+        );
+        assert_eq!(
+            function("concat('a,b', 'c')"),
+            json!({"name": "dbgenerated", "args": ["concat('a,b', 'c')"]})
+        );
         assert_eq!(literal("Decimal", &json!("0.00")), json!(0));
         assert_eq!(literal("Decimal", &json!("1.50")), json!(1.5));
         assert_eq!(literal("BigInt", &json!("42")), json!("42"));
-        assert_eq!(literal("DateTime", &json!("2024-01-01T00:00:00Z")), json!("2024-01-01T00:00:00+00:00"));
+        assert_eq!(
+            literal("DateTime", &json!("2024-01-01T00:00:00Z")),
+            json!("2024-01-01T00:00:00+00:00")
+        );
         assert_eq!(literal("Json", &json!({"a": 1})), json!("{\"a\":1}"));
         let uuid = json!({"id": "uuidv4", "kind": "generator"});
         assert_eq!(generated(uuid.as_object().unwrap()), json!({"name": "uuid", "args": [4]}));

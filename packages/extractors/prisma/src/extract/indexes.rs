@@ -43,7 +43,12 @@ fn generated_identity(model: &Model, index: &Index, prefix: &str) -> String {
 fn generated_label(model: &Model, index: &Index, kind: &str) -> String {
     let shown = match &index.expression {
         Some(expression) => expression.clone(),
-        None => index.fields.iter().map(|field| ordered(model, field)).collect::<Vec<_>>().join(", "),
+        None => index
+            .fields
+            .iter()
+            .map(|field| ordered(model, field))
+            .collect::<Vec<_>>()
+            .join(", "),
     };
     format!("{kind} ({shown}){}", qualifiers(index))
 }

@@ -36,8 +36,8 @@
 //! }
 //! ```
 
-pub mod conventions;
 mod contract;
+pub mod conventions;
 mod extract;
 mod failure;
 mod model;
@@ -222,7 +222,12 @@ impl<'c> Database<'c> {
                 Ok((file, source))
             })
             .collect::<Result<Vec<_>>>()?;
-        let marked: Vec<String> = self.sources.iter().filter(|(_, source)| is_prisma_8(source)).map(|(path, _)| path.clone()).collect();
+        let marked: Vec<String> = self
+            .sources
+            .iter()
+            .filter(|(_, source)| is_prisma_8(source))
+            .map(|(path, _)| path.clone())
+            .collect();
         if marked.is_empty() {
             return Ok(());
         }
@@ -314,7 +319,10 @@ fn assemble(
     match contract {
         Some(contract) => {
             let version = &contract["formatVersion"];
-            metadata.insert("authority".into(), json!(format!("Prisma 8 contract (formatVersion {version}), as Prisma emitted it")));
+            metadata.insert(
+                "authority".into(),
+                json!(format!("Prisma 8 contract (formatVersion {version}), as Prisma emitted it")),
+            );
         }
         None => {
             metadata.insert("authority".into(), json!("Prisma schema language, parsed by Projections"));

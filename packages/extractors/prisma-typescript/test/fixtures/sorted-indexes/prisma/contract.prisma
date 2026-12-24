@@ -20,6 +20,7 @@ model Customer {
   orders    Order[]
 
   @@index([sort(name, nulls: First)], map: "customers_name_idx")
+  @@index([sort(name, Desc)])
   @@map("customers")
 }
 
@@ -33,6 +34,7 @@ model Order {
   lines      OrderLine[]
 
   @@index([sort(placedAt, Desc, nulls: Last)], map: "orders_placed_at_idx")
+  @@index([placedAt])
   @@map("orders")
 }
 

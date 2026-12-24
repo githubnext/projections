@@ -67,7 +67,9 @@ constraints, so a project moving from Prisma 7 keeps them. A column's
 records storage types, not Prisma 7's scalar names. An index column's order
 (`sort(placedAt, Desc, nulls: Last)`) is its field's `sortOrder`
 (`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`), and
-the index keeps the ID it has without one. An expression index
+the index keeps the ID it has without one. Prisma keeps indexes on the same
+columns in different orders apart, so when it names several, each that gives an
+order has it in its ID and label (`index (placed_at desc)`). An expression index
 (`@@index(expression: …)`) has no fields: its SQL is `data.expression`, and it's
 identified by the name the schema gave it. Evidence names the contract file
 without a line, since the contract records no source locations.

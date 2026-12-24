@@ -330,6 +330,17 @@
                   ],
                   "name": "customers_name_idx",
                   "unique": false
+                },
+                {
+                  "columns": [
+                    {
+                      "direction": "desc",
+                      "name": "name"
+                    }
+                  ],
+                  "name": "customers_name_idx_8e41b7d2",
+                  "prefix": "customers_name_idx",
+                  "unique": false
                 }
               ],
               "primaryKey": {
@@ -514,6 +525,14 @@
                     }
                   ],
                   "name": "orders_placed_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "placed_at"
+                  ],
+                  "name": "orders_placed_at_idx_3f9a0c21",
+                  "prefix": "orders_placed_at_idx",
                   "unique": false
                 }
               ],

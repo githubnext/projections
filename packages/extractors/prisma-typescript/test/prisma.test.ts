@@ -102,16 +102,26 @@ test('a contract emitted from a Prisma 7 schema keeps every item prisma-schema g
 // emits it yet. Re-emit it from its contract.prisma with Prisma 8.0.1 once the feed has that.
 test('an index column with a sort order or nulls placement is its column, with the order as its sortOrder', async () => {
   const extraction = await extract(request('sorted-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
-  // Its default name is the one Prisma gives the column's index, so it is identified by its column, as without an order.
-  const placed = 'constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D'
-  assert.deepEqual(entity(extraction, placed)?.data?.fields, [{name: 'placed_at', sortOrder: 'desc nulls last'}])
-  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%22%5D')?.data?.fields, [
-    {name: 'name', sortOrder: 'nulls first'},
-  ])
-  // An index Prisma named is identified by its columns' names, whatever order it gives them.
+  // An index Prisma named is identified by its columns' names, whatever order it gives them, as without one.
   const lines = entity(extraction, 'constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%5D')
   assert.equal(lines?.label, 'index (order_id, quantity)')
   assert.deepEqual(lines.data?.fields, [{name: 'order_id'}, {name: 'quantity', sortOrder: 'desc'}])
+  // Prisma keeps indexes on the same columns in different orders apart, so those that give an order are identified
+  // with it, and one that gives none keeps its columns' ID.
+  const plain = entity(extraction, 'constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D')
+  assert.equal(plain?.label, 'index (placed_at)')
+  assert.deepEqual(plain.data?.fields, [{name: 'placed_at'}])
+  const placed = 'constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D'
+  assert.equal(entity(extraction, placed)?.label, 'index (placed_at desc nulls last)')
+  assert.deepEqual(entity(extraction, placed)?.data?.fields, [{name: 'placed_at', sortOrder: 'desc nulls last'}])
+  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%20nulls%20first%22%5D')?.data?.fields, [
+    {name: 'name', sortOrder: 'nulls first'},
+  ])
+  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D')?.data?.fields, [
+    {name: 'name', sortOrder: 'desc'},
+  ])
+  const indexes = extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index')
+  assert.equal(indexes.length, 7)
   const constrained = extraction.relationships.filter(item => item.kind === 'constrains' && item.from === placed).map(item => item.to)
   assert.deepEqual(constrained, ['column:table%3A%2Forders/placed_at'])
   const known = new Set(extraction.entities.map(item => item.id))

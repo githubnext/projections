@@ -347,7 +347,13 @@ export async function testReport(root: string, options: TestOptions, progress?: 
     notes,
     next: failed.length
       ? [
-          ...failed.flatMap(result => result.problems?.slice(0, 1).map(problem => `${TOOLS} explain ${problem.file}`) ?? []),
+          ...failed.flatMap(
+            result =>
+              result.problems
+                ?.filter(problem => problem.file !== undefined)
+                .slice(0, 1)
+                .map(problem => `${TOOLS} explain ${problem.file}`) ?? [],
+          ),
           `${TOOLS} test ${options.target ?? '--affected'}`,
         ].slice(0, testNextCommands)
       : [options.browser ? `${TOOLS} check --affected` : `${TOOLS} check --affected`],

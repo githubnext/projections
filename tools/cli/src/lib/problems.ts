@@ -1,5 +1,6 @@
 // Turning tool output into `{file, line, message}` problems: TypeScript, ESLint, oxfmt, rustc/clippy, rustfmt, cargo
-// test, node:test, the repository's check scripts, and a generic `path:line` fallback.
+// test, node:test, dotnet test, the repository's check scripts, and a generic `path:line` fallback.
+import {dotnetTestFailure} from './dotnet-test-problems.ts'
 import {nodeTestFailure} from './node-test-problems.ts'
 import {posix} from './repo.ts'
 import {panicMessageReach, problemMessageLength, rustcLocationReach, tailLines, tailLineWidth} from '../constants.ts'
@@ -126,6 +127,11 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
         line: failure.line,
         message: failure.message,
       })
+      continue
+    }
+    const dotnet = dotnetTestFailure(lines, index, path => normalizePath(path, root))
+    if (dotnet) {
+      push(problems, seen, dotnet)
       continue
     }
     // ESLint stylish: a path line, then `  12:5  error  message  rule`

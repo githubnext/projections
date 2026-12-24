@@ -4,7 +4,7 @@ import {Fragment, useMemo} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, Code, Fact, Facts, Replacement, Text} from '@githubnext/projections-renderer-kit/react'
-import {formatChange, formatValue} from '@githubnext/projections-renderer-kit'
+import {formatValue} from '@githubnext/projections-renderer-kit'
 import {dataChanges} from './model.js'
 import {showsMethodChange} from './route-pill.js'
 import {isStrings} from './contract-shapes.js'
@@ -45,14 +45,15 @@ function valueText(value: unknown): string | undefined {
 }
 
 /**
- * A changed field's two values as text (`valueText`), a string quoted where the two would otherwise read alike, as
- * `formatChange` writes them: an exact number and its digits as a string read `9223372036854775807 →
- * "9223372036854775807"`.
+ * A changed field's two values as text (`valueText`), each string quoted where the two would otherwise read alike, as
+ * the kit's `formatChange` quotes them: an exact number and its digits as a string read `9223372036854775807 →
+ * "9223372036854775807"`, and an empty string and two quotes `"" → "\"\""`.
  */
 function valueTexts(before: unknown, after: unknown): {before: string | undefined; after: string | undefined} {
   const texts = {before: valueText(before), after: valueText(after)}
   if (texts.before === undefined || texts.after === undefined || texts.before !== texts.after) return texts
-  else return formatChange(before, after)
+  const quoted = (value: unknown, text: string) => (typeof value === 'string' ? JSON.stringify(value) : text)
+  return {before: quoted(before, texts.before), after: quoted(after, texts.after)}
 }
 
 /**

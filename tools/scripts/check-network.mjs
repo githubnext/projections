@@ -11,6 +11,27 @@ import {fileURLToPath} from 'node:url'
 
 export const rule = 'network/gated'
 
+/** Rule `network/marked-tests`: the Rust tests that need the network, which the offline CI job leaves out. */
+export const markedRule = 'network/marked-tests'
+
+/**
+ * How many Rust tests say they need the network: the offline CI job runs every other with only loopback
+ * (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down (.decisions/0011-debt-only-steps-down.md):
+ * marking another test raises this in the same change, which review sees, and a test that no longer needs it lowers it.
+ */
+export const networkTests = 0
+
+/**
+ * The markers a Rust test that needs the network carries: `#[ignore = "network"]` when it runs only on request, or a
+ * check of `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) when the other jobs still run it.
+ */
+const marker = /#\[ignore\s*=\s*"network"\]|"PROJECTIONS_TEST_WITHOUT_NETWORK"/gu
+
+/** How many tests `text` marks as needing the network. */
+export function marked(text) {
+  return [...text.matchAll(marker)].length
+}
+
 export const advice =
   'Start gh or a Git fetch only through the network gate (packages/cli/src/network.rs: network::allow, then network::gh, network::git_fetch or network::fetch_into), so the access is named, said and refused under --offline'
 
@@ -128,6 +149,27 @@ if (import.meta.main) {
     }
     for (const line of findings(text)) problems.push(`${path}:${line}: ${rule}: ${advice}`)
   }
+  // Every crate's, the examples' among them: the offline job runs the whole workspace.
+  const rust = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.rs'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+    .split('\0')
+    .filter(path => path.endsWith('.rs'))
+  let count = 0
+  for (const path of rust) {
+    try {
+      count += marked(readFileSync(join(root, path), 'utf8'))
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
+  }
+  if (count !== networkTests) {
+    problems.push(
+      `${markedRule}: ${count} Rust tests are marked as needing the network (#[ignore = "network"] or PROJECTIONS_TEST_WITHOUT_NETWORK), and tools/scripts/check-network.mjs records ${networkTests}: change networkTests to ${count} in the same change, so review sees it`,
+    )
+  }
   if (problems.length) throw new Error(`Network access outside the gate:\n${problems.join('\n')}`)
-  console.log(`Network: no access outside the gate in ${paths.length} CLI sources`)
+  console.log(`Network: no access outside the gate in ${paths.length} CLI sources, and ${count} Rust tests marked as needing it`)
 }

@@ -119,8 +119,8 @@ its change's hue (`ValueMark`, `ValueList`, `Fact`, `ValueChange`, `Chip`). A
 green card means added everywhere. The modes differ in what they mark and how a
 value reads:
 
-- **Diff**: every change. A changed value reads `old → new`, with signs (`+`,
-  `−`, `~`) and the old value struck through.
+- **Diff**: every change. A changed value reads `old → new`, with signs (the
+  change's icon, never a text `+`, `−` or `~`) and the old value struck through.
 - **Side by side** and **swipe**: each pane marks only its side's changes.
   Before marks removed and modified items, After added and modified ones, and
   unchanged items are neutral in both, so a removed item is marked only in
@@ -136,20 +136,21 @@ The kit does this from the held pane the shell provides (`HeldPane`, read with
 the value components show the pane's own value in its hue. Containers that hold
 changes never have a hue under them in any mode (the `nested-accents` rule): no
 fill, so what changed inside sits on a neutral body. A modified item keeps its
-amber edge and light amber status band; other containers holding changes have a
-neutral edge and band. Status words keep their change's hue, as every status
-word does. No sign is drawn in a held pane, a chip's included, whatever `sign`
-says.
+amber edge and light amber status band (a `DataTable` row, which says its status
+in the Change column, has no band, only its amber edge); other containers
+holding changes have a neutral edge and band. Status words keep their change's
+hue, as every status word does. No sign is drawn in a held pane, a chip's
+included, whatever `sign` says.
 
 ## Growing signs
 
-A chip's sign (`+`, `−`, `~`) is change emphasis too, so it can't be drawn at
-Before or After. `sign={true}` draws it whole, for the diff. On a timeline, pass
-`sign={props.sign(row)}` (`stepSigns`): the sign grows in place from nothing at
-Before while the change's step plays, and shrinks back to nothing by After, on
-the same progress clock as everything else and whatever the host's highlighting.
-At both endpoints the chip is drawn exactly as an unchanged one, with no sign
-and no room for one.
+A chip's sign (its change's icon) is change emphasis too, so it can't be drawn
+at Before or After. `sign={true}` draws it whole, for the diff. On a timeline,
+pass `sign={props.sign(row)}` (`stepSigns`): the sign grows in place from
+nothing at Before while the change's step plays, and shrinks back to nothing by
+After, on the same progress clock as everything else and whatever the host's
+highlighting. At both endpoints the chip is drawn exactly as an unchanged one,
+with no sign and no room for one.
 
 The chip changes width as its sign grows; nothing around it does. `Chips` keeps
 the layout of its widest state, measured once for each width and set of chips:

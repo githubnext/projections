@@ -18,20 +18,20 @@ function split(text: string, boundary: (previous: string, current: string) => bo
 }
 
 /**
- * The signs that mark an item a list gained or lost (the kit's `listSigns`): a sign belongs to what follows it, so a line
- * never breaks right after one.
+ * The room a list change keeps before an item it gained or lost for its sign, the change's icon (an em space, an em wide
+ * as the icon is): the sign belongs to what follows it, so a line never breaks right after it.
  */
-const sign = /[+\u2212]/u
+export const signRoom = '\u2003'
 
 /**
  * `text` split where a line breaks first: after `_ . / - , :` or a space, and
- * before `(` (unless a space or a sign, `sign`, precedes it). Joined, the pieces are `text`.
+ * before `(` (unless a space or a sign's room, `signRoom`, precedes it). Joined, the pieces are `text`.
  */
 export function segments(text: string): string[] {
   return split(
     text,
     (previous, current) =>
-      (separator.test(previous) && !separator.test(current)) || (current === '(' && previous !== ' ' && !sign.test(previous)),
+      (separator.test(previous) && !separator.test(current)) || (current === '(' && previous !== ' ' && previous !== signRoom),
   )
 }
 

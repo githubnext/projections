@@ -16,8 +16,8 @@
 }
 /*
  * A list's change, drawn as the list (row-parts.tsx `ListChangeText`): in the font the layout measures it in (a column
- * type's), the items kept and the punctuation muted, a gained or lost item in its change's hue. Its sign takes exactly
- * the character it was measured as. After the word on its line, it ends at the row's end, as a change's values do;
+ * type's), the items kept and the punctuation muted, a gained or lost item in its change's hue. Its sign takes the
+ * character it was measured as, less the pixel the kit's sign gives back so its item is 2px from its ink. After the word on its line, it ends at the row's end, as a change's values do;
  * wrapped, each line under the word.
  */
 .pk .database-list-change {
@@ -32,5 +32,5 @@
   text-align: left;
 }
 .pk .database-list-change .pk-value-sign {
-  margin-inline-end: 0;
+  margin-inline-end: -1px;
 }

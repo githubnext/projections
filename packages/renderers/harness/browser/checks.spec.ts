@@ -20,6 +20,10 @@ const diFixedCards =
 const filePackingCells =
   "The file-packing renderer sizes each cell by its data, so a label can't grow its cell, and cuts a file or folder's name to one line even in a cell tall enough to hold it on two or three."
 
+/** Why the file-packing renderer fails `status-glyphs`, until its status lines draw the kit's change icons (#834). */
+const filePackingGlyphs =
+  "The file-packing renderer draws a file's status as text glyphs: + Added, ~ Modified and − Removed beside the words, and the glyph alone in a circle too small for them, rather than the kit's change icons (#834 draws the icons)."
+
 /**
  * A known failure of a scoped part of a check: only the failure details `waives` accepts are waived, so any other
  * failure of that check (a tint, a status word, another endpoint) still fails.
@@ -111,7 +115,7 @@ const averagedArrow =
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
  */
-const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape', 'still-controls'])
+const heldAdvice: ReadonlySet<CheckId> = new Set(['link-shape'])
 
 /**
  * Known failures of the built-in checks, each with its cause, or scoped to the details it explains. A listed check
@@ -134,16 +138,12 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
       },
     ]),
   ),
-  ...Object.fromEntries(
-    ['column-defaults', 'enum-value'].map(id => [
-      `database/${id}`,
-      {
-        'link-shape': movingShape(
-          "The database renderer moves its links itself while a scope switch moves the schema (useFrameMorph), not with the kit's square-route transitions, so a frame of the move can draw a turn of another radius.",
-        ),
-      },
-    ]),
-  ),
+  // Its enum link's S, as the switch from All to the Changes scope moves it, reaches a little further than a brief S may.
+  'database/enum-value': {
+    'link-shape': movingShape(
+      "The database renderer moves its links itself while a scope switch moves the schema (useFrameMorph), not with the kit's square-route transitions, so a frame of the move can draw a turn of another radius.",
+    ),
+  },
   'dependency-injection/large-shop': {
     'link-shape': movingShape(
       'Switching from All to the Changes scope, late in the move (1403 ms in), CI read one turn of the ReviewsRepository → ShopDbContext arrow at a radius of 17.2 px, not a standard turn: read once on Linux Chromium, never in 28 local runs, some under heavy load. Not yet investigated.',
@@ -165,7 +165,10 @@ const knownIssues: Record<string, Partial<Record<CheckId, string | ScopedIssue>>
   ...Object.fromEntries(
     ['opensource-tree', 'sample-app', 'sample-app-lines', 'settings-map', 'snapshot'].map(id => [
       `file-packing/${id}`,
-      {'wrap-before-cut': filePackingCells},
+      {
+        'wrap-before-cut': filePackingCells,
+        ...(['opensource-tree', 'sample-app', 'sample-app-lines'].includes(id) ? {'status-glyphs': filePackingGlyphs} : {}),
+      },
     ]),
   ),
   'dependency-injection/wide': {

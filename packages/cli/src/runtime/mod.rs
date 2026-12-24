@@ -24,6 +24,7 @@ mod executables;
 mod extract;
 mod extractor_output;
 mod failure_log;
+mod fallback;
 mod files_access;
 mod freshness;
 mod identity;
@@ -49,6 +50,7 @@ pub mod sizes;
 mod stale_outputs;
 mod supplied;
 mod temporary;
+mod unbuilt;
 mod unprepared;
 mod verify;
 
@@ -69,7 +71,7 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
-pub use shared::{shortened, with_log_file};
+pub use shared::{cancelled, shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
 #[cfg(test)]
 pub(crate) use temporary::WINDOWS_USER_FOLDERS;
@@ -228,6 +230,9 @@ pub struct Runner {
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
     /// What network use the person allowed ([`crate::network`]).
     network: crate::network::Policy,
+    /// Where the command reads definitions, said after a projection it found defined nowhere it looked: `pr` reads
+    /// only a pull request's commits, never a working tree.
+    pub undefined_note: Option<String>,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -238,9 +243,11 @@ pub struct ExecutionPolicy {
     pub cache: bool,
     /// Directories holding downloaded CI artifacts (`--artifact DIR`).
     pub artifacts: Vec<PathBuf>,
-    /// Go online for what can't be computed here (`--remote`): download the repository's own CI artifacts with `gh`,
-    /// and install a commit's own Node packages.
-    pub download: bool,
+    /// Whether to go online for what can't be computed here (`--remote`): download the repository's own CI artifacts
+    /// with `gh`, and install a commit's own Node packages.
+    pub remote: crate::network::Remote,
+    /// It serves a host (`serve`, `view`, `mcp`), whose remote use is [`crate::network::Remote::Auto`] unless chosen.
+    pub hosting: bool,
     /// The workflow files whose runs' artifacts are the repository's own CI
     /// output (`--ci-workflow`), ahead of the configuration's `ciWorkflows`.
     pub ci_workflows: Vec<String>,
@@ -298,6 +305,7 @@ impl Runner {
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
             network: crate::network::Policy::default(),
+            undefined_note: None,
         }
     }
 
@@ -346,30 +354,10 @@ impl Runner {
         self
     }
 
-    /// The network use `remote` (`--remote`) and the user configuration allow: the configuration's `remote` (or its
-    /// deprecated `ci`) turns remote use on too, and its `"network": "off"` turns the network off.
-    pub fn configured_network(&self, remote: bool) -> crate::network::Policy {
-        let configured = |name: &str| {
-            self.repository_root().ok().and_then(|root| {
-                crate::workspaces::config()
-                    .ok()
-                    .and_then(|config| crate::workspaces::setting(&config, &root, name))
-            })
-        };
-        let deprecated = configured("ci") == Some(json!(true));
-        if deprecated {
-            crate::network::ci_deprecated("the configuration's \"ci\"");
-        }
-        crate::network::Policy {
-            remote: remote || deprecated || configured("remote") == Some(json!(true)),
-            offline: configured("network") == Some(json!("off")),
-        }
-    }
-
     /// Applies an execution policy: the cache when enabled (a cache that
     /// can't be opened is reported and skipped), CI artifacts and `--in-place`.
     pub fn with_policy(self, policy: &ExecutionPolicy) -> Self {
-        let network = self.configured_network(policy.download);
+        let network = self.configured_network(policy.remote, policy.hosting);
         let mut workflows = policy.ci_workflows.clone();
         if workflows.is_empty()
             && let Ok(root) = self.repository_root()

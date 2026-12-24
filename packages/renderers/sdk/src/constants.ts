@@ -37,32 +37,37 @@ export const badgeStrokeWidth = 2.75
  * its own glyph (`bareGlyphs` in icons.ts), so either has the weight of the outline icons beside it.
  */
 export const outlineIconStrokeWidth = 2.25
+/**
+ * A bare icon's image in its box (icons.css's bare variant, `iconMaskStyle`): the largest odd number of whole pixels
+ * that fits, so a glyph's center, and the center of a straight stroke through it (`bareIconValues`), is a pixel's.
+ * Its width; its height follows, the glyph square.
+ */
+export const bareIconMaskSize = 'calc(round(down, 100% - 1px, 2px) + 1px) auto'
+/**
+ * The width of a bare glyph's straight strokes, in CSS pixels at any size (`bareIconValues`): one pixel, whole, so that,
+ * centered on a pixel, each covers whole rows or columns.
+ */
+export const bareStraightStrokeWidth = 1
+/** Where a bare icon's image sits in its box: centered, rounded down to whole pixels, so it lands on the pixel grid. */
+export const bareIconMaskPosition = 'round(down, 50%, 1px) round(down, 50%, 1px)'
 /** The radius of a badge's disc, about the centre of its 24-unit box; an outline variant's ring has its outer edge here. */
 export const badgeDiscRadius = 11
 
 // change-mark.ts
 
-/**
- * A change mark's box, CSS px: the summary bars draw added, removed and modified before each change count this size,
- * the bar text's size, so its 7px bars are as long as Lucide's plus, 14 of its 24 units, would be.
- */
+/** A change mark's box, CSS px: the summary bars draw each change's bare icon this size, the bar text's size. */
 export const changeMarkBox = 12
-/** The length of a change mark's bars and of its wave, CSS px: whole pixels, odd so they have a middle pixel. */
-export const changeMarkLength = 7
-/** A change mark's stroke, CSS px: one whole pixel, so + and − are solid rows and columns of pixels at any density. */
-export const changeMarkStroke = 1
-/** How far a change mark's wave swings either side of its centre line, CSS px: a wave, not a line, at 1×. */
-export const changeMarkAmplitude = 1.3
-/** The points a change mark's wave is drawn through: enough that its curve shows no corners at its size. */
-export const changeMarkWaveSteps = 24
 /**
- * How far above the baseline a change mark's bars start, CSS px: whole pixels, so the bars snap to pixel rows exactly
- * as the text's baseline does and keep their place beside the count at any sub-pixel position of the line. At the
- * bars' 12px text a 1px bar's centre is then 4.5px up, within 0.15px of the bar font's mid-cap.
+ * How far above the baseline a change mark's center is, CSS px: whole pixels, and half its even box, so the icon's
+ * edges snap to pixel rows exactly as the text's baseline does, at about the bar's 12px text's mid-cap.
  */
 export const changeMarkRise = 4
-/** The space between a change mark's ink and the count after it, CSS px. */
-export const changeMarkGap = 2
+/**
+ * The margin after a change mark's box, CSS px. Its glyph, in the box's odd 11px image at its start
+ * (`bareIconMaskSize`), inks to 3px short of the box's end, so the count after it is 2px from its ink: an icon is
+ * clearly nearer its own count than the pair before it (decision 0044).
+ */
+export const changeMarkGap = -1
 
 // interactions/anchors.ts
 
@@ -123,6 +128,12 @@ export const openingFloorPx = 8
 export const proseMinimumWords = 4
 /** As many plain words as `readsAsProse` reads as prose without a sentence's capital, full stop or function word. */
 export const proseCertainWords = 6
+/**
+ * The last parts of a domain-style name `codeIn` reads as words, not as a dotted identifier: a site or product named for
+ * its domain (`fonio.ai`, `cal.com`) is a name people say. Only suffixes code rarely ends a dotted name with: no file
+ * extensions (`js`, `sh`, `md`, `cc`, `so`) or common members (`id`, `app`, `run`).
+ */
+export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'xyz']
 
 // presentation/progress.ts
 

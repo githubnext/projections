@@ -361,12 +361,12 @@ test('the diff renders every change with its status footer and signature diff, a
   assert.equal(statusOf(rows.added), 'Added')
   assert.match(
     rows.added,
-    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">\+<\/span><span class="pk-breakable"><span class="pk-token">added<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label added" data-change-hue="added" data-projections-changed-value="" data-projections-identifier=""><span class="pk-icon api-line-mark" data-icon="added" data-icon-variant="bare" aria-hidden="true"><\/span><span class="pk-breakable"><span class="pk-token">added<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.legacy), 'Removed')
   assert.match(
     rows.legacy,
-    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="api-line-mark pk-label" aria-hidden="true">−<\/span><span class="pk-breakable"><span class="pk-token">legacy<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
+    /class="api-signature pk-label removed" data-change-hue="removed" data-projections-changed-value="" data-projections-identifier=""><span class="pk-icon api-line-mark" data-icon="removed" data-icon-variant="bare" aria-hidden="true"><\/span><span class="pk-breakable"><span class="pk-token">legacy<span class="pk-wbr"><\/span>\(\):<\/span> <span class="pk-wbr"><\/span>void<\/span>/u,
   )
   assert.equal(statusOf(rows.greet), 'Modified')
   assert.match(
@@ -378,7 +378,7 @@ test('the diff renders every change with its status footer and signature diff, a
   const lines = [...rows.parse.matchAll(/<pre class="api-signature pk-label (removed|added)"[^>]*>(.*?)<\/pre>/gu)]
   assert.deepEqual(
     lines.map(([, hue, line]) => `${hue} ${plain(line)}`),
-    ['removed −parse(text: string): Node', 'added +tokenize(input: Buffer): Token[]'],
+    ['removed parse(text: string): Node', 'added tokenize(input: Buffer): Token[]'],
   )
   assert.ok(!rows.stable.includes('pk-status') && !rows.stable.includes('<del') && !rows.stable.includes('<ins'))
   // The unchanged row still reserves its footer, so every row has the same rhythm.
@@ -1636,6 +1636,25 @@ test("contract facts read as a parameter's optionality, passing, variadic flag a
   const whole = dataChanges(many('number'), many('string'))
   assert.equal(whole.length, 202)
   assert.ok(whole.every(change => change.path === 'parameter event · union member'))
+})
+
+test('a list of strings too long for a literal shows its old and new values, whichever of several items changed', async () => {
+  const route = parameters => ({
+    id: 'route:/api/v1/auth/me PATCH',
+    kind: 'route',
+    label: 'PATCH /api/v1/auth/me',
+    data: {signature: 'PATCH /api/v1/auth/me', parameters},
+  })
+  const was = ['@Request() request', '@Body() userDto: AuthUpdateDto']
+  const now = ['@Request() request: RequestWithUser<JwtPayloadType>', '@Body() userDto: AuthUpdateDto']
+  assert.deepEqual(dataChanges(route(was), route(now)), [{path: 'parameters', before: was, after: now}])
+  const row = rowsOf(render(props(await comparison(api([route(was)]), api([route(now)])), {diff: true})))[route(was).id]
+  const text = plain(row)
+  assert.doesNotMatch(text, /details changed/u, text)
+  const marks = [...row.matchAll(/<(del|ins) class="pk-value-mark".*?<\/\1>/gsu)].map(([mark]) =>
+    plain(mark).replaceAll('&lt;', '<').replaceAll('&gt;', '>'),
+  )
+  assert.deepEqual(marks, [`was ${was.join(', ')}`, `, now ${now.join(', ')}`])
 })
 
 test("a changed field's value is code in monospace, but for the fields that hold words", async () => {

@@ -1,5 +1,6 @@
 // Style rules that draw in a kit frame's `::after`, which is the frame's edge (probe call `frames`).
 import {describe} from '../paint.js'
+import {offSystem} from '../off-system.js'
 
 /** What a rule may change in a frame's `::after`: the edge's color and opacity, and custom properties. */
 const restyles = /^(?:--.*|opacity|border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?-color)$/u
@@ -34,7 +35,8 @@ function selectors(list: string): string[] {
  * content never shows) or moves the edge. A rule may only recolor the edge (its border color and opacity).
  */
 export function claimedOverlays(root: Element = document.body): {element: string; rule: string}[] {
-  const frames = [...root.querySelectorAll('.pk-group, .pk-frame')]
+  const exempt = offSystem(root)
+  const frames = [...root.querySelectorAll('.pk-group, .pk-frame')].filter(frame => !exempt(frame))
   if (!frames.length) return []
   const rules: CSSStyleRule[] = []
   for (const sheet of document.styleSheets) {

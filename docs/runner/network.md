@@ -39,10 +39,40 @@ naming `--remote` as the remedy. A workspace that already holds the commit's
 install reuses it without going online.
 
 The commands that extract take it, and so do `serve`, `view` and `mcp`, and
-`explore --sweep` and `adopt` for their installs. `"remote": true` in your
-[user configuration](environments.md) turns it on for every run, or for one
-repository's. `--ci`, and the configuration's `"ci"`, are its deprecated names:
+`explore --sweep` and `adopt` for their installs. `--remote` alone is
+`--remote=on`; `--remote=off` and `--remote=auto` (on when the GitHub CLI is
+signed in to the checkout's GitHub host) choose otherwise. `"remote"` in your
+[user configuration](environments.md) (`true`, `false` or `"auto"`) chooses for
+every run, or for one repository's, when the command line doesn't. Otherwise it
+is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
+which the VS Code extension, the viewer and the Copilot canvas run): there it is
+`auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
+it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
 they still turn it on, with a warning, for one more minor release.
+
+A host shows a side that came from the network where it shows the result: "CI
+run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The
+extraction records it in `provenance.execution.fetched`: when the CLI downloaded
+the artifact, and whether this run did
+([extraction document](../reference/schemas/extraction-document.md)). VS Code's
+Viewing view asks for the current branch's pull request only with remote use on.
+
+## In hosts
+
+The VS Code extension, the viewer and the Copilot canvas never go online
+themselves: they ask the CLI, which goes online as above.
+
+- **VS Code** passes its `projections.remote` setting (`auto`, `on` or `off`;
+  empty leaves it to your user configuration, else `auto`) as `--remote`, and
+  `projections.network: "off"` as `--offline`. Its Viewing view asks for the
+  current branch's pull request only with remote use on; the Pull request…
+  choice lists them when you open it. A tab whose side came from CI says so in
+  its badge's detail: "The official extraction, published by CI run 4242 of
+  owner/repo, downloaded just now."
+- **The viewer and the Copilot canvas** take your user configuration's `remote`
+  and `network`, as `projections view` does. **About this projection** says
+  where each side that came from the network came from: "Base: CI run 4242 of
+  owner/repo, downloaded 18 Dec, from the cache".
 
 ## `--offline`
 
@@ -88,3 +118,25 @@ prepare step and renderer build runs with the ecosystems' offline variables
 Outside a container that is best effort: a tool that reads none of them still
 reaches the network.
 [Container isolation](environments.md#optional-container-isolation) enforces it.
+
+## Checking it in CI
+
+Three checks keep it this way:
+
+- **The gate.** Every network access the CLI starts goes through one module,
+  `packages/cli/src/network.rs`, whose permit the process runner requires to
+  start `gh` or a Git command that reaches a remote. Its tests run each access
+  offline and without remote use, and hand the process runner a `gh` and a
+  `git fetch` without a permit.
+- **Lint.** `npm run check:network` (a `tools check --fast` gate) rejects the
+  literals `"gh"` and `"fetch"` in the CLI outside that module
+  ([rules of our own](../maintainers/linting.md#rules-of-our-own)), and a
+  catalog test requires every built-in that runs a tool to declare what it
+  reaches.
+- **An offline job.** CI's `ubuntu-latest, Rust offline` job builds with the
+  network, then runs the Rust suites in a fresh network namespace with only
+  loopback up. A test that reaches the network fails there unless it says so:
+  with `#[ignore = "network"]` when it runs only on request, or by returning
+  early when `PROJECTIONS_TEST_WITHOUT_NETWORK` (which the offline job sets) is
+  set, so the other jobs still run it. `npm run check:network` counts those
+  against the number it records, so the count only changes on purpose.

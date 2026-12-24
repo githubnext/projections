@@ -697,6 +697,22 @@ fn ci_artifacts_of_every_version_the_contract_reads_are_reused_and_others_are_re
     assert!(error.contains("Invalid projection ID ../../outside"), "{error}");
 }
 
+/// The file named `name` anywhere under `root`.
+fn file_under(root: &Path, name: &str) -> std::path::PathBuf {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else if path.file_name().is_some_and(|file| file == name) {
+                return path;
+            }
+        }
+    }
+    panic!("no {name} under {}", root.display())
+}
+
 /// A stand-in for gh answering `responses` (a shell `case` pattern over its
 /// arguments → its output), logging every call; anything else fails.
 fn fake_gh(directory: &Path, responses: &[(&str, &str)]) -> std::path::PathBuf {
@@ -819,6 +835,10 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
     );
     let calls = fs::read_to_string(&log).unwrap();
     assert!(calls.contains("run download 4242 --repo github.com/acme/demo --name projections"));
+    // It says it came from the network, just now.
+    assert_eq!(execution["fetched"]["now"], true, "{execution}");
+    let downloaded = execution["fetched"]["at"].clone();
+    assert!(downloaded.as_str().is_some_and(|at| at.ends_with('Z')), "{execution}");
     // CI's extraction isn't kept in the extraction cache: without artifacts,
     // the commit is extracted, never served as official from the cache.
     let local = repository
@@ -839,7 +859,25 @@ fn ci_artifacts_are_downloaded_from_the_repository_runs_for_the_commit() {
         .with_artifacts(Vec::new(), true);
     let reused = runner.show("probe", &first, None).unwrap();
     assert_eq!(reused["provenance"]["execution"]["official"], true);
+    // Downloaded before, not by this run.
+    assert_eq!(
+        reused["provenance"]["execution"]["fetched"],
+        json!({"at": downloaded, "now": false})
+    );
     assert!(!log.exists());
+    // A download an earlier version recorded with no time says none, rather than a made-up one.
+    let record = file_under(cache.path(), "4242.json");
+    let mut recorded: Value = serde_json::from_slice(&fs::read(&record).unwrap()).unwrap();
+    recorded.as_object_mut().unwrap().remove("downloadedAt");
+    fs::write(&record, recorded.to_string()).unwrap();
+    let legacy = repository
+        .runner()
+        .with_cache_in(cache.path())
+        .unwrap()
+        .with_artifacts(Vec::new(), true)
+        .show("probe", &first, None)
+        .unwrap();
+    assert!(legacy["provenance"]["execution"].get("fetched").is_none(), "{legacy}");
     assert!(!repository.probe_ran());
 
     // A download counts only for the origin repository it came from.
@@ -2514,11 +2552,19 @@ fn a_run_loading_the_working_trees_workspace_source_is_not_cached() {
     assert_eq!((hits, show_items(root.path(), cache.path(), "HEAD~1", sparse).0), (0, 0));
 }
 
-/// check's "Reads through repository.root" step warns when an installed package the extractor may load is the
-/// repository's own source outside the extractor's own code, and passes once it is the extractor's.
+/// check's "Reads through repository.root" step warns when the extractor's own code imports an installed package that
+/// is the repository's own source outside that code, and passes once it is the extractor's. A project module it loads
+/// from `repository.root` that imports one resolves it in the examined revision, not through the copy, so that alone
+/// doesn't warn.
 #[test]
 fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
     let root = items_with_a_workspace_package(Value::Null);
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+    assert!(ok, "{report}");
+    let extractor = root.path().join("tools/extract.mjs");
+    let text = fs::read_to_string(&extractor).unwrap();
+    fs::write(&extractor, format!("import {{label as own}} from 'items-label'\n{text}")).unwrap();
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     let step = own_files_step(&report);
     assert_eq!(step["status"], "warn", "{report}");
@@ -2533,6 +2579,89 @@ fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
     fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
     let (report, _) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
+}
+
+/// `items` in a Yarn workspace, where every workspace package is linked from `node_modules` (`@acme/core →
+/// packages/core`), beside a `.bin`, and a copy of the definition's own files holds none of them: its extractor reads
+/// files and imports only built-ins and an installed package, `items-sdk`.
+fn items_in_a_yarn_workspace() -> tempfile::TempDir {
+    let root = items_repository(false, Value::Null);
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    let modules = root.path().join("node_modules");
+    fs::create_dir_all(modules.join("@acme")).unwrap();
+    for name in ["core", "utils", "cli"] {
+        let package = root.path().join("packages").join(name);
+        fs::create_dir_all(&package).unwrap();
+        fs::write(package.join("package.json"), format!(r#"{{"name":"@acme/{name}"}}"#)).unwrap();
+        fs::write(package.join("index.js"), "module.exports = {}\n").unwrap();
+        std::os::unix::fs::symlink(format!("../../packages/{name}"), modules.join("@acme").join(name)).unwrap();
+    }
+    fs::create_dir_all(modules.join(".bin")).unwrap();
+    std::os::unix::fs::symlink("../@acme/cli/index.js", modules.join(".bin/acme")).unwrap();
+    let sdk = modules.join("items-sdk");
+    fs::create_dir_all(&sdk).unwrap();
+    fs::write(
+        sdk.join("package.json"),
+        r#"{"name":"items-sdk","type":"module","main":"index.js"}"#,
+    )
+    .unwrap();
+    fs::write(sdk.join("index.js"), "export const kind = 'item'\n").unwrap();
+    prepend_to_extractor(root.path(), "import {kind} from 'items-sdk'\n");
+    commit(root.path());
+    root
+}
+
+/// Puts `code` at the start of `items`' extractor.
+fn prepend_to_extractor(root: &Path, code: &str) {
+    let extractor = root.join("tools/extract.mjs");
+    let text = fs::read_to_string(&extractor).unwrap();
+    fs::write(&extractor, format!("{code}{text}")).unwrap();
+}
+
+/// An extractor that reads files and imports only built-ins and an installed package loads none of a Yarn workspace's
+/// linked packages, so check doesn't say it may.
+#[test]
+fn check_does_not_attribute_workspace_links_the_extractor_never_imports() {
+    let root = items_in_a_yarn_workspace();
+    let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+    let step = own_files_step(&report);
+    assert_eq!(step["status"], "pass", "{report}");
+    assert!(!step["message"].as_str().unwrap().contains("→"), "{report}");
+    assert!(ok, "{report}");
+}
+
+/// What can't be read from the extractor's source (a package reached by path, a `require` made with
+/// `createRequire`, a shell's command) makes every linked workspace package count, as before.
+#[test]
+fn check_still_attributes_workspace_links_when_what_the_extractor_loads_is_unread() {
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    let cases: [(&str, Option<Value>); 3] = [
+        ("import '../node_modules/@acme/core/index.js'\n", None),
+        (
+            "import {createRequire} from 'node:module'\ncreateRequire(import.meta.url)('@acme/core')\n",
+            None,
+        ),
+        ("", Some(json!(["sh", "-c", format!("{node} tools/extract.mjs")]))),
+    ];
+    for (code, command) in cases {
+        let root = items_in_a_yarn_workspace();
+        prepend_to_extractor(root.path(), code);
+        if let Some(command) = &command {
+            let definition = root.path().join(".projections/items.json");
+            let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
+            items["extractor"]["command"] = command.clone();
+            fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+        }
+        commit(root.path());
+        let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
+        let step = own_files_step(&report);
+        assert_eq!(step["status"], "warn", "{code} {command:?}: {report}");
+        assert!(
+            step["message"].as_str().unwrap().contains("@acme/core → packages/core"),
+            "{code} {command:?}: {report}"
+        );
+        assert!(ok, "{report}");
+    }
 }
 
 /// A scope verified before a workspace package outside it was linked is no longer verified once check finds it.

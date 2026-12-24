@@ -117,12 +117,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arraydeque"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -556,6 +550,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlmalloc"
+version = "0.2.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -654,12 +659,6 @@ name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
-
-[[package]]
-name = "foldhash"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form_urlencoded"
@@ -764,6 +763,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "granit-parser"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c0c9c8d86604ffb2ea33fd74af1c56902afeabd6570996f27088cd56cbcdaec"
+dependencies = [
+ "smallvec",
+]
+
+[[package]]
 name = "grep-matcher"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -799,7 +807,7 @@ version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 dependencies = [
- "foldhash 0.1.5",
+ "foldhash",
 ]
 
 [[package]]
@@ -807,18 +815,6 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
-dependencies = [
- "foldhash 0.2.0",
-]
-
-[[package]]
-name = "hashlink"
-version = "0.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
-dependencies = [
- "hashbrown 0.17.1",
-]
 
 [[package]]
 name = "hcl-edit"
@@ -1141,16 +1137,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
-name = "mime_guess"
-version = "2.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
-dependencies = [
- "mime",
- "unicase",
-]
-
-[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1431,7 +1417,7 @@ dependencies = [
 
 [[package]]
 name = "projections-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -1439,7 +1425,6 @@ dependencies = [
  "flate2",
  "globset",
  "libc",
- "mime_guess",
  "png",
  "projections-comparator-default",
  "projections-comparator-runtime",
@@ -1466,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-default"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "projections-engine",
  "proptest",
@@ -1475,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-rules"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "cel",
  "projections-comparator-default",
@@ -1490,7 +1475,7 @@ dependencies = [
 
 [[package]]
 name = "projections-comparator-runtime"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -1501,8 +1486,9 @@ dependencies = [
 
 [[package]]
 name = "projections-engine"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
+ "dlmalloc",
  "projections-engine-verified",
  "proptest",
  "serde",
@@ -1513,7 +1499,7 @@ dependencies = [
 
 [[package]]
 name = "projections-engine-verified"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1532,7 +1518,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-active-record"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
@@ -1544,7 +1530,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-agentic-workflows"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1555,7 +1541,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-arm"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1565,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-aspire"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1575,7 +1561,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-aspire-app-model"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -1587,7 +1573,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-azure-what-if"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -1600,7 +1586,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-bundler"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1610,7 +1596,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-bundler-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-bundler",
@@ -1621,7 +1607,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-cargo-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-cargo-packages",
@@ -1632,7 +1618,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-cargo-packages"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1642,7 +1628,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-catalog"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-aspire-app-model",
@@ -1667,6 +1653,7 @@ dependencies = [
  "projections-extractor-go-orm-schema",
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
+ "projections-extractor-go-support",
  "projections-extractor-graphql-schema",
  "projections-extractor-jpa-schema",
  "projections-extractor-kubernetes-resources",
@@ -1685,6 +1672,7 @@ dependencies = [
  "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
  "projections-extractor-python-dependencies",
+ "projections-extractor-python-packages",
  "projections-extractor-python-public-api",
  "projections-extractor-rails-routes",
  "projections-extractor-rails-schema",
@@ -1709,7 +1697,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-code-counts"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1721,7 +1709,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-code-statistics"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-code-counts",
@@ -1732,7 +1720,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-command-output"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-command-results",
@@ -1743,7 +1731,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-command-results"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1754,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-composer"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1764,7 +1752,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-composer-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-composer",
@@ -1775,7 +1763,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-conventions"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "projections-extractor-sdk",
  "serde_json",
@@ -1783,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1794,7 +1782,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-migrations"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -1806,7 +1794,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-models"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1817,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-django-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-django-models",
@@ -1828,7 +1816,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-di"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -1838,7 +1826,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -1848,7 +1836,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-dotnet-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1858,7 +1846,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-drizzle"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1870,7 +1858,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-drizzle-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-drizzle",
@@ -1881,7 +1869,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-ecto"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
@@ -1893,7 +1881,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-ecto-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-ecto",
@@ -1904,7 +1892,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-efcore-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -1914,7 +1902,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-effect-di"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1924,14 +1912,14 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-elixir-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
 ]
 
 [[package]]
 name = "projections-extractor-github-actions"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1941,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-github-actions-jobs"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -1952,7 +1940,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-github-agentic-workflows"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -1964,7 +1952,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-modules",
@@ -1975,7 +1963,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-modules"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -1985,7 +1973,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-orm"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-conventions",
@@ -1996,7 +1984,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-orm-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-orm",
@@ -2007,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-support",
@@ -2017,7 +2005,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-request-flows"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-go-support",
@@ -2027,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-go-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2036,7 +2024,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2045,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-graphql-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2058,7 +2046,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-jpa"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2068,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-jpa-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-jpa",
@@ -2079,7 +2067,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-kubernetes-rendering",
@@ -2090,7 +2078,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-rendering"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2099,7 +2087,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-kubernetes-resources"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2113,7 +2101,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-database"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-php-support",
@@ -2124,7 +2112,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-routes"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2136,7 +2124,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-routing"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-php-support",
@@ -2147,7 +2135,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-laravel-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2159,7 +2147,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mcp"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "libc",
@@ -2171,7 +2159,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mcp-server"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-mcp",
@@ -2181,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mix"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2191,7 +2179,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-mix-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-mix",
@@ -2202,7 +2190,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-di"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2212,7 +2200,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-routes"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-nestjs-routing",
@@ -2223,7 +2211,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nestjs-routing"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2233,7 +2221,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-node-workspace"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2245,18 +2233,19 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-nuget"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
+ "serde",
  "serde_json",
  "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-nuget-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
@@ -2268,7 +2257,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openapi"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2277,7 +2266,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openapi-spec"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2290,7 +2279,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openrewrite"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2300,7 +2289,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-openrewrite-data-tables"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-openrewrite",
@@ -2311,7 +2300,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-phoenix-routes"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-phoenix-routing",
@@ -2322,7 +2311,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-phoenix-routing"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-elixir-support",
@@ -2333,7 +2322,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2343,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-php-api",
@@ -2353,7 +2342,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-php-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
@@ -2362,7 +2351,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-prisma"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-conventions",
@@ -2373,7 +2362,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-prisma-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2385,7 +2374,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2396,7 +2385,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2407,7 +2396,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-packages"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2418,7 +2407,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-python-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-python-api",
@@ -2428,7 +2417,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rails-routes"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2440,7 +2429,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rails-routing"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-ruby-support",
@@ -2452,7 +2441,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rails-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2464,7 +2453,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-renderer-scenarios"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2476,7 +2465,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-repository-layout"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2487,7 +2476,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-repository-map"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-repository-layout",
@@ -2498,7 +2487,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-ruby-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "regex",
@@ -2506,7 +2495,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rust-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2516,7 +2505,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-rust-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-rust-api",
@@ -2526,7 +2515,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-scenario-catalog"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2538,7 +2527,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-scip"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2550,7 +2539,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-scip-file-references"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-scip",
@@ -2563,10 +2552,11 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sdk"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "globset",
+ "granit-parser",
  "libc",
  "projections-comparator-rules",
  "projections-engine",
@@ -2575,12 +2565,11 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "yaml-rust2",
 ]
 
 [[package]]
 name = "projections-extractor-spring-beans"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2591,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-spring-di"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2601,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sql-ddl"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2612,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-sql-schema"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2624,7 +2613,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2635,7 +2624,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-package-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2647,7 +2636,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-packages"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2657,7 +2646,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2668,7 +2657,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-swift-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2677,7 +2666,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-configuration"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "hcl-rs",
@@ -2688,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-infrastructure"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2701,7 +2690,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-modules"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2714,7 +2703,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-terraform-plan"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2725,7 +2714,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-tetragon"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-kubernetes-rendering",
@@ -2737,7 +2726,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-tetragon-policies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-engine",
@@ -2750,7 +2739,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-typescript-public-api"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2760,7 +2749,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-typescript-support"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2771,7 +2760,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-workspace-dependencies"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
@@ -2782,7 +2771,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-xcode-modules"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2793,7 +2782,7 @@ dependencies = [
 
 [[package]]
 name = "projections-extractor-xcode-project"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
@@ -2804,7 +2793,7 @@ dependencies = [
 
 [[package]]
 name = "projections-rules-editor"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "cel",
  "projections-comparator-rules",
@@ -2815,16 +2804,16 @@ dependencies = [
 
 [[package]]
 name = "projections-rules-yaml"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
+ "granit-parser",
  "projections-engine",
  "serde_json",
- "yaml-rust2",
 ]
 
 [[package]]
 name = "projections-tokens"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -3644,12 +3633,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94"
 
 [[package]]
-name = "unicase"
-version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
-
-[[package]]
 name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4155,16 +4138,6 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
-
-[[package]]
-name = "yaml-rust2"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57e5b818a27a4cd30884ea380857a5e56f7ec3ba24a3990a3cc0b95af3238e18"
-dependencies = [
- "arraydeque",
- "hashlink",
-]
 
 [[package]]
 name = "zerocopy"

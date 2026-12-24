@@ -247,11 +247,6 @@
       "count": 2
     }
   },
-  "packages/extractors/typescript-support/src/typescript/files.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "packages/extractors/typescript-support/src/typescript/implicit.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
@@ -282,7 +277,7 @@
       "count": 8
     },
     "ternaries/no-returned-after-if": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/extractors/typescript-support/src/typescript/versions.ts": {
@@ -2629,7 +2624,7 @@
   },
   "packages/renderers/database/src/link-geometry.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 18
+      "count": 17
     }
   },
   "packages/renderers/database/src/link-morph.ts": {
@@ -2698,7 +2693,7 @@
   },
   "packages/renderers/database/src/tags.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 8
+      "count": 2
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -3164,11 +3159,8 @@
     }
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/graph/src/dependencies/view.tsx": {
@@ -4576,9 +4568,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/testing/src/checks/support.ts": {
@@ -4600,11 +4589,6 @@
     }
   },
   "packages/renderers/testing/src/measure/bands.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/renderers/testing/src/measure/card-insets.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4865,11 +4849,6 @@
       "count": 1
     }
   },
-  "packages/sdk/src/extractors/typescript-public-api/printed-syntax.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "packages/sdk/test/extractor.test.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
@@ -4991,11 +4970,6 @@
     }
   },
   "tools/cli/src/lib/release-notes.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "tools/cli/src/lib/release.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

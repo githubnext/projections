@@ -18,6 +18,7 @@ import {
   wordBreaks,
   kindLineCuts,
   subjectIconPlacements,
+  statusGlyphs,
   changedValues,
   changeValueTexts,
   labelLines,
@@ -70,7 +71,11 @@ import {
   motionRead,
   motionFrames,
   motionStill,
+  motionLanded,
+  motionQuiet,
   stillControls,
+  watchClickListeners,
+  offSystemSubtrees,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -142,6 +147,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   textBreaks: () => wordBreaks(),
   kindLines: () => kindLineCuts(),
   subjectIcons: () => subjectIconPlacements(),
+  statusGlyphs: () => statusGlyphs(),
   changeValueTexts: () => changeValueTexts(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
@@ -150,6 +156,9 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   motionRead: () => motionRead(),
   motionFrames: () => motionFrames(),
   motionStill: () => motionStill(),
+  motionLanded: () => motionLanded(),
+  motionQuiet: () => motionQuiet(),
+  offSystem: () => offSystemSubtrees(),
 }
 
 /**
@@ -200,6 +209,8 @@ function shareLayouts(port: MessagePort): (answer: ProbeLayoutAnswer) => void {
   }
 }
 
+// Before the renderer's own scripts run, so every click listener it adds is seen (`still-controls`).
+watchClickListeners()
 watchHostSelection()
 
 addEventListener('message', event => {

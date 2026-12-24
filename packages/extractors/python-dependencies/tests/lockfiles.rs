@@ -174,10 +174,11 @@ fn requirements_files_pin_direct_dependencies_and_via_annotations_add_the_graph(
     assert_eq!(metadata["manager"], "requirements");
     assert_eq!(metadata["lockfile"], Value::Null);
     assert_eq!(metadata["requirements"], json!(["requirements.txt", "requirements-dev.txt"]));
-    assert_eq!(
-        metadata["skipped"],
-        json!([["requirements-dev.txt", "ruff>=0.6"], ["requirements-dev.txt", "-e ."]])
-    );
+    assert_eq!(metadata["skipped"], json!([["requirements-dev.txt", "-e ."]]));
+    // A range is a direct dependency with its specifier, which nothing resolves without a lockfile.
+    let ruff = edge(&extraction, "project-root", "dependencies", "package:ruff");
+    assert_eq!((&ruff["label"], ruff["data"].get("resolved")), (&json!(">=0.6"), None));
+    assert_eq!(metadata["unresolved"], json!([]));
     assert_eq!(entity(&extraction, "project-root")["label"], "(project root)");
     // `# via -r requirements.in` pins are direct; what they pull in is transitive.
     let fastapi = edge(&extraction, "project-root", "dependencies", "package:fastapi");
@@ -195,6 +196,43 @@ fn requirements_files_pin_direct_dependencies_and_via_annotations_add_the_graph(
     assert_eq!(
         edge(&extraction, "project-root", "dependencies", "package:pytest")["data"]["file"],
         "requirements-dev.txt"
+    );
+}
+
+#[test]
+fn a_pinned_package_s_evidence_names_the_requirements_files_pinning_it() {
+    let root = scratch(
+        "pinned-evidence",
+        &[
+            ("requirements.txt", "-e git+https://git.example.test/core.git#egg=core\n"),
+            (
+                "requirements-docs-lock.txt",
+                "packaging==24.1\n    # via sphinx\nsphinx==7.4.7\n    # via -r requirements-docs.in\n",
+            ),
+            (
+                "requirements-dev-lock.txt",
+                "packaging==24.1\n    # via pytest\npytest==8.3.3\n    # via -r requirements-dev.in\n",
+            ),
+        ],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let lockfile = |file: &str| json!({"kind":"lockfile","source":file});
+    assert_eq!(
+        entity(&extraction, "package:sphinx")["evidence"],
+        json!([lockfile("requirements-docs-lock.txt")])
+    );
+    assert_eq!(
+        entity(&extraction, "package:pytest")["evidence"],
+        json!([lockfile("requirements-dev-lock.txt")])
+    );
+    assert_eq!(
+        entity(&extraction, "package:packaging")["evidence"],
+        json!([lockfile("requirements-dev-lock.txt"), lockfile("requirements-docs-lock.txt")])
+    );
+    // A `# via` dependency comes from the files pinning the package that pulls it in.
+    assert_eq!(
+        edge(&extraction, "package:sphinx", "dependencies", "package:packaging")["evidence"],
+        json!([lockfile("requirements-docs-lock.txt")])
     );
 }
 
@@ -981,4 +1019,261 @@ source = { registry = "https://canary-two@files.example.test/simple" }
             ("sys_platform == 'win32'".to_owned(), "package:tool@1.0.0".to_owned()),
         ]
     );
+}
+
+const SETUPTOOLS_BUILD: &str = "[build-system]\nrequires = [\"setuptools\"]\nbuild-backend = \"setuptools.build_meta\"\n";
+
+fn limitations(extraction: &Value) -> Vec<&str> {
+    extraction["metadata"]["limitations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|limitation| limitation.as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_setuptools_project_s_install_requires_is_read_from_setup_py_without_running_it() {
+    // githubnext/projections#1632: the reporter's repro.
+    let root = scratch(
+        "setup-py",
+        &[
+            ("pyproject.toml", SETUPTOOLS_BUILD),
+            (
+                "setup.py",
+                "from setuptools import setup\nsetup(name=\"demo\", version=\"0.1\", install_requires=[\"numpy\", \"pandas\"])\n",
+            ),
+        ],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    for package in ["numpy", "pandas"] {
+        let dependency = edge(&extraction, "project:demo", "dependencies", &format!("package:{package}"));
+        assert_eq!(dependency["evidence"][0]["source"], "setup.py");
+        assert_eq!(dependency["evidence"][0]["location"]["line"], 2);
+    }
+    assert!(!limitations(&extraction).contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_setuptools_project_without_a_pyproject_is_read_from_setup_cfg() {
+    let root = scratch(
+        "setup-cfg",
+        &[(
+            "lib/setup.cfg",
+            "[metadata]\nname = demo\n\n[options]\ninstall_requires =\n    numpy>=1.20\n    pandas\n\n[options.extras_require]\nplot = matplotlib\n",
+        )],
+    );
+    let extraction = extract(&root, json!({"root": "lib"})).unwrap();
+    assert_eq!(extraction["presence"], "present");
+    assert_eq!(
+        edge(&extraction, "project:demo", "dependencies", "package:numpy")["label"],
+        ">=1.20"
+    );
+    edge(&extraction, "project:demo", "dependencies", "package:pandas");
+    let plot = edge(&extraction, "project:demo", "optionalDependencies", "package:matplotlib");
+    assert_eq!(plot["data"]["extra"], "plot");
+    assert_eq!(plot["evidence"][0]["source"], "lib/setup.cfg");
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_install_requires_setup_py_computes_is_a_located_warning_and_a_limitation() {
+    let root = scratch(
+        "setup-py-computed",
+        &[
+            ("pyproject.toml", SETUPTOOLS_BUILD),
+            (
+                "setup.py",
+                "from setuptools import setup\n\nrequirements = open('requirements.in').read().splitlines()\nsetup(\n    name='demo',\n    install_requires=requirements,\n)\n",
+            ),
+        ],
+    );
+    let files = repository_files(&root).unwrap();
+    let definition = json!({"id":"python","extractor":"python-dependencies","inputs":{}});
+    let cx = testing::context(&root, definition).with_files(files);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    let warnings = cx.warnings();
+    assert_eq!(warnings.len(), 1);
+    assert_eq!((warnings[0].path.as_deref(), warnings[0].line), (Some("setup.py"), Some(6)));
+    assert!(
+        warnings[0]
+            .message
+            .starts_with("setup.py passes install_requires to setup() as a value it computes (line 6)"),
+        "{}",
+        warnings[0].message
+    );
+    let limitations = limitations(&extraction);
+    assert_eq!(limitations[0], warnings[0].message);
+    assert!(!limitations.contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_project_nothing_declares_dependencies_for_says_so() {
+    let root = scratch("nothing-declared", &[("pyproject.toml", SETUPTOOLS_BUILD)]);
+    let files = repository_files(&root).unwrap();
+    let cx = testing::context(&root, json!({"id":"python","extractor":"python-dependencies","inputs":{}})).with_files(files);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        cx.warnings(),
+        [Diagnostic::new(projections_extractor_python_packages::NOTHING_DECLARED)]
+    );
+    assert_eq!(limitations(&extraction)[0], projections_extractor_python_packages::NOTHING_DECLARED);
+    let _ = fs::remove_dir_all(&root);
+    // An empty list is a declaration: the project has no dependencies.
+    let root = scratch(
+        "declared-empty",
+        &[("pyproject.toml", "[project]\nname = \"app\"\ndependencies = []\n")],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    assert!(!limitations(&extraction).contains(&projections_extractor_python_packages::NOTHING_DECLARED));
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn an_install_requires_change_in_setup_py_or_setup_cfg_compares_as_an_added_dependency() {
+    let setup_py = |requires: &str| format!("from setuptools import setup\nsetup(name='demo', install_requires=[{requires}])\n");
+    let setup_cfg = |requires: &str| format!("[options]\ninstall_requires =\n{requires}");
+    for (file, owner, before, after) in [
+        (
+            "setup.py",
+            "demo",
+            setup_py("'numpy', 'pandas'"),
+            setup_py("'numpy', 'pandas', 'requests'"),
+        ),
+        (
+            "setup.cfg",
+            ".",
+            setup_cfg("    numpy\n    pandas\n"),
+            setup_cfg("    numpy\n    pandas\n    requests\n"),
+        ),
+    ] {
+        let base_root = scratch(&format!("{file}-before"), &[("pyproject.toml", SETUPTOOLS_BUILD), (file, &before)]);
+        let head_root = scratch(&format!("{file}-after"), &[("pyproject.toml", SETUPTOOLS_BUILD), (file, &after)]);
+        let base = extract(&base_root, json!({})).unwrap();
+        let head = extract(&head_root, json!({})).unwrap();
+        let _ = fs::remove_dir_all(&base_root);
+        let _ = fs::remove_dir_all(&head_root);
+        let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+        let added: Vec<&str> = comparison["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["status"] == "added")
+            .map(|change| change["id"].as_str().unwrap())
+            .collect();
+        let dependency = format!("dependency:[\"{owner}\",\"dependencies\",\"requests\"]");
+        assert_eq!(added, ["package:requests", dependency.as_str()], "{file}: {comparison:#}");
+    }
+}
+
+/// The changes, each `id status`, between a project of the files `before` and one of the files `after`.
+fn compare_files(name: &str, before: &[(&str, &str)], after: &[(&str, &str)]) -> Vec<String> {
+    let base_root = scratch(&format!("{name}-before"), before);
+    let head_root = scratch(&format!("{name}-after"), after);
+    let base = extract(&base_root, json!({})).unwrap();
+    let head = extract(&head_root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&base_root);
+    let _ = fs::remove_dir_all(&head_root);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| format!("{} {}", change["id"].as_str().unwrap(), change["status"].as_str().unwrap()))
+        .collect()
+}
+
+#[test]
+fn a_bump_in_a_requirements_list_setup_py_names_compares_as_a_changed_specifier() {
+    let setup_py = |botocore: &str| {
+        format!(
+            "from setuptools import setup\n\nrequires = [\n    'botocore{botocore}',\n    'jmespath>=0.7.1,<2.0.0',\n]\n\nsetup(\n    name='demo',\n    install_requires=requires,\n)\n"
+        )
+    };
+    let (before, after) = (setup_py(">=1.45.6,<1.46.0"), setup_py(">=1.45.7,<1.46.0"));
+    let changes = compare_files("named-requires", &[("setup.py", &before)], &[("setup.py", &after)]);
+    assert_eq!(changes, ["dependency:[\"demo\",\"dependencies\",\"botocore\"] modified"]);
+}
+
+#[test]
+fn relaxing_a_pinned_requirement_to_a_range_compares_as_a_changed_specifier() {
+    let requirements = |click_repl: &str| format!("billiard>=4.3.2,<5.0\nclick-repl{click_repl}\nkombu>=5.7.0\n");
+    let (pinned, ranged) = (requirements("==0.4.1"), requirements(">=0.4.1"));
+    let changes = compare_files("pin-to-range", &[("requirements.txt", &pinned)], &[("requirements.txt", &ranged)]);
+    assert_eq!(
+        changes,
+        [
+            "package:click-repl modified",
+            "dependency:[\".\",\"dependencies\",\"requirements.txt\",\"click-repl\"] modified"
+        ]
+    );
+    // A range points at the package without a version, even beside a pin of that name for other environments.
+    let root = scratch(
+        "range-beside-pin",
+        &[(
+            "requirements.txt",
+            "numpy==1.26.4 ; python_version < '3.10'\nnumpy>=2 ; python_version >= '3.10'\n",
+        )],
+    );
+    let extraction = extract(&root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&root);
+    let numpy: Vec<(&Value, Option<&Value>)> = edges(&extraction, "project-root", "dependencies")
+        .into_iter()
+        .map(|(_, _, data)| (&data["version"], data.get("resolved")))
+        .collect();
+    assert_eq!(numpy, [(&json!(">=2"), None), (&json!("==1.26.4"), Some(&json!("1.26.4")))]);
+    // A range changing is a changed specifier too.
+    let (before, after) = (requirements(">=0.4.1"), requirements(">=0.4.2"));
+    let changes = compare_files("range-change", &[("requirements.txt", &before)], &[("requirements.txt", &after)]);
+    assert_eq!(
+        changes,
+        ["dependency:[\".\",\"dependencies\",\"requirements.txt\",\"click-repl\"] modified"]
+    );
+}
+
+#[test]
+fn moving_a_setuptools_project_s_metadata_to_pyproject_toml_compares_as_no_change() {
+    // The project's name, python_requires and dependencies, declared by setup.py or setup.cfg and then by [project].
+    let setup_py = "from setuptools import setup\n\nsetup(\n    name='Demo_Lib',\n    version=get_version(),\n    python_requires=\">=3.9\",\n    install_requires=[\"django>=4.2\"],\n    extras_require={'yaml': ['pyyaml']},\n)\n";
+    let setup_cfg = "[metadata]\nname = Demo_Lib\n\n[options]\npython_requires = >=3.9\ninstall_requires =\n    django>=4.2\n\n[options.extras_require]\nyaml = pyyaml\n";
+    let pyproject = format!(
+        "{SETUPTOOLS_BUILD}\n[project]\nname = \"Demo_Lib\"\ndynamic = [\"version\"]\nrequires-python = \">=3.9\"\ndependencies = [\"django>=4.2\"]\n\n[project.optional-dependencies]\nyaml = [\"pyyaml\"]\n"
+    );
+    let before_files =
+        [("setup.py", setup_py), ("setup.cfg", setup_cfg)].map(|(file, text)| (file, text, "pyproject.toml", SETUPTOOLS_BUILD));
+    for (file, before, manifest, build) in before_files {
+        let base_root = scratch(&format!("migrate-{file}-before"), &[("pyproject.toml", build), (file, before)]);
+        let head_root = scratch(&format!("migrate-{file}-after"), &[(manifest, &pyproject)]);
+        let base = extract(&base_root, json!({})).unwrap();
+        let head = extract(&head_root, json!({})).unwrap();
+        let _ = fs::remove_dir_all(&base_root);
+        let _ = fs::remove_dir_all(&head_root);
+        let project = entity(&base, "project:demo-lib");
+        assert_eq!(
+            (&project["label"], &project["data"]["requiresPython"]),
+            (&json!("Demo_Lib"), &json!(">=3.9"))
+        );
+        edge(&base, "project:demo-lib", "dependencies", "package:django");
+        let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+        assert_eq!(comparison["changes"], json!([]), "{file}: {comparison:#}");
+    }
+    // Without a pyproject.toml before, adding its [build-system] modifies the project, which keeps its ID and edges.
+    let base_root = scratch("migrate-setup-py-alone", &[("setup.py", setup_py)]);
+    let head_root = scratch("migrate-setup-py-alone-after", &[("pyproject.toml", &pyproject)]);
+    let base = extract(&base_root, json!({})).unwrap();
+    let head = extract(&head_root, json!({})).unwrap();
+    let _ = fs::remove_dir_all(&base_root);
+    let _ = fs::remove_dir_all(&head_root);
+    let comparison = projections_comparator_default::compare(&base, &head, &json!({})).unwrap();
+    let changes: Vec<(&str, &str)> = comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| (change["id"].as_str().unwrap(), change["status"].as_str().unwrap()))
+        .collect();
+    assert_eq!(changes, [("project:demo-lib", "modified")], "{comparison:#}");
 }

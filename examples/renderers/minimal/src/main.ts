@@ -28,6 +28,8 @@ const extractionProgress: ProgressPayload = {progress: 1, highlighting: 0, direc
 let init: InitPayload | undefined
 let progress: ProgressPayload = extractionProgress
 let selection: string | null = null
+/** Whether the frame is a still image (`RendererEnvironment.medium`), where nothing can be pressed. */
+let still = false
 let main: HTMLElement | undefined
 let cancelAcknowledgement: (() => void) | undefined
 
@@ -48,12 +50,16 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/** A selectable item: the host's browser tests and selection rely on `data-entity-id`. */
+/**
+ * A selectable item: the host's browser tests and selection rely on `data-entity-id`. Its label is a button that
+ * selects it, except in a still image, where nothing can be pressed: there it is the label's text (the `still-controls`
+ * check).
+ */
 function selectable(id: string, label: string, details: (Node | string)[], data: Record<string, string> = {}): HTMLLIElement {
   return element(
     'li',
     {className: 'item', data: {entityId: id, ...data}},
-    element('button', {className: 'item-label', text: label}),
+    element(still ? 'span' : 'button', {className: 'item-label', text: label}),
     ...details,
   )
 }
@@ -186,6 +192,7 @@ function start(): RendererClient {
     {
       init(payload) {
         init = payload
+        still = payload.medium === 'static'
         applyEnvironment(payload)
         if (payload.mode === 'extraction') progress = extractionProgress
         try {
@@ -212,7 +219,14 @@ function start(): RendererClient {
         selection = id
         update(client)
       },
-      environment: applyEnvironment,
+      environment(environment) {
+        applyEnvironment(environment)
+        // A frame that becomes a still image, or stops being one, draws its labels again.
+        if (!init || (environment.medium === 'static') === still) return
+        still = !still
+        build(init)
+        update(client)
+      },
     },
     {capabilities: {changeHighlighting: 'supported'}},
   )

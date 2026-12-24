@@ -3,7 +3,8 @@
 //! or pinned requirements files), read from the revision's files without Python and without installing anything.
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
-//! [`projects_stage`] ([`STAGE_PROJECTS`]) reads `pyproject.toml` (a uv workspace's members too) and chooses the [`Manager`]
+//! [`projects_stage`] ([`STAGE_PROJECTS`]) reads `pyproject.toml` (a uv workspace's members too) and what setuptools
+//! declares beside it ([`setuptools::read`]), and chooses the [`Manager`]
 //! ([`Options`]), [`lockfile()`] ([`STAGE_LOCKFILE`]) reads its lockfile (or requirements files) and applies what it
 //! records the projects declaring, and [`graph_stage`] ([`STAGE_GRAPH`]) draws the projects, the packages and what
 //! depends on what. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can
@@ -47,6 +48,7 @@ mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
+pub mod setuptools;
 mod version;
 
 pub use graph::{Graph, Project, graph};
@@ -93,6 +95,14 @@ pub struct Database<'c> {
     /// The projects, the root first, by [`STAGE_PROJECTS`]; [`STAGE_LOCKFILE`] applies what the lockfile records them
     /// declaring.
     pub projects: Vec<Project>,
+    /// Whether anything declares the projects' dependencies where this extractor reads them, by [`STAGE_PROJECTS`]: a
+    /// lockfile, requirements files, a manifest's dependency tables (empty or not), or setuptools' `install_requires` or
+    /// `extras_require` ([`setuptools::read`]). Without one, the limitations say so, so a graph of the project alone
+    /// never passes for a project without dependencies.
+    pub declared: bool,
+    /// What declares dependencies but isn't read (a computed `install_requires` in `setup.py`), by [`STAGE_PROJECTS`],
+    /// each located where it is declared and said in the limitations.
+    pub unread: Vec<Diagnostic>,
     /// The lockfile, or the requirements files standing in for one, by [`STAGE_LOCKFILE`].
     pub lockfile: Option<Lockfile>,
     /// Each project's entity ID, with its index into [`Database::projects`], by [`STAGE_GRAPH`].
@@ -117,6 +127,8 @@ impl<'c> Database<'c> {
             manager: None,
             requirement_files: vec![],
             projects: vec![],
+            declared: false,
+            unread: vec![],
             lockfile: None,
             project_ids: BTreeMap::new(),
             packages: BTreeMap::new(),
@@ -161,12 +173,18 @@ impl<'c> Database<'c> {
         // The subject is the project: its manifest, a lockfile or its requirements files. Its anchor is whichever of
         // them this revision has, else the manifest, so a revision without the project (before it was added) is absent
         // and has no packages, and one lockfile's absence beside another's isn't a missing input.
+        let setup_files = [setuptools::SETUP_CFG, setuptools::SETUP_PY].map(|name| format!("{base}{name}"));
         let anchor = if present.contains(manifest_path.as_str()) {
             manifest_path.clone()
         } else if let Some(name) = lockfiles.first() {
             format!("{base}{name}")
+        } else if let Some(file) = requirement_files.first() {
+            file.clone()
         } else {
-            requirement_files.first().cloned().unwrap_or_else(|| manifest_path.clone())
+            setup_files
+                .into_iter()
+                .find(|file| present.contains(file.as_str()))
+                .unwrap_or_else(|| manifest_path.clone())
         };
         if !cx.subject_exists(&anchor)? {
             return Ok(());
@@ -180,7 +198,16 @@ impl<'c> Database<'c> {
             None => None,
         };
         self.manager = crate::manager(manager, manifest.as_ref(), &lockfiles, !requirement_files.is_empty())?;
-        self.projects = projects(cx, files, &base, manifest.as_ref())?;
+        let mut projects = projects(cx, files, &base, manifest.as_ref())?;
+        let mut setuptools = setuptools::read(manifest.as_ref(), &base, &|path| self.read(path, UNREADABLE_SETUP))?;
+        setuptools.apply(&mut projects);
+        self.declared = !lockfiles.is_empty() || !requirement_files.is_empty() || setuptools.declared(&projects);
+        self.unread = setuptools.unread;
+        let nothing = (!self.declared).then(|| Diagnostic::new(NOTHING_DECLARED));
+        for diagnostic in self.unread.iter().chain(&nothing) {
+            cx.warn(diagnostic.clone());
+        }
+        self.projects = projects;
         (self.base, self.manifest, self.requirement_files) = (base, manifest, requirement_files);
         Ok(())
     }
@@ -247,17 +274,23 @@ impl<'c> Database<'c> {
         if let Some(version) = lockfile.and_then(|l| l.version.clone()) {
             metadata["lockfileVersion"] = version;
         }
-        let mut limitations: Vec<&str> = vec![];
+        let nothing = (!self.declared).then_some(NOTHING_DECLARED);
+        let mut limitations: Vec<&str> = self
+            .unread
+            .iter()
+            .map(|diagnostic| diagnostic.message.as_str())
+            .chain(nothing)
+            .collect();
         match (manager, lockfile) {
             (Some(Manager::Requirements), Some(lockfile)) => {
                 metadata["requirements"] = json!(self.requirement_files);
                 limitations.push(
-                    "Requirements files record no dependency graph: each pinned requirement is a direct dependency of the project, unless `# via` annotations from pip-compile or uv pip compile say what pulls it in. Packages the files don't pin aren't in the graph.",
+                    "Requirements files record no dependency graph: each requirement is a direct dependency of the project, unless `# via` annotations from pip-compile or uv pip compile say what pulls it in. A requirement that declares a range rather than pinning one version with `==` shows its specifier without a resolved version, and what it pulls in isn't in the graph.",
                 );
                 if !lockfile.skipped.is_empty() {
                     metadata["skipped"] = json!(lockfile.skipped);
                     limitations.push(
-                        "Requirement lines that don't pin one version with `==` (ranges, URLs, editable installs) aren't in the graph; metadata.skipped lists them.",
+                        "Requirement lines that name no package to install from an index (URLs, paths, archives, editable installs) aren't in the graph; metadata.skipped lists them.",
                     );
                 }
             }
@@ -482,6 +515,12 @@ pub fn project(manifest: &Manifest, directory: &str) -> Result<Project> {
 
 /// The summary of a `pyproject.toml` that isn't TOML.
 const NOT_TOML: &str = "A pyproject.toml doesn't parse as TOML: fix it";
+
+/// The limitation of a project nothing declares dependencies for where this extractor reads them.
+pub const NOTHING_DECLARED: &str = "No dependency source was found: no lockfile or requirements files, no dependencies in pyproject.toml, and no install_requires or extras_require in setup.cfg or setup.py. The graph has only the project, which doesn't mean it has no dependencies.";
+
+/// The summary of a `setup.cfg` or `setup.py` that can't be read.
+const UNREADABLE_SETUP: &str = "A setup.cfg or setup.py can't be read: save it as UTF-8, at most 32 MiB";
 
 /// The summary of a `pyproject.toml` that can't be read.
 const UNREADABLE_MANIFEST: &str = "A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB";

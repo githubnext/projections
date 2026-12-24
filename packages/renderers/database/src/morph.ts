@@ -1,6 +1,6 @@
 import {lerp, lerpBox, smooth} from './fading.js'
 import {morphGroups} from './group-frames.js'
-import type {FrameColumn, FrameLink, FrameTable, SchemaFrame} from './frame.js'
+import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {sideX} from './links.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
 
@@ -19,7 +19,11 @@ function places(tables: readonly FrameTable[]): Places {
   )
 }
 
-/** A card's rows between two layouts: rows both have move, rows only one has fade, never more present than the card has room. */
+/**
+ * A card's rows between two layouts: rows both have move, and rows only one has fade. One arriving is never more present
+ * than the card has room for it; one leaving fades out where it was, as the card closes, rather than going at once as
+ * the card's edge passes it (an edge can cross a whole row in a frame).
+ */
 function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], mix: number, height: number): FrameColumn[] {
   const before = new Map(from.map(row => [row.change.id, row]))
   const after = new Set(to.map(row => row.change.id))
@@ -35,7 +39,33 @@ function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], 
         opacity: lerp(old.opacity, row.opacity, mix),
       }
     }),
-    ...from.filter(row => !after.has(row.change.id)).map(row => ({...row, opacity: row.opacity * leaving(mix) * room(row)})),
+    ...from.filter(row => !after.has(row.change.id)).map(row => ({...row, opacity: row.opacity * leaving(mix)})),
+  ]
+}
+
+/**
+ * A card's box while it moves (`box`, from `was`), kept tall enough for the rows only its old layout has (`from`, not
+ * in `to`) as they fade out: its edge, which clips what it holds, follows them in as they go, rather than cutting a row
+ * still drawn.
+ */
+function closing(box: SchemaBox, was: SchemaBox, from: readonly FrameColumn[], to: readonly FrameColumn[], mix: number): SchemaBox {
+  const kept = new Set(to.map(row => row.change.id))
+  const leavingRows = from.filter(row => !kept.has(row.change.id) && row.opacity > 0)
+  // No taller than the card was drawn as the move starts: a move that starts mid-move holds what was still drawn.
+  const foot = Math.min(was.height, Math.max(0, ...leavingRows.map(row => row.top + row.height)))
+  return foot > box.height ? {...box, height: box.height + (foot - box.height) * leaving(mix)} : box
+}
+
+/** Tags between two frames: those both draw blend, those only one draws fade in or out in their slots. */
+function morphTags(from: readonly FrameTag[], to: readonly FrameTag[], mix: number): FrameTag[] {
+  const before = new Map(from.map(tag => [tag.change.id, tag]))
+  const after = new Set(to.map(tag => tag.change.id))
+  return [
+    ...to.map(tag => {
+      const old = before.get(tag.change.id)
+      return {...tag, opacity: old ? lerp(old.opacity, tag.opacity, mix) : tag.opacity * arriving(mix)}
+    }),
+    ...from.filter(tag => !after.has(tag.change.id)).map(tag => ({...tag, opacity: tag.opacity * leaving(mix)})),
   ]
 }
 
@@ -52,7 +82,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     ...to.tables.map(table => {
       const old = before.get(table.change.id)
       if (!old) return {...table, opacity: table.opacity * arriving(mix)}
-      const box = lerpBox(old.box, table.box, mix)
+      const box = closing(lerpBox(old.box, table.box, mix), old.box, old.columns, table.columns, mix)
       return {
         ...table,
         box,
@@ -134,5 +164,15 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
       }),
   ]
   const groups = morphGroups(from.groups, to.groups, mix, tables)
-  return {...to, width: lerp(from.width, to.width, mix), height: lerp(from.height, to.height, mix), tables, links, groups}
+  const tagMove = {origin: from, to: to.tags.map(tag => tag.change.id), mix}
+  return {
+    ...to,
+    width: lerp(from.width, to.width, mix),
+    height: lerp(from.height, to.height, mix),
+    tables,
+    links,
+    groups,
+    tags: morphTags(from.tags, to.tags, mix),
+    tagMove,
+  }
 }

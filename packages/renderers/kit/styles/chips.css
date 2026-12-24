@@ -64,7 +64,7 @@
    * chip's width. With growth in 64ths (as `Chip` sets it), every width a sign takes is a whole layout unit, so the
    * room a line keeps for its signs adds up to exactly what they take.
    */
-  --pk-chip-sign-width: round(0.6em, 1px);
+  --pk-chip-sign-width: round(nearest, 1em, 2px);
   --pk-chip-sign-gap: round(0.35em, 1px);
   --pk-chip-sign-room: calc(var(--pk-chip-sign-width) + var(--pk-chip-sign-gap));
 }
@@ -137,8 +137,8 @@
   text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
 }
 /*
- * The sign: a monospace glyph in a box about 0.6em wide and a gap after it. A growing sign
- * (`--projections-grow`, 0 to 1) scales from its inline start and widens its box and gap with it, so at 0 the chip
+ * The sign: its change's icon (`ChangeSign`), 1em square, and a gap after it. A growing sign
+ * (`--projections-grow`, 0 to 1) widens its box and gap, its icon growing with the box, so at 0 the chip
  * is exactly an unsigned one.
  */
 .pk-chip-sign {
@@ -146,15 +146,17 @@
   width: calc(var(--projections-grow, 1) * var(--pk-chip-sign-width));
   /* With the body's gap after it, the sign's gap: whole when the sign is, none when it is. */
   margin-inline-end: calc(var(--projections-grow, 1) * var(--pk-chip-sign-gap) - 0.35em);
+  /* On the first line, as the chip's dot is: centered on it, on a whole pixel, however the label wraps. */
+  translate: 0 round(down, calc((round(up, 1lh, 1px) - round(nearest, 1em, 2px)) / 2), 1px);
+  /* Its icon fits the box as it widens (`mask-size: contain`), so it grows with it, scaled once. */
   opacity: var(--projections-grow, 1);
-  scale: var(--projections-grow, 1);
-  transform-origin: left center;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-weight: var(--projections-font-weight-semibold);
   color: color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--muted));
 }
-/* No nested change colors: an unpainted chip, inside an item marked around it, says its change by its glyph alone. */
+/* Above the kit's icon centring (status.css): the sign keeps to the first line. */
+.pk .pk-chip-sign {
+  align-self: flex-start;
+}
+/* No nested change colors: an unpainted chip, inside an item marked around it, says its change by its sign's icon alone. */
 .pk .pk-chip:not([data-change]) .pk-chip-sign {
   color: var(--muted);
 }

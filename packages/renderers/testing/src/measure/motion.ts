@@ -8,7 +8,18 @@ import {shownRoutes} from './routes.js'
 
 declare global {
   /** The recording under way in this renderer document, if one is. */
-  var projectionsMotion: {frames: MotionFrame[]; start: number; stop: () => void; drawn: (ms: number) => MotionFrame} | undefined
+  var projectionsMotion:
+    | {
+        frames: MotionFrame[]
+        start: number
+        stop: () => void
+        drawn: (ms: number) => MotionFrame
+        /** When the view change being watched landed (`motionLanded`), ms from the start. */
+        landed?: number
+        /** How far `motionQuiet` has compared the frames: the index of the last frame that differed from the one before. */
+        changed: {checked: number; index: number}
+      }
+    | undefined
 }
 
 /**
@@ -30,10 +41,14 @@ function drawnAs(element: Element, id: string): string {
  * part-transparent, fading in or out (`motionFadingOpacity`); the keys of those inside a picture that moves itself
  * (`ownViewChangeAttribute`); and the labels drawn and visible (`drawnLabels`).
  */
-function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' | 'fadingLabels'> {
+function drawnItems(
+  named: Map<Element, string>,
+): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'drawings' | 'unnamed' | 'labels' | 'fadingLabels'> {
   const items: Record<string, [number, number, number, number]> = {}
+  const naming = new Map<Element, string>()
   const fading: string[] = []
   const own: string[] = []
+  const drawings: Record<string, string> = {}
   const seen = new Map<string, number>()
   const cache: OpacityCache = new Map()
   const [top, bottom] = [-innerHeight * motionBand, innerHeight * (1 + motionBand)]
@@ -48,11 +63,37 @@ function drawnItems(): Pick<MotionFrame, 'items' | 'fading' | 'own' | 'labels' |
     if (!element.checkVisibility({visibilityProperty: true, opacityProperty: true})) continue
     const key = repeat ? `${id}#${repeat}` : id
     items[key] = [x, y, width, height]
+    naming.set(element, key)
+    if (id !== entity) drawings[key] = entity
     if (effectiveOpacity(element, cache) < motionFadingOpacity) fading.push(key)
     if (element.closest(`[${ownViewChangeAttribute}]`)) own.push(key)
   }
+  const unnamed = stillDrawn(named, naming)
+  named.clear()
+  for (const [element, key] of naming) named.set(element, key)
   const labels = drawnLabels(cache)
-  return {items, ...(fading.length ? {fading} : {}), ...(own.length ? {own} : {}), ...labels}
+  return {
+    items,
+    ...(fading.length ? {fading} : {}),
+    ...(own.length ? {own} : {}),
+    ...(Object.keys(drawings).length ? {drawings} : {}),
+    ...(unnamed.length ? {unnamed} : {}),
+    ...labels,
+  }
+}
+
+/**
+ * The keys of the items the frame before drew (`named`, each element by its key) whose element is still drawn and
+ * visible now but names no item (`naming` hasn't it): its `data-entity-id` taken off while it stays where it was.
+ */
+function stillDrawn(named: ReadonlyMap<Element, string>, naming: ReadonlyMap<Element, string>): string[] {
+  const kept: string[] = []
+  for (const [element, key] of named) {
+    if (naming.has(element) || !element.isConnected) continue
+    const {width, height} = element.getBoundingClientRect()
+    if ((width || height) && element.checkVisibility({visibilityProperty: true, opacityProperty: true})) kept.push(key)
+  }
+  return kept
 }
 
 /**
@@ -85,14 +126,16 @@ export function motionStart({routes = false}: {routes?: boolean} = {}): void {
   const frames: MotionFrame[] = []
   const start = performance.now()
   let handle = 0
-  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(), routes: drawnRoutes()} : {ms, ...drawnItems()})
+  // Each element drawn in the last frame, by the item it drew, to tell one still drawn unnamed from one gone.
+  const named = new Map<Element, string>()
+  const drawn = (ms: number): MotionFrame => (routes ? {ms, ...drawnItems(named), routes: drawnRoutes()} : {ms, ...drawnItems(named)})
   const record = (now: number) => {
     frames.push(drawn(now - start))
     handle = requestAnimationFrame(record)
   }
   frames.push(drawn(0))
   handle = requestAnimationFrame(record)
-  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle), drawn}
+  globalThis.projectionsMotion = {frames, start, stop: () => cancelAnimationFrame(handle), drawn, changed: {checked: 0, index: 0}}
 }
 
 /** Ends the recording and returns its frames, the last drawn now; none when no recording was started. */
@@ -123,6 +166,49 @@ export function motionFrames(): Promise<void> {
 }
 
 /**
+ * Everything a frame records but when it was drawn (items, routes, labels and what fades), to compare frames by: a
+ * label that moves or fades while its cards stand still is still part of the move.
+ */
+const drawnPlaces = (frame: MotionFrame | undefined) => {
+  if (!frame) return ''
+  const {ms: _ms, ...drawn} = frame
+  return JSON.stringify(drawn)
+}
+
+/** Marks the view change the recording watches as landed now: `motionQuiet` counts its quiet from here at the earliest. */
+export function motionLanded(): void {
+  const recording = globalThis.projectionsMotion
+  if (recording) recording.landed = performance.now() - recording.start
+}
+
+/** How long a recorded view has drawn nothing new (`motionQuiet`), ms, and in how many frames since. */
+export interface MotionQuiet {
+  quietMs: number
+  stillFrames: number
+}
+
+/**
+ * How long the recorded view has drawn everything a frame records (items, routes, labels and what fades) as it drew
+ * it last, ms: from the last frame that drew any of them elsewhere, or from when it landed (`motionLanded`) if that was
+ * later, to the latest frame recorded; and how many frames since then have drawn them so. Both count only frames drawn,
+ * so a view whose frames have stalled isn't quiet however long it waits. Nothing quiet without a recording.
+ */
+export function motionQuiet(): MotionQuiet {
+  const recording = globalThis.projectionsMotion
+  if (!recording) return {quietMs: 0, stillFrames: 0}
+  const {frames, changed} = recording
+  // Each frame is compared once, with the one before it, however often the recording is asked.
+  for (let index = Math.max(1, changed.checked + 1); index < frames.length; index++) {
+    if (drawnPlaces(frames[index]) !== drawnPlaces(frames[index - 1])) changed.index = index
+    changed.checked = index
+  }
+  const since = Math.max(recording.landed ?? 0, frames[changed.index]?.ms ?? 0)
+  let stillFrames = 0
+  for (let index = frames.length - 1; index > changed.index && (frames[index]?.ms ?? 0) > since; index--) stillFrames++
+  return {quietMs: Math.max(0, (frames.at(-1)?.ms ?? 0) - since), stillFrames}
+}
+
+/**
  * Whether the view has come to rest: once `motionStillFrames` more frames are recorded, every item (and every route,
  * where the recording reads them) is drawn in the same place in each of them. False without a recording.
  */
@@ -131,8 +217,7 @@ export async function motionStill(): Promise<boolean> {
   if (!recording) return false
   await afterFrames(motionStillFrames)
   const last = recording.frames.slice(-motionStillFrames)
-  // Its routes too, where it records them: a route can still be moving into place round cards at rest.
-  const drawn = (frame: MotionFrame | undefined) => JSON.stringify([frame?.items, frame?.routes])
-  const first = drawn(last[0])
-  return last.length === motionStillFrames && last.every(frame => drawn(frame) === first)
+  // Its routes and labels too: a route or label can still be moving into place round cards at rest.
+  const first = drawnPlaces(last[0])
+  return last.length === motionStillFrames && last.every(frame => drawnPlaces(frame) === first)
 }

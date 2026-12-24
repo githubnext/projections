@@ -293,9 +293,11 @@ what they say and the layout reflows into their room: `Fold` and grid folds draw
 their count as text with no glyph or Hide, `DataTable` draws plain headings with
 no sort arrow, graph cards keep a fold's label with no expander (and no room for
 one), and the graph footer's Inspect button and generated views' toggles are
-left out. Wrap a control of your own in `Interactive`, with a `still` form where
-its words still matter; the `still-controls` check finds any that remains.
-[Still images](still-images.md) has an example.
+left out. For a control of your own, use `Control`, the kit's content button
+(`.pk-button`), which draws its `still` form, or nothing, in a still image; wrap
+one `Control` can't draw, such as an SVG group, in `Interactive`. The
+`still-controls` check finds any that remains. [Still images](still-images.md)
+has an example.
 
 ## Layout components
 
@@ -478,11 +480,12 @@ changed ones inline in their change hue, and keep the list's own gap. The
   `renamed`). A changed chip is painted in its hue, a removed one struck through
   and muted, all fading with `emphasis` (or, left out, the `--emphasis` of the
   item around it), so a chip at an endpoint reads plain; assistive technology
-  hears the change in words. `sign` adds the diff's `+`, `−` or `~` before the
-  label (on a timeline it [grows in place](change-emphasis.md#growing-signs));
-  the sign, dot and trailing content stay by a wrapped label's first line. Set
-  `paint={false}` for a chip that arrives or leaves with an item already marked
-  around it, so change colors never nest: its sign and words still say it.
+  hears the change in words. `sign` adds the change's icon (`signIcons`) before
+  the label (on a timeline it
+  [grows in place](change-emphasis.md#growing-signs)); the sign, dot and
+  trailing content stay by a wrapped label's first line. Set `paint={false}` for
+  a chip that arrives or leaves with an item already marked around it, so change
+  colors never nest: its sign and words still say it.
 - **Status tab.** `status` hangs a `StatusTab` of that change under the chip,
   fading with `emphasis`. The chip reserves the tab's width at every frame, so
   it is never narrower than its tab and never changes width; put such chips in
@@ -508,8 +511,8 @@ leave or change.
 ## HTTP routes
 
 `HttpRoute({method, path, was?})` draws a route as its method in a pill, then
-its path in the code font on one line, cut short where it doesn't fit (the whole
-route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+its path as code on one line, a density cut (`densityCut`) where it doesn't fit
+(the whole route its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
 (framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
 `undefined` for a label that doesn't start with one of `httpMethods`. A route
 several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.

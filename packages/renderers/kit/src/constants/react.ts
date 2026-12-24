@@ -211,6 +211,16 @@ export const edgeLabelMetrics = {
   baseline: 4,
   /** How many points a cubic adds to a route's chain (`Spline`): two handles and its end. */
   cubicStride: 3,
+  /**
+   * How steeply a route must run at a point, as the cosine of its way against the vertical, for a pill to hang from it
+   * there, its first letter on the line (`hangPoints`).
+   */
+  hangSteepness: 0.9,
+  /**
+   * How far past its box a pill placed off its run (`placeEdgeLabels`' second pass) keeps from every other line, in
+   * layout units: a border's width, so a pill drawn off its usual place never reads as touching another arrow.
+   */
+  borderClearance: 1,
 } as const
 
 /**
@@ -229,3 +239,9 @@ export const equalWidthSlack = 0.5
 
 /** How far a box's width may move without what is laid out in it being measured again: less than any line's room changes by. */
 export const layoutFitWidthSlack = 0.01
+/**
+ * A tray's change counts, in user units (decision 0044): each count's change icon (`svgIcon`, a bare glyph in an odd
+ * 11-unit image at its start) inks from `inkStart` to `inkEnd` across; its count is `markGap` from that ink, and the
+ * icon's ink `pairGap` from the words or the count before it.
+ */
+export const trayCountSpacing = {inkStart: 2, inkEnd: 9, markGap: 2, pairGap: 8} as const

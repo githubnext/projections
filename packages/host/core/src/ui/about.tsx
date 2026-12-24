@@ -1,4 +1,4 @@
-import {GitCommitHorizontal, Info, ShieldCheck, TriangleAlert} from 'lucide-react'
+import {CloudDownload, GitCommitHorizontal, Info, ShieldCheck, TriangleAlert} from 'lucide-react'
 import type {Diagnostic} from '@githubnext/projections-schemas'
 import type {ProjectionController} from '../projection.js'
 import {comparatorKind, type ComparisonMade} from '../compare.js'
@@ -73,13 +73,14 @@ export function ComparatorLine({
 
 /**
  * An About button ("About this projection") whose popover holds the title, schema and counts, the active renderer,
- * the comparator, the diagnostics and limitations, and last the `notices` not shown above the stage: those a person
+ * where each side that came from the network came from, the comparator, the diagnostics and limitations, and last the `notices` not shown above the stage: those a person
  * dismissed there, and those the surface keeps here. A dot marks error diagnostics.
  */
 export function InfoButton({
   projection: p,
   comparator,
   comparisonMade,
+  networkSources = none,
   diagnostics = none,
   notices = none,
 }: {
@@ -87,6 +88,8 @@ export function InfoButton({
   comparator?: {id: string; digest: string} | undefined
   /** Where the comparison was made (`ComparisonMade`); `here` by default. */
   comparisonMade?: ComparisonMade | undefined
+  /** Where each side that came from the network came from (`networkSources`), one line each. */
+  networkSources?: readonly string[] | undefined
   diagnostics?: readonly Diagnostic[] | undefined
   notices?: readonly ViewNotice[] | undefined
 }) {
@@ -119,6 +122,15 @@ export function InfoButton({
           <span className="pj:min-w-0">{p.renderer.origin}</span>
         </p>
       )}
+      {networkSources.map(source => (
+        <p
+          key={source}
+          className="ph-info-network pj:flex pj:min-w-0 pj:items-start pj:gap-1.5 pj:break-words pj:text-xs pj:text-muted-foreground"
+        >
+          <CloudDownload aria-hidden="true" className="pj:mt-px pj:size-3.5 pj:shrink-0" />
+          <span className="pj:min-w-0">{source}</span>
+        </p>
+      ))}
       {comparator && <ComparatorLine comparator={comparator} made={comparisonMade} />}
       {(diagnostics.length > 0 || limitations.length > 0) && (
         <section

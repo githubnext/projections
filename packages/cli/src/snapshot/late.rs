@@ -42,6 +42,7 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut C
         options.width,
         options.height,
         options.theme,
+        options.step.as_ref(),
     ) {
         return Err(readiness::PageFailed(message).into());
     }
@@ -75,6 +76,7 @@ pub(super) fn past(error: anyhow::Error, options: &Capture, deadline: Instant) -
             options.width,
             options.height,
             options.theme,
+            options.step.as_ref(),
             options.timeout,
         )
     })
@@ -107,6 +109,7 @@ mod tests {
                 2560,
                 800,
                 super::super::Theme::Light,
+                None,
                 Duration::from_secs(60),
             )
         };

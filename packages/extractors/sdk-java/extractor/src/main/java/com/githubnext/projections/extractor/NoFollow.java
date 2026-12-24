@@ -54,7 +54,7 @@ final class NoFollow {
     }
 
     /**
-     * An open that took too long and was left running. The directory it opens relative to can't be closed until it
+     * An open that took too long, or whose thread was interrupted, and was left running. The directory it opens relative to can't be closed until it
      * finishes ({@code close} waits for it), so whoever owns that directory closes it on another thread.
      */
     static final class StalledException extends IOException {
@@ -166,11 +166,7 @@ final class NoFollow {
         try {
             return opened.get(seconds, TimeUnit.SECONDS);
         } catch (TimeoutException waiting) {
-            opened.thenAccept(late -> {
-                if (late != null) {
-                    closeQuietly(late);
-                }
-            });
+            closeWhenOpened(opened);
             throw new StalledException("Not a regular file or directory: " + shown + " didn't open in " + seconds
                     + " seconds, as a FIFO waiting for a writer doesn't", waiting);
         } catch (ExecutionException failed) {
@@ -180,9 +176,20 @@ final class NoFollow {
             }
             throw new IOException("Cannot open " + shown, cause);
         } catch (InterruptedException interrupted) {
+            // Given up on as a stalled open is: its directory closes on another thread, and the interrupt stays set.
+            closeWhenOpened(opened);
             Thread.currentThread().interrupt();
-            throw new IOException("Interrupted opening " + shown, interrupted);
+            throw new StalledException("Interrupted opening " + shown, interrupted);
         }
+    }
+
+    /** Closes what {@code opening} opens, if it ever does, once nothing waits for it. */
+    private static <T extends Closeable> void closeWhenOpened(CompletableFuture<T> opening) {
+        opening.thenAccept(late -> {
+            if (late != null) {
+                closeQuietly(late);
+            }
+        });
     }
 
     /** All of {@code channel}, failing past {@code maxBytes}: the file may grow while it is read. */

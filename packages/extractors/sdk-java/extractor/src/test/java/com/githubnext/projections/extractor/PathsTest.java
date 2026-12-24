@@ -194,6 +194,32 @@ final class PathsTest {
     }
 
     @Test
+    void returnsPromptlyWhenAReadStalledOnAFifoIsInterrupted() throws Exception {
+        Path root = Files.createTempDirectory("projections-java-fifo-interrupt");
+        if (!NoFollow.available(root) || new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() != 0) {
+            return;
+        }
+        Thread reading = Thread.currentThread();
+        Thread interrupter = new Thread(() -> {
+            try {
+                Thread.sleep(300);
+            } catch (InterruptedException stopped) {
+                return;
+            }
+            reading.interrupt();
+        });
+        long start = System.nanoTime();
+        interrupter.start();
+        // Opening the FIFO as a directory waits for a writer that never comes; the interrupt gives up on it.
+        NoFollow.StalledException stalled = assertThrows(
+                NoFollow.StalledException.class, () -> NoFollow.readBeneath(root, List.of("pipe", "a.txt"), root.resolve("pipe/a.txt"), 8));
+        assertTrue(stalled.getMessage().startsWith("Interrupted opening "), stalled.getMessage());
+        assertTrue(Thread.interrupted(), "the interrupt stays set for the caller");
+        assertTrue(System.nanoTime() - start < 10_000_000_000L, "the read returned rather than waited for a writer");
+        interrupter.join();
+    }
+
+    @Test
     void closesWhatAnAbandonedOpenOpensLate() throws Exception {
         java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         assertThrows(NoFollow.StalledException.class, () -> NoFollow.bounded(() -> {

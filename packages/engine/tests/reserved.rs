@@ -61,3 +61,46 @@ fn a_basis_with_one_part_named_like_a_reserved_form_is_still_a_basis_with_its_di
     assert_eq!(generated.len(), 1);
     assert_eq!(generated[0].basis, basis_digest(&basis).unwrap());
 }
+
+#[test]
+fn data_itself_is_never_escaped_so_its_own_tilde_key_is_its_own() {
+    let volatile = json!([{"path": "/data/exactNumber", "tolerance": {"absolute": 50}}]);
+    let run = |value: i64| extraction(json!({"~exactNumber": value}), volatile.clone());
+    let variation = vary(&run(100), &run(110)).unwrap();
+    assert!(variation.within.is_empty(), "{variation:?}");
+    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
+}
+
+#[test]
+fn a_wildcard_binds_the_name_the_extractor_wrote_where_only_the_basis_map_is_escaped() {
+    let declaration = json!([{"path": "/data/items/*/summary", "generated": true, "basis": "/data/bases/*"}]);
+    let run = |input: &str| {
+        extraction(
+            json!({"items": {"exactNumber": {"summary": "Sums"}, "note": "n"}, "bases": {"exactNumber": {"input": input}}}),
+            declaration.clone(),
+        )
+    };
+    let normalized = normalize(&run("a"), "").unwrap();
+    assert_eq!(normalized["entities"][0]["data"]["bases"], json!({"~exactNumber": {"input": "a"}}));
+    assert_eq!(
+        generated_values(&normalized)[0].basis,
+        basis_digest(&json!({"input": "a"})).unwrap()
+    );
+    let variation = vary(&run("a"), &run("b")).unwrap();
+    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
+    assert_eq!(variation.beyond[0].because, ["input"], "{variation:?}");
+}
+
+#[test]
+fn a_changed_basis_part_named_like_a_reserved_form_is_said_by_its_own_name() {
+    let declaration = json!([{"path": "/data/summary", "generated": true, "basis": "/data/summaryBasis"}]);
+    let run = |part: &str| {
+        extraction(
+            json!({"summary": "Sums", "summaryBasis": {"exactNumber": part}}),
+            declaration.clone(),
+        )
+    };
+    let variation = vary(&run("sha256:a"), &run("sha256:b")).unwrap();
+    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
+    assert_eq!(variation.beyond[0].because, ["exactNumber"], "{variation:?}");
+}

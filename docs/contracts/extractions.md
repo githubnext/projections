@@ -226,8 +226,13 @@ exact number. The Engine rejects a name it doesn't list
 - **Paths.** A volatile `path`, a tolerance's `spread` and a generated value's
   `basis` name keys as the extractor wrote them. A segment such as `exactNumber`
   also finds the one-key object escaping it (`~exactNumber`), so
-  `/data/value/exactNumber` still resolves, and a basis part named like a
-  reserved form keeps its name and its digest.
+  `/data/value/exactNumber` still resolves, a `*` binds the name the extractor
+  wrote, and a basis part named like a reserved form keeps its name and its
+  digest. `data` itself is never escaped.
+- **Limits.** A comparison saved before its extractions' items needed escaping
+  can name a varied path through the literal key (`/data/value/exactNumber`),
+  which now reads `/data/value/~0exactNumber`: its extractions still load, but
+  the saved comparison doesn't verify against them, so compare them again.
 
 A definition's `inputs` and a comparator's options have no writer: people write
 them. A definition opts in with the same `reservedForms` field, and its author

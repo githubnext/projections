@@ -396,75 +396,80 @@ test('every release attaches the package tarball, proved with the release CLI in
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
 })
 
-/** Runs the release approval's environment check against canned API replies: `{path: [status, body]}`. */
-async function checkEnvironment(t, replies) {
-  const run = (await workflow('release-approval.yml')).jobs.check.steps[0].run
-  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-approval-'))
-  t.after(() => rm(directory, {recursive: true, force: true}))
-  await writeFile(path.join(directory, 'replies.json'), JSON.stringify(replies))
-  // curl -sS --retry 3 -o FILE -w '%{http_code}' -H ... URL: writes the reply's body to FILE and prints its status.
-  const curl = path.join(directory, 'curl')
-  await writeFile(
-    curl,
-    `#!/usr/bin/env node
-const {readFileSync, writeFileSync} = require('node:fs')
-const args = process.argv.slice(2)
-const url = new URL(args.at(-1))
-const replies = JSON.parse(readFileSync(${JSON.stringify(path.join(directory, 'replies.json'))}, 'utf8'))
-const [status, body] = replies[url.pathname + url.search] ?? [404, {message: 'Not Found'}]
-writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(body))
-process.stdout.write(String(status))
-`,
+test('npm publishing, once configured, needs a protected npm environment', async t => {
+  const {configured} = (await workflow('publish-npm.yml')).jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.NPM_PUBLISHING }}')
+  // GitHub would create a missing environment unprotected, and npm's trusted publisher names no branch.
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'npm', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'npm')
+})
+
+test('every release attaches the Java SDK as a Maven repository, proved on Java 17 with its jars alone', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['maven-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const java = steps.find(step => step.uses?.startsWith('actions/setup-java@'))
+  assert.equal(java.with['java-version'], '17', "the SDK's floor")
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the Maven repository').run
+  assert.match(pack, /node packages\/extractors\/sdk-java\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack, /node packages\/extractors\/sdk-java\/scripts\/check-maven\.mjs --zip "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the Maven proof refuses a testing POM that doesn't give its resolver the SDK", async () => {
+  const {pomProblems} = await import('../../extractors/sdk-java/scripts/check-maven.mjs')
+  const {artifacts} = await import('../../extractors/sdk-java/scripts/release-asset.mjs')
+  const testing = artifacts.find(artifact => artifact.artifactId === 'projections-extractor-testing')
+  const pom = await read('packages/extractors/sdk-java/extractor-testing/pom.xml')
+  const version = /<artifactId>projections-extractor-testing<\/artifactId>\s*<version>([^<]+)</u.exec(pom)[1]
+  assert.deepEqual(pomProblems(pom, testing, version), [])
+  const missing = "projections-extractor-testing: its POM doesn't depend on projections-extractor"
+  const without = pom.replace(/<dependency>[\s\S]*?<\/dependency>/u, '')
+  assert.ok(
+    pomProblems(without, testing, version).some(problem => problem.startsWith(missing)),
+    'the dependency removed',
   )
-  await chmod(curl, 0o755)
-  const result = spawnSync('bash', ['-c', run], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${directory}${path.delimiter}${process.env.PATH}`,
-      GH_TOKEN: 'token',
-      ENVIRONMENT: 'release',
-      TAGS: 'v*.*.*',
-      GITHUB_API_URL: 'https://api.github.com',
-      GITHUB_SERVER_URL: 'https://github.com',
-      GITHUB_REPOSITORY: 'githubnext/projections',
-    },
-  })
-  return {code: result.status, output: result.stdout + result.stderr}
-}
-
-test('a release waits for a person to approve the release environment, which must be protected, and only then is attested', async t => {
-  const {check, approve} = (await workflow('release-approval.yml')).jobs
-  assert.deepEqual(check.permissions, {actions: 'read'})
-  assert.deepEqual(check.steps[0].env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'release', TAGS: 'v*.*.*'})
-  assert.deepEqual(approve.needs, ['check', 'local-checksums', 'global-checksums'], "dist's checksum files are rewritten first")
-  assert.equal(approve.environment, 'release')
-  assert.deepEqual(approve.permissions, {attestations: 'write', 'id-token': 'write'})
-  for (const step of [...check.steps, ...approve.steps]) {
-    if (step.uses) assertLocked('release-approval.yml', step.uses)
-    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  for (const marked of ['<optional>true</optional>', '<scope>test</scope>', '<scope> provided </scope>']) {
+    const weakened = pom.replace('</dependency>', `${marked}</dependency>`)
+    assert.ok(
+      pomProblems(weakened, testing, version).some(problem => problem.startsWith(missing)),
+      marked,
+    )
   }
-  // Every file announce attaches: every artifacts-* artifact but the granular manifests.
-  assert.deepEqual(approve.steps[0].with, {pattern: 'artifacts-*', path: 'artifacts', 'merge-multiple': true})
-  assert.match(approve.steps[1].run, /rm -f artifacts\/\*-dist-manifest\.json/u)
-  assert.ok(approve.steps[2].uses.startsWith('actions/attest@'))
-  assert.equal(approve.steps[2].with['subject-path'], 'artifacts/*')
+  assert.deepEqual(pomProblems(pom.replace('</dependency>', '<scope>compile</scope></dependency>'), testing, version), [])
+})
 
-  const environment = '/repos/githubnext/projections/environments/release'
+/**
+ * Holds an environment check (release-approval.yml's, publish-npm.yml's) to failing closed: it passes only when the
+ * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.
+ */
+async function assertEnvironmentCheck(t, run, name) {
+  const environment = `/repos/githubnext/projections/environments/${name}`
   const policies = `${environment}/deployment-branch-policies?per_page=100`
   const protectedEnvironment = {
     protection_rules: [{type: 'required_reviewers', reviewers: [{type: 'Team', reviewer: {slug: 'next'}}]}],
     deployment_branch_policy: {protected_branches: false, custom_branch_policies: true},
   }
   const tagsOnly = {total_count: 1, branch_policies: [{name: 'v*.*.*', type: 'tag'}]}
-  const passed = await checkEnvironment(t, {[environment]: [200, protectedEnvironment], [policies]: [200, tagsOnly]})
+  const passed = await checkEnvironment(
+    t,
+    {[environment]: [200, protectedEnvironment], [policies]: [200, tagsOnly]},
+    {run, environment: name},
+  )
   assert.equal(passed.code, 0, passed.output)
-  assert.match(passed.output, /release requires a reviewer, and only v\*\.\*\.\* tags may deploy to it/u)
+  assert.match(passed.output, new RegExp(`${name} requires a reviewer, and only v\\*\\.\\*\\.\\* tags may deploy to it`, 'u'))
 
   // Fails closed on anything else.
   for (const [why, replies, message] of [
     ['missing', {}, /doesn't exist/u],
-    ['unreadable', {[environment]: [403, {}]}, /Couldn't read the release environment \(HTTP 403\)/u],
+    ['unreadable', {[environment]: [403, {}]}, new RegExp(`Couldn't read the ${name} environment \\(HTTP 403\\)`, 'u')],
     [
       'no reviewers',
       {[environment]: [200, {...protectedEnvironment, protection_rules: []}], [policies]: [200, tagsOnly]},
@@ -495,11 +500,67 @@ test('a release waits for a person to approve the release environment, which mus
     ],
     ['unreadable policies', {[environment]: [200, protectedEnvironment]}, /deployment policies \(HTTP 404\)/u],
   ]) {
-    const failed = await checkEnvironment(t, replies)
+    const failed = await checkEnvironment(t, replies, {run, environment: name})
     assert.equal(failed.code, 1, `${why}: ${failed.output}`)
     assert.match(failed.output, message, why)
     assert.match(failed.output, /Nothing was published/u, why)
   }
+}
+
+/** Runs an environment check (`run`) against canned API replies: `{path: [status, body]}`. */
+async function checkEnvironment(t, replies, {run, environment = 'release'}) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-release-approval-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  await writeFile(path.join(directory, 'replies.json'), JSON.stringify(replies))
+  // curl -sS --retry 3 -o FILE -w '%{http_code}' -H ... URL: writes the reply's body to FILE and prints its status.
+  const curl = path.join(directory, 'curl')
+  await writeFile(
+    curl,
+    `#!/usr/bin/env node
+const {readFileSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+const url = new URL(args.at(-1))
+const replies = JSON.parse(readFileSync(${JSON.stringify(path.join(directory, 'replies.json'))}, 'utf8'))
+const [status, body] = replies[url.pathname + url.search] ?? [404, {message: 'Not Found'}]
+writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify(body))
+process.stdout.write(String(status))
+`,
+  )
+  await chmod(curl, 0o755)
+  const result = spawnSync('bash', ['-c', run], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${directory}${path.delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'token',
+      ENVIRONMENT: environment,
+      TAGS: 'v*.*.*',
+      GITHUB_API_URL: 'https://api.github.com',
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'githubnext/projections',
+    },
+  })
+  return {code: result.status, output: result.stdout + result.stderr}
+}
+
+test('a release waits for a person to approve the release environment, which must be protected, and only then is attested', async t => {
+  const {check, approve} = (await workflow('release-approval.yml')).jobs
+  assert.deepEqual(check.permissions, {actions: 'read'})
+  assert.deepEqual(check.steps[0].env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'release', TAGS: 'v*.*.*'})
+  assert.deepEqual(approve.needs, ['check', 'local-checksums', 'global-checksums'], "dist's checksum files are rewritten first")
+  assert.equal(approve.environment, 'release')
+  assert.deepEqual(approve.permissions, {attestations: 'write', 'id-token': 'write'})
+  for (const step of [...check.steps, ...approve.steps]) {
+    if (step.uses) assertLocked('release-approval.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  // Every file announce attaches: every artifacts-* artifact but the granular manifests.
+  assert.deepEqual(approve.steps[0].with, {pattern: 'artifacts-*', path: 'artifacts', 'merge-multiple': true})
+  assert.match(approve.steps[1].run, /rm -f artifacts\/\*-dist-manifest\.json/u)
+  assert.ok(approve.steps[2].uses.startsWith('actions/attest@'))
+  assert.equal(approve.steps[2].with['subject-path'], 'artifacts/*')
+
+  await assertEnvironmentCheck(t, check.steps[0].run, 'release')
 })
 
 test("dist's checksum files are rewritten in sha256sum's format in their artifacts before they are attested", async t => {

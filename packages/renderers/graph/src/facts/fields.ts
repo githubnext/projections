@@ -21,7 +21,11 @@ type Scalar = string | number | boolean | ExactNumber
 const scalar = (value: unknown): value is Scalar =>
   typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || isExactNumber(value)
 /** A scalar as a badge or a color writes it: a number, an exact one too, as its text. */
-const scalarText = (value: Scalar) => valueText(value) ?? String(value)
+function scalarText(value: Scalar): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'boolean') return String(value)
+  return valueText(value) ?? ''
+}
 
 /** A document's data fields by what they can show (see `factFields`). */
 export interface FactFields {
@@ -97,7 +101,7 @@ export function badgeValues(entity: Entity, field: string): string[] {
   const value = entity.data?.[field]
   if (Array.isArray(value)) return value.filter(scalar).map(scalarText)
   if (value === true) return [field]
-  return typeof value === 'string' || valueText(value) !== undefined ? [scalarText(value as Scalar)] : []
+  return typeof value === 'string' || (scalar(value) && valueText(value) !== undefined) ? [scalarText(value)] : []
 }
 
 /** What colors a card: `kind`, or a data field's value. A boolean reads as the field's name, or `not` and the name. */
@@ -109,5 +113,5 @@ export function colorValue(entity: Entity, by: string): string | undefined {
   const field = pointerField(by)
   const value = field === undefined ? undefined : entity.data?.[field]
   if (typeof value === 'boolean') return value ? field : `not ${field}`
-  return typeof value === 'string' || valueText(value) !== undefined ? scalarText(value as Scalar) : undefined
+  return typeof value === 'string' || (scalar(value) && valueText(value) !== undefined) ? scalarText(value) : undefined
 }

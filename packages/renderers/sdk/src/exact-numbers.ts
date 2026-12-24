@@ -7,7 +7,7 @@ const reservedNames = ['exactNumber'] as const
  * An exact number's canonical text, as the extraction schema's `$defs/exactNumber` holds it: an integer's digits, or a
  * double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`, `9.223372036854776e+18`).
  */
-const numberText = /^-?(?:0|[1-9]\d*)$|^-?[1-9](?:\.\d*[1-9])?e[+-]\d+$/u
+const numberText = /^-?(?:0|[1-9]\d*)$|^-?[1-9](?:\.\d*[1-9])?e[+-](?:0|[1-9]\d*)$/u
 /** Whether a key escapes a reserved name: one or more `~` before it. */
 const escapedKey = (key: string) =>
   reservedNames.some(name => key.length > name.length && key.endsWith(name) && /^~+$/u.test(key.slice(0, -name.length)))

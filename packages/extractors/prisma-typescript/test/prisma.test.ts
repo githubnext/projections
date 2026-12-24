@@ -10,6 +10,7 @@ import {
   contractRequest,
   defaults,
   extract,
+  generatedIdentity,
   NEWEST_FORMAT_VERSION,
   parseContract,
   type ContractRequest,
@@ -119,10 +120,10 @@ test("an index Prisma 8 named itself carries its columns' orders in its ID, and 
   const plain = entity(extraction, 'constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D')
   assert.equal(plain?.label, 'index (placed_at)')
   assert.deepEqual(plain.data?.fields, [{name: 'placed_at'}])
-  const placed = 'constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D'
+  const placed = 'constraint:table%3A%2Forders/index/%5B%22placed_at%22%20desc%20nulls%20last%5D'
   assert.equal(entity(extraction, placed)?.label, 'index (placed_at desc nulls last)')
   assert.deepEqual(entity(extraction, placed)?.data?.fields, [{name: 'placed_at', sortOrder: 'desc nulls last'}])
-  const lines = entity(extraction, 'constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D')
+  const lines = entity(extraction, 'constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D')
   assert.equal(lines?.label, 'index (order_id, quantity desc)')
   assert.deepEqual(lines.data?.fields, [{name: 'order_id'}, {name: 'quantity', sortOrder: 'desc'}])
   // `customers_name_idx` is Prisma 7's name for its column, so it is identified by its column alone, as prisma-schema
@@ -130,7 +131,7 @@ test("an index Prisma 8 named itself carries its columns' orders in its ID, and 
   const name = entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%22%5D')
   assert.equal(name?.label, 'index (name)')
   assert.deepEqual(name.data?.fields, [{name: 'name', sortOrder: 'nulls first'}])
-  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D')?.data?.fields, [
+  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%22%20desc%5D')?.data?.fields, [
     {name: 'name', sortOrder: 'desc'},
   ])
   const indexes = extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index')
@@ -161,7 +162,14 @@ test('an index Prisma 8 named itself carries its access method and predicate in 
   const partial = article('%5B%22email%22%5D%20where%20deleted_at%20IS%20NULL')
   assert.equal(partial?.label, 'index (email) where deleted_at IS NULL')
   assert.equal(partial.data?.where, 'deleted_at IS NULL')
-  assert.equal(extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index').length, 4)
+  // A column named `slug desc` is its name, quoted, and a column sorted descending has its order outside the quotes.
+  assert.equal(article('%5B%22slug%20desc%22%5D')?.label, 'index (slug desc)')
+  assert.notEqual(
+    generatedIdentity({columns: ['slug desc'], prefix: 'articles_slug_desc_idx'}),
+    generatedIdentity({columns: [{name: 'slug', direction: 'desc'}], prefix: 'articles_slug_idx'}),
+  )
+  assert.equal(generatedIdentity({columns: [{name: 'slug', direction: 'desc'}], prefix: 'articles_slug_idx'}), '["slug" desc]')
+  assert.equal(extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index').length, 5)
 })
 
 // prisma7-indexes' contract is what Prisma 8.0.0-rc.28's prisma7Schema emitted from its schema.prisma, with its
@@ -178,8 +186,8 @@ test('a contract emitted from a Prisma 7 schema gives its keys the IDs and field
 
 test('an expression index is identified by the name the schema gave it, with its SQL and no columns', async () => {
   const extraction = await extract(request('expression-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
-  // `name:` is identified by its prefix, which stays the same when the SQL, and so the hash Prisma appends, changes.
-  const handle = entity(extraction, 'constraint:table%3A%2Faccounts/unique/accounts_handle_lower')
+  // `name:` is identified by its prefix, quoted, which stays the same when the SQL, and so the hash Prisma appends, changes.
+  const handle = entity(extraction, 'constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22')
   assert.equal(handle?.label, 'unique (lower(handle))')
   assert.deepEqual(handle.data, {
     table: 'table:/accounts',

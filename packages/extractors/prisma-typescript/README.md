@@ -73,16 +73,19 @@ partial index's predicate is `data.where`. An expression index
 How keys are identified:
 
 - **An index Prisma 8 named itself** (written without `map:`; the contract
-  records the `prefix` it hashed) is identified by its columns, each with its
-  order when it gives one, then ` using <type>` and ` where <predicate>` when it
-  has them, always: `index/["placed_at desc nulls last"]`,
-  `index/["slug"] using hash`, `index/["email"] where deleted_at IS NULL`.
-  Prisma keeps such indexes on the same columns apart, and each keeps its own ID
-  whatever else the table has. One with none of these has the column-only ID
+  records the `prefix` it hashed) is identified by its columns, each its name as
+  JSON with its order after the quotes when it gives one, then ` using <type>`
+  and ` where <predicate>` when it has them, always:
+  `index/["placed_at" desc nulls last]`, `index/["slug"] using hash`,
+  `index/["email"] where deleted_at IS NULL`. Prisma keeps such indexes on the
+  same columns apart, and each keeps its own ID whatever else the table has; a
+  column named `placed_at desc` is `["placed_at desc"]`, apart from
+  `["placed_at" desc]`. One with none of these has the column-only ID
   `prisma-schema` gives (`index/["slug"]`). An expression index is identified by
-  its prefix, the name the schema gave it, in place of columns. Changing an
-  order, method or predicate changes the ID, so a comparison shows the index
-  removed and added, as the database drops and recreates it.
+  its prefix, the name the schema gave it, as JSON (`"accounts_handle_lower"`),
+  in place of columns. Changing an order, method or predicate changes the ID, so
+  a comparison shows the index removed and added, as the database drops and
+  recreates it.
 - **Every other key** is identified as `prisma-schema` identifies it: by the
   name the schema gave it (`map:`), or by its column names when it has Prisma
   7's conventional name (`posts_slug_idx`), whatever order, method or predicate

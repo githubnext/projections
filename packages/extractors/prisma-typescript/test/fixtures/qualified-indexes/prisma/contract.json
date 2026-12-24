@@ -42,6 +42,13 @@
                   "codecId": "pg/text@1",
                   "kind": "scalar"
                 }
+              },
+              "slugDesc": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
               }
             },
             "relations": {},
@@ -58,6 +65,9 @@
                 },
                 "slug": {
                   "column": "slug"
+                },
+                "slugDesc": {
+                  "column": "slug desc"
                 }
               },
               "namespaceId": "public",
@@ -98,6 +108,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "slug desc": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
                 }
               },
               "foreignKeys": [],
@@ -118,6 +133,14 @@
                   "prefix": "articles_email_idx",
                   "unique": false,
                   "where": "deleted_at IS NULL"
+                },
+                {
+                  "columns": [
+                    "slug desc"
+                  ],
+                  "name": "articles_slug desc_idx_5188edfc",
+                  "prefix": "articles_slug desc_idx",
+                  "unique": false
                 },
                 {
                   "columns": [
@@ -150,7 +173,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "b5b1b2070530379dda4415bebe7937df98778953e391a9cfb0082fc228f68425"
+    "storageHash": "1c6c69b298e44638cf6fe3cdd9ffb42d9177332e6394cae6522934d69f91a7a2"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

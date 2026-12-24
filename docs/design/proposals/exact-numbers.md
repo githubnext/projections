@@ -45,9 +45,8 @@ remembered.
 
 - [0004](../../../.decisions/0004-one-engine.md) one Engine, and
   [0005](../../../.decisions/0005-separate-layers.md) separate layers: the
-  Engine stays strict and interprets no tag. Conversion is collection's job. Its
-  only new part is syntactic: escaping older extractions' literal objects
-  ([which extractions](#contract-and-schema)).
+  Engine stays strict, interprets no reserved form and doesn't escape or
+  unescape. Conversion is collection's job.
 - [0012](../../../.decisions/0012-additive-schemas.md) additive schemas: the
   tagged form is already valid under `$defs/json`. Naming it narrows nothing.
 - [0043](../../../.decisions/0043-public-api-fidelity.md) a change is never
@@ -146,19 +145,9 @@ still gets `unsafe-integer`, with a message that names the tagged form.
   `metadata`, `inputs`, options), and a real single-key object whose key is `~*`
   plus a listed name is escaped by one more `~`, whatever its value. A future
   form is added to that list and nowhere else.
-- **Which extractions have reserved forms.** An extraction written before this
-  change can hold a literal `{"exactNumber": "…"}` or `{"~exactNumber": …}`,
-  which a new reader would misread as a tag or unescape. So a writer declares
-  the reserved names it escaped and wrote, in a new optional top-level field,
-  `"reservedForms": ["exactNumber"]`, and an extraction without it declares
-  none. When the Engine normalizes an extraction, it escapes every listed name
-  the extraction doesn't declare, as a writer would have, and interprets
-  nothing. After normalization, a single-key `exactNumber` object is always a
-  tag, however old the extraction, so readers of normalized extractions (every
-  renderer, the kit, comparators and the CLI) need no version check. `inputs`
-  and comparator options have no writer: a definition opts in with the same
-  field, and without it they are read literally. A name added later is declared
-  only by writers that know it, so older extractions are upgraded the same way.
+- **Older releases.** We're pre-1.0, so from this release a single-key
+  `exactNumber` object is a tag, including a literal one an older release wrote;
+  none is known.
 - **Domain schemas audited.** Only counts, sizes and ordinals are typed as
   numbers in `packages/schemas/schemas/**`: `metrics` and `treemap` `value`,
   `scenarios` `version`, and the vocabularies' `ordinal`. None can legitimately
@@ -254,12 +243,8 @@ Tag texts are canonical, so the existing structural comparison is exact: two
 tags are equal exactly when their numbers and numeric types are. A value
 crossing 2^53 between revisions is a number on one side and a tag on the other,
 and a value changing between an integer and a double has two different texts, so
-both are modified. Across versions, the Engine's [upgrade](#contract-and-schema)
-of an extraction that doesn't declare `exactNumber` keeps an old literal
-`{"exactNumber": "9223372036854775807"}` from comparing equal to a new tag for
-that integer: it becomes `{"~exactNumber": "9223372036854775807"}`, so the
-change shows. The default comparator and digests need nothing else. Tolerances
-already treat a non-number as beyond tolerance
+both are modified. The Engine, the default comparator and digests need nothing.
+Tolerances already treat a non-number as beyond tolerance
 (`engine/src/volatility/tolerance.rs`). Custom comparator rules that read such a
 field as a number get the object. A rules helper can follow if one ever needs
 it.
@@ -297,11 +282,9 @@ database renderer). Counts, sizes and scales never come close.
 ## Migration
 
 - **Saved extractions.** None hold an out-of-range number, because the Engine
-  refused them, and none declares `reservedForms`. The Engine's upgrade escapes
-  any literal `exactNumber` object in them, so a saved extraction never reads as
-  holding a tag. On a saved extraction without such an object (none is known)
-  the upgrade changes nothing, so its digest and comparisons don't change. A
-  definition's `inputs` and options are read literally until it opts in.
+  refused them. We're pre-1.0, so from this release a single-key `exactNumber`
+  object is a tag, including a literal one an older release wrote; none is
+  known. Digests and comparisons of saved extractions don't change.
 - **Versions.** Built-ins whose output changes are the ones that used to fail on
   such input: `kubernetes-resources`, `github-actions-jobs` and
   `django-migrations`. Each takes a minor bump, recorded in provenance (0048).
@@ -318,24 +301,19 @@ database renderer). Counts, sizes and scales never come close.
 
 Readers first, as in 0043. Each PR leaves `main` releasable.
 
-1. **Contract, schema and the Engine.** `$defs/exactNumber`, the `reservedForms`
-   field on extractions and definitions, the `ExactNumber` type, the contract
-   section with its "Reserved forms" list, the Engine's upgrade of undeclared
-   names, and the `unsafe-integer` message hint. Tests: schema conformance
-   accepts a tag and rejects a malformed one, and conformance cases for mixed
-   versions: an old literal `{"exactNumber": "9223372036854775807"}` against a
-   new tag for that integer is modified, and an old literal
-   `{"~exactNumber": "x"}` against the new writer's `{"~~exactNumber": "x"}` is
-   unchanged.
+1. **Contract and schema.** `$defs/exactNumber`, the `ExactNumber` type, the
+   contract section with its "Reserved forms" list, and the `unsafe-integer`
+   message hint. Tests: schema conformance accepts a tag and rejects a malformed
+   one.
 2. **Renderer SDK, kit, the three renderers and the CLI.** Helpers, kit
    formatting, the fixes above and the CLI's version text. Tests: helper units
    including escaped keys, `formatChange` for a tag against its digit string,
    the three renderer fixtures, and a CLI brief whose version crosses 2^53.
 3. **Shared fixture and the Rust writer (#1727 reworked).** Protocol cases, with
-   gaps for the other four SDKs. `Context::finish` converts, escapes and
-   declares `reservedForms`, and `numbers::parse` escapes real U+E000 strings.
-   Tests: the cases, #1727's three regression tests, the U+E000 case, and
-   #1781's `FloatField(1e308)` and `BigIntegerField(i64::MAX)`.
+   gaps for the other four SDKs. `Context::finish` converts and escapes, and
+   `numbers::parse` escapes real U+E000 strings. Tests: the cases, #1727's three
+   regression tests, the U+E000 case, and #1781's `FloatField(1e308)` and
+   `BigIntegerField(i64::MAX)`.
 4. **TypeScript and Python writers.** Remove their gaps. TypeScript writes a
    `bigint` instead of throwing.
 5. **Go and .NET writers.** Remove the last gaps.

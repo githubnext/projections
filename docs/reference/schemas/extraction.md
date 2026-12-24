@@ -40,7 +40,7 @@ A number past ±(2^53 − 1), or an integer-valued double of that magnitude, wri
 
 | Property | Type | Required | Description |
 |---|---|---|---|
-| `exactNumber` | string | Yes | Pattern `^-?(0\|[1-9][0-9]*)$\|^-?[1-9](\.[0-9]*[1-9])?e[+-][0-9]+$`. |
+| `exactNumber` | string | Yes | Pattern `^-?(0\|[1-9][0-9]*)$\|^-?[1-9](\.[0-9]*[1-9])?e[+-](0\|[1-9][0-9]*)$`. |
 
 No other properties are allowed.
 

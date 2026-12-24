@@ -65,6 +65,23 @@ test('real native engine verifies a saved extraction without losing evidence or 
   )
 })
 
+test('an extraction saved before reserved forms keeps its digest and reads escaped', async () => {
+  // An earlier release saved a literal `{"exactNumber": …}` as it was, and digested it so.
+  const literal = structuredClone(extraction)
+  literal.entities[0].data = {value: 1, limit: {exactNumber: '9223372036854775807'}}
+  const legacy = {...(await document()), extraction: literal}
+  legacy.digest = (await engine.canonicalize({...literal, reservedForms: ['exactNumber']})).digest
+  const read = await loadArtifact(encode(legacy), {engine})
+  assert.deepEqual(read.extraction.entities[0].data.limit, {'~exactNumber': '9223372036854775807'})
+  assert.deepEqual(read.extraction.reservedForms, ['exactNumber'])
+  assert.equal(read.digest, (await engine.canonicalize(read.extraction)).digest)
+  assert.notEqual(read.digest, legacy.digest)
+  assert.deepEqual(await loadArtifact(encode(read), {engine}), read)
+  const changed = structuredClone(legacy)
+  changed.extraction.entities[0].data.limit = {exactNumber: '1'}
+  await rejects(changed, 'ARTIFACT_DIGEST')
+})
+
 test('raw parser rejects duplicate keys, unsafe integers, invalid Unicode and excess nesting', async () => {
   const saved = await document()
   await assert.rejects(loadArtifact(encode(saved).replace('"version":0', '"version":0,"version":0'), {engine}))

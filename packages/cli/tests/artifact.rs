@@ -234,6 +234,32 @@ fn extraction_normalizes_with_shared_engine_and_checks_semantic_digest() {
 }
 
 #[test]
+fn an_extraction_saved_before_reserved_forms_keeps_its_digest_and_reads_escaped() {
+    // An earlier release saved a literal `{"exactNumber": …}` as it was, and digested it so.
+    let mut legacy = saved("metric", "Size");
+    legacy["extraction"]["entities"][0]["data"]["limit"] = json!({"exactNumber": "9223372036854775807"});
+    let mut declared = legacy["extraction"].clone();
+    declared["reservedForms"] = json!(["exactNumber"]);
+    legacy["digest"] = engine("canonicalize", json!({"extraction": declared}))["digest"].clone();
+    let read = validate_extraction(&legacy).unwrap();
+    assert_eq!(
+        read["extraction"]["entities"][0]["data"]["limit"],
+        json!({"~exactNumber": "9223372036854775807"})
+    );
+    assert_eq!(read["extraction"]["reservedForms"], json!(["exactNumber"]));
+    assert_eq!(
+        read["digest"],
+        engine("canonicalize", json!({"extraction": read["extraction"]}))["digest"]
+    );
+    assert_ne!(read["digest"], legacy["digest"]);
+    // Read again as it is now saved, it is the same; changed after it was saved, it still fails.
+    assert_eq!(validate_extraction(&read).unwrap(), read);
+    let mut changed = legacy.clone();
+    changed["extraction"]["entities"][0]["data"]["limit"] = json!({"exactNumber": "1"});
+    error_contains(validate_extraction(&changed), "digest mismatch");
+}
+
+#[test]
 fn extraction_requires_exact_envelope_and_provenance_fields() {
     let original = saved("metric", "Size");
     for pointer in [

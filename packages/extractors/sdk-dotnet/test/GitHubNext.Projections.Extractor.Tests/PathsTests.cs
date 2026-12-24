@@ -157,6 +157,54 @@ public sealed class PathsTests : IDisposable
     }
 
     [Fact]
+    public void ADirectoryAtTheEndOfAPathBeneathTheRootIsNotARegularFile()
+    {
+        Write("real/nested/a.txt", "a");
+
+        var refused = Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/nested"));
+        Assert.Equal($"Not a regular file: {Path.Join(root, "real", "nested")}", refused.Message);
+    }
+
+    [Fact]
+    public void AFileIsNeverReadThroughAJunctionOutOfTheRoot()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Junctions are Windows'");
+        var outside = Directory.CreateTempSubdirectory("projections-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(outside, "secret.txt"), "outside");
+            Write("real/a.txt", "a");
+            // A junction needs no privilege to create, unlike a symlink.
+            var start = new System.Diagnostics.ProcessStartInfo("cmd") { RedirectStandardOutput = true, RedirectStandardError = true };
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add("mklink");
+            start.ArgumentList.Add("/J");
+            start.ArgumentList.Add(Path.Join(root, "real", "junction"));
+            start.ArgumentList.Add(outside);
+            using (var mklink = System.Diagnostics.Process.Start(start)!)
+            {
+                mklink.WaitForExit();
+                Assert.Equal(0, mklink.ExitCode);
+            }
+
+            Assert.Equal("outside", File.ReadAllText(Path.Join(root, "real", "junction", "secret.txt")));
+
+            // As if `real/junction` had become a junction after the path was checked: the read never leaves the root.
+            var refused = Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction/secret.txt"));
+            Assert.Equal(
+                $"Cannot open {Path.Join(root, "real", "junction", "secret.txt")}: {Path.Join(root, "real", "junction")} is a symlink or not a directory",
+                refused.Message);
+            Assert.Throws<IOException>(() => RepositoryPaths.ReadFileBeneath(root, "real/junction/secret.txt", 100));
+            Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction"));
+            Assert.Equal("a"u8.ToArray(), RepositoryPaths.ReadFileBeneath(root, "real/a.txt", 100));
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ACommitsTreeListsItsFilesNotItsSubmodules()
     {
         Write("a.txt", "a");

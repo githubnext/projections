@@ -1,9 +1,11 @@
 //! The applications a repository bootstraps and what configures their routes: each file that calls
 //! `NestFactory.create` is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls in
-//! its directory give every route of its controllers its global prefix and versioning.
+//! its directory give every route of its controllers its global prefix and versioning, except the calls
+//! [`not_on_an_application`] proves configure none.
 
+use crate::constants::CONFIGURES;
 use crate::controllers::{Nest, Versions};
-use crate::scan::Call;
+use crate::scan::{Call, Scanned};
 use crate::syntax::Expr;
 
 /// A global prefix: the prefix, the routes it leaves out and the exclusions that couldn't be read, as written.
@@ -79,7 +81,7 @@ impl<T> Setting<T> {
 /// paths `RouterModule` gives its modules can all be told.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Application {
-    /// Its directory: its bootstrap file's, without a trailing `src` (empty at the project's root).
+    /// Its directory: its bootstrap file's `src` folder's parent, else the file's own (empty at the project's root).
     pub root: String,
     /// The files that call `NestFactory.create` in it; none for the one application of a project without any.
     pub bootstraps: Vec<String>,
@@ -111,13 +113,14 @@ impl Application {
     }
 }
 
-/// The directory of the application whose bootstrap file is `file`: the file's, without a trailing `src`.
+/// The directory of the application whose bootstrap file is `file`: the parent of the last `src` directory on its path
+/// (`server` for `server/src/workers/api.ts`), as a NestJS application keeps its sources in `src`; else the file's own.
 pub fn root(file: &str) -> String {
     let directory = file.rsplit_once('/').map_or("", |(directory, _)| directory);
-    match directory.strip_suffix("src") {
-        Some("") => String::new(),
-        Some(parent) if parent.ends_with('/') => parent.trim_end_matches('/').to_owned(),
-        _ => directory.to_owned(),
+    let directories: Vec<&str> = directory.split('/').collect();
+    match directories.iter().rposition(|directory| *directory == "src") {
+        Some(at) => directories[..at].join("/"),
+        None => directory.to_owned(),
     }
 }
 
@@ -135,6 +138,23 @@ pub fn owner(applications: &[Application], file: &str) -> Option<usize> {
 /// says is `NestFactory`.
 pub fn bootstraps(call: &Call, core: &Nest) -> bool {
     call.method() == "create" && core.export(call.receiver()) == Some("NestFactory")
+}
+
+/// Whether `call`, one of `file`'s, is a `setGlobalPrefix` or `enableVersioning` call proven to configure no
+/// application: inside an implementation of the method it calls, on that implementation's own object (`this.…` or
+/// `super`), forwarding it, as NestJS's own `setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix) }` does. A
+/// same-named helper's call on anything else (`function setGlobalPrefix(app) { app.setGlobalPrefix('api') }`) may be
+/// on an application.
+pub fn not_on_an_application(file: &Scanned, call: &Call) -> bool {
+    let receiver = call.receiver();
+    let own = ["this", "super"]
+        .iter()
+        .any(|object| receiver == *object || receiver.strip_prefix(object).is_some_and(|rest| rest.starts_with('.')));
+    own && CONFIGURES.contains(&call.method())
+        && file
+            .functions
+            .iter()
+            .any(|function| function.name == call.method() && function.body.contains(&call.at))
 }
 
 /// The last name of a member written as `VersioningType.URI` or `RequestMethod.GET`.
@@ -274,12 +294,15 @@ mod tests {
     use super::{Exclusion, excluded, root};
 
     #[test]
-    fn applications_are_named_by_their_bootstrap_file_s_directory() {
+    fn applications_are_named_by_their_bootstrap_file_s_src_folder_s_parent() {
         assert_eq!(root("src/main.ts"), "");
         assert_eq!(root("main.ts"), "");
         assert_eq!(root("apps/api/src/main.ts"), "apps/api");
         assert_eq!(root("server/main.ts"), "server");
         assert_eq!(root("apps/resrc/main.ts"), "apps/resrc");
+        assert_eq!(root("server/src/workers/api.ts"), "server");
+        assert_eq!(root("src/bin/main.ts"), "");
+        assert_eq!(root("apps/api/src/nested/src/main.ts"), "apps/api/src/nested");
     }
 
     #[test]

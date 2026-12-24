@@ -95,6 +95,7 @@ run on Linux and macOS.
 | Portability, boundaries, casing, links and READMEs         | `public-product`                       | `public-product`           | `windows-node`                                      |
 | Format, lint, types, file standards, TSDoc and notices     | `public-product`                       | `public-product`           | —                                                   |
 | Generated reference documentation                          | `public-product`                       | —                          | —                                                   |
+| .NET extractor SDK (build, `dotnet format`, tests)         | `dotnet (ubuntu-24.04)`                | —                          | `dotnet (windows-2025)`                             |
 | Native tool suites (.NET, Django, Spring, SCIP) and Docker | `public-product`                       | —                          | —                                                   |
 | Browser suites, Chromium                                   | `browser`, every suite                 | —                          | `windows-integration`: the CLI's and one renderer's |
 | Browser suites, WebKit                                     | `browser`, every suite                 | `browser-macos`: renderers | —                                                   |
@@ -132,7 +133,9 @@ helper on Windows too.
 
 `npm run check:portability` (included in `npm run check`) scans all shipped code
 — everything under `packages/` outside tests, fixtures, and snapshots (including
-CLI templates), plus the GitHub Action — for OS-specific assumptions:
+CLI templates), plus the GitHub Action — for OS-specific assumptions. It skips
+lines that start with a comment (`//`, `/* */` blocks, or `#` in the Action),
+since comments never run, but still reads code before a trailing comment:
 
 | Rule                       | Flags                                                                                              |
 | -------------------------- | -------------------------------------------------------------------------------------------------- |

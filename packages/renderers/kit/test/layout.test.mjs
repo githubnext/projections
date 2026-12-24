@@ -555,6 +555,44 @@ test('cards with no relationships and nothing else make a grid, in ID order', as
   }
 })
 
+test('a grid of cards with no relationships keeps one gap between its layers, however deep each layer is, and keeps them where it hints', async () => {
+  for (const orientation of ['horizontal', 'vertical']) {
+    const [flowStart, flowEnd] = orientation === 'horizontal' ? ['left', 'right'] : ['top', 'bottom']
+    // Ten cards in four layers (3, 3, 2 and 2); the deep ones only in the first two, the last two all shallow.
+    const deep = new Set(['a', 'b', 'e', 'f', 'j'])
+    const ids = [...'abcdefghij']
+    // Deep along the flow: tall top to bottom, wide left to right.
+    const sized = id =>
+      orientation === 'horizontal'
+        ? {width: deep.has(id) ? 460 : cardWidth, height: 76}
+        : {width: cardWidth, height: deep.has(id) ? 460 : 76}
+    const nodes = ids.map(id => ({...entity(id), ...sized(id)}))
+    const layout = await layoutGraph(nodes, [], {orientation})
+    const layers = new Map()
+    for (const id of ids) {
+      const card = box(layout, id)
+      layers.set(card[flowStart], Math.max(layers.get(card[flowStart]) ?? 0, card[flowEnd]))
+    }
+    const starts = [...layers.keys()].toSorted((a, b) => a - b)
+    assert.equal(starts.length, 4, `${orientation}: √10 rounded up layers`)
+    const gaps = starts.slice(1).map((start, index) => start - layers.get(starts[index]))
+    for (const gap of gaps) assert.ok(Math.abs(gap - layerGap) < 0.5, `${orientation}: layers ${gaps} apart, not ${layerGap}`)
+    // Laid out again where it hints (a transition's step, a held pane), every card keeps its place, its row included;
+    // so do the step's smaller cards, each at the start of its row.
+    const hinted = {orientation, hints: layout.points, hintSizes: layout.sizes, layerGap: layout.layerGap, columnPitch: layout.columnPitch}
+    const again = await layoutGraph(nodes, [], hinted)
+    for (const id of ids) assert.deepEqual(box(again, id), box(layout, id), `${orientation}: ${id} keeps its place where it hints`)
+    const step = await layoutGraph(
+      ids.map(id => ({...entity(id), width: cardWidth, height: 76})),
+      [],
+      hinted,
+    )
+    for (const id of ids) {
+      assert.equal(box(step, id)[flowStart], box(layout, id)[flowStart], `${orientation}: ${id} keeps its row in a step`)
+    }
+  }
+})
+
 test('a card that loses or gains its last relationship moves nothing else, and keeps beside its neighbour', async () => {
   const ids = ['a', 'b', 'c', 'd', 'x', 'r', 'c1', 'c2', 'c3']
   const graph = (extra, without = []) =>
@@ -1848,7 +1886,7 @@ test('a card titled with a long code name breaks it only between its words, as I
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
+    /<span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier="" data-projections-font="code"><span class="pk-breakable">Order<span class="pk-wbr"><\/span>Pending<span class="pk-wbr"><\/span>Review_<span class="pk-wbr"><\/span>Delete<span class="pk-wbr"><\/span>By<span class="pk-wbr"><\/span>Collection<span class="pk-wbr"><\/span>Id<\/span><\/span>/u,
   )
 })
 
@@ -1868,7 +1906,7 @@ test('a card leads with its title, its kind above it, a subtitle under it and an
   )
   assert.match(
     card,
-    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier=""><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
+    /<span class="pk-entity-card-top"><span class="pk-entity-card-kind pk-type-kind">Matrix job<\/span><span class="pk-entity-card-aside pk-type-meta">40 min<\/span><\/span><span class="pk-name-line"><span class="pk-name"><span class="pk-entity-card-label pk-type-title pk-label" data-projections-identifier="" data-projections-font="code"><span class="pk-breakable">build<\/span><\/span><\/span><\/span><span class="pk-entity-card-subtitle pk-type-meta">6 runs<\/span>/u,
   )
   // Given a change, it shows status in a band at its foot, framed; renamed and changed, it is drawn neutral (a region
   // whose hues `pk-mixed-change` drains).

@@ -7,6 +7,7 @@ import {exceptions} from './surfaces/exceptions.js'
 import {strokedLine} from './surfaces/strokes.js'
 import {bandAcross, surfaceOf} from './surfaces/text.js'
 import {surfaceEdgeShortest, surfaceTallest} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 /** What the kit's primitives carry (`data-projections-surface`, and a route's `data-projections-route`). */
 const marked = '[data-projections-surface], [data-projections-route]'
@@ -46,9 +47,11 @@ function primitiveLine(shape: Element): boolean {
  *
  * What a renderer's declared exceptions (`data-projections-unchecked-surfaces`, from the kit's
  * `MountOptions.uncheckedSurfaces`) match is listed as exempt with its reason; malformed declarations are `invalid`.
+ * A subtree marked off the design system (`offSystem`) draws with no primitives by design, so it is passed by.
  */
 export function uncheckedSurfaces(root: Element = document.body): SurfaceReport {
   const {list, invalid} = exceptions(root)
+  const offSystemNode = offSystem(root)
   const unchecked: UncheckedSurface[] = []
   const exempt: SurfaceReport['exempt'] = []
   // Reported once each, unchecked or exempt: an edge's strokes are reported as the edge, each matched on its own.
@@ -65,7 +68,7 @@ export function uncheckedSurfaces(root: Element = document.body): SurfaceReport 
     else unchecked.push(entry)
   }
   for (const shape of root.querySelectorAll<SVGGeometryElement>('path, polyline, line')) {
-    if (shape.closest(elsewhere) || primitiveLine(shape) || !strokedLine(shape)) continue
+    if (shape.closest(elsewhere) || offSystemNode(shape) || primitiveLine(shape) || !strokedLine(shape)) continue
     const box = shape.getBoundingClientRect()
     if (Math.max(box.width, box.height) < surfaceEdgeShortest) continue
     report('edge', shape.closest('[data-edge-key]') ?? shape, shape)
@@ -74,6 +77,7 @@ export function uncheckedSurfaces(root: Element = document.body): SurfaceReport 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
     if (!parent || !node.textContent?.trim() || parent.closest('svg, script, style') || parent.closest(elsewhere)) continue
+    if (offSystemNode(parent)) continue
     if (parent.closest(marked)) continue
     const unit = parent.closest(unitSelector)
     const surface = surfaceOf(parent, unit, root)

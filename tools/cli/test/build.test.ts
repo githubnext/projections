@@ -117,6 +117,20 @@ test('cargo check covers the changed crates with --fast, and their dependants wi
   }
 })
 
+test("the serde_json feature check runs when Rust or Cargo's manifests change", () => {
+  const units = [unit('core', {kinds: ['crate'], names: ['core'], scripts: []})]
+  assert.deepEqual(argvs(plan('serde-json', {root: '.', units, affected: affected(['core'], [], ['rust']), fast: true})), [
+    'npm run --silent check:serde-json',
+  ])
+  assert.deepEqual(
+    argvs(plan('serde-json', {root: '.', units, affected: affected([], [], ['manifests']), files: ['Cargo.lock'], fast: true})),
+    ['npm run --silent check:serde-json'],
+  )
+  assert.deepEqual(plan('serde-json', {root: '.', units, affected: affected(['docs'], [], ['docs']), fast: true}), {
+    skip: 'no crate or Cargo manifest changed',
+  })
+})
+
 test('--fast typechecks only the changed workspaces, once their dependencies are built and current', () => {
   const root = mkdtempSync(join(tmpdir(), 'tools-fast-'))
   const units = [unit('lib'), unit('app', {dependsOn: ['lib']}), unit('other', {dependsOn: ['lib']})]

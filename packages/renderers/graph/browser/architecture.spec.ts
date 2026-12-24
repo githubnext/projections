@@ -80,6 +80,69 @@ test('two kinds of relationship between the same resources are labelled only whi
   expect(seen).toBeGreaterThan(0)
 })
 
+for (const name of ['aspire-before', 'aspire-frontend-before', 'aspire-branches-before']) {
+  test(`every pill covers only its own arrow, never another arrow or a card, as ${name.replace('-before', '')} plays`, async ({page}) => {
+    // A pill may lie on the arrow it labels, which is what ties it to that arrow; another arrow or a card under it would
+    // make it read as theirs. Checked in client pixels, every arrow sampled along its length, in every frame scrubbed.
+    // Mid-reflow, a pill its transition hangs at both ends may be crowded (`data-edge-label-crowded`) rather than jump;
+    // at rest, never.
+    const renderer = await openRenderer(page, {
+      renderer: 'architecture',
+      before: fixture(name),
+      after: fixture(name.replace('-before', '-after')),
+      progress: 0,
+    })
+    const covered = () =>
+      renderer.frame.locator('.pk').evaluate(root => {
+        const shown = (element: Element) => Number(element.getAttribute('opacity') ?? 1) > 0
+        const problems: string[] = []
+        const drawn = [...root.querySelectorAll<SVGGElement>('[data-edge-label-of]')].filter(shown)
+        const crowded = drawn.filter(pill => pill.hasAttribute('data-edge-label-crowded')).length
+        const pills = drawn.filter(pill => !pill.hasAttribute('data-edge-label-crowded'))
+        const cards = [...root.querySelectorAll<SVGGElement>('.graph-node:not(.graph-group)')].filter(shown)
+        const arrows = [...root.querySelectorAll<SVGGElement>('.graph-link')].filter(shown)
+        for (const pill of pills) {
+          const key = pill.getAttribute('data-edge-label-of') ?? ''
+          const box = pill.querySelector('rect')?.getBoundingClientRect()
+          if (!box) continue
+          const inside = (x: number, y: number) => x > box.left && x < box.right && y > box.top && y < box.bottom
+          for (const arrow of arrows) {
+            // Its own arrow, and those drawn by it (`data-merged-into`), which lie on it.
+            if (arrow.dataset.edgeKey === key || arrow.dataset.mergedInto === key) continue
+            const line = arrow.querySelector<SVGPathElement>('[data-projections-edge="line"]')
+            const matrix = line?.getScreenCTM()
+            if (!line || !matrix) continue
+            for (let at = 0; at <= line.getTotalLength(); at += 1) {
+              const point = line.getPointAtLength(at).matrixTransform(matrix)
+              if (inside(point.x, point.y)) {
+                problems.push(`${key} covers ${arrow.dataset.edgeKey}`)
+                break
+              }
+            }
+          }
+          for (const card of cards) {
+            const other = card.getBoundingClientRect()
+            if (other.left < box.right && box.left < other.right && other.top < box.bottom && box.top < other.bottom) {
+              problems.push(`${key} covers ${card.dataset.entityId}`)
+            }
+          }
+        }
+        return {pills: pills.length, crowded, problems}
+      })
+    let pills = 0
+    await renderer.scrub(
+      Array.from({length: 41}, (_, index) => index / 40),
+      async progress => {
+        const frame = await covered()
+        pills += frame.pills
+        expect(frame.problems, `at ${progress}`).toEqual([])
+        if (progress === 0 || progress === 1) expect(frame.crowded, `crowded at rest, at ${progress}`).toBe(0)
+      },
+    )
+    expect(pills).toBeGreaterThan(0)
+  })
+}
+
 test("one arrow labelled for two relationships keeps each one's identity, and offers each to inspect", async ({page}) => {
   // The front end both references and waits for the API (both become conditional), and the API references and waits
   // for its database: each pair is one arrow with one label.
@@ -229,6 +292,60 @@ test('module containment is a boundary around its resources, not arrows', async 
     .toEqual(['resource', 'references'])
   expect((await renderer.state()).legend?.items ?? []).toEqual([])
   await expect(renderer.frame.getByRole('list', {name: 'Component kinds'})).toHaveCount(0)
+})
+
+test("a template's includes and replaces are counted as written: only the dependency graph says product targets", async ({page}) => {
+  const template = (id: string) => ({id, kind: 'template', label: id})
+  const relate = (kind: string, from: string, to: string) => ({id: `${kind}:${from}:${to}`, kind, from, to})
+  const document = schemaExtraction(
+    'architecture/v0',
+    [template('owners'), template('vets'), template('layout')],
+    [
+      relate('includes', 'owners', 'layout'),
+      relate('includes', 'vets', 'layout'),
+      relate('renders', 'owners', 'vets'),
+      relate('replaces', 'vets', 'owners'),
+    ],
+  )
+  const counted = async (renderer: string) => {
+    const opened = await openRenderer(page, {renderer, extraction: document})
+    await expect.poll(async () => ((await opened.state()).summary ?? []).length).toBeGreaterThan(0)
+    return ((await opened.state()).summary ?? []).map(item => (item.type === 'fact' ? item.id : [item.kind, item.noun?.plural ?? null]))
+  }
+  expect(await counted('architecture')).toEqual([
+    ['template', null],
+    ['includes', null],
+    ['renders', null],
+    ['replaces', null],
+  ])
+  expect((await counted('dependencies')).slice(1)).toEqual([
+    ['includes', 'product targets'],
+    ['renders', null],
+    ['replaces', 'replaced projects'],
+  ])
+})
+
+test('precedes, waits-for and resolved are said in their words only by the renderer whose extraction gives them one', async ({page}) => {
+  const entity = (id: string, kind: string) => ({id, kind, label: id})
+  const relate = (kind: string, from: string, to: string) => ({id: `${kind}:${from}:${to}`, kind, from, to})
+  const entities = [entity('build', 'job'), entity('test', 'job'), entity('apphost', 'app-host')]
+  const document = schemaExtraction('graph/v0', entities, [
+    relate('precedes', 'build', 'test'),
+    relate('waits-for', 'test', 'build'),
+    relate('resolved', 'apphost', 'build'),
+  ])
+  const relationships = async (renderer: string) => {
+    const opened = await openRenderer(page, {renderer, extraction: document})
+    await expect.poll(async () => ((await opened.state()).summary ?? []).length).toBeGreaterThan(0)
+    const items = (await opened.state()).summary ?? []
+    return Object.fromEntries(
+      items.flatMap(item => (item.type !== 'fact' && item.collection === 'relationships' ? [[item.kind, item.noun?.plural ?? null]] : [])),
+    )
+  }
+  expect(await relationships('graph')).toEqual({precedes: null, 'waits-for': null, resolved: null})
+  expect(await relationships('dag')).toEqual({precedes: 'dependencies', 'waits-for': null, resolved: null})
+  // The document has an AppHost, so the architecture graph reads it as an Aspire app model.
+  expect(await relationships('architecture')).toEqual({precedes: null, 'waits-for': 'start-up dependencies', resolved: null})
 })
 
 test('component and module names are monospace identifiers; kinds stay sans', async ({page}) => {

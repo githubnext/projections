@@ -56,6 +56,12 @@ exclude:
     - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Messages.cs'
     - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/TokenWeights.cs'
     - 'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Schema/**'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Contract.java'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Messages.java'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/TokenWeights.java'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/**'
+    - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/**'
     - '.github/workflows/release.yml'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
@@ -99,7 +105,7 @@ variances:
     reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/, except windows-node's suites, each a line that adds its failure to the job's."
     metrics:
       scc.code_lines:
-        max: 513
+        max: 511
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
@@ -285,4 +291,10 @@ variances:
     reason: *verus-proofs
     metrics:
       scc.complexity:
-        max: 83
+        max: 82
+  packages/extractors/typescript-support/src/typescript/text.ts:
+    kind: cohesion
+    reason: "typeText is one closure: its renderers (type, body, reference, union, signature, member and the rest) recurse into one another and share its per-checker state (the unresolved types met, the declarations being rendered, the files named), so splitting it would thread that state through every call. It measured 60 only while a regular expression literal's quote made the line counter read the rest of the file as a string."
+    metrics:
+      scc.complexity:
+        max: 96

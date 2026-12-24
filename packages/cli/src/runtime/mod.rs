@@ -24,6 +24,7 @@ mod executables;
 mod extract;
 mod extractor_output;
 mod failure_log;
+mod fallback;
 mod files_access;
 mod freshness;
 pub mod hold;
@@ -51,6 +52,7 @@ pub mod sizes;
 mod stale_outputs;
 mod supplied;
 mod temporary;
+mod unbuilt;
 mod unprepared;
 mod verify;
 
@@ -72,7 +74,7 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
-pub use shared::{shortened, with_log_file};
+pub use shared::{cancelled, shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
 #[cfg(test)]
 pub(crate) use temporary::WINDOWS_USER_FOLDERS;
@@ -233,6 +235,9 @@ pub struct Runner {
     network: crate::network::Policy,
     /// Hold the extractor fixed ([`hold`]), as `--hold-extractor` does for every runner.
     hold_extractor: bool,
+    /// Where the command reads definitions, said after a projection it found defined nowhere it looked: `pr` reads
+    /// only a pull request's commits, never a working tree.
+    pub undefined_note: Option<String>,
 }
 
 /// How a runner chooses where extractions come from, set by command-line flags
@@ -306,6 +311,7 @@ impl Runner {
             clone_shape: Arc::new(std::sync::OnceLock::new()),
             network: crate::network::Policy::default(),
             hold_extractor: false,
+            undefined_note: None,
         }
     }
 

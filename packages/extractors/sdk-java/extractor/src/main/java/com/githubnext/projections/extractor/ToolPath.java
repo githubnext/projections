@@ -25,27 +25,29 @@ final class ToolPath {
     }
 
     /**
-     * The program {@code tool} names: {@code tool} itself when it has a path, or when {@code environment} has no
-     * {@code PATH} to search; else the first program of that name in a directory on that {@code PATH}, or null when
-     * there's none.
+     * The program {@code tool} names: {@code tool} itself when it has a path; else the first program of that name in a
+     * directory on {@code environment}'s {@code PATH}, as an absolute path, or null when there's none or no
+     * {@code PATH} (which this process's would stand in for), as Go's SDK finds it. A relative {@code PATH} entry is
+     * relative to {@code directory}, where the tool runs.
      */
-    static String resolved(String tool, Map<String, String> environment) {
+    static String resolved(String tool, Map<String, String> environment, Path directory) {
         if (tool.indexOf('/') >= 0 || tool.indexOf(File.separatorChar) >= 0) {
             return tool;
         }
         String path = variable(environment, "PATH");
         if (path == null) {
-            return tool;
+            return null;
         }
-        for (String directory : path.split(File.pathSeparator)) {
-            if (directory.isEmpty()) {
+        Path base = directory.toAbsolutePath();
+        for (String entry : path.split(File.pathSeparator)) {
+            if (entry.isEmpty()) {
                 continue;
             }
-            for (String candidate : candidates(directory, tool, environment)) {
+            for (String candidate : candidates(entry, tool, environment)) {
                 try {
-                    Path file = Path.of(candidate);
+                    Path file = base.resolve(candidate);
                     if (Files.isRegularFile(file) && (windows() || Files.isExecutable(file))) {
-                        return candidate;
+                        return file.toString();
                     }
                 } catch (InvalidPathException notAPath) {
                     // A PATH entry that names no path holds no program.

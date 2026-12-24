@@ -96,6 +96,7 @@ public final class Extractor {
         Request request = null;
         try {
             request = read.get();
+            request.logTo(stderr);
             Extraction extraction = request.finish(extract.extract(request));
             request.write(extraction, stdout);
             return 0;

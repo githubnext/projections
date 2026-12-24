@@ -19,7 +19,7 @@ import java.util.List;
 
 /** The entry point, tools run through the request, pipelines and scope globs. */
 final class ExtractorTest {
-    private static final String REQUEST = "{\"protocolVersion\":0,\"projection\":{\"id\":\"p\",\"definition\":{\"id\":\"p\"}},"
+    static final String REQUEST = "{\"protocolVersion\":0,\"projection\":{\"id\":\"p\",\"definition\":{\"id\":\"p\"}},"
             + "\"repository\":{\"mode\":\"materialized\",\"root\":\"%s\",\"revision\":{\"kind\":\"commit\",\"ref\":\"HEAD\","
             + "\"commit\":\"0123456789abcdef0123456789abcdef01234567\",\"dirty\":false}},"
             + "\"capabilities\":{\"trusted\":true,\"network\":false}}";
@@ -94,18 +94,20 @@ final class ExtractorTest {
     void runsToolsWithoutAShellAndBoundsTheirOutput() throws Exception {
         Path root = Files.createTempDirectory("projections-java-sdk");
         Ran ran = run(request -> {
-            ToolOutput output = request.run(new ToolCommand("sh", "-c", "printf '%s' \"$1\"; echo warned >&2", "sh", "a b"));
-            assertEqual("a b", output.stdout());
+            // One argument with a space and a quote reaches the tool whole, on Windows too.
+            ToolOutput output = request.run(ToolFixture.command("print", "a \"b\" c"));
+            assertEqual("a \"b\" c", output.stdout());
             assertEqual("warned\n", output.stderr());
             ToolOutputTooLargeException over = assertThrows(
-                    ToolOutputTooLargeException.class, () -> request.run(new ToolCommand("printf", "abc").maxStdout(2)));
+                    ToolOutputTooLargeException.class, () -> request.run(ToolFixture.command("print", "abc").maxStdout(2)));
             assertEqual(Long.valueOf(3), over.written());
-            request.run(new ToolCommand("sh", "-c", "exit 3").purpose("Reading\n the  widgets"));
+            request.run(ToolFixture.command("exit", "3").purpose("Reading\n the  widgets"));
             return new Extraction();
         }, root);
-        assertEqual(
-                "Reading the widgets failed: sh exited with exit code 3",
-                ran.stdout().object("failure").string("summary"));
+        String summary = ran.stdout().object("failure").string("summary");
+        assertTrue(
+                summary.startsWith("Reading the widgets failed: ") && summary.endsWith(" exited with exit code 3"),
+                summary);
     }
 
     @Test

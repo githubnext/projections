@@ -8,7 +8,6 @@ import com.githubnext.projections.extractor.schema.Presence;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 
 /**
  * What the extractor found of its subject: the anchors {@link Request#subjectExists} and {@link Request#subjectMatches}
@@ -80,35 +79,8 @@ final class Subject {
     }
 
     /** {@code pattern} in the shared glob grammar: {@code *} within a folder, {@code **} across them, {@code ?} one character. */
-    static Pattern glob(String pattern) {
-        StringBuilder source = new StringBuilder();
-        StringBuilder literal = new StringBuilder();
-        for (int index = 0; index < pattern.length(); index++) {
-            char character = pattern.charAt(index);
-            if (character != '*' && character != '?') {
-                literal.append(character);
-                continue;
-            }
-            if (literal.length() > 0) {
-                source.append(Pattern.quote(literal.toString()));
-                literal.setLength(0);
-            }
-            if (character == '*' && index + 1 < pattern.length() && pattern.charAt(index + 1) == '*') {
-                index++;
-                boolean folders = index + 1 < pattern.length() && pattern.charAt(index + 1) == '/';
-                index += folders ? 1 : 0;
-                source.append(folders ? "(?:.*/)?" : ".*");
-            } else if (character == '*') {
-                source.append("[^/]*");
-            } else {
-                // One character, not one UTF-16 code unit: Java's patterns match a surrogate pair as one.
-                source.append("[^/]");
-            }
-        }
-        if (literal.length() > 0) {
-            source.append(Pattern.quote(literal.toString()));
-        }
-        return Pattern.compile(source.toString(), Pattern.DOTALL);
+    static AnchorGlob glob(String pattern) {
+        return AnchorGlob.of(pattern);
     }
 
     /**

@@ -15,14 +15,16 @@ export function javaProjects(root: string, inside: readonly string[]): string[] 
     '-c',
     'core.fsmonitor=false',
     'ls-files',
+    '-z',
     '--cached',
     '--others',
     '--exclude-standard',
     '--',
     `packages/**/${javaBuild}`,
   ])
+  // NUL-separated, so git never quotes a path (one with an `é`, say) that wouldn't then end with Build.java.
   const directories = (listed ?? '')
-    .split('\n')
+    .split('\0')
     .filter(path => path.endsWith(`/${javaBuild}`) && existsSync(join(root, path)))
     .map(path => path.slice(0, -`/${javaBuild}`.length))
   const within = (path: string, parents: readonly string[]) => parents.some(parent => path.startsWith(`${parent}/`))

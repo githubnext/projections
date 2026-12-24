@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 
 /**
@@ -24,6 +24,9 @@ import java.util.concurrent.Executor;
  * timeout and cancellation stop it with the extractor.
  */
 final class ToolRunner {
+    /** Why a tool stopped when the thread running it was interrupted. */
+    static final String INTERRUPTED = "Extractor tool was stopped: the thread running it was interrupted";
+
     /** How much of a pipe one read takes. */
     private static final int CHUNK_BYTES = 8 * 1024;
 
@@ -59,7 +62,7 @@ final class ToolRunner {
             throw new IllegalArgumentException("Extractor command must be a nonempty argv without NULs");
         }
         // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.
-        String program = ToolPath.resolved(tool, environment);
+        String program = ToolPath.resolved(tool, environment, directory);
         if (program == null) {
             throw new ToolNotStartedException(tool, null);
         }
@@ -81,18 +84,24 @@ final class ToolRunner {
                 CompletableFuture.supplyAsync(() -> bounded(process.getInputStream(), bounded), THREAD);
         CompletableFuture<byte[]> stderr =
                 CompletableFuture.supplyAsync(() -> tail(process.getErrorStream(), Contract.MAX_STDERR), THREAD);
-        Written output = stdout.join();
-        if (output.count() > Contract.MAX_STDOUT) {
-            // The reader stopped early; stop the tool rather than wait on a full pipe.
-            process.descendants().forEach(ProcessHandle::destroyForcibly);
-            process.destroyForcibly();
-        }
-        byte[] diagnostic = stderr.join();
-        int exit = exitOf(process);
+        Written output;
+        byte[] diagnostic;
+        int exit;
         try {
-            writer.join();
-        } catch (CompletionException ignored) {
-            // The tool stopped reading its stdin, which it needs no more of.
+            output = awaited(stdout);
+            if (output.count() > Contract.MAX_STDOUT) {
+                // The reader stopped early; stop the tool rather than wait on a full pipe.
+                stop(process);
+            }
+            diagnostic = awaited(stderr);
+            exit = process.waitFor();
+            awaited(writer);
+        } catch (InterruptedException interrupted) {
+            // The caller asked this thread to stop: the tool stops too, and the interrupt stays for the caller to see.
+            stop(process);
+            List.of(writer, stdout, stderr).forEach(pipe -> pipe.cancel(true));
+            Thread.currentThread().interrupt();
+            throw new ToolException(INTERRUPTED, tool, interrupted);
         }
         if (output.count() > bounded) {
             Long written = output.count() <= Contract.MAX_STDOUT ? output.count() : null;
@@ -115,15 +124,22 @@ final class ToolRunner {
         return new ToolOutput(text, new String(diagnostic, StandardCharsets.UTF_8));
     }
 
-    /** The process's exit code, once it has exited. */
-    private static int exitOf(Process process) {
-        while (true) {
-            try {
-                return process.waitFor();
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                process.destroyForcibly();
+    /** Stops {@code process} and every process it started. */
+    private static void stop(Process process) {
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+    }
+
+    /** What {@code pipe} answered, once it has, waiting only until this thread is interrupted. */
+    private static <T> T awaited(CompletableFuture<T> pipe) throws InterruptedException {
+        try {
+            return pipe.get();
+        } catch (ExecutionException failed) {
+            // The pipes handle their streams' failures; anything else is a bug to surface as it is.
+            if (failed.getCause() instanceof RuntimeException unexpected) {
+                throw unexpected;
             }
+            throw new IllegalStateException(failed.getCause());
         }
     }
 

@@ -6,6 +6,7 @@ import com.githubnext.projections.extractor.schema.Repository;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,7 +15,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 
 /**
  * The extractor request the runner sent, and what the extractor reports beside its extraction: the projection's
@@ -25,6 +25,8 @@ public final class Request {
     private final com.githubnext.projections.extractor.schema.Request message;
     private final List<Diagnostic> warnings = new ArrayList<>();
     private final Subject subject = new Subject();
+    /** Where warnings are written: {@code Extractor.run}'s stderr, or this process's when the request is used alone. */
+    private PrintStream log = System.err;
     private List<String> listing;
 
     private Request(com.githubnext.projections.extractor.schema.Request message) {
@@ -280,8 +282,8 @@ public final class Request {
         if (name.indexOf('*') < 0 && name.indexOf('?') < 0) {
             checkAnchorScope(name);
         }
-        Pattern expression = Subject.glob(name);
-        boolean matches = listing().stream().anyMatch(file -> expression.matcher(file).matches());
+        AnchorGlob expression = Subject.glob(name);
+        boolean matches = listing().stream().anyMatch(expression::matches);
         subject.record(name, matches);
         return matches;
     }
@@ -304,6 +306,11 @@ public final class Request {
         return Collections.unmodifiableList(warnings);
     }
 
+    /** Writes this request's warnings to {@code stderr}, the stream its run writes its errors to. */
+    void logTo(PrintStream stderr) {
+        log = stderr;
+    }
+
     /**
      * Reports {@code warning} about the examined revision without failing: the extraction is written with it among its
      * {@code warnings}, which the runner records with the saved extraction's limitations; it is also written to stderr.
@@ -314,7 +321,7 @@ public final class Request {
      */
     public void warn(Diagnostic warning) {
         Diagnostic checkedWarning = warning.checked("A warning");
-        System.err.println("warning: " + checkedWarning);
+        log.println("warning: " + checkedWarning);
         if (warnings.size() < Contract.MAX_WARNINGS) {
             warnings.add(checkedWarning);
         }

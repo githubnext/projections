@@ -65,7 +65,7 @@ pub(crate) fn check_bases(extraction: &Extraction, path: &str) -> Result<(), Fai
 fn check_item(declaration: &Declaration, basis: &[Segment], data: &Fields, item_path: &str) -> Result<(), Failure> {
     let values = expand(&declaration.path.segments, [Some(data), None]);
     for (value_path, bound) in &values {
-        let basis_path = render(basis, bound);
+        let basis_path = render(basis, bound, [Some(data), None]);
         match lookup(data, &basis_path.keys) {
             Some(value) => basis_value(value, &format!("{item_path}{}", basis_path.pointer))?,
             None => {

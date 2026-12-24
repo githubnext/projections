@@ -1,6 +1,6 @@
 // `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
-import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
+import {reservedFormsField, type Entity, type Extraction, type Relationship} from '@githubnext/projections-schemas'
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
@@ -25,7 +25,7 @@ export interface ExtractionFields extends Partial<Omit<Extraction, 'protocolVers
   readonly relationships?: Items<Relationship> | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
+const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 

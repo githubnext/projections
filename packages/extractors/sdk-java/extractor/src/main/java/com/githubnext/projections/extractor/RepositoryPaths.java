@@ -1,22 +1,13 @@
 package com.githubnext.projections.extractor;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.channels.SeekableByteChannel;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.SecureDirectoryStream;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributeView;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * Paths in the examined revision: repository-relative paths that never leave the repository, files read without
@@ -77,7 +68,7 @@ public final class RepositoryPaths {
 
     /**
      * The file or directory {@code relative} (repository-relative) names under {@code root}, checked segment by segment:
-     * every parent is a directory, none is a symlink, and the path itself exists and isn't a symlink, unless
+     * every parent is a directory, none is a symlink or a junction, and the path itself exists and isn't one, unless
      * {@code allowFinalSymlink} or {@code allowMissing} allow it.
      *
      * @param root the repository's root directory
@@ -98,7 +89,7 @@ public final class RepositoryPaths {
             if (entry == null) {
                 continue;
             }
-            if (entry.isSymbolicLink() && !(allowFinalSymlink && last)) {
+            if (NoFollow.linkLike(entry) && !(allowFinalSymlink && last)) {
                 throw new ExtractorInputException("Extractor input may not traverse symlinks: " + relative, relative);
             }
             if (!last && !entry.isDirectory()) {
@@ -122,68 +113,15 @@ public final class RepositoryPaths {
 
     /**
      * The bytes of the regular file {@code relative} under {@code root}, at most {@code maxBytes}, never through a
-     * symlink at any component below {@code root}: on Linux and macOS each directory is opened relative to the one
-     * before it without following a symlink, so one swapped in after the path was checked isn't followed either.
+     * symlink or junction at any component below {@code root}, even one swapped in after the path was checked
+     * ({@link NoFollow}).
      */
     static byte[] readBeneath(Path root, String relative, int maxBytes) throws IOException {
         List<String> segments = segments(relative);
         if (segments.isEmpty()) {
             throw new IOException("Not a regular file: " + root);
         }
-        try (DirectoryStream<Path> top = Files.newDirectoryStream(root)) {
-            if (top instanceof SecureDirectoryStream<Path> secure) {
-                return readSecurely(secure, segments, root.resolve(relative), maxBytes);
-            }
-        }
-        // Where the platform opens no directory relative to another (Windows), the path was checked segment by segment.
-        Path path = resolve(root, relative, false, false);
-        try (SeekableByteChannel channel = Files.newByteChannel(path, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
-            return read(channel, path, maxBytes);
-        }
-    }
-
-    private static byte[] readSecurely(SecureDirectoryStream<Path> top, List<String> segments, Path path, int maxBytes)
-            throws IOException {
-        List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
-        try {
-            SecureDirectoryStream<Path> directory = top;
-            for (String segment : segments.subList(0, segments.size() - 1)) {
-                directory = directory.newDirectoryStream(Path.of(segment), LinkOption.NOFOLLOW_LINKS);
-                opened.add(directory);
-            }
-            Path name = Path.of(segments.get(segments.size() - 1));
-            BasicFileAttributes attributes = directory
-                    .getFileAttributeView(name, BasicFileAttributeView.class, LinkOption.NOFOLLOW_LINKS)
-                    .readAttributes();
-            if (!attributes.isRegularFile()) {
-                throw new IOException("Not a regular file: " + path);
-            }
-            try (SeekableByteChannel channel =
-                    directory.newByteChannel(name, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS))) {
-                return read(channel, path, maxBytes);
-            }
-        } finally {
-            for (SecureDirectoryStream<Path> directory : opened) {
-                directory.close();
-            }
-        }
-    }
-
-    /** All of {@code channel}, failing past {@code maxBytes}: the file may grow while it is read. */
-    private static byte[] read(SeekableByteChannel channel, Path path, int maxBytes) throws IOException {
-        if (channel.size() > maxBytes) {
-            throw new IOException(path + " exceeds " + maxBytes + " bytes");
-        }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream((int) channel.size());
-        ByteBuffer chunk = ByteBuffer.allocate(READ_CHUNK_BYTES);
-        while (channel.read(chunk) > 0) {
-            bytes.write(chunk.array(), 0, chunk.position());
-            chunk.clear();
-            if (bytes.size() > maxBytes) {
-                throw new IOException(path + " exceeded " + maxBytes + " bytes while reading");
-            }
-        }
-        return bytes.toByteArray();
+        return NoFollow.readBeneath(root, segments, root.resolve(relative), maxBytes);
     }
 
     /** The segments of the repository-relative {@code relative}, refusing one that leaves it. */

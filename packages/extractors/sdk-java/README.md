@@ -57,7 +57,15 @@ doing in your words, leads the summary with it
   files and the subject's anchors (`Request`); warnings and failures
   (`Diagnostic`, `ExtractorFailedException`, `Summaries`); tools run with
   bounded output (`Request.run`, `ToolCommand`, `ToolOutput`, `ToolException`);
-  pipelines of named stages (`Pipeline`, `Stage`); and the contract's constants
+  files read inside the revision, never through a symlink or junction
+  (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each directory
+  is opened relative to the one before it, which the JDK offers on Linux, and on
+  macOS from Java 24 (`SecureDirectoryStream`), and elsewhere a read is refused
+  rather than risked; pipelines of named stages and the items they draw
+  (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`); canonical JSON and
+  generated values (`CanonicalJson`, `Basis`, `Generations`); token estimates
+  (`Tokens.estimate`, `Request.estimateTokens`); normalizing an extraction as
+  the runner reads it (`Extractor.normalize`); and the contract's constants
   (`Contract`).
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,

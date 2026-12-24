@@ -31,6 +31,13 @@ final class PathsTest {
     @Test
     void readsTheRevisionsFilesInsideItAlone() throws Exception {
         Path root = Files.createTempDirectory("projections-java-paths");
+        if (!NoFollow.available(root)) {
+            // Without a no-follow directory walk (Windows, macOS before Java 24), a read is refused, never risked.
+            Files.writeString(root.resolve("a.txt"), "a");
+            java.io.IOException refused = assertThrows(java.io.IOException.class, () -> request(root, "", null).readText("a.txt"));
+            assertTrue(refused.getMessage().contains("SecureDirectoryStream"), refused.getMessage());
+            return;
+        }
         Files.createDirectories(root.resolve("app/src"));
         Files.writeString(root.resolve("app/src/a.txt"), "é");
         Files.writeString(root.resolve("shared.txt"), "shared");
@@ -50,6 +57,81 @@ final class PathsTest {
         assertTrue(outside.getMessage().startsWith("The extractor read shared.txt, outside its declared scope (app/src)"), outside.getMessage());
         assertEqual("é", new String(request.readBytes("src/a.txt", 2), StandardCharsets.UTF_8));
         assertThrows(java.io.IOException.class, () -> request(root, "app", null).readBytes("src/a.txt", 1));
+    }
+
+    @Test
+    void refusesALinkOrJunctionAndBoundsAnOpenThatWaits() throws Exception {
+        assertTrue(NoFollow.linkLike(attributes(false, true, false)), "a symlink");
+        assertTrue(NoFollow.linkLike(attributes(true, false, true)), "a junction: a directory that is also other");
+        assertTrue(!NoFollow.linkLike(attributes(true, false, false)), "a directory");
+        assertTrue(!NoFollow.linkLike(attributes(false, false, true)), "a FIFO or device, refused as no regular file instead");
+        long start = System.nanoTime();
+        java.io.IOException waited = assertThrows(java.io.IOException.class, () -> NoFollow.bounded(() -> {
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }, Path.of("fifo"), 1));
+        assertTrue(waited.getMessage().startsWith("Not a regular file or directory: fifo didn't open in 1 seconds"), waited.getMessage());
+        assertTrue(System.nanoTime() - start < 10_000_000_000L, "the open is abandoned once its time is up");
+        Path root = Files.createTempDirectory("projections-java-fifo");
+        if (NoFollow.available(root) && new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() == 0) {
+            Files.writeString(root.resolve("listed.txt"), "");
+            java.io.IOException fifo = assertThrows(java.io.IOException.class, () -> request(root, "", null).readText("pipe"));
+            assertTrue(fifo.getMessage().contains("pipe"), fifo.getMessage());
+        }
+    }
+
+    /** File attributes of a path read without following it, as the JDK reports them. */
+    private static java.nio.file.attribute.BasicFileAttributes attributes(boolean directory, boolean link, boolean other) {
+        return new java.nio.file.attribute.BasicFileAttributes() {
+            @Override
+            public java.nio.file.attribute.FileTime lastModifiedTime() {
+                return null;
+            }
+
+            @Override
+            public java.nio.file.attribute.FileTime lastAccessTime() {
+                return null;
+            }
+
+            @Override
+            public java.nio.file.attribute.FileTime creationTime() {
+                return null;
+            }
+
+            @Override
+            public boolean isRegularFile() {
+                return !directory && !link && !other;
+            }
+
+            @Override
+            public boolean isDirectory() {
+                return directory;
+            }
+
+            @Override
+            public boolean isSymbolicLink() {
+                return link;
+            }
+
+            @Override
+            public boolean isOther() {
+                return other;
+            }
+
+            @Override
+            public long size() {
+                return 0;
+            }
+
+            @Override
+            public Object fileKey() {
+                return null;
+            }
+        };
     }
 
     @Test

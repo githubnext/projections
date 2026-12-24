@@ -20,13 +20,17 @@ const sdk = fileURLToPath(new URL('..', import.meta.url))
 /** The group every artifact is published under (.decisions/0058-java-sdk-jdk-alone.md). */
 export const groupId = 'com.githubnext.projections'
 
-/** The artifacts, in dependency order: each one's directory, artifactId and the Java module name its jar declares. */
+/**
+ * The artifacts, in dependency order: each one's directory, artifactId, the Java module name its jar declares, and the
+ * artifacts of the group its POM must depend on, so a build that resolves it alone gets them.
+ */
 export const artifacts = [
-  {directory: 'extractor', artifactId: 'projections-extractor', module: 'com.githubnext.projections.extractor'},
+  {directory: 'extractor', artifactId: 'projections-extractor', module: 'com.githubnext.projections.extractor', requires: []},
   {
     directory: 'extractor-testing',
     artifactId: 'projections-extractor-testing',
     module: 'com.githubnext.projections.extractor.testing',
+    requires: ['projections-extractor'],
   },
 ]
 

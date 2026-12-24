@@ -423,6 +423,29 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
 })
 
+test("the Maven proof refuses a testing POM that doesn't give its resolver the SDK", async () => {
+  const {pomProblems} = await import('../../extractors/sdk-java/scripts/check-maven.mjs')
+  const {artifacts} = await import('../../extractors/sdk-java/scripts/release-asset.mjs')
+  const testing = artifacts.find(artifact => artifact.artifactId === 'projections-extractor-testing')
+  const pom = await read('packages/extractors/sdk-java/extractor-testing/pom.xml')
+  const version = /<artifactId>projections-extractor-testing<\/artifactId>\s*<version>([^<]+)</u.exec(pom)[1]
+  assert.deepEqual(pomProblems(pom, testing, version), [])
+  const missing = "projections-extractor-testing: its POM doesn't depend on projections-extractor"
+  const without = pom.replace(/<dependency>[\s\S]*?<\/dependency>/u, '')
+  assert.ok(
+    pomProblems(without, testing, version).some(problem => problem.startsWith(missing)),
+    'the dependency removed',
+  )
+  for (const marked of ['<optional>true</optional>', '<scope>test</scope>', '<scope> provided </scope>']) {
+    const weakened = pom.replace('</dependency>', `${marked}</dependency>`)
+    assert.ok(
+      pomProblems(weakened, testing, version).some(problem => problem.startsWith(missing)),
+      marked,
+    )
+  }
+  assert.deepEqual(pomProblems(pom.replace('</dependency>', '<scope>compile</scope></dependency>'), testing, version), [])
+})
+
 /**
  * Holds an environment check (release-approval.yml's, publish-npm.yml's) to failing closed: it passes only when the
  * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.

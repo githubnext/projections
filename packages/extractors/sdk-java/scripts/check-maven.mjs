@@ -76,6 +76,41 @@ const request = root =>
     capabilities: {trusted: false, network: false},
   })
 
+/**
+ * What's wrong with an artifact's POM, `text`, at `version`: it names another artifact or version, depends on another
+ * of the group's artifacts at another version, or lacks a dependency the artifact requires (`requires`), at the
+ * version, which a build that resolves it alone needs: one that isn't optional and is in the compile scope.
+ */
+export function pomProblems(text, artifact, version) {
+  const problems = []
+  if (pomVersion(text) !== version) problems.push(`${artifact.artifactId}: its POM isn't ${version}`)
+  if (!text.includes(`<groupId>${groupId}</groupId>`) || !text.includes(`<artifactId>${artifact.artifactId}</artifactId>`)) {
+    problems.push(`${artifact.artifactId}: its POM names another artifact`)
+  }
+  const dependencies = [...text.matchAll(/<dependency>([\s\S]*?)<\/dependency>/gu)].map(([, dependency]) => dependency)
+  for (const dependency of dependencies) {
+    if (dependency.includes(`<groupId>${groupId}</groupId>`) && !dependency.includes(`<version>${version}</version>`)) {
+      problems.push(`${artifact.artifactId}: its POM depends on another artifact of ${groupId} at another version than ${version}`)
+    }
+  }
+  for (const required of artifact.requires) {
+    const found = dependencies.some(
+      dependency =>
+        dependency.includes(`<groupId>${groupId}</groupId>`) &&
+        dependency.includes(`<artifactId>${required}</artifactId>`) &&
+        dependency.includes(`<version>${version}</version>`) &&
+        /<optional>([^<]*)<\/optional>/u.exec(dependency)?.[1].trim() !== 'true' &&
+        (/<scope>([^<]*)<\/scope>/u.exec(dependency)?.[1].trim() ?? 'compile') === 'compile',
+    )
+    if (!found) {
+      problems.push(
+        `${artifact.artifactId}: its POM doesn't depend on ${required} ${version} for compiling, as a build that resolves it alone needs`,
+      )
+    }
+  }
+  return problems
+}
+
 /** What's wrong with one artifact's files in the repository at `repository`, at `version`. */
 function artifactProblems(repository, artifact, version) {
   const problems = []
@@ -97,18 +132,7 @@ function artifactProblems(repository, artifact, version) {
     }
   }
   const pom = join(directory, `${base}.pom`)
-  if (existsSync(pom)) {
-    const text = readFileSync(pom, 'utf8')
-    if (pomVersion(text) !== version) problems.push(`${artifact.artifactId}: its POM isn't ${version}`)
-    if (!text.includes(`<groupId>${groupId}</groupId>`) || !text.includes(`<artifactId>${artifact.artifactId}</artifactId>`)) {
-      problems.push(`${artifact.artifactId}: its POM names another artifact`)
-    }
-    for (const [, dependency] of text.matchAll(/<dependency>([\s\S]*?)<\/dependency>/gu)) {
-      if (dependency.includes(`<groupId>${groupId}</groupId>`) && !dependency.includes(`<version>${version}</version>`)) {
-        problems.push(`${artifact.artifactId}: its POM depends on another artifact of ${groupId} at another version than ${version}`)
-      }
-    }
-  }
+  if (existsSync(pom)) problems.push(...pomProblems(readFileSync(pom, 'utf8'), artifact, version))
   return problems
 }
 

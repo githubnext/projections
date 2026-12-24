@@ -10,8 +10,11 @@ const IMPLICIT_ANY = 'any'
 export class Met {
   /** Each type met, once by name and place. */
   readonly all = new Map<string, Unresolved>()
-  /** What each `collect` and `capture` in progress has met, innermost last, and whether it collects while quiet. */
-  readonly #collectors: {readonly items: Unresolved[]; readonly always: boolean}[] = []
+  /**
+   * What each `collect` and `capture` in progress has met, innermost last, each type once since it was last taken
+   * (`keys`, by name and place). A capture collects while quiet too.
+   */
+  readonly #collectors: {readonly items: Unresolved[]; readonly keys: Set<string>; readonly always: boolean}[] = []
   /** How many `quietly` renders are in progress: nothing is collected while one is, except by `capture`. */
   #quiet = 0
   #recorded = 0
@@ -23,9 +26,14 @@ export class Met {
 
   /** Record an unresolved type as met, without its marks: once by name and place, and in every collection in progress. */
   record({implicit: _implicit, ignored: _ignored, ...place}: Unresolved): void {
-    this.all.set(`${place.file}:${place.line}:${place.name}`, place)
+    const key = `${place.file}:${place.line}:${place.name}`
+    this.all.set(key, place)
     this.#recorded += 1
-    for (const collector of this.#collectors) if (this.#quiet === 0 || collector.always) collector.items.push(place)
+    for (const {items, keys, always} of this.#collectors) {
+      if ((this.#quiet > 0 && !always) || keys.has(key)) continue
+      keys.add(key)
+      items.push(place)
+    }
   }
 
   /** Record a name a declaration writes that didn't resolve (`name`, as written), where it is written (`node`). */
@@ -59,24 +67,32 @@ export class Met {
   }
 
   /**
-   * `render()`'s result, with the unresolved types it met, each as often as it met it. `render` is handed the list as it
-   * grows, so it can tell what each part of what it renders met.
+   * `render()`'s result, with the unresolved types it met, each once: a renderer asks only whether a part met a type,
+   * and which, never how often. `render` is handed `take`, which gives what it met since it last took, each once, so it
+   * can tell what each part of what it renders met.
    */
-  collect<T>(render: (met: readonly Unresolved[]) => T): {value: T; unresolved: Unresolved[]} {
+  collect<T>(render: (take: () => Unresolved[]) => T): {value: T; unresolved: Unresolved[]} {
     return this.#collecting(render, false)
   }
 
-  /** `collect`, collecting what `render` meets even inside `quietly`, to record again wherever it's reused. */
+  /** `collect`, collecting what `render` meets even inside `quietly`, to record again wherever its result is reused. */
   capture<T>(render: () => T): {value: T; unresolved: Unresolved[]} {
     return this.#collecting(render, true)
   }
 
-  #collecting<T>(render: (met: readonly Unresolved[]) => T, always: boolean): {value: T; unresolved: Unresolved[]} {
+  #collecting<T>(render: (take: () => Unresolved[]) => T, always: boolean): {value: T; unresolved: Unresolved[]} {
     const items: Unresolved[] = []
-    const collector = {items, always}
+    const collector = {items, keys: new Set<string>(), always}
+    let taken = 0
+    const take = (): Unresolved[] => {
+      const since = items.slice(taken)
+      taken = items.length
+      collector.keys.clear()
+      return since
+    }
     this.#collectors.push(collector)
     try {
-      return {value: render(items), unresolved: items}
+      return {value: render(take), unresolved: items}
     } finally {
       this.#collectors.splice(this.#collectors.indexOf(collector), 1)
     }

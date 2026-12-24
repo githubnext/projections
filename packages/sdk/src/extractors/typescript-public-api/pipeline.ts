@@ -226,12 +226,10 @@ export function drawMembers(api: Api, parent: string): void {
   const {exported, description} = drawn
   const render = api.renderer(exported.entry)
   // Each member is drawn once it is rendered, so what it met is what was met since the one before it.
-  render.collect(met => {
-    let since = met.length
+  render.collect(take => {
     const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => {
       api.member(from, member, symbol)
-      api.mark(member.id, met.slice(since))
-      since = met.length
+      api.mark(member.id, take())
     })
     render.within(exported.declaration, () =>
       nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),

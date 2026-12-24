@@ -539,6 +539,30 @@ export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>>
     syntaxFirst: 'extracts',
   },
   {
+    id: 'unresolved-names-in-recursive-unexported-types',
+    title: "Unexported types that name each other and types that aren't installed, used by many members",
+    files: {
+      'package.json': manifest('@fixture/canvas'),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': `import type {Point, Handle} from '@fixture/missing-geometry'
+type Helper = { owner: Element; next: Helper | null; at: Point }
+type Shape = { type: 'shape'; parent: Element | null; helper: Helper; handle: Handle }
+type Text = { type: 'text'; parent: Element | null; helper: Helper }
+type Element = Shape | Text
+export interface Scene { first: Element; second: { element: Element; at: Point }; plain: string }
+export class Editor { select(element: Element): Helper | null { return null } clear(): void {} }
+`,
+    },
+    checked: 'fails',
+    syntaxFirst: 'extracts',
+    // Each member is marked with what it met itself, though an earlier one met the same names.
+    marked: {
+      'Editor:instance:select': ['Handle', 'Point'],
+      'Scene:instance:first': ['Handle', 'Point'],
+      'Scene:instance:second': ['Handle', 'Point'],
+    },
+  },
+  {
     id: 'nested-unexported-types',
     title: 'Deeply nested unexported types named many times over',
     files: {

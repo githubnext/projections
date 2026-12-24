@@ -459,7 +459,7 @@ export function typeText(
     typeParameters,
     returns,
     within,
-    collect: <T>(render: (found: readonly Unresolved[]) => T) => met.collect(render),
+    collect: <T>(render: (take: () => Unresolved[]) => T) => met.collect(render),
     quietly: <T>(render: () => T) => met.quietly(render),
     syntaxFirst,
     withTypeParameters: scopes.withScope,

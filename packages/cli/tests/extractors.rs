@@ -794,6 +794,25 @@ fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
             vec!["deploy/*.yaml"],
         ),
         (
+            "container-images",
+            json!({}),
+            false,
+            vec![
+                "**/*.Dockerfile",
+                "**/*.dockerfile",
+                "**/Containerfile",
+                "**/Containerfile.*",
+                "**/Dockerfile",
+                "**/Dockerfile.*",
+            ],
+        ),
+        (
+            "container-images",
+            json!({"paths":["build/Dockerfile"]}),
+            false,
+            vec!["build/Dockerfile"],
+        ),
+        (
             "kubernetes-resources",
             json!({"renderedManifestsPath":"rendered/prod.yaml"}),
             false,

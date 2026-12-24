@@ -157,6 +157,7 @@ const PLAIN: &[Policy] = &[
     Policy::template("swift-package-dependencies").toolchain(Toolchain::Swift),
     Policy::template("xcode-modules").toolchain(Toolchain::Swift),
     Policy::template("composer-dependencies"),
+    Policy::template("container-images"),
     Policy::each_file("github-actions-jobs"),
     Policy::template("openrewrite-data-tables"),
     Policy::undiscoverable("code-statistics"),

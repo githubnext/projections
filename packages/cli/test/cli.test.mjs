@@ -168,6 +168,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'terraform-modules',
       'azure-what-if',
       'kubernetes-resources',
+      'container-images',
       'aspire-app-model',
       'github-actions-jobs',
       'github-agentic-workflows',

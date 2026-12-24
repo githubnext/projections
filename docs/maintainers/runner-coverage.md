@@ -218,6 +218,13 @@ but missing tools or broken native tests fail explicitly when enabled.
   absence; a Helm chart rendered by a stand-in `helm`, covering trust, the
   command, template evidence, values made up on each render and failures that
   quote nothing; explore's detection of manifests.
+- `container-images`: Golden extractions of a storefront's Dockerfile and
+  Containerfile at two revisions, covering stages (named and not), base images
+  and how each stage pins them, `curl`, `wget` and `ADD` downloads and their
+  checksum checks, `apt-get` and `apk` packages, approved registries, include
+  and exclude globs, ignore files, a file the grammar rejects and absence;
+  synthetic files for continuations, word splitting, credentials and signed
+  query strings kept out of URLs, deep nesting and option values.
 - `terraform-infrastructure`: Real Terraform 1.14 and OpenTofu 1.12 plan and
   state JSON plus a production-like AWS change covering sensitive and unknown
   redaction (including unmarked copies of sensitive values), count and for_each

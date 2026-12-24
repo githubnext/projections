@@ -8,7 +8,7 @@ description: The Java extractor SDK (Java 17, the JDK alone), its conformance dr
 is being built in slices
 ([#1787](https://github.com/githubnext/projections/issues/1787), the plan in
 [extractor SDKs](../../../docs/design/proposals/extractor-sdks.md)). It targets
-Java 17 and depends on the JDK alone, and it passes the `core` tier of the
+Java 17 and depends on the JDK alone, and it passes every tier of the
 [conformance suite](../../../docs/contracts/extractors.md#conformance)
 (`.sdks/java.yaml`; the cases Java rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Its artifacts aren't
@@ -68,6 +68,13 @@ doing in your words, leads the summary with it
 - `com.githubnext.projections.extractor.domains`: each domain schema's kinds,
   what their `data` holds, and a factory per kind
   (`Database.column(id, label, new Database.ColumnData().type("int"))`).
+- `com.githubnext.projections.extractor.testing`, in its own artifact,
+  `com.githubnext.projections:projections-extractor-testing`: the extension
+  conformance harness. `Preservation.compose(builtIn, extend)` runs a built-in
+  once and an extension twice, and fails (`PreservationException`, an
+  `AssertionError`) unless the extension keeps the built-in's schema and every
+  one of its items, draws a well-formed extraction, and draws the same one
+  again; it returns the IDs the extension adds.
 
 The protocol's and domain schemas' types are records over JSON: each getter
 reads a `JsonObject` and each setter writes it (`entity.label("A")` returns the
@@ -101,11 +108,25 @@ fails before any stage runs.
 ## Generated and hand-written
 
 `tools/sdkgen` generates `Contract.java`, `Messages.java`, `TokenWeights.java`,
-`json/JsonMessages.java`, `schema/` and `domains/` from the SDK contract
+`json/JsonMessages.java`, `schema/`, `domains/` and the harness's
+`testing/Messages.java` from the SDK contract
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
-else is written by hand. `conformance/` is the suite's driver, and
-`extractor/src/test/` the SDK's own tests.
+else is written by hand. `extractor-testing/` is the harness, `conformance/` the
+suite's driver, and `extractor/src/test/` the SDK's own tests.
+
+## Built-ins in Java
+
+A Java built-in's library is a project of its own in this directory, its sources
+in `src/main/java` under `com.githubnext.projections.extractors.<name>`,
+depending on the SDK and the JDK alone. The built-ins check
+(`npm run check:built-ins`) reads it with its Java adapter
+(`tools/scripts/check-built-ins/languages/java.mjs`): the library is documented
+and exports a public type; the built-in's program composes it and imports
+nothing else; its extension test (`@Test`) is in another package and uses the
+composition through the library; each `STAGE_*` name has a public factory
+returning its `Stage`; and only an `*Options.java` file reads the definition's
+inputs.
 
 ## Building and testing
 

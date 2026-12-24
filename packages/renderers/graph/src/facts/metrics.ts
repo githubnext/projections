@@ -22,10 +22,13 @@ export function metricFields(options: unknown): MetricField[] {
 }
 
 /**
- * Suppress a metric's field change only when its values can actually be represented in the header: never an exact
- * number, whose header value is only its nearest double, so its change line says it exactly.
+ * Suppress a metric's or the size's field change only when its values can actually be represented in the header: never
+ * an exact number, whose header value is only its nearest double, so its change line says it exactly.
  */
-export function shownMetrics(row: {before?: Entity | undefined; after?: Entity | undefined}, fields: readonly MetricField[]) {
+export function shownMetrics(
+  row: {before?: Entity | undefined; after?: Entity | undefined},
+  fields: readonly Pick<MetricField, 'field'>[],
+) {
   const represented = (side: Entity, field: string) => numberValue(side, field) !== undefined && !isExactNumber(side.data?.[field])
   return fields
     .filter(({field}) => [row.before, row.after].every(side => side?.data?.[field] === undefined || represented(side, field)))

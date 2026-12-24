@@ -23,8 +23,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
-    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
-    ("dotnet-public-api", "2"),
+    // V3 extends v2's function-pointer method IDs to wrapped parameters, indexers and conversion returns.
+    ("dotnet-public-api", "3"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -189,11 +189,13 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
     // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
-    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    // a version. python-public-api records a module's `__version__` there too. swift-public-api isn't listed: Swift's
+    // symbol graphs don't carry a constant's value.
     ("go-public-api", &["value"]),
     ("rust-public-api", &["value"]),
     ("dotnet-public-api", &["value"]),
     ("typescript-public-api", &["value"]),
+    ("python-public-api", &["value"]),
 ];
 
 /// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
@@ -483,36 +485,6 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
-/// The programs the built-in extractor a `definition` names runs with its inputs, which Projections never installs:
-/// none for one that runs nothing, or that isn't built in. The .NET extractors' `dotnet`, and the SDK it needs, are
-/// checked by `projections doctor` itself.
-pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
-    let inputs = &definition["inputs"];
-    let programs: fn(&Value) -> Vec<projections_extractor_sdk::Program> = match definition["extractor"].as_str() {
-        Some(projections_extractor_terraform_infrastructure::ID) => projections_extractor_terraform_infrastructure::programs,
-        Some(projections_extractor_azure_what_if::ID) => projections_extractor_azure_what_if::programs,
-        Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
-        Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
-        Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
-        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
-        Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
-        Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
-        Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
-        Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
-        Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
-        Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
-        Some(projections_extractor_kubernetes_resources::ID) => projections_extractor_kubernetes_resources::programs,
-        Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
-        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
-        Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
-        Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
-        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
-        Some(projections_extractor_mcp_server::ID) => projections_extractor_mcp_server::programs,
-        _ => return Vec::new(),
-    };
-    programs(inputs)
-}
-
 /// How long the built-in extractor `id` may run when its definition sets no
 /// `execution.timeoutMs`, as it declares in the registry.
 pub fn default_timeout_ms(id: &str) -> Option<u64> {
@@ -548,6 +520,13 @@ pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<St
 /// where none does.
 pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
+}
+
+/// Whether a markdown file, named by `path`, is an agentic workflow `github-agentic-workflows` reads as one (not a
+/// README, a file without front matter or a shared component): explore proposes that extractor only where one is,
+/// though its detection pattern matches every markdown file beside the workflows.
+pub fn reads_agentic_workflow(path: &str, source: &str) -> bool {
+    projections_extractor_github_agentic_workflows::is_workflow(path, source)
 }
 
 /// Whether a Java or Kotlin source, named by `path`, is one `jpa-schema` discovers (outside test source sets) and
@@ -627,6 +606,11 @@ pub fn exists(id: &str) -> bool {
 pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
+
+mod tools;
+#[cfg(test)]
+use tools::TOOLS;
+pub use tools::{network, programs};
 
 #[cfg(test)]
 mod tests;

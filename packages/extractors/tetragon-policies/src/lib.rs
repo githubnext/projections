@@ -50,6 +50,17 @@ pub fn requires_trust(inputs: &Value) -> bool {
         .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()))
 }
 
+/// What its tools reach over the network with `inputs`: rendering a kustomization fetches the remote bases it names;
+/// reading manifests reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    let rendered = inputs.get("renderedManifestsPath").is_some_and(|value| !value.is_null());
+    let kustomize = inputs.get("kustomize").is_some_and(|value| !value.is_null());
+    (kustomize && !rendered).then_some(
+        projections_extractor_sdk::Network::registry("remote bases a kustomization names (kustomize build)")
+            .without_offline_mode(Some("read rendered manifests with renderedManifestsPath")),
+    )
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

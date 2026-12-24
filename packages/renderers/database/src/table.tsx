@@ -18,6 +18,7 @@ import {
   ValueChange,
   type RendererProps,
   useSelectControl,
+  useSelectable,
   Interactive,
 } from '@githubnext/projections-renderer-kit/react'
 import {Breakable, RowText} from './measure.js'
@@ -30,6 +31,7 @@ import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-ed
 import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {pixelTolerance} from './constants.js'
+import {placingAliases} from './placing.js'
 
 /** What every row of one card is drawn with. */
 interface Card {
@@ -109,11 +111,13 @@ function ValueRow({card, row}: {card: Card; row: FrameColumn}) {
   const fits = oneLine(row.slots?.[0] ?? height)
   const valueEmphasis = valueEmphasisOf(card, column)
   const marked = mark(card, column, undefined, valueEmphasis)
+  // Where nothing can be selected (a read-only view, a still image), it is only the value, with no click to take.
+  const selectable = useSelectable()
   return (
     // A row is a click target as wide as the card; the keyboard reaches its card's or its own button.
     <div
       role="presentation"
-      onClick={select(props, change.id)}
+      {...(selectable ? {onClick: select(props, change.id)} : {})}
       className={`database-column database-row database-value${marked.className}`}
       style={{top, height, opacity, ...marked.style}}
       {...marked.attributes}
@@ -145,6 +149,7 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
     <div
       role="presentation"
       data-entity-id={column.id}
+      {...placingAliases(props.model, card.change.id, column.id)}
       onClick={select(props, column.id)}
       className={`${classes}${marked.className}`}
       style={{top, height, opacity, ...marked.style, ...grid(slots, lines)}}
@@ -205,7 +210,9 @@ function Marker({
     <span
       className={`database-key${marker?.key ? ' database-marker' : ''}${part && changed ? ' database-marker-part' : ''}${marker?.key && props.selectedId === marker.key ? ' selected' : ''}`}
       title={marker?.title}
-      {...(marker?.key ? {'data-entity-id': marker.key, onClick: select(props, marker.key)} : {})}
+      {...(marker?.key
+        ? {'data-entity-id': marker.key, ...placingAliases(props.model, card.change.id, marker.key), onClick: select(props, marker.key)}
+        : {})}
       data-change={part ? undefined : changed}
       style={{'--emphasis': tint} as CSSProperties}
     >
@@ -357,6 +364,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
     <div
       role="presentation"
       data-entity-id={column.id}
+      {...placingAliases(props.model, card.change.id, column.id)}
       onClick={() => props.onSelect(column.id)}
       className={`database-column database-row pk-part${selected ? ' selected' : ''}${marked.className}`}
       style={{top, height, opacity, ...marked.style, ...grid(slots, lines)}}

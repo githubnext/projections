@@ -105,6 +105,40 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
     Ok(json!({"available": true, "pulls": pulls, "branch": current}))
 }
 
+/// `GET /api/pulls?for=branch`: the open pull request whose head is the current branch, alone, for a view that shows it
+/// without being asked (VS Code's Viewing view). Not the Pull request… choice, so it needs remote use on, and asks
+/// nothing without it ([`crate::network`]).
+pub fn branch(runner: &Runner) -> Result<Value> {
+    let root = runner.repository_root()?;
+    let none = |reason: String| json!({"available": false, "reason": reason, "pulls": [], "branch": null});
+    if let Some(reason) = unavailable(runner, &root) {
+        return Ok(none(reason));
+    }
+    if let Some(refusal) = network::refusal(runner, network::Basis::Remote) {
+        return Ok(none(format!("asking for the current branch's pull request: {}", refusal.reason())));
+    }
+    let Ok(branch) = runner.git_text(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]) else {
+        return Ok(none("no branch is checked out".to_owned()));
+    };
+    let branch = branch.trim().to_owned();
+    let environment = environment(runner)?;
+    let arguments = ["pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", FIELDS];
+    let found = network::allow(
+        runner,
+        network::Basis::Remote,
+        format!("asking gh for {branch}'s open pull request"),
+    )
+    .and_then(|permit| pull_request::gh(runner, &permit, &arguments, &root, &environment));
+    Ok(match found {
+        Ok(listed) => {
+            let pulls = parse(&listed);
+            let number = pulls.first().and_then(|pull| pull["number"].as_u64());
+            json!({"available": true, "pulls": pulls, "branch": number})
+        }
+        Err(error) => none(format!("{error:#}").lines().next().unwrap_or_default().to_owned()),
+    })
+}
+
 /// The open pull request whose head is `branch`: from the list, or, when the list is full (a repository with more open
 /// pull requests than it holds), from `lookup`, which asks for that branch's alone.
 fn branch_pull(pulls: &[Value], branch: &str, lookup: impl FnOnce() -> Option<u64>) -> Option<u64> {

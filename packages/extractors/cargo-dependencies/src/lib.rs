@@ -54,6 +54,15 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     )]
 }
 
+/// What its tools reach over the network with `inputs`: the crates registry, for `cargo metadata`, unless it reads
+/// saved metadata.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    inputs
+        .get("metadataPath")
+        .is_none()
+        .then_some(projections_extractor_sdk::Network::registry("the crates registry (cargo metadata)"))
+}
+
 /// The default pipeline of the `cargo-packages` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)

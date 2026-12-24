@@ -83,7 +83,11 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
         }
         "/api/pulls" => {
             forbid_offline(state)?;
-            let pulls = blocking_runner(state, |runner| crate::history::pulls::pulls(&runner)).await?;
+            // The current branch's alone (`for=branch`) is asked for without the person choosing, so remote use gates it.
+            let pulls = match query_value(query, "for")?.as_deref() {
+                Some("branch") => blocking_runner(state, |runner| crate::history::pulls::branch(&runner)).await?,
+                _ => blocking_runner(state, |runner| crate::history::pulls::pulls(&runner)).await?,
+            };
             json_response(StatusCode::OK, pulls)
         }
         "/api/scenarios" => {

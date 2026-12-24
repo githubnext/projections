@@ -554,6 +554,33 @@ fn frames_record_the_playback_loop_back_and_forth() {
         rgba(shown, apng_channels) == rgba(expected, channels),
         "the animated PNG opens on the first frame"
     );
+    // Both themes from one recording, each beside FILE with its theme before the extension, the first as recorded alone.
+    let themed = output.path().join("themed.png");
+    succeeded(&cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            &range,
+            "-p",
+            "files",
+            "--width",
+            "320",
+            "--height",
+            "240",
+            "--fps",
+            "4",
+            "--theme",
+            "light,dark",
+            "--apng",
+            &themed.to_string_lossy(),
+        ],
+    ));
+    assert!(!themed.exists());
+    let light = fs::read(output.path().join("themed.light.png")).unwrap();
+    let dark = fs::read(output.path().join("themed.dark.png")).unwrap();
+    assert!(light == animated, "the light recording is the one recorded alone");
+    assert!(dark != light, "the dark recording is drawn in its theme");
     // Only an animated comparison has playback.
     let still = cli(
         repo.path(),
@@ -1482,10 +1509,9 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
 }
 
 /// A playback long enough to have run the renderer frame out of memory records whole: the release pipeline's three steps
-/// at the default 12 frames a second, drawn by the graph renderer. Each frame is a navigation, and the browser keeps the
-/// renderer frame's process across them; without the recorder's memory pressure between frames, the garbage of the
-/// earlier frames' documents piled up there faster than it was collected, until the frame ran out of memory partway
-/// through and never painted.
+/// at the default 12 frames a second, drawn by the graph renderer. When each frame was a navigation, the garbage of the
+/// earlier frames' documents piled up in the renderer frame's process faster than it was collected, until the frame ran
+/// out of memory partway through and never painted; frames are now steps of one page, which must hold up as long.
 #[test]
 fn a_long_playback_records_every_frame_at_the_default_rate() {
     let Some(browser) = prerequisites("snapshot of a long playback") else {
@@ -2444,14 +2470,14 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
-/// `--pr-artifact` leaves a custom renderer out and draws the page's stills with the built-in renderer for the
-/// extraction's schema, as the page's own view draws it, from the document as saved: the stills are there for a
-/// projection with a custom renderer too, with --trust or without.
+/// `--pr-artifact` writes a page that draws in the reader's browser and holds no picture of its own: it opens on its
+/// loading indicator, for a projection with a custom renderer too, with --trust or without, and it runs no browser to
+/// make it.
 #[test]
-fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
-    let Some(browser) = prerequisites("pull request artifact of a custom renderer") else {
+fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_browser() {
+    if prerequisites("pull request artifact of a custom renderer").is_none() {
         return;
-    };
+    }
     let (repo, _, _) = repository();
     let path = repo.path();
     fs::create_dir_all(path.join("ui")).unwrap();
@@ -2469,6 +2495,7 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
     git(path, &["add", "--all"]);
     git(path, &["commit", "--quiet", "-m", "a file"]);
     let output = tempfile::tempdir().unwrap();
+    let browser = output.path().join("no-browser");
     for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
         let page = output.path().join(name);
         let result = cli(
@@ -2482,13 +2509,10 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
         );
         succeeded(&result);
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(!stderr.contains("no still images"), "{stderr}");
+        assert!(!stderr.contains("warning"), "{stderr}");
         let html = fs::read_to_string(&page).unwrap();
-        assert_eq!(
-            html.matches("data:image/png;base64,").count(),
-            2,
-            "{name} has its light and dark stills"
-        );
+        assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
+        assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }
 }
 
@@ -2736,7 +2760,7 @@ fn arguments_are_checked_before_any_work() {
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--matte", "white"]).contains("#rgb or #rrggbb"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--frame", "none", "--matte", "#fff"]).contains("--frame card"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,light"]).contains("both once each"));
-    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,dark"]).contains("one --theme"));
+    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,light"]).contains("both once each"));
     assert!(
         run(&[
             "show",

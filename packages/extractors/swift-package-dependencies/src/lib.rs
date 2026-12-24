@@ -60,6 +60,15 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     ]
 }
 
+/// What its tools reach over the network with `inputs`: evaluating a manifest with `dump-package` may resolve package
+/// dependencies from their remotes; the static parser reaches nothing.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    requires_trust(inputs).then_some(
+        projections_extractor_sdk::Network::registry("package dependencies' remotes (swift package dump-package)")
+            .without_offline_mode(Some("read manifests with the static parser (no manifest input)")),
+    )
+}
+
 /// The default pipeline of the `swift-packages` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)

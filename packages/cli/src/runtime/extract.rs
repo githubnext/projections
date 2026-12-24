@@ -158,7 +158,7 @@ impl Runner {
         }
         let (extraction, warnings) = self
             .run_request_warned(definition, &argv, request, &placement)
-            .map_err(|error| super::reasons::with_circumstance(self.circumstance(placement.borrowed.as_deref(), &error).as_deref(), error))
+            .map_err(|error| super::reasons::with_circumstance(self.circumstance(&placement, &error).as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
         // What the extractor warned about without failing, among the extraction's limitations.
         placement.limitations.extend(warnings.iter().map(super::limits::warned));
@@ -269,7 +269,7 @@ impl Runner {
         placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
-            "capabilities":{"trusted":self.trust,"network":definition["execution"]["network"]==true}})
+            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}})
     }
 
     /// Runs an extractor command on the examined revision `root` with the
@@ -310,6 +310,7 @@ impl Runner {
         overrides: std::collections::BTreeMap<String, String>,
     ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let Site { root, program, running } = site;
+        crate::network::declared::refuse_offline(self, definition)?;
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
             .map(|items| {
@@ -321,6 +322,7 @@ impl Runner {
             .transpose()?
             .unwrap_or_default();
         let mut environment = self.environment(&names)?;
+        crate::network::declared::add_offline_variables(self, &mut environment);
         // Set by the runner for this run only, such as reading apart (`super::apart`).
         environment.extend(overrides);
         // An extractor reading the revision from Git objects runs Git itself.

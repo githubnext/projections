@@ -25,7 +25,7 @@ use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
 pub use custom::{carries_custom, oversize_notice};
-pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
+pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 

@@ -77,4 +77,7 @@ definition explicitly lists them (aside from the runner's own preload for
 execution grant.
 
 `projections doctor` checks that NuGet works in the environment a .NET extractor
-runs `dotnet` with, which `dotnet --list-sdks` alone never reaches.
+runs `dotnet` with, which `dotnet --list-sdks` alone never reaches. A `dotnet`
+that doesn't answer within 30 seconds is asked once more, since its first run on
+a machine can be slow; if it still doesn't answer, doctor warns that it couldn't
+check.

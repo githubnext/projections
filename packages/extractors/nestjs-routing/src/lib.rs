@@ -66,7 +66,7 @@ pub use pipeline::{
     controllers_stage, defaults, entities_stage, files, routes_stage, scan_stage,
 };
 pub use routes::{Route, Unresolved};
-pub use scan::{Call, Class, Decorator, Import, Method, Parameter, Problem, Scanned, scan};
+pub use scan::{Call, Class, Decorator, Function, Import, Method, Parameter, Problem, Scanned, scan};
 pub use syntax::Expr;
 
 use anyhow::Result;
@@ -83,7 +83,7 @@ pub const LIMITATIONS: [&str; 8] = [
     "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
     "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
     "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
-    "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
+    "Each application is a file that calls NestFactory.create; the setGlobalPrefix and enableVersioning calls in its directory configure its controllers' routes, except one inside an implementation of the same method on its own object, as NestJS's own forwards it. A global prefix's exclusions match `:param` segments and a trailing wildcard, as path-to-regexp does, and no other patterns.",
     "Controllers are read from TypeScript (.ts, .mts, .cts); one in .tsx or JavaScript is a warning, not read. A file nesting brackets or template literals deeper than 256 is skipped, with a warning.",
     "Routes added outside controllers (middleware, the HTTP adapter's own routes, a document @nestjs/swagger serves) and GraphQL resolvers, microservice message patterns and WebSocket gateways aren't listed.",
     "Routes are listed by path, not in the order NestJS registers them; of several request method decorators on one method, the first (outermost) is read, as NestJS applies it last.",
@@ -145,7 +145,9 @@ impl<'c> Routing<'c> {
     }
 
     /// The files stage: each TypeScript file `sources` selects ([`Options::sources`], checked as `inputs.sources` is), or
-    /// discovery finds, and its source.
+    /// discovery finds, and its source. A file named as TypeScript that isn't UTF-8 (an MPEG transport stream video
+    /// segment, `seg_000.ts`) isn't TypeScript source: it's left out and listed in `metadata.skipped` with why, and one
+    /// that isn't a video is a warning too, in case it's a controller saved in another encoding.
     pub fn read_files(&mut self, sources: Option<&[String]>) -> Result<()> {
         let (paths, skipped) = sources::select(self.cx, sources)?;
         self.discovered = sources.is_none();
@@ -154,19 +156,32 @@ impl<'c> Routing<'c> {
             let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
             self.cx.warn(Diagnostic::new(message).at(&path, None));
         }
+        let mut not_typescript = Vec::new();
         for path in paths {
-            let source = self.cx.read_source(&path).map_err(|error| {
-                failure::failing(
-                    "A TypeScript source file can't be read as text: save it as UTF-8",
-                    Some(&path),
-                    error,
-                )
-            })?;
+            let bytes = self
+                .cx
+                .read_bytes(&path, constants::MAX_SOURCE_BYTES)
+                .map_err(|error| failure::failing("A TypeScript source file can't be read", Some(&path), error))?;
+            let source = match String::from_utf8(bytes) {
+                Ok(source) => source,
+                Err(error) => {
+                    let reason = sources::not_typescript(error.as_bytes());
+                    if reason == sources::NOT_UTF8 {
+                        let message = "skipped, as it isn't UTF-8 text: save it as UTF-8 if it is TypeScript source";
+                        self.cx.warn(Diagnostic::new(message).at(&path, None));
+                    }
+                    not_typescript.push(json!({"file": path, "reason": reason}));
+                    continue;
+                }
+            };
             self.files.push(SourceFile {
                 path,
                 source,
                 scanned: Scanned::default(),
             });
+        }
+        if !not_typescript.is_empty() {
+            self.metadata.insert("skipped".into(), json!(not_typescript));
         }
         Ok(())
     }

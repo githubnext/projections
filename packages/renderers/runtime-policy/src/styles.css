@@ -136,8 +136,6 @@
   grid-column: sign;
   padding-inline: 0;
   text-align: center;
-  font-family: var(--font-mono);
-  font-weight: var(--projections-font-weight-semibold);
   color: color-mix(in srgb, var(--change, var(--muted)) calc(var(--emphasis, 0) * 100%), var(--muted));
 }
 .rp-main {

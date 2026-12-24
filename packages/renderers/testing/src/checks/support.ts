@@ -25,7 +25,7 @@ export class ProbeUnanswered extends Error {
 export function unanswered(error: unknown): boolean {
   return error instanceof ProbeUnanswered || (error instanceof Error && error.name === 'ProbeUnanswered')
 }
-/** A pass with details to report, such as the subtrees a styling check exempted. */
+/** A pass with details to report, such as the reviewed exceptions `unchecked-surfaces` passed. */
 export class Passed extends Error {
   readonly details: string[]
 

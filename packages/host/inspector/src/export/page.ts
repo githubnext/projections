@@ -19,7 +19,7 @@ import {createJsEngine, type JsModuleFactory} from '@githubnext/projections-engi
 import {bundledTheme} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
-import {holdStill} from './still.js'
+import {watchLoading} from './loading.js'
 import {holdLoad} from './load-hold.js'
 import {exportEmbedding, type ExportEmbedding} from './embedding.js'
 import {withBundledFonts} from './fonts.js'
@@ -176,7 +176,9 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
 const root = typeof document === 'undefined' ? null : document.getElementById('root')
 if (root) {
   addBundledFonts(document)
-  holdStill(root)
+  // What a pull request artifact shows where its scripts never run (`#root .projections-fallback`): never a running page.
+  root.querySelector('.projections-fallback')?.remove()
+  const failed = watchLoading(document)
   const loaded = holdLoad(globalThis.window)
   // A module script has no `currentScript`; the page's scripts all carry its nonce.
   const nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce ?? ''
@@ -186,7 +188,9 @@ if (root) {
     .then(() => unpackExport(readExport(document)))
     .then(data => mountExport(root, data, nonce, embedding))
     .catch((error: unknown) => {
-      root.textContent = error instanceof Error ? error.message : String(error)
+      const message = error instanceof Error ? error.message : String(error)
+      if (failed) failed(message)
+      else root.textContent = message
       loaded()
     })
 }

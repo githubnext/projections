@@ -7,7 +7,13 @@ import {missingModules, type MissingModule} from './missing.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorFailure, type Diagnostic} from '../report.js'
-import {MAX_DIAGNOSTICS_LISTED, MAX_RESOLUTION_PASSES, MAX_TOLERATED_ERRORS_LISTED, TS_NO_INPUTS} from '../constants.js'
+import {
+  MAX_DIAGNOSTICS_LISTED,
+  MAX_RESOLUTION_PASSES,
+  MAX_TOLERATED_ERRORS_LISTED,
+  QUIET_COMPILER_OPTIONS,
+  TS_NO_INPUTS,
+} from '../constants.js'
 import {textOrder} from './printing.js'
 
 /** Where a diagnostic is, relative to `root`, when it names a file: its path and line (from 1). */
@@ -167,12 +173,13 @@ export async function buildPrograms(
     roots = resolved(all)
     ownRoots = resolved(built)
     programs = built.map(configuration => {
-      const key = JSON.stringify(configuration.options)
+      const options = {...configuration.options, ...QUIET_COMPILER_OPTIONS}
+      const key = JSON.stringify(options)
       const cache = parsed.get(key) ?? new Map<string, ts.SourceFile>()
       parsed.set(key, cache)
-      const host = hosts.compilerHost(configuration.options, cache)
+      const host = hosts.compilerHost(options, cache)
       const build = (rootNames: readonly string[]): ts.Program =>
-        ts.createProgram({rootNames, options: configuration.options, projectReferences: configuration.references, host})
+        ts.createProgram({rootNames, options, projectReferences: configuration.references, host})
       // A narrowed program keeps the ambient type packages its tsconfig's full program loads; that one is only
       // resolved, never checked.
       const ambientRoots = configuration.full ? ambientTypes(build(configuration.full), configuration.roots) : []
@@ -306,6 +313,28 @@ export function toleratedErrors(root: string, errors: readonly ts.Diagnostic[]):
     return escape(file === undefined ? errorCode : `${file}:${line}: ${errorCode}`)
   })
   return `${toleratedCount(errors)}:\n${listed.join('\n')}`
+}
+
+/** How many types the public API uses didn't resolve where their declarations tell TypeScript to ignore the error. */
+function ignoredCount(items: readonly Unresolved[]): string {
+  const types = items.length === 1 ? '1 type' : `${items.length} types`
+  return `${types} the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (\`@ts-ignore\` or \`@ts-expect-error\`), as they do for an optional dependency that isn't installed`
+}
+
+/**
+ * Types the public API uses that didn't resolve, which the compiler accepts because their declarations tell it to
+ * ignore the error, as a limitation of the extraction: how many, where the first few are, and what that misses.
+ */
+export function ignoredTypes(root: string, items: readonly Unresolved[]): string {
+  return `${ignoredCount(items)}: ${unresolvedText(root, items)}. Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it.`
+}
+
+/** Types the public API uses that didn't resolve and the compiler accepts, as a warning: how many, at the first. */
+export function ignoredWarning(root: string, items: readonly Unresolved[]): Diagnostic {
+  const [first] = placedUnresolved(root, items)
+  const count = ignoredCount(items)
+  if (!first) return {message: count}
+  return {message: `${count}. The first is ${code(first.name)}`, ...(first.file ? {path: first.file, line: first.line} : {})}
 }
 
 /** Errors outside the public API's declarations with TypeScript's messages, for the run's log only. */

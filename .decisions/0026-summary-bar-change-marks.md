@@ -1,11 +1,11 @@
 ---
 id: '0026'
 title: Summary-bar change marks are pixel-snapped glyphs
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0044']
 keywords:
   - summary bar
   - change marks

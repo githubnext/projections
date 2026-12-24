@@ -2705,7 +2705,8 @@ function estimateTokens(text, settings) {
  * path, the Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner
  * gives every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set), and on
  * Windows the machine's locations and settings the runner gives every extractor and the empty stand-ins for the user's
- * data folders it gives one unless the definition grants the real ones.
+ * data folders it gives one unless the definition grants the real ones; and, offline, the ecosystems' offline variables
+ * the runner sets.
  */
 const BASE_VARIABLES = [
   'PATH',
@@ -2735,6 +2736,16 @@ const BASE_VARIABLES = [
   'OS',
   'APPDATA',
   'LOCALAPPDATA',
+  'CARGO_NET_OFFLINE',
+  'GOPROXY',
+  'GONOPROXY',
+  'npm_config_offline',
+  'YARN_ENABLE_OFFLINE_MODE',
+  'PIP_NO_INDEX',
+  'UV_OFFLINE',
+  'COMPOSER_DISABLE_NETWORK',
+  'MAVEN_ARGS',
+  'GIT_NO_LAZY_FETCH',
 ]
 /** The definition's `execution` setting `key`, when it has it. */
 function setting(definition, key) {

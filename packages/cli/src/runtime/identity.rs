@@ -341,7 +341,11 @@ impl Runner {
             .flatten()
             .filter_map(|name| name.as_str().map(str::to_owned))
             .collect();
-        for (name, value) in self.environment(&names)? {
+        // As the extractor gets it: offline, with the ecosystems' offline variables, so an offline run's extraction is
+        // never reused online, nor the other way round.
+        let mut environment = self.environment(&names)?;
+        crate::network::declared::add_offline_variables(self, &mut environment);
+        for (name, value) in environment {
             hasher.update(name.as_bytes());
             hasher.update(b"=");
             hasher.update(value.as_bytes());
@@ -386,3 +390,6 @@ impl Runner {
 /// What [`Runner::verify_scope`] found: the scope, how the scoped run differed, and the lent packages linked to
 /// source outside it.
 pub type ScopeVerification = (Vec<String>, crate::determinism::Variation, Vec<String>);
+
+#[cfg(test)]
+mod tests;

@@ -72,7 +72,20 @@ pub(crate) struct Origin {
     run: u64,
     workflow: Option<String>,
     authentication: Option<&'static str>,
+    /// When it was downloaded with `gh`, and whether this run downloaded it: none for an imported directory.
+    fetched: Option<Fetched>,
 }
+
+/// When a CI artifact was downloaded ([`DOWNLOADED_AT`]), and whether this run downloaded it or found it downloaded
+/// before: what `provenance.execution.fetched` records, so hosts can say "downloaded just now" or "downloaded 18 Dec".
+#[derive(Clone)]
+pub(crate) struct Fetched {
+    at: String,
+    now: bool,
+}
+
+/// The field of a download's record that says when it was downloaded.
+const DOWNLOADED_AT: &str = "downloadedAt";
 
 /// What CI's artifacts hold for one projection at one commit.
 pub enum Lookup {
@@ -177,7 +190,15 @@ impl Artifacts {
                     &format!("looking up CI's extraction of {}", crate::runtime::short(commit)),
                 )
                 .and_then(|github| match github.download(commit, &downloads(runner)?)? {
-                    github::Download::Found(directory) => load(&directory, recorded(&directory, &self.workflows, Some(github.origin()))),
+                    github::Download::Found(directory, now) => load(
+                        &directory,
+                        recorded(&directory, &self.workflows, Some(github.origin())).map(|mut origin| {
+                            if let Some(fetched) = &mut origin.fetched {
+                                fetched.now = now;
+                            }
+                            origin
+                        }),
+                    ),
                     github::Download::Absent(reason) => {
                         self.absent.lock().expect("absent").insert(commit.to_owned(), reason);
                         Ok(Index::default())
@@ -263,6 +284,9 @@ impl Artifacts {
             "official": origin.authentication.is_some(),
             "ci": ci,
         });
+        if let Some(fetched) = &origin.fetched {
+            execution["fetched"] = json!({"at": fetched.at, "now": fetched.now});
+        }
         for field in [
             "tree",
             "strategy",
@@ -316,6 +340,7 @@ impl Artifacts {
                 run: manifest["run"]["id"].as_u64().unwrap_or(0).max(1),
                 workflow: None,
                 authentication: None,
+                fetched: None,
             };
             let origin = match &github {
                 Some(Ok(github)) => github.attested(&manifest_path, &manifest).unwrap_or_else(|error| {
@@ -379,6 +404,10 @@ fn recorded(directory: &Path, workflows: &[String], current: Option<(&str, &str)
         run: record["run"].as_u64().filter(|run| *run > 0)?,
         workflow: Some(workflow),
         authentication: Some("download"),
+        fetched: record[DOWNLOADED_AT].as_str().map(|at| Fetched {
+            at: at.to_owned(),
+            now: false,
+        }),
     })
 }
 

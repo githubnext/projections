@@ -1,6 +1,7 @@
 // The field a renderer paints behind its content: the stage its cards and panels stand on.
 import type {StageSurfaceMeasurement, StageSurfaceSample} from '../types.js'
 import {colorAlpha, describe, normalizeColors} from './paint.js'
+import {offSystem} from './off-system.js'
 import {paintedAlpha} from '../constants.js'
 
 /** How far inside the frame's edges the field is sampled, in CSS px: inside any content, which starts on the stage's inset. */
@@ -10,14 +11,13 @@ const inset = 2
  * The color painted at a point: the topmost background or SVG fill there beneath any drawn entity, or `transparent`
  * when nothing paints it.
  */
-function paintedAt(x: number, y: number): Omit<StageSurfaceSample, 'where'> {
+function paintedAt(x: number, y: number, exempt: (node: Node) => boolean): Omit<StageSurfaceSample, 'where'> {
   const at = `${Math.round(x)}, ${Math.round(y)}`
   for (const element of document.elementsFromPoint(x, y)) {
     if (element.closest('[data-projections-host-overlay]')) continue
     // What is drawn there is content, not the field behind it: a canvas opened zoomed reaches the frame's edges.
     if (element.closest('[data-entity-id], [data-graph-synthetic]')) continue
-    const exempt = element.closest('[data-projections-off-system]')
-    if (exempt) return {at, color: 'exempt', element: describe(exempt)}
+    if (exempt(element)) return {at, color: 'exempt', element: describe(element)}
     const style = getComputedStyle(element)
     const shape = element instanceof SVGGraphicsElement && !(element instanceof SVGSVGElement)
     const color = normalizeColors(shape ? style.fill : style.backgroundColor)
@@ -49,5 +49,6 @@ export function stageSurface(): StageSurfaceMeasurement {
     ['left side', left, height / 2],
     ['right side', right, height / 2],
   ]
-  return {stage, samples: points.map(([where, x, y]) => ({...paintedAt(x, y), where}))}
+  const exempt = offSystem()
+  return {stage, samples: points.map(([where, x, y]) => ({...paintedAt(x, y, exempt), where}))}
 }

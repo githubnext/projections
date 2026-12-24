@@ -26,20 +26,24 @@ export interface MissInput {
   parent?: Readonly<Record<string, string>>
 }
 
-/** The jobs a plan gates outside its own `jobs`: the browser suites' jobs, and the macOS shards' one build. */
-const gatedJobs = ['browser', 'browser-macos', 'browser-macos-build']
+/** The jobs a plan gates outside its own `jobs`: the browser suites' jobs, and their one build on each OS. */
+const gatedJobs = ['browser', 'browser-build', 'browser-macos', 'browser-macos-build']
 
 /**
  * A saved plan (the `ci-plan` artifact's ci-plan.json) as `misses` takes it: the jobs it gates and the checks it ran.
- * The macOS shards' one build (browser-macos-build) isn't a check of its own: the plan ran it whenever it ran a shard.
+ * The shards' one build on each OS (browser-build, browser-macos-build) isn't a check of its own: the plan ran it
+ * whenever it ran a shard on that OS.
  */
 export function savedPlan(saved: {
   plan: {jobs: Record<string, unknown>}
   checks: readonly {check: string}[]
 }): NonNullable<MissInput['plan']> {
   const checks = saved.checks.map(({check}) => check)
-  const macos = checks.some(check => check.startsWith('browser-macos ('))
-  return {gated: [...Object.keys(saved.plan.jobs), ...gatedJobs], checks: macos ? [...checks, 'browser-macos-build'] : checks}
+  const builds = [
+    ...(checks.some(check => check.startsWith('browser (')) ? ['browser-build'] : []),
+    ...(checks.some(check => check.startsWith('browser-macos (')) ? ['browser-macos-build'] : []),
+  ]
+  return {gated: [...Object.keys(saved.plan.jobs), ...gatedJobs], checks: [...checks, ...builds]}
 }
 
 export interface Miss {

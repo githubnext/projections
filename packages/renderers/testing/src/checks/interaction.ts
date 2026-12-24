@@ -179,7 +179,7 @@ export const interactionChecks: Pick<Checks, 'affordances' | 'rings' | 'selectio
         const at = stillPlace(where, scope.where)
         for (const control of await driver.measure<string[]>('stillControls')) {
           failures.add(
-            `${at}${at ? 'a' : 'A'} still image draws the control ${control}, which can't be pressed there: wrap it in the SDK's Interactive (with a still form for what it says), or leave it out where useMedium() is 'static'.`,
+            `${at}${at ? 'a' : 'A'} still image draws the control ${control}, which can't be pressed there: draw it with the kit's Control or wrap it in the SDK's Interactive, giving either a still form (its still prop) where what it says matters.`,
           )
         }
       }

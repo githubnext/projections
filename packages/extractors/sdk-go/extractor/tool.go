@@ -16,13 +16,17 @@ import (
 // them: the search path, the Windows directory, the temporary directory the runner gives the extractor, the toolchain
 // caches the runner gives every extractor (Go's build and module caches, Cargo's target directory, and the list of
 // those it set), and on Windows the machine's locations and settings the runner gives every extractor and the empty
-// stand-ins for the user's data folders it gives one unless the definition grants the real ones.
+// stand-ins for the user's data folders it gives one unless the definition grants the real ones; and, offline, the
+// ecosystems' offline variables the runner sets.
 var baseVariables = []string{
 	"PATH", "SystemRoot", "TMPDIR", "TMP", "TEMP", "GOCACHE", "GOMODCACHE", "CARGO_TARGET_DIR",
 	"PROJECTIONS_TOOLCHAIN_CACHES", "SystemDrive", "windir", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
 	"CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "ProgramData", "ALLUSERSPROFILE",
 	"PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432", "PATHEXT", "ComSpec", "NUMBER_OF_PROCESSORS", "OS", "APPDATA",
 	"LOCALAPPDATA",
+	// Set only offline (--offline), by the runner, so the tools an extractor runs download nothing where they can help it.
+	"CARGO_NET_OFFLINE", "GOPROXY", "GONOPROXY", "npm_config_offline", "YARN_ENABLE_OFFLINE_MODE",
+	"PIP_NO_INDEX", "UV_OFFLINE", "COMPOSER_DISABLE_NETWORK", "MAVEN_ARGS", "GIT_NO_LAZY_FETCH",
 }
 
 // ToolCommand is a tool to run with [Request.Run], without a shell.

@@ -14,6 +14,7 @@ import {consideredPlugin} from './tools/scripts/considered-rule.mjs'
 import {constantsPlugin} from './tools/scripts/constants-rule.mjs'
 import {wordsPlugin} from './tools/scripts/words-rule.mjs'
 import {ternariesPlugin} from './tools/scripts/ternaries-rule.mjs'
+import {controlsPlugin} from './tools/scripts/controls-rule.mjs'
 import {engineContracts, engineContractsRule} from './tools/scripts/engine-contracts.mjs'
 import {schemaContracts} from './tools/scripts/schema-contracts.mjs'
 import {lifecycleFiles, machinesPlugin} from './tools/scripts/check-machines/lifecycle-rule.mjs'
@@ -530,6 +531,13 @@ export default defineConfig(
     files: ['**/*.{ts,tsx,js,mjs,cjs}'],
     plugins: {ternaries: ternariesPlugin},
     rules: {'ternaries/no-returned-after-if': 'error'},
+  },
+  {
+    // A renderer's button that acts is the kit's Control or sits inside the SDK's Interactive, so a still image draws
+    // its still form, not a control nothing can press (tools/scripts/controls-rule.mjs, docs/guides/still-images.md).
+    files: ['packages/renderers/*/src/**/*.tsx', 'examples/renderers/*/src/**/*.tsx'],
+    plugins: {controls: controlsPlugin},
+    rules: {'controls/still-aware': 'error'},
   },
   {
     // No word is derived from another: a count's words are declared for one and for any other count, a word that starts a

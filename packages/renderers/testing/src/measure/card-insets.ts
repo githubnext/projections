@@ -2,6 +2,7 @@
 import type {CardInsets} from '../types.js'
 import {cardInsetSteps, lineEdgeReach, uniformLineSlack} from '../constants.js'
 import {colorAlpha, describe, visible, visuallyHidden} from './paint.js'
+import {offSystem, offSystemRoots} from './off-system.js'
 
 /** The kit's cards (`EntityCard`): flex columns, so each child keeps its own margins and the children stack in order. */
 const cardSelector = '.pk-entity-card'
@@ -118,14 +119,15 @@ function lineBox(rect: DOMRect, owner: Element, scale: number): Extent {
 }
 
 /**
- * The line boxes of a card's visible text, outside its status footer (`foot`): each run's line box (`lineBox`).
+ * The line boxes of a card's visible text, outside its status footer (`foot`) and subtrees off the design system
+ * (`exempt`): each run's line box (`lineBox`).
  */
-function lineBoxes(card: Element, scale: number, foot: Element | null): Extent[] {
+function lineBoxes(card: Element, scale: number, foot: Element | null, exempt: (node: Node) => boolean): Extent[] {
   const boxes: Extent[] = []
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
-    if (!node.textContent?.trim() || !parent || !visible(parent) || foot?.contains(parent)) continue
+    if (!node.textContent?.trim() || !parent || exempt(parent) || !visible(parent) || foot?.contains(parent)) continue
     const style = getComputedStyle(parent)
     if (visuallyHidden(parent, style)) continue
     const range = document.createRange()
@@ -168,16 +170,29 @@ function paintedExtents(element: Element): Extent[] {
 
 /**
  * The extents a card's descendants paint (`paintedExtents`), outside any drawing and its status footer (`foot`): chips,
- * tints, rules, icons; and the room a row reserves for its status (`bandSelector`), whole, whether it shows one.
+ * tints, rules, icons; and the room a row reserves for its status (`bandSelector`), whole, whether it shows one. A
+ * subtree off the design system (`exempt`) counts as its whole box: what it draws inside isn't measured.
  */
-function paintedBoxes(card: Element, foot: Element | null): Extent[] {
-  return [...card.querySelectorAll('*')].flatMap(element => {
+function paintedBoxes(card: Element, foot: Element | null, exempt: (node: Node) => boolean): Extent[] {
+  const drawn = [...card.querySelectorAll('*')].filter(element => !exempt(element))
+  const painted = drawn.flatMap(element => {
     if (element.parentElement?.closest('svg') || !visible(element) || foot?.contains(element)) return []
     if (visuallyHidden(element, getComputedStyle(element))) return []
     if (!element.matches(bandSelector)) return paintedExtents(element)
-    const {top, bottom, height} = element.getBoundingClientRect()
-    return height ? [{top, bottom}] : []
+    return wholeBox(element)
   })
+  return [
+    ...painted,
+    ...offSystemRoots(card)
+      .filter(element => !foot?.contains(element) && visible(element))
+      .flatMap(wholeBox),
+  ]
+}
+
+/** An element's whole box, when it has any height. */
+function wholeBox(element: Element): Extent[] {
+  const {top, bottom, height} = element.getBoundingClientRect()
+  return height ? [{top, bottom}] : []
 }
 
 /** How much taller than its children a row of cards stretched a card, CSS px: free room no child or gap takes. */
@@ -213,15 +228,18 @@ function bodyEnd(card: HTMLElement, foot: HTMLElement | null, scale: number): nu
  * Each visible kit card's insets, CSS px: from its inner top edge to the top of what it draws first (a line box of
  * text, or a box it paints), and from the bottom of what it draws last to where its body ends (`bodyEnd`: its inner
  * bottom edge, or its status band in a comparison), less any room a row of cards stretched it by, which belongs to the
- * row's alignment, not the card. A card drawn scaled (a fitted canvas) is measured at its own size.
+ * row's alignment, not the card. A card drawn scaled (a fitted canvas) is measured at its own size. A card in a subtree
+ * marked off the design system (`offSystem`) is passed by, and one that holds such a subtree counts it as a box.
  */
 export function cardInsets(): CardInsets[] {
-  return [...document.querySelectorAll<HTMLElement>(cardSelector)].flatMap(card => {
+  const exempt = offSystem()
+  const cards = [...document.querySelectorAll<HTMLElement>(cardSelector)].filter(card => !exempt(card))
+  return cards.flatMap(card => {
     if (!visible(card) || !card.offsetHeight) return []
     const box = card.getBoundingClientRect()
     const scale = box.height / card.offsetHeight
     const foot = card.querySelector<HTMLElement>(footSelector)
-    const drawn = [...lineBoxes(card, scale, foot), ...paintedBoxes(card, foot)]
+    const drawn = [...lineBoxes(card, scale, foot, exempt), ...paintedBoxes(card, foot, exempt)]
     if (!drawn.length) return []
     const innerTop = box.top + px(getComputedStyle(card).borderTopWidth) * scale
     const top = Math.min(...drawn.map(extent => extent.top))

@@ -25,6 +25,8 @@ pub(super) fn prepare(definition: &mut Value, extractor: &str, root: &Path, matc
         return Vec::new();
     }
     definition["inputs"] = json!({});
+    // What-if asks Azure, a live service, which the definition says itself ([`crate::network::declared`]).
+    definition["execution"]["network"] = json!(true);
     let alternative = "or set inputs.whatIfJsonPath to a saved `az deployment … what-if --no-pretty-print` result";
     let Some(template) = template(matched) else {
         let entries: Vec<&str> = matched.iter().map(|(_, file)| file.as_str()).take(5).collect();

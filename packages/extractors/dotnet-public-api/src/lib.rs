@@ -37,6 +37,15 @@ pub fn requires_trust(inputs: &Value) -> bool {
     projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
+/// What its tools reach over the network with `inputs`: NuGet feeds, which `dotnet build` (and the helper's own
+/// build) restores from, unless it reads a snapshot.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    requires_trust(inputs).then_some(
+        projections_extractor_sdk::Network::registry("NuGet feeds (dotnet build)")
+            .without_offline_mode(Some("read a saved snapshot with snapshot")),
+    )
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

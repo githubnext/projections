@@ -19,6 +19,7 @@ final class JsonTest {
     void refusesWhatIsNotStrictJson() {
         for (String text : new String[] {
             "{\"a\": 1, \"a\": 2}", "[1,]", "{\"a\": 1,}", "01", "1.", ".5", "NaN", "'a'", "[1] [2]", "// x\n1", "\"\t\"",
+            "\"\\u0\u066661\"", "\uFEFF1",
         }) {
             assertThrows(JsonParseException.class, () -> Json.parse(text));
         }
@@ -46,6 +47,9 @@ final class JsonTest {
         assertEqual("1e-7", JsonNumber.of(1e-7).toJson());
         assertEqual("1.7976931348623157e+308", JsonNumber.of(Double.MAX_VALUE).toJson());
         assertEqual("5e-324", JsonNumber.of(Double.MIN_VALUE).toJson());
+        // Powers of two, whose nearest decimal can miss where a neighbor reads back.
+        assertEqual("5.684341886080802e-14", JsonNumber.of(Math.scalb(1.0, -44)).toJson());
+        assertEqual("6.189700196426902e+26", JsonNumber.of(Math.scalb(1.0, 89)).toJson());
         IllegalArgumentException infinite = assertThrows(IllegalArgumentException.class, () -> JsonNumber.of(Double.NaN));
         assertEqual("JSON numbers are finite, not NaN", infinite.getMessage());
     }
@@ -59,7 +63,7 @@ final class JsonTest {
 
     @Test
     void readsUtf8AndKeepsMemberOrder() {
-        JsonObject object = (JsonObject) Json.parse("\uFEFF{\"b\": \"é\", \"a\": [true, null]}".getBytes(StandardCharsets.UTF_8));
+        JsonObject object = (JsonObject) Json.parse("{\"b\": \"é\", \"a\": [true, null]}".getBytes(StandardCharsets.UTF_8));
         assertEqual("{\"b\":\"é\",\"a\":[true,null]}", object.toJson());
         assertEqual(object, Json.parse("{\"a\": [true, null], \"b\": \"é\"}"));
     }

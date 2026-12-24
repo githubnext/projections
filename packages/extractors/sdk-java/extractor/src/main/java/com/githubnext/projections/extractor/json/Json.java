@@ -8,9 +8,9 @@ import java.util.Map;
 
 /**
  * Reading and writing JSON with the JDK alone. The JDK has no JSON parser, so the SDK carries this one: strict, as the
- * Engine reads JSON. It reads RFC 8259 JSON and nothing else (no comments, trailing commas, {@code NaN} or leading
- * zeros), refuses an object that names a member twice and text that isn't UTF-8, and keeps every number as it is
- * written, so none loses precision ({@link JsonNumber}).
+ * Engine reads JSON. It reads RFC 8259 JSON and nothing else (no comments, trailing commas, {@code NaN}, leading
+ * zeros or byte order mark), refuses an object that names a member twice and text that isn't UTF-8, and keeps every
+ * number as it is written, so none loses precision ({@link JsonNumber}).
  */
 public final class Json {
     /** How deeply arrays and objects may nest: far more than any request or extraction does. */
@@ -48,8 +48,8 @@ public final class Json {
         } catch (CharacterCodingException notUtf8) {
             throw new JsonParseException("The text isn't UTF-8", notUtf8);
         }
-        // A byte order mark isn't JSON, but RFC 8259 lets a reader skip one.
-        return parse(text.startsWith("\uFEFF") ? text.substring(1) : text);
+        // A byte order mark isn't JSON: the Engine, JSON.parse and Go refuse one, so this does too.
+        return parse(text);
     }
 
     /**

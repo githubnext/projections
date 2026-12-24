@@ -72,6 +72,25 @@ final class ExtractorTest {
     }
 
     @Test
+    void writesAnAuthorsLoneSurrogatesAsReplacementCharacters() throws Exception {
+        ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+        byte[] request = String.format(REQUEST, Files.createTempDirectory("projections-java-sdk").toString().replace("\\", "\\\\"))
+                .getBytes(StandardCharsets.UTF_8);
+        Extractor.run(
+                given -> {
+                    given.warn(Diagnostic.of("slow \ud800").at("a\udc00.txt"));
+                    throw Extractor.fail("No \ud83d schema", Diagnostic.of("bad \udfff"));
+                },
+                new ByteArrayInputStream(request),
+                stdout,
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                Summaries.SDK);
+        String written = stdout.toString(StandardCharsets.UTF_8);
+        assertTrue(!written.contains("\\u"), "no lone surrogate is escaped: " + written);
+        assertEqual(4, written.split("\uFFFD", -1).length - 1);
+    }
+
+    @Test
     void runsToolsWithoutAShellAndBoundsTheirOutput() throws Exception {
         Path root = Files.createTempDirectory("projections-java-sdk");
         Ran ran = run(request -> {

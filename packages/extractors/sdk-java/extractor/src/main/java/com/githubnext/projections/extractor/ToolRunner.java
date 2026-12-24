@@ -65,7 +65,8 @@ final class ToolRunner {
         }
         List<String> command = new ArrayList<>();
         command.add(program);
-        command.addAll(arguments);
+        // Windows passes one command line, which the JDK writes without escaping a quote: each argument is escaped here.
+        command.addAll(ToolPath.windows() ? WindowsArguments.escaped(program, arguments) : arguments);
         ProcessBuilder builder = new ProcessBuilder(command).directory(directory.toFile());
         builder.environment().clear();
         builder.environment().putAll(environment);

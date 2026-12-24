@@ -154,14 +154,7 @@ public final class JsonNumber implements JsonValue {
         if (value == 0) {
             return "0";
         }
-        BigDecimal exact = new BigDecimal(value);
-        BigDecimal rounded = exact;
-        for (int precision = 1; precision <= MAX_DOUBLE_DIGITS; precision++) {
-            rounded = exact.round(new MathContext(precision, RoundingMode.HALF_EVEN));
-            if (rounded.doubleValue() == value) {
-                break;
-            }
-        }
+        BigDecimal rounded = shortest(value);
         BigDecimal stripped = rounded.stripTrailingZeros();
         BigInteger unscaled = stripped.unscaledValue().abs();
         String digits = unscaled.toString();
@@ -169,6 +162,34 @@ public final class JsonNumber implements JsonValue {
         int n = k - stripped.scale();
         String sign = value < 0 ? "-" : "";
         return sign + notation(digits, k, n);
+    }
+
+    /**
+     * The decimal with the fewest significant digits that reads back as {@code value}, the nearest to it when several
+     * do (the even one on a tie), as ECMA-262 picks it. At each number of digits it tries the nearest such decimal and
+     * its neighbors either side: where {@code value} is a power of two, the doubles below it are twice as close as
+     * those above, so the nearest decimal can miss while its neighbor reads back.
+     */
+    private static BigDecimal shortest(double value) {
+        BigDecimal exact = new BigDecimal(value);
+        for (int precision = 1; precision < MAX_DOUBLE_DIGITS; precision++) {
+            BigDecimal nearest = exact.round(new MathContext(precision, RoundingMode.HALF_EVEN));
+            BigDecimal best = null;
+            for (BigDecimal candidate : new BigDecimal[] {nearest, nearest.subtract(nearest.ulp()), nearest.add(nearest.ulp())}) {
+                if (candidate.doubleValue() != value) {
+                    continue;
+                }
+                int closer = best == null ? -1 : candidate.subtract(exact).abs().compareTo(best.subtract(exact).abs());
+                boolean even = closer == 0 && !candidate.unscaledValue().testBit(0);
+                if (closer < 0 || even) {
+                    best = candidate;
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        return exact.round(new MathContext(MAX_DOUBLE_DIGITS, RoundingMode.HALF_EVEN));
     }
 
     /** {@code digits} (there are {@code k}) times ten to the {@code n - k}, as ECMA-262 writes it. */

@@ -161,7 +161,9 @@ final class JsonParser {
         }
         int code = 0;
         for (int index = 0; index < 4; index++) {
-            int digit = Character.digit(text.charAt(at + index), 16);
+            char hex = text.charAt(at + index);
+            // ASCII hex digits alone: Character.digit would take other scripts' digits too.
+            int digit = hex < 0x80 ? Character.digit(hex, 16) : -1;
             if (digit < 0) {
                 throw new JsonParseException("Bad Unicode escape in JSON at position " + (at + index));
             }

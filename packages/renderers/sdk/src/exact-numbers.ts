@@ -3,15 +3,21 @@ import type {ExactNumber} from '@githubnext/projections-schemas'
 
 /** The names the extractions contract reserves in free-form data ("Reserved forms"). */
 const reservedNames = ['exactNumber'] as const
-/** An exact number's text: JSON's number grammar, as the extraction schema's `$defs/exactNumber` holds it. */
-const numberText = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/u
-/** A key that escapes a reserved name: one or more `~` before it. */
-const escapedKey = new RegExp(`^~+(?:${reservedNames.join('|')})$`, 'u')
+/**
+ * An exact number's canonical text, as the extraction schema's `$defs/exactNumber` holds it: an integer's digits, or a
+ * double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`, `9.223372036854776e+18`).
+ */
+const numberText = /^-?(?:0|[1-9]\d*)$|^-?[1-9](?:\.\d*[1-9])?e[+-]\d+$/u
+/** Whether a key escapes a reserved name: one or more `~` before it. */
+const escapedKey = (key: string) =>
+  reservedNames.some(name => key.length > name.length && key.endsWith(name) && /^~+$/u.test(key.slice(0, -name.length)))
 
-const onlyKey = (value: unknown): string | undefined => {
+/** An object's one key and its value, when it has exactly one. */
+function onlyEntry(value: unknown): [string, unknown] | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const keys = Object.keys(value)
-  return keys.length === 1 ? keys[0] : undefined
+  const entries: [string, unknown][] = Object.entries(value)
+  if (entries.length !== 1) return undefined
+  return entries[0]
 }
 
 /**
@@ -20,18 +26,18 @@ const onlyKey = (value: unknown): string | undefined => {
  * object (`{"~exactNumber": …}`) is a real object, never one.
  */
 export function isExactNumber(value: unknown): value is ExactNumber {
-  if (onlyKey(value) !== 'exactNumber') return false
-  const text = (value as {exactNumber: unknown}).exactNumber
-  return typeof text === 'string' && numberText.test(text)
+  const [key, text] = onlyEntry(value) ?? []
+  return key === 'exactNumber' && typeof text === 'string' && numberText.test(text)
 }
 
 /**
- * A number's exact text: an exact number's (`9223372036854775807`, `1e+308`), or a JSON number as JavaScript writes it,
- * the same canonical text. Undefined for anything else, a numeric string included.
+ * A number's exact text: an exact number's (`9223372036854775807`, `1e+308`), or a JSON number as JavaScript writes it.
+ * Undefined for anything else, a numeric string included.
  */
 export function valueText(value: unknown): string | undefined {
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : undefined
-  return isExactNumber(value) ? value.exactNumber : undefined
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  else if (isExactNumber(value)) return value.exactNumber
+  else return undefined
 }
 
 /**
@@ -51,7 +57,7 @@ export function numberValue(value: unknown): number | undefined {
  * itself: a renderer that walks into lists and objects unescapes each one it reads.
  */
 export function unescapeReserved(value: unknown): unknown {
-  const key = onlyKey(value)
-  if (key === undefined || !escapedKey.test(key)) return value
-  return {[key.slice(1)]: (value as Record<string, unknown>)[key]}
+  const [key, item] = onlyEntry(value) ?? []
+  if (key === undefined || !escapedKey(key)) return value
+  else return {[key.slice(1)]: item}
 }

@@ -5,7 +5,7 @@ import {isExactNumber, numberValue, unescapeReserved, valueText} from '../dist/i
 const big = {exactNumber: '9223372036854775807'}
 
 test("an exact number is a one-key object holding a number's canonical text, never an escaped or malformed one", () => {
-  for (const text of ['9223372036854775807', '-9223372036854775808', '1e+308', '-1e+308', '9007199254740992', '1.5']) {
+  for (const text of ['9223372036854775807', '-9223372036854775808', '1e+308', '-1e+308', '9.223372036854776e+18', '9007199254740992']) {
     assert.equal(isExactNumber({exactNumber: text}), true, text)
   }
   for (const value of [
@@ -14,6 +14,11 @@ test("an exact number is a one-key object holding a number's canonical text, nev
     {exactNumber: '12', unit: 'B'},
     {exactNumber: ''},
     {exactNumber: '0012'},
+    {exactNumber: '1e308'},
+    {exactNumber: '1.5'},
+    {exactNumber: '9223372036854776000.0'},
+    {exactNumber: '10e+20'},
+    {exactNumber: '1.50e+20'},
     {exactNumber: 'NaN'},
     '9223372036854775807',
     9007199254740991,
@@ -27,6 +32,7 @@ test("an exact number is a one-key object holding a number's canonical text, nev
 test("valueText is a number's exact text, and numberValue its nearest double for sorting and scales", () => {
   assert.equal(valueText(big), '9223372036854775807')
   assert.equal(valueText({exactNumber: '1e+308'}), '1e+308')
+  assert.equal(valueText({exactNumber: '9.223372036854776e+18'}), '9.223372036854776e+18')
   assert.equal(valueText(42), '42')
   assert.equal(valueText(1.5), '1.5')
   assert.equal(valueText('42'), undefined)

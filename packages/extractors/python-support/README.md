@@ -26,12 +26,15 @@ projections_extractor_python_support::run(cx, &PROGRAM)
 ```
 
 `run` runs the program with the machine's Python, the request on stdin and the
-revision's files listed for it, with the Python SDK (`projections`) and the
-built-in's libraries first on `PYTHONPATH`. The program runs by its path, so its
-own directory, never the repository, is first on `sys.path`. Its warnings are
-the extractor's, a failure it reports is the extractor's failure, in its words,
-and its extraction is read again here, so its numbers are written as a Rust
-built-in writes them, and checked against its schema and `validate`.
+revision's files listed for it. The Python runs isolated (`-I -B`), so it reads
+no `PYTHON*` variable, and a small bootstrap puts the program's own directory,
+the Python SDK (`projections`) and the built-in's libraries first on `sys.path`.
+Nothing the repository holds is imported before the standard library, even when
+a granted `PYTHONPATH` names the working directory, and what the program runs,
+such as a helper, gets the granted variables exactly as they are. Its warnings
+are the extractor's, a failure it reports is the extractor's failure, in its
+words, and its extraction is read again here, so its numbers are written as a
+Rust built-in writes them, and checked against its schema and `validate`.
 
 ## Requirements
 

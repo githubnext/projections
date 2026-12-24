@@ -3,9 +3,9 @@
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
 //! as a team's own extractor composes them. [`run`] runs it with the machine's Python 3 ([`DEFAULT_LAUNCHERS`], never an
-//! interpreter the examined repository holds), the Python SDK (`packages/cli/python`) and the built-in's libraries on
-//! `PYTHONPATH`, and the request on stdin. The program runs by its path, so `sys.path[0]` is its own directory, never
-//! the repository. Its extraction is read again here with `serde_json`, so its numbers are what a Rust built-in writes.
+//! interpreter the examined repository holds), isolated, with the Python SDK (`packages/cli/python`) and the built-in's
+//! libraries first on its path, and the request on stdin. `sys.path[0]` is its own directory, never the repository.
+//! Its extraction is read again here with `serde_json`, so its numbers are what a Rust built-in writes.
 
 mod interpreter;
 
@@ -32,6 +32,31 @@ const VERSION_PROBE: [&str; 4] = ["-I", "-S", "-c", "import sys; print('%d.%d' %
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
 
+/// The file, in the run's own directory, that [`BOOTSTRAP`] is written to.
+const BOOTSTRAP_FILE: &str = "bootstrap.py";
+
+/// What starts a program in an isolated Python (`-I -B`), which reads no `PYTHON*` variable, so nothing the examined
+/// repository holds or a granted `PYTHONPATH` names is imported before the standard library: its arguments are the
+/// program and the directories it imports from, which go first on its path, its own directory first, and this file's
+/// directory leaves it. Its standard streams are UTF-8, as `PYTHONIOENCODING` would make them.
+const BOOTSTRAP: &str = r#"import os
+import runpy
+import sys
+
+main, *path = sys.argv[1:]
+for stream in (sys.stdin, sys.stdout, sys.stderr):
+    stream.reconfigure(encoding="utf-8")
+here = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+kept = [entry for entry in sys.path if entry and os.path.realpath(entry) != here]
+sys.path[:] = [os.path.dirname(main), *path, *kept]
+sys.argv = [main]
+runpy.run_path(main, run_name="__main__")
+"#;
+
+/// The interpreter's options a program runs with: isolated (no `PYTHON*` variable, user site or script directory of
+/// another's), writing no bytecode.
+const ISOLATED: [&str; 2] = ["-I", "-B"];
+
 /// A Python built-in: what [`run`] runs, and what its extraction must be.
 pub struct Program {
     /// The built-in's ID, which names its program, `cmd/<id>/main.py`.
@@ -44,8 +69,10 @@ pub struct Program {
     pub validate: fn(&Value) -> Result<()>,
 }
 
-/// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Python, the
-/// request on stdin, its warnings reported to `cx` and its failure report read as its failure.
+/// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Python, isolated
+/// ([`BOOTSTRAP`]), the request on stdin, its warnings reported to `cx` and its failure report read as its failure. The
+/// environment is the extractor's, with the variables the definition grants as they are, so what the library runs, such
+/// as a helper, gets them unchanged.
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
     let (python, arguments) = machine_python(cx, program.id)?;
@@ -55,20 +82,16 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
     request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
-    let mut environment = cx.environment(&cx.granted()?);
-    let separator = if cfg!(windows) { ";" } else { ":" };
-    let mut search = path
-        .iter()
-        .map(|directory| directory.to_string_lossy().into_owned())
-        .collect::<Vec<_>>();
-    search.extend(environment.get("PYTHONPATH").filter(|given| !given.is_empty()).cloned());
-    environment.insert("PYTHONPATH".into(), search.join(separator));
-    environment.insert("PYTHONDONTWRITEBYTECODE".into(), "1".into());
-    environment.insert("PYTHONIOENCODING".into(), "utf-8".into());
+    let bootstrap = scratch.0.join(BOOTSTRAP_FILE);
+    std::fs::write(&bootstrap, BOOTSTRAP)?;
+    let environment = cx.environment(&cx.granted()?);
     let output = cx
         .tool(python.to_string_lossy())
         .args(arguments)
+        .args(ISOLATED)
+        .arg(bootstrap.to_string_lossy())
         .arg(main.to_string_lossy())
+        .args(path.iter().map(|directory| directory.to_string_lossy().into_owned()))
         .dir(cx.root())
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
@@ -88,7 +111,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     Ok(value)
 }
 
-/// `program`'s `main.py` and the directories its `PYTHONPATH` lists: the SDK's, then each library's. An installed
+/// `program`'s `main.py` and the directories it imports from, after its own: the SDK's, then each library's. An installed
 /// distribution keeps them in its helper directory, and a source checkout in `packages/`.
 fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     // In a source checkout, the SDK's directory (holding the `projections` module) and the Python built-ins'.

@@ -2,6 +2,8 @@
 with the SDK and the library on `PYTHONPATH`, as `cargo test -p projections-extractor-django-schema --test library`
 does."""
 
+import io
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +15,7 @@ from unittest import mock
 import projections
 from projections import Request, Stage
 from projections.testing import fixture_request, isolated
+from projections_django._failure import report
 from projections_django.schema import (
     FACTS_VERSION,
     Facts,
@@ -148,10 +151,49 @@ class DrawingTest(unittest.TestCase):
         )
         self.assertEqual(said.first, "shop.Copy: Ambiguous database identity table:orders")
 
+    def test_a_composition_naming_a_missing_stage_fails_listing_its_stages(self):
+        with self.assertRaises(ValueError) as caught:
+            defaults().after("views", Stage("noop", print))
+        self.assertIn("after `views`, which it doesn't have", str(caught.exception))
+        self.assertIn(
+            "its stages are django-schema/tables, django-schema/constraints, django-schema/relations, "
+            "django-schema/metadata",
+            str(caught.exception),
+        )
+
     def test_facts_of_another_version_fail(self):
         with self.assertRaises(FactsError) as caught:
             Facts.from_value({"facts": "django-models/v9"})
         self.assertIn("can't read", str(caught.exception))
+
+
+class ReportTest(unittest.TestCase):
+    def reported(self, error):
+        """The summary and first error `report(error)` ends the extractor with, and what it writes to stderr."""
+        stderr = io.StringIO()
+        with mock.patch("projections_django._failure.fail") as fail, mock.patch("sys.stderr", stderr):
+            report(error)
+        (summary, *first), _ = fail.call_args
+        return summary, first[0] if first else None, stderr.getvalue()
+
+    def test_an_error_nothing_reported_is_the_extractor_failing_its_whole_text_on_stderr(self):
+        try:
+            json.loads("loaded\n{}")
+        except ValueError as error:
+            summary, first, stderr = self.reported(error)
+        # As the Rust built-ins say it: the shared words, never the error's type or message.
+        self.assertEqual((summary, first), ("The extractor failed", None))
+        self.assertIn("JSONDecodeError", stderr)
+
+    def test_a_failure_the_library_reports_is_in_its_own_words(self):
+        try:
+            raise ValueError("inner")
+        except ValueError as inner:
+            wrapped = RuntimeError("outer")
+            wrapped.__cause__ = Failure("Reading the models failed: fix them", "inner")
+            wrapped.__cause__.__cause__ = inner
+        summary, first, _ = self.reported(wrapped)
+        self.assertEqual((summary, first), ("Reading the models failed: fix them", "inner"))
 
 
 class CollectTest(Scratch):

@@ -6,11 +6,16 @@ shared where others read it, and the error itself as the first error's message, 
 from __future__ import annotations
 
 import json
+import traceback
 
-from projections import fail, warn
+from projections import ToolError, fail, warn
 
 # How many errors deep a failure is looked for through an exception's causes: a cycle ends there.
 _MAX_CAUSES = 16
+
+# What an error the library didn't report itself, and no tool the SDK ran explains, is summarized as: the shared words,
+# as the Rust built-ins say it, never the error's type or message.
+EXTRACTOR_FAILED = "The extractor failed"
 
 
 class Failure(Exception):
@@ -35,17 +40,23 @@ def _said(summary: str, first: str | dict | None) -> str:
     return f"{summary}{stop} First: {message}"
 
 
-def found(error: BaseException | None) -> Failure | None:
-    """The `Failure` `error` is, or was raised from or while handling, if any."""
+def _held(error: BaseException | None, kind: type) -> BaseException | None:
+    """The `kind` of error `error` is, or was raised from or while handling, if any."""
     seen = set()
     for _ in range(_MAX_CAUSES):
         if error is None or id(error) in seen:
             return None
         seen.add(id(error))
-        if isinstance(error, Failure):
+        if isinstance(error, kind):
             return error
         error = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
     return None
+
+
+def found(error: BaseException | None) -> Failure | None:
+    """The `Failure` `error` is, or was raised from or while handling, if any."""
+    held = _held(error, Failure)
+    return held if isinstance(held, Failure) else None
 
 
 def failing(summary: str, error: BaseException, path: str | None = None) -> Failure:
@@ -81,12 +92,16 @@ def reported(report_text: str) -> tuple[str, dict | None, list] | None:
 
 
 def report(error: BaseException) -> None:
-    """Ends the extractor with the `Failure` `error` holds, as its failure report, or raises `error` again for the SDK
-    to report in its own words."""
+    """Ends the extractor with the `Failure` `error` holds, as its failure report; raises `error` again for the SDK to
+    say how a tool it ran ended; or else ends it with `EXTRACTOR_FAILED`, the whole error on stderr, the run's log."""
     held = found(error)
-    if held is None:
+    if held is not None:
+        fail(held.summary, held.first)
+    elif _held(error, ToolError) is not None:
         raise error
-    fail(held.summary, held.first)
+    else:
+        traceback.print_exception(type(error), error, error.__traceback__)
+        fail(EXTRACTOR_FAILED)
 
 
 def relay_warnings(warnings: list) -> None:

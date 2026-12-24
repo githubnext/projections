@@ -75,17 +75,30 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     )
 }
 
-/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
+/// machine's Python, which runs its program, and the project's, which loads the models (one entry when both are
+/// `python3`).
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    use projections_extractor_sdk::Program;
+
     if inputs.get("snapshot").is_some() {
         return Vec::new();
     }
-    vec![projections_extractor_sdk::Program::named(
+    let machine = Program::fixed(
+        "python3",
+        "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, outside the repository, which runs the built-in's program",
+    )
+    .or(&["python", "py"]);
+    let project = Program::named(
         inputs,
         "python",
         "python3",
         "install Python 3 (https://www.python.org/downloads/) with the project's Django",
-    )]
+    );
+    if project.program == machine.program {
+        return vec![project];
+    }
+    vec![machine, project]
 }
 
 /// The default composition of the `projections_django.schema` library's stages, run by its program; a snapshot is read

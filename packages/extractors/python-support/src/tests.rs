@@ -119,6 +119,48 @@ result(
 }
 
 #[test]
+fn a_program_imports_nothing_the_repository_holds_and_passes_pythonpath_on_as_granted() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new(
+        r#"
+import json
+import os
+from projections import request, result
+
+result([], metadata={"json": json.__file__, "pythonpath": os.environ.get("PYTHONPATH")})
+"#,
+    );
+    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
+    // A module of the repository's that shadows the standard library's, which an empty PYTHONPATH entry (the working
+    // directory, the repository's root) would put first.
+    fs::write(root.join("json.py"), "open('imported', 'w').close()\n").unwrap();
+    let separator = if cfg!(windows) { ";" } else { ":" };
+    let granted = format!("{separator}{}", installed.scratch.path().join("elsewhere").display());
+    let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": ["PYTHONPATH"]}});
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", testing::request(&root, definition, false))
+        .unwrap()
+        .with_environment(BTreeMap::from([
+            ("PATH".to_owned(), std::env::var("PATH").unwrap_or_default()),
+            ("PYTHONPATH".to_owned(), granted.clone()),
+        ]))
+        .with_files(vec!["json.py".to_owned()])
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert!(!root.join("imported").exists(), "the repository's json.py ran");
+    assert!(
+        !extraction["metadata"]["json"]
+            .as_str()
+            .unwrap()
+            .starts_with(&*root.to_string_lossy())
+    );
+    // What the program runs gets the granted PYTHONPATH exactly, with nothing of the bridge's.
+    assert_eq!(extraction["metadata"]["pythonpath"], granted);
+}
+
+#[test]
 fn a_programs_failure_report_is_its_failure() {
     if !python_here() {
         return;
@@ -188,7 +230,8 @@ fn the_first_python_new_enough_runs_the_program() {
     let ran = runs.lock().unwrap().clone();
     let last = ran.last().unwrap();
     assert_eq!(Path::new(&last[0]).file_stem().unwrap(), "python");
-    assert!(last[1].ends_with("main.py"), "{last:?}");
+    assert_eq!(&last[1..3], ["-I", "-B"], "{last:?}");
+    assert!(last[3].ends_with(BOOTSTRAP_FILE) && last[4].ends_with("main.py"), "{last:?}");
     assert_eq!(ran.len(), 3, "{ran:?}");
 
     // Without one new enough, it says what it found.

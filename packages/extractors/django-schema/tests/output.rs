@@ -339,6 +339,10 @@ fn django_schema_output_is_pinned() {
     let access = project("\nfrom django.db import connection\nconnection.cursor()\n");
     suite.check("database-access", access.path(), settings.clone());
 
+    // Code that writes to the process's stdout as Django loads it leaves the helper's output no extraction.
+    let noisy = project("\nimport os\nos.write(1, b\"loaded\\n\")\n");
+    suite.check("noisy-import", noisy.path(), settings.clone());
+
     let failing_field = project(
         r#"
 class Broken(models.TextField):

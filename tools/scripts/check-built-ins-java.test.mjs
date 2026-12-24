@@ -77,6 +77,12 @@ test('a Java library is a documented project of the Java SDK with a public type,
       expected,
     )
   }
+  // A public type nested in a package-private one is out of another package's reach.
+  const nested = run({
+    [`${sources}/Shop.java`]:
+      'package com.githubnext.projections.extractors.shop;\n\nfinal class Shop {\n    public static final class Api {}\n}\n',
+  })
+  assert.ok(nested.some(problem => problem.includes('exports nothing')))
   const outside = run(
     {'packages/extractors/shop-library/src/main/java/Shop.java': 'public final class Shop {}\n'},
     {...declaration, library: 'packages/extractors/shop-library'},
@@ -98,6 +104,11 @@ test('a Java entry imports only public API, and its project compiles nothing but
   assert.ok(!problems.some(problem => problem.includes('java.util.List')))
   assert.ok(!problems.some(problem => problem.includes('Shop.defaults')))
   assert.ok(problems.some(problem => problem.includes('cmd/Helpers.java is compiled into the entry')))
+  const inside = run({
+    [program]:
+      'package com.githubnext.projections.extractors.shop;\n\npublic final class Main {\n    public static void main(String[] args) {\n        Shop.defaults();\n    }\n}\n',
+  })
+  assert.ok(inside.some(problem => problem.includes("is in its library's package com.githubnext.projections.extractors.shop")))
 })
 
 test('the Java conformance test uses the composition in code a test case runs, through the library, as an extension', () => {
@@ -111,6 +122,10 @@ test('the Java conformance test uses the composition in code a test case runs, t
     'final class T {\n    @Test\n    void a() {\n        String s = "Shop.defaults()";\n    }\n}\n',
     'final class T {\n    @Test\n    void a() {}\n\n    static Object unused() {\n        return Shop.defaults();\n    }\n}\n',
     'final class T {\n    @Test\n    void a() {\n        Object Shop = null;\n        Shop.defaults();\n    }\n}\n',
+    // A text block's escaped quote doesn't close it; a skipped test case runs nothing.
+    'final class T {\n    @Test\n    void a() {\n        String s = """\n            \\""" Shop.defaults();\n            """;\n    }\n}\n',
+    'final class T {\n    @Test\n    void a() {}\n\n    @Test\n    @Disabled("later")\n    void b() {\n        Shop.defaults();\n    }\n}\n',
+    'final class T {\n    @Test\n    void a() {}\n\n    @Ignore\n    @Test\n    void b() {\n        Shop.defaults();\n    }\n}\n',
   ]) {
     assert.ok(
       run(extend(body)).some(problem => problem.includes(uses)),
@@ -124,7 +139,7 @@ test('the Java conformance test uses the composition in code a test case runs, t
   assert.deepEqual(
     run({
       [`${tests}/ExtendTest.java`]:
-        'package com.githubnext.projections.extractors.shop.tests;\n\nimport com.githubnext.projections.extractors.shop.*;\n\nfinal class T {\n    @org.junit.jupiter.api.Test\n    void a() {\n        com.githubnext.projections.extractors.shop.Shop.defaults();\n    }\n}\n',
+        'package com.githubnext.projections.extractors.shop.tests;\n\nfinal class T {\n    @org.junit.jupiter.api.Test\n    void a() {\n        com.githubnext.projections.extractors.shop.Shop.defaults();\n    }\n}\n',
     }),
     [],
   )
@@ -145,6 +160,10 @@ test('Java source readers find code, not comments, strings or text blocks', () =
     ['a.B'],
   )
   assert.equal(code.split('\n').length, 9)
+  assert.deepEqual(
+    javaImports(javaCode('package p; import a.B; import static c.D.e;\n')).map(imported => imported.name),
+    ['a.B', 'c.D.e'],
+  )
   const methods = javaMethods(
     javaCode(
       'class T {\n    @Test\n    void a() throws Exception {\n        b();\n    }\n\n    private static int b() {\n        return 1;\n    }\n}\n',
@@ -172,4 +191,19 @@ test('a Java library: stage constants, the factories that build them and its rea
   assert.ok(findings.factories[0].startsWith('STAGE_TOTALS has no exported factory'))
   assert.deepEqual(findings.options.length, 1)
   assert.ok(findings.options[0].includes('Shop.java:8 reads the definition'))
+  // A public factory in a public type nested in a package-private one is out of an extension's reach.
+  const hidden = stageFindings(
+    repository({
+      ...files,
+      [`${sources}/Hidden.java`]:
+        'package com.githubnext.projections.extractors.shop;\n\nfinal class Hidden {\n    public static final class Stages {\n        public static Stage<Model> items() {\n            return new Stage<>(Shop.STAGE_ITEMS, model -> {});\n        }\n    }\n}\n',
+      [`${sources}/Shop.java`]:
+        'package com.githubnext.projections.extractors.shop;\n\npublic final class Shop {\n    public static final String STAGE_ITEMS = "shop/items";\n}\n',
+    }),
+    library,
+  )
+  assert.deepEqual(
+    hidden.factories.map(problem => problem.split(' ')[0]),
+    ['STAGE_ITEMS'],
+  )
 })

@@ -5,16 +5,17 @@ import {closing} from './bodies.mjs'
 /** Spaces for `text`, its newlines kept: what a comment or a literal's text leaves of itself in code. */
 const blank = text => text.replaceAll(/[^\n]/gu, ' ')
 
-/** The index just past the literal whose delimiter (`"`, `'` or a text block's `"""`) is at `at`. */
+/**
+ * The index just past the literal whose delimiter (`"`, `'` or a text block's `"""`) is at `at`. An escaped character
+ * never closes one, so a text block's `\"""` is text.
+ */
 function literalEnd(source, at) {
-  if (source.startsWith('"""', at)) {
-    const end = source.indexOf('"""', at + 3)
-    return end < 0 ? source.length : end + 3
-  }
-  const delimiter = source[at]
-  for (let index = at + 1; index < source.length; index++) {
+  const block = source.startsWith('"""', at)
+  const delimiter = block ? '"""' : source[at]
+  for (let index = at + delimiter.length; index < source.length; index++) {
     if (source[index] === '\\') index++
-    else if (source[index] === delimiter || source[index] === '\n') return index + 1
+    else if (source.startsWith(delimiter, index)) return index + delimiter.length
+    else if (!block && source[index] === '\n') return index + 1
   }
   return source.length
 }
@@ -49,17 +50,54 @@ export function javaCode(source) {
 /** The package `code` declares, or undefined for the default package. */
 export const javaPackage = code => /^\s*package\s+([\w.]+)\s*;/mu.exec(code)?.[1]
 
-/** The imports of `code`: `{name, wildcard, isStatic}`, `name` the type, member or package (for a wildcard) imported. */
+/**
+ * The imports of `code`: `{name, wildcard, isStatic}`, `name` the type, member or package (for a wildcard) imported. A
+ * declaration starts a line or follows another's `;`.
+ */
 export const javaImports = code =>
-  [...code.matchAll(/^\s*import\s+(static\s+)?([\w.]+?)(\.\*)?\s*;/gmu)].map(([, isStatic, name, wildcard]) => ({
+  [...code.matchAll(/(?<=^|;)\s*import\s+(static\s+)?([\w.]+?)(\.\*)?\s*;/gmu)].map(([, isStatic, name, wildcard]) => ({
     name,
     wildcard: Boolean(wildcard),
     isStatic: Boolean(isStatic),
   }))
 
-/** A public top-level or nested type `code` declares. */
-export const publicType =
-  /\bpublic\s+(?:(?:static|final|abstract|sealed|non-sealed|strictfp)\s+)*(?:class|interface|record|enum|@interface)\s+\w/u
+/** A type declaration: its keyword (`class`, `interface`, `@interface`, `enum` or `record`) and name, not a `.class` literal. */
+const typeDeclaration = /(?<![\w.])(@\s*)?(class|interface|enum|record)\s+(\w+)/gu
+
+/** What follows a record's name: its components (or its type parameters), from where the name ends. */
+const recordHead = /\s*[(<]/uy
+
+/** Kinds whose member types are public without saying so. */
+const implicitlyPublic = new Set(['interface', '@interface'])
+
+/**
+ * The types `code` declares, in order: `{name, open, end, exported}`, `[open, end)` the body, and `exported` whether
+ * code in another package can name it: declared public (or a member of an interface), in a type that's exported too.
+ */
+export function javaTypeDeclarations(code) {
+  const types = []
+  const enclosing = []
+  for (const found of code.matchAll(typeDeclaration)) {
+    const kind = `${found[1] ? '@' : ''}${found[2]}`
+    const after = found.index + found[0].length
+    // `record` is a keyword only before a record's components (or its type parameters).
+    recordHead.lastIndex = after
+    if (kind === 'record' && !recordHead.test(code)) continue
+    const open = code.indexOf('{', after)
+    if (open < 0) continue
+    while (enclosing.length && enclosing.at(-1).end <= found.index) enclosing.pop()
+    const outer = enclosing.at(-1)
+    const boundary = Math.max(code.lastIndexOf(';', found.index), code.lastIndexOf('{', found.index), code.lastIndexOf('}', found.index))
+    const declared = /\bpublic\b/u.test(code.slice(boundary + 1, found.index)) || implicitlyPublic.has(outer?.kind)
+    const type = {name: found[3], kind, open, end: closing(code, open), exported: declared && (!outer || outer.exported)}
+    types.push(type)
+    enclosing.push(type)
+  }
+  return types
+}
+
+/** Whether code at `index` is in an exported type's body, its innermost type's: what another package can call. */
+export const exportedAt = (types, index) => types.findLast(type => type.open < index && index < type.end)?.exported ?? false
 
 /** A program's entry point: `public static void main(String[] …)` or `(String… …)`. */
 export const programMain = /\bpublic\s+static\s+void\s+main\s*\(\s*(?:final\s+)?String\s*(?:\[\s*\]|\.\.\.)/u

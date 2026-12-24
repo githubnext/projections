@@ -1,11 +1,11 @@
 // The stage rules' Java reader (see stages.mjs), from source and without a JDK.
 import {closing} from './bodies.mjs'
-import {javaCode, javaSourcesUnder} from './java-code.mjs'
+import {exportedAt, javaCode, javaSourcesUnder, javaTypeDeclarations} from './java-code.mjs'
 import {lineAt} from './stages-text.mjs'
 
-/** A Java stage name: `public static final String STAGE_<NAME> = "…"`. */
+/** A Java stage name: `public static final String STAGE_<NAME> = "…"`, in a type another package can name. */
 const javaConstant = /\bpublic\s+static\s+final\s+String\s+(STAGE_[A-Z0-9_]+)\s*=/gu
-/** A public static method returning a `Stage<…>`: its name. */
+/** A public static method returning a `Stage<…>`, in a type another package can name: its name. */
 const javaFactory = /\bpublic\s+static\s+(?:final\s+)?(?:<[^>{};]*>\s+)?(?:[\w.]+\.)?Stage\s*<(?:[^<>]|<[^<>]*>)*>\s+(\w+)\s*\(/gu
 /** Reads of the inputs: the request's `inputs()`. */
 const javaReads = /\.\s*inputs\s*\(\s*\)/gu
@@ -29,8 +29,10 @@ export function javaStages(repo, library) {
   const reads = []
   for (const file of javaSourcesUnder(repo, `${library}/src/main/java`)) {
     const code = javaCode(repo.read(file) ?? '')
-    names.push(...[...code.matchAll(javaConstant)].map(([, constant]) => constant))
+    const types = javaTypeDeclarations(code)
+    names.push(...[...code.matchAll(javaConstant)].filter(found => exportedAt(types, found.index)).map(([, constant]) => constant))
     for (const found of code.matchAll(javaFactory)) {
+      if (!exportedAt(types, found.index)) continue
       const [start, end] = methodSpan(code, found.index, found.index + found[0].length)
       for (const [used] of code.slice(start, end).matchAll(/\bSTAGE_[A-Z0-9_]+/gu)) built.add(used)
     }

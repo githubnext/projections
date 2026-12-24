@@ -360,6 +360,29 @@
     },
     {
       "after": [
+        "M:Pointers`3.Call"
+      ],
+      "before": [
+        "M:Pointers`3.Call"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Pointers`3",
+          "contains:T:Pointers`3:M:Pointers`3.Call"
+        ],
+        "before": [
+          "T:Pointers`3",
+          "contains:T:Pointers`3:M:Pointers`3.Call"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Pointers`3.Call",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
         "P:Base.Id"
       ],
       "before": [
@@ -502,6 +525,19 @@
       "id": "T:Pair`2",
       "status": "modified",
       "summary": "Compatible: Type parameter `A` was renamed to `B`; Type parameter `B` was renamed to `A`."
+    },
+    {
+      "after": [
+        "T:Pointers`3"
+      ],
+      "before": [
+        "T:Pointers`3"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Pointers`3",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `Cdecl` was renamed to `T`; Type parameter `unmanaged` was renamed to `U`; Type parameter `in` was renamed to `V`."
     }
   ],
   "groups": [],
@@ -753,6 +789,17 @@
           "level": "breaking",
           "reason": "Parameter `p`'s type `System.Func<A, B, A>` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2, `B` was the declaring type's generic parameter 2 and is now the declaring type's generic parameter 1"
         },
+        "M:Pointers`3.Call": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
         "P:Base.Id": {
           "findings": [
             {
@@ -850,12 +897,33 @@
           ],
           "level": "compatible",
           "reason": "Type parameter `A` was renamed to `B`; Type parameter `B` was renamed to `A`"
+        },
+        "T:Pointers`3": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `Cdecl` was renamed to `T`",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `unmanaged` was renamed to `U`",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `in` was renamed to `V`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `Cdecl` was renamed to `T`; Type parameter `unmanaged` was renamed to `U`; Type parameter `in` was renamed to `V`"
         }
       },
       "counts": {
         "additive": 3,
         "breaking": 11,
-        "compatible": 9,
+        "compatible": 11,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -887,13 +955,15 @@
         "M:IStore.Describe",
         "M:IStore.Parse(System.String)",
         "M:Pair`2.Put",
+        "M:Pointers`3.Call",
         "P:Base.Id",
         "P:Base.Key",
         "P:Base.Name",
         "P:Outer`1.Inner.Value",
         "T:Outer`1",
         "T:Outer`1.Inner",
-        "T:Pair`2"
+        "T:Pair`2",
+        "T:Pointers`3"
       ],
       "kind": "restructure"
     }

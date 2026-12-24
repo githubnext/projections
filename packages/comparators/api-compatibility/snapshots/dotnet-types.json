@@ -21,6 +21,42 @@
     {
       "after": [],
       "before": [
+        "M:Holder`1.Deconstruct(`0@)"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [],
+        "before": [
+          "T:Holder`1",
+          "contains:T:Holder`1:M:Holder`1.Deconstruct(`0@)"
+        ]
+      },
+      "correspondence": "none",
+      "id": "M:Holder`1.Deconstruct(`0@)",
+      "status": "removed",
+      "summary": "Compatible: The compiler now generates it instead of the record writing it by hand."
+    },
+    {
+      "after": [
+        "M:Holder`1.Equals(Holder{`0})"
+      ],
+      "before": [],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Holder`1",
+          "contains:T:Holder`1:M:Holder`1.Equals(Holder{`0})"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "M:Holder`1.Equals(Holder{`0})",
+      "status": "added",
+      "summary": "Compatible: `Holder\\`1` now writes it by hand instead of the compiler generating it."
+    },
+    {
+      "after": [],
+      "before": [
         "M:Pair.Deconstruct(System.String@,System.String@)"
       ],
       "collection": "entities",
@@ -128,6 +164,19 @@
       "id": "T:Helpers",
       "status": "modified",
       "summary": "Breaking (binary, source): Became `static`; It can no longer be inherited: it has no accessible constructor."
+    },
+    {
+      "after": [
+        "T:Holder`1"
+      ],
+      "before": [
+        "T:Holder`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Holder`1",
+      "status": "modified",
+      "summary": "Compatible: Now writes `Equals(Holder<T>)` by hand instead of the compiler generating it; The compiler now generates `Deconstruct(out T)` instead of the record writing it by hand."
     },
     {
       "after": [
@@ -337,6 +386,40 @@
       "status": "removed"
     },
     {
+      "after": [],
+      "before": [
+        "contains:T:Holder`1:M:Holder`1.Deconstruct(`0@)"
+      ],
+      "collection": "relationships",
+      "context": {
+        "after": [],
+        "before": [
+          "M:Holder`1.Deconstruct(`0@)",
+          "T:Holder`1"
+        ]
+      },
+      "correspondence": "none",
+      "id": "contains:T:Holder`1:M:Holder`1.Deconstruct(`0@)",
+      "status": "removed"
+    },
+    {
+      "after": [
+        "contains:T:Holder`1:M:Holder`1.Equals(Holder{`0})"
+      ],
+      "before": [],
+      "collection": "relationships",
+      "context": {
+        "after": [
+          "M:Holder`1.Equals(Holder{`0})",
+          "T:Holder`1"
+        ],
+        "before": []
+      },
+      "correspondence": "none",
+      "id": "contains:T:Holder`1:M:Holder`1.Equals(Holder{`0})",
+      "status": "added"
+    },
+    {
       "after": [
         "contains:Triple:M:Triple.Deconstruct(System.Int32@)"
       ],
@@ -368,6 +451,28 @@
           ],
           "level": "additive",
           "reason": "`Create` was added"
+        },
+        "M:Holder`1.Deconstruct(`0@)": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates it instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "The compiler now generates it instead of the record writing it by hand"
+        },
+        "M:Holder`1.Equals(Holder{`0})": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "`Holder\\`1` now writes it by hand instead of the compiler generating it",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "`Holder\\`1` now writes it by hand instead of the compiler generating it"
         },
         "M:Pair.Deconstruct(System.String@,System.String@)": {
           "findings": [
@@ -482,6 +587,22 @@
           ],
           "level": "breaking",
           "reason": "Became `static`; It can no longer be inherited: it has no accessible constructor"
+        },
+        "T:Holder`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Now writes `Equals(Holder<T>)` by hand instead of the compiler generating it",
+              "rule": "generated"
+            },
+            {
+              "level": "compatible",
+              "reason": "The compiler now generates `Deconstruct(out T)` instead of the record writing it by hand",
+              "rule": "generated"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Now writes `Equals(Holder<T>)` by hand instead of the compiler generating it; The compiler now generates `Deconstruct(out T)` instead of the record writing it by hand"
         },
         "T:IStore.Node": {
           "findings": [
@@ -631,7 +752,7 @@
       "counts": {
         "additive": 2,
         "breaking": 8,
-        "compatible": 7,
+        "compatible": 10,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -647,10 +768,12 @@
   "steps": [
     {
       "changes": [
+        "M:Holder`1.Deconstruct(`0@)",
         "M:Pair.Deconstruct(System.String@,System.String@)",
         "M:Quad.Deconstruct(System.Int32@)",
         "contains:Pair:M:Pair.Deconstruct(System.String@,System.String@)",
-        "contains:Quad:M:Quad.Deconstruct(System.Int32@)"
+        "contains:Quad:M:Quad.Deconstruct(System.Int32@)",
+        "contains:T:Holder`1:M:Holder`1.Deconstruct(`0@)"
       ],
       "kind": "remove"
     },
@@ -659,6 +782,7 @@
         "T:Bag`1",
         "T:Box`1",
         "T:Helpers",
+        "T:Holder`1",
         "T:Named",
         "T:Pair",
         "T:Point",
@@ -673,12 +797,14 @@
     {
       "changes": [
         "M:Factory.Create",
+        "M:Holder`1.Equals(Holder{`0})",
         "M:Pair.ToString",
         "M:Triple.Deconstruct(System.Int32@)",
         "T:IStore.Node",
         "contains:Factory:Create",
         "contains:IStore:Node",
         "contains:Pair:M:Pair.ToString",
+        "contains:T:Holder`1:M:Holder`1.Equals(Holder{`0})",
         "contains:Triple:M:Triple.Deconstruct(System.Int32@)"
       ],
       "kind": "add"

@@ -28,7 +28,9 @@
     {"id":"M:Pair`2.Put","kind":"method","label":"Put","data":{"signature":"public void Pair<A, B>.Put(System.Func<A, B, A> p)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"p","optional":false,"passing":"value","type":{"text":"System.Func<A, B, A>"},"variadic":false}],"returns":{"text":"System.Void"}}]}}},
     {"id":"T:Outer`1","kind":"type","label":"Outer`1","data":{"signature":"public class Outer<K>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"K"}]}}},
     {"id":"T:Outer`1.Inner","kind":"type","label":"Inner","data":{"signature":"public class Outer<K>.Inner","contract":{"declaration":"class","term":"class","visibility":"public"}}},
-    {"id":"P:Outer`1.Inner.Value","kind":"property","label":"Value","data":{"signature":"public K Outer<K>.Inner.Value { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"K"},"access":{"read":"public"}}}}
+    {"id":"P:Outer`1.Inner.Value","kind":"property","label":"Value","data":{"signature":"public K Outer<K>.Inner.Value { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"K"},"access":{"read":"public"}}}},
+    {"id":"T:Pointers`3","kind":"type","label":"Pointers`3","data":{"signature":"public class Pointers<Cdecl, unmanaged, @in>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"Cdecl"},{"constraints":[],"name":"unmanaged"},{"constraints":[],"name":"in"}]}}},
+    {"id":"M:Pointers`3.Call","kind":"method","label":"Call","data":{"signature":"public void Pointers<Cdecl, unmanaged, @in>.Call(delegate* unmanaged[Cdecl]<in System.Int32, System.Void> p)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"p","optional":false,"passing":"value","type":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"},"variadic":false}],"returns":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"}}]}}}
   ],
   "relationships": [
     {"id":"contains:T:Base:M:Base.Run","kind":"contains","from":"T:Base","to":"M:Base.Run"},
@@ -50,6 +52,7 @@
     {"id":"contains:T:IStore:M:IStore.Parse(System.String)","kind":"contains","from":"T:IStore","to":"M:IStore.Parse(System.String)"},
     {"id":"contains:T:Pair`2:M:Pair`2.Put","kind":"contains","from":"T:Pair`2","to":"M:Pair`2.Put"},
     {"id":"contains:T:Outer`1:T:Outer`1.Inner","kind":"contains","from":"T:Outer`1","to":"T:Outer`1.Inner"},
-    {"id":"contains:T:Outer`1.Inner:P:Outer`1.Inner.Value","kind":"contains","from":"T:Outer`1.Inner","to":"P:Outer`1.Inner.Value"}
+    {"id":"contains:T:Outer`1.Inner:P:Outer`1.Inner.Value","kind":"contains","from":"T:Outer`1.Inner","to":"P:Outer`1.Inner.Value"},
+    {"id":"contains:T:Pointers`3:M:Pointers`3.Call","kind":"contains","from":"T:Pointers`3","to":"M:Pointers`3.Call"}
   ]
 }

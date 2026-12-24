@@ -424,13 +424,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(apphost(&later), None);
-        // A project two paths build for different frameworks is read for each.
+        // A project two paths build for different frameworks is read for each. Its 11.0 runtime runs the built-in's
+        // program, but no net10.0 build.
         let eight = tools.path().join("eight");
         std::fs::create_dir_all(&eight).unwrap();
         let eight = fake_dotnet(
             &eight,
             "11.0.100",
-            &["Microsoft.AspNetCore.App 8.0.10", "Microsoft.NETCore.App 8.0.10"],
+            &[
+                "Microsoft.AspNetCore.App 8.0.10",
+                "Microsoft.NETCore.App 8.0.10",
+                "Microsoft.NETCore.App 11.0.0",
+            ],
         );
         std::fs::create_dir_all(checkout.join("src/Old")).unwrap();
         std::fs::create_dir_all(checkout.join("src/New")).unwrap();

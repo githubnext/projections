@@ -540,6 +540,33 @@ compares two `--cpu-prof` profiles by each function's inclusive time. If it is,
 writing a reference's contract as checked does (opaque) would remove it, but
 would change what syntax first's contracts say about unions an annotation names.
 
+### Sixth run
+
+The UMD fix held on real code. The bundled-chunk fix didn't, in the
+measurement's real setup: the runner lends a revision the checkout's
+`node_modules`, which the compiler reads through its own path mapping, so the
+manifest wasn't found where the revision's path pointed and the package was
+taken to have no `exports`. Manifests now come from the texts the compiler read,
+and a package whose manifest it didn't read is written as the source writes it
+(`shadowed-name-inside-a-lent-dependency`, whose dependency the test lends from
+a checkout of its own).
+
+A profile of excalidraw's nine packages installed (80.0 s against checked's 71.1
+s) didn't support the theory above: `syntaxFact` and `checkerFact` ranked far
+down. The extra was syntax first's own printer, reaching unexported types'
+expansions through members' annotations (`member` → `written` → `reference` →
+`checkerText` → `budgeted`), and, by self time, the proxy around the compiler
+API (3.7 s more), the expansion memory (2.2 s) and `getTypeFromTypeNode` (1.2
+s). The proxy now copies the compiler's exports onto the object every helper
+reads once a compiler is selected, so a read is a plain property's, and the
+printer reads each node's type, and whether it writes a type parameter, once.
+Neither changes any output. Why syntax first reaches more expansions than
+checked on excalidraw isn't known yet: it reaches far fewer on every synthetic
+shape tried and on this repository's APIs.
+[`tools/scripts/cpu-profile-callers.mjs`](../../tools/scripts/cpu-profile-callers.mjs)
+attributes a function's time to the paths that call it, and comparing the two
+analyses' paths into `budgeted` should show which annotations it is.
+
 **Separately, not syntax first's:** SvelteKit's definition that names its
 committed dts-buddy bundle fails in both analyses in every run, since the bundle
 isn't in the package's tsconfig program (see the first run, above).

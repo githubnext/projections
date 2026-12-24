@@ -25,6 +25,7 @@ import {
   type Write,
 } from './syntax-nodes.js'
 import {Shadows} from './shadows.js'
+import {perNode} from './per-node.js'
 import {Qualifier} from './qualify.js'
 
 /** What writing an annotation from its syntax needs of the type renderer (syntax first). */
@@ -61,12 +62,17 @@ export interface SyntaxRenderer {
  * keyed by a value, and a kind of type this printer has no rule for (a conditional, mapped or template literal type).
  */
 export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer) {
+  // Each node's type and whether it writes a type parameter, read once: an annotation is written again wherever the
+  // declaration that writes it is rendered, an unexported type's members from every expansion of it.
   // A heritage clause's base is an expression (`extends mixin(Base)`), whose type is the checker's at its location.
-  const typeOf = (node: ts.TypeNode): ts.Type =>
-    ts.isExpressionWithTypeArguments(node) ? checker.getTypeAtLocation(node) : checker.getTypeFromTypeNode(node)
-  const generic = (node: ts.Node): boolean =>
-    (ts.isTypeNode(node) && (ts.isThisTypeNode(node) || Boolean(typeOf(node).flags & ts.TypeFlags.Instantiable))) ||
-    (ts.forEachChild(node, child => generic(child) || undefined) ?? false)
+  const typeOf = perNode((node: ts.TypeNode): ts.Type =>
+    ts.isExpressionWithTypeArguments(node) ? checker.getTypeAtLocation(node) : checker.getTypeFromTypeNode(node),
+  )
+  const generic: (node: ts.Node) => boolean = perNode(
+    (node: ts.Node): boolean =>
+      (ts.isTypeNode(node) && (ts.isThisTypeNode(node) || Boolean(typeOf(node).flags & ts.TypeFlags.Instantiable))) ||
+      (ts.forEachChild(node, child => generic(child) || undefined) ?? false),
+  )
   /**
    * `value`'s text as the checker gives it for `node`. A type alias's own right-hand side is written out, never by the
    * alias's name, which the checker gives the instantiation of a generic alias it names (`type Option = Thenable<…>`).

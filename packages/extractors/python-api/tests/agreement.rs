@@ -153,7 +153,13 @@ fn layouts() -> Vec<Value> {
         "services/api/src/api_client/caf\u{e9}.py",
     ];
     let mut cases = vec![
-        case(project.clone(), &[], "", &["src/acme_ledger/__init__.py", "acme_ledger/__init__.py"], &[]),
+        case(
+            project.clone(),
+            &[],
+            "",
+            &["src/acme_ledger/__init__.py", "acme_ledger/__init__.py"],
+            &[],
+        ),
         case(project.clone(), &[], "", &["acme_ledger/__init__.py", "tests/test_ledger.py"], &[]),
         case(project, &[], "", &["acme_ledger.py", "acme_ledger.pyi"], &[]),
         case(named(hatch), &[], "", &tree, &[]),
@@ -162,20 +168,73 @@ fn layouts() -> Vec<Value> {
         case(named(json!({"flit": {"module": {"name": "acme"}}})), &[], "", &tree, &[]),
         case(named(uv), &[], "", &tree, &[]),
         case(named(pdm), &[], "", &tree, &[]),
-        case(named(json!({"maturin": {"python-source": "src", "module-name": "acme._core"}})), &[], "", &tree, &[]),
-        case(named(json!({"setuptools": {"packages": ["acme", "acme.core"], "package-dir": {"": "src"}}})), &[], "", &tree, &[]),
-        case(named(json!({"setuptools": {"packages": ["other"], "package-dir": {"other": "lib/other"}}})), &[], "", &tree, &[]),
+        case(
+            named(json!({"maturin": {"python-source": "src", "module-name": "acme._core"}})),
+            &[],
+            "",
+            &tree,
+            &[],
+        ),
+        case(
+            named(json!({"setuptools": {"packages": ["acme", "acme.core"], "package-dir": {"": "src"}}})),
+            &[],
+            "",
+            &tree,
+            &[],
+        ),
+        case(
+            named(json!({"setuptools": {"packages": ["other"], "package-dir": {"other": "lib/other"}}})),
+            &[],
+            "",
+            &tree,
+            &[],
+        ),
         case(named(json!({"setuptools": {"packages": []}})), &[], "", &tree, &[]),
-        case(json!({"project": {}}), &[], "", &["src/beta/__init__.py", "src/alpha/__init__.pyi", "src/scripts/run.py", "src/my-tool/__init__.py"], &[]),
-        case(json!({"project": {"name": "site"}}), &[], "", &["manage.py", "site/settings.py"], &[]),
+        case(
+            json!({"project": {}}),
+            &[],
+            "",
+            &[
+                "src/beta/__init__.py",
+                "src/alpha/__init__.pyi",
+                "src/scripts/run.py",
+                "src/my-tool/__init__.py",
+            ],
+            &[],
+        ),
+        case(
+            json!({"project": {"name": "site"}}),
+            &[],
+            "",
+            &["manage.py", "site/settings.py"],
+            &[],
+        ),
         case(Value::Null, &["acme.client", "missing", "acme"], "", &subpackages, &[]),
         case(json!({"project": {"name": "api-client"}}), &[], "services/api", &api_client, &[]),
         case(json!({"project": {"name": "api-client"}}), &[], "./services/api/", &api_client, &[]),
         case(setuptools(find), &[], "", &subpackages, &[]),
-        case(setuptools(json!({"packages": ["acme", "acme.client"], "package-dir": {"": "src"}})), &[], "", &subpackages, &[]),
+        case(
+            setuptools(json!({"packages": ["acme", "acme.client"], "package-dir": {"": "src"}})),
+            &[],
+            "",
+            &subpackages,
+            &[],
+        ),
         case(setuptools(json!({"packages": {"find": {}}})), &[], "src", &subpackages, &[]),
-        case(json!({"build-system": {"build-backend": "hatchling.build"}, "project": {"name": "acme"}}), &[], "", &subpackages, &[]),
-        case(json!({"build-system": {"build-backend": " setuptools.build_meta:__legacy__"}}), &[], "", &subpackages, &[]),
+        case(
+            json!({"build-system": {"build-backend": "hatchling.build"}, "project": {"name": "acme"}}),
+            &[],
+            "",
+            &subpackages,
+            &[],
+        ),
+        case(
+            json!({"build-system": {"build-backend": " setuptools.build_meta:__legacy__"}}),
+            &[],
+            "",
+            &subpackages,
+            &[],
+        ),
         case(json!({"project": "acme"}), &[], "", &subpackages, &[]),
     ];
     // The Python each declares, from pyproject.toml, setup.cfg or setup.py.
@@ -184,10 +243,28 @@ fn layouts() -> Vec<Value> {
     let acme = json!({"project": {"name": "acme"}});
     let blank = json!({"project": {"name": "acme", "requires-python": "  "}, "tool": {"poetry": {"dependencies": {"python": "^3.11"}}}});
     cases.extend([
-        case(json!({"project": {"name": "acme", "requires-python": ">=3.14,<4.0"}}), &[], "", &subpackages, &[]),
+        case(
+            json!({"project": {"name": "acme", "requires-python": ">=3.14,<4.0"}}),
+            &[],
+            "",
+            &subpackages,
+            &[],
+        ),
         case(blank, &[], "", &subpackages, &[("setup.cfg", setup_cfg)]),
-        case(json!({"tool": {"poetry": {"dependencies": {"python": "^3.11 || 3.8.*"}}}}), &[], "", &subpackages, &[]),
-        case(acme.clone(), &[], "", &subpackages, &[("setup.cfg", setup_cfg), ("setup.py", setup_py)]),
+        case(
+            json!({"tool": {"poetry": {"dependencies": {"python": "^3.11 || 3.8.*"}}}}),
+            &[],
+            "",
+            &subpackages,
+            &[],
+        ),
+        case(
+            acme.clone(),
+            &[],
+            "",
+            &subpackages,
+            &[("setup.cfg", setup_cfg), ("setup.py", setup_py)],
+        ),
         case(acme.clone(), &[], "lib", &subpackages, &[("lib/setup.py", setup_py)]),
         case(acme, &[], "", &subpackages, &[("setup.py", "setup(python_requires=MINIMUM)\n")]),
     ]);
@@ -204,7 +281,12 @@ fn layouts() -> Vec<Value> {
 
 /// The strings of the array `value`.
 fn texts(value: &Value) -> Vec<String> {
-    value.as_array().unwrap().iter().map(|text| text.as_str().unwrap().to_owned()).collect()
+    value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|text| text.as_str().unwrap().to_owned())
+        .collect()
 }
 
 /// What these rules answer for one layout `case`, as [`DRIVER`] writes the library's.
@@ -250,7 +332,12 @@ fn layout_answer(case: &Value, versions: &[String]) -> Value {
 /// What these rules answer for `cases`, as [`DRIVER`] writes the library's.
 fn answers(cases: &Value) -> Value {
     let versions = texts(&cases["versions"]);
-    let layouts: Vec<Value> = cases["layouts"].as_array().unwrap().iter().map(|case| layout_answer(case, &versions)).collect();
+    let layouts: Vec<Value> = cases["layouts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| layout_answer(case, &versions))
+        .collect();
     let specifiers = texts(&cases["specifiers"]);
     let names = texts(&cases["names"]);
     let oldest: Vec<Option<[u64; 2]>> = specifiers
@@ -329,7 +416,11 @@ fn the_rules_and_the_librarys_copy_agree() {
     ];
     let cases = json!({"layouts": layouts(), "specifiers": specifiers, "names": names, "versions": VERSIONS});
     let (rules, library) = (answers(&cases), library_answers(&cases));
-    let pairs = rules["layouts"].as_array().unwrap().iter().zip(library["layouts"].as_array().unwrap());
+    let pairs = rules["layouts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(library["layouts"].as_array().unwrap());
     for (index, (rule, copy)) in pairs.enumerate() {
         assert_eq!(rule, copy, "layout {index}: {}", cases["layouts"][index]);
     }

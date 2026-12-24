@@ -17,6 +17,8 @@ keywords:
   - python-public-api
   - projections_django
   - githubnext-projections-django
+  - projections_python
+  - githubnext-projections-python
   - program
   - helper
   - bridge
@@ -25,6 +27,8 @@ keywords:
 paths:
   - "packages/extractors/python-support/**"
   - "packages/extractors/django-schema/**"
+  - "packages/extractors/python-public-api/**"
+  - "packages/extractors/python-api/**"
   - "packages/extractors/sdk-python/**"
   - "packages/cli/build.rs"
 links:
@@ -53,7 +57,10 @@ deleted.
 The Django built-ins' library is the distribution
 `githubnext-projections-django`, imported as `projections_django`;
 `django-schema`'s core is its module `projections_django.schema`. Each later
-Django built-in is a module of the same package.
+Django built-in is a module of the same package. The Python built-ins' library
+is the distribution `githubnext-projections-python`, imported as
+`projections_python`; `python-public-api`'s core is its module
+`projections_python.api`.
 
 ## Why
 
@@ -72,8 +79,15 @@ definition twice.
   `PATH`), never an interpreter the examined repository holds or names; what the
   library runs in the project, such as `django-schema`'s helper under
   `inputs.python`, it runs through the SDK's tool runner, behind `--trust`.
+  `python-public-api`'s parser runs only its interpreter's standard library, so
+  it still needs no `--trust`, and the interpreter is resolved as before, never
+  one inside the repository.
 - Each Rust Python duplicate is removed in the release its Python extractor
-  ships: `django-models` with `django-schema`'s.
+  ships: `django-models` with `django-schema`'s. `python-api` keeps only the
+  rules `projections explore` and `doctor` apply before anything runs (where a
+  project's packages are, their modules, the Python it requires and which
+  interpreter may parse it), and a test runs them and the library's copy over
+  the same layouts so the two never drift.
 - `django-migrations` reads migrations without Python today, so it stays in Rust
   until moving it, and so requiring Python, is decided.
 

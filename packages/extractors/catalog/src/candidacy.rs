@@ -29,12 +29,6 @@ pub use projections_extractor_php_public_api::composer as php_public_api;
 pub use projections_extractor_php_support::laravel::applications as laravel_applications;
 /// Whether a schema opts into Prisma 8, which `prisma-schema` cannot read yet.
 pub use projections_extractor_prisma_schema::is_prisma_8;
-/// Whether a project's root `setup.py` or `setup.cfg` lists dependencies or extras `python-dependencies` reads, or
-/// names ones it can't read statically. Explore proposes it for one that does.
-pub use projections_extractor_python_dependencies::setuptools_lists_dependencies as python_setuptools_dependencies;
-/// The `packages` a project's `setup.py` passes to `setup()`, read without running it. `python-public-api` doesn't read
-/// them, so explore doesn't propose it for them, but says they are there.
-pub use projections_extractor_python_packages::setuptools::{Packages as SetupPyPackages, packages as setup_py_packages};
 /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
 pub use projections_extractor_python_api::interpreter as python_interpreter;
 /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
@@ -44,6 +38,12 @@ pub use projections_extractor_python_api::layout as python_public_api;
 pub use projections_extractor_python_api::modules::modules as python_public_api_modules;
 /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
 pub use projections_extractor_python_api::requires as python_requires;
+/// Whether a project's root `setup.py` or `setup.cfg` lists dependencies or extras `python-dependencies` reads, or
+/// names ones it can't read statically. Explore proposes it for one that does.
+pub use projections_extractor_python_dependencies::setuptools_lists_dependencies as python_setuptools_dependencies;
+/// The `packages` a project's `setup.py` passes to `setup()`, read without running it. `python-public-api` doesn't read
+/// them, so explore doesn't propose it for them, but says they are there.
+pub use projections_extractor_python_packages::setuptools::{Packages as SetupPyPackages, packages as setup_py_packages};
 /// Whether a file's text is a `projections.scenarios` document, which `renderer-scenarios` reads: another file named
 /// `scenarios.json` (a test suite's own) it leaves out, extracting nothing from it.
 pub use projections_extractor_renderer_scenarios::declares_document as declares_renderer_scenarios;

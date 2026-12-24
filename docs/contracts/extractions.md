@@ -195,12 +195,11 @@ only objects of exactly that shape, and never fails.
   own reserved forms, so no extractor or builder escapes for itself.
 - `data` and `metadata` themselves are never forms or escaped; the values inside
   them are, however deep.
-- A volatile `path`, a tolerance's `spread` and a generated value's `basis` name
-  keys as the extractor wrote them, before its writer escaped any. A segment
-  such as `exactNumber` also finds the one-key object escaping it
-  (`~exactNumber`), so `/data/value/exactNumber` still resolves, a `*` binds the
-  name the extractor wrote, and a basis part named like a reserved form keeps
-  its name and its digest.
+- The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or
+  a generated value's `basis` aimed at a real `exactNumber` key names the key as
+  written, `/data/value/~0exactNumber` (RFC 6901 spells `~` as `~0`), and a
+  basis whose only part is named `exactNumber` is escaped like any such object,
+  which isn't a part name, so give it another name or a second part.
 - From this release, a single-key `exactNumber` object is a tag; a literal one
   written by an older release is read as a tag. The Engine escapes and
   interprets nothing, so extractions and their digests are as their writers

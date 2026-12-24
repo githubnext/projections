@@ -108,7 +108,7 @@ impl Declarations {
             .chain(self.after.iter().filter(|declaration| declaration.applies(after)));
         for declaration in applicable {
             for (path, bound) in expand(&declaration.path.segments, [Some(before.data), Some(after.data)]) {
-                let rule = rule_at(declaration, &bound, [Some(before.data), Some(after.data)]);
+                let rule = rule_at(declaration, &bound);
                 let merged = match paths.remove(&path.pointer) {
                     None => rule,
                     Some((_, earlier)) => merge(earlier, rule),
@@ -131,9 +131,9 @@ impl Declarations {
 
 /// How a declaration judges one of its concrete paths, its `*` segments
 /// bound to `bound`.
-fn rule_at(declaration: &Declaration, bound: &[String], data: [Option<&Fields>; 2]) -> Rule {
+fn rule_at(declaration: &Declaration, bound: &[String]) -> Rule {
     match &declaration.basis {
-        Some(basis) => Rule::Generated(vec![render(&basis.segments, bound, data)]),
+        Some(basis) => Rule::Generated(vec![render(&basis.segments, bound)]),
         None => Rule::Plain(declaration.tolerance.as_ref().map(|tolerance| {
             Effective {
                 absolute: tolerance.absolute.map(|bound| bound.value()),
@@ -143,7 +143,7 @@ fn rule_at(declaration: &Declaration, bound: &[String], data: [Option<&Fields>; 
                     .iter()
                     .map(|spread| {
                         let factor = tolerance.factor.map_or(1.0, |factor| factor.value());
-                        (render(&spread.segments, bound, data), factor)
+                        (render(&spread.segments, bound), factor)
                     })
                     .collect(),
             }

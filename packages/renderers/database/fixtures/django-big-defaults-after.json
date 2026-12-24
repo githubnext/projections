@@ -338,8 +338,5 @@
       "to": "constraint:table%3Aledger_account/primary-key/%5B%22id%22%5D"
     }
   ],
-  "schema": "database/v0",
-  "reservedForms": [
-    "exactNumber"
-  ]
+  "schema": "database/v0"
 }

@@ -39,16 +39,11 @@ pub fn normalize(extraction: &Value, path: &str) -> Result<Value, Failure> {
 }
 
 /// Canonical bytes and lowercase SHA-256 digest of a normalized extraction.
-/// Everything but `metadata`, evidence, identity claims, label formats and
-/// `reservedForms` is covered, including volatile declarations and volatile
-/// values. A normalized extraction's items say which reserved forms they hold
-/// (every one-key `~*exactNumber` object is escaped, every bare one a form),
-/// so its declaration adds nothing, and leaving it out keeps a digest the same
-/// when only `metadata` needed escaping.
+/// Everything but `metadata`, evidence, identity claims and label formats is
+/// covered, including volatile declarations and volatile values.
 pub fn canonicalize(extraction: &Value) -> Result<(String, String), Failure> {
     let mut value = extraction.clone();
     value.as_object_mut().unwrap().remove("metadata");
-    value.as_object_mut().unwrap().remove(super::reserved::FIELD);
     for collection in COLLECTIONS {
         value[collection] = Value::Array(extraction[collection].as_array().unwrap().iter().map(semantic).collect());
     }

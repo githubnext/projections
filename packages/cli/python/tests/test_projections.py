@@ -83,10 +83,6 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual(document["entities"][1], {"id": "team:b", "kind": "team", "label": "B"})
         self.assertEqual(document["relationships"][0]["from"], "team:a")
 
-    def test_may_declare_the_reserved_forms_its_data_holds(self):
-        self.assertEqual(extraction(reservedForms=["exactNumber"])["reservedForms"], ["exactNumber"])
-        self.assertEqual(extraction(reserved_forms=["exactNumber"])["reservedForms"], ["exactNumber"])
-
     def test_sorts_in_utf16_order_as_the_engine_does(self):
         # U+FF5E sorts after U+1F600 by code point, before it by UTF-16 code unit.
         ids = ["\U0001F600", "\uFF5E", "a"]

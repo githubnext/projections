@@ -10,8 +10,6 @@ import {
   maxVolatileDeclarations,
   type ExactNumber,
   type Json,
-  reservedFormNames,
-  reservedFormsField,
   vocabularyNames,
 } from '../constants.js'
 import {annotated, Closed, define, Dictionary, NonBlank} from './support.js'
@@ -46,21 +44,6 @@ export const ExactNumberSchema = define(
     required: ['exactNumber'],
     additionalProperties: false,
     properties: {exactNumber: {type: 'string', pattern: exactNumberPattern}},
-  }),
-)
-/**
- * The reserved forms free-form data holds escaped and written, each a name the extractions contract lists, declared
- * once; the extraction schema's `$defs/reservedForms`.
- */
-export const ReservedFormsSchema = define(
-  document,
-  'reservedForms',
-  Type.Array(Type.Enum([...reservedFormNames]), {
-    uniqueItems: true,
-    description:
-      'The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds escaped, ' +
-      'and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each one-key object ' +
-      'whose key is a reserved name after any `~`, as a writer would have, and declares the name.',
   }),
 )
 /** Any JSON value whose numbers are `SafeNumber`s or `ExactNumber`s, typed as `Json`; the extraction schema's `$defs/json`. */
@@ -340,7 +323,6 @@ export const ExtractionSchema = define(
         }),
       ),
       metadata: Type.Optional(annotated(Data, {description: 'Data about the extraction as a whole.'})),
-      [reservedFormsField]: Type.Optional(ReservedFormsSchema),
     },
     {
       description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',

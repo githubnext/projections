@@ -94,7 +94,6 @@ const definitionParts: Record<keyof Definition, string> = {
   comparator: 'comparator',
   renderer: 'renderer',
   inputs: 'inputs',
-  reservedForms: 'reserved forms',
   correspondence: 'declared correspondence',
   execution: 'execution settings',
   relevance: 'relevance hints',

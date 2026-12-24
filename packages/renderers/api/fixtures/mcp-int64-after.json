@@ -579,8 +579,5 @@
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [],
-  "schema": "api/v0",
-  "reservedForms": [
-    "exactNumber"
-  ]
+  "schema": "api/v0"
 }

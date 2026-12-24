@@ -23,7 +23,8 @@ host, guards, interceptors, pipes, filters and response decorators it has.
   every `.ts`, `.mts` and `.cts` file outside `node_modules/`, build output
   (`dist/`, `build/`, `out/`), tests (`test/`, `__tests__/`, `*.spec.ts`,
   `*.e2e-spec.ts`), fixtures and examples. A revision without a controller is
-  absent.
+  absent. A `.ts` file that isn't UTF-8 text (a video segment, `seg_000.ts`)
+  isn't read, and `metadata.skipped` lists it with why.
 - `inputs.globalPrefix`: the global prefix every route has (`"api"`), in place
   of what the applications' `setGlobalPrefix` calls set; `""` for none. Set it
   when the prefix comes from configuration the source doesn't show. The
@@ -89,7 +90,10 @@ drift in a pull request that changes one without the other.
   `setGlobalPrefix(prefix, {exclude})` and
   `enableVersioning({type, prefix, defaultVersion})` calls, in its directory,
   give its controllers' routes their prefix and versions, whichever file makes
-  them (a `configure(app)` helper needn't import NestJS). `NestFactory` and
+  them (a `configure(app)` helper needn't import NestJS), except a call that
+  forwards the method from its own implementation (NestJS's own
+  `setGlobalPrefix(prefix)`, which calls `this.config.setGlobalPrefix(prefix)`):
+  inside a method of the same name, on `this` or `super`. `NestFactory` and
   `RouterModule` are resolved through each file's imports, so
   `import {NestFactory as Factory}` and `core.RouterModule.register` read too.
 - `RouterModule.register([...])` gives each module it names a path (its

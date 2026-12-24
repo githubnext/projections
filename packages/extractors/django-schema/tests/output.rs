@@ -9,7 +9,7 @@
 
 use projections_extractor_django_models::{Read, options, read};
 use projections_extractor_django_schema::collect;
-use projections_extractor_sdk::{Context, repository_files, testing};
+use projections_extractor_sdk::{Context, Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -236,8 +236,6 @@ impl Suite {
             .with_files(repository_files(root).unwrap())
     }
 
-    /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json`, or the failure as
-    /// `<name>.txt`.
     /// Pins the facts the helper writes for `root` with `inputs` as [`LIBRARY_FACTS`], its versions written as
     /// placeholders.
     fn facts(&self, root: &Path, mut inputs: Value) {
@@ -255,6 +253,8 @@ impl Suite {
         );
     }
 
+    /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json`, or the failure report's
+    /// summary and first error as `<name>.txt`.
     fn check(&self, name: &str, root: &Path, inputs: Value) {
         self.check_with(name, root, inputs, true);
     }
@@ -274,9 +274,10 @@ impl Suite {
                     &self.python,
                 ),
             ),
+            // What the failure report says, as users read it: its summary and its first error.
             Err(error) => golden(
                 &goldens().join(format!("{name}.txt")),
-                &normalized(&format!("{error:#}\n"), &root, &self.python),
+                &normalized(&format!("{}\n", Failed::summarized(&error, Summaries::Sdk)), &root, &self.python),
             ),
         }
     }

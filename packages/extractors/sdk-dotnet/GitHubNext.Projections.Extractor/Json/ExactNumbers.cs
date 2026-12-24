@@ -189,12 +189,51 @@ internal static partial class ExactNumbers
     /// <summary>
     /// The canonical text of a JSON number past the safe range, read by its grammar (digits are an integer's, anything
     /// else a double's) and written from the value it parses to, however it was spelled
-    /// (<c>9.2233720368547758e+18</c> as <c>9.223372036854776e+18</c>), or null.
+    /// (<c>9.2233720368547758e+18</c> as <c>9.223372036854776e+18</c>), or, past a double's range, its own digits in
+    /// exponent form (<c>1E400</c> as <c>1e+400</c>); null for one within the safe range.
     /// </summary>
-    private static string? Text(string text) =>
-        IntegerText().IsMatch(text)
-            ? Integer(BigInteger.Parse(text, CultureInfo.InvariantCulture))
-            : Double(double.Parse(text, CultureInfo.InvariantCulture));
+    private static string? Text(string text)
+    {
+        if (IntegerText().IsMatch(text))
+        {
+            return Integer(BigInteger.Parse(text, CultureInfo.InvariantCulture));
+        }
+
+        var number = double.Parse(text, CultureInfo.InvariantCulture);
+        return double.IsInfinity(number) ? ExponentForm(text) : Double(number);
+    }
+
+    /// <summary>
+    /// A JSON number's text in exponent form as ECMAScript's <c>toExponential()</c> writes a double: its significant
+    /// digits, one before the point, and a signed exponent (<c>10E399</c> as <c>1e+400</c>); null for zero or an exponent
+    /// no <c>int</c> holds.
+    /// </summary>
+    private static string? ExponentForm(string text)
+    {
+        var negative = text.StartsWith('-');
+        var unsigned = negative ? text[1..] : text;
+        var at = unsigned.IndexOfAny(['e', 'E']);
+        var power = 0;
+        if (at >= 0 && !int.TryParse(unsigned[(at + 1)..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out power))
+        {
+            return null;
+        }
+
+        var mantissa = at >= 0 ? unsigned[..at] : unsigned;
+        var point = mantissa.IndexOf('.');
+        var whole = point < 0 ? mantissa : mantissa[..point];
+        var digits = whole + (point < 0 ? string.Empty : mantissa[(point + 1)..]);
+        var significant = digits.TrimStart('0');
+        if (significant.Length == 0)
+        {
+            return null;
+        }
+
+        power += whole.Length - 1 - (digits.Length - significant.Length);
+        significant = significant.TrimEnd('0');
+        var written = significant.Length > 1 ? $"{significant[0]}.{significant[1..]}" : significant;
+        return $"{(negative ? "-" : string.Empty)}{written}e{(power >= 0 ? "+" : "-")}{Math.Abs(power)}";
+    }
 
     /// <summary>The canonical text of a number past the safe range a value holds, or null.</summary>
     private static string? Number(JsonValue value)

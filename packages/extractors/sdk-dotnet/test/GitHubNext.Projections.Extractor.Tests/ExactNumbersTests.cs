@@ -57,9 +57,12 @@ public class ExactNumbersTests
             ["long"] = JsonNode.Parse("9.2233720368547758e+18"),
             ["digits"] = JsonNode.Parse("1.00000000000000000001e+20"),
             ["capital"] = JsonNode.Parse("1E+20"),
+            ["huge"] = JsonNode.Parse("1e400"),
+            ["wide"] = JsonNode.Parse("-1.50E+400"),
+            ["shifted"] = JsonNode.Parse("0.0010e403"),
         });
         var expected = JsonNode.Parse(
-            """{"long":{"exactNumber":"9.223372036854776e+18"},"digits":{"exactNumber":"1e+20"},"capital":{"exactNumber":"1e+20"}}""");
+            """{"long":{"exactNumber":"9.223372036854776e+18"},"digits":{"exactNumber":"1e+20"},"capital":{"exactNumber":"1e+20"},"huge":{"exactNumber":"1e+400"},"wide":{"exactNumber":"-1.5e+400"},"shifted":{"exactNumber":"1e+400"}}""");
         Assert.True(JsonNode.DeepEquals(expected, written), written.ToJsonString());
     }
 

@@ -244,12 +244,15 @@ func TestADocumentsNumberIsWrittenInItsCanonicalText(t *testing.T) {
 		"long":    json.Number("9.2233720368547758e+18"),
 		"digits":  json.Number("1.00000000000000000001e+20"),
 		"capital": json.Number("1E+20"),
+		"huge":    json.Number("1e400"),
+		"wide":    json.Number("-1.50E+400"),
+		"shifted": json.Number("0.0010e403"),
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `"metadata":{"capital":{"exactNumber":"1e+20"},"digits":{"exactNumber":"1e+20"},` +
-		`"long":{"exactNumber":"9.223372036854776e+18"}}}`
+	want := `"metadata":{"capital":{"exactNumber":"1e+20"},"digits":{"exactNumber":"1e+20"},"huge":{"exactNumber":"1e+400"},` +
+		`"long":{"exactNumber":"9.223372036854776e+18"},"shifted":{"exactNumber":"1e+400"},"wide":{"exactNumber":"-1.5e+400"}}}`
 	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
 		t.Fatalf("wrote %s", out.String())
 	}

@@ -191,6 +191,9 @@ test('an index Prisma 8 named itself keeps its ID however its SQL and options ar
     generatedIdentity({columns: ['slug'], prefix: 'p', type: 'btree', options: {fillfactor: 70}}),
     '["slug"] using btree with {"fillfactor":"70"}',
   )
+  // Empty options are none, as Prisma's content hash reads them.
+  assert.equal(generatedIdentity({columns: ['slug'], prefix: 'p', type: 'btree', options: {}}), '["slug"] using btree')
+  assert.equal(generatedIdentity({columns: ['slug'], prefix: 'p', type: 'btree'}), '["slug"] using btree')
   assert.equal(
     generatedIdentity({columns: ['body'], prefix: 'p', type: 'gin', options: {fastupdate: true}}),
     generatedIdentity({columns: ['body'], prefix: 'p', type: 'gin', options: {fastupdate: 'on'}}),

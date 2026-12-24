@@ -88,10 +88,11 @@ How keys are identified:
   with none of these has the column-only ID `prisma-schema` gives
   (`index/["slug"]`). SQL and option values are in the ID as Prisma compares
   them (whitespace collapsed, keeping a line comment's line break; `70` and
-  `"70"` one value), so respelling them keeps the ID, while the label and data
-  keep the contract's spelling. Changing its columns, an order, its SQL, method,
-  options or predicate changes the ID, so a comparison shows the index removed
-  and added, as the database drops and recreates it.
+  `"70"` one value, and empty options none), so respelling them keeps the ID,
+  while the label and data keep the contract's spelling. Changing its columns,
+  an order, its SQL, method, options or predicate changes the ID, so a
+  comparison shows the index removed and added, as the database drops and
+  recreates it.
 - **Every other key** is identified as `prisma-schema` identifies it: by the
   name the schema gave it (`map:`), or by its column names when it has Prisma
   7's conventional name (`posts_slug_idx`), whatever order, method, options or

@@ -1,6 +1,6 @@
 // How the default build identifies a key or index: by the name the schema gave it, by its columns as prisma-schema
 // identifies one, or, for an index Prisma 8 named itself, by its columns, their orders and its qualifiers.
-import type {Index, IndexColumn, Key} from './contract.ts'
+import type {ContractJson, Index, IndexColumn, Key} from './contract.ts'
 import {columnsKey} from './ids.ts'
 import {canonicalJson, identifiedOptions, normalizedSql} from './index-values.ts'
 
@@ -53,6 +53,14 @@ export function orderedColumn(column: IndexColumn): string {
 }
 
 /**
+ * Whether an index has options: empty ones (`{}`) are none, as Prisma's content hash reads them, so they leave no
+ * ` with …` in its ID or label.
+ */
+function hasOptions(options: Index['options']): options is Readonly<Record<string, ContractJson>> {
+  return options !== undefined && Object.keys(options).length > 0
+}
+
+/**
  * What an index Prisma 8 named itself has besides its columns or SQL, which Prisma keeps apart from another with the
  * same columns, as its identity has them: its access method (` using hash`, an index type's identifier), its options
  * as JSON with their keys in order and each value as Prisma compares it (` with {"fillfactor":"70"}`) and its
@@ -62,7 +70,7 @@ export function orderedColumn(column: IndexColumn): string {
 export function qualifiers(index: Index): string {
   let result = ''
   if (index.type !== undefined) result += ` using ${index.type}`
-  if (index.options !== undefined) result += ` with ${identifiedOptions(index.options)}`
+  if (hasOptions(index.options)) result += ` with ${identifiedOptions(index.options)}`
   if (index.where !== undefined) result += ` where ${normalizedSql(index.where)}`
   return result
 }
@@ -71,7 +79,7 @@ export function qualifiers(index: Index): string {
 export function shownQualifiers(index: Index): string {
   let result = ''
   if (index.type !== undefined) result += ` using ${index.type}`
-  if (index.options !== undefined) result += ` with ${canonicalJson(index.options)}`
+  if (hasOptions(index.options)) result += ` with ${canonicalJson(index.options)}`
   if (index.where !== undefined) result += ` where ${index.where}`
   return result
 }

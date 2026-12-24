@@ -1686,6 +1686,7 @@ dependencies = [
  "projections-extractor-php-public-api",
  "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
+ "projections-extractor-python-api",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-packages",
  "projections-extractor-python-public-api",
@@ -2381,9 +2382,7 @@ name = "projections-extractor-python-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-sdk",
  "serde_json",
- "tempfile",
  "toml",
 ]
 
@@ -2414,7 +2413,7 @@ name = "projections-extractor-python-public-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-python-api",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
 ]

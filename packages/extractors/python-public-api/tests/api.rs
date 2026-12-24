@@ -1,7 +1,6 @@
 //! python-public-api's behaviour on its fixtures and on small packages, parsed with this machine's Python 3.
 
 use anyhow::Result;
-use projections_extractor_python_api::constants::PYPROJECT;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
@@ -11,6 +10,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+
+/// The project's manifest.
+const PYPROJECT: &str = "pyproject.toml";
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").canonicalize().unwrap()

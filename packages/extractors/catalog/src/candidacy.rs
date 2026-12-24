@@ -36,14 +36,14 @@ pub use projections_extractor_python_dependencies::setuptools_lists_dependencies
 /// them, so explore doesn't propose it for them, but says they are there.
 pub use projections_extractor_python_packages::setuptools::{Packages as SetupPyPackages, packages as setup_py_packages};
 /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
-pub use projections_extractor_python_public_api::interpreter as python_interpreter;
+pub use projections_extractor_python_api::interpreter as python_interpreter;
 /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
-pub use projections_extractor_python_public_api::layout as python_public_api;
+pub use projections_extractor_python_api::layout as python_public_api;
 /// The modules `python-public-api` reads of one package it finds: stubs in their sources' place, without the
 /// subpackages its build backend doesn't ship.
-pub use projections_extractor_python_public_api::modules::modules as python_public_api_modules;
+pub use projections_extractor_python_api::modules::modules as python_public_api_modules;
 /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
-pub use projections_extractor_python_public_api::requires as python_requires;
+pub use projections_extractor_python_api::requires as python_requires;
 /// Whether a file's text is a `projections.scenarios` document, which `renderer-scenarios` reads: another file named
 /// `scenarios.json` (a test suite's own) it leaves out, extracting nothing from it.
 pub use projections_extractor_renderer_scenarios::declares_document as declares_renderer_scenarios;

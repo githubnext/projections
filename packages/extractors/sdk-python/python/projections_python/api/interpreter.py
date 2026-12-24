@@ -1,0 +1,84 @@
+"""Which interpreter parses the sources. It runs isolated and imports only its standard library, but the interpreter itself
+must not be one the examined repository controls: a script named `python3`, or an interpreter whose `pyvenv.cfg` points
+its standard library into the repository. So every interpreter is resolved to the file it runs, through `PATH` and
+symlinks, before it runs, and one inside the repository is passed over or refused (`resolve`). `projections doctor` and
+`explore` resolve the interpreter they ask for its version the same way, in Rust
+(`packages/extractors/python-api/src/interpreter.rs`)."""
+
+from __future__ import annotations
+
+import os
+from pathlib import PurePath
+
+
+class InterpreterError(Exception):
+    """An interpreter that can't run: missing, or inside the repository."""
+
+
+def resolve(program: str, path: str | None, repositories: list[str]) -> str:
+    """The interpreter file `program` names: an absolute path as it is, or the first `program` on `path` outside the
+    repository. One inside `repositories` (canonical directories), or linking into one, is refused, and on `path` passed
+    over, so a virtual environment the repository holds never runs. A relative path with a separator
+    (`.venv/bin/python`) names a file inside the repository, so it is refused without looking."""
+    if os.path.isabs(program):
+        if _inside(program, repositories):
+            raise InterpreterError(
+                f"{program} is inside the repository, which controls what it runs; name an interpreter outside it in "
+                "inputs.python"
+            )
+        return program
+    if "/" in program or "\\" in program:
+        raise InterpreterError(
+            f"{program} is a path inside the repository, which controls what it runs; name an interpreter on PATH "
+            "(python3.12) or by its absolute path"
+        )
+    found = _on_path(program, path)
+    for file in found:
+        if not _inside(file, repositories):
+            return file
+    if not found:
+        raise InterpreterError(f"{program} isn't on PATH")
+    else:
+        raise InterpreterError(
+            f"{program} is on PATH only inside the repository ({found[0]}), which controls what it runs; put another on "
+            "PATH or name one in inputs.python"
+        )
+
+
+def repositories(request: dict) -> list[str]:
+    """The directories holding the examined repository, canonical: its root and the working checkout, where there are any
+    on disk. No interpreter inside them runs (`resolve`)."""
+    repository = request.get("repository") or {}
+    found = []
+    for key in ("root", "checkout"):
+        directory = repository.get(key)
+        if isinstance(directory, str) and os.path.exists(directory):
+            found.append(os.path.realpath(directory))
+    return found
+
+
+def _inside(file: str, repositories: list[str]) -> bool:
+    """Whether `file`, as it is named or as it resolves through links, is inside one of `repositories`."""
+    canonical = os.path.realpath(file) if os.path.exists(file) else file
+    return any(_starts_with(named, repository) for named in (file, canonical) for repository in repositories)
+
+
+def _starts_with(file: str, directory: str) -> bool:
+    """Whether `file` is `directory` or inside it, comparing whole components."""
+    parts, prefix = PurePath(file).parts, PurePath(directory).parts
+    return parts[: len(prefix)] == prefix
+
+
+def _on_path(program: str, path: str | None) -> list[str]:
+    """Every file named `program` (or, on Windows, `program.exe`) in the directories of `path`, in order."""
+    if path is None:
+        return []
+    names = [program]
+    if os.name == "nt":
+        names.append(f"{program}.exe")
+    return [
+        candidate
+        for directory in path.split(os.pathsep)
+        for candidate in (os.path.join(directory, name) for name in names)
+        if os.path.isfile(candidate)
+    ]

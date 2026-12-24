@@ -118,6 +118,50 @@ fn a_contract_emitted_from_a_prisma_7_schema_gives_the_ids_projections_prisma_is
     assert_eq!(keyed(&moved("prisma7-indexes")), keyed(&golden));
 }
 
+/// The extraction of the fixture `name`'s contract, edited by `edit`, its project moved to Prisma 8.
+fn edited(name: &str, edit: impl FnOnce(&mut Value)) -> Value {
+    let mut contract: Value =
+        serde_json::from_str(&fs::read_to_string(contracts().join(name).join("prisma/contract.json")).unwrap()).unwrap();
+    edit(&mut contract);
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "prisma/contract.json", &contract.to_string());
+    write(root.path(), "prisma/contract.prisma", "// use prisma-8\n");
+    run(root.path(), json!({})).unwrap()
+}
+
+#[test]
+fn a_column_is_a_list_only_with_a_list_descriptor_and_a_json_lists_default_stays_a_list() {
+    let extraction = edited("prisma7", |contract| {
+        let columns = contract
+            .pointer_mut("/storage/namespaces/public/entries/table/users/columns")
+            .unwrap();
+        // Prisma's schema accepts `many: false` for a column that isn't a list.
+        columns["nickname"]["many"] = json!(false);
+        columns["meta"]["many"] = json!({"elementNullable": false});
+        columns["meta"]["default"] = json!({"kind": "literal", "value": [{"a": 1}]});
+    });
+    let nickname = entity(&extraction, "column:table%3A%2Fusers/nickname");
+    assert_eq!(nickname["data"]["list"], false);
+    assert_eq!(nickname["data"]["default"], "anon");
+    let meta = entity(&extraction, "column:table%3A%2Fusers/meta");
+    assert_eq!(meta["data"]["list"], true);
+    assert_eq!(meta["data"]["default"], json!(["{\"a\":1}"]));
+}
+
+#[test]
+fn an_enum_columns_default_is_its_stored_value_mapped_once() {
+    // Members `USER @map("ADMIN")` and `ADMIN @map("ROOT")`, and `@default(USER)`, which the contract stores as "ADMIN".
+    let extraction = edited("prisma7", |contract| {
+        let public = contract.pointer_mut("/storage/namespaces/public/entries").unwrap();
+        public["native_enum"]["roles"]["members"] = json!(["ADMIN", "ROOT"]);
+        public["valueSet"]["Role"]["values"] = json!(["ADMIN", "ROOT"]);
+        public["table"]["users"]["columns"]["role"]["default"]["value"] = json!("ADMIN");
+        contract["domain"]["namespaces"]["public"]["enum"] =
+            json!({"Role": {"members": [{"name": "USER", "value": "ADMIN"}, {"name": "ADMIN", "value": "ROOT"}]}});
+    });
+    assert_eq!(entity(&extraction, "column:table%3A%2Fusers/role")["data"]["default"], "ADMIN");
+}
+
 #[test]
 fn an_implicit_many_to_many_relation_is_a_relationship_not_its_join_table() {
     let extraction = moved("prisma7");

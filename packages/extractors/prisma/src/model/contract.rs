@@ -145,7 +145,8 @@ pub(super) fn field(
         let namespace = text(set, "namespaceId")?.to_owned();
         enums.get(&(namespace, text(set, "entityName")?.to_owned())).copied()
     });
-    let many = value.get("many").is_some();
+    // `many` is `false` or a list's `{elementNullable}`: only the latter is a list.
+    let many = value.get("many").is_some_and(Value::is_object);
     let arity = if many {
         Arity::List
     } else if value.get("nullable").and_then(Value::as_bool) == Some(true) {
@@ -161,7 +162,7 @@ pub(super) fn field(
     // `@updatedAt` generates the same value on create as on update: it is no default.
     let created = on_create.filter(|create| on_update.is_none_or(|update| update != *create));
     let default = match value.get("default").and_then(Value::as_object) {
-        Some(stored) => defaults::stored(&scalar, stored),
+        Some(stored) => defaults::stored(&scalar, many, stored),
         None => created.map(defaults::generated),
     };
     let native_type = match enumeration {
@@ -252,5 +253,6 @@ pub(crate) fn resolve_contract(contract: &Value) -> Result<Schema, String> {
         }
         schema.models[index].fields.extend(relations);
     }
+    enums::domain_defaults(&mut schema);
     Ok(schema)
 }

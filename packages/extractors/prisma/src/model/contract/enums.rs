@@ -1,6 +1,6 @@
 //! Enums (database enum types and value sets), and implicit many-to-many relations' join tables.
 
-use super::super::types::Enum;
+use super::super::types::{Enum, Kind, Schema};
 use super::{Place, Reader, SPAN, entries, pointer, text};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -87,6 +87,33 @@ pub(super) fn value_sets(reader: &Reader) -> (Vec<Enum>, BTreeMap<Place, usize>)
         }
     }
     (result, by_place)
+}
+
+/// Each enum column's default as the enum member it names, not the value the database stores for it (the contract
+/// records `"ADMIN"` for a member `USER @map("ADMIN")`), so drawing it maps it to the stored value once.
+pub(super) fn domain_defaults(schema: &mut Schema) {
+    let Schema { enums, models, .. } = schema;
+    for field in models.iter_mut().flat_map(|model| model.fields.iter_mut()) {
+        let (Kind::Enum(index), Some(default)) = (&field.kind, field.default.as_mut()) else {
+            continue;
+        };
+        let values = &enums[*index].values;
+        let member = |value: &mut Value| {
+            let named = value.as_str().and_then(|stored| {
+                values
+                    .iter()
+                    .find(|(name, db_name)| db_name.as_deref().unwrap_or(name) == stored)
+                    .map(|(name, _)| name.clone())
+            });
+            if let Some(name) = named {
+                *value = Value::String(name);
+            }
+        };
+        match default {
+            Value::Array(items) => items.iter_mut().for_each(member),
+            value => member(value),
+        }
+    }
 }
 
 /// The implicit many-to-many relations' join tables: each one an N:M relation goes through, named `_<relation>`, on

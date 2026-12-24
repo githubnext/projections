@@ -44,10 +44,14 @@ fn function(expression: &str) -> Value {
 }
 
 /// A column's default from the contract's storage plane: `{kind: "literal", value}` or `{kind: "function",
-/// expression}`. `None` for any other kind.
-pub(super) fn stored(scalar: &str, default: &Map<String, Value>) -> Option<Value> {
+/// expression}`. A list column's literal is a list, each element of the column's scalar (a `Json[]`'s `[]` stays a
+/// list, where a `Json` column's `[]` is JSON text). `None` for any other kind.
+pub(super) fn stored(scalar: &str, list: bool, default: &Map<String, Value>) -> Option<Value> {
     match default.get("kind").and_then(Value::as_str) {
-        Some("literal") => Some(literal(scalar, default.get("value").unwrap_or(&Value::Null))),
+        Some("literal") => Some(match default.get("value").unwrap_or(&Value::Null) {
+            Value::Array(items) if list => Value::Array(items.iter().map(|item| literal(scalar, item)).collect()),
+            value => literal(scalar, value),
+        }),
         Some("function") => default.get("expression").and_then(Value::as_str).map(function),
         _ => None,
     }
@@ -93,6 +97,11 @@ mod tests {
             json!("2024-01-01T00:00:00+00:00")
         );
         assert_eq!(literal("Json", &json!({"a": 1})), json!("{\"a\":1}"));
+        let empty = json!({"kind": "literal", "value": []});
+        assert_eq!(stored("Json", true, empty.as_object().unwrap()), Some(json!([])));
+        assert_eq!(stored("Json", false, empty.as_object().unwrap()), Some(json!("[]")));
+        let objects = json!({"kind": "literal", "value": [{"a": 1}, []]});
+        assert_eq!(stored("Json", true, objects.as_object().unwrap()), Some(json!(["{\"a\":1}", "[]"])));
         let uuid = json!({"id": "uuidv4", "kind": "generator"});
         assert_eq!(generated(uuid.as_object().unwrap()), json!({"name": "uuid", "args": [4]}));
     }

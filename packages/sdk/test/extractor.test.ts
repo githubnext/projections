@@ -160,6 +160,10 @@ test('result writes one extraction to stdout, once', () => {
   assert.throws(() => run(`result(); result()`), /call it once/u)
 })
 
+test('an extraction may declare the reserved forms its data holds', () => {
+  assert.deepEqual(extraction({reservedForms: ['exactNumber']}).reservedForms, ['exactNumber'])
+})
+
 test('result names the item whose value JSON cannot hold', () => {
   for (const item of ['data: {v: Number.NaN}', "evidence: [{kind: 'source', source: 'a', location: {line: 1n}}]"]) {
     assert.throws(

@@ -518,20 +518,21 @@
                 },
                 {
                   "columns": [
+                    "placed_at"
+                  ],
+                  "name": "orders_placed_at_idx_3f9a0c21",
+                  "prefix": "orders_placed_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     {
                       "direction": "desc",
                       "name": "placed_at",
                       "nulls": "last"
                     }
                   ],
-                  "name": "orders_placed_at_idx",
-                  "unique": false
-                },
-                {
-                  "columns": [
-                    "placed_at"
-                  ],
-                  "name": "orders_placed_at_idx_3f9a0c21",
+                  "name": "orders_placed_at_idx_9c2e4b17",
                   "prefix": "orders_placed_at_idx",
                   "unique": false
                 }

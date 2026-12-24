@@ -59,6 +59,8 @@ export interface Index {
   readonly columns?: readonly IndexColumn[]
   /** The SQL an expression index indexes (`lower(handle)`), in place of columns. */
   readonly expression?: string
+  /** A partial index's predicate, the SQL after `WHERE` (`deleted_at IS NULL`). */
+  readonly where?: string
   readonly name?: string
   /** The name the schema gave an index Prisma names itself, hashing its content onto the end (`users_email_idx`). */
   readonly prefix?: string

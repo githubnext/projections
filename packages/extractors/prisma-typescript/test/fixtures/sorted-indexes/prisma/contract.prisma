@@ -33,7 +33,7 @@ model Order {
   customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
   lines      OrderLine[]
 
-  @@index([sort(placedAt, Desc, nulls: Last)], map: "orders_placed_at_idx")
+  @@index([sort(placedAt, Desc, nulls: Last)])
   @@index([placedAt])
   @@map("orders")
 }

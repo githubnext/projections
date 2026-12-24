@@ -36,7 +36,7 @@ export {columnId, columnsKey, enumId, itemId, nameEveryNamespace, namespaceOf, p
 export {add, connect, evidence, RESERVED, tables} from './items.ts'
 export type {Analysis, ContractContext} from './items.ts'
 export {addEnums, addTables, columnEnum, databaseType, storageType} from './tables.ts'
-export {addKeys, columnNames, isDefaultName, sortOrder} from './keys.ts'
+export {addKeys, columnNames, generatedIdentity, isDefaultName, keyIdentity, qualifiers, sortOrder} from './keys.ts'
 export type {KeyKind} from './keys.ts'
 export {addForeignKeys, addManyToMany} from './relations.ts'
 export {committed, CONTRACT_OPTIONS, contractOptions, contractRequest, emitted, read} from './read.ts'

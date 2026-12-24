@@ -64,16 +64,6 @@ function orderedColumn(column: IndexColumn): string {
   return `${columnName(column)} ${order}`
 }
 
-/** A key's columns, by name, or with their orders when `ordered`. */
-function shownColumns(key: Key | Index, ordered: boolean): string[] {
-  return (key.columns ?? []).map(ordered ? orderedColumn : columnName)
-}
-
-/** Whether any of a key's columns gives an order. */
-function isOrdered(key: Key | Index): boolean {
-  return (key.columns ?? []).some(column => sortOrder(column) !== undefined)
-}
-
 /** A field of a key's `data.fields`: the column's name, and its `sortOrder` when the index gives one. */
 function field(column: IndexColumn): Record<string, ContractJson> {
   const name = columnName(column)
@@ -83,63 +73,77 @@ function field(column: IndexColumn): Record<string, ContractJson> {
 }
 
 /**
- * What identifies a key the schema names none for: its columns, as prisma-schema identifies one, with their orders
- * when `ordered`. An expression index has none, so it is identified by the name the schema gave it (its `prefix`),
- * which stays the same when its SQL changes.
+ * What an index Prisma 8 named itself has besides its columns, which Prisma keeps apart from another on the same
+ * columns: its access method (` using hash`) and its predicate (` where deleted_at IS NULL`), in that order, each only
+ * when the index has it.
  */
-function unnamedIdentity(key: Key | Index, ordered: boolean): string {
-  if (key.columns !== undefined) return columnsKey(shownColumns(key, ordered))
-  return ('prefix' in key ? key.prefix : undefined) ?? key.name ?? ''
-}
-
-/** A key's label: its name when the schema named it, otherwise its kind and its columns, or an expression index's SQL. */
-function keyLabel(key: Key | Index, kind: KeyKind, name: string | null, ordered: boolean): string {
-  if (name !== null) return name
-  if (key.columns === undefined && 'expression' in key) return `${kind} (${key.expression})`
-  return `${kind} (${shownColumns(key, ordered).join(', ')})`
-}
-
-/** A table's key or index, with what it is. */
-type TableKey = readonly [key: Key | Index, kind: KeyKind]
-
-/** Whether the schema named a key, so that its name identifies it. */
-function isNamed(table: string, key: Key | Index, kind: KeyKind): boolean {
-  return key.name !== undefined && !isDefaultName(table, key, kind)
+export function qualifiers(index: Index): string {
+  let result = ''
+  if (index.type !== undefined) result += ` using ${index.type}`
+  if (index.where !== undefined) result += ` where ${index.where}`
+  return result
 }
 
 /**
- * The column identities (`index/["placed_at"]`) more than one unnamed key of a table has: indexes on the same columns
- * in different orders, which Prisma keeps apart. Each of those that gives an order is identified with its orders.
+ * What identifies an index Prisma 8 named itself (one with a `prefix`), always, whatever else the table has: its
+ * columns, each with its order when it gives one (`["placed_at desc nulls last"]`), or an expression index's prefix
+ * (the name the schema gave it, which stays the same when its SQL changes), then its qualifiers
+ * (`["slug"] using hash`, `["email"] where deleted_at IS NULL`). An index with none of these is identified by its
+ * columns alone, as prisma-schema identifies one.
  */
-function sharedIdentities(table: string, keys: readonly TableKey[]): Set<string> {
-  const seen = new Set<string>()
-  const shared = new Set<string>()
-  for (const [key, kind] of keys) {
-    if (isNamed(table, key, kind)) continue
-    const identity = `${kind}/${unnamedIdentity(key, false)}`
-    if (seen.has(identity)) shared.add(identity)
-    else seen.add(identity)
-  }
-  return shared
+export function generatedIdentity(index: Index): string {
+  const base = index.columns === undefined ? (index.prefix ?? index.name ?? '') : columnsKey(index.columns.map(orderedColumn))
+  return `${base}${qualifiers(index)}`
 }
 
-function addKey(context: ContractContext, namespaceId: string, table: string, [key, kind]: TableKey, shared: ReadonlySet<string>): void {
+/**
+ * What identifies a key in its ID, after its table and kind. An index Prisma 8 named itself: its `generatedIdentity`.
+ * Any other key as prisma-schema identifies it: the name the schema gave it, or its column names when it has Prisma
+ * 7's conventional name (`posts_slug_idx`), whatever order, access method or predicate it has, since Prisma 7 refuses
+ * two keys with one name. So a contract `prisma7Schema` emits gives prisma-schema's IDs.
+ */
+export function keyIdentity(table: string, key: Key | Index, kind: KeyKind): string {
+  if ('prefix' in key) return generatedIdentity(key)
+  if (key.name !== undefined && isNamedBySchema(table, key, kind)) return key.name
+  return columnsKey(columnNames(key))
+}
+
+/**
+ * Whether a key's name is the one the schema gave it (`map:`), not one Prisma generated: Prisma 8's (it records the
+ * prefix it hashed) or Prisma 7's conventional one for its columns.
+ */
+function isNamedBySchema(table: string, key: Key | Index, kind: KeyKind): boolean {
+  if ('prefix' in key || key.name === undefined) return false
+  return key.columns === undefined || !isDefaultName(table, key, kind)
+}
+
+/**
+ * A key's label: the name the schema gave it; for an index Prisma 8 named itself, its kind, its columns with their
+ * orders (or its SQL) and its qualifiers (`index (placed_at desc) using btree`); otherwise its kind and column names.
+ */
+function keyLabel(table: string, key: Key | Index, kind: KeyKind): string {
+  if (key.name !== undefined && isNamedBySchema(table, key, kind)) return key.name
+  if ('prefix' in key) {
+    const shown = key.columns === undefined ? (key.expression ?? key.prefix) : key.columns.map(orderedColumn).join(', ')
+    return `${kind} (${shown})${qualifiers(key)}`
+  }
+  return `${kind} (${columnNames(key).join(', ')})`
+}
+
+function addKey(context: ContractContext, namespaceId: string, table: string, key: Key | Index, kind: KeyKind): void {
   const {contract} = context.analysis
   const owner = tableId(contract, namespaceId, table)
-  const name = key.name ?? null
-  const named = isNamed(table, key, kind)
-  const ordered = !named && isOrdered(key) && shared.has(`${kind}/${unnamedIdentity(key, false)}`)
-  const identity = itemId('constraint', owner, kind, named && name !== null ? name : unnamedIdentity(key, ordered))
+  const identity = itemId('constraint', owner, kind, keyIdentity(table, key, kind))
   const data: Record<string, ContractJson> = {table: owner, type: kind}
   const method = (key as Index).type
   if (method !== undefined && method !== FULL_TEXT) data.algorithm = ALGORITHMS[method] ?? method
   if (kind === 'index') data.indexType = method === FULL_TEXT ? 'fulltext' : 'normal'
   data.fields = (key.columns ?? []).map(field)
-  const {expression} = key as Index
+  const {expression, where} = key as Index
   if (expression !== undefined) data.expression = expression
-  data.databaseName = name
-  const label = keyLabel(key, kind, named ? name : null, ordered)
-  const constraint = add(context, {id: identity, kind: 'constraint', label, data})
+  if (where !== undefined) data.where = where
+  data.databaseName = key.name ?? null
+  const constraint = add(context, {id: identity, kind: 'constraint', label: keyLabel(table, key, kind), data})
   connect(context, 'contains', owner, constraint)
   for (const column of columnNames(key)) connect(context, 'constrains', constraint, columnId(contract, namespaceId, table, column))
 }
@@ -147,11 +151,8 @@ function addKey(context: ContractContext, namespaceId: string, table: string, [k
 /** Adds each table's primary key, unique constraints and indexes; a unique index is a unique constraint. */
 export function addKeys(context: ContractContext): void {
   for (const [namespaceId, name, table] of tables(context.analysis.contract)) {
-    const keys: TableKey[] = []
-    if (table.primaryKey) keys.push([table.primaryKey, 'primary-key'])
-    for (const unique of table.uniques ?? []) keys.push([unique, 'unique'])
-    for (const index of table.indexes ?? []) keys.push([index, index.unique ? 'unique' : 'index'])
-    const shared = sharedIdentities(name, keys)
-    for (const key of keys) addKey(context, namespaceId, name, key, shared)
+    if (table.primaryKey) addKey(context, namespaceId, name, table.primaryKey, 'primary-key')
+    for (const unique of table.uniques ?? []) addKey(context, namespaceId, name, unique, 'unique')
+    for (const index of table.indexes ?? []) addKey(context, namespaceId, name, index, index.unique ? 'unique' : 'index')
   }
 }

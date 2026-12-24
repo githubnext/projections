@@ -66,13 +66,36 @@ constraints, so a project moving from Prisma 7 keeps them. A column's
 `databaseType` adding the type's parameters (`varchar(160)`): the contract
 records storage types, not Prisma 7's scalar names. An index column's order
 (`sort(placedAt, Desc, nulls: Last)`) is its field's `sortOrder`
-(`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`), and
-the index keeps the ID it has without one. Prisma keeps indexes on the same
-columns in different orders apart, so when it names several, each that gives an
-order has it in its ID and label (`index (placed_at desc)`). An expression index
-(`@@index(expression: …)`) has no fields: its SQL is `data.expression`, and it's
-identified by the name the schema gave it. Evidence names the contract file
-without a line, since the contract records no source locations.
+(`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`). A
+partial index's predicate is `data.where`. An expression index
+(`@@index(expression: …)`) has no fields: its SQL is `data.expression`.
+
+How keys are identified:
+
+- **An index Prisma 8 named itself** (written without `map:`; the contract
+  records the `prefix` it hashed) is identified by its columns, each with its
+  order when it gives one, then ` using <type>` and ` where <predicate>` when it
+  has them, always: `index/["placed_at desc nulls last"]`,
+  `index/["slug"] using hash`, `index/["email"] where deleted_at IS NULL`.
+  Prisma keeps such indexes on the same columns apart, and each keeps its own ID
+  whatever else the table has. One with none of these has the column-only ID
+  `prisma-schema` gives (`index/["slug"]`). An expression index is identified by
+  its prefix, the name the schema gave it, in place of columns. Changing an
+  order, method or predicate changes the ID, so a comparison shows the index
+  removed and added, as the database drops and recreates it.
+- **Every other key** is identified as `prisma-schema` identifies it: by the
+  name the schema gave it (`map:`), or by its column names when it has Prisma
+  7's conventional name (`posts_slug_idx`), whatever order, method or predicate
+  it has. Prisma 7 refuses two keys with one name, so these never collide, and a
+  contract `prisma7Schema` emits gives `prisma-schema`'s IDs.
+- **One case still collides:** an index with Prisma 7's conventional name for
+  its columns, written with `map:` in a Prisma 8 schema, beside an index Prisma
+  8 named on the same columns with no order, method or predicate. Both are
+  `index/["a"]`, and the extraction keeps only the first. Give the first another
+  `map:` name, or drop its `map:`.
+
+Evidence names the contract file without a line, since the contract records no
+source locations.
 
 ## Its building blocks
 
@@ -93,8 +116,9 @@ imports it and adds its conventions, without forking it:
   replace or remove one, with `before`, `after`, `replace` and `without`, and
   name it in a namespace of your own (`shop/soft-delete`): a stage's name is its
   namespace, a slash and its own name. `tableId`, `columnId` and `enumId` give
-  the IDs the default build uses, so your stage can link to what it built, and
-  `columnNames(key)` and `sortOrder(column)` read a key's columns as it does.
+  the IDs the default build uses, so your stage can link to what it built;
+  `keyIdentity`, `generatedIdentity`, `qualifiers`, `columnNames` and
+  `sortOrder` give a key's identity and read its columns as it does.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or

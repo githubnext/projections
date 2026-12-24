@@ -5,14 +5,20 @@
 //! not check them. Only exactly one database family sets it: none, or several (a SQLite test database beside the
 //! production one, an H2 in-memory database), leaves the extractor to detect the dialect as before. Manifests in test,
 //! fixture, example and vendored directories (named in any case) don't count.
+//!
+//! A repository with several migration directories, or several `schema.sql` files (one per database, say), that the
+//! extractor would choose between and nothing else it reads first is proposed with a blocking `configuration` need
+//! naming them, since every extraction fails until `inputs.migrations` or `inputs.schema` selects one. One `schema.sql`
+//! that later JavaScript or TypeScript migrations have outdated is proposed with a blocking need too ([`baseline`]).
 
 use super::committed::Committed;
-use super::policies::Policy;
+use super::policies::{Policy, configuration};
 use manifests::{OTHER, reader};
-use projections_extractor_catalog::candidacy::sqlc_config;
+use projections_extractor_catalog::candidacy::{sqlc_config, unchosen_migrations, unchosen_schemas};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod baseline;
 mod manifests;
 
 pub(super) const EXTRACTOR: &str = "sql-schema";
@@ -21,8 +27,53 @@ pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).prepare(|de
     if let Some(dialect) = proposed_dialect(definition, adopted, scan.listing.files, scan.committed) {
         definition["inputs"]["dialect"] = json!(dialect);
     }
-    None
+    let needs = schema_needs(definition, adopted, scan.listing.every);
+    if !needs.is_empty() {
+        return configuration(needs);
+    }
+    configuration(baseline::needs(definition, adopted, scan.listing, scan.runner, scan.root))
 })];
+
+/// What a proposal of `definition` needs to read a schema: unless it (or the authored definition that adopts it,
+/// `adopted`) names its schema or migrations, the migration directories, or else the `schema.sql` files, among `files`
+/// (every file, as the extractor lists them) that the extractor can't choose between, which every extraction fails on
+/// until `inputs.migrations` or `inputs.schema` names one.
+fn schema_needs(definition: &Value, adopted: Option<&Value>, files: &[String]) -> Vec<Value> {
+    if names_schema(definition, adopted) {
+        return Vec::new();
+    }
+    let directories = unchosen_migrations(files);
+    if !directories.is_empty() {
+        return vec![blocking(format!(
+            "the repository has several migration directories ({}): set inputs.migrations to the one to read",
+            directories.join(", ")
+        ))];
+    }
+    let unchosen = unchosen_schemas(files);
+    if unchosen.is_empty() {
+        return Vec::new();
+    }
+    let paths: Vec<&str> = unchosen.iter().map(|path| path.as_str()).collect();
+    vec![blocking(format!(
+        "the repository has several schema.sql files ({}): set inputs.schema to the one to read",
+        paths.join(", ")
+    ))]
+}
+
+/// Whether `definition`, or the authored definition that adopts it (`adopted`), names its schema or migrations.
+fn names_schema(definition: &Value, adopted: Option<&Value>) -> bool {
+    let named = |definition: &Value| {
+        ["schema", "migrations"]
+            .iter()
+            .any(|input| definition["inputs"].get(input).is_some())
+    };
+    named(definition) || adopted.is_some_and(named)
+}
+
+/// A configuration need that every extraction fails without.
+fn blocking(message: String) -> Value {
+    json!({"kind": "configuration", "blocking": true, "message": message})
+}
 
 /// Directories whose manifests describe something other than the application: tests, fixtures, examples, vendored code.
 const IGNORED: &[&str] = &[
@@ -322,6 +373,118 @@ mod tests {
         for counted in ["requirements-prod.txt", "requirements/base.txt"] {
             assert_eq!(proposed(&[SQL, (counted, "psycopg==3.1.18\n")]), Some("postgresql"), "{counted}");
             assert_eq!(proposed(&[SQL, runtime, (counted, "aiosqlite\n")]), None, "{counted}");
+        }
+    }
+
+    /// The `sql-schema` candidate explore proposes for a new Git repository of `files`, each holding one table.
+    pub(super) fn candidate(files: &[&str]) -> Value {
+        committed_candidate(&[], files)
+    }
+
+    /// The `sql-schema` candidate explore proposes for a new Git repository with a commit of each of `commits` (files
+    /// written or rewritten) and then `uncommitted` files, each holding one table, except that a `.gitattributes` marks
+    /// its directory vendored.
+    pub(super) fn committed_candidate(commits: &[&[&str]], uncommitted: &[&str]) -> Value {
+        let root = tempfile::tempdir().unwrap();
+        let root = std::fs::canonicalize(root.path()).unwrap();
+        let git = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.com",
+                    "-c",
+                    "commit.gpgsign=false",
+                ])
+                .args(args)
+                .current_dir(&root)
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        };
+        let write = |files: &[&str], table: usize| {
+            for file in files {
+                let path = root.join(file);
+                std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+                let contents = match path.file_name().and_then(|name| name.to_str()) {
+                    Some(".gitattributes") => "* linguist-vendored".to_owned(),
+                    _ => format!("CREATE TABLE owners_{table} (id integer PRIMARY KEY);"),
+                };
+                std::fs::write(path, contents).unwrap();
+            }
+        };
+        git(&["init", "-q", "--template="]);
+        for (index, files) in commits.iter().enumerate() {
+            write(files, index);
+            git(&["add", "--all"]);
+            git(&["commit", "-q", "-m", "Change"]);
+        }
+        write(uncommitted, commits.len());
+        let candidates = crate::explore::candidates(&crate::runtime::Runner::new(root.clone(), false), &root).unwrap();
+        candidates
+            .into_iter()
+            .find(|candidate| candidate["extractor"] == EXTRACTOR)
+            .unwrap()
+    }
+
+    #[test]
+    fn several_schema_files_need_inputs_schema_naming_them() {
+        let schemas = [
+            "src/main/resources/db/h2/schema.sql",
+            "src/main/resources/db/mysql/schema.sql",
+            "src/main/resources/db/postgres/schema.sql",
+        ];
+        let several = candidate(&schemas);
+        assert_eq!(
+            several["needs"],
+            json!([{"kind": "configuration", "blocking": true, "message": format!(
+                "the repository has several schema.sql files ({}): set inputs.schema to the one to read",
+                schemas.join(", ")
+            )}]),
+            "{several}"
+        );
+        // One schema.sql is read as it is, as are several beside the one migration directory read first.
+        let one = candidate(&schemas[..1]);
+        assert!(one["needs"].is_null(), "{one}");
+        let migrations = candidate(&[schemas[0], schemas[1], "db/migrations/001_owners.sql"]);
+        assert!(migrations["needs"].is_null(), "{migrations}");
+    }
+
+    #[test]
+    fn several_migration_directories_need_inputs_migrations_naming_them() {
+        let directories = ["apps/ui-library/supabase/migrations", "supabase/migrations"];
+        let several = candidate(&[
+            "apps/ui-library/supabase/migrations/20250417083412_add_todos.sql",
+            "apps/www/schema.sql",
+            "supabase/migrations/20251117000000_docs_search.sql",
+        ]);
+        assert_eq!(
+            several["needs"],
+            json!([{"kind": "configuration", "blocking": true, "message": format!(
+                "the repository has several migration directories ({}): set inputs.migrations to the one to read",
+                directories.join(", ")
+            )}]),
+            "{several}"
+        );
+        // One migration directory is read as it is.
+        let one = candidate(&["supabase/migrations/20251117000000_docs_search.sql", "apps/www/schema.sql"]);
+        assert!(one["needs"].is_null(), "{one}");
+    }
+
+    #[test]
+    fn a_definition_that_names_its_schema_needs_none() {
+        let schemas = ["db/h2/schema.sql".to_owned(), "db/mysql/schema.sql".to_owned()];
+        let migrations = ["a/migrations/001.sql".to_owned(), "b/migrations/001.sql".to_owned()];
+        for files in [&schemas, &migrations] {
+            assert_eq!(schema_needs(&json!({}), None, files).len(), 1);
+            for inputs in [json!({"schema": "db/h2/schema.sql"}), json!({"migrations": "a/migrations"})] {
+                let adopted = json!({"extractor": EXTRACTOR, "inputs": inputs});
+                assert!(schema_needs(&json!({}), Some(&adopted), files).is_empty(), "{inputs}");
+                assert!(schema_needs(&json!({"inputs": inputs}), None, files).is_empty(), "{inputs}");
+            }
         }
     }
 

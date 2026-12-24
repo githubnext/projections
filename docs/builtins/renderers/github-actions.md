@@ -21,7 +21,7 @@ Use this renderer to review changes to a GitHub Actions workflow extracted with
 [`github-actions-jobs`](../extractors/github-actions-jobs.md). It handles both
 single-job workflows with a large matrix and long pipelines of jobs linked by
 `needs`. For any other `dag/v0` extraction, or if you want to see a workflow as
-a plain job graph, use [`dag`](graph.md#dag).
+a plain job graph, use [`dag`](graph/presentations.md#dag).
 
 Built-in extractors that use it by default:
 
@@ -105,8 +105,10 @@ them, so a large workflow's changes are in view.
 In **Side by side** mode, each pane renders its own revision and tints elements
 that differ from the other side whenever the host's change highlighting is on.
 
-The summary bar counts jobs and needs, plus the runs those jobs start whenever a
-matrix results in more than one run per job (`2 jobs · 7 runs`).
+The summary bar counts what the picture draws: jobs, needs, and triggered jobs
+(the arrows from the start card), plus the runs those jobs start whenever a
+matrix results in more than one run per job
+(`2 jobs · 2 triggered jobs · 7 runs`).
 
 ## Start from this definition
 

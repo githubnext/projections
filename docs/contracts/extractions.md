@@ -199,8 +199,9 @@ only objects of exactly that shape, and never fails.
   definition that declares its reserved forms, each exact number becomes the
   language's exact number type and each escaped key loses one `~`. So writing a
   replayed value again gives what was stored.
-- `data` and `metadata` themselves are never forms or escaped; the values inside
-  them are, however deep.
+- `data`, `metadata` and `inputs` themselves are never forms or escaped: an
+  input named `exactNumber` is only a name. The values inside them are, however
+  deep.
 
 ### Which extractions hold reserved forms
 
@@ -238,6 +239,11 @@ exact number. The Engine rejects a name it doesn't list
   can name a varied path through the literal key (`/data/value/exactNumber`),
   which now reads `/data/value/~0exactNumber`: its extractions still load, but
   the saved comparison doesn't verify against them, so compare them again.
+  Likewise, a generated value the generation store kept from before its
+  extractor's SDK wrote reserved forms is replayed as if a writer wrote it: a
+  literal one-key `exactNumber` object in it reads as the number, and a key
+  `~exactNumber` loses its `~`. Only such literal objects are affected; a value
+  generated again is stored as its writer writes it.
 
 A definition's `inputs` and a comparator's options have no writer: people write
 them. A definition opts in with the same `reservedForms` field, and its author

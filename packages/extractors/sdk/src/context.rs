@@ -112,8 +112,11 @@ impl Context {
             .as_array()
             .is_some_and(|names| names.iter().any(|name| name == "exactNumber"))
         {
-            if let Some(inputs) = definition.get_mut("inputs") {
-                *inputs = crate::numbers::decode(inputs.take());
+            // `inputs` names them: each input's value is free-form, the map itself never a form.
+            if let Some(Value::Object(inputs)) = definition.get_mut("inputs") {
+                for value in inputs.values_mut() {
+                    *value = crate::numbers::decode(value.take());
+                }
             }
         }
         let mode = request["repository"]["mode"].as_str().unwrap_or("materialized").to_owned();

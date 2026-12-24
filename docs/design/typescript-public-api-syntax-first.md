@@ -487,8 +487,13 @@ collection.
   because of it.
 - A tsconfig missing at a revision (astro 5.12.0) crashes both analyses with a
   raw `ENOENT`, and an empty entry list fails the two analyses differently.
-- excalidraw's 9-package group and `packages/excalidraw`, and zod's and astro's
-  times, need measuring again with the second run's fixes.
+- excalidraw's 9-package group and `packages/excalidraw` without dependencies
+  need measuring again with the third run's fix.
+- The third run found module-qualified names that consumers can't resolve: a
+  relative module written as if it were a package (`import("schemas").File`), a
+  module's own namespace written as a global
+  (`globalThis.WebSocket.MessageEvent`), and a default import of an `export =`
+  module as `.default`.
 
 ## What we lose
 

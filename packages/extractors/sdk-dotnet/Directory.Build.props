@@ -18,7 +18,8 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <!-- The NuGet packages (docs/maintainers/nuget-publishing.md): only a project that sets IsPackable packs, with this
-       metadata, its own Description and README.md. scripts/pack.mjs packs them and checks them against packages.json. -->
+       metadata, its own Description and README.md. scripts/packages.mjs packs them, and scripts/check-pack.mjs
+       checks them against packages.json. -->
   <PropertyGroup>
     <!-- The release version, in lockstep with the CLI: `tools version` writes it and checks it (docs/maintainers/releasing.md). -->
     <Version>0.12.0</Version>

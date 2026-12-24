@@ -1,0 +1,386 @@
+//! Numbers as documents write them, which the Engine can't always hold. It
+//! holds integers to JavaScript's safe-integer range (±9007199254740991), but
+//! documents bound `int64` values by `9223372036854775807`. [`parse`] reads a
+//! document's JSON with every number exact: 64-bit integers as themselves, and
+//! an integer past even those as its digits, in a string marked as an
+//! integer's ([`big_integer`]). An extraction holds them as they are: its
+//! writer, [`crate::Context::finish`], writes each number past the Engine's
+//! range as an exact number, `{"exactNumber": "9223372036854775807"}` ("Exact
+//! numbers" in the extractions contract), so an extractor copies what a
+//! document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
+
+use serde_json::{Map, Value};
+
+/// Marks a string holding an integer's digits: a private-use character. A document's own string that starts with it
+/// gains a second one when [`parse`] reads it, so one mark followed by digits is only ever an integer.
+const INTEGER: char = '\u{E000}';
+
+/// The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
+const SAFE_INTEGER: u64 = (1 << 53) - 1;
+
+/// The reserved name of an exact number.
+const EXACT_NUMBER: &str = "exactNumber";
+
+/// The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
+pub fn big_integer(value: &Value) -> Option<&str> {
+    marked_digits(value.as_str()?)
+}
+
+/// The digits a marked string holds: the mark, then an integer's.
+fn marked_digits(text: &str) -> Option<&str> {
+    let digits = text.strip_prefix(INTEGER)?;
+    let unsigned = digits.strip_prefix('-').unwrap_or(digits);
+    (!unsigned.is_empty() && unsigned.bytes().all(|byte| byte.is_ascii_digit())).then_some(digits)
+}
+
+/// The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits
+/// ([`big_integer`]) and for anything but a string.
+pub fn string(value: &Value) -> Option<&str> {
+    let text = value.as_str()?;
+    if big_integer(value).is_some() {
+        return None;
+    }
+    Some(text.strip_prefix(INTEGER).filter(|rest| rest.starts_with(INTEGER)).unwrap_or(text))
+}
+
+/// `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its
+/// document wrote it, at any depth.
+pub fn text(value: &Value) -> String {
+    if let Some(digits) = big_integer(value) {
+        return digits.to_owned();
+    }
+    match value {
+        Value::String(_) => Value::from(string(value).unwrap_or_default()).to_string(),
+        Value::Array(items) => format!("[{}]", items.iter().map(text).collect::<Vec<_>>().join(",")),
+        Value::Object(fields) => {
+            let fields = fields
+                .iter()
+                .map(|(key, value)| format!("{}:{}", Value::from(key.as_str()), text(value)));
+            format!("{{{}}}", fields.collect::<Vec<_>>().join(","))
+        }
+        other => other.to_string(),
+    }
+}
+
+/// `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value
+/// that starts with the mark gains a second one, which [`string`], [`text`] and the extraction's writer remove.
+pub fn parse(source: &str) -> serde_json::Result<Value> {
+    serde_json::from_str(&marked(source))
+}
+
+/// `source` with each integer literal no 64-bit integer holds written as a marked string of its digits, and each
+/// string value that starts with the mark (as a character or an escape) given a second one. Keys are left as written.
+fn marked(source: &str) -> String {
+    let mut result = String::with_capacity(source.len());
+    let mut characters = source.char_indices().peekable();
+    // Whether each open container is an object, and whether the next string in it is a key.
+    let mut objects: Vec<bool> = Vec::new();
+    let mut key = false;
+    while let Some((start, character)) = characters.next() {
+        match character {
+            '"' => {
+                let end = string_end(source, start);
+                let literal = &source[start..end];
+                result.push('"');
+                if !key && starts_with_mark(&literal[1..]) {
+                    result.push(INTEGER);
+                }
+                result.push_str(&literal[1..]);
+                while characters.peek().is_some_and(|&(at, _)| at < end) {
+                    characters.next();
+                }
+                key = false;
+                continue;
+            }
+            '{' | '[' => {
+                objects.push(character == '{');
+                key = character == '{';
+            }
+            '}' | ']' => {
+                objects.pop();
+            }
+            ',' => key = objects.last() == Some(&true),
+            ':' => key = false,
+            '-' | '0'..='9' => {
+                let mut end = start + character.len_utf8();
+                while let Some(&(at, next)) = characters.peek() {
+                    if !(next.is_ascii_digit() || matches!(next, '.' | 'e' | 'E' | '+' | '-')) {
+                        break;
+                    }
+                    end = at + next.len_utf8();
+                    characters.next();
+                }
+                let number = &source[start..end];
+                let integer = number.bytes().all(|byte| byte == b'-' || byte.is_ascii_digit());
+                if integer && number.parse::<i64>().is_err() && number.parse::<u64>().is_err() && number.len() > 1 {
+                    result.push('"');
+                    result.push(INTEGER);
+                    result.push_str(number);
+                    result.push('"');
+                } else {
+                    result.push_str(number);
+                }
+                continue;
+            }
+            _ => {}
+        }
+        result.push(character);
+    }
+    result
+}
+
+/// Where the string literal that opens at `start` ends: just past its closing quote, or the end of `source`.
+fn string_end(source: &str, start: usize) -> usize {
+    let mut escaped = false;
+    for (at, character) in source[start + 1..].char_indices() {
+        match character {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            '"' => return start + 1 + at + 1,
+            _ => {}
+        }
+    }
+    source.len()
+}
+
+/// Whether a string literal's text (after its opening quote) starts with the mark, as itself or as `\uE000`.
+fn starts_with_mark(text: &str) -> bool {
+    text.starts_with(INTEGER) || text.get(..6).is_some_and(|escape| escape.eq_ignore_ascii_case("\\ue000"))
+}
+
+/// Writes an extraction's free-form data (its items' `data` and its `metadata`) as the Engine holds it ("Reserved forms"
+/// in the extractions contract): first each one-key object whose key is `exactNumber` after any `~` escaped with one
+/// more `~`, then each number past JavaScript's safe-integer range, and each integer [`parse`] marked, as an exact
+/// number. A string [`parse`] gave a second mark loses it. An extraction that already declares `exactNumber` (one an
+/// extractor passes on as it was written) is escaped already, so only its numbers are written. Declares `exactNumber`
+/// in its `reservedForms` when it escaped or wrote any.
+pub(crate) fn write(extraction: &mut Map<String, Value>) {
+    let field = projections_engine::reserved_forms::FIELD;
+    let names = |extraction: &Map<String, Value>| extraction.get(field).and_then(Value::as_array).cloned().unwrap_or_default();
+    let escaping = !names(extraction).iter().any(|name| name == EXACT_NUMBER);
+    let writer = Writer { escaping };
+    let mut declared = false;
+    for collection in ["entities", "relationships"] {
+        let Some(Value::Array(items)) = extraction.get_mut(collection) else {
+            continue;
+        };
+        for item in items {
+            if let Some(Value::Object(data)) = item.get_mut("data") {
+                declared |= writer.fields(data);
+            }
+        }
+    }
+    if let Some(Value::Object(metadata)) = extraction.get_mut("metadata") {
+        declared |= writer.fields(metadata);
+    }
+    if declared && escaping {
+        let mut declared = names(extraction);
+        declared.push(Value::from(EXACT_NUMBER));
+        extraction.insert(field.to_owned(), Value::Array(declared));
+    }
+}
+
+/// How [`write`] writes one extraction: whether it escapes, which one it has written already doesn't need.
+struct Writer {
+    escaping: bool,
+}
+
+impl Writer {
+    /// Writes each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms.
+    fn fields(&self, fields: &mut Map<String, Value>) -> bool {
+        let mut declared = false;
+        for value in fields.values_mut() {
+            declared |= self.written(value);
+        }
+        declared
+    }
+
+    fn written(&self, value: &mut Value) -> bool {
+        match value {
+            Value::Number(number) => match exact_text(number) {
+                Some(text) => {
+                    *value = exact(text);
+                    true
+                }
+                None => false,
+            },
+            Value::String(text) => {
+                if let Some(canonical) = marked_digits(text).map(canonical_integer) {
+                    *value = exact(canonical);
+                    return true;
+                }
+                // A document's own string that starts with the mark: the second one `parse` gave it goes.
+                if text.starts_with(INTEGER) && text[INTEGER.len_utf8()..].starts_with(INTEGER) {
+                    text.replace_range(..INTEGER.len_utf8(), "");
+                }
+                false
+            }
+            Value::Array(items) => items.iter_mut().fold(false, |declared, item| self.written(item) | declared),
+            Value::Object(object) => {
+                let escaped = self.escaping && escape(object);
+                self.fields(object) | escaped
+            }
+            Value::Null | Value::Bool(_) => false,
+        }
+    }
+}
+
+/// Escapes a one-key object whose key is `exactNumber` after any `~` with one more `~`, whatever its value.
+fn escape(object: &mut Map<String, Value>) -> bool {
+    let Some(key) = object.keys().next().filter(|_| object.len() == 1).cloned() else {
+        return false;
+    };
+    if key.trim_start_matches('~') != EXACT_NUMBER {
+        return false;
+    }
+    let inner = object.remove(&key).unwrap_or_default();
+    object.insert(format!("~{key}"), inner);
+    true
+}
+
+fn exact(text: String) -> Value {
+    let mut object = Map::new();
+    object.insert(EXACT_NUMBER.to_owned(), Value::from(text));
+    Value::Object(object)
+}
+
+/// An integer's canonical text: its digits, `-` when negative, without leading zeros.
+fn canonical_integer(digits: &str) -> String {
+    let (sign, magnitude) = digits.strip_prefix('-').map_or(("", digits), |magnitude| ("-", magnitude));
+    let magnitude = magnitude.trim_start_matches('0');
+    match magnitude {
+        "" => "0".to_owned(),
+        _ => format!("{sign}{magnitude}"),
+    }
+}
+
+/// The canonical text of a number the Engine can't hold, `None` for one it can: an integer outside ±(2^53 − 1) as its
+/// digits, and an integer-valued double of that magnitude in exponent form, as ECMAScript's `toExponential()` writes it
+/// (`1e+308`, `9.223372036854776e+18`), so it never shares a text with an integer.
+fn exact_text(number: &serde_json::Number) -> Option<String> {
+    if let Some(integer) = number.as_i64() {
+        return (integer.unsigned_abs() > SAFE_INTEGER).then(|| integer.to_string());
+    }
+    if let Some(integer) = number.as_u64() {
+        return (integer > SAFE_INTEGER).then(|| integer.to_string());
+    }
+    let float = number.as_f64()?;
+    (float.fract() == 0.0 && float.abs() > SAFE_INTEGER as f64).then(|| exponential(float))
+}
+
+/// A double as ECMAScript's `Number#toExponential()` writes it: its shortest round-trip digits, one before the point,
+/// and a signed exponent.
+fn exponential(float: f64) -> String {
+    let written = format!("{float:e}");
+    match written.split_once('e') {
+        Some((digits, exponent)) if !exponent.starts_with('-') => format!("{digits}e+{exponent}"),
+        _ => written,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn written_data(data: Value) -> (Value, bool) {
+        let mut extraction = json!({"entities": [{"id": "a", "data": data}], "relationships": []});
+        write(extraction.as_object_mut().unwrap());
+        let declared = extraction.get("reservedForms").is_some();
+        if declared {
+            assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
+        }
+        (extraction["entities"][0]["data"].clone(), declared)
+    }
+
+    #[test]
+    fn numbers_past_javascripts_safe_range_are_exact_numbers_in_canonical_text() {
+        let (data, declared) = written_data(json!({
+            "integers": [i64::MIN, 9_223_372_036_854_775_000_i64, u64::MAX, 9_007_199_254_740_992_u64],
+            "doubles": [1e308, -1e308, 9_223_372_036_854_775_808.0_f64, 1e21, 9_007_199_254_740_992.0_f64],
+            "safe": [9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 1.5, 1e15, 0, 0.1],
+        }));
+        assert!(declared);
+        let exact = |text: &str| json!({"exactNumber": text});
+        assert_eq!(
+            data["integers"],
+            json!([
+                exact("-9223372036854775808"),
+                exact("9223372036854775000"),
+                exact("18446744073709551615"),
+                exact("9007199254740992")
+            ])
+        );
+        assert_eq!(
+            data["doubles"],
+            json!([
+                exact("1e+308"),
+                exact("-1e+308"),
+                exact("9.223372036854776e+18"),
+                exact("1e+21"),
+                exact("9.007199254740992e+15")
+            ])
+        );
+        assert_eq!(
+            data["safe"],
+            json!([9_007_199_254_740_991_i64, -9_007_199_254_740_991_i64, 1.5, 1e15, 0, 0.1])
+        );
+    }
+
+    #[test]
+    fn an_object_like_a_reserved_form_is_escaped_whatever_its_value() {
+        let (data, declared) = written_data(json!({
+            "tag": {"exactNumber": "12"},
+            "escaped": {"~exactNumber": 5},
+            "nested": [{"exactNumber": {"exactNumber": "1"}}],
+            "wider": {"exactNumber": "1", "unit": "B"},
+        }));
+        assert!(declared);
+        assert_eq!(data["tag"], json!({"~exactNumber": "12"}));
+        assert_eq!(data["escaped"], json!({"~~exactNumber": 5}));
+        assert_eq!(data["nested"], json!([{"~exactNumber": {"~exactNumber": "1"}}]));
+        assert_eq!(data["wider"], json!({"exactNumber": "1", "unit": "B"}));
+        // An item's data is never a form itself, and an extraction without one declares none.
+        let (data, declared) = written_data(json!({"exactNumber": "12"}));
+        assert!(!declared);
+        assert_eq!(data, json!({"exactNumber": "12"}));
+        // One that declares the form is written already: its forms stay, and only its numbers are written.
+        let mut extraction = json!({"entities": [{"id": "a", "data": {"tag": {"exactNumber": "12"}, "big": u64::MAX}}],
+            "relationships": [], "reservedForms": ["exactNumber"]});
+        write(extraction.as_object_mut().unwrap());
+        assert_eq!(
+            extraction["entities"][0]["data"],
+            json!({"tag": {"exactNumber": "12"}, "big": {"exactNumber": "18446744073709551615"}})
+        );
+        assert_eq!(extraction["reservedForms"], json!(["exactNumber"]));
+    }
+
+    #[test]
+    fn an_integer_past_64_bits_and_a_string_of_its_mark_and_digits_stay_apart() {
+        let source = "{\"\u{E000}key\": [340282366920938463463374607431768211455, \"\u{E000}340282366920938463463374607431768211455\", \
+                      \"\\ue000x\", \"plain\"], \"other\": -123456789012345678901234567890}";
+        let document = parse(source).unwrap();
+        let list = &document["\u{E000}key"];
+        assert_eq!(big_integer(&list[0]), Some("340282366920938463463374607431768211455"));
+        assert_eq!(big_integer(&list[1]), None);
+        assert_eq!(string(&list[1]), Some("\u{E000}340282366920938463463374607431768211455"));
+        assert_eq!(string(&list[2]), Some("\u{E000}x"));
+        assert_eq!(string(&list[3]), Some("plain"));
+        assert_eq!(
+            text(&document),
+            "{\"other\":-123456789012345678901234567890,\"\u{E000}key\":[340282366920938463463374607431768211455,\"\u{E000}340282366920938463463374607431768211455\",\"\u{E000}x\",\"plain\"]}"
+        );
+        let (data, declared) = written_data(document);
+        assert!(declared);
+        assert_eq!(
+            data["\u{E000}key"],
+            json!([
+                {"exactNumber": "340282366920938463463374607431768211455"},
+                "\u{E000}340282366920938463463374607431768211455",
+                "\u{E000}x",
+                "plain"
+            ])
+        );
+        assert_eq!(data["other"], json!({"exactNumber": "-123456789012345678901234567890"}));
+    }
+}

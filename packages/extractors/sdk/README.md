@@ -124,12 +124,22 @@ example with tests.
   are deprecated and run through it.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
-  Engine's strict parser, which rejects duplicate keys and unsafe numbers.
+  Engine's strict parser, which rejects duplicate keys and unsafe numbers;
+  `numbers::parse` reads a document's JSON with every integer exact instead, and
+  `numbers::string` and `numbers::text` read what it parsed as the document
+  wrote it.
 - `extraction`, `relationship`, `key`, `stable`, `exported` and friends: build
   extractions with stable, escaped identities; `normalize_extraction` checks and
   normalizes an extraction your data holds, such as a fixture, and `review` is
   the Engine's review of a comparison it holds (whether it changed and how many
-  changes are reviewable), to record rather than count its `changes`.
+  changes are reviewable), to record rather than count its `changes`. The
+  extraction's writer, `Context::finish` (which `serve` and `testing::extract`
+  call), writes each number past JavaScript's safe-integer range in its
+  free-form data, such as an `int64` bound of `9223372036854775807` copied from
+  a manifest, as an exact number, `{"exactNumber": "9223372036854775807"}`,
+  escapes a real object that looks like one, and declares `reservedForms` (see
+  [exact numbers](../../../docs/contracts/extractions.md#exact-numbers)), so an
+  extractor copies what a document says as it is.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys

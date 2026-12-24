@@ -802,6 +802,41 @@ An extraction as the Engine normalizes it (validated, with its items in
 canonical order), for an extractor whose data holds other extractions, such
 as fixtures. Fails with the Engine's diagnostics when it isn't valid.
 
+### `numbers::big_integer`
+
+```rust
+pub fn big_integer(value: &Value) -> Option<&str>
+```
+
+The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
+
+### `numbers::parse`
+
+```rust
+pub fn parse(source: &str) -> Result<Value>
+```
+
+`source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value
+that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove.
+
+### `numbers::string`
+
+```rust
+pub fn string(value: &Value) -> Option<&str>
+```
+
+The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits
+(`big_integer`) and for anything but a string.
+
+### `numbers::text`
+
+```rust
+pub fn text(value: &Value) -> String
+```
+
+`value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its
+document wrote it, at any depth.
+
 ### `object`
 
 ```rust
@@ -1638,6 +1673,30 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 
 The most warnings one extraction reports; the rest are dropped.
 
+### `numbers`
+
+```rust
+pub mod numbers
+```
+
+Numbers as documents write them, which the Engine can't always hold. It
+holds integers to JavaScript's safe-integer range (±9007199254740991), but
+documents bound `int64` values by `9223372036854775807`. `parse` reads a
+document's JSON with every number exact: 64-bit integers as themselves, and
+an integer past even those as its digits, in a string marked as an
+integer's (`big_integer`). An extraction holds them as they are: its
+writer, `crate::Context::finish`, writes each number past the Engine's
+range as an exact number, `{"exactNumber": "9223372036854775807"}` ("Exact
+numbers" in the extractions contract), so an extractor copies what a
+document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
+
+| Member | Signature | Description |
+|---|---|---|
+| `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
+| `string` | `pub fn string(value: &Value) -> Option<&str>` | The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits (`big_integer`) and for anything but a string. |
+| `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its document wrote it, at any depth. |
+
 ### `pipeline`
 
 ```rust
@@ -1966,7 +2025,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
-| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python and Go helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. `crate::serve` applies it to what an extractor returns. |
+| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python and Go helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. It is the extraction's writer: each number past JavaScript's safe-integer range in its free-form data, and each integer `crate::numbers::parse` kept, becomes an exact number, `{"exactNumber": "9223372036854775807"}`, a real object that looks like one is escaped with `~`, and the extraction then declares `exactNumber` in its `reservedForms` ("Exact numbers" and "Reserved forms" in the extractions contract). `crate::serve` applies it to what an extractor returns, and `crate::testing::extract` to what a test extracts. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
 | `helper` | `pub fn helper(&self, installed: &str, source: PathBuf) -> Result<PathBuf>` | Locates a helper file or directory: `installed` relative to the helper directory, or `source`, its location in a source checkout. |

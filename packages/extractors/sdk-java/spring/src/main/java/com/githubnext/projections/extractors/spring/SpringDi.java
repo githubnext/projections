@@ -138,7 +138,9 @@ public final class SpringDi {
 
     /**
      * The extraction {@code pipeline} draws of {@code model}, without running anything: a model a source read, a pinned
-     * one, or one a test writes. Each item needs an ID and a kind.
+     * one, or one a test writes. Each item needs an ID and a kind. The stages work on a copy of {@code model}, as the
+     * Rust built-in's take it by value, so a stage that reorders or removes beans never changes it: the built-in and a
+     * team's conventions can each be composed over one model.
      *
      * @param model the bean model
      * @param pipeline the composition
@@ -147,7 +149,7 @@ public final class SpringDi {
      * @throws IllegalArgumentException an item has no ID or kind, or data that isn't an object
      */
     public static Extraction compose(BeanModel model, Pipeline<Container> pipeline) {
-        Container container = new Container(model);
+        Container container = new Container(BeanModel.of(model.json().deepCopy()));
         pipeline.run(container);
         return Snapshots.exported(container.extraction().json());
     }

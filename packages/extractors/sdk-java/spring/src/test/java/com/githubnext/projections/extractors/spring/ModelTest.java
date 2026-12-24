@@ -2,6 +2,8 @@ package com.githubnext.projections.extractors.spring;
 
 import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 
+import com.githubnext.projections.extractor.Pipeline;
+import com.githubnext.projections.extractor.Stage;
 import com.githubnext.projections.extractor.TestRunner.Test;
 import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonObject;
@@ -25,6 +27,22 @@ public final class ModelTest {
         assertEqual("application", definition.role());
         assertEqual(false, definition.primary());
         assertEqual("singleton", bean("{\"definition\":{\"scope\":\"\"}}").scope());
+    }
+
+    @Test
+    void composingNeverChangesTheModel() {
+        BeanModel model = Fixtures.model("gradle.json");
+        String before = model.json().toString();
+        int beans = model.beans().size();
+        // A convention that removes every bean, then the built-in, over the same model.
+        Pipeline<Container> removing = SpringDi.defaults()
+                .before(SpringDi.STAGE_SELECT, new Stage<>("team:none", container -> container.model().beans().clear()));
+        assertEqual(List.of(), SpringDi.compose(model, removing).entities());
+        assertEqual(beans, model.beans().size());
+        assertEqual(before, model.json().toString());
+        assertEqual(
+                Json.write(SpringDi.compose(Fixtures.model("gradle.json"), SpringDi.defaults()).json()),
+                Json.write(SpringDi.compose(model, SpringDi.defaults()).json()));
     }
 
     @Test

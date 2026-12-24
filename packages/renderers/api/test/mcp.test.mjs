@@ -191,6 +191,11 @@ test("an int64 bound past JavaScript's range reads exactly, as its number, in an
     createElement(DataChanges, {row: {status: 'modified', before: constant(max), after: constant(max.exactNumber)}, emphasis: 1}),
   )
   assert.match(drawn, /<del[^>]*>.*>9223372036854775807<.*<\/del>.*<ins[^>]*>.*>&quot;9223372036854775807&quot;<.*<\/ins>/su)
+  // An empty string and a string of two quotes read alike too: both are quoted, the empty one still shown.
+  const quotes = renderToStaticMarkup(
+    createElement(DataChanges, {row: {status: 'modified', before: constant(''), after: constant('""')}, emphasis: 1}),
+  )
+  assert.match(quotes, /<del[^>]*>.*>&quot;&quot;<.*<\/del>.*<ins[^>]*>.*>&quot;\\&quot;\\&quot;&quot;<.*<\/ins>/su)
   assert.deepEqual(dataChanges(constant(1, {meta: {'~exactNumber': {a: 1}}}), constant(1, {meta: {'~exactNumber': {a: 2}}})), [
     {path: 'meta.exactNumber.a', before: 1, after: 2},
   ])

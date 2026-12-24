@@ -102,9 +102,12 @@ final class PosixReads {
             int directory = open(arena, state, flags, flags.currentDirectory(), root.toAbsolutePath().toString(),
                     flags.directory() | always, shown);
             opened.add(directory);
+            Path at = root;
             for (String segment : segments.subList(0, segments.size() - 1)) {
                 directory = open(arena, state, flags, directory, segment, flags.directory() | flags.noFollow() | always, shown);
                 opened.add(directory);
+                at = at.resolve(segment);
+                NativeReads.directoryOpened(at);
             }
             int file = open(arena, state, flags, directory, segments.get(segments.size() - 1), flags.noFollow() | always, shown);
             opened.add(file);

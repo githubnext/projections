@@ -3,6 +3,7 @@ package com.githubnext.projections.extractor;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Reading a file below a directory without following a link at any component through the operating system's own
@@ -17,6 +18,12 @@ final class NativeReads {
     static boolean available() {
         return false;
     }
+
+    /**
+     * For tests: what runs after each directory below the root is opened and held, with its path, so a test can swap it
+     * mid-walk. Java 17 to 21 open nothing, so it never runs.
+     */
+    static void afterDirectory(Consumer<Path> hook) {}
 
     /** The bytes of the regular file {@code segments} names under {@code root}, at most {@code maxBytes}. */
     static byte[] read(Path root, List<String> segments, Path shown, int maxBytes) throws IOException {

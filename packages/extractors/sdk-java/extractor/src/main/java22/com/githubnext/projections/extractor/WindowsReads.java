@@ -135,6 +135,7 @@ final class WindowsReads {
             // The root itself may be a link, as the request gives it; nothing below it may be.
             MemorySegment directory = openRoot(arena, longPath(root.toAbsolutePath().normalize().toString()), shown);
             held.add(directory);
+            Path at = root;
             for (String segment : segments.subList(0, segments.size() - 1)) {
                 directory = openBeneath(arena, directory, segment, DIRECTORY_ACCESS, SHARE_ALL_BUT_DELETE, DIRECTORY_FILE, shown);
                 held.add(directory);
@@ -144,6 +145,8 @@ final class WindowsReads {
                 } else if ((attributes & ATTRIBUTE_DIRECTORY) == 0) {
                     throw new IOException("Not a regular file or directory: " + shown + ": a parent isn't a directory");
                 }
+                at = at.resolve(segment);
+                NativeReads.directoryOpened(at);
             }
             String name = segments.get(segments.size() - 1);
             MemorySegment file = openBeneath(arena, directory, name, FILE_ACCESS, SHARE_READ, NON_DIRECTORY_FILE, shown);

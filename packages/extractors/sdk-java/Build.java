@@ -48,22 +48,14 @@ public final class Build {
                 sdk.resolve("extractor/src/main/java"),
                 sdk.resolve("extractor-testing/src/main/java"),
                 sdk.resolve("conformance/src/main/java")));
-        if (Runtime.version().feature() >= VERSIONED) {
-            Path versioned = out.resolve("classes-" + VERSIONED);
-            compile(versioned, List.of(classes), sources(sdk.resolve("extractor/src/main/java" + VERSIONED)), VERSIONED);
-            try (Stream<Path> files = Files.walk(versioned)) {
-                for (Path file : files.filter(Files::isRegularFile).toList()) {
-                    Path target = classes.resolve(versioned.relativize(file));
-                    Files.createDirectories(target.getParent());
-                    Files.copy(file, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
-        }
+        overlay(classes, out.resolve("classes-" + VERSIONED), List.of(classes), sdk.resolve("extractor/src/main/java" + VERSIONED));
         switch (command) {
             case "compile" -> {}
             case "test" -> {
                 Path tests = out.resolve("test-classes");
                 compile(tests, List.of(classes), sources(sdk.resolve("extractor/src/test/java")));
+                overlay(tests, out.resolve("test-classes-" + VERSIONED), List.of(classes, tests),
+                        sdk.resolve("extractor/src/test/java" + VERSIONED));
                 List<String> run = new ArrayList<>(List.of(java()));
                 if (Runtime.version().feature() >= VERSIONED) {
                     // The Java 22 classes call the operating system: quiet the JDK's warning that they do.
@@ -80,6 +72,25 @@ public final class Build {
             default -> {
                 System.err.println("Build.java: no command " + command + "; it has compile and test");
                 System.exit(2);
+            }
+        }
+    }
+
+    /**
+     * On Java 22 or newer, compiles {@code sources} (the Java 22 versions of some classes) for Java 22 into {@code
+     * versioned}, against {@code classpath}, and puts them in place of their Java 17 versions in {@code classes}, as a
+     * multi-release jar's would on that Java. On an older Java, leaves the Java 17 versions.
+     */
+    private static void overlay(Path classes, Path versioned, List<Path> classpath, Path sources) throws IOException {
+        if (Runtime.version().feature() < VERSIONED) {
+            return;
+        }
+        compile(versioned, classpath, sources(sources), VERSIONED);
+        try (Stream<Path> files = Files.walk(versioned)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Path target = classes.resolve(versioned.relativize(file));
+                Files.createDirectories(target.getParent());
+                Files.copy(file, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
         }
     }

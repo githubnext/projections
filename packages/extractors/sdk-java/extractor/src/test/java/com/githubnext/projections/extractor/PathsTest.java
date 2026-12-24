@@ -293,6 +293,53 @@ final class PathsTest {
     }
 
     @Test
+    void readsInsideADirectoryEvenWhenItIsSwappedForALinkWhileHeld() throws Exception {
+        if (!NativeReads.available()) {
+            return;
+        }
+        Path root = Files.createTempDirectory("projections-java-swap");
+        Path held = Files.createDirectories(root.resolve("a").resolve("x"));
+        Path outside = Files.createDirectories(root.resolve("outside"));
+        Files.writeString(outside.resolve("c.txt"), "outside");
+        boolean windows = ToolPath.windows();
+        if (!windows) {
+            Files.writeString(held.resolve("c.txt"), "inside");
+        }
+        // Once the walk holds a/x, it is swapped for a link to outside: on Windows turned into a junction in place (it
+        // can't move, held without delete sharing, but its reparse point can change), elsewhere moved and replaced.
+        java.util.concurrent.atomic.AtomicBoolean swapped = new java.util.concurrent.atomic.AtomicBoolean();
+        NativeReads.afterDirectory(directory -> {
+            if (!directory.equals(held)) {
+                return;
+            }
+            swapped.set(true);
+            try {
+                if (windows) {
+                    Junctions.mountPoint(held, outside);
+                } else {
+                    Files.move(held, root.resolve("a").resolve("moved"));
+                    Files.createSymbolicLink(held, outside);
+                }
+            } catch (java.io.IOException failed) {
+                throw new java.io.UncheckedIOException(failed);
+            }
+        });
+        Path shown = Path.of("shown");
+        try {
+            if (windows) {
+                // The next open resolves c.txt inside the empty directory the walk holds, never inside outside.
+                assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "x", "c.txt"), shown, 64));
+            } else {
+                // The next open is relative to the directory the walk holds, wherever it moved: its own file.
+                assertEqual("inside", new String(NativeReads.read(root, List.of("a", "x", "c.txt"), shown, 64), StandardCharsets.UTF_8));
+            }
+            assertTrue(swapped.get(), "a/x was swapped while the walk held it");
+        } finally {
+            NativeReads.afterDirectory(null);
+        }
+    }
+
+    @Test
     void closesWhatAnAbandonedOpenOpensLate() throws Exception {
         java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
         assertThrows(NoFollow.StalledException.class, () -> NoFollow.bounded(() -> {

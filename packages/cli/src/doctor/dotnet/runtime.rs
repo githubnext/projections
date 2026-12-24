@@ -17,7 +17,7 @@ const MAX_PROJECTS: usize = 64;
 
 /// The .NET built-ins whose extraction a prebuilt C# program draws, and the .NET major version it runs on, or any later
 /// one. Interim, while the CLI bundles them (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
-const PROGRAMS: [&str; 2] = ["dotnet-di", "efcore-schema"];
+const PROGRAMS: [&str; 3] = ["dotnet-di", "dotnet-public-api", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 
 /// Whether the checkout at `project` may have what `inputs` name for a program to read: its project, when it names one.
@@ -310,8 +310,11 @@ mod tests {
         assert_eq!(skipped(json!({"project": "Missing/Missing.csproj"})), None);
         // An assembly read alone may be a prepare step's output, not yet built: its runtime is checked all the same.
         assert!(skipped(json!({"assembly": "bin/Missing.dll"})).is_some());
-        // The built-ins the helper alone draws need only the SDK.
-        assert_eq!(need("dotnet-public-api", &["Microsoft.NETCore.App 8.0.12"], "helper"), None);
+        assert!(
+            need("dotnet-public-api", &["Microsoft.NETCore.App 8.0.12"], "api")
+                .unwrap()
+                .starts_with("dotnet-public-api runs on the .NET 10 runtime, but ")
+        );
     }
 
     #[cfg(unix)]

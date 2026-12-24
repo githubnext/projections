@@ -136,3 +136,47 @@ class GitObjectsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConcurrentReadsTest(unittest.TestCase):
+    def test_reads_from_several_threads_each_get_their_own_files_bytes(self):
+        import random
+        import threading
+
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        git(root, "init", "-q")
+        # Sizes past a pipe's buffer, so interleaved requests would split one file's bytes across another's read.
+        expected = {f"f{index}.bin": bytes([index % 251]) * (1 + index * 3001) for index in range(48)}
+        for name, data in expected.items():
+            with open(os.path.join(root, name), "wb") as file:
+                file.write(data)
+        git(root, "add", "-A")
+        tree = git(root, "write-tree")
+        repository = {"mode": "git-objects", "git": {"directory": os.path.join(root, ".git"), "tree": tree}, "project": ""}
+        request = Request({"protocolVersion": 0, "projection": {"id": "objects", "definition": {"id": "objects"}}, "repository": repository})
+        wrong, readers = [], []
+
+        def read_all(seed):
+            names = list(expected) * 4
+            random.Random(seed).shuffle(names)
+            readers.append(request._objects())
+            for name in names:
+                try:
+                    if request.read_bytes(name) != expected[name]:
+                        wrong.append(name)
+                except OSError as error:
+                    wrong.append(f"{name}: {error}")
+
+        # Threads switch as often as the interpreter allows, so an unguarded exchange would interleave.
+        interval = sys.getswitchinterval()
+        sys.setswitchinterval(1e-6)
+        self.addCleanup(sys.setswitchinterval, interval)
+        threads = [threading.Thread(target=read_all, args=(seed,)) for seed in range(8)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(wrong, [])
+        # Every thread shares the one reader the first opened.
+        self.assertEqual(len({id(reader) for reader in readers}), 1)

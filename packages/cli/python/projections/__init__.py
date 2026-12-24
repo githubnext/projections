@@ -33,6 +33,7 @@ from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
 from . import _paths
 from ._messages import _quoted, _say
+from ._objects import _OBJECTS_LOCK
 from ._objects import GitObjects as _GitObjects
 from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
@@ -210,10 +211,12 @@ class Request(dict):
         return _paths.read_beneath(self.repository_root, normalized, max_bytes)
 
     def _objects(self):
-        """The examined commit's Git objects, in `git-objects` mode (`repository.git`), opened once."""
-        if not hasattr(self, "_git_objects"):
-            git = self.repository.get("git") or {}
-            self._git_objects = _GitObjects(git.get("directory"), git.get("tree"))
+        """The examined commit's Git objects, in `git-objects` mode (`repository.git`), opened once, whichever thread
+        asks first."""
+        with _OBJECTS_LOCK:
+            if not hasattr(self, "_git_objects"):
+                git = self.repository.get("git") or {}
+                self._git_objects = _GitObjects(git.get("directory"), git.get("tree"))
         return self._git_objects
 
     def read_text(self, relative):

@@ -6,6 +6,7 @@ import atexit
 import os
 import subprocess
 import sys
+import threading
 
 # The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink, or any other
 # special entry, isn't one.
@@ -24,6 +25,8 @@ _WINDOWS_FORBIDDEN = frozenset('<>:"|?*\\')
 _WINDOWS_RESERVED = ("CON", "PRN", "AUX", "NUL")
 _WINDOWS_NUMBERED = ("COM", "LPT")
 _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2", "\u00b3")
+# Held while a request opens its reader, so threads asking at once share one.
+_OBJECTS_LOCK = threading.Lock()
 
 
 def _git(directory, arguments):
@@ -70,6 +73,9 @@ class GitObjects:
         self.tree = tree
         self.entries = self._listed()
         self._batch = None
+        # Held across a whole read (starting the batch, the request, its header and its body), so reads from several
+        # threads never interleave on the one stream.
+        self._lock = threading.Lock()
 
     def _listed(self):
         """Each file of the tree, by its repository-relative path: its mode and blob."""
@@ -119,7 +125,12 @@ class GitObjects:
             raise OSError(f"Cannot read extractor input {relative}: {error}") from error
 
     def _blob(self, blob, max_bytes):
-        """The blob `blob`, from the `git cat-file --batch` this reader keeps running."""
+        """The blob `blob`, from the `git cat-file --batch` this reader keeps running, one read at a time."""
+        with self._lock:
+            return self._locked_blob(blob, max_bytes)
+
+    def _locked_blob(self, blob, max_bytes):
+        """`_blob`, with the lock held."""
         batch = self._started()
         batch.stdin.write(f"{blob}\n".encode("ascii"))
         batch.stdin.flush()

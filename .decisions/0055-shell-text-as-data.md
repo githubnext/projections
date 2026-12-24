@@ -45,7 +45,10 @@ links:
   - ".decisions/0033-no-shell-string-parsing.md"
   - ".decisions/0034-failure-summaries-are-the-sdks-words.md"
   - "docs/contracts/extractors.md#failures-and-warnings"
-  - "docs/guides/contribute-a-built-in-extractor.md"
+  - "docs/guides/contribute-a-built-in-extractor.md#no-network-by-default"
+  - "packages/extractors/catalog/src/tests.rs"
+  - "packages/host/core/browser/host.spec.ts"
+  - "https://github.com/githubnext/projections/pull/1661"
   - "https://github.com/githubnext/projections/issues/1611"
   - "https://github.com/githubnext/projections/pull/1635"
 ---
@@ -96,10 +99,19 @@ in a summary.
   - never fetches, opens or resolves a URL it reads, and no host or renderer
     draws one as a link or a resource reference (`href`, `src`). A URL in an
     extraction is inert text, so a repository can't use it to bring outside
-    content onto a reviewer's machine. A shared canary test runs every
-    files-only built-in on fixtures whose URLs point at a local listener and
-    fails on any connection, and files-only extractor crates may not depend on
-    network or process libraries.
+    content onto a reviewer's machine. Three checks from
+    [#1661](https://github.com/githubnext/projections/pull/1661) guard this. The
+    catalog's canary, `files_only_extractors_leave_repository_urls_inert` in
+    [`tests.rs`](../packages/extractors/catalog/src/tests.rs), runs every
+    files-only built-in on a subject whose URLs point at a loopback listener,
+    and fails on any connection or tool launch. `check-extractor-isolation.mjs`,
+    run by `npm run check:network`, rejects network and process dependencies and
+    source APIs (`std::net`, `std::process`, the SDK's tool launchers) in
+    files-only extractors and their libraries, unless an exception gives its
+    reason. A host browser test in
+    [`host.spec.ts`](../packages/host/core/browser/host.spec.ts) checks that the
+    graph and architecture renderers neither link nor request a repository's
+    URLs.
   - uses a maintained parser rather than a hand-written lexer. It bounds what it
     gives that parser (nesting depth or size), so hostile text yields a skipped
     line, never a crash.

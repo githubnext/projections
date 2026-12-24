@@ -107,11 +107,10 @@ export function readPackage(file) {
  * as placeholders, so a release's bump changes neither.
  */
 export function describe(found, version) {
-  const escaped = version.replaceAll(/[.+]/gu, '\\$&')
   const nuspec = found.nuspec
     .replace(/ commit="[0-9a-f]{40}"/u, ' commit="{commit}"')
-    .replace(new RegExp(`>${escaped}<`, 'gu'), '>{version}<')
-    .replace(new RegExp(`version="${escaped}"`, 'gu'), 'version="{version}"')
+    .replaceAll(`>${version}<`, '>{version}<')
+    .replaceAll(`version="${version}"`, 'version="{version}"')
   return {files: [...found.files.keys()].toSorted(), nuspec: nuspec.trimEnd().split(/\r?\n/u)}
 }
 

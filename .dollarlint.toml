@@ -382,6 +382,10 @@ file = "tools/scripts/check-machines/baseline.json"
 schema = "./packages/schemas/internal/machines-baseline.json"
 
 [[schemas.associations]]
+file = "packages/extractors/sdk-dotnet/packages.json"
+schema = "./packages/schemas/internal/dotnet-packages.json"
+
+[[schemas.associations]]
 file = "docs/design/engine-measurements.json"
 schema = "./packages/schemas/internal/engine-measurements.json"
 

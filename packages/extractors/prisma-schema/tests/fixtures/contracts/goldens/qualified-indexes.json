@@ -117,6 +117,29 @@
     {
       "confidence": "authoritative",
       "data": {
+        "databaseType": null,
+        "default": null,
+        "hasDefault": false,
+        "list": false,
+        "nativeType": null,
+        "nullable": false,
+        "table": "table:/articles",
+        "type": "String",
+        "updatedAt": false
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "id": "column:table%3A%2Farticles/slug%20desc",
+      "kind": "column",
+      "label": "slug desc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "databaseName": null,
         "fields": [
           {
@@ -182,6 +205,29 @@
       "id": "constraint:table%3A%2Farticles/index/%5B%22email%22%5D%20where%20deleted_at%20IS%20NULL",
       "kind": "constraint",
       "label": "index (email) where deleted_at IS NULL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "articles_slug desc_idx_5188edfc",
+        "fields": [
+          {
+            "name": "slug desc"
+          }
+        ],
+        "indexType": "normal",
+        "table": "table:/articles",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "id": "constraint:table%3A%2Farticles/index/%5B%22slug%20desc%22%5D",
+      "kind": "constraint",
+      "label": "index (slug desc)"
     },
     {
       "confidence": "authoritative",
@@ -309,6 +355,19 @@
         }
       ],
       "from": "table:/articles",
+      "id": "contains:table%3A%2Farticles/column%3Atable%253A%252Farticles%2Fslug%2520desc/",
+      "kind": "contains",
+      "to": "column:table%3A%2Farticles/slug%20desc"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "table:/articles",
       "id": "contains:table%3A%2Farticles/constraint%3Atable%253A%252Farticles%2Fprimary-key%2F%255B%2522id%2522%255D/",
       "kind": "contains",
       "to": "constraint:table%3A%2Farticles/primary-key/%5B%22id%22%5D"
@@ -377,6 +436,32 @@
       "id": "constrains:constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522email%2522%255D%2520where%2520deleted_at%2520IS%2520NULL/column%3Atable%253A%252Farticles%2Femail/",
       "kind": "constrains",
       "to": "column:table%3A%2Farticles/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "table:/articles",
+      "id": "contains:table%3A%2Farticles/constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2520desc%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Farticles/index/%5B%22slug%20desc%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "constraint:table%3A%2Farticles/index/%5B%22slug%20desc%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2520desc%2522%255D/column%3Atable%253A%252Farticles%2Fslug%2520desc/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Farticles/slug%20desc"
     },
     {
       "confidence": "authoritative",

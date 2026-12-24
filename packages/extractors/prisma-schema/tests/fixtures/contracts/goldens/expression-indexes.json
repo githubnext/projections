@@ -145,7 +145,7 @@
           "source": "prisma/contract.json"
         }
       ],
-      "id": "constraint:table%3A%2Faccounts/unique/accounts_handle_lower",
+      "id": "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22",
       "kind": "constraint",
       "label": "unique (lower(handle))"
     }
@@ -254,9 +254,9 @@
         }
       ],
       "from": "table:/accounts",
-      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2Faccounts_handle_lower/",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2F%2522accounts_handle_lower%2522/",
       "kind": "contains",
-      "to": "constraint:table%3A%2Faccounts/unique/accounts_handle_lower"
+      "to": "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22"
     }
   ],
   "schema": "database/v0"

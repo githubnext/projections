@@ -93,10 +93,13 @@ its database type isn't that scalar's default, as a Prisma 7 schema writes
 `@db.*`. A key with Prisma 7's conventional name (`users_email_key`) is
 identified by its columns, as an unnamed one is; one the schema named (`map:`)
 by its name. An index Prisma 8 named itself (written without `map:`, so Prisma
-hashes its content into the name) is identified by its columns, each with its
-order (`["placed_at desc nulls last"]`), then ` using <type>` and
-` where <predicate>` when it has them (`["slug"] using hash`), so indexes on the
-same columns stay apart; an expression index by the name the schema gave it. A
+hashes its content into the name) is identified by its columns, each its
+name as JSON with its order after the quotes (`["placed_at" desc nulls last]`),
+then ` using <type>` and ` where <predicate>` when it has them
+(`["slug"] using hash`), so indexes on the same columns stay apart, and a column
+named `placed_at desc` (`["placed_at desc"]`) stays apart from a sorted one; an
+expression index by the name the schema gave it, as JSON
+(`"accounts_handle_lower"`). A
 partial index's predicate is `data.where`, and an expression index's SQL
 `data.expression`. One case still collides: an index with Prisma 7's
 conventional name, written with `map:`, beside an index Prisma 8 named on the

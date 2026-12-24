@@ -139,7 +139,8 @@ scalar's default as a native type, a key with Prisma 7's conventional name as an
 unnamed one, and an implicit many-to-many relation's join table as the relation.
 The late-bound namespace (`unbound`) is the default database schema. An index
 Prisma 8 named itself is identified by its columns with their orders, its type
-and its predicate (`index/["slug"] using hash`), as
+and its predicate (`index/["placed_at" desc nulls last]`,
+`index/["slug"] using hash`), as
 `@githubnext/projections-prisma` identifies it. Evidence names the contract
 without a line, and metadata the contract as its source.
 

@@ -28,12 +28,26 @@ fn qualifiers(index: &Index) -> String {
     result
 }
 
+/// A column as an index Prisma 8 named itself is identified by it: its name as JSON, then its order outside the quotes
+/// when it gives one (`"placed_at" desc nulls last`), so a column named `placed_at desc` (`"placed_at desc"`) stays apart.
+fn identified(model: &Model, field: &IndexField) -> String {
+    let name = json!(column_name(model, &field.name)).to_string();
+    match field.sort {
+        Some(sort) => format!("{name} {sort}"),
+        None => name,
+    }
+}
+
 /// What identifies an index Prisma 8 named itself (one with a prefix), always: its columns, each with its order
-/// (`["placed_at desc nulls last"]`), or an expression index's prefix, then its qualifiers (`["slug"] using hash`).
+/// (`["placed_at" desc nulls last]`), or an expression index's prefix as JSON (`"accounts_handle_lower"`), then its
+/// qualifiers (`["slug"] using hash`). One with columns and none of these is `["slug"]`, as prisma-schema identifies it.
 fn generated_identity(model: &Model, index: &Index, prefix: &str) -> String {
     let base = match index.expression {
-        Some(_) => prefix.to_owned(),
-        None => stable(&json!(index.fields.iter().map(|field| ordered(model, field)).collect::<Vec<_>>())),
+        Some(_) => json!(prefix).to_string(),
+        None => {
+            let columns: Vec<String> = index.fields.iter().map(|field| identified(model, field)).collect();
+            format!("[{}]", columns.join(","))
+        }
     };
     format!("{base}{}", qualifiers(index))
 }

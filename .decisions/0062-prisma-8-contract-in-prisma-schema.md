@@ -1,5 +1,5 @@
 ---
-id: '0061'
+id: '0062'
 title: "prisma-schema stays bundled, in Rust, and reads a Prisma 8 project's committed contract.json"
 status: accepted
 date: 2026-12-24
@@ -57,8 +57,10 @@ Prisma 8 named itself (it records a `prefix`) carries every qualifier it has in
 its ID, always: its columns' orders and nulls placement, its `type` and its
 `where`, as `@githubnext/projections-prisma` identifies it (#1794).
 
-This replaces the plan's text that `prisma-schema` moves out to a TypeScript
-extractor, `@githubnext/projections-prisma`, and removes its Rust library.
+This supersedes the earlier text that `prisma-schema` skips Prisma 8 schemas
+(not supported yet; explore leaves them out), and the plan's text that
+`prisma-schema` moves out to a TypeScript extractor,
+`@githubnext/projections-prisma`, and removes its Rust library.
 
 ## Why
 

@@ -497,7 +497,7 @@
           "source": "prisma/contract.json"
         }
       ],
-      "id": "constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D",
+      "id": "constraint:table%3A%2Fcustomers/index/%5B%22name%22%20desc%5D",
       "kind": "constraint",
       "label": "index (name desc)"
     },
@@ -572,7 +572,7 @@
           "source": "prisma/contract.json"
         }
       ],
-      "id": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D",
+      "id": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D",
       "kind": "constraint",
       "label": "index (order_id, quantity desc)"
     },
@@ -664,7 +664,7 @@
           "source": "prisma/contract.json"
         }
       ],
-      "id": "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D",
+      "id": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%20desc%20nulls%20last%5D",
       "kind": "constraint",
       "label": "index (placed_at desc nulls last)"
     },
@@ -1005,9 +1005,9 @@
         }
       ],
       "from": "table:/customers",
-      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Findex%2F%255B%2522name%2520desc%2522%255D/",
+      "id": "contains:table%3A%2Fcustomers/constraint%3Atable%253A%252Fcustomers%2Findex%2F%255B%2522name%2522%2520desc%255D/",
       "kind": "contains",
-      "to": "constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D"
+      "to": "constraint:table%3A%2Fcustomers/index/%5B%22name%22%20desc%5D"
     },
     {
       "confidence": "authoritative",
@@ -1017,8 +1017,8 @@
           "source": "prisma/contract.json"
         }
       ],
-      "from": "constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D",
-      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Findex%2F%255B%2522name%2520desc%2522%255D/column%3Atable%253A%252Fcustomers%2Fname/",
+      "from": "constraint:table%3A%2Fcustomers/index/%5B%22name%22%20desc%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcustomers%2Findex%2F%255B%2522name%2522%2520desc%255D/column%3Atable%253A%252Fcustomers%2Fname/",
       "kind": "constrains",
       "to": "column:table%3A%2Fcustomers/name"
     },
@@ -1096,9 +1096,9 @@
         }
       ],
       "from": "table:/order_lines",
-      "id": "contains:table%3A%2Forder_lines/constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2520desc%2522%255D/",
+      "id": "contains:table%3A%2Forder_lines/constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2522%2520desc%255D/",
       "kind": "contains",
-      "to": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D"
+      "to": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D"
     },
     {
       "confidence": "authoritative",
@@ -1108,8 +1108,8 @@
           "source": "prisma/contract.json"
         }
       ],
-      "from": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D",
-      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2520desc%2522%255D/column%3Atable%253A%252Forder_lines%2Forder_id/",
+      "from": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2522%2520desc%255D/column%3Atable%253A%252Forder_lines%2Forder_id/",
       "kind": "constrains",
       "to": "column:table%3A%2Forder_lines/order_id"
     },
@@ -1121,8 +1121,8 @@
           "source": "prisma/contract.json"
         }
       ],
-      "from": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D",
-      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2520desc%2522%255D/column%3Atable%253A%252Forder_lines%2Fquantity/",
+      "from": "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forder_lines%2Findex%2F%255B%2522order_id%2522%252C%2522quantity%2522%2520desc%255D/column%3Atable%253A%252Forder_lines%2Fquantity/",
       "kind": "constrains",
       "to": "column:table%3A%2Forder_lines/quantity"
     },
@@ -1213,9 +1213,9 @@
         }
       ],
       "from": "table:/orders",
-      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2520desc%2520nulls%2520last%2522%255D/",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2522%2520desc%2520nulls%2520last%255D/",
       "kind": "contains",
-      "to": "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D"
+      "to": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%20desc%20nulls%20last%5D"
     },
     {
       "confidence": "authoritative",
@@ -1225,8 +1225,8 @@
           "source": "prisma/contract.json"
         }
       ],
-      "from": "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D",
-      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2520desc%2520nulls%2520last%2522%255D/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "from": "constraint:table%3A%2Forders/index/%5B%22placed_at%22%20desc%20nulls%20last%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2F%255B%2522placed_at%2522%2520desc%2520nulls%2520last%255D/column%3Atable%253A%252Forders%2Fplaced_at/",
       "kind": "constrains",
       "to": "column:table%3A%2Forders/placed_at"
     },

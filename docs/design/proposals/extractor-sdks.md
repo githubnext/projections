@@ -85,7 +85,7 @@ contributors, trials), defaulting to where code is needed most: Ruby and Elixir,
 then Python and PHP. GORM moves to the Go SDK, which exists. Prisma stays
 bundled: a Prisma 8 project commits its schema as `contract.json`, a
 language-neutral format the Rust built-in reads
-([0061](../../../.decisions/0061-prisma-8-contract-in-prisma-schema.md)). A new
+([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)). A new
 built-in for a code ecosystem, such as Drizzle
 ([#1280](https://github.com/githubnext/projections/pull/1280)), may land bundled
 and move out later. We're before 1.0, so a move may change an extractor's API.
@@ -558,7 +558,7 @@ it goes.
 ### Worked examples
 
 - **Prisma** stays bundled, in Rust
-  ([0061](../../../.decisions/0061-prisma-8-contract-in-prisma-schema.md)).
+  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
   Prisma 8 emits `contract.json` from its schema: deterministic, versioned
   (`formatVersion` 1) and documented for tools, and Prisma 8 projects commit it,
   so it's a language-neutral format like Kubernetes' or OpenAPI's.
@@ -1777,7 +1777,7 @@ It comes after phase 1, and its order beside Java is by demand:
   removes its Rust library in the same release, with a migration note.
 - `prisma-schema` doesn't move: it stays bundled, in Rust, reading Prisma 5–7
   schemas and a Prisma 8 project's committed `contract.json`
-  ([0061](../../../.decisions/0061-prisma-8-contract-in-prisma-schema.md)).
+  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
   `@githubnext/projections-prisma` is a TypeScript extractor beside it, with
   [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages.
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) lands

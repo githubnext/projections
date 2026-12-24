@@ -6,7 +6,8 @@
 //! others from Prisma 8 schemas. Two are edited by hand into the form Prisma emits from 8.0.0-rc.29 on, an index
 //! column with an order as `{name, direction?, nulls?}`, since rc.28 emits none: `prisma7-indexes`' `createdAt(sort:
 //! Desc)` index, and `sorted-indexes` (whose index name hashes and storageHash Prisma wouldn't compute; nothing reads
-//! them for identity). They are @githubnext/projections-prisma's fixtures, whose reader gives these indexes the same IDs.
+//! them for identity). They are @githubnext/projections-prisma's fixtures, whose reader gives these indexes the same IDs;
+//! `prisma7-indexes/prisma-schema.json` is its pin of prisma-schema's extraction of that schema.prisma.
 
 use projections_extractor_prisma_schema::collect;
 use projections_extractor_sdk::{repository_files, testing};
@@ -100,6 +101,23 @@ fn a_prisma_7_schema_and_the_contract_prisma_8_emits_from_it_extract_the_same_it
     }
 }
 
+/// Each item's ID and, for a key, its fields.
+fn keyed(extraction: &Value) -> BTreeMap<String, Value> {
+    ["entities", "relationships"]
+        .iter()
+        .flat_map(|list| extraction[*list].as_array().unwrap())
+        .map(|item| (item["id"].as_str().unwrap().to_owned(), item["data"]["fields"].clone()))
+        .collect()
+}
+
+#[test]
+fn a_contract_emitted_from_a_prisma_7_schema_gives_the_ids_projections_prisma_is_tested_against() {
+    // `prisma-schema.json` is @githubnext/projections-prisma's fixture: prisma-schema's extraction of the same
+    // schema.prisma, which that reader's IDs are tested against.
+    let golden: Value = serde_json::from_str(&fs::read_to_string(contracts().join("prisma7-indexes/prisma-schema.json")).unwrap()).unwrap();
+    assert_eq!(keyed(&moved("prisma7-indexes")), keyed(&golden));
+}
+
 #[test]
 fn an_implicit_many_to_many_relation_is_a_relationship_not_its_join_table() {
     let extraction = moved("prisma7");
@@ -123,7 +141,7 @@ fn an_index_prisma_8_named_itself_carries_its_columns_orders_in_its_id_and_one_w
     assert_eq!(plain["data"]["fields"], json!([{"name": "placed_at"}]));
     let placed = entity(
         &extraction,
-        "constraint:table%3A%2Forders/index/%5B%22placed_at%20desc%20nulls%20last%22%5D",
+        "constraint:table%3A%2Forders/index/%5B%22placed_at%22%20desc%20nulls%20last%5D",
     );
     assert_eq!(placed["label"], "index (placed_at desc nulls last)");
     assert_eq!(
@@ -132,7 +150,7 @@ fn an_index_prisma_8_named_itself_carries_its_columns_orders_in_its_id_and_one_w
     );
     let lines = entity(
         &extraction,
-        "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%20desc%22%5D",
+        "constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%20desc%5D",
     );
     assert_eq!(lines["label"], "index (order_id, quantity desc)");
     assert_eq!(
@@ -145,7 +163,7 @@ fn an_index_prisma_8_named_itself_carries_its_columns_orders_in_its_id_and_one_w
     assert_eq!(name["label"], "index (name)");
     assert_eq!(name["data"]["fields"], json!([{"name": "name", "sortOrder": "nulls first"}]));
     assert_eq!(name["data"]["databaseName"], Value::Null);
-    let desc = entity(&extraction, "constraint:table%3A%2Fcustomers/index/%5B%22name%20desc%22%5D");
+    let desc = entity(&extraction, "constraint:table%3A%2Fcustomers/index/%5B%22name%22%20desc%5D");
     assert_eq!(desc["data"]["fields"], json!([{"name": "name", "sortOrder": "desc"}]));
     assert_eq!(desc["data"]["databaseName"], "customers_name_idx_8e41b7d2");
     assert_eq!(indexes(&extraction), 7);
@@ -163,7 +181,9 @@ fn an_index_prisma_8_named_itself_carries_its_type_and_predicate_in_its_id() {
     let partial = article("%5B%22email%22%5D%20where%20deleted_at%20IS%20NULL");
     assert_eq!(partial["label"], "index (email) where deleted_at IS NULL");
     assert_eq!(partial["data"]["where"], "deleted_at IS NULL");
-    assert_eq!(indexes(&extraction), 4);
+    // A column named `slug desc` is its name, quoted; a column sorted descending has its order outside the quotes.
+    assert_eq!(article("%5B%22slug%20desc%22%5D")["label"], "index (slug desc)");
+    assert_eq!(indexes(&extraction), 5);
 }
 
 #[test]
@@ -183,13 +203,13 @@ fn a_prisma_7_name_beside_an_unqualified_index_prisma_8_named_on_the_same_column
     let extraction = run(root.path(), json!({})).unwrap();
     let slug = entity(&extraction, "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D");
     assert_eq!(slug["data"]["algorithm"], "Brin");
-    assert_eq!(indexes(&extraction), 4);
+    assert_eq!(indexes(&extraction), 5);
 }
 
 #[test]
 fn an_expression_index_is_identified_by_the_name_the_schema_gave_it_with_its_sql_and_no_columns() {
     let extraction = committed("expression-indexes", json!({})).unwrap();
-    let handle = entity(&extraction, "constraint:table%3A%2Faccounts/unique/accounts_handle_lower");
+    let handle = entity(&extraction, "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22");
     assert_eq!(handle["label"], "unique (lower(handle))");
     assert_eq!(
         handle["data"],
@@ -224,6 +244,23 @@ fn a_late_bound_namespace_is_the_default_schema_and_codecs_read_as_prisma_scalar
         "constraint:table%3A%2FPost/foreign-key/%5B%22accountId%22%5D/table%3A%2FAccount",
     );
     assert_eq!(key["data"]["onDelete"], "NoAction");
+    // Prisma 8 spells the late-bound namespace `unbound` now, `__unbound__` before: either is the default schema,
+    // on PostgreSQL too, where a namespace other than `public` is a schema of its own.
+    let contract = fs::read_to_string(contracts().join("qualified-indexes/prisma/contract.json")).unwrap();
+    let schema = |namespace: &str| {
+        let root = tempfile::tempdir().unwrap();
+        write(root.path(), "prisma/contract.prisma", "// use prisma-8\n");
+        write(
+            root.path(),
+            "prisma/contract.json",
+            &contract.replace("\"public\"", &format!("\"{namespace}\"")),
+        );
+        semantic(&run(root.path(), json!({})).unwrap())
+    };
+    let public = schema("public");
+    assert_eq!(schema("unbound"), public);
+    assert_eq!(schema("__unbound__"), public);
+    assert_ne!(schema("audit"), public);
 }
 
 #[test]

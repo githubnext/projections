@@ -67,7 +67,9 @@ entities stage draws it with the same IDs. Items' `Span`s have line 0, and their
 evidence names the contract without a line. An `Index` Prisma 8 named itself has
 the `prefix` it hashed into its name, and is identified by its columns with
 their orders (`IndexField::sort`, `desc nulls last`), its `method` and its
-`predicate`; an expression index has its SQL as `expression` and no fields.
+`predicate` (`["placed_at" desc nulls last] using btree`); an expression index
+has its SQL as `expression` and no fields, and is identified by its `prefix`
+(`"accounts_handle_lower"`).
 
 ### Documentation comments
 

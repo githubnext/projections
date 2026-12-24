@@ -8,6 +8,10 @@
 //! it does ([`run_program`]). The legacy helper (`internal/helper`), whose
 //! `packages` mode reports the loaded packages ([`run_helper`]), is a smoke test
 //! of loading that no built-in runs any more.
+//!
+//! It also reads Go source without Go where the CLI must, before any program runs: whether a file registers ORM models
+//! ([`registrations`]), as `go-orm-schema`'s program reads it, so `projections explore` proposes that built-in only
+//! where one does.
 
 use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{
@@ -18,7 +22,9 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 mod failure;
+mod lex;
 mod modules;
+pub mod registrations;
 mod relevance;
 pub mod toolchain;
 use modules::runner_cache;

@@ -1,0 +1,8 @@
+// Command go-orm-schema is the go-orm-schema built-in: the default composition of goorm's stages, run as an extractor
+// process (the extractor request on stdin, the extraction on stdout). Projections runs it with the project's own Go
+// toolchain. An extension is this program with stages of its own (see goorm's README).
+package main
+
+import "github.com/githubnext/projections/packages/extractors/sdk-go/goorm"
+
+func main() { goorm.Main(goorm.Default) }

@@ -149,7 +149,7 @@ registry!(
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
     projections_extractor_nestjs_routes => STATIC_TIMEOUT_MS,
-    projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
+    projections_extractor_go_orm_schema => 180_000,
     projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_graphql_schema => STATIC_TIMEOUT_MS,
@@ -411,6 +411,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    // Its program reads the project's Go source, never its modules' installed packages.
+    ("go-orm-schema", Packages::Of(&[])),
     ("kubernetes-resources", Packages::Of(&[])),
     // A server in any language, which runs with its installed packages.
     ("mcp-server", Packages::Any),

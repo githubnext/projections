@@ -144,7 +144,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("laravel-schema").join("helpdesk/v2"), &root.join("laravel"));
     copy(&fixtures("laravel-routes").join("helpdesk/v2"), &root.join("laravel"));
     copy(&fixtures("nestjs-routes").join("orders/v2"), &root.join("nestjs"));
-    copy(&fixtures("go-orm-schema").join("forge/v2"), &root.join("go-orm"));
     copy(&fixtures("sql-schema").join("billing/v2"), &root.join("sql"));
     copy(
         &fixtures("drizzle-schema").join("library/postgresql/1.0/drizzle"),
@@ -226,7 +225,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("laravel-schema", json!({"application": "laravel"})),
         ("laravel-routes", json!({"application": "laravel"})),
         ("nestjs-routes", json!({"sources": "nestjs/src"})),
-        ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
@@ -268,6 +266,13 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "go-request-flows",
             json!({"goHelperPath": flows, "module": "go", "patterns": ["./..."]}),
         ));
+        // A stand-in for go-orm-schema's Go program: one table.
+        let orm = root.join("tools/go-orm-helper");
+        test_support::write_executable(
+            &orm,
+            "#!/bin/sh\nprintf '%s' '{\"protocolVersion\":0,\"schema\":\"database/v0\",\"entities\":[{\"id\":\"table:users\",\"kind\":\"table\",\"label\":\"users\",\"data\":{\"name\":\"users\"}}],\"relationships\":[],\"metadata\":{\"framework\":\"gorm\"}}'\n",
+        );
+        cases.push(("go-orm-schema", json!({"goHelperPath": orm})));
         cases.push((
             "command-output",
             json!({"commands": [{"id": "greeting", "label": "Greeting", "command": ["/bin/sh", "-c", "printf 'hello\\n'"]}]}),
@@ -358,7 +363,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     let expected: BTreeSet<&str> = extractors::IDS
         .iter()
         .copied()
-        .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
+        .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "go-orm-schema", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| node() || *id != "mcp-server")

@@ -65,7 +65,7 @@ timeout that applies.
 | [`laravel-schema`](#laravel-schema) | `database/v0` | `database` | No (`none`) |
 | [`laravel-routes`](#laravel-routes) | `api/v0` | `api` | No (`none`) |
 | [`nestjs-routes`](#nestjs-routes) | `api/v0` | `api` | No (`none`) |
-| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
+| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`sql-schema`](#sql-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`graphql-schema`](#graphql-schema) | `api/v0` | `api` | No (`none`) |
@@ -1537,13 +1537,15 @@ A definition to start from:
 
 - Schema: `database/v0`
 - Default renderer: `database`
-- Needs `--trust`: No (`none`)
-- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
 |---|---|
 | `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
+| `goHelperPath` | Optional compatible helper executable. |
+| `goPath` | Go executable. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
 
@@ -1551,6 +1553,17 @@ A definition to start from:
 
 ```json
 {
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+      "GOPATH",
+      "GOCACHE",
+      "GOMODCACHE"
+    ]
+  },
   "extractor": "go-orm-schema",
   "id": "go-orm-schema",
   "renderer": "database",

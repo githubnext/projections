@@ -145,6 +145,11 @@ no secret.
   `Generate` reuses the stored value for the same declared path and basis, and
   equal inputs give byte-identical text. `CanonicalJSON` is the RFC 8785 JSON
   the Engine hashes, and `CompareUTF16` the order it sorts IDs in.
+- The `extractor/database` package builds `database/v0` extractions, as the Rust
+  SDK's `database` module does: an `Emitter` adds tables, columns and
+  constraints and joins them (`contains`, `constrains`, `references`,
+  `foreign-key` and `many-to-many`), with each item's evidence and confidence,
+  and `ItemID` and `ColumnID` write the IDs the schema built-ins share.
 
 The [API reference](../../../docs/reference/go-extractor-sdk.md) lists every
 type and function.

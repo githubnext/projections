@@ -1,0 +1,287 @@
+# Exact numbers
+
+Status: **proposed**, 2026-12-23. Not yet approved. The representation, the
+key's name and collision handling are the owner's to decide
+([open questions](#open-questions)).
+
+An extraction fails whenever a document holds a number past JavaScript's
+safe-integer range, and it fails on every revision. This page proposes one
+central fix, so that no extractor in any SDK can fail this way again.
+
+## The problem
+
+The Engine rejects integers outside ±(2^53 − 1), and integer-valued floats such
+as `1e308`, with `unsafe-integer`
+([extractions contract](../../contracts/extractions.md),
+`packages/engine/src/parse/json.rs`, `packages/engine/tests/json.rs`). The
+extraction schema says the same: `$defs/number` is ±`Number.MAX_SAFE_INTEGER`
+(`packages/schemas/src/typebox/extraction.ts`). The rule is right. Every host
+and renderer reads extractions in JavaScript, where `9223372036854775807` and
+`9223372036854775806` are the same double. But the documents extractors read are
+full of these numbers: `int64` bounds, `BIGINT` defaults, `1e308` sentinels. One
+such value fails the whole extraction.
+
+<!-- prettier-ignore -->
+| Report | Extractor | Value | Fix |
+|---|---|---|---|
+| [#499](https://github.com/githubnext/projections/pull/499) | `openapi-spec` | netbox's `int64` bounds | Merged, inside the `openapi` library only |
+| [#1727](https://github.com/githubnext/projections/pull/1727) | `kubernetes-resources` | CRD `maximum: 9223372036854775000` | Open |
+| [#1781](https://github.com/githubnext/projections/issues/1781) | `django-migrations` | `FloatField(default=1e308)`, `BigIntegerField(default=9223372036854775807)` | Open |
+
+#1727 moves #499's exact reading into the Rust SDK as
+`projections_extractor_sdk::numbers` and applies a new `numbers::for_engine` in
+the SDK's `extraction()` builder, writing each out-of-range number as a string
+of its digits. But `extraction()` is one builder among several:
+`database_extraction()`, `exported()` and at least ten extractors that write the
+envelope by hand bypass it. django-migrations is one of them. Its
+`build/values.rs` parses the literal as `i64`, then `f64`, and emits it as is,
+so #1727 wouldn't fix #1781. A fix in a builder covers only the paths someone
+remembered.
+
+## Settled decisions this touches
+
+- [0004](../../../.decisions/0004-one-engine.md) one Engine, and
+  [0005](../../../.decisions/0005-separate-layers.md) separate layers: the
+  Engine stays strict and learns nothing new. Conversion is collection's job.
+- [0012](../../../.decisions/0012-additive-schemas.md) additive schemas: the
+  tagged form is already valid under `$defs/json`. Naming it narrows nothing.
+- [0043](../../../.decisions/0043-public-api-fidelity.md) a change is never
+  silently invisible. This is why plain strings are rejected below. Its "readers
+  first" order is reused in the [work breakdown](#work-breakdown).
+- [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
+  [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
+  [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md): the fix lives
+  in the five public SDKs, and built-ins get it the same way any extractor does.
+  A new SDK concept needs the owner's sign-off (0035). This is one.
+- [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md): bundled
+  extractors are versioned, and their changed output is attributed to the
+  version ([migration](#migration)).
+- [0011](../../../.decisions/0011-debt-only-steps-down.md): the shared fixture's
+  gaps can only shrink.
+- [0017](../../../.decisions/0017-correctness-over-zero-setup.md): exactness
+  over convenience.
+
+## Prior art
+
+- **RFC 8259 §6** warns that numbers beyond IEEE 754 double precision don't
+  interoperate. **I-JSON (RFC 7493 §2.2)** recommends that a protocol needing
+  exact integers beyond ±(2^53 − 1) encode them as strings.
+- **Protocol Buffers' JSON mapping** always writes `int64`/`uint64` as a string,
+  so the field keeps one type for every value.
+- **Twitter's API** shipped `id_str` beside `id` after JavaScript clients
+  rounded IDs.
+- **MongoDB Extended JSON** tags values: `{"$numberLong": "…"}`,
+  `{"$numberDouble": "…"}`. It's the closest precedent for a tagged object.
+- **OpenAPI** `format: int64` is the source of most of these values.
+- **RFC 8785 (JCS)** gives a canonical text for doubles (ECMAScript's).
+
+## Options
+
+**(a) Fail with an authored error.** Each extractor detects the value and fails
+in its own words
+([0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)). The
+message gets better, but the extraction still fails on every revision. It is
+what we have today.
+
+**(b) Plain digit strings, #1727 as is.** Simple, and I-JSON's advice. But it's
+ambiguous. The number `9223372036854775807` and the string
+`"9223372036854775807"` are written identically, so a default that changes from
+one to the other compares as unchanged, and renderers can't tell a number from
+text. That's the silent, invisible change 0043 rules out. It also changes the
+field's type only for some values, unlike protobuf's mapping.
+
+**(c) A tagged object, only for out-of-range numbers.**
+`{"exactNumber": "9223372036854775807"}`. It's unambiguous, and comparison stays
+exact. Every in-range number, which is nearly all of them, stays a JSON number,
+so the extractions that work today are unchanged. The cost is in readers, which
+need to recognize it ([renderers](#renderers-and-the-kit)).
+
+**(d) Arbitrary precision in the Engine.** The Engine would accept the number,
+and then every JavaScript host, renderer and `JSON.parse` would round it
+silently. The rule exists so that what the Engine accepts is what every reader
+sees. Making all readers parse losslessly is a far larger change than (c), and
+it can never be checked for a third-party renderer.
+
+Where to convert matters as much as the form. Builders are why #1781 happened.
+The runner could rewrite stdout before the Engine reads it, which also catches
+extractors that use no SDK. But then the extractor's own tests and goldens,
+which call the SDK in process, would differ from production, and the contract
+would live in two places. Each SDK's one output writer is the narrowest place
+that sees every extraction, tests included.
+
+## Recommendation
+
+Option (c), converted in each SDK's single output writer and held there by one
+shared conformance case. The Engine stays strict. An extractor that uses no SDK
+still gets `unsafe-integer`, with a message that names the tagged form.
+
+## Contract and schema
+
+- **The form.** An exact number is an object with exactly one key,
+  `exactNumber`, whose value is the number's [canonical text](#canonical-text).
+  Writers use it only for numbers the Engine rejects. A number in range is
+  always a plain JSON number.
+- **Schema.** Add `$defs/exactNumber`
+  (`{"type":"object","required":["exactNumber"],"additionalProperties":false,"properties":{"exactNumber":{"type":"string","pattern":"^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$"}}}`)
+  and list it in `$defs/json`'s `anyOf`. The object is already valid there, so
+  this documents and types it without accepting anything new (0012).
+  TypeScript's `Json` (`packages/schemas/src/constants.ts`) gains `ExactNumber`.
+- **Contract.** A short section in
+  [extractions](../../contracts/extractions.md), after the paragraph with the
+  `unsafe-integer` rule, covers the form, the canonical text, escaping, and the
+  fact that writers produce it so extractors never do.
+- **Domain schemas audited.** Only counts, sizes and ordinals are typed as
+  numbers in `packages/schemas/schemas/**`: `metrics` and `treemap` `value`,
+  `scenarios` `version`, and the vocabularies' `ordinal`. None can legitimately
+  pass 2^53, so they stay `$defs/number`. The risky values (column defaults,
+  schema bounds, CRD and Helm values) are untyped `data`.
+
+## Canonical text
+
+The tag's text is a function of the value, never of how the source spelled it,
+so the same number is always the same string:
+
+- **An integer type** (`i64`, `u64`, `bigint`, Python `int`, `*big.Int`,
+  `BigInteger`): its decimal digits, with `-` when negative, no `+` and no
+  leading zeros. For example `"9223372036854775807"` or
+  `"-9223372036854775808"`.
+- **A double** (only integer-valued ones of magnitude 2^53 or more get here):
+  RFC 8785's serialization, which is ECMAScript's `Number#toString` and what
+  #1727 already writes. That's the shortest round-trip digits as an integer
+  below 1e21 (`"9007199254740992"`), otherwise in exponent form (`"1e+308"`).
+  `1e308` is never expanded to 309 digits.
+
+Each SDK has a shortest round-trip formatter (ryu, `repr`, `strconv` `-1`,
+.NET's `"R"`, JavaScript itself). Only the layout rule needs to be written. An
+integer read into a double has already lost its digits: `9223372036854775807`
+read as a double is written `"9223372036854776000"`. Exactness needs exact
+readers too. The writer keeps whatever the extractor holds.
+
+## Writers and the shared fixture
+
+<!-- prettier-ignore -->
+| SDK | Writer | Native values it converts |
+|---|---|---|
+| Rust | `Context::finish` (`sdk/src/context.rs`), which `serve` (`entry.rs`) and `testing::extract` both call | `i64`, `u64`, `f64`, and integers past 64 bits from `numbers::parse` |
+| TypeScript | `result()` (`packages/sdk/src/extractor/result.ts`), which today throws on a `bigint` | `number`, `bigint` |
+| Python | `result()` and `_json` (`packages/cli/python/projections/__init__.py`) | `int`, `float` |
+| Go | `Write` (`sdk-go/extractor/extraction.go`), which `Result` calls | `int64`, `uint64`, `float64`, `json.Number`, `*big.Int` |
+| .NET | `Request.Write` (`Protocol/Request.Output.cs`) | `long`, `ulong`, `double`, `BigInteger`, `Int128`, raw `JsonNode` numbers |
+
+Every built-in reaches one of these: Rust built-ins through `serve`
+(`packages/cli/src/extract.rs`), and the bundled .NET ones through
+`Request.Write`. Readers that keep exact values are a separate, smaller step:
+#1727's `numbers::parse` for Rust, `JSON.parse` source-text access for
+TypeScript, and `UseNumber` in Go, which the Go SDK already uses.
+
+**The fixture.** New `protocol` cases in
+`packages/schemas/fixtures/sdk/protocol.json`, run for all five SDKs by
+`npm run tools -- test sdk-conformance`. A case's `result` names values to build
+natively, as `[type, text]` (`["int64", "9223372036854775807"]`,
+`["uint64", "18446744073709551615"]`, `["int64", "9007199254740992"]`,
+`["double", "1e308"]`, `["double", "-1e308"]`,
+`["integer", "340282366920938463463374607431768211455"]`, `["double", "1.5"]`),
+because a driver that read them from JSON would already have rounded them. Each
+case expects the exact tagged extraction, and the runner checks that the Engine
+accepts it. Further cases check that an in-range extraction is written byte for
+byte as before, and check [escaping](#collisions). A type a language can't hold
+is a declared gap in `gaps.json`. Since gaps can only shrink, a new SDK, or a
+new path in an old one, fails CI.
+
+## Collisions
+
+A document can hold a real `{"exactNumber": "12"}`. Django's `value()` writes a
+dict default as an object with the same keys, and YAML values pass through
+untouched. Proposed: before it writes its own tags, the writer escapes any
+object whose only key matches `^~*exactNumber$` and whose value is a string, by
+adding one `~` to the key. Readers (the SDK helpers below) strip one. It's
+reversible, it touches nothing else, and it never fails. The alternatives are to
+fail on such an object, which is visible but brings back a whole-extraction
+failure, or to accept the ambiguity.
+
+## Comparison
+
+Tag texts are canonical, so the existing structural comparison is exact: two
+tags are equal exactly when their numbers are, and a value crossing 2^53 between
+revisions is a number on one side and a tag on the other, so it's modified. The
+Engine, the default comparator and digests need nothing. Tolerances already
+treat a non-number as beyond tolerance (`engine/src/volatility/tolerance.rs`).
+Custom comparator rules that read such a field as a number get the object. A
+rules helper can follow if one ever needs it.
+
+## Renderers and the kit
+
+This is the real cost. Huge numbers appear only in fields that are displayed as
+text: OpenAPI and JSON Schema bounds (the api renderer), CRD and Helm values
+(the graph renderer's infrastructure presentation), and column defaults (the
+database renderer). Counts, sizes and scales never come close.
+
+- **Renderer SDK.** `isExactNumber(v)`, `valueText(v)` (the exact text of a
+  number or a tag), and `numberValue(v)` (an approximate JavaScript number, for
+  sorting and scales), each unescaping a [collision](#collisions).
+- **Kit.** `formatValue`, `valueLiteral` and `formatChange`
+  (`kit/src/diff/values.ts`) write a tag as its bare number. `formatChange`
+  already quotes a string that reads like the other side, so a change between a
+  number and its digits as a string stays visible.
+- **Hand-rolled formatting to fix.** In the api renderer, `stable()` in
+  `mcp-fields.ts` and `scalarText` in `item-text.ts`. In the database renderer,
+  `shownValues` in `diff.ts` and `django-conditions.ts`. In the graph renderer,
+  `facts/fields.ts`. A fixture each, with an `int64` bound, a `BIGINT` default
+  and a CRD maximum.
+- **The CLI.** Its plain-text renderings (`packages/cli/src/render`) name items
+  and changes, never data values, so they need nothing. Checked.
+- **Third parties.** Every extraction that's valid today is written unchanged,
+  so a renderer that works today sees the same input. Tags appear only in
+  extractions that used to fail, and a renderer that doesn't know them shows
+  `{exactNumber: "…"}`: visible, not wrong. The contract change goes in the
+  changelog.
+
+## Migration
+
+- **Saved extractions.** None hold an out-of-range number, because the Engine
+  refused them. The writer is the identity on every extraction it accepts today,
+  apart from an object that needs [escaping](#collisions), and none is known.
+  Digests and comparisons of saved extractions don't change.
+- **Versions.** Built-ins whose output changes are the ones that used to fail on
+  such input: `kubernetes-resources`, `github-actions-jobs` and
+  `django-migrations`. Each takes a minor bump, recorded in provenance (0048).
+  `openapi-spec` writes its bounds into text, so its goldens shouldn't move. If
+  they do, it gets a bump too.
+- **#1727 and #499.** Rework #1727 rather than merge it as is. Merged first, it
+  would save digit strings that the tags then change, which is a diff in every
+  repository that has one. Keep its move of `numbers::parse`, `big_integer` and
+  `text` into the SDK, the removal of `openapi`'s private copy, and its three
+  regression tests, now expecting tags. Drop `for_engine` from `extraction()`.
+  The writer replaces it. #1781 closes with a django test in the same PR.
+
+## Work breakdown
+
+Readers first, as in 0043. Each PR leaves `main` releasable.
+
+1. **Contract and schema.** `$defs/exactNumber`, the `ExactNumber` type, the
+   contract section and the `unsafe-integer` message hint. Tests: schema
+   conformance accepts a tag and rejects a malformed one.
+2. **Renderer SDK, kit and the three renderers.** Helpers, kit formatting and
+   the fixes above. Tests: helper units including escaped keys, `formatChange`
+   for a tag against its digit string, and the three renderer fixtures.
+3. **Shared fixture and the Rust writer (#1727 reworked).** Protocol cases, with
+   gaps for the other four SDKs. `Context::finish` converts and escapes. Tests:
+   the cases, #1727's three regression tests, and #1781's `FloatField(1e308)`
+   and `BigIntegerField(i64::MAX)`.
+4. **TypeScript and Python writers.** Remove their gaps. TypeScript writes a
+   `bigint` instead of throwing.
+5. **Go and .NET writers.** Remove the last gaps.
+
+## Open questions
+
+1. **Plain strings or a tag?** Recommended: the tag. Plain strings are simpler,
+   but a number and a string become indistinguishable.
+2. **The key's name.** It's a new public name. Proposed: `exactNumber`, which
+   says what it is and is camelCase like the contract's other names.
+   Alternatives: `$numberLong` or `$number` (Mongo's convention, but `$` keys
+   read as JSON Schema keywords inside OpenAPI and CRD data), `number` (short,
+   but a likely real field name), and `bigint` (wrong for `1e308`).
+3. **Collisions.** Escape with `~` (recommended), fail, or accept the ambiguity.
+4. **Smaller details.** Doubles as `"1e+308"` (RFC 8785) or `"1e308"`, and
+   whether the Engine should someday check a tag's text is canonical. Proposed:
+   RFC 8785, and no.

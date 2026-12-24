@@ -16,6 +16,19 @@ export type Items<Item extends {readonly id: string}> =
   | ReadonlyMap<string, Omit<Item, 'id'> & {readonly id?: string}>
   | Readonly<Record<string, Omit<Item, 'id'> & {readonly id?: string}>>
 
+/** An item's `data` or an extraction's `metadata` as an extractor holds it: a `bigint` may stand anywhere a number does. */
+export type NativeData = Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>>
+
+/**
+ * An extraction as `extraction()` builds it: an `Extraction` whose items' `data` and whose `metadata` may still hold a
+ * `bigint`, which `result()` writes as a number or an exact number. Only what `result()` returns is an `Extraction`.
+ */
+export type BuiltExtraction = Omit<Extraction, 'entities' | 'relationships' | 'metadata'> & {
+  readonly entities: (Omit<Entity, 'data'> & {readonly data?: NativeData | undefined})[]
+  readonly relationships: (Omit<Relationship, 'data'> & {readonly data?: NativeData | undefined})[]
+  readonly metadata?: NativeData | undefined
+}
+
 /** What an extraction holds, for `extraction()` and `result()`. */
 export interface ExtractionFields extends Partial<
   Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships' | 'metadata'>
@@ -25,12 +38,12 @@ export interface ExtractionFields extends Partial<
   /** The domain schema (default `graph/v0`). */
   readonly schema?: Extraction['schema'] | undefined
   /** Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). */
-  readonly metadata?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
+  readonly metadata?: NativeData | undefined
   /** The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). */
   readonly entities?:
     | Items<
         Omit<Entity, 'data'> & {
-          readonly data?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
+          readonly data?: NativeData | undefined
         }
       >
     | undefined
@@ -38,7 +51,7 @@ export interface ExtractionFields extends Partial<
   readonly relationships?:
     | Items<
         Omit<Relationship, 'data'> & {
-          readonly data?: Readonly<Record<string, Json | bigint | readonly unknown[] | Readonly<Record<string, unknown>>>> | undefined
+          readonly data?: NativeData | undefined
         }
       >
     | undefined
@@ -130,7 +143,7 @@ function itemNamed(item: Entity | Relationship): string {
  * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
  * exists, which fails if there are items, else `present`.
  */
-export function extraction(fields: ExtractionFields = {}): Extraction {
+export function extraction(fields: ExtractionFields = {}): BuiltExtraction {
   const {protocolVersion = PROTOCOL_VERSION, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
   // JavaScript callers can pass another version, which the type rules out.
   const version: unknown = protocolVersion
@@ -152,7 +165,7 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
     }
     if (value !== undefined && value !== null) document[name] = value
   }
-  return withSubject(document) as unknown as Extraction
+  return withSubject(document) as unknown as BuiltExtraction
 }
 
 let resultWritten = false

@@ -208,6 +208,36 @@ test('result writes an object with its own JSON, such as a Date or a URL, as JSO
   })
 })
 
+test('result writes what JSON.stringify would, with its numbers and reserved forms written', () => {
+  const written = run(
+    `class Limits { constructor() { this.max = 9223372036854775807n } }
+    result({entities: [{id: 'a', kind: 'k', label: 'A', data: {
+      own: {toJSON: () => ({limit: 1e308})},
+      instance: new Limits(),
+      boxed: [new Number(1e308)],
+      dropped: {exactNumber: '12', extra: undefined},
+    }}]})`,
+  )
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    relationships: [],
+    entities: [
+      {
+        id: 'a',
+        kind: 'k',
+        label: 'A',
+        data: {
+          own: {limit: {exactNumber: '1e+308'}},
+          instance: {max: {exactNumber: '9223372036854775807'}},
+          boxed: [{exactNumber: '1e+308'}],
+          dropped: {'~exactNumber': '12'},
+        },
+      },
+    ],
+  })
+})
+
 test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {
   const read = new Error('Cannot read the schema', {cause: new Error('the file is empty')})
   assert.equal(failureSummary(read, 'messages'), 'Cannot read the schema: the file is empty')

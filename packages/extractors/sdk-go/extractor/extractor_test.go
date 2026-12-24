@@ -150,7 +150,7 @@ func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
 	want := map[string]any{
 		"plain": []any{1.5, float64(9007199254740991)},
 		"exact": json.Number("9223372036854775807"),
-		"huge":  json.Number("1e+400"),
+		"huge":  heldNumber("1e+400"),
 	}
 	if !reflect.DeepEqual(value, want) {
 		t.Fatalf("got %#v, want %#v", value, want)
@@ -198,6 +198,58 @@ func TestValuesEncodingJSONWritesItsOwnWayAreWrittenAsItWritesThem(t *testing.T)
 		`"plain":{"N":1},"pointer":{"n":{"exactNumber":"9223372036854775807"}},` +
 		`"raw":{"n":{"exactNumber":"9223372036854775807"},"tag":{"~exactNumber":"1"}},` +
 		`"struct":{"N":{"exactNumber":"9223372036854775807"}}}}`
+	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
+		t.Fatalf("wrote %s", out.String())
+	}
+}
+
+func TestAFloatInAStructIsWrittenAsADoubleWhateverEncodingJSONSpellsIt(t *testing.T) {
+	type Inner struct {
+		Edge float64 `json:"edge"`
+	}
+	type limits struct {
+		Inner
+		Max     float64            `json:"max"`
+		Big     float64            `json:"big"`
+		Count   int64              `json:"count"`
+		Small   float64            `json:"small"`
+		Whole   float64            `json:"whole"`
+		Any     any                `json:"any"`
+		List    []float64          `json:"list"`
+		Named   map[string]float64 `json:"named"`
+		Pointer *float64           `json:"pointer"`
+		Skipped float64            `json:"-"`
+	}
+	big := 9223372036854775808.0
+	var out bytes.Buffer
+	_, err := Write(&out, Extraction{Metadata: map[string]any{"limits": limits{
+		Inner: Inner{Edge: 1e16}, Max: 1e20, Big: big, Count: 9223372036854775807, Small: 1.5, Whole: 1e15,
+		Any: 1e20, List: []float64{1e20}, Named: map[string]float64{"x": 1e20}, Pointer: &big, Skipped: 1e20,
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"metadata":{"limits":{"any":{"exactNumber":"1e+20"},"big":{"exactNumber":"9.223372036854776e+18"},` +
+		`"count":{"exactNumber":"9223372036854775807"},"edge":{"exactNumber":"1e+16"},"list":[{"exactNumber":"1e+20"}],` +
+		`"max":{"exactNumber":"1e+20"},"named":{"x":{"exactNumber":"1e+20"}},` +
+		`"pointer":{"exactNumber":"9.223372036854776e+18"},"small":1.5,"whole":1000000000000000}}}`
+	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
+		t.Fatalf("wrote %s", out.String())
+	}
+}
+
+func TestADocumentsNumberIsWrittenInItsCanonicalText(t *testing.T) {
+	var out bytes.Buffer
+	_, err := Write(&out, Extraction{Metadata: map[string]any{
+		"long":    json.Number("9.2233720368547758e+18"),
+		"digits":  json.Number("1.00000000000000000001e+20"),
+		"capital": json.Number("1E+20"),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"metadata":{"capital":{"exactNumber":"1e+20"},"digits":{"exactNumber":"1e+20"},` +
+		`"long":{"exactNumber":"9.223372036854776e+18"}}}`
 	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
 		t.Fatalf("wrote %s", out.String())
 	}

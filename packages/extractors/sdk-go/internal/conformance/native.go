@@ -1,15 +1,20 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"math/big"
+	"reflect"
+	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
 
 // native is a protocol case's extraction with each {"native": [type, text]} in its data the number a Go extractor
-// holds (an int64, a uint64, a float64, or an integer of any size as a *big.Int), each {"replayed": [path, model]}
+// holds (an int64, a uint64, a float64, an integer of any size as a *big.Int, or json: a json.Number, as a document
+// decoded with UseNumber gives it), each {"record": fields} those fields as a struct's, each {"replayed": [path, model]}
 // the value the generation store holds for that path and a basis of that model alone, and each {"input": name} that
 // input as Request.Inputs reads it.
 func native(request *extractor.Request, e extractor.Extraction) (extractor.Extraction, error) {
@@ -78,8 +83,18 @@ func marker(request *extractor.Request, store *extractor.Generations, value map[
 				return nil, true, errors.New("not an integer: " + text)
 			}
 			return number, true, nil
+		case "json":
+			decoder := json.NewDecoder(strings.NewReader(text))
+			decoder.UseNumber()
+			var number any
+			err := decoder.Decode(&number)
+			return number, true, err
 		}
 		return nil, true, errors.New("no native type " + kind)
+	}
+	if fields, ok := value["record"].(map[string]any); ok {
+		built, err := record(request, store, fields)
+		return built, true, err
 	}
 	if given, ok := value["replayed"].([]any); ok && len(given) == 2 {
 		path, _ := given[0].(string)
@@ -97,4 +112,37 @@ func marker(request *extractor.Request, store *extractor.Generations, value map[
 		return request.Inputs()[name], true, nil
 	}
 	return nil, false, nil
+}
+
+// record is a struct whose fields, tagged with their JSON names, hold each of fields' values, built as markers.
+func record(request *extractor.Request, store *extractor.Generations, fields map[string]any) (any, error) {
+	names := make([]string, 0, len(fields))
+	for name := range fields {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var failed error
+	types := make([]reflect.StructField, len(names))
+	values := make([]reflect.Value, len(names))
+	for index, name := range names {
+		value := fields[name]
+		if object, ok := value.(map[string]any); ok {
+			if built, isMarker, err := marker(request, store, object); isMarker {
+				value, failed = built, errors.Join(failed, err)
+			}
+		}
+		kind := reflect.TypeFor[any]()
+		if value != nil {
+			kind = reflect.TypeOf(value)
+		}
+		types[index] = reflect.StructField{Name: "F" + strconv.Itoa(index), Type: kind, Tag: reflect.StructTag(`json:"` + name + `"`)}
+		values[index] = reflect.ValueOf(value)
+	}
+	built := reflect.New(reflect.StructOf(types)).Elem()
+	for index, value := range values {
+		if value.IsValid() {
+			built.Field(index).Set(value)
+		}
+	}
+	return built.Interface(), failed
 }

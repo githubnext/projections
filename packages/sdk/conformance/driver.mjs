@@ -11,7 +11,8 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {basis, fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -47,25 +48,6 @@ async function extract(testCase) {
   else process.stdout.write(JSON.stringify(checked))
 }
 
-/**
- * `value` with each `{"native": [type, text]}` in it the number a TypeScript extractor holds: a `double` as a
- * `number`, and an `int64`, `uint64` or any-size `integer` as a `bigint`, as an exact reader gives one; each
- * `{"replayed": [path, model]}` the value `store` holds for that path and a basis of that model alone; and each
- * `{"input": name}` that input as `request.inputs` reads it.
- */
-function native(value, store) {
-  if (Array.isArray(value)) return value.map(item => native(item, store))
-  if (typeof value !== 'object' || value === null) return value
-  const keys = Object.keys(value)
-  if (keys.length === 1 && keys[0] === 'native') {
-    const [type, text] = value.native
-    return type === 'double' ? Number(text) : BigInt(text)
-  }
-  if (keys.length === 1 && keys[0] === 'replayed') return store.get(value.replayed[0], basis({model: value.replayed[1]}))
-  if (keys.length === 1 && keys[0] === 'input') return request.inputs[value.input]
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, native(item, store)]))
-}
-
 /** A protocol case, run as an extractor runs: its stdout's value, its failure report, or its message. */
 function protocol(testCase) {
   const input = testCase.stdinText ?? JSON.stringify(testCase.stdin)
@@ -79,7 +61,8 @@ function protocol(testCase) {
   // An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
   // broke the protocol, and the case says so.
   const error = run.status !== 0 && !run.stdout ? /^error: (.*)$/mu.exec(run.stderr) : null
-  return error ? {error: error[1]} : {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
+  if (error) return {error: error[1]}
+  else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
 }
 
 /** A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails), composed. */

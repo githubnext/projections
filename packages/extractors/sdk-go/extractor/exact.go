@@ -45,6 +45,8 @@ func (w *writer) value(value any) any {
 	switch number := value.(type) {
 	case nil:
 		return nil
+	case heldNumber:
+		return w.exact(string(number))
 	case json.Number:
 		if text := exactNumberText(number); text != "" {
 			return w.exact(text)
@@ -66,7 +68,7 @@ func (w *writer) value(value any) any {
 
 // reflected writes a value by its kind: numbers of every width, and maps, slices and arrays of any element type. A
 // value encoding/json writes its own way (a marshaler, a struct, a map with other keys) is written as encoding/json
-// writes it ([writer.marshaled]); anything else (a string, a bool) as it is.
+// writes it ([writer.marshaled]), each number still of its own type; anything else (a string, a bool) as it is.
 func (w *writer) reflected(of reflect.Value, value any) any {
 	if marshals(of.Type()) || of.Kind() == reflect.Struct {
 		return w.marshaled(value)
@@ -123,8 +125,9 @@ var (
 	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
 )
 
-// marshaled writes a value as encoding/json writes it, read back with every number its text, then walked. One with
-// nothing to write is kept as it is, so Write writes it as before, its error included.
+// marshaled writes a value as encoding/json writes it, read back with every number its text, then walked beside the
+// value itself ([writer.typed]), so a float stays a double whatever its text. One with nothing to write is kept as it
+// is, so Write writes it as before, its error included.
 func (w *writer) marshaled(value any) any {
 	text, err := marshal(value)
 	var generic any
@@ -132,7 +135,7 @@ func (w *writer) marshaled(value any) any {
 		return value
 	}
 	inner := &writer{}
-	walked := inner.value(generic)
+	walked := inner.typed(generic, reflect.ValueOf(value))
 	if !inner.changed {
 		return value
 	}

@@ -62,7 +62,9 @@ internal static class ProtocolFamily
 
     /// <summary>
     /// <paramref name="extraction"/> with each <c>{"native": [type, text]}</c> in its data the number a C# extractor
-    /// holds (a <c>long</c>, a <c>ulong</c>, a <c>double</c>, or an integer of any size as a <c>BigInteger</c>), each
+    /// holds (a <c>long</c>, a <c>ulong</c>, a <c>double</c>, an integer of any size as a <c>BigInteger</c>, or
+    /// <c>json</c>, as <c>JsonNode.Parse</c> reads a document), each
+    /// <c>{"record": fields}</c> those fields' CLR values as the SDK serializes a record (<see cref="DomainData.Of"/>), each
     /// <c>{"replayed": [path, model]}</c> the value the generation store holds for that path and a basis of that model
     /// alone, and each <c>{"input": name}</c> that input as <see cref="Request.Inputs"/> reads it.
     /// </summary>
@@ -73,6 +75,8 @@ internal static class ProtocolFamily
         {
             JsonArray items => new JsonArray([.. items.Select(Walk)]),
             JsonObject { Count: 1 } marker when marker["native"] is JsonArray given => Number(given[0]!.GetValue<string>(), given[1]!.GetValue<string>()),
+            JsonObject { Count: 1 } marker when marker["record"] is JsonObject fields => DomainData.Of(
+                fields.ToDictionary(field => field.Key, field => Walk(field.Value) is JsonValue value ? value.GetValue<object>() : null)),
             JsonObject { Count: 1 } marker when marker["replayed"] is JsonArray given => store.Get(
                 given[0]!.GetValue<string>(),
                 Basis.Of(new Dictionary<string, string> { ["model"] = given[1]!.GetValue<string>() })),
@@ -96,8 +100,9 @@ internal static class ProtocolFamily
         return extraction;
     }
 
-    private static JsonValue? Number(string type, string text) => type switch
+    private static JsonNode? Number(string type, string text) => type switch
     {
+        "json" => JsonNode.Parse(text),
         "int64" => JsonValue.Create(long.Parse(text, CultureInfo.InvariantCulture)),
         "uint64" => JsonValue.Create(ulong.Parse(text, CultureInfo.InvariantCulture)),
         "double" => JsonValue.Create(double.Parse(text, CultureInfo.InvariantCulture)),

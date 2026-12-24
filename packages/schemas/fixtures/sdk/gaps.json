@@ -16,8 +16,7 @@
       "protocol/an-entity-without-a-label": "Label is a string, and an empty label is allowed",
       "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
-      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
-      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader decodes an exact number whose text isn't canonical (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -57,8 +56,7 @@
       "protocol/a-field-an-extraction-has-not": "Extraction is a class",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a List<string>",
       "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a List<string>",
-      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "The .NET runtime gives a process a signal stopped an exit code (128 and the signal's number), never which signal it was",
-      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader decodes an exact number whose text isn't canonical (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "failures/a-tool-the-sdk-ran-that-a-signal-stopped": "The .NET runtime gives a process a signal stopped an exit code (128 and the signal's number), never which signal it was"
     },
     "python": {},
     "typescript": {},
@@ -76,7 +74,9 @@
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
       "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
-      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)"
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
+      "protocol/a-double-a-typed-record-holds-is-a-double": "Its output writer (Request.write) doesn't write exact numbers or escape reserved forms yet (follow-up tracked in #1787, under Java)",
+      "protocol/a-documents-double-is-written-in-canonical-text": "Its output writer (Request.write) doesn't write exact numbers or escape reserved forms yet (follow-up tracked in #1787, under Java)"
     }
   }
 }

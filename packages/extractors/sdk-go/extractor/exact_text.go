@@ -17,6 +17,8 @@ const safeInteger = 1<<53 - 1
 var (
 	safeBig        = big.NewInt(safeInteger)
 	integerPattern = regexp.MustCompile(`^-?[0-9]+$`)
+	// canonicalInteger is an integer's text as an exact number writes it.
+	canonicalInteger = regexp.MustCompile(`^-?(0|[1-9][0-9]*)$`)
 	// exponentPattern is a double's text as an exact number writes it.
 	exponentPattern = regexp.MustCompile(`^-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$`)
 )
@@ -40,9 +42,8 @@ func exactFloat(float float64) string {
 }
 
 // exactNumberText is the canonical text of a json.Number past the safe range, read by its grammar: digits are an
-// integer's, anything else a float's; "" for one within it. A double's text in exponent form past the range, as a
-// reader decodes an exact number to, is kept as it is, even one no float64 holds (1e+400) or writes (more digits than
-// a double has).
+// integer's, anything else a float's, written from the float64 it parses to however it was spelled
+// (9.2233720368547758e+18 as 9.223372036854776e+18); "" for one within it, or one no float64 holds.
 func exactNumberText(number json.Number) string {
 	text := string(number)
 	if integerPattern.MatchString(text) {
@@ -53,9 +54,6 @@ func exactNumberText(number json.Number) string {
 		return exactInteger(integer)
 	}
 	float, err := strconv.ParseFloat(text, 64)
-	if exponentPattern.MatchString(text) && (err != nil || exactFloat(float) != "") {
-		return text
-	}
 	if err != nil {
 		return ""
 	}

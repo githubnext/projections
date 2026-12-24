@@ -153,7 +153,8 @@ func (g *Generations) Get(path string, basis Basis) (json.RawMessage, bool) {
 // Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
 // generated now. In an untyped value (any), a number is a float64, as encoding/json gives one, except a number past
 // JavaScript's safe-integer range, which a writer only writes as an exact number: that is a json.Number of its text,
-// which Write writes back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
+// or, for a double's text no float64 writes (1e+400), a value of its own type that marshals as that text; Write writes
+// either back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
 // decodes it.
 func Generate[T any](g *Generations, path string, basis Basis, produce func() (T, error)) (T, error) {
 	if stored, ok := g.Get(path, basis); ok {
@@ -167,7 +168,8 @@ func Generate[T any](g *Generations, path string, basis Basis, produce func() (T
 }
 
 // plainNumbers turns each json.Number an untyped value (an interface) holds within JavaScript's safe-integer range into
-// the float64 encoding/json gives for it, at any depth.
+// the float64 encoding/json gives for it, and each past it a heldNumber when it is a double's text no float64 writes
+// ([heldOrNumber]), at any depth.
 func plainNumbers(of reflect.Value) {
 	switch of.Kind() {
 	case reflect.Interface:
@@ -178,6 +180,8 @@ func plainNumbers(of reflect.Value) {
 		if number, ok := inner.Interface().(json.Number); ok {
 			if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger && of.CanSet() {
 				of.Set(reflect.ValueOf(float))
+			} else if kept := heldOrNumber(number); of.CanSet() {
+				of.Set(reflect.ValueOf(kept))
 			}
 			return
 		}

@@ -126,7 +126,11 @@ fn helpers(destination: &Path) -> String {
             "../extractors/python-api/helper",
             "The Python public API helper",
         ),
-        ("helpers/spring", "../extractors/spring-beans/helper", "The Spring helper source"),
+        (
+            "helpers/java-programs",
+            "../extractors/sdk-java/cmd/publish",
+            "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
+        ),
         (
             "helpers/dotnet",
             "../extractors/dotnet-support/helper/publish",

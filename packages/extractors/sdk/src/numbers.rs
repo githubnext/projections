@@ -252,16 +252,26 @@ fn exponent_text(text: &str) -> bool {
         && (power == "0" || !power.starts_with('0'))
 }
 
-/// The number an exact number holds, `None` for any other object. A double's text that no `f64` writes (`1e+400`, or
-/// more digits than a double has) stays its text, marked, so writing it again gives it back.
+/// Whether `text` is an integer's text as an exact number writes it: `-?(0|[1-9][0-9]*)`.
+fn integer_text(text: &str) -> bool {
+    let digits = text.strip_prefix('-').unwrap_or(text);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) && (digits == "0" || !digits.starts_with('0'))
+}
+
+/// The number an exact number holds, `None` for any other object, one whose text isn't canonical included. A double's
+/// text that no `f64` writes (`1e+400`, or more digits than a double has) stays its text, marked, so writing it again
+/// gives it back.
 fn exact_value(object: &Map<String, Value>) -> Option<Value> {
     let text = object.get(EXACT_NUMBER).filter(|_| object.len() == 1)?.as_str()?;
-    if text.contains('e') {
+    if exponent_text(text) {
         let held = text.parse::<f64>().ok().filter(|float| exponential(*float) == text);
         return match held.and_then(serde_json::Number::from_f64) {
             Some(number) => Some(Value::Number(number)),
-            None => exponent_text(text).then(|| Value::String(format!("{INTEGER}{text}"))),
+            None => Some(Value::String(format!("{INTEGER}{text}"))),
         };
+    }
+    if !integer_text(text) {
+        return None;
     }
     text.parse::<i64>()
         .map(Value::from)
@@ -439,5 +449,14 @@ mod tests {
         }
         assert!(!exponent_text("1.0e+5") && !exponent_text("01e+5") && !exponent_text("1e+05") && !exponent_text("1e5"));
         assert!(exponent_text("9.223372036854776e+18") && exponent_text("-1e-7") && exponent_text("1e+0"));
+    }
+
+    #[test]
+    fn an_exact_number_whose_text_isnt_canonical_is_an_ordinary_object() {
+        for text in ["n/a", "007", "+5", "1E+20", "1e20", ""] {
+            let written = json!({"value": {"exactNumber": text}});
+            assert_eq!(decode(written.clone()), written, "{text}");
+            assert_eq!(written_data(decode(written)), json!({"value": {"~exactNumber": text}}), "{text}");
+        }
     }
 }

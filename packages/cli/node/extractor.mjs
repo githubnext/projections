@@ -137,15 +137,20 @@ const exactNumber = 'exactNumber'
 const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 /** The tags of a boxed number, string or boolean, which `JSON.stringify` writes as its primitive. */
 const boxed = /* @__PURE__ */ new Set(['[object Number]', '[object String]', '[object Boolean]'])
+/** A boxed primitive's value, as `JSON.stringify` writes it; any other value as it is. */
+function unboxed(value) {
+  if (typeof value === 'object' && value !== null && boxed.has(Object.prototype.toString.call(value))) return value.valueOf()
+  else return value
+}
 /**
- * What `JSON.stringify` writes for an object at `key`: what its `toJSON(key)` returns (a `Date`'s or a `URL`'s
- * string), a boxed primitive's value, or the object itself.
+ * What `JSON.stringify` writes for `value` at `key`, as it reads it once: what its `toJSON(key)` returns (a `Date`'s or
+ * a `URL`'s string), unboxed, or the value itself unboxed. A held number is itself, which the writer writes.
  */
 function serialized(value, key) {
+  if (typeof value !== 'object' || value === null || value instanceof HeldNumber) return value
   const toJSON = Reflect.get(value, 'toJSON')
-  if (typeof toJSON === 'function') return Reflect.apply(toJSON, value, [key])
-  else if (boxed.has(Object.prototype.toString.call(value))) return value.valueOf()
-  else return value
+  if (typeof toJSON === 'function') return unboxed(Reflect.apply(toJSON, value, [key]))
+  else return unboxed(value)
 }
 /** Whether `JSON.stringify` leaves an object's field out: an undefined, a function or a symbol. */
 const omitted = value => value === void 0 || typeof value === 'function' || typeof value === 'symbol'
@@ -190,15 +195,28 @@ function colliding(value) {
   if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === 'exactNumber') return entry
   else return void 0
 }
-/** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
-function writtenFields(fields) {
-  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, writtenValue(value, key)]))
+/** An object's fields as `JSON.stringify` reads them: each serialized once (`serialized`), and those it leaves out gone. */
+function kept(value) {
+  return Object.fromEntries(
+    Object.entries(value)
+      .map(([key, item]) => [key, serialized(item, key)])
+      .filter(([, item]) => !omitted(item)),
+  )
 }
 /**
- * `value` at `key` as the writer writes it: what `JSON.stringify` would write (`serialized`, once, as it calls
- * `toJSON()` once), with its numbers written and its reserved forms escaped among the fields it keeps.
+ * Each value of the `data` or `metadata` at `key`, serialized as `JSON.stringify` reads it, never the object itself:
+ * an item's `data` and the `metadata` aren't forms.
  */
-function writtenValue(value, key, own = true) {
+function writtenFields(fields, key) {
+  const effective = serialized(fields, key)
+  if (!isFields(effective)) return effective
+  else return Object.fromEntries(Object.entries(kept(effective)).map(([name, item]) => [name, writtenValue(item)]))
+}
+/**
+ * A value `JSON.stringify` has already read (`serialized`) as the writer writes it: its numbers written, and among each
+ * object's fields, read the same way before an escape is decided, its reserved forms escaped.
+ */
+function writtenValue(value) {
   if (value instanceof HeldNumber) return exact(value.text)
   if (typeof value === 'number' || typeof value === 'bigint') {
     const text = exactText(value)
@@ -206,13 +224,11 @@ function writtenValue(value, key, own = true) {
     else return exact(text)
   }
   if (typeof value !== 'object' || value === null) return value
-  const effective = own ? serialized(value, key) : value
-  if (effective !== value) return writtenValue(effective, key, false)
-  if (Array.isArray(value)) return value.map((item, index) => writtenValue(item, String(index)))
-  const kept = Object.fromEntries(Object.entries(value).filter(([, item]) => !omitted(item)))
-  const escaped = colliding(kept)
-  if (escaped === void 0) return writtenFields(kept)
-  else return {[`~${escaped[0]}`]: writtenValue(escaped[1], escaped[0])}
+  if (Array.isArray(value)) return value.map((item, index) => writtenValue(serialized(item, String(index))))
+  const fields = kept(value)
+  const escaped = colliding(fields)
+  if (escaped === void 0) return Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, writtenValue(item)]))
+  else return {[`~${escaped[0]}`]: writtenValue(escaped[1])}
 }
 /**
  * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
@@ -225,7 +241,7 @@ function written(document) {
     isFields(given.data)
       ? {
           ...given,
-          data: writtenFields(given.data),
+          data: writtenFields(given.data, 'data'),
         }
       : given
   const output = {
@@ -233,7 +249,7 @@ function written(document) {
     entities: document.entities.map(item),
     relationships: document.relationships.map(item),
   }
-  if (isFields(document.metadata)) output.metadata = writtenFields(document.metadata)
+  if (isFields(document.metadata)) output.metadata = writtenFields(document.metadata, 'metadata')
   return output
 }
 // src/extractor/exact-numbers-read.ts

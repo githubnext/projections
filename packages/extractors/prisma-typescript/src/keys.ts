@@ -2,7 +2,16 @@
 import type {ContractJson, Index, IndexColumn, Key} from './contract.ts'
 import {columnId, itemId, tableId} from './ids.ts'
 import {add, connect, tables, type ContractContext} from './items.ts'
-import {columnName, columnNames, isNamedBySchema, keyIdentity, orderedColumn, qualifiers, sortOrder, type KeyKind} from './key-identity.ts'
+import {
+  columnName,
+  columnNames,
+  isNamedBySchema,
+  keyIdentity,
+  orderedColumn,
+  shownQualifiers,
+  sortOrder,
+  type KeyKind,
+} from './key-identity.ts'
 
 export type {KeyKind} from './key-identity.ts'
 
@@ -35,7 +44,7 @@ function keyLabel(table: string, key: Key | Index, kind: KeyKind): string {
   if (key.name !== undefined && isNamedBySchema(table, key, kind)) return key.name
   if ('prefix' in key) {
     const shown = key.columns === undefined ? (key.expression ?? key.prefix) : key.columns.map(orderedColumn).join(', ')
-    return `${kind} (${shown})${qualifiers(key)}`
+    return `${kind} (${shown})${shownQualifiers(key)}`
   }
   return `${kind} (${columnNames(key).join(', ')})`
 }

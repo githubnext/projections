@@ -178,6 +178,54 @@ test('an index Prisma 8 named itself carries its access method, options and pred
   assert.equal(extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index').length, 7)
 })
 
+test('an index Prisma 8 named itself keeps its ID however its SQL and options are spelled, as Prisma does', async () => {
+  // Prisma compares SQL with its whitespace collapsed, keeping a line comment's line break, and an option's value as
+  // text, so these are each one index to Prisma, with one wire name.
+  assert.equal(generatedIdentity({columns: ['email'], prefix: 'p', where: 'deleted_at  IS\n  NULL '}), '["email"] where deleted_at IS NULL')
+  assert.equal(
+    generatedIdentity({columns: ['a'], prefix: 'p', where: 'a = 1 -- one\n\n   AND b = 2'}),
+    '["a"] where a = 1 -- one\nAND b = 2',
+  )
+  assert.equal(generatedIdentity({expression: ' lower(handle)\n', prefix: 'p'}), '"lower(handle)"')
+  assert.equal(
+    generatedIdentity({columns: ['slug'], prefix: 'p', type: 'btree', options: {fillfactor: 70}}),
+    '["slug"] using btree with {"fillfactor":"70"}',
+  )
+  assert.equal(
+    generatedIdentity({columns: ['body'], prefix: 'p', type: 'gin', options: {fastupdate: true}}),
+    generatedIdentity({columns: ['body'], prefix: 'p', type: 'gin', options: {fastupdate: 'on'}}),
+  )
+  // Its label and data keep the contract's spelling.
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))
+  try {
+    const contract = parseContract(await readFile(path.join(fixtures, 'qualified-indexes/prisma/contract.json'), 'utf8'), 'contract.json')
+    const namespace = contract.storage.namespaces.public
+    const articles = namespace?.entries.table?.articles
+    assert.ok(namespace && articles)
+    const indexes = (articles.indexes ?? []).map(index => {
+      if (index.where !== undefined) return {...index, where: 'deleted_at   IS NULL'}
+      if (index.options?.fillfactor === '70') return {...index, options: {fillfactor: 70}}
+      return index
+    })
+    const entries = {...namespace.entries, table: {...namespace.entries.table, articles: {...articles, indexes}}}
+    await mkdir(path.join(root, 'prisma'))
+    await writeFile(
+      path.join(root, 'prisma/contract.json'),
+      JSON.stringify({...contract, storage: {...contract.storage, namespaces: {public: {...namespace, entries}}}}),
+    )
+    const respelled = await extract({root, files: ['prisma/contract.json'], inputs: {}, trusted: false})
+    const original = await extract(request('qualified-indexes', ['prisma/contract.json']))
+    assert.deepEqual(ids(respelled), ids(original))
+    const article = (part: string) => entity(respelled, `constraint:table%3A%2Farticles/index/${percent(part)}`)
+    const partial = article('["email"] where deleted_at IS NULL')
+    assert.equal(partial?.label, 'index (email) where deleted_at   IS NULL')
+    assert.equal(partial.data?.where, 'deleted_at   IS NULL')
+    assert.deepEqual(article('["slug"] using btree with {"fillfactor":"70"}')?.data?.options, {fillfactor: 70})
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
 // prisma7-indexes' contract is what Prisma 8.0.0-rc.28's prisma7Schema emitted from its schema.prisma, with its
 // `createdAt(sort: Desc)` index added by hand in the form 8.0.0-rc.30 and later emit, since rc.28 refuses `sort`.
 // prisma-schema.json is the built-in prisma-schema's extraction of the same schema.prisma.

@@ -19,6 +19,8 @@ pub enum Language {
     Node,
     /// A Python 3 script (extract.py)
     Python,
+    /// A Java program (Extract.java, run with Java's source launcher, 17 or newer, against the Java extractor SDK's jar in lib/ beside it)
+    Java,
     /// A Go program (extract.go, run with go run)
     Go,
     /// A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself)
@@ -182,6 +184,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         (None, None, Some(language)) => Some(scaffold::Extractor::Starter(Some(match language {
             Language::Node => scaffold::Language::Node,
             Language::Python => scaffold::Language::Python,
+            Language::Java => scaffold::Language::Java,
             Language::Go => scaffold::Language::Go,
             Language::Swift => scaffold::Language::Swift,
         }))),
@@ -210,7 +213,7 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }),
         comparator: args_comparator,
         definition_directory: crate::project::path(&args.definition_directory),
-        checkout,
+        checkout: checkout.clone(),
         skills: crate::skill::install::Options {
             skip: args.no_skill,
             directory: args.skills_dir,
@@ -286,6 +289,9 @@ pub fn init(directory: &Path, args: Init) -> Result<()> {
         }
         if let Some(package) = &report.renderer {
             text.push_str(&report.renderer_package.note(&root.join(package).display().to_string()));
+        }
+        if let Some(sdk) = &report.java_sdk {
+            text.push_str(&sdk.note(crate::VERSION, checkout.as_deref()));
         }
     }
     // Adding parts to an existing projection asks for those parts, not the projection.

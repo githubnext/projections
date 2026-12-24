@@ -126,9 +126,7 @@ imports it and adds its conventions, without forking it:
   replace or remove one, with `before`, `after`, `replace` and `without`, and
   name it in a namespace of your own (`shop/soft-delete`): a stage's name is its
   namespace, a slash and its own name. `tableId`, `columnId` and `enumId` give
-  the IDs the default build uses, so your stage can link to what it built;
-  `keyIdentity`, `generatedIdentity`, `qualifiers`, `columnNames` and
-  `sortOrder` give a key's identity and read its columns as it does.
+  the IDs the default build uses, so your stage can link to what it built.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or

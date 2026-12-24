@@ -10,13 +10,13 @@ import {
   contractRequest,
   defaults,
   extract,
-  generatedIdentity,
   NEWEST_FORMAT_VERSION,
   parseContract,
   percent,
   type ContractRequest,
   type Extraction,
 } from '../src/index.ts'
+import {generatedIdentity} from '../src/key-identity.ts'
 
 const fixtures = fileURLToPath(new URL('fixtures/', import.meta.url))
 // prisma-schema's golden extraction of the Prisma 7 schema the prisma7 fixture's contract was emitted from.

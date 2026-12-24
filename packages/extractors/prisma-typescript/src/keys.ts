@@ -13,6 +13,7 @@ import {
   type KeyKind,
 } from './key-identity.ts'
 
+export {isDefaultName} from './key-identity.ts'
 export type {KeyKind} from './key-identity.ts'
 
 /** Prisma's spelling of an index's access method, as prisma-schema writes it; the contract writes it in lowercase. */

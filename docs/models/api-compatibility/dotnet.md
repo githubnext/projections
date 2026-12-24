@@ -82,7 +82,7 @@ Additional rules come from the
 | A record loses a compiler-generated member (CP0002), such as a no longer positional record's `Deconstruct`; gains one (`generated`): `additive` | `breaking` (binary, source) |
 | A generated member a record keeps, writes by hand instead or no longer writes by hand: judged by the member rules above (CP0017 for a parameter renamed) | as those rules say; `compatible` (`generated`) when a caller sees no change |
 | A member's type changes only in what the compiler reads and compiled code doesn't: tuple element names, `dynamic` for `object`, `nint` or `nuint` for `System.IntPtr` or `System.UIntPtr` (`compile-time-type`) | `breaking` (source); tuple element names that no caller can see: `compatible` (see [what compiled code sees](#what-compiled-code-sees)) |
-| A generic parameter is renamed, or a member's type changes only by such a name (`type-parameter-name`) | `compatible` |
+| A generic parameter is renamed, or a member's type changes only by such a name, with every generic parameter it names keeping its place (`type-parameter-name`) | `compatible` |
 | Only nullable annotations or formatting change (`annotations`) | `compatible` |
 
 Not reproduced: assembly identity (CP0003) and package-level checks (PKV), which
@@ -98,13 +98,18 @@ compiler reads. Tuple element names, `dynamic` and the native integer names
 earlier still finds the member: changing only them is never a binary break. The
 order of an unmanaged function pointer's calling conventions is the reverse: the
 compiler treats them as a set, but a compiled signature lists them in order. So
-when a member's type changes (CP0002), the comparator reads its text, without
-the names of its generic parameters, and classifies the change by what differs:
+when a member's type changes (CP0002), the comparator reads its text with each
+generic parameter's name replaced by its place, the scope that declares it and
+its position there, and classifies the change by what differs. It reads every
+type this way, even one whose text didn't change: from `Box<A, B>` to
+`Box<T, A>`, a return type that still reads `A` names the type's second generic
+parameter instead of its first, which compiled code and the compiler both see:
 
 <!-- prettier-ignore -->
 | What differs | Rule | Classification |
 |---|---|---|
-| Only the names of generic parameters | `type-parameter-name` | `compatible` |
+| Only the names of generic parameters, each in the same place | `type-parameter-name` | `compatible` |
+| Nothing in the text, but a generic parameter it names is in another place | CP0002 | `breaking` (binary, source) |
 | Only tuple element names, in a parameter passed by value to a constructor, or to an indexer of a struct or a `sealed` class, outside any generic argument or function pointer | `compile-time-type` | `compatible` |
 | Only tuple element names, `dynamic` for `object`, or `nint` and `nuint` for `System.IntPtr` and `System.UIntPtr`, anywhere else | `compile-time-type` | `breaking` (source) |
 | Only the order of unmanaged calling conventions | CP0002 | `breaking` (binary) |
@@ -157,6 +162,9 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | Tuple names in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |
 | A method's generic parameter renamed: plain, the second of two, to `@class`, abstract or in a function pointer | `C.M(1)`, an override, `C.M<int>(&Target)` | runs | compiles | `compatible` |
 | A type's generic parameter renamed, in a member's function pointer, and in the return type of a member four types deeper | `new C<int>().M(&Target)`, `Outer<int>.A.B.C.M()` | runs | compiles | `compatible` |
+| A type's generic parameters renamed so that `A` moves from first to second (`Box<A, B>` to `Box<T, A>`), in a return type and a property's type that still read `A` | `string s = new C<string, int>().Get("text");`, `string s = new C<string, int>().Value;` | `MissingMethodException` | CS0029 | `breaking` (binary, source) |
+| A return type that still reads `T` while `T` moves from the type's generic parameters to the method's (`C<T>.Read<U>(): T` to `C<V>.Read<T>(): T`) | `int n = new C<int>().Read<string>();` | `MissingMethodException` | CS0029 | `breaking` (binary, source) |
+| Control: a type's first generic parameter renamed in place (`A Get(A)` in `C<A, B>` to `T Get(T)` in `C<T, B>`) | `new C<string, int>().Get("text")`, as a method group too | runs | compiles | `compatible` |
 | Tuple names in a return type, renamed with the generic parameter one shares a name with (`(int T, int b) M<T>()`) | `C.M<int>().T` | runs | CS1061 | `breaking` (source) |
 | `dynamic` return type to `object` | `C.M().Length` | runs | CS1061 | `breaking` (source) |
 | `object` to `dynamic` in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |

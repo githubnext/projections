@@ -337,6 +337,29 @@
     },
     {
       "after": [
+        "M:Pair`2.Put"
+      ],
+      "before": [
+        "M:Pair`2.Put"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Pair`2",
+          "contains:T:Pair`2:M:Pair`2.Put"
+        ],
+        "before": [
+          "T:Pair`2",
+          "contains:T:Pair`2:M:Pair`2.Put"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Pair`2.Put",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Parameter `p`'s type `System.Func<A, B, A>` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2, `B` was the declaring type's generic parameter 2 and is now the declaring type's generic parameter 1."
+    },
+    {
+      "after": [
         "P:Base.Id"
       ],
       "before": [
@@ -403,6 +426,82 @@
       "id": "P:Base.Name",
       "status": "modified",
       "summary": "Additive: Gained a getter."
+    },
+    {
+      "after": [
+        "P:Outer`1.Inner.Value"
+      ],
+      "before": [
+        "P:Outer`1.Inner.Value"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Outer`1",
+          "T:Outer`1.Inner",
+          "contains:T:Outer`1.Inner:P:Outer`1.Inner.Value",
+          "contains:T:Outer`1:T:Outer`1.Inner"
+        ],
+        "before": [
+          "T:Outer`1",
+          "T:Outer`1.Inner",
+          "contains:T:Outer`1.Inner:P:Outer`1.Inner.Value",
+          "contains:T:Outer`1:T:Outer`1.Inner"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "P:Outer`1.Inner.Value",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Type `K` kept its text but names something else: `K` was an enclosing type's generic parameter 1 and is now not a generic parameter."
+    },
+    {
+      "after": [
+        "T:Outer`1"
+      ],
+      "before": [
+        "T:Outer`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Outer`1",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `K` was renamed to `V`."
+    },
+    {
+      "after": [
+        "T:Outer`1.Inner"
+      ],
+      "before": [
+        "T:Outer`1.Inner"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Outer`1",
+          "contains:T:Outer`1:T:Outer`1.Inner"
+        ],
+        "before": [
+          "T:Outer`1",
+          "contains:T:Outer`1:T:Outer`1.Inner"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "T:Outer`1.Inner",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
+        "T:Pair`2"
+      ],
+      "before": [
+        "T:Pair`2"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Pair`2",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `A` was renamed to `B`; Type parameter `B` was renamed to `A`."
     }
   ],
   "groups": [],
@@ -635,6 +734,25 @@
           "level": "breaking",
           "reason": "Became `sealed` in its interface"
         },
+        "M:Pair`2.Put": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `p`'s type `System.Func<A, B, A>` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2, `B` was the declaring type's generic parameter 2 and is now the declaring type's generic parameter 1",
+              "rule": "CP0002"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `p`'s type `System.Func<A, B, A>` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2, `B` was the declaring type's generic parameter 2 and is now the declaring type's generic parameter 1"
+        },
         "P:Base.Id": {
           "findings": [
             {
@@ -675,12 +793,69 @@
           ],
           "level": "additive",
           "reason": "Gained a getter"
+        },
+        "P:Outer`1.Inner.Value": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Type `K` kept its text but names something else: `K` was an enclosing type's generic parameter 1 and is now not a generic parameter",
+              "rule": "CP0002"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Type `K` kept its text but names something else: `K` was an enclosing type's generic parameter 1 and is now not a generic parameter"
+        },
+        "T:Outer`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `K` was renamed to `V`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `K` was renamed to `V`"
+        },
+        "T:Outer`1.Inner": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
+        "T:Pair`2": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `A` was renamed to `B`",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `B` was renamed to `A`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `A` was renamed to `B`; Type parameter `B` was renamed to `A`"
         }
       },
       "counts": {
         "additive": 3,
-        "breaking": 9,
-        "compatible": 6,
+        "breaking": 11,
+        "compatible": 9,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -711,9 +886,14 @@
         "M:Final.Go",
         "M:IStore.Describe",
         "M:IStore.Parse(System.String)",
+        "M:Pair`2.Put",
         "P:Base.Id",
         "P:Base.Key",
-        "P:Base.Name"
+        "P:Base.Name",
+        "P:Outer`1.Inner.Value",
+        "T:Outer`1",
+        "T:Outer`1.Inner",
+        "T:Pair`2"
       ],
       "kind": "restructure"
     }

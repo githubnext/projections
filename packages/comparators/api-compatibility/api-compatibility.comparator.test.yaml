@@ -354,12 +354,14 @@ cases:
           summary: 'Breaking (binary, source): Changed from `class` to `struct`.'
     snapshot: snapshots/dotnet-types.json
   - name: .NET member rules
+    # The snapshot holds Pair's and Outer's summaries: IDs that, unlike Roslyn's, don't spell out a parameter's
+    # generic places, and a name that stops being a generic parameter two types out.
     before: fixtures/dotnet-members-before.json
     after: fixtures/dotnet-members-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 9, additive: 3, compatible: 6, unknown: 0}
+          counts: {breaking: 11, additive: 3, compatible: 9, unknown: 0}
       changes:
         - id: M:Base.Run
           summary: 'Breaking (binary, source): Is no longer `abstract` or `virtual`.'
@@ -381,7 +383,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 18, additive: 0, compatible: 11, unknown: 0}
+          counts: {breaking: 21, additive: 0, compatible: 16, unknown: 0}
     snapshot: snapshots/dotnet-compiled-types.json
   - name: Go type rules
     before: fixtures/go-types-before.json

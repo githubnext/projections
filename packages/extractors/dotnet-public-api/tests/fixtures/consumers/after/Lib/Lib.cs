@@ -51,6 +51,13 @@ public class GenericNested<U>
     public class A { public class B { public class C { public static U M() => default; } } }
 }
 
+// Generic parameters renamed so that a name keeps its text but moves to another place: A to the second position, T
+// from the type's list to the method's. GenericSlotKeep renames A to T in place, as the control.
+public class GenericSlotMove<T, A> { public A Get(T p) => default; }
+public class GenericSlotMoveProperty<T, A> { public A Value { get; set; } }
+public class GenericScopeMove<V> { public T Read<T>() => default; }
+public class GenericSlotKeep<T, B> { public T Get(T p) => p; }
+
 // dynamic and object, swapped from A.
 public static class DynamicReturn { public static object M() => "text"; }
 public static unsafe class DynamicPointerParameter { public static void M(delegate*<dynamic, void> p) { } }

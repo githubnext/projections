@@ -23,7 +23,12 @@
     {"id":"P:Base.Key","kind":"property","label":"Key","data":{"signature":"public string Key { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"string"},"access":{"read":"public"}}}},
     {"id":"M:IStore.Describe","kind":"method","label":"Describe","data":{"signature":"sealed string Describe() => \"\"","contract":{"declaration":"method","term":"method","visibility":"public","native":{"sealed":true},"signatures":[{"parameters":[],"returns":{"text":"string"}}]}}},
     {"id":"M:IStore.Parse(System.String)","kind":"method","label":"Parse","data":{"signature":"static IStore Parse(string text) => null","contract":{"declaration":"method","term":"method","visibility":"public","static":true,"signatures":[{"parameters":[{"name":"text","type":{"text":"string"},"optional":false,"variadic":false,"passing":"value"}],"returns":{"text":"IStore"}}]}}},
-    {"id":"M:Base.Concat(System.String[])","kind":"method","label":"Concat","data":{"signature":"public string Concat(params string[] items)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"items","type":{"text":"string[]"},"optional":false,"variadic":true,"passing":"value"}],"returns":{"text":"string"}}]}}}
+    {"id":"M:Base.Concat(System.String[])","kind":"method","label":"Concat","data":{"signature":"public string Concat(params string[] items)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"items","type":{"text":"string[]"},"optional":false,"variadic":true,"passing":"value"}],"returns":{"text":"string"}}]}}},
+    {"id":"T:Pair`2","kind":"type","label":"Pair`2","data":{"signature":"public class Pair<B, A>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"B"},{"constraints":[],"name":"A"}]}}},
+    {"id":"M:Pair`2.Put","kind":"method","label":"Put","data":{"signature":"public void Pair<B, A>.Put(System.Func<A, B, A> p)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"p","optional":false,"passing":"value","type":{"text":"System.Func<A, B, A>"},"variadic":false}],"returns":{"text":"System.Void"}}]}}},
+    {"id":"T:Outer`1","kind":"type","label":"Outer`1","data":{"signature":"public class Outer<V>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"V"}]}}},
+    {"id":"T:Outer`1.Inner","kind":"type","label":"Inner","data":{"signature":"public class Outer<V>.Inner","contract":{"declaration":"class","term":"class","visibility":"public"}}},
+    {"id":"P:Outer`1.Inner.Value","kind":"property","label":"Value","data":{"signature":"public K Outer<V>.Inner.Value { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"K"},"access":{"read":"public"}}}}
   ],
   "relationships": [
     {"id":"contains:T:Base:M:Base.Run","kind":"contains","from":"T:Base","to":"M:Base.Run"},
@@ -42,6 +47,9 @@
     {"id":"contains:T:Base:P:Base.Id","kind":"contains","from":"T:Base","to":"P:Base.Id"},
     {"id":"contains:T:Base:P:Base.Key","kind":"contains","from":"T:Base","to":"P:Base.Key"},
     {"id":"contains:T:IStore:M:IStore.Describe","kind":"contains","from":"T:IStore","to":"M:IStore.Describe"},
-    {"id":"contains:T:IStore:M:IStore.Parse(System.String)","kind":"contains","from":"T:IStore","to":"M:IStore.Parse(System.String)"}
+    {"id":"contains:T:IStore:M:IStore.Parse(System.String)","kind":"contains","from":"T:IStore","to":"M:IStore.Parse(System.String)"},
+    {"id":"contains:T:Pair`2:M:Pair`2.Put","kind":"contains","from":"T:Pair`2","to":"M:Pair`2.Put"},
+    {"id":"contains:T:Outer`1:T:Outer`1.Inner","kind":"contains","from":"T:Outer`1","to":"T:Outer`1.Inner"},
+    {"id":"contains:T:Outer`1.Inner:P:Outer`1.Inner.Value","kind":"contains","from":"T:Outer`1.Inner","to":"P:Outer`1.Inner.Value"}
   ]
 }

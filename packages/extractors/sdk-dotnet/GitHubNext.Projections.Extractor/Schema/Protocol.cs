@@ -341,6 +341,15 @@ public sealed partial class Extraction
     [JsonPropertyName("metadata")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public JsonObject? Metadata { get; set; }
+
+    /// <summary>
+    /// The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds
+    /// escaped, and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each one-key
+    /// object whose key is a reserved name after any <c>~</c>, as a writer would have, and declares the name.
+    /// </summary>
+    [JsonPropertyName("reservedForms")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? ReservedForms { get; set; }
 }
 
 /// <summary>

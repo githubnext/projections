@@ -42,9 +42,13 @@ export const labelFormats = ['code', 'text'] as const
 export type LabelFormat = (typeof labelFormats)[number]
 /** The format of a label nothing declares one for: the item's own fields, nor its kind in a declared vocabulary. */
 export const undeclaredLabelFormat: LabelFormat = 'code'
+/** The names the extractions contract reserves in free-form data ("Reserved forms"), in canonical (sorted) order. */
+export const reservedFormNames = ['exactNumber'] as const
+/** The field an extraction or a definition declares the reserved forms its free-form data holds in. */
+export const reservedFormsField = 'reservedForms'
 /**
  * A number past ±(2^53 − 1), or an integer-valued double of that magnitude, written exactly: its canonical text, an
- * integer's decimal digits or a double as ECMAScript writes it (`1e+308`). The protocol's first reserved form, and a
+ * integer's exact digits or a double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`). The protocol's first reserved form, and a
  * `Json` object like any other: SDK output writers produce it, and a real one-key object whose key is `~*exactNumber` is
  * escaped with one more `~`.
  */

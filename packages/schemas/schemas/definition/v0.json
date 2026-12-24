@@ -74,6 +74,10 @@
     },
     "renderer": {"$ref": "#/$defs/renderer"},
     "inputs": {"$ref": "https://schemas.projections.githubnext.com/extraction/v0.json#/$defs/data"},
+    "reservedForms": {
+      "$ref": "https://schemas.projections.githubnext.com/extraction/v0.json#/$defs/reservedForms",
+      "description": "The reserved forms (see \"Reserved forms\" in the extractions contract) its `inputs` and comparator options hold escaped, and hold as forms. Without it, none: they are read literally."
+    },
     "correspondence": {
       "type": "object",
       "additionalProperties": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true},

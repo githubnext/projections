@@ -1,6 +1,7 @@
 //! Projection definitions: validation, defaults and the files they name.
 
 use anyhow::{Context, Result, ensure};
+use projections_engine::reserved_forms;
 use serde_json::{Map, Value, json};
 
 use super::tokens;
@@ -110,6 +111,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
             "configuration",
             "tokens",
             "presentation",
+            reserved_forms::FIELD,
         ],
         "Projection definition",
     )?;
@@ -133,11 +135,15 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
         }
         result["inputs"] = inputs;
     }
-    if let Some(correspondence) = value.get("correspondence") {
-        result["correspondence"] = normalized_correspondence(correspondence)?;
-    }
-    if let Some(execution) = value.get("execution") {
-        result["execution"] = normalized_execution(execution)?;
+    let normalized: [(&str, fn(&Value) -> Result<Value>); 3] = [
+        ("correspondence", normalized_correspondence),
+        (reserved_forms::FIELD, normalized_reserved_forms),
+        ("execution", normalized_execution),
+    ];
+    for (key, normalize) in normalized {
+        if let Some(field) = value.get(key) {
+            result[key] = normalize(field)?;
+        }
     }
     project_glob_fields(value, &mut result)?;
     tokens::normalize(value, &mut result)?;
@@ -145,6 +151,17 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
         result["presentation"] = presentation_defaults(presentation)?;
     }
     Ok(result)
+}
+
+/// The reserved forms a definition's `inputs` and comparator options hold escaped and written ("Reserved forms" in the
+/// extractions contract): each known and declared once, in canonical order.
+fn normalized_reserved_forms(declared: &Value) -> Result<Value> {
+    let pointer = format!("/{}", reserved_forms::FIELD);
+    let names = reserved_forms::declared(declared, &pointer).map_err(|failure| FieldError {
+        pointer: failure[0].path.clone(),
+        message: format!("{}: {}", reserved_forms::FIELD, failure[0].message),
+    })?;
+    Ok(json!(names))
 }
 
 /// A definition's `renderer`: a built-in renderer's name, a custom renderer's package (`source`), or its built bundle.

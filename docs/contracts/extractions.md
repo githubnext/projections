@@ -3,8 +3,9 @@
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
 `relationships`, along with optional `volatile`, `missingInputs`, `presence`,
-and `metadata` fields; `failure` and `warnings` are reserved for what the
-extractor protocol carries beside an extraction (see
+`metadata` and [`reservedForms`](#which-extractions-hold-reserved-forms) fields;
+`failure` and `warnings` are reserved for what the extractor protocol carries
+beside an extraction (see
 [failures and warnings](extractors.md#failures-and-warnings)) and are never its
 fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
 `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
@@ -134,15 +135,17 @@ canonical text.
   1), or an integer-valued double of that magnitude. A number in range is always
   a plain JSON number, so an extraction that holds none is written exactly as
   before.
-- **Canonical text.** A function of the value, never of how the source spelled
-  it, so the same number is always the same string. An integer is its decimal
-  digits, with `-` when negative and no `+` or leading zeros
-  (`"-9223372036854775808"`). A double is written as
-  [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785#section-3.2.2.3) (and
-  ECMAScript's `Number#toString`) writes it: its shortest round-trip digits as
-  an integer below `1e21` (`"9007199254740992"`), and in exponent form from
-  there (`"1e+308"`). The text matches the extraction schema's
-  `$defs/exactNumber`.
+- **Canonical text.** A function of the value and its numeric type, never of how
+  the source spelled it, so the same number is always the same string, and an
+  integer and a double never share one. An integer is its exact decimal digits,
+  with `-` when negative and no `+`, leading zeros or exponent
+  (`"-9223372036854775808"`). A double is its shortest round-trip digits
+  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785#section-3.2.2.3)), always
+  in exponent form, as ECMAScript's `Number#toExponential()` writes it
+  (`"1e+308"`, `"9.223372036854776e+18"`), which JavaScript's `Number()` reads
+  back exactly. So the double 2^63 (`"9.223372036854776e+18"`) and the integer
+  9223372036854776000 (`"9223372036854776000"`) differ. The text matches the
+  extraction schema's `$defs/exactNumber`.
 - **Who writes it.** Each extractor SDK's output writer converts the numbers an
   extractor holds as it writes the extraction, so extractors never build the
   form themselves. A writer keeps what it's given: an integer already read into
@@ -151,11 +154,11 @@ canonical text.
   it writes the form itself.
 - **Comparison.** Because the text is canonical, the Engine's structural
   comparison is exact: two exact numbers are equal exactly when their numbers
-  are, and a value that crosses the range between revisions is a number on one
-  side and an exact number on the other, so it's modified. The Engine doesn't
-  interpret the form. It's an object like any other, and an extractor that
-  writes the bare number still gets `unsafe-integer`, whose message names this
-  form.
+  and numeric types are, and a value that crosses the range between revisions is
+  a number on one side and an exact number on the other, so it's modified. The
+  Engine doesn't interpret the form. It's an object like any other, and an
+  extractor that writes the bare number still gets `unsafe-integer`, whose
+  message names this form.
 - **Reading.** A renderer that reads the form shows its text as the number, and
   unescapes a [collision](#reserved-forms). One that doesn't shows the object,
   which is visible rather than wrong.
@@ -186,10 +189,35 @@ only objects of exactly that shape, and never fails.
 
 - Each extractor SDK's output writer escapes as it writes, before it writes its
   own reserved forms, so no extractor or builder escapes for itself.
-- `inputs` and comparator options are written by people, so their author escapes
-  a colliding object, and the SDK helpers that read them strip one `~`.
-- The Engine neither escapes nor unescapes. Digests and comparisons cover the
-  written, escaped form, which is canonical.
+- `data` and `metadata` themselves are never forms or escaped; the values inside
+  them are, however deep.
+
+### Which extractions hold reserved forms
+
+An extraction written before a name was reserved can hold a literal object with
+that name, which a reader would misread as the form, or unescape. So an
+extraction declares, in its optional top-level `reservedForms`, the reserved
+names its writer escaped and wrote (`"reservedForms": ["exactNumber"]`), each
+listed above and declared once. An extraction without the field declares none.
+
+When the Engine reads an extraction, it escapes every listed name the extraction
+doesn't declare, in its items' `data` and its `metadata`, as a writer that knew
+the name would have, and then declares each name it escaped, so reading the
+result again escapes nothing more. It interprets nothing. An extraction without
+such an object is unchanged, and so is its digest. After that, a single-key
+`exactNumber` object is always an exact number, however old the extraction, so
+renderers, the kit, comparators and the CLI read normalized extractions with no
+version check. An old literal `{"exactNumber": "9223372036854775807"}` becomes
+`{"~exactNumber": "9223372036854775807"}`, so it never compares equal to a new
+exact number. The Engine rejects a name it doesn't list
+(`unknown-reserved-form`) and one declared twice (`duplicate-reserved-form`).
+Digests and comparisons cover the escaped form, which is canonical.
+
+A definition's `inputs` and a comparator's options have no writer: people write
+them. A definition opts in with the same `reservedForms` field, and its author
+then escapes a colliding object; without it, they are read literally. A name
+added to the list later is declared only by writers that know it, so older
+extractions are upgraded the same way.
 
 ## Label formats
 

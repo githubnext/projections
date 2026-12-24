@@ -27,9 +27,10 @@ import {
   maxVersionAttributes,
   minDurationMs,
   type BuiltinComparatorId as BuiltinId,
+  reservedFormsField,
 } from '../constants.js'
 import {GoOrmSchemaConventionsSchema, PrismaSchemaConventionsSchema} from './conventions.js'
-import {Data} from './extraction.js'
+import {Data, ReservedFormsSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary, MaxTimeoutMs, NonBlank} from './support.js'
 
 const document = 'definition'
@@ -417,6 +418,12 @@ export const DefinitionSchema = define(
       ),
       renderer: RendererReference,
       inputs: Type.Optional(Data),
+      [reservedFormsField]: Type.Optional(
+        annotated(ReservedFormsSchema, {
+          description:
+            'The reserved forms (see "Reserved forms" in the extractions contract) its `inputs` and comparator options hold escaped, and hold as forms. Without it, none: they are read literally.',
+        }),
+      ),
       correspondence: Type.Optional(Dictionary(Type.Array(NonEmpty, {minItems: 1, uniqueItems: true}), {propertyNames: {minLength: 1}})),
       execution: Type.Optional(
         Closed({

@@ -43,7 +43,8 @@ class LayoutTest(unittest.TestCase):
             located(named({"hatch": {"build": {"targets": {"wheel": {"packages": ["src/acme"]}}}}}), tree),
             [("acme", "src/acme", False, "tool.hatch.build.targets.wheel.packages")],
         )
-        self.assertEqual(located(named({"poetry": {"packages": [{"include": "acme", "from": "src"}]}}), tree)[0][1], "src/acme")
+        poetry = {"poetry": {"packages": [{"include": "acme", "from": "src"}]}}
+        self.assertEqual(located(named(poetry), tree)[0][1], "src/acme")
         self.assertEqual(located(named({"flit": {"module": {"name": "acme"}}}), tree)[0][1], "src/acme")
         uv = {"uv": {"build-backend": {"module-name": "other", "module-root": "lib"}}}
         self.assertEqual(located(named(uv), tree)[0][1], "lib/other")

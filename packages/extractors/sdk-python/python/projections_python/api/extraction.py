@@ -86,7 +86,8 @@ class Api:
             try:
                 text = self.request.read_text(manifest_path)
             except Exception as error:
-                raise failing("A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB", error, manifest_path) from error
+                summary = "A pyproject.toml can't be read: save it as UTF-8, at most 32 MiB"
+                raise failing(summary, error, manifest_path) from error
             try:
                 self.manifest = manifest(text)
             except Exception as error:

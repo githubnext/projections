@@ -135,8 +135,7 @@ pub fn generated_values(extraction: &Value) -> Vec<Generated> {
             id: found.id.to_owned(),
             declared: found.declared.to_owned(),
             path: found.path,
-            // As the extractor wrote it, so the digest is the one it computed before its writer escaped a part.
-            basis: basis_digest(&super::reserved::unescaped(to_value(found.basis))).expect("a validated basis canonicalizes"),
+            basis: basis_digest(&to_value(found.basis)).expect("a validated basis canonicalizes"),
             value: to_value(found.value),
         })
         .collect()

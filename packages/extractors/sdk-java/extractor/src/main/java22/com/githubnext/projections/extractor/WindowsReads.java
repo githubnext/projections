@@ -96,7 +96,8 @@ final class WindowsReads {
                 if ((attributes & ATTRIBUTE_REPARSE_POINT) != 0) {
                     throw new FileSystemException(shown.toString(), null, "a symlink or junction, which reads never follow");
                 } else if ((attributes & ATTRIBUTE_DIRECTORY) == 0) {
-                    throw new FileSystemException(shown.toString(), null, "a parent isn't a directory");
+                    // As the SecureDirectoryStream walk says of a FIFO or another file where a directory should be.
+                    throw new IOException("Not a regular file or directory: " + shown + ": a parent isn't a directory");
                 }
             }
             path = path + "\\" + segments.get(segments.size() - 1);

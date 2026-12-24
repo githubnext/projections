@@ -137,7 +137,10 @@ final class PosixReads {
         if (error == flags.loop()) {
             throw new FileSystemException(shown.toString(), null, "a symlink, which reads never follow");
         } else if (error == NOT_A_DIRECTORY) {
-            throw new FileSystemException(shown.toString(), null, "a parent isn't a directory");
+            // Linux says this of a symlink opened as a directory without following it, too. The wording is the
+            // SecureDirectoryStream walk's for a FIFO or another file where a directory should be.
+            throw new IOException("Not a regular file or directory: " + shown
+                    + ": a parent is a symlink, which reads never follow, or isn't a directory");
         } else if (error == NO_ENTRY) {
             throw new NoSuchFileException(shown.toString());
         } else {

@@ -196,7 +196,22 @@ final class PathsTest {
     @Test
     void returnsPromptlyWhenAReadStalledOnAFifoIsInterrupted() throws Exception {
         Path root = Files.createTempDirectory("projections-java-fifo-interrupt");
-        if (!NoFollow.available(root) || new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() != 0) {
+        if (new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() != 0) {
+            return;
+        }
+        List<String> segments = List.of("pipe", "a.txt");
+        Path shown = root.resolve("pipe/a.txt");
+        if (NativeReads.available()) {
+            // The operating system's calls open a directory with O_DIRECTORY and O_NONBLOCK: a FIFO is refused at once.
+            java.io.IOException refused = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, segments, shown, 8));
+            assertTrue(!(refused instanceof NoFollow.StalledException), refused.toString());
+            assertTrue(refused.getMessage().startsWith("Not a regular file or directory: "), refused.getMessage());
+        }
+        boolean secure;
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
+            secure = stream instanceof java.nio.file.SecureDirectoryStream;
+        }
+        if (!secure) {
             return;
         }
         Thread reading = Thread.currentThread();
@@ -210,13 +225,19 @@ final class PathsTest {
         });
         long start = System.nanoTime();
         interrupter.start();
-        // Opening the FIFO as a directory waits for a writer that never comes; the interrupt gives up on it.
-        NoFollow.StalledException stalled = assertThrows(
-                NoFollow.StalledException.class, () -> NoFollow.readBeneath(root, List.of("pipe", "a.txt"), root.resolve("pipe/a.txt"), 8));
-        assertTrue(stalled.getMessage().startsWith("Interrupted opening "), stalled.getMessage());
-        assertTrue(Thread.interrupted(), "the interrupt stays set for the caller");
-        assertTrue(System.nanoTime() - start < 10_000_000_000L, "the read returned rather than waited for a writer");
-        interrupter.join();
+        try {
+            // SecureDirectoryStream opens the FIFO as a directory without O_NONBLOCK, waiting for a writer that never
+            // comes; the interrupt gives up on it.
+            NoFollow.StalledException stalled = assertThrows(
+                    NoFollow.StalledException.class, () -> NoFollow.readBeneath(root, segments, shown, 8));
+            assertTrue(stalled.getMessage().startsWith("Interrupted opening "), stalled.getMessage());
+            assertTrue(Thread.currentThread().isInterrupted(), "the interrupt stays set for the caller");
+            assertTrue(System.nanoTime() - start < 10_000_000_000L, "the read returned rather than waited for a writer");
+        } finally {
+            interrupter.join();
+            // The interrupt was this test's own: no later test sees it.
+            Thread.interrupted();
+        }
     }
 
     @Test
@@ -243,7 +264,8 @@ final class PathsTest {
             return;
         }
         // A link at any component is refused, never followed: in the middle of the path and at its end.
-        assertThrows(java.nio.file.FileSystemException.class, () -> NativeReads.read(root, List.of("a", "linked", "c.txt"), shown, 8));
+        java.io.IOException middle = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "linked", "c.txt"), shown, 8));
+        assertTrue(middle.getMessage().contains("symlink"), middle.getMessage());
         assertThrows(java.nio.file.FileSystemException.class, () -> NativeReads.read(root, List.of("a", "link.txt"), shown, 8));
         if (new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() == 0) {
             long start = System.nanoTime();

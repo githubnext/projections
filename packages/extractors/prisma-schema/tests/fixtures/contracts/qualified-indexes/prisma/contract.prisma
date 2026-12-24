@@ -14,6 +14,8 @@ model Article {
 
   @@index([slug])
   @@index([slug], type: "hash")
+  @@index([slug], type: "btree", options: { fillfactor: "70" })
+  @@index([slug], type: "btree", options: { fillfactor: "90" })
   @@index([slugDesc])
   @@index([email])
   @@index([email], where: sql`deleted_at IS NULL`)

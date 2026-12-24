@@ -255,6 +255,60 @@
     {
       "confidence": "authoritative",
       "data": {
+        "algorithm": "BTree",
+        "databaseName": "articles_slug_idx_af61b1bf",
+        "fields": [
+          {
+            "name": "slug"
+          }
+        ],
+        "indexType": "normal",
+        "options": {
+          "fillfactor": "90"
+        },
+        "table": "table:/articles",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "id": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2290%22%7D",
+      "kind": "constraint",
+      "label": "index (slug) using btree with {\"fillfactor\":\"90\"}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "algorithm": "BTree",
+        "databaseName": "articles_slug_idx_db8eb885",
+        "fields": [
+          {
+            "name": "slug"
+          }
+        ],
+        "indexType": "normal",
+        "options": {
+          "fillfactor": "70"
+        },
+        "table": "table:/articles",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "id": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2270%22%7D",
+      "kind": "constraint",
+      "label": "index (slug) using btree with {\"fillfactor\":\"70\"}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "algorithm": "Hash",
         "databaseName": "articles_slug_idx_ed06ab78",
         "fields": [
@@ -285,7 +339,7 @@
       "The contract records no source locations or documentation comments: evidence names the contract without a line, and conventions read no documentation tags.",
       "Native types are inferred from the database types the contract records: one that restates its Prisma scalar's default (a String's text on PostgreSQL) reads as none.",
       "Implicit many-to-many relations are relationships, not their join tables.",
-      "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its columns, orders, type and predicate."
+      "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its content: its columns and their orders (or an expression index's SQL), type, options and predicate."
     ],
     "sources": [
       "prisma/contract.json"
@@ -486,6 +540,58 @@
       ],
       "from": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D",
       "id": "constrains:constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2522%255D/column%3Atable%253A%252Farticles%2Fslug/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Farticles/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "table:/articles",
+      "id": "contains:table%3A%2Farticles/constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2522%255D%2520using%2520btree%2520with%2520%257B%2522fillfactor%2522%253A%252290%2522%257D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2290%22%7D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2290%22%7D",
+      "id": "constrains:constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2522%255D%2520using%2520btree%2520with%2520%257B%2522fillfactor%2522%253A%252290%2522%257D/column%3Atable%253A%252Farticles%2Fslug/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Farticles/slug"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "table:/articles",
+      "id": "contains:table%3A%2Farticles/constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2522%255D%2520using%2520btree%2520with%2520%257B%2522fillfactor%2522%253A%252270%2522%257D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2270%22%7D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D%20using%20btree%20with%20%7B%22fillfactor%22%3A%2270%22%7D",
+      "id": "constrains:constraint%3Atable%253A%252Farticles%2Findex%2F%255B%2522slug%2522%255D%2520using%2520btree%2520with%2520%257B%2522fillfactor%2522%253A%252270%2522%257D/column%3Atable%253A%252Farticles%2Fslug/",
       "kind": "constrains",
       "to": "column:table%3A%2Farticles/slug"
     },

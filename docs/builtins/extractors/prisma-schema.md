@@ -95,15 +95,17 @@ identified by its columns, as an unnamed one is; one the schema named (`map:`)
 by its name. An index Prisma 8 named itself (written without `map:`, so Prisma
 hashes its content into the name) is identified by its columns, each its name as
 JSON with its order after the quotes (`["placed_at" desc nulls last]`), then
-` using <type>` and ` where <predicate>` when it has them
-(`["slug"] using hash`), so indexes on the same columns stay apart, and a column
-named `placed_at desc` (`["placed_at desc"]`) stays apart from a sorted one; an
-expression index by the name the schema gave it, as JSON
-(`"accounts_handle_lower"`). A partial index's predicate is `data.where`, and an
-expression index's SQL `data.expression`. One case still collides: an index with
-Prisma 7's conventional name, written with `map:`, beside an index Prisma 8
-named on the same columns with no order, type or predicate. The extraction keeps
-the first; give it another `map:` name, or drop its `map:`.
+` using <type>`, ` with <options>` (JSON with its keys sorted) and
+` where <predicate>` when it has them (`["slug"] using hash`,
+`["slug"] using btree with {"fillfactor":"70"}`), as Prisma tells its indexes
+apart, so indexes on the same columns stay apart, and a column named
+`placed_at desc` (`["placed_at desc"]`) stays apart from a sorted one; an
+expression index by its SQL, as JSON (`unique/"lower(handle)"`). A partial
+index's predicate is `data.where`, an expression index's SQL `data.expression`,
+and an index type's options `data.options`. One case still collides: an index
+with Prisma 7's conventional name, written with `map:`, beside an index Prisma 8
+named on the same columns with no order, type, options or predicate. The
+extraction keeps the first; give it another `map:` name, or drop its `map:`.
 
 ## Options
 

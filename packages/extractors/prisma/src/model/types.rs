@@ -109,7 +109,9 @@ pub enum IndexKind {
     Fulltext,
 }
 
+/// A primary key, unique constraint or index. More fields may come, so build one with [`Index::new`] and set the rest.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Index {
     pub kind: IndexKind,
     pub db_name: Option<String>,
@@ -119,7 +121,8 @@ pub struct Index {
     pub span: Span,
     /// A Prisma 8 contract's index that Prisma named itself: the prefix it hashed into the name (`orders_placed_at_idx`
     /// of `orders_placed_at_idx_3f9a0c21`). Such an index is identified by its columns with their orders and its
-    /// qualifiers ([`Index::method`], [`Index::predicate`]), or by this prefix in place of an expression index's columns.
+    /// qualifiers ([`Index::method`], [`Index::options`], [`Index::predicate`]), or by its [`Index::expression`] in place
+    /// of columns, as Prisma identifies it (two with one prefix and different content are two indexes).
     pub prefix: Option<String>,
     /// A Prisma 8 contract's index type as the contract writes it (`hash`, `fullText`).
     pub method: Option<String>,
@@ -127,6 +130,35 @@ pub struct Index {
     pub predicate: Option<String>,
     /// An expression index's SQL, in place of fields.
     pub expression: Option<String>,
+    /// A Prisma 8 contract's options of the index's type (`{"fillfactor": "70"}`), as the contract writes them.
+    pub options: Option<Value>,
+}
+
+impl Index {
+    /// An index of `kind` declared at `span`, with no name, fields, algorithm or Prisma 8 qualifiers yet.
+    ///
+    /// ```
+    /// use projections_extractor_prisma::{Index, IndexKind, Span};
+    ///
+    /// let mut index = Index::new(IndexKind::Normal, Span { file: 0, line: 1 });
+    /// index.db_name = Some("posts_slug".to_owned());
+    /// assert!(index.fields.is_empty());
+    /// ```
+    pub fn new(kind: IndexKind, span: Span) -> Self {
+        Index {
+            kind,
+            db_name: None,
+            fields: Vec::new(),
+            algorithm: None,
+            clustered: None,
+            span,
+            prefix: None,
+            method: None,
+            predicate: None,
+            expression: None,
+            options: None,
+        }
+    }
 }
 
 #[derive(Debug)]

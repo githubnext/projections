@@ -117,6 +117,7 @@ fn field_index(context: &Context, field: &Field, attribute: &Attribute, kind: In
         method: None,
         predicate: None,
         expression: None,
+        options: None,
     })
 }
 
@@ -157,6 +158,7 @@ fn block_index(context: &Context, model: &Model, attribute: &Attribute, kind: In
         method: None,
         predicate: None,
         expression: None,
+        options: None,
     })
 }
 

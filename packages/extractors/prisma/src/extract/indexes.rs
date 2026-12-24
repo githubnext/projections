@@ -1,6 +1,7 @@
 //! Constraint entities for ids, unique constraints and indexes.
 
 use super::builder::Builder;
+use super::canonical::canonical;
 use super::{column_id, column_name, has_column, id, table_id};
 use crate::model::{Index, IndexField, IndexKind, Model};
 use anyhow::Result;
@@ -16,11 +17,15 @@ fn ordered(model: &Model, field: &IndexField) -> String {
     }
 }
 
-/// What a Prisma 8 index has besides its columns: ` using <type>` and ` where <predicate>`, each when it has it.
+/// What a Prisma 8 index has besides its columns or SQL: ` using <type>`, ` with <options>` (JSON with its keys in
+/// order) and ` where <predicate>`, each when it has it.
 fn qualifiers(index: &Index) -> String {
     let mut result = String::new();
     if let Some(method) = &index.method {
         result.push_str(&format!(" using {method}"));
+    }
+    if let Some(options) = &index.options {
+        result.push_str(&format!(" with {}", canonical(options)));
     }
     if let Some(predicate) = &index.predicate {
         result.push_str(&format!(" where {predicate}"));
@@ -38,12 +43,13 @@ fn identified(model: &Model, field: &IndexField) -> String {
     }
 }
 
-/// What identifies an index Prisma 8 named itself (one with a prefix), always: its columns, each with its order
-/// (`["placed_at" desc nulls last]`), or an expression index's prefix as JSON (`"accounts_handle_lower"`), then its
-/// qualifiers (`["slug"] using hash`). One with columns and none of these is `["slug"]`, as prisma-schema identifies it.
-fn generated_identity(model: &Model, index: &Index, prefix: &str) -> String {
-    let base = match index.expression {
-        Some(_) => json!(prefix).to_string(),
+/// What identifies an index Prisma 8 named itself (one with a prefix), always: its content, as Prisma identifies it
+/// (it refuses two with the same content and allows two with one prefix). That is its columns, each with its order
+/// (`["placed_at" desc nulls last]`), or an expression index's SQL as JSON (`"lower(handle)"`), then its qualifiers
+/// (`["slug"] using hash`). One with columns and none of these is `["slug"]`, as prisma-schema identifies it.
+fn generated_identity(model: &Model, index: &Index) -> String {
+    let base = match &index.expression {
+        Some(expression) => json!(expression).to_string(),
         None => {
             let columns: Vec<String> = index.fields.iter().map(|field| identified(model, field)).collect();
             format!("[{}]", columns.join(","))
@@ -94,14 +100,14 @@ pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Resu
         .collect();
     let columns: Vec<&str> = index.fields.iter().map(|field| column_name(model, &field.name)).collect();
     let (part, label) = match &index.prefix {
-        Some(prefix) => (generated_identity(model, index, prefix), generated_label(model, index, kind)),
+        Some(_) => (generated_identity(model, index), generated_label(model, index, kind)),
         None => (
             index.db_name.clone().unwrap_or_else(|| stable(&json!(columns))),
             index.db_name.clone().unwrap_or_else(|| format!("{kind} ({})", columns.join(", "))),
         ),
     };
     let identity = id("constraint", &[&table, kind, &part]);
-    // A Prisma 7 name written with `map:` beside an index Prisma 8 named on the same columns, without an order, type
+    // A Prisma 7 name written with `map:` beside an index Prisma 8 named on the same columns, without an order, type,
     // or predicate, has the same identity: the extraction keeps the first, as @githubnext/projections-prisma does.
     if builder.contract && builder.ids.contains(&identity) {
         return Ok(());
@@ -130,6 +136,9 @@ pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Resu
     }
     if let Some(predicate) = &index.predicate {
         data.insert("where".into(), json!(predicate));
+    }
+    if let Some(options) = &index.options {
+        data.insert("options".into(), options.clone());
     }
     data.insert("databaseName".into(), json!(index.db_name));
     let constraint = builder.entity("constraint", identity, &label, Value::Object(data), index.span)?;

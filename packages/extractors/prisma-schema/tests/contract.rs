@@ -10,7 +10,7 @@
 //! `prisma7-indexes/prisma-schema.json` is its pin of prisma-schema's extraction of that schema.prisma.
 
 use projections_extractor_prisma_schema::collect;
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{percent, repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -170,20 +170,28 @@ fn an_index_prisma_8_named_itself_carries_its_columns_orders_in_its_id_and_one_w
 }
 
 #[test]
-fn an_index_prisma_8_named_itself_carries_its_type_and_predicate_in_its_id() {
+fn an_index_prisma_8_named_itself_carries_its_type_options_and_predicate_in_its_id() {
     let extraction = committed("qualified-indexes", json!({})).unwrap();
-    let article = |part: &str| entity(&extraction, &format!("constraint:table%3A%2Farticles/index/{part}")).clone();
-    assert_eq!(article("%5B%22slug%22%5D")["label"], "index (slug)");
-    let hash = article("%5B%22slug%22%5D%20using%20hash");
+    let article = |part: &str| entity(&extraction, &format!("constraint:table%3A%2Farticles/index/{}", percent(part))).clone();
+    assert_eq!(article(r#"["slug"]"#)["label"], "index (slug)");
+    let hash = article(r#"["slug"] using hash"#);
     assert_eq!(hash["label"], "index (slug) using hash");
     assert_eq!(hash["data"]["algorithm"], "Hash");
-    assert_eq!(article("%5B%22email%22%5D")["label"], "index (email)");
-    let partial = article("%5B%22email%22%5D%20where%20deleted_at%20IS%20NULL");
+    // Two btree indexes on one column that differ only in their options.
+    let seventy = article(r#"["slug"] using btree with {"fillfactor":"70"}"#);
+    assert_eq!(seventy["label"], r#"index (slug) using btree with {"fillfactor":"70"}"#);
+    assert_eq!(seventy["data"]["options"], json!({"fillfactor": "70"}));
+    assert_eq!(
+        article(r#"["slug"] using btree with {"fillfactor":"90"}"#)["data"]["options"],
+        json!({"fillfactor": "90"})
+    );
+    assert_eq!(article(r#"["email"]"#)["label"], "index (email)");
+    let partial = article(r#"["email"] where deleted_at IS NULL"#);
     assert_eq!(partial["label"], "index (email) where deleted_at IS NULL");
     assert_eq!(partial["data"]["where"], "deleted_at IS NULL");
     // A column named `slug desc` is its name, quoted; a column sorted descending has its order outside the quotes.
-    assert_eq!(article("%5B%22slug%20desc%22%5D")["label"], "index (slug desc)");
-    assert_eq!(indexes(&extraction), 5);
+    assert_eq!(article(r#"["slug desc"]"#)["label"], "index (slug desc)");
+    assert_eq!(indexes(&extraction), 7);
 }
 
 #[test]
@@ -203,26 +211,41 @@ fn a_prisma_7_name_beside_an_unqualified_index_prisma_8_named_on_the_same_column
     let extraction = run(root.path(), json!({})).unwrap();
     let slug = entity(&extraction, "constraint:table%3A%2Farticles/index/%5B%22slug%22%5D");
     assert_eq!(slug["data"]["algorithm"], "Brin");
-    assert_eq!(indexes(&extraction), 5);
+    assert_eq!(indexes(&extraction), 7);
 }
 
 #[test]
-fn an_expression_index_is_identified_by_the_name_the_schema_gave_it_with_its_sql_and_no_columns() {
+fn an_expression_index_prisma_8_named_is_identified_by_its_sql_as_prisma_identifies_it_with_no_columns() {
     let extraction = committed("expression-indexes", json!({})).unwrap();
-    let handle = entity(&extraction, "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22");
-    assert_eq!(handle["label"], "unique (lower(handle))");
+    let account = |kind: &str, part: &str| entity(&extraction, &format!("constraint:table%3A%2Faccounts/{kind}/{}", percent(part))).clone();
+    // Two with one `name:` (so one prefix) and different SQL, which Prisma keeps apart.
+    let lower = account("unique", r#""lower(handle)""#);
+    assert_eq!(lower["label"], "unique (lower(handle))");
     assert_eq!(
-        handle["data"],
+        lower["data"],
         json!({"table":"table:/accounts","type":"unique","fields":[],"expression":"lower(handle)","databaseName":"accounts_handle_lower_7b5f591a"})
     );
-    let email = entity(&extraction, "constraint:table%3A%2Faccounts/index/accounts_email_lower_idx");
+    assert_eq!(
+        account("unique", r#""upper(handle)""#)["data"]["databaseName"],
+        "accounts_handle_lower_822ac4ea"
+    );
+    // `map:` is identified by the exact name it sets.
+    let email = account("index", "accounts_email_lower_idx");
     assert_eq!(email["label"], "accounts_email_lower_idx");
+    let expressions: Vec<&Value> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["kind"] == "constraint" && item["data"]["expression"].is_string())
+        .map(|item| &item["id"])
+        .collect();
+    assert_eq!(expressions.len(), 3);
     assert!(
         !extraction["relationships"]
             .as_array()
             .unwrap()
             .iter()
-            .any(|item| { item["kind"] == "constrains" && (item["from"] == handle["id"] || item["from"] == email["id"]) })
+            .any(|item| item["kind"] == "constrains" && expressions.contains(&&item["from"]))
     );
 }
 

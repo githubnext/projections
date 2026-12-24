@@ -97,6 +97,7 @@ pub(super) fn index(model: &Model, kind: IndexKind, value: &Value) -> Result<Ind
         method: method.map(str::to_owned),
         predicate: text(value, "where").map(str::to_owned),
         expression: expression.map(str::to_owned),
+        options: value.get("options").cloned(),
     })
 }
 

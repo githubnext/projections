@@ -145,9 +145,28 @@
           "source": "prisma/contract.json"
         }
       ],
-      "id": "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22",
+      "id": "constraint:table%3A%2Faccounts/unique/%22lower(handle)%22",
       "kind": "constraint",
       "label": "unique (lower(handle))"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "databaseName": "accounts_handle_lower_822ac4ea",
+        "expression": "upper(handle)",
+        "fields": [],
+        "table": "table:/accounts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/unique/%22upper(handle)%22",
+      "kind": "constraint",
+      "label": "unique (upper(handle))"
     }
   ],
   "metadata": {
@@ -158,7 +177,7 @@
       "The contract records no source locations or documentation comments: evidence names the contract without a line, and conventions read no documentation tags.",
       "Native types are inferred from the database types the contract records: one that restates its Prisma scalar's default (a String's text on PostgreSQL) reads as none.",
       "Implicit many-to-many relations are relationships, not their join tables.",
-      "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its columns, orders, type and predicate."
+      "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its content: its columns and their orders (or an expression index's SQL), type, options and predicate."
     ],
     "sources": [
       "prisma/contract.json"
@@ -254,9 +273,22 @@
         }
       ],
       "from": "table:/accounts",
-      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2F%2522accounts_handle_lower%2522/",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2F%2522lower(handle)%2522/",
       "kind": "contains",
-      "to": "constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22"
+      "to": "constraint:table%3A%2Faccounts/unique/%22lower(handle)%22"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "prisma-contract",
+          "source": "prisma/contract.json"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2F%2522upper(handle)%2522/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/unique/%22upper(handle)%22"
     }
   ],
   "schema": "database/v0"

@@ -77,7 +77,7 @@ const CONTRACT_LIMITATIONS: [&str; 5] = [
     "The contract records no source locations or documentation comments: evidence names the contract without a line, and conventions read no documentation tags.",
     "Native types are inferred from the database types the contract records: one that restates its Prisma scalar's default (a String's text on PostgreSQL) reads as none.",
     "Implicit many-to-many relations are relationships, not their join tables.",
-    "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its columns, orders, type and predicate.",
+    "Keys with Prisma 7's conventional names are identified by their columns, as unnamed ones; an index Prisma 8 named itself by its content: its columns and their orders (or an expression index's SQL), type, options and predicate.",
 ];
 
 /// The schema files discovered without `inputs.schema` or `inputs.schemas`.
@@ -160,7 +160,8 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
 }
 
 /// What stages share: the revision they read, its schema files, their blocks, the data model resolved from them, and
-/// the entities, relationships and metadata they draw.
+/// the entities, relationships and metadata they draw. More fields may come: start one with [`Database::new`].
+#[non_exhaustive]
 pub struct Database<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,

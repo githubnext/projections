@@ -1,6 +1,7 @@
 //! Builds the `database/v0` extraction from a resolved Prisma data model.
 
 mod builder;
+mod canonical;
 mod indexes;
 mod native;
 mod relations;

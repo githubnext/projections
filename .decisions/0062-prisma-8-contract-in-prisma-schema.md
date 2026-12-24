@@ -53,9 +53,11 @@ Its items get exactly the IDs the Prisma 5–7 reader gives the same model, so a
 project moving from Prisma 7 to Prisma 8 keeps its history: codecs read as
 Prisma scalars, the late-bound namespace (`unbound`) is the default schema, and
 a key with Prisma 7's conventional name is identified by its columns. An index
-Prisma 8 named itself (it records a `prefix`) carries every qualifier it has in
-its ID, always: its columns' orders and nulls placement, its `type` and its
-`where`, as `@githubnext/projections-prisma` identifies it (#1794).
+Prisma 8 named itself (it records a `prefix`) is identified by its content,
+always, as Prisma 8.0.1's `computeIndexContentHash` tells indexes apart: its
+columns with their orders and nulls placement (or an expression index's SQL),
+its `type`, its `options` and its `where`, not its prefix, as
+`@githubnext/projections-prisma` identifies it (#1794).
 
 This supersedes the earlier text that `prisma-schema` skips Prisma 8 schemas
 (not supported yet; explore leaves them out), and the plan's text that
@@ -90,3 +92,5 @@ TypeScript, and keeps the built-in safe on any pull request.
   and code, so it would need `--trust`.
 - Qualifying an index Prisma 8 named only when it collides with another on the
   same columns: an unrelated index added to the table would change its ID.
+- Identifying an index Prisma 8 named by its prefix: Prisma allows two with one
+  prefix and different content, which would collide.

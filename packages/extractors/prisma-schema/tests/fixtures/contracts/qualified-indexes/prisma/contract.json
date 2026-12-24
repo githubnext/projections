@@ -154,6 +154,30 @@
                   "columns": [
                     "slug"
                   ],
+                  "name": "articles_slug_idx_af61b1bf",
+                  "options": {
+                    "fillfactor": "90"
+                  },
+                  "prefix": "articles_slug_idx",
+                  "type": "btree",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "slug"
+                  ],
+                  "name": "articles_slug_idx_db8eb885",
+                  "options": {
+                    "fillfactor": "70"
+                  },
+                  "prefix": "articles_slug_idx",
+                  "type": "btree",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "slug"
+                  ],
                   "name": "articles_slug_idx_ed06ab78",
                   "prefix": "articles_slug_idx",
                   "type": "hash",
@@ -173,7 +197,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "1c6c69b298e44638cf6fe3cdd9ffb42d9177332e6394cae6522934d69f91a7a2"
+    "storageHash": "0edbf6debf09e81bb53f4116fbe1afdaad793727c3f395a1aeae8b113dd93cbd"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

@@ -203,6 +203,10 @@ Extraction = TypedDict(
         "presence": "Presence",
         # Data about the extraction as a whole.
         "metadata": Mapping[str, Any],
+        # The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds
+        # escaped, and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each
+        # one-key object whose key is a reserved name after any `~`, as a writer would have, and declares the name.
+        "reservedForms": list[Literal["exactNumber"]],
     },
     total=False,
 )

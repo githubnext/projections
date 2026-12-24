@@ -204,6 +204,11 @@ pub struct Extraction {
     /// Data about the extraction as a whole.
     #[serde(rename = "metadata", default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Map<String, Value>>,
+    /// The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds
+    /// escaped, and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each one-key
+    /// object whose key is a reserved name after any `~`, as a writer would have, and declares the name.
+    #[serde(rename = "reservedForms", default, skip_serializing_if = "Option::is_none")]
+    pub reserved_forms: Option<Vec<String>>,
 }
 
 /// One thing an extraction describes.

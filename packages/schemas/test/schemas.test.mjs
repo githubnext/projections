@@ -392,7 +392,15 @@ test('version 1 shapes, unknown fields, numeric bounds, dirty commits and secret
 
 test("an exact number is a one-key object holding a number's canonical text, and json accepts it anywhere", () => {
   const exactNumber = ajv.getSchema(`${id('extraction')}#/$defs/exactNumber`)
-  for (const text of ['9223372036854775807', '-9223372036854775808', '1e+308', '-1e+308', '9007199254740992', '1.5']) {
+  for (const text of [
+    '9223372036854775807',
+    '-9223372036854775808',
+    '9007199254740992',
+    '1e+308',
+    '-1e+308',
+    '9.223372036854776e+18',
+    '1e+21',
+  ]) {
     assert.equal(exactNumber({exactNumber: text}), true, text)
   }
   for (const invalid of [
@@ -401,6 +409,12 @@ test("an exact number is a one-key object holding a number's canonical text, and
     {exactNumber: '+1'},
     {exactNumber: '0012'},
     {exactNumber: '1e'},
+    {exactNumber: '1e308'},
+    {exactNumber: '1.5'},
+    {exactNumber: '9223372036854776000.0'},
+    {exactNumber: '10e+20'},
+    {exactNumber: '1.50e+20'},
+    {exactNumber: '1E+20'},
     {exactNumber: 'NaN'},
     {exactNumber: ' 12'},
     {exactNumber: '12', unit: 'B'},
@@ -411,6 +425,13 @@ test("an exact number is a one-key object holding a number's canonical text, and
   }
   const value = {exactNumber: '9223372036854775807'}
   assert.equal(validate('extraction', {...extraction, metadata: {max: value, bounds: [value, {nested: value}]}}), true)
+  // An extraction or a definition declares the reserved forms its free-form data holds, each known and once.
+  assert.equal(validate('extraction', {...extraction, reservedForms: ['exactNumber']}), true)
+  assert.equal(validate('definition', {...definition, reservedForms: ['exactNumber']}), true)
+  for (const reservedForms of [['exactNumber', 'exactNumber'], ['bigint'], 'exactNumber']) {
+    assert.equal(validate('extraction', {...extraction, reservedForms}), false, JSON.stringify(reservedForms))
+    assert.equal(validate('definition', {...definition, reservedForms}), false, JSON.stringify(reservedForms))
+  }
 })
 
 test('comparison schema bounds shapes structurally without replacing engine validation', () => {

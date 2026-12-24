@@ -164,6 +164,9 @@ pub struct Extraction {
     pub(crate) missing_inputs: Vec<String>,
     /// Whether its subject exists, as written; `None` when it isn't reported.
     pub(crate) presence: Option<Presence>,
+    /// The reserved forms its free-form data holds escaped and written
+    /// ("Reserved forms" in the extractions contract), in canonical order.
+    pub(crate) reserved_forms: Vec<&'static str>,
     pub(crate) volatile: Vec<Declaration>,
     pub(crate) entities: Vec<Entity>,
     pub(crate) relationships: Vec<Relationship>,
@@ -183,6 +186,11 @@ impl Extraction {
     /// Its `presence`, as written; `None` when it doesn't report it.
     pub fn presence(&self) -> Option<Presence> {
         self.presence
+    }
+
+    /// The reserved forms it declares, in canonical order.
+    pub fn reserved_forms(&self) -> &[&'static str] {
+        &self.reserved_forms
     }
 
     /// The declared inputs it lacks, in canonical order.

@@ -10,14 +10,17 @@ import {
   maxVolatileDeclarations,
   type ExactNumber,
   type Json,
+  reservedFormNames,
+  reservedFormsField,
   vocabularyNames,
 } from '../constants.js'
 import {annotated, Closed, define, Dictionary, NonBlank} from './support.js'
 
 const document = 'extraction'
 const safe = Number.MAX_SAFE_INTEGER
-// An `ExactNumber`'s text: JSON's number grammar, so the digits of an integer or ECMAScript's text of a double.
-const exactNumberPattern = '^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$'
+// An `ExactNumber`'s canonical text: an integer's exact digits, or a double in exponent form as ECMAScript's
+// `toExponential()` writes it, so an integer and a double never share one.
+const exactNumberPattern = '^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-][0-9]+$'
 
 /** A string that isn't empty or only whitespace, as IDs and kinds must be; the extraction schema's `$defs/text`. */
 export const Text = define(document, 'text', NonBlank())
@@ -35,11 +38,29 @@ export const ExactNumberSchema = define(
   'exactNumber',
   Type.Unsafe<ExactNumber>({
     description:
-      'A number past ±(2^53 − 1), or an integer-valued double of that magnitude, written exactly: an integer as its decimal digits, a double as ECMAScript writes it (`1e+308`). SDK output writers produce it; a real one-key object whose key is `~*exactNumber` is escaped with one more `~`. See "Reserved forms" in the extractions contract.',
+      'A number past ±(2^53 − 1), or an integer-valued double of that magnitude, written exactly: an integer as its ' +
+      "exact decimal digits, a double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`, " +
+      '`9.223372036854776e+18`). SDK output writers produce it; a real one-key object whose key is `~*exactNumber` is ' +
+      'escaped with one more `~`. See "Reserved forms" in the extractions contract.',
     type: 'object',
     required: ['exactNumber'],
     additionalProperties: false,
     properties: {exactNumber: {type: 'string', pattern: exactNumberPattern}},
+  }),
+)
+/**
+ * The reserved forms free-form data holds escaped and written, each a name the extractions contract lists, declared
+ * once; the extraction schema's `$defs/reservedForms`.
+ */
+export const ReservedFormsSchema = define(
+  document,
+  'reservedForms',
+  Type.Array(Type.Enum([...reservedFormNames]), {
+    uniqueItems: true,
+    description:
+      'The reserved forms (see "Reserved forms" in the extractions contract) whose names its free-form data holds escaped, ' +
+      'and holds as forms: SDK output writers declare them. Without it, none: the engine escapes each one-key object ' +
+      'whose key is a reserved name after any `~`, as a writer would have, and declares the name.',
   }),
 )
 /** Any JSON value whose numbers are `SafeNumber`s or `ExactNumber`s, typed as `Json`; the extraction schema's `$defs/json`. */
@@ -319,6 +340,7 @@ export const ExtractionSchema = define(
         }),
       ),
       metadata: Type.Optional(annotated(Data, {description: 'Data about the extraction as a whole.'})),
+      [reservedFormsField]: Type.Optional(ReservedFormsSchema),
     },
     {
       description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',

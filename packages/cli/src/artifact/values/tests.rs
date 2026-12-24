@@ -256,3 +256,19 @@ fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
     assert_eq!(error_pointer(&error).as_deref(), Some("/extractor/upstream"));
     assert!(error.to_string().contains("composing its stages"), "{error}");
 }
+
+#[test]
+fn a_definition_declares_its_reserved_forms_once_each() {
+    let definition = |reserved: Value| json!({"id": "x", "extractor": "repository-map", "renderer": "graph", "reservedForms": reserved});
+    let normalized = validate_definition(&definition(json!(["exactNumber"]))).unwrap();
+    assert_eq!(normalized["reservedForms"], json!(["exactNumber"]));
+    for (reserved, pointer) in [
+        (json!(["exactNumber", "exactNumber"]), "/reservedForms/1"),
+        (json!(["bigint"]), "/reservedForms/0"),
+        (json!("exactNumber"), "/reservedForms"),
+    ] {
+        let error = validate_definition(&definition(reserved.clone())).unwrap_err();
+        assert_eq!(error_pointer(&error).as_deref(), Some(pointer), "{reserved}");
+        assert!(error.to_string().starts_with("reservedForms: "), "{error}");
+    }
+}

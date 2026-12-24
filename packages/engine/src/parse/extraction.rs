@@ -3,6 +3,7 @@
 use super::datum::{fields as data_fields, number};
 use super::fields::{array, fields, length, object, optional, text};
 use super::items::{entity, relationship};
+use super::reserved;
 use super::volatile::declarations;
 use crate::canonical::{canonical_order, word};
 use crate::data_rules::VOCABULARIES;
@@ -34,6 +35,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
             "missingInputs",
             "presence",
             "metadata",
+            reserved::FIELD,
         ],
         path,
     )?;
@@ -58,6 +60,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         vocabularies,
         missing_inputs: optional(value, "missingInputs", path, missing_inputs)?.unwrap_or_default(),
         presence: optional(value, "presence", path, presence::read)?,
+        reserved_forms: optional(value, reserved::FIELD, path, reserved::declared)?.unwrap_or_default(),
         volatile: optional(value, "volatile", path, declarations)?.unwrap_or_default(),
         entities: Vec::new(),
         relationships: Vec::new(),
@@ -70,6 +73,7 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
     presence::check(extraction.presence, !extraction.missing_inputs.is_empty(), items, path)?;
     check_identities(&extraction, path)?;
     extraction.metadata = optional(value, "metadata", path, |metadata, path| data_fields(object(metadata, path)?, path))?;
+    escape_undeclared(&mut extraction);
     validate_domain(&extraction, path)?;
     check_bases(&extraction, path)?;
     sort_items(&mut extraction);
@@ -81,6 +85,33 @@ pub(crate) fn read(value: &Value, path: &str) -> Result<Extraction, Failure> {
         ));
     }
     Ok(extraction)
+}
+
+/// Escapes, in the items' `data` and the `metadata`, each reserved name the
+/// extraction doesn't declare, as a writer that knew it would have, and then
+/// declares each name it escaped, so reading it again escapes nothing more.
+/// An extraction without such an object is unchanged.
+fn escape_undeclared(extraction: &mut Extraction) {
+    let undeclared: Vec<&'static str> = reserved::NAMES
+        .iter()
+        .copied()
+        .filter(|name| !extraction.reserved_forms.contains(name))
+        .collect();
+    if undeclared.is_empty() {
+        return;
+    }
+    let mut escaped = Vec::new();
+    for data in extraction
+        .entities
+        .iter_mut()
+        .map(|entity| &mut entity.data)
+        .chain(extraction.relationships.iter_mut().map(|relationship| &mut relationship.data))
+        .chain(extraction.metadata.as_mut())
+    {
+        reserved::escape(data, &undeclared, &mut escaped);
+    }
+    extraction.reserved_forms.extend(escaped);
+    extraction.reserved_forms.sort_unstable();
 }
 
 /// The protocol version: 0, in either form.

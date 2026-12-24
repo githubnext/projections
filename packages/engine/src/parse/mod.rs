@@ -14,6 +14,7 @@ mod fields;
 mod items;
 mod json;
 mod request;
+pub mod reserved;
 mod revision;
 mod volatile;
 

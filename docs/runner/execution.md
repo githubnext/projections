@@ -350,12 +350,12 @@ the tree if the CLI exits abruptly). Ctrl+C, Ctrl+Break, and console close
 cancel cleanly just like SIGINT and SIGTERM.
 
 Temporary copies are capped at 50,000 files and 256 MiB (override the byte limit
-with `PROJECTIONS_MAX_COPY_BYTES`) with no truncation-to-success. If a revision
-exceeds that cap, the runner copies only the definition's scope plus its own
-files (definition directories, declared sources, and command paths) when a scope
-is declared and records that in provenance; without a scope, the run fails and
-names `execution.scope`. Revisions read in place or from Git objects have no
-copy cap.
+with `PROJECTIONS_MAX_COPY_BYTES`; no setting raises the file limit) with no
+truncation-to-success. If a revision exceeds that cap, the runner copies only
+the definition's scope plus its own files (definition directories, declared
+sources, and command paths) when a scope is declared and records that in
+provenance; without a scope, the run fails and names `execution.scope`.
+Revisions read in place or from Git objects have no copy cap.
 
 ## Partial and shallow clones
 
@@ -488,7 +488,11 @@ enforced or verified:
   could read that source from your working tree, so `check` warns and names the
   package rather than verifying the scope, and drops any earlier verification.
   Its "Reads through repository.root" step warns the same way when such a
-  package is outside the extractor's own code. CI runs `check` as well.
+  package is outside the extractor's own code and that code (with what its
+  command evaluates or preloads) imports it, or a package it imports depends on
+  it; executables count when it names `npx`, `yarn` or `.bin`. What it can't
+  read (`import(name)`, `require.resolve`, a shell, a path through
+  `node_modules`, Node run another way) counts every such package. CI runs it.
 
 When a scope is enforced (a built-in reading through the SDK) or verified, the
 [extraction cache](caches.md#extraction-cache) keys the extraction by the

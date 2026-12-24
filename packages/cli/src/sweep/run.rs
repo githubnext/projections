@@ -8,7 +8,7 @@ use super::{
     Cache, Cell, Change, Request,
     cache::Uses,
     reuse::{Plan, Swept, digest, pure},
-    stops::{Stops, either},
+    stops::{Stops, comparison_reason, either, without_revision},
     versions::{attributes, version_only},
 };
 use crate::{
@@ -44,6 +44,19 @@ use std::{
 /// [`CONSECUTIVE_TIMEOUTS`](super::CONSECUTIVE_TIMEOUTS) consecutive revisions has the rest skipped too, and its row
 /// reported again once the sweep ends: `{projection, status: "timedOut", timeouts, skipped, error}`.
 pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync), on_cell: &(dyn Fn(Cell) + Sync)) -> Result<Swept> {
+    let prepared = prepare(runner, &request.projections, on_row);
+    run_prepared(runner, prepared, request, on_row, on_cell)
+}
+
+/// [`run`] with `request.projections` already [`prepare`]d: `prepared`, without those the sweep skips. A sweep that
+/// samples each projection's changes prepares them first, so one it skips samples none.
+pub fn run_prepared(
+    runner: &Runner,
+    prepared: Vec<(String, Prepared)>,
+    request: Request<'_>,
+    on_row: &(dyn Fn(Value) + Sync),
+    on_cell: &(dyn Fn(Cell) + Sync),
+) -> Result<Swept> {
     let sampling = request.sampling;
     // Each cell says whether its change touched none of its projection's relevance hints, a kept one as this sweep sampled it.
     let marked = |mut cell: Cell| {
@@ -54,7 +67,6 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
     };
     let on_cell: &(dyn Fn(Cell) + Sync) = &marked;
     let root = runner.repository_root()?;
-    let prepared = prepare(runner, &request.projections, on_row);
     let digests = prepared
         .iter()
         .filter(|(_, definition)| pure(definition))
@@ -84,6 +96,17 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
                 .collect()
         })
         .collect();
+    // Likewise each projection's own changes in order, by their revisions, so comparisons that fail are consecutive
+    // among the changes it samples.
+    let change_ordinals = (0..prepared.len())
+        .map(|projection| {
+            plan.sampled(projection, &request.changes)
+                .into_iter()
+                .enumerate()
+                .map(|(ordinal, change)| ((change.before, change.after), ordinal))
+                .collect()
+        })
+        .collect();
     let trees: HashMap<String, String> = commits
         .iter()
         .map(|commit| Ok((commit.clone(), runner.tree(&root, commit)?)))
@@ -108,6 +131,7 @@ pub fn run(runner: &Runner, request: Request<'_>, on_row: &(dyn Fn(Value) + Sync
         plan,
         commits,
         ordinals,
+        change_ordinals,
         trees,
         uses,
         failures: Mutex::new(HashMap::new()),
@@ -165,8 +189,9 @@ pub(super) fn comparison_with(runner: &Runner, projection: &str, change: &Change
 }
 
 /// Each projection's working-tree definition, prepared once, reporting each
-/// projection's row.
-fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {
+/// projection's row. One that needs `--trust` or failed to prepare is left out:
+/// its row says why, and the sweep extracts nothing of it.
+pub fn prepare(runner: &Runner, projections: &[String], on_row: &(dyn Fn(Value) + Sync)) -> Vec<(String, Prepared)> {
     let mut prepared = Vec::new();
     for id in projections {
         match runner
@@ -226,6 +251,9 @@ struct Sweep<'a> {
     commits: Vec<String>,
     /// Each prepared projection's revisions (those it needs), by commit: their order among them.
     ordinals: Vec<HashMap<String, usize>>,
+    /// Each prepared projection's changes (those it samples), by their before and after commits: their order among
+    /// them.
+    change_ordinals: Vec<HashMap<(String, String), usize>>,
     /// Each revision's Git tree.
     trees: HashMap<String, String>,
     /// The cells still to report that read each extraction, which the cache drops after the last when it keeps
@@ -295,8 +323,15 @@ impl Sweep<'_> {
         let captured = match local.captured(commit) {
             Ok(captured) => captured,
             Err(error) => {
+                // Materializing the revision failed, for every projection that needed it: each counts it as a failed
+                // extraction, so one whose every revision fails to materialize the same way stops too.
+                let failure = json!({"error": format!("{error:#}")});
+                // What it says can name the revision (a Git command that timed out on it); failing the same way doesn't.
+                let same = json!({"error": without_revision(&format!("{error:#}"), commit)});
                 for projection in missing {
-                    self.fail(&self.prepared[projection].0, commit, json!({"error": format!("{error:#}")}));
+                    let id = &self.prepared[projection].0;
+                    self.stops.failed(id, self.ordinal(projection, commit, index), &error, &same);
+                    self.fail(id, commit, failure.clone());
                     self.finish(projection, commit);
                 }
                 return;
@@ -313,8 +348,7 @@ impl Sweep<'_> {
                     Ok(document) => self.cache.insert(self.key(definition, commit), Arc::new(document)),
                     Err(error) => {
                         let failure = failure(&error);
-                        let ordinal = self.ordinals[projection].get(commit).copied().unwrap_or(index);
-                        self.stops.failed(id, ordinal, &error, &failure);
+                        self.stops.failed(id, self.ordinal(projection, commit, index), &error, &failure);
                         self.fail(id, commit, failure);
                     }
                 }
@@ -325,6 +359,20 @@ impl Sweep<'_> {
         if let Ok(base) = self.runner.cache_base() {
             crate::toolchain_caches::maintain(&base);
         }
+    }
+
+    /// `commit`'s order among the projection at `projection`'s revisions, else `index`, its order among the sweep's.
+    fn ordinal(&self, projection: usize, commit: &str, index: usize) -> usize {
+        self.ordinals[projection].get(commit).copied().unwrap_or(index)
+    }
+
+    /// Records that comparing the projection at `projection`'s extractions of `change`'s two revisions failed with
+    /// `failure` for `reason`, so a projection whose comparisons keep failing the same way stops
+    /// ([`Stops::compare_failed`]), and returns the failed cell.
+    fn compare_failed(&self, projection: usize, change: &Change, base: Value, failure: Value, reason: &str) -> Cell {
+        let ordinal = self.change_ordinals[projection].get(&(change.before.clone(), change.after.clone()));
+        self.stops.compare_failed(&self.prepared[projection].0, ordinal.copied(), reason);
+        failed(base, failure, BOTH)
     }
 
     /// Whether `id` stopped, recording `commit` as skipped for it if so.
@@ -369,9 +417,9 @@ impl Sweep<'_> {
                 .map(|(_, change)| change)
                 .collect()
         };
-        let (id, definition) = &self.prepared[index];
+        let definition = &self.prepared[index].1;
         for change in complete {
-            (self.on_cell)(self.cell(id, definition, change));
+            (self.on_cell)(self.cell(index, change));
             for commit in [&change.before, &change.after] {
                 let key = self.key(definition, commit);
                 if self.uses.done(&key) {
@@ -381,8 +429,17 @@ impl Sweep<'_> {
         }
     }
 
+    /// One projection on one change: its comparison, or why it failed, recording a skipped one.
+    fn cell(&self, projection: usize, change: &Change) -> Cell {
+        let cell = self.outcome(projection, change);
+        self.stops
+            .skipped_change(&self.prepared[projection].0, &change.before, &change.after, &cell.value);
+        cell
+    }
+
     /// One projection on one change: its comparison, or why it failed.
-    fn cell(&self, id: &str, definition: &Prepared, change: &Change) -> Cell {
+    fn outcome(&self, projection: usize, change: &Change) -> Cell {
+        let (id, definition) = &self.prepared[projection];
         let mut base = json!({"projection": id, "before": change.before, "after": change.after});
         if change.bot {
             base["bot"] = json!(true);
@@ -400,8 +457,11 @@ impl Sweep<'_> {
                 return failed(base, either(before.err(), after.err()), extracted);
             }
         };
+        if let Some(skipped) = self.stops.skip_comparison(id) {
+            return failed(base, skipped, BOTH);
+        }
         if let Some(error) = absent(&self.project, &before, &after) {
-            return failed(base, json!({"error": error}), BOTH);
+            return self.compare_failed(projection, change, base, json!({"error": error}), &error);
         }
         match artifact::compare_extractions_with(&before, &after, definition.rules.as_deref()).and_then(|comparison| {
             let counted = super::counts::counted(&comparison)?;
@@ -417,7 +477,10 @@ impl Sweep<'_> {
                 }
                 cell
             }
-            Err(error) => failed(base, json!({"error": format!("{error:#}")}), BOTH),
+            Err(error) => {
+                let reason = comparison_reason(&error);
+                self.compare_failed(projection, change, base, json!({"error": format!("{error:#}")}), &reason)
+            }
         }
     }
 }

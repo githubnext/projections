@@ -277,7 +277,7 @@
       "count": 8
     },
     "ternaries/no-returned-after-if": {
-      "count": 6
+      "count": 5
     }
   },
   "packages/extractors/typescript-support/src/typescript/versions.ts": {
@@ -3162,11 +3162,8 @@
     }
   },
   "packages/renderers/graph/src/dependencies/versions.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/graph/src/dependencies/view.tsx": {
@@ -4851,11 +4848,6 @@
     }
   },
   "packages/sdk/src/extractors/typescript-public-api/printed-emit.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/sdk/src/extractors/typescript-public-api/printed-syntax.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

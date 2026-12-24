@@ -63,6 +63,7 @@ function fakeDriver(
   {
     clipped = [],
     drawn = [],
+    presents = {},
     capabilities = {},
     opening = () => ({viewport: {width: 1280, height: 650}, canvases: []}),
     overflow = () => ({scrollWidth: 300, clientWidth: 300, offenders: []}),
@@ -70,7 +71,17 @@ function fakeDriver(
 ) {
   const loads = []
   let mode
-  const sample = (id, paint) => ({key: id, id, box: [0, 0, 10, 10], opacity: 1, paint, text: id, parts: [], categories: {}})
+  const sample = (id, paint) => ({
+    key: id,
+    id,
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: id,
+    parts: [],
+    categories: {},
+    ...(presents[id] ? {aliases: presents[id]} : {}),
+  })
   return {
     loads,
     driver: {
@@ -488,6 +499,33 @@ test('quiet-endpoints reads a status word in the name of what an item relates as
   assert.match(loose.details[0], /shows "Added"/u)
 })
 
+test('quiet-endpoints reads a status word that ends a segment of an identifier the item holds as its name', async () => {
+  const setting = 'setting:MetadataConfiguration.UseFileCreationTimeForDateAdded'
+  const settings = {
+    ...extraction([]),
+    entities: [
+      {id: setting, kind: 'setting', label: 'UseFileCreationTimeForDateAdded'},
+      {id: 'setting:Library.dateadded', kind: 'setting', label: 'dateadded'},
+    ],
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
+        : []
+    const compared = {mode: 'comparison', before: settings, after: settings, comparison: {protocolVersion: 0, changes: [], steps: []}}
+    return (await runChecks(driver, compared, {checks: ['quiet-endpoints']}))[0]
+  }
+  // A code cell breaks an identifier between its segments, so its text reads "…ForDate Added": the word is the name's.
+  const named = await run([{key: setting, id: setting, text: 'UseFileCreationTimeForDate Added'}])
+  assert.equal(named.status, 'pass', named.details.join('\n'))
+  // A name that holds the letters in another word, or in lowercase, doesn't hold the status word.
+  const loose = await run([{key: 'setting:Library.dateadded', id: 'setting:Library.dateadded', text: 'dateadded Added'}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
 test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
   const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
   const run = async units => {
@@ -655,6 +693,17 @@ test('the relationships check expects a drawn relationship between drawn entitie
   // Nothing to expect when an endpoint isn't drawn, or when the renderer declares it draws none.
   assert.equal((await run({drawn: ['a', 'c']})).status, 'skip')
   assert.equal((await run({drawn: ['a', 'b'], capabilities: {drawsRelationships: false}})).status, 'skip')
+})
+
+test('the relationships check counts a relationship a drawn card presents in its aliases, as in an unchanged comparison', async () => {
+  // Nothing changed: a card presents the relationship that puts it in its group, and draws nothing of its own for it.
+  const linked = {...extraction(['a', 'b']), relationships: [{id: 'contains:a->b', kind: 'contains', from: 'a', to: 'b'}]}
+  const unchanged = {mode: 'comparison', before: linked, after: linked, comparison: {protocolVersion: 0, changes: [], steps: []}}
+  const run = async options => (await runChecks(fakeDriver(['diff'], options).driver, unchanged, {checks: ['relationships']}))[0]
+  assert.equal((await run({drawn: ['a', 'b'], presents: {b: ['contains:a->b']}})).status, 'pass')
+  const missing = await run({drawn: ['a', 'b']})
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /data-entity-aliases/u)
 })
 
 test('the relationships check expects only the relationships the presentation draws', async () => {

@@ -115,7 +115,11 @@ reason:
   a package's own route macro (`Route::feeds()`). The call itself is recorded,
   but the routes it adds aren't expanded.
 - **Routes built from computed values**, such as a path or middleware read from
-  `config()`. A `foreach` over a literal list is expanded.
+  `config()`. A `foreach` over a literal list is expanded, and a class constant
+  (`Uuid::REGEX`) is read from the class's file when it's declared there as a
+  literal. A route whose modifier is computed, such as middleware read from a
+  variable or a constraint read from `config()`, is still listed once, at its
+  path, with the modifier as written marked `computed` in its signature.
 - **Route files a package's service provider loads**, which the application's
   registration doesn't name.
 

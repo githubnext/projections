@@ -28,11 +28,10 @@ property losing its setter or a name dropping out of `__all__` all stand out at
 a glance.
 
 It needs Python 3.9 or newer to parse with, and nothing else: no virtual
-environment, no installed dependencies and no `--trust`. Because it runs this
-host interpreter, it uses checkout access rather than reading directly from Git
-objects. Applications, such as a Django site or a service, usually publish no
-package to import, so `projections explore` doesn't propose it for them. Nor
-does it yet propose a setuptools project whose packages only `setup.py` lists
+environment, no installed dependencies and no `--trust`. Applications, such as a
+Django site or a service, usually publish no package to import, so
+`projections explore` doesn't propose it for them. Nor does it yet propose a
+setuptools project whose packages only `setup.py` lists
 (`packages=find_packages()`), which these rules don't read: it lists it under
 `notProposed`, naming the `setup.py` line, and `packages` reads it. For
 TypeScript use [`typescript-public-api`](typescript-public-api.md), for Go use

@@ -29,7 +29,12 @@ const forbiddenCrates = new Set([
 ])
 
 // Exceptions are keyed by "extractor:crate" or "extractor:path" and must explain why they are safe.
-const exceptions = new Map()
+const exceptions = new Map([
+  [
+    'python-public-api:packages/extractors/python-api/src/lib.rs',
+    "Its one tool run is the host's Python parsing the sources it read through the Context: a helper that ships with Projections and imports only the standard library, run isolated (-I -S -B) outside the repository with the sources on stdin. The loopback canary skips it for the same reason.",
+  ],
+])
 
 export function filesOnly(source) {
   const code = codeOnly(source)

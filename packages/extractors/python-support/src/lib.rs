@@ -54,8 +54,8 @@ runpy.run_path(main, run_name="__main__")
 "#;
 
 /// The interpreter's options a program runs with: isolated (no `PYTHON*` variable, user site or script directory of
-/// another's), writing no bytecode.
-const ISOLATED: [&str; 2] = ["-I", "-B"];
+/// another's), without `site` (so no `.pth` file of an environment's runs), writing no bytecode.
+const ISOLATED: [&str; 3] = ["-I", "-S", "-B"];
 
 /// A Python built-in: what [`run`] runs, and what its extraction must be.
 pub struct Program {
@@ -75,9 +75,15 @@ pub struct Program {
 /// as a helper, gets them unchanged.
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
-    let (python, arguments) = machine_python(cx, program.id)?;
     // The program lists the revision's files as this context does, whoever made the request.
     let scratch = Scratch::temporary("python")?;
+    // The project's directory, where a relative `inputs.python` is found from, unless the revision has none on disk (a
+    // nested project before it was added, or one read from Git objects): then the run's own, so Python still starts.
+    let directory = cx
+        .directory()
+        .filter(|directory| directory.is_dir())
+        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
+    let (python, arguments) = machine_python(cx, program.id, &directory)?;
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -92,7 +98,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .arg(bootstrap.to_string_lossy())
         .arg(main.to_string_lossy())
         .args(path.iter().map(|directory| directory.to_string_lossy().into_owned()))
-        .dir(cx.root())
+        .dir(&directory)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(environment)
@@ -149,7 +155,7 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
 
 /// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on `PATH`, outside the
 /// examined repository, that says it is. Its file and the launcher's arguments (`-3` for `py`).
-fn machine_python(cx: &Context, id: &str) -> Result<(PathBuf, Vec<String>)> {
+fn machine_python(cx: &Context, id: &str, directory: &Path) -> Result<(PathBuf, Vec<String>)> {
     let environment = cx.environment(&cx.granted()?);
     let path = environment.get("PATH").cloned();
     let repositories = repositories(cx);
@@ -167,6 +173,7 @@ fn machine_python(cx: &Context, id: &str) -> Result<(PathBuf, Vec<String>)> {
             .tool(file.to_string_lossy())
             .args(launcher[1..].iter().copied())
             .args(VERSION_PROBE)
+            .dir(directory)
             .env_clear()
             .envs(environment.clone())
             .skip_trust_check()

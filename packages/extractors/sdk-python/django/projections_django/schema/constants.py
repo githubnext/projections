@@ -21,6 +21,13 @@ APPS_PROBLEM = "inputs.apps must be a nonempty list of app labels"
 #: The interpreter a definition without `inputs.python` runs the helper with.
 DEFAULT_PYTHON = "python3"
 
+# The bare names that run the machine's Python 3, as written in `inputs.python`, the first the default: each tries the
+# other, then `PY_LAUNCHER`, when it isn't Python 3 on this machine.
+BARE_PYTHONS = ("python3", "python")
+
+# The Windows launcher of Python 3, and its argument.
+PY_LAUNCHER = ("py", "-3")
+
 #: What the helper's run is doing, which leads the summary of its failure.
 PURPOSE = "Loading the project's Django models"
 

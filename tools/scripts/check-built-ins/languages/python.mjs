@@ -26,6 +26,18 @@ const within = (module, root) => module === root || module.startsWith(`${root}.`
 const publicModule = (module, modules) =>
   module === '__future__' || ([pythonSdkModule, ...modules].some(root => within(module, root)) && !pythonPrivate(module))
 
+/**
+ * What `from module import names` takes that isn't public API: each name that is neither a public submodule of the
+ * SDK or a library, nor a public member (no leading `_`) of one of their public modules.
+ */
+const privateNames = (file, module, names, modules) =>
+  names
+    .filter(({name}) => {
+      const submodule = `${module}.${name}`
+      return !publicModule(submodule, modules) && !(publicModule(module, modules) && !pythonPrivate(name))
+    })
+    .map(({name}) => `${file} imports ${name} from ${module}, which is neither its library nor public API`)
+
 /** A module docstring first in a file, after any comments. */
 const docstring = /^(?:\s*#[^\n]*\n)*\s*[ru]?(?:"""|''')/iu
 
@@ -93,8 +105,9 @@ export const python = {
   entryProblems(repo, file, source, declaration, context, libraries) {
     const modules = libraries.map(library => pythonModule(repo, library)).filter(Boolean)
     const problems = []
-    for (const {module, level} of pythonImports(source)) {
+    for (const {module, level, names, from} of pythonImports(source)) {
       if (level) problems.push(`${file} imports ${'.'.repeat(level)}${module} relatively: private code of the entry`)
+      else if (from) problems.push(...privateNames(file, module, names, modules))
       else if (!publicModule(module, modules)) problems.push(`${file} imports ${module}, which is neither its library nor public API`)
     }
     const directory = parent(file)

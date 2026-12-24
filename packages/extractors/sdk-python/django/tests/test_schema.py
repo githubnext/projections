@@ -222,6 +222,17 @@ class CollectTest(Scratch):
 
         self.assertEqual(isolated(elsewhere), (False, ["web/shop/settings.py", "web/shop/settings/__init__.py"]))
 
+    def test_a_settings_module_alternative_outside_the_scope_is_left_out(self):
+        # The scope lists only the module file: its package alternative isn't checked, and the revision is absent.
+        request = fixture_request(self.root, inputs={"settings": "shop.settings", "root": "src"})
+        request["repository"]["scope"] = ["src/shop/settings.py"]
+
+        def scoped():
+            exists = settings_exist(request, "shop.settings", "src")
+            return exists, projections.extraction()["missingInputs"]
+
+        self.assertEqual(isolated(scoped), (False, ["src/shop/settings.py"]))
+
     def test_a_missing_stage_fails_before_the_snapshot_loads(self):
         # The snapshot isn't JSON: loading it fails, but the composition's failure comes first.
         self.write("schema.json", "not JSON")
@@ -279,6 +290,8 @@ class ReadTest(Scratch):
         sent = []
 
         def run(self, program, arguments, **given):
+            if arguments[-1:] == ["--version"]:
+                return mock.Mock(stdout="Python 3.12.0\n", stderr="")
             # The helper echoes the request it's given, which `read` returns as the facts.
             sent.append(given["stdin"])
             return mock.Mock(stdout=given["stdin"], stderr="")
@@ -339,6 +352,23 @@ class HelperTest(Scratch):
             "Loading the project's Django models failed: Django isn't installed in the Python that loads the models: "
             "set inputs.python to the one with the project's dependencies, such as ./.venv/bin/python",
         )
+        self.assertEqual(said.first["message"], "No module named 'django'")
+
+    def test_a_bare_python3_runs_python_when_python3_is_missing(self):
+        # As on Windows: no python3 on the search path, only python.
+        self.write("django/__init__.py", "raise ImportError(\"No module named 'django'\")\n")
+        self.write("settings.py")
+        bin_directory = os.path.join(self.root, "..", os.path.basename(self.root) + "-bin")
+        os.makedirs(bin_directory)
+        self.addCleanup(shutil.rmtree, bin_directory, True)
+        try:
+            os.symlink(sys.executable, os.path.join(bin_directory, "python"))
+        except (OSError, NotImplementedError):
+            self.skipTest("this system can't link")
+        request = fixture_request(self.root, inputs={"settings": "settings"}, trusted=True)
+        with mock.patch.dict(os.environ, {"PATH": bin_directory}), mock.patch("sys.stderr"):
+            said = failure(isolated(lambda: raised(lambda: read(request, Options(settings="settings")))))
+        # The helper ran, with python, and found no Django.
         self.assertEqual(said.first["message"], "No module named 'django'")
 
 

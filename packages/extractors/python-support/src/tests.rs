@@ -73,7 +73,7 @@ impl Installed {
 /// Whether this machine has a Python new enough to run a program, as the built-ins need.
 fn python_here() -> bool {
     let installed = Installed::new("");
-    machine_python(&installed.context(vec![]), "echo").is_ok()
+    machine_python(&installed.context(vec![]), "echo", installed.scratch.path()).is_ok()
 }
 
 #[test]
@@ -161,6 +161,26 @@ result([], metadata={"json": json.__file__, "pythonpath": os.environ.get("PYTHON
 }
 
 #[test]
+fn a_nested_project_the_revision_lacks_still_runs_its_program() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new("from projections import result\n\nresult([], metadata={'ran': True})\n");
+    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
+    let mut request = testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false);
+    // A revision from before the project was added: its directory isn't on disk.
+    request["repository"]["project"] = json!("services/api");
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    assert!(cx.directory().is_none_or(|directory| !directory.is_dir()));
+    assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
+}
+
+#[test]
 fn a_programs_failure_report_is_its_failure() {
     if !python_here() {
         return;
@@ -230,8 +250,8 @@ fn the_first_python_new_enough_runs_the_program() {
     let ran = runs.lock().unwrap().clone();
     let last = ran.last().unwrap();
     assert_eq!(Path::new(&last[0]).file_stem().unwrap(), "python");
-    assert_eq!(&last[1..3], ["-I", "-B"], "{last:?}");
-    assert!(last[3].ends_with(BOOTSTRAP_FILE) && last[4].ends_with("main.py"), "{last:?}");
+    assert_eq!(&last[1..4], ISOLATED, "{last:?}");
+    assert!(last[4].ends_with(BOOTSTRAP_FILE) && last[5].ends_with("main.py"), "{last:?}");
     assert_eq!(ran.len(), 3, "{ran:?}");
 
     // Without one new enough, it says what it found.

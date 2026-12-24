@@ -95,15 +95,17 @@ test('a Python library is a documented, shipped, public package of a distributio
 test('a Python entry imports only its library and the SDK, nothing relative or private, and has no code beside it', () => {
   const problems = run({
     [`${extractors}/cmd/shop/main.py`]:
-      'import os\nfrom projections._report import fail\nfrom projections_shop._values import given\nfrom . import helpers\nfrom projections_shop.schema import defaults, main\n\nmain(defaults)\n',
+      'import os\nfrom projections._report import fail\nfrom projections_shop._values import given\nfrom . import helpers\nfrom projections import _report\nfrom projections_shop.schema import _hidden, defaults, main\n\nmain(defaults)\n',
     [`${extractors}/cmd/shop/helpers.py`]: 'def helper():\n    pass\n',
   })
   for (const expected of [
     'imports os, which is neither its library nor public API',
-    'imports projections._report, which is neither',
-    'imports projections_shop._values, which is neither',
+    'imports fail from projections._report, which is neither',
+    'imports given from projections_shop._values, which is neither',
     'imports . relatively',
     'cmd/shop/helpers.py is beside the entry',
+    'imports _report from projections, which is neither',
+    'imports _hidden from projections_shop.schema, which is neither',
   ]) {
     assert.ok(
       problems.some(problem => problem.includes(expected)),
@@ -114,7 +116,7 @@ test('a Python entry imports only its library and the SDK, nothing relative or p
   assert.deepEqual(
     run({
       [`${extractors}/cmd/shop/main.py`]:
-        '"""import os"""\n# import sys\nfrom projections_shop.schema import defaults, main\n\nmain(defaults)  # from . import x\n',
+        '"""import os"""\n# import sys\nfrom projections_shop import schema\nfrom projections_shop.schema import defaults, main\n\nmain(defaults)  # from . import x\n',
     }),
     [],
   )

@@ -5,16 +5,16 @@ from __future__ import annotations
 
 import json
 import os
-import re
+import shutil
 import sys
 from dataclasses import dataclass
 from typing import Any
 
-from projections import ToolFailedError
+from projections import ToolError, ToolFailedError
 
 from .._failure import Failure, failing, relay_warnings, reported
 from .._values import InputError, json_text, text
-from .constants import HELPER_DIRECTORY, HELPER_FILE, PURPOSE, SCHEMA
+from .constants import BARE_PYTHONS, HELPER_DIRECTORY, HELPER_FILE, PURPOSE, PY_LAUNCHER, SCHEMA
 from .options import Options, check, check_root, helper_request
 
 # The extraction a revision without the subject has: no items.
@@ -73,9 +73,10 @@ def read(request: Any, options: Options) -> Read:
         )
     given = json.dumps(helper_request(request, options), ensure_ascii=False, separators=(",", ":"))
     try:
+        python, *launcher = _launched(request, options.python, environment)
         output = request.run(
-            options.python,
-            [helper],
+            python,
+            [*launcher, helper],
             purpose=PURPOSE,
             cwd=request.root,
             stdin=given,
@@ -92,6 +93,32 @@ def read(request: Any, options: Options) -> Read:
         raise Failure(f"{PURPOSE} failed: {summary}", first) from error
     sys.stderr.write(output.stderr)
     return Read(facts=json.loads(output.stdout))
+
+
+def _launched(request: Any, python: str, environment: dict) -> list[str]:
+    """What runs the Python `python` names on this machine: a bare `python3` or `python` is the first Python 3 on the
+    search path, trying the name as written, then the other name, then the `py -3` launcher, as the CLI runs one, so the
+    same definition runs on macOS and Linux, where Python 3 is usually `python3`, and on Windows, where it is usually
+    `python` or `py`. Any other name, or a bare one when none of them is Python 3, runs as it is."""
+    if python not in BARE_PYTHONS:
+        return [python]
+    other = BARE_PYTHONS[1] if python == BARE_PYTHONS[0] else BARE_PYTHONS[0]
+    for name, *arguments in ([python], [other], list(PY_LAUNCHER)):
+        found = shutil.which(name, path=environment.get("PATH"))
+        if found is not None and _is_python3(request, [found, *arguments], environment):
+            return [found, *arguments]
+    return [python]
+
+
+def _is_python3(request: Any, prefix: list[str], environment: dict) -> bool:
+    """Whether `prefix` runs Python 3, by its `--version`, which Python 3 prints on stdout and Python 2 on stderr. One
+    that doesn't run, such as the Microsoft Store's `python3` alias with no Python installed, isn't."""
+    program, *arguments = prefix
+    try:
+        said = request.run(program, [*arguments, "--version"], environment=environment, require_trust=False)
+    except ToolError:
+        return False
+    return said.stdout.startswith("Python 3.")
 
 
 def _granted(definition: dict) -> list[str]:
@@ -118,33 +145,7 @@ def settings_exist(request: Any, module: str, root: str | None = None) -> bool:
         directory = check_root(root)
         under = f"{directory}/" if directory else ""
     path = module.replace(".", "/")
-    return _subject_matches_any(request, [f"{under}{path}.py", f"{under}{path}/__init__.py"])
-
-
-def _subject_matches_any(request: Any, patterns: list[str]) -> bool:
-    """Whether one of `patterns` matches one of the project's files: those that do are the subject's anchors, or every
-    one when none does, so a revision without any records them all as missing inputs."""
-    files = request.files()
-    matching = [pattern for pattern in patterns if any(_glob(pattern).match(file) for file in files)]
-    for pattern in matching or patterns:
-        request.subject_matches(pattern)
-    return bool(matching)
-
-
-def _glob(pattern: str) -> re.Pattern:
-    """The SDKs' glob grammar: `*` within a folder, `**` across folders, `**/` any folders, `?` one character."""
-    source, index = "^", 0
-    while index < len(pattern):
-        character = pattern[index]
-        if pattern.startswith("**/", index):
-            source, index = source + "(?:.*/)?", index + 3
-            continue
-        if pattern.startswith("**", index):
-            source, index = source + ".*", index + 2
-            continue
-        source += {"*": "[^/]*", "?": "[^/]"}.get(character, re.escape(character))
-        index += 1
-    return re.compile(source + r"\Z")
+    return request.subject_matches_any([f"{under}{path}.py", f"{under}{path}/__init__.py"])
 
 
 def pre_exported_snapshot(request: Any, filename: str) -> dict[str, Any]:

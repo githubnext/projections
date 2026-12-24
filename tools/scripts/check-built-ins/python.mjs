@@ -52,8 +52,8 @@ export const pythonPrivate = name => name.split(/[./]/u).some(part => part.start
 
 /**
  * The imports of `source`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
- * `level` the leading dots of a relative import and `names` what it binds: `[{name, as}]`, `name` the module's own for
- * `import a.b` (bound as `a`), else each imported name.
+ * `level` the leading dots of a relative import, `from` whether it is a `from … import`, and `names` what it binds:
+ * `[{name, as}]`, `name` the module's own for `import a.b` (bound as `a`), else each imported name.
  */
 export function pythonImports(source) {
   const code = pythonCode(source).replaceAll('\\\n', ' ')
@@ -69,7 +69,7 @@ export function pythonImports(source) {
         const [name, alias] = part.split(/\s+as\s+/u)
         return {name: name.trim(), as: (alias ?? name).trim()}
       })
-    imports.push({module: match[1].slice(dots.length), level: dots.length, names})
+    imports.push({module: match[1].slice(dots.length), level: dots.length, names, from: true})
   }
   for (const match of code.matchAll(/^[ \t]*import[ \t]+([^\n;]+)/gmu)) {
     for (const part of match[1]
@@ -77,7 +77,7 @@ export function pythonImports(source) {
       .map(item => item.trim())
       .filter(Boolean)) {
       const [module, alias] = part.split(/\s+as\s+/u).map(item => item.trim())
-      imports.push({module, level: 0, names: [{name: module, as: alias ?? module.split('.')[0]}]})
+      imports.push({module, level: 0, names: [{name: module, as: alias ?? module.split('.')[0]}], from: false})
     }
   }
   return imports

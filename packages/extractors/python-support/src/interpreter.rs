@@ -23,11 +23,18 @@ pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> R
     }
 }
 
-/// Whether `file`, as it is named or as it resolves through links, is inside one of `repositories`.
+/// Whether `file`, as it is named, as its directory resolves through links (a checkout reached through a link to it,
+/// whose virtual environment links its interpreter out of it) or as it resolves itself, is inside one of `repositories`.
 fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
     let canonical = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
-    [file, canonical.as_path()]
+    let directory = file
+        .parent()
+        .and_then(|parent| parent.canonicalize().ok())
+        .zip(file.file_name())
+        .map(|(parent, name)| parent.join(name));
+    [Some(file.to_path_buf()), directory, Some(canonical)]
         .iter()
+        .flatten()
         .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
 }
 
@@ -73,6 +80,13 @@ mod tests {
             std::os::unix::fs::symlink(repository.join("bin/python3"), tools.join("python")).unwrap();
             let outside = std::env::join_paths([tools.clone()]).unwrap();
             assert!(resolve("python", outside.to_str(), &repositories).is_err());
+            // So is a virtual environment's interpreter, a link out to the machine's, in a checkout reached through a
+            // link to it.
+            fs::create_dir_all(repository.join(".venv/bin")).unwrap();
+            std::os::unix::fs::symlink(tools.join("python3"), repository.join(".venv/bin/python3")).unwrap();
+            std::os::unix::fs::symlink(&repository, scratch.path().join("alias")).unwrap();
+            let aliased = std::env::join_paths([scratch.path().join("alias/.venv/bin")]).unwrap();
+            assert!(resolve("python3", aliased.to_str(), &repositories).is_err());
         }
     }
 }

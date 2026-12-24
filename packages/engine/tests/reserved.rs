@@ -1,10 +1,9 @@
-//! Data as an SDK's writer wrote it, with a real one-key `exactNumber` object
-//! escaped (`~exactNumber`): what the extractor wrote about its data (volatile
-//! paths, spreads, generated values' bases) still means what it did. The
-//! Engine escapes nothing itself.
+//! The Engine reads reserved forms literally: a key an SDK's writer escaped
+//! (`~exactNumber`) is the key a volatile path, spread or basis names, spelled
+//! as an RFC 6901 pointer spells `~` (`~0exactNumber`).
 
 use projections_engine::normalize;
-use projections_engine::volatility::{basis_digest, generated_values, vary};
+use projections_engine::volatility::vary;
 use serde_json::{Value, json};
 
 fn extraction(data: Value, volatile: Value) -> Value {
@@ -13,77 +12,30 @@ fn extraction(data: Value, volatile: Value) -> Value {
 }
 
 #[test]
-fn a_volatile_path_and_spread_through_an_escaped_key_still_resolve() {
-    let volatile = json!([{"path": "/data/value/exactNumber", "tolerance": {"spread": "/data/spread/exactNumber", "factor": 2}}]);
-    let run = |value: f64| {
+fn a_volatile_path_names_an_escaped_key_as_written() {
+    let run = |path: &str, value: f64| {
         extraction(
-            json!({"value": {"~exactNumber": value}, "spread": {"~exactNumber": 10}}),
-            volatile.clone(),
+            json!({"value": {"~exactNumber": value}}),
+            json!([{"path": path, "tolerance": {"absolute": 50}}]),
         )
     };
-    let normalized = normalize(&run(100.0), "").unwrap();
-    assert_eq!(normalized["entities"][0]["data"]["value"], json!({"~exactNumber": 100.0}));
-    let variation = vary(&run(100.0), &run(120.0)).unwrap();
-    assert!(!variation.equal);
+    let written = "/data/value/~0exactNumber";
+    let variation = vary(&run(written, 100.0), &run(written, 120.0)).unwrap();
     assert_eq!(variation.within.len(), 1, "{variation:?}");
-    assert!(variation.beyond.is_empty(), "{variation:?}");
-    let variation = vary(&run(100.0), &run(200.0)).unwrap();
-    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
+    // The key the extractor meant before its writer escaped it isn't there.
+    let logical = "/data/value/exactNumber";
+    let variation = vary(&run(logical, 100.0), &run(logical, 120.0)).unwrap();
+    assert!(variation.within.is_empty(), "{variation:?}");
+    assert_eq!(variation.beyond[0].reason, "Not declared volatile", "{variation:?}");
 }
 
 #[test]
-fn a_basis_with_one_part_named_like_a_reserved_form_is_still_a_basis_with_its_digest() {
+fn an_escaped_basis_part_is_not_a_part_name() {
     let declaration = json!([{"path": "/data/summary", "generated": true, "basis": "/data/summaryBasis"}]);
-    let written = extraction(
+    let escaped = extraction(
         json!({"summary": "Sums", "summaryBasis": {"~exactNumber": "sha256:x"}}),
         declaration,
     );
-    let normalized = normalize(&written, "").unwrap();
-    assert_eq!(normalize(&normalized, "").unwrap(), normalized);
-    // Its digest is the one the extractor computed for the basis it built, before its writer escaped it.
-    let generated = generated_values(&normalized);
-    assert_eq!(generated.len(), 1);
-    assert_eq!(generated[0].basis, basis_digest(&json!({"exactNumber": "sha256:x"})).unwrap());
-}
-
-#[test]
-fn data_itself_is_never_escaped_so_its_own_tilde_key_is_its_own() {
-    let volatile = json!([{"path": "/data/exactNumber", "tolerance": {"absolute": 50}}]);
-    let run = |value: i64| extraction(json!({"~exactNumber": value}), volatile.clone());
-    let variation = vary(&run(100), &run(110)).unwrap();
-    assert!(variation.within.is_empty(), "{variation:?}");
-    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
-}
-
-#[test]
-fn a_wildcard_binds_the_name_the_extractor_wrote_where_only_the_basis_map_is_escaped() {
-    let declaration = json!([{"path": "/data/items/*/summary", "generated": true, "basis": "/data/bases/*"}]);
-    let run = |input: &str| {
-        extraction(
-            json!({"items": {"exactNumber": {"summary": "Sums"}, "note": "n"}, "bases": {"~exactNumber": {"input": input}}}),
-            declaration.clone(),
-        )
-    };
-    let normalized = normalize(&run("a"), "").unwrap();
-    assert_eq!(
-        generated_values(&normalized)[0].basis,
-        basis_digest(&json!({"input": "a"})).unwrap()
-    );
-    let variation = vary(&run("a"), &run("b")).unwrap();
-    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
-    assert_eq!(variation.beyond[0].because, ["input"], "{variation:?}");
-}
-
-#[test]
-fn a_changed_basis_part_named_like_a_reserved_form_is_said_by_its_own_name() {
-    let declaration = json!([{"path": "/data/summary", "generated": true, "basis": "/data/summaryBasis"}]);
-    let run = |part: &str| {
-        extraction(
-            json!({"summary": "Sums", "summaryBasis": {"~exactNumber": part}}),
-            declaration.clone(),
-        )
-    };
-    let variation = vary(&run("sha256:a"), &run("sha256:b")).unwrap();
-    assert_eq!(variation.beyond.len(), 1, "{variation:?}");
-    assert_eq!(variation.beyond[0].because, ["exactNumber"], "{variation:?}");
+    let failure = normalize(&escaped, "").unwrap_err();
+    assert!(failure[0].path.ends_with("/summaryBasis/~0exactNumber"), "{failure:?}");
 }

@@ -1,7 +1,8 @@
-//! A JSON value as one line with every object's keys in order, byte for byte what JavaScript's `JSON.stringify` writes
-//! for it with its keys sorted, so an index's options are the same part of its ID as @githubnext/projections-prisma's.
+//! An index's SQL and option values as Prisma compares them for its identity, and JSON with every object's keys in
+//! order, byte for byte what @githubnext/projections-prisma writes for them in JavaScript, so both give an index the
+//! same ID.
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 /// The largest decimal exponent JavaScript writes a number with in plain notation (`1e21` is the first it doesn't).
 const PLAIN_MAX_EXPONENT: i32 = 21;
@@ -43,6 +44,69 @@ fn write(value: &Value, out: &mut String) {
             }
             out.push('}');
         }
+    }
+}
+
+/// Whether `c` is whitespace to a JavaScript regular expression's `\s` (and `String.prototype.trim`): its white space
+/// and line terminators, which include U+FEFF and exclude U+0085, unlike [`char::is_whitespace`].
+fn is_js_space(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'
+            ..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+    )
+}
+
+/// `text` with each run of JavaScript whitespace one space, trimmed.
+fn collapsed(text: &str) -> String {
+    text.split(is_js_space)
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// SQL as Prisma compares it for an index's identity (its `normalizeSqlBody`): each run of whitespace one space,
+/// trimmed; when the SQL holds a line comment (`--`), each line so, its blank lines dropped and its lines kept apart,
+/// since a line break ends the comment.
+pub(super) fn normalized_sql(sql: &str) -> String {
+    if !sql.contains("--") {
+        return collapsed(sql);
+    }
+    sql.split("\r\n")
+        .flat_map(|part| part.split(['\r', '\n']))
+        .map(collapsed)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// An index option's value as Prisma compares it for an index's identity (its `normalizeIndexOptionValue`): `on` or
+/// `off` for each spelling of a boolean, an object or list as JSON with its keys in order, anything else as
+/// JavaScript's `String` writes it, so `70` and `"70"` are one value.
+fn normalized_option(value: &Value) -> String {
+    match value {
+        Value::Bool(true) => "on".to_owned(),
+        Value::Bool(false) => "off".to_owned(),
+        Value::String(text) if text == "true" || text == "on" => "on".to_owned(),
+        Value::String(text) if text == "false" || text == "off" => "off".to_owned(),
+        Value::String(text) => text.clone(),
+        Value::Object(_) | Value::Array(_) => canonical(value),
+        Value::Number(number) => number_text(number.as_f64().unwrap_or(0.0)),
+        Value::Null => "null".to_owned(),
+    }
+}
+
+/// An index's options as its identity has them: each value as Prisma compares it, keys in order, as JSON.
+pub(super) fn identified_options(options: &Value) -> String {
+    match options {
+        Value::Object(map) => {
+            let normalized: Map<String, Value> = map
+                .iter()
+                .map(|(key, value)| (key.clone(), Value::String(normalized_option(value))))
+                .collect();
+            canonical(&Value::Object(normalized))
+        }
+        other => canonical(other),
     }
 }
 
@@ -113,5 +177,24 @@ mod tests {
             r#"{"a":"70","b":{"a":[{"x":null,"y":"\n"}],"z":1},"😀":1,"｡":2}"#
         );
         assert_eq!(canonical(&json!({"fillfactor": "70"})), r#"{"fillfactor":"70"}"#);
+    }
+
+    #[test]
+    fn sql_and_options_are_compared_as_prisma_compares_them() {
+        assert_eq!(normalized_sql("deleted_at  IS\n  NULL "), "deleted_at IS NULL");
+        assert_eq!(normalized_sql("a = 1 -- one\n\n   AND b = 2"), "a = 1 -- one\nAND b = 2");
+        assert_eq!(normalized_sql("a -- x\r\n b\r c"), "a -- x\nb\nc");
+        assert_eq!(normalized_sql(" lower(handle)\n"), "lower(handle)");
+        // JavaScript's `\s` has U+FEFF and U+3000, and not U+0085.
+        assert_eq!(normalized_sql("\u{feff}a\u{3000}b\u{85}c "), "a b\u{85}c");
+        assert_eq!(identified_options(&json!({"fillfactor": 70})), r#"{"fillfactor":"70"}"#);
+        assert_eq!(
+            identified_options(&json!({"fastupdate": true})),
+            identified_options(&json!({"fastupdate": "on"}))
+        );
+        assert_eq!(
+            identified_options(&json!({"b": false, "a": {"y": 1.5, "x": [1]}, "c": null})),
+            r#"{"a":"{\"x\":[1],\"y\":1.5}","b":"off","c":"null"}"#
+        );
     }
 }

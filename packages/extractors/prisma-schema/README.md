@@ -142,8 +142,9 @@ Prisma 8 named itself is identified by its content, as Prisma tells its indexes
 apart: its columns with their orders (or an expression index's SQL), its type,
 its options and its predicate (`index/["placed_at" desc nulls last]`,
 `index/["slug"] using hash`, `unique/"lower(handle)"`), as
-`@githubnext/projections-prisma` identifies it. Evidence names the contract
-without a line, and metadata the contract as its source.
+`@githubnext/projections-prisma` identifies it, with its SQL and option values
+compared as Prisma compares them. Evidence names the contract without a line,
+and metadata the contract as its source.
 
 It reads SQL contracts (PostgreSQL, MySQL and SQLite) and refuses a MongoDB one,
 one of a newer format version, and a Prisma 8 schema without its contract,

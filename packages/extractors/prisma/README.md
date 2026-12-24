@@ -70,8 +70,11 @@ their orders (`IndexField::sort`, `desc nulls last`), its `method` and its
 `options` and its `predicate` (`["placed_at" desc nulls last] using btree`,
 `["slug"] using btree with {"fillfactor":"70"}`), as Prisma tells its indexes
 apart; an expression index has its SQL as `expression` and no fields, and is
-identified by that SQL (`"lower(handle)"`). `Index` and `Database` are
-`#[non_exhaustive]`: build an `Index` with `Index::new` and set its fields.
+identified by that SQL (`"lower(handle)"`). The SQL and option values in an
+identity are compared as Prisma compares them (its `normalizeSqlBody` and
+`normalizeIndexOptionValue`), so a respelling keeps the ID. `Index` and
+`Database` are `#[non_exhaustive]`: build an `Index` with `Index::new` and set
+its fields.
 
 ### Documentation comments
 

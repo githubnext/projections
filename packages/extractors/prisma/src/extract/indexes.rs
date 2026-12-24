@@ -1,7 +1,7 @@
 //! Constraint entities for ids, unique constraints and indexes.
 
 use super::builder::Builder;
-use super::canonical::canonical;
+use super::canonical::{canonical, identified_options, normalized_sql};
 use super::{column_id, column_name, has_column, id, table_id};
 use crate::model::{Index, IndexField, IndexKind, Model};
 use anyhow::Result;
@@ -18,16 +18,24 @@ fn ordered(model: &Model, field: &IndexField) -> String {
 }
 
 /// What a Prisma 8 index has besides its columns or SQL: ` using <type>`, ` with <options>` (JSON with its keys in
-/// order) and ` where <predicate>`, each when it has it.
-fn qualifiers(index: &Index) -> String {
+/// order) and ` where <predicate>`, each when it has it. In its identity (`identified`), each option's value and the
+/// predicate as Prisma compares them, so a spelling Prisma treats as the same keeps the ID; in its label, as the
+/// contract writes them.
+fn qualifiers(index: &Index, identified: bool) -> String {
     let mut result = String::new();
     if let Some(method) = &index.method {
         result.push_str(&format!(" using {method}"));
     }
     if let Some(options) = &index.options {
-        result.push_str(&format!(" with {}", canonical(options)));
+        let options = if identified {
+            identified_options(options)
+        } else {
+            canonical(options)
+        };
+        result.push_str(&format!(" with {options}"));
     }
     if let Some(predicate) = &index.predicate {
+        let predicate = if identified { normalized_sql(predicate) } else { predicate.clone() };
         result.push_str(&format!(" where {predicate}"));
     }
     result
@@ -45,17 +53,18 @@ fn identified(model: &Model, field: &IndexField) -> String {
 
 /// What identifies an index Prisma 8 named itself (one with a prefix), always: its content, as Prisma identifies it
 /// (it refuses two with the same content and allows two with one prefix). That is its columns, each with its order
-/// (`["placed_at" desc nulls last]`), or an expression index's SQL as JSON (`"lower(handle)"`), then its qualifiers
+/// (`["placed_at" desc nulls last]`), or an expression index's SQL as Prisma compares it, as JSON (`"lower(handle)"`),
+/// then its qualifiers
 /// (`["slug"] using hash`). One with columns and none of these is `["slug"]`, as prisma-schema identifies it.
 fn generated_identity(model: &Model, index: &Index) -> String {
     let base = match &index.expression {
-        Some(expression) => json!(expression).to_string(),
+        Some(expression) => json!(normalized_sql(expression)).to_string(),
         None => {
             let columns: Vec<String> = index.fields.iter().map(|field| identified(model, field)).collect();
             format!("[{}]", columns.join(","))
         }
     };
-    format!("{base}{}", qualifiers(index))
+    format!("{base}{}", qualifiers(index, true))
 }
 
 /// The label of an index Prisma 8 named itself: its kind, its columns with their orders (or its SQL), and its
@@ -70,7 +79,7 @@ fn generated_label(model: &Model, index: &Index, kind: &str) -> String {
             .collect::<Vec<_>>()
             .join(", "),
     };
-    format!("{kind} ({shown}){}", qualifiers(index))
+    format!("{kind} ({shown}){}", qualifiers(index, false))
 }
 
 pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Result<()> {

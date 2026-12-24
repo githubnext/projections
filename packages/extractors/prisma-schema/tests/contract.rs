@@ -239,6 +239,35 @@ fn an_index_prisma_8_named_itself_carries_its_type_options_and_predicate_in_its_
 }
 
 #[test]
+fn an_index_prisma_8_named_itself_keeps_its_id_however_its_sql_and_options_are_spelled_as_prisma_does() {
+    let original = committed("qualified-indexes", json!({})).unwrap();
+    // Prisma compares SQL with its whitespace collapsed, and an option's value as text: one index each to Prisma.
+    let respelled = edited("qualified-indexes", |contract| {
+        let indexes = contract
+            .pointer_mut("/storage/namespaces/public/entries/table/articles/indexes")
+            .unwrap();
+        for index in indexes.as_array_mut().unwrap() {
+            if index.get("where").is_some() {
+                index["where"] = json!("deleted_at   IS NULL");
+            } else if index.pointer("/options/fillfactor") == Some(&json!("70")) {
+                index["options"] = json!({"fillfactor": 70});
+            }
+        }
+    });
+    let ids = |extraction: &Value| keyed(extraction).into_keys().collect::<Vec<_>>();
+    assert_eq!(ids(&respelled), ids(&original));
+    // Its label and data keep the contract's spelling.
+    let article = |part: &str| entity(&respelled, &format!("constraint:table%3A%2Farticles/index/{}", percent(part))).clone();
+    let partial = article(r#"["email"] where deleted_at IS NULL"#);
+    assert_eq!(partial["label"], "index (email) where deleted_at   IS NULL");
+    assert_eq!(partial["data"]["where"], "deleted_at   IS NULL");
+    assert_eq!(
+        article(r#"["slug"] using btree with {"fillfactor":"70"}"#)["data"]["options"],
+        json!({"fillfactor": 70})
+    );
+}
+
+#[test]
 fn a_prisma_7_name_beside_an_unqualified_index_prisma_8_named_on_the_same_columns_keeps_the_first() {
     let mut contract: Value =
         serde_json::from_str(&fs::read_to_string(contracts().join("qualified-indexes/prisma/contract.json")).unwrap()).unwrap();

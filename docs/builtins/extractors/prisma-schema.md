@@ -102,10 +102,13 @@ apart, so indexes on the same columns stay apart, and a column named
 `placed_at desc` (`["placed_at desc"]`) stays apart from a sorted one; an
 expression index by its SQL, as JSON (`unique/"lower(handle)"`). A partial
 index's predicate is `data.where`, an expression index's SQL `data.expression`,
-and an index type's options `data.options`. One case still collides: an index
-with Prisma 7's conventional name, written with `map:`, beside an index Prisma 8
-named on the same columns with no order, type, options or predicate. The
-extraction keeps the first; give it another `map:` name, or drop its `map:`.
+and an index type's options `data.options`. Its SQL and option values are
+compared as Prisma compares them: whitespace collapsed, `70` and `"70"` one
+value, `true` and `on` one value, so respelling them keeps the ID; the label and
+data keep the contract's spelling. One case still collides: an index with Prisma
+7's conventional name, written with `map:`, beside an index Prisma 8 named on
+the same columns with no order, type, options or predicate. The extraction keeps
+the first; give it another `map:` name, or drop its `map:`.
 
 ## Options
 

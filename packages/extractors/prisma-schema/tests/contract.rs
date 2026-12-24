@@ -269,14 +269,18 @@ fn an_index_prisma_8_named_itself_keeps_its_id_however_its_sql_and_options_are_s
             }
             indexes.as_array_mut().unwrap().push(btree);
         });
-        keyed(&extraction).into_keys().find(|id| id.contains("using%20btree")).unwrap()
+        let btree = extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"].as_str().unwrap().contains("using%20btree"))
+            .unwrap();
+        (btree["id"].clone(), btree["label"].clone(), btree["data"]["options"].clone())
     };
-    let bare = unset(None);
-    assert_eq!(
-        bare,
-        format!("constraint:table%3A%2Farticles/index/{}", percent(r#"["slug"] using btree"#))
-    );
-    assert_eq!(unset(Some(json!({}))), bare);
+    let id = format!("constraint:table%3A%2Farticles/index/{}", percent(r#"["slug"] using btree"#));
+    assert_eq!(unset(None), (json!(id), json!("index (slug) using btree"), Value::Null));
+    // Its data keeps the contract's `{}`.
+    assert_eq!(unset(Some(json!({}))), (json!(id), json!("index (slug) using btree"), json!({})));
     // Its label and data keep the contract's spelling.
     let article = |part: &str| entity(&respelled, &format!("constraint:table%3A%2Farticles/index/{}", percent(part))).clone();
     let partial = article(r#"["email"] where deleted_at IS NULL"#);

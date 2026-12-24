@@ -26,9 +26,9 @@ fn qualifiers(index: &Index, identified: bool) -> String {
     if let Some(method) = &index.method {
         result.push_str(&format!(" using {method}"));
     }
-    // Options without keys are none to Prisma's content hash, so the identity leaves them out.
+    // Options without keys are none to Prisma's content hash, so the identity and label leave them out.
     let keyless = index.options.as_ref().and_then(Value::as_object).is_some_and(Map::is_empty);
-    if let Some(options) = index.options.as_ref().filter(|_| !(identified && keyless)) {
+    if let Some(options) = index.options.as_ref().filter(|_| !keyless) {
         let options = if identified {
             identified_options(options)
         } else {

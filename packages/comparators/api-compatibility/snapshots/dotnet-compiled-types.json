@@ -194,7 +194,7 @@
       "correspondence": "exact",
       "id": "M:Lib.GenericScopeMove`1.Read``1",
       "status": "modified",
-      "summary": "Breaking (binary, source): Return type `T` kept its text but names something else: `T` was the declaring type's generic parameter 1 and is now the method's generic parameter 1."
+      "summary": "Breaking (binary, source): Return type `T` kept its text but names something else: `T` was generic parameter 1 of the declaring type and is now generic parameter 1 of the method."
     },
     {
       "after": [
@@ -263,7 +263,7 @@
       "correspondence": "exact",
       "id": "M:Lib.GenericSlotMove`2.Get(`0)",
       "status": "modified",
-      "summary": "Breaking (binary, source): Return type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2."
+      "summary": "Breaking (binary, source): Return type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type."
     },
     {
       "after": [
@@ -516,7 +516,7 @@
       "correspondence": "exact",
       "id": "P:Lib.GenericSlotMoveProperty`2.Value",
       "status": "modified",
-      "summary": "Breaking (binary, source): Type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2."
+      "summary": "Breaking (binary, source): Type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type."
     },
     {
       "after": [
@@ -947,7 +947,7 @@
                 "source"
               ],
               "level": "breaking",
-              "reason": "Return type `T` kept its text but names something else: `T` was the declaring type's generic parameter 1 and is now the method's generic parameter 1",
+              "reason": "Return type `T` kept its text but names something else: `T` was generic parameter 1 of the declaring type and is now generic parameter 1 of the method",
               "rule": "CP0002"
             },
             {
@@ -961,7 +961,7 @@
             "source"
           ],
           "level": "breaking",
-          "reason": "Return type `T` kept its text but names something else: `T` was the declaring type's generic parameter 1 and is now the method's generic parameter 1"
+          "reason": "Return type `T` kept its text but names something else: `T` was generic parameter 1 of the declaring type and is now generic parameter 1 of the method"
         },
         "M:Lib.GenericSecondRename.M``2(``1)": {
           "findings": [
@@ -1008,7 +1008,7 @@
                 "source"
               ],
               "level": "breaking",
-              "reason": "Return type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2",
+              "reason": "Return type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type",
               "rule": "CP0002"
             },
             {
@@ -1022,7 +1022,7 @@
             "source"
           ],
           "level": "breaking",
-          "reason": "Return type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2"
+          "reason": "Return type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type"
         },
         "M:Lib.GenericTypePointerRename`1.M()|fp0:delegate%2A%3C%600%2C%20System.Void%3E": {
           "findings": [
@@ -1197,7 +1197,7 @@
                 "source"
               ],
               "level": "breaking",
-              "reason": "Type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2",
+              "reason": "Type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type",
               "rule": "CP0002"
             }
           ],
@@ -1206,7 +1206,7 @@
             "source"
           ],
           "level": "breaking",
-          "reason": "Type `A` kept its text but names something else: `A` was the declaring type's generic parameter 1 and is now the declaring type's generic parameter 2"
+          "reason": "Type `A` kept its text but names something else: `A` was generic parameter 1 of the declaring type and is now generic parameter 2 of the declaring type"
         },
         "P:Lib.ITupleIndexer.Item(System.ValueTuple{System.Int32,System.Int32})": {
           "findings": [

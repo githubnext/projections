@@ -1198,15 +1198,19 @@ functions:
         .map(e, e[1]).join(', ')
   dotnetPlace:
     description: >-
-      A generic parameter's place (`dotnetGenericNumber`'s `` `scope.position ``) in words: the method's own, the
-      declaring type's or an enclosing type's, and its position from 1; or not a generic parameter, for a name the rules
-      couldn't place, such as a type's.
+      A generic parameter's place (`dotnetGenericNumber`'s `` `scope.position ``) in words: its position from 1, and
+      the method, the declaring type or the type so many levels out that declares it; or not a generic parameter, for a
+      name the rules couldn't place, such as a type's.
     params: [{name: t, type: string}]
     returns: string
+    variables:
+      - name: scope
+        expression: "t.split('.')[0]"
     body: |-
       !t.startsWith('`') ? 'not a generic parameter'
-        : match(t.split('.')[0], {'`0': "the method's", '`1': "the declaring type's"}, "an enclosing type's")
-          + ' generic parameter ' + string(int(t.split('.')[1]) + 1)
+        : 'generic parameter ' + string(int(t.split('.')[1]) + 1) + ' of '
+          + match(variables.scope, {'`0': 'the method', '`1': 'the declaring type'},
+            'the type ' + variables.scope.substring(1) + ' levels out')
   dotnetWithoutMethodGroup:
     description: >-
       Whether only passing arguments to a member's parameters reaches them: a class's or struct's constructor, or an

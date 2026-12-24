@@ -36,7 +36,11 @@ final class WindowsNames {
             if (segment.endsWith(".") || segment.endsWith(" ")) {
                 return "Windows drops a trailing dot or space from file names";
             }
-            String stem = segment.split("\\.", -1)[0].stripTrailing();
+            String stem = segment.split("\\.", -1)[0];
+            // Windows ignores the ASCII spaces after a device name, and no other space.
+            while (stem.endsWith(" ")) {
+                stem = stem.substring(0, stem.length() - 1);
+            }
             if (deviceName(stem)) {
                 return stem + " is a reserved device name on Windows";
             }

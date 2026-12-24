@@ -1,6 +1,7 @@
 package com.githubnext.projections.extractor;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
@@ -48,8 +49,20 @@ final class NoFollow {
 
     /** Something to open that may throw. */
     @FunctionalInterface
-    interface Opening<T> {
+    interface Opening<T extends Closeable> {
         T open() throws IOException;
+    }
+
+    /**
+     * An open that took too long and was left running. The directory it opens relative to can't be closed until it
+     * finishes ({@code close} waits for it), so whoever owns that directory closes it on another thread.
+     */
+    static final class StalledException extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        StalledException(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 
     /**
@@ -69,12 +82,12 @@ final class NoFollow {
 
     /** The bytes of the regular file {@code segments} names under {@code root}, at most {@code maxBytes}. */
     static byte[] readBeneath(Path root, List<String> segments, Path shown, int maxBytes) throws IOException {
-        try (DirectoryStream<Path> top = Files.newDirectoryStream(root)) {
-            if (!(top instanceof SecureDirectoryStream<Path> secure)) {
-                throw new IOException(unavailable());
-            }
-            return read(secure, segments, shown, maxBytes);
+        DirectoryStream<Path> top = Files.newDirectoryStream(root);
+        if (!(top instanceof SecureDirectoryStream<Path> secure)) {
+            top.close();
+            throw new IOException(unavailable());
         }
+        return read(secure, segments, shown, maxBytes);
     }
 
     /** Why a read is refused where the JDK offers no {@link SecureDirectoryStream}. */
@@ -85,9 +98,11 @@ final class NoFollow {
                 + "the revision";
     }
 
+    /** The file's bytes, read as {@link #readBeneath} says; closes {@code top} and every directory it opens. */
     private static byte[] read(SecureDirectoryStream<Path> top, List<String> segments, Path shown, int maxBytes)
             throws IOException {
-        List<SecureDirectoryStream<Path>> opened = new ArrayList<>();
+        List<Closeable> opened = new ArrayList<>(List.of(top));
+        boolean stalled = false;
         try {
             SecureDirectoryStream<Path> directory = top;
             for (String segment : segments.subList(0, segments.size() - 1)) {
@@ -107,20 +122,40 @@ final class NoFollow {
                     () -> parent.newByteChannel(name, Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)), shown)) {
                 return read(channel, shown, maxBytes);
             }
+        } catch (StalledException waiting) {
+            stalled = true;
+            throw waiting;
         } finally {
-            for (SecureDirectoryStream<Path> directory : opened) {
-                directory.close();
+            if (stalled) {
+                // Closing the stalled open's directory waits for it; the read has given up on it, so this thread doesn't.
+                THREAD.execute(() -> opened.forEach(NoFollow::closeQuietly));
+            } else {
+                for (Closeable directory : opened) {
+                    directory.close();
+                }
             }
         }
     }
 
+    /** Closes {@code opened}, which nothing is reading any more. */
+    private static void closeQuietly(Closeable opened) {
+        try {
+            opened.close();
+        } catch (IOException ignored) {
+            // Nothing reads it: there's nothing a failure to close it could stop.
+        }
+    }
+
     /** What {@code opening} opens, unless it takes longer than {@link #OPEN_SECONDS}, as a FIFO waiting for a writer does. */
-    static <T> T bounded(Opening<T> opening, Path shown) throws IOException {
+    static <T extends Closeable> T bounded(Opening<T> opening, Path shown) throws IOException {
         return bounded(opening, shown, OPEN_SECONDS);
     }
 
-    /** What {@code opening} opens, unless it takes longer than {@code seconds}. */
-    static <T> T bounded(Opening<T> opening, Path shown, long seconds) throws IOException {
+    /**
+     * What {@code opening} opens, unless it takes longer than {@code seconds}: then {@link StalledException}, and what it
+     * opens once it does is closed.
+     */
+    static <T extends Closeable> T bounded(Opening<T> opening, Path shown, long seconds) throws IOException {
         CompletableFuture<T> opened = CompletableFuture.supplyAsync(() -> {
             try {
                 return opening.open();
@@ -131,7 +166,12 @@ final class NoFollow {
         try {
             return opened.get(seconds, TimeUnit.SECONDS);
         } catch (TimeoutException waiting) {
-            throw new IOException("Not a regular file or directory: " + shown + " didn't open in " + seconds
+            opened.thenAccept(late -> {
+                if (late != null) {
+                    closeQuietly(late);
+                }
+            });
+            throw new StalledException("Not a regular file or directory: " + shown + " didn't open in " + seconds
                     + " seconds, as a FIFO waiting for a writer doesn't", waiting);
         } catch (ExecutionException failed) {
             Throwable cause = failed.getCause();
@@ -147,10 +187,12 @@ final class NoFollow {
 
     /** All of {@code channel}, failing past {@code maxBytes}: the file may grow while it is read. */
     private static byte[] read(SeekableByteChannel channel, Path path, int maxBytes) throws IOException {
-        if (channel.size() > maxBytes) {
+        // One size for the check and the buffer: the file may grow in between.
+        long size = channel.size();
+        if (size > maxBytes) {
             throw new IOException(path + " exceeds " + maxBytes + " bytes");
         }
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream((int) channel.size());
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream((int) size);
         ByteBuffer chunk = ByteBuffer.allocate(READ_CHUNK_BYTES);
         while (channel.read(chunk) > 0) {
             bytes.write(chunk.array(), 0, chunk.position());

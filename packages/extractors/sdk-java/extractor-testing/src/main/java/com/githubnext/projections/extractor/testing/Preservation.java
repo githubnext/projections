@@ -146,9 +146,7 @@ public final class Preservation {
         for (String collection : COLLECTIONS) {
             for (JsonObject item : items(extraction, collection)) {
                 Set<String> own = new HashSet<>();
-                JsonArray previous = item.array("previousIds");
-                for (JsonValue each : previous == null ? new JsonArray() : previous) {
-                    String id = each instanceof JsonString text ? text.value() : "";
+                for (String id : previousIds(item)) {
                     String claimed = claims.get(id);
                     if (current.contains(id) || !own.add(id) || (claimed != null && !claimed.equals(collection))) {
                         throw new PreservationException(
@@ -158,6 +156,33 @@ public final class Preservation {
                 }
             }
         }
+    }
+
+    /** {@code item}'s previous IDs, failing, as the Engine does, unless they are a list of nonblank IDs. */
+    private static List<String> previousIds(JsonObject item) {
+        JsonValue given = item.get("previousIds");
+        List<String> ids = new ArrayList<>();
+        if (given == null) {
+            return ids;
+        }
+        boolean ok = given instanceof JsonArray;
+        for (JsonValue each : ok ? (JsonArray) given : new JsonArray()) {
+            ok &= each instanceof JsonString text && !blank(text.value());
+            ids.add(each instanceof JsonString text ? text.value() : "");
+        }
+        if (!ok) {
+            throw new PreservationException(
+                    "The item " + Json.quote(id(item)) + " has previousIds that aren't a list of nonblank IDs");
+        }
+        return ids;
+    }
+
+    /** Whether {@code text} is only white space as the Engine's Rust trims it: Unicode's White_Space, no more. */
+    private static boolean blank(String text) {
+        return text.chars().allMatch(character -> (character >= '\t' && character <= '\r') || character == ' '
+                || character == 0x85 || character == 0xA0 || character == 0x1680 || (character >= 0x2000 && character <= 0x200A)
+                || character == 0x2028 || character == 0x2029 || character == 0x202F || character == 0x205F
+                || character == 0x3000);
     }
 
     private static List<JsonObject> items(JsonObject extraction, String collection) {

@@ -173,6 +173,38 @@ final class PathsTest {
             return extended;
         }));
         assertEqual("The extension changed built-in item a", changed.getMessage());
+        for (String previous : List.of("\"b\"", "[1]", "[\" \\u00a0\"]", "null")) {
+            PreservationException malformed = assertThrows(PreservationException.class, () -> Preservation.compose(() -> copy(builtIn), () -> {
+                Extraction extended = copy(builtIn);
+                extended.entities().get(0).json().put("previousIds", com.githubnext.projections.extractor.json.Json.parse(previous));
+                return extended;
+            }));
+            assertTrue(malformed.getMessage().contains("aren't a list of nonblank IDs"), previous + ": " + malformed.getMessage());
+        }
+    }
+
+    @Test
+    void refusesOnWindowsANameWindowsCantHold() throws Exception {
+        ExtractorInputException refused = assertThrows(
+                ExtractorInputException.class, () -> RepositoryPaths.requireWindowsNames("a/b?.txt", List.of("a", "b?.txt"), true));
+        assertTrue(refused.getMessage().startsWith("Extractor input a/b?.txt can't name a file on Windows: "), refused.getMessage());
+        RepositoryPaths.requireWindowsNames("a/b?.txt", List.of("a", "b?.txt"), false);
+        assertEqual(null, RepositoryPaths.windowsReason("CON\u2003.txt"));
+        assertTrue(RepositoryPaths.windowsReason("CON  .txt") != null, "ASCII spaces after a device name");
+    }
+
+    @Test
+    void closesWhatAnAbandonedOpenOpensLate() throws Exception {
+        java.util.concurrent.CountDownLatch closed = new java.util.concurrent.CountDownLatch(1);
+        assertThrows(NoFollow.StalledException.class, () -> NoFollow.bounded(() -> {
+            try {
+                Thread.sleep(1_500);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return (java.io.Closeable) closed::countDown;
+        }, Path.of("slow"), 1));
+        assertTrue(closed.await(30, java.util.concurrent.TimeUnit.SECONDS), "the late handle is closed");
     }
 
     private static Extraction copy(Extraction extraction) {

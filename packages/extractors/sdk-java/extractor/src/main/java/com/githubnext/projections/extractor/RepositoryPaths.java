@@ -135,7 +135,19 @@ public final class RepositoryPaths {
         if (leavesAtOnce(relative) || segments.contains("..")) {
             throw outsideRepository(relative);
         }
+        requireWindowsNames(relative, segments, ToolPath.windows());
         return segments;
+    }
+
+    /**
+     * Refuses, on Windows, a path with a segment Windows can't name (a {@code ?}, a trailing dot, a device name), which
+     * the JDK would refuse unchecked; elsewhere such a name is a file like any other.
+     */
+    static void requireWindowsNames(String relative, List<String> segments, boolean windows) throws ExtractorInputException {
+        String reason = windows ? WindowsNames.reason(String.join("/", segments)) : null;
+        if (reason != null) {
+            throw new ExtractorInputException("Extractor input " + relative + " can't name a file on Windows: " + reason, relative);
+        }
     }
 
     /** {@code path}'s segments: split at {@code /}, and on Windows at {@code \} too. */

@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 94,
+  "ceiling": 99,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -24,7 +24,8 @@
       "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "rust": {
       "protocol/items-that-are-a-string": "The Rust SDK leaves an extraction's items to the Engine, which checks their shape when the runner reads them",
@@ -72,7 +73,8 @@
       "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Request.Write) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "python": {
       "protocol/numbers-past-the-safe-range-are-exact-numbers": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
@@ -82,7 +84,8 @@
       "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "typescript": {
       "protocol/numbers-past-the-safe-range-are-exact-numbers": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
@@ -92,7 +95,8 @@
       "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (result()) doesn't write exact numbers or escape reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
     },
     "java": {
       "failures/failed-tools-held-together": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",
@@ -107,7 +111,8 @@
       "protocol/a-real-object-is-escaped-before-its-number-is-written": "Its output writer (Request.write) doesn't write exact numbers or escape reserved forms yet (follow-up tracked in #1787, under Java)",
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
-      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)"
+      "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)",
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (follow-up tracked in #1787, under Java)"
     }
   }
 }

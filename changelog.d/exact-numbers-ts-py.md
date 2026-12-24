@@ -1,5 +1,0 @@
----
-section: fixes
----
-
-- **TypeScript and Python extractors write numbers past JavaScript's safe-integer range as exact numbers instead of failing** (#PR). `result()` in `@githubnext/projections-sdk/extractor` and in the Python `projections` module is now the extraction's writer, as the Rust SDK's is (#1810). In items' `data` and in `metadata`, a number past ±(2^53 − 1) is written as `{"exactNumber": "<canonical text>"}`: a Python `int` or a TypeScript `bigint` as its digits, and an integer-valued float in exponent form (`1e+308`). A real object that looks like one is escaped with `~`, and the extraction declares `reservedForms` ([exact numbers](docs/contracts/extractions.md#exact-numbers)). An extraction without such a number is written byte for byte as before. TypeScript's `result()` now writes a `bigint` in `data` or `metadata` instead of throwing, as a number when it's within the range. Both accept `reservedForms` (Python also as `reserved_forms`). Thanks to @burraksumer for the report (#1781).

@@ -461,10 +461,13 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 result(fields?: ExtractionFields): Extraction
 ```
 
-Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
-is written as it is), with the warnings `warn()` reported
-beside it. Call it once, with everything. A value
-JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
+Writes the extraction to stdout and returns it as written: `extraction(fields)`, as JSON (so an extraction
+`extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
+everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
+safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
+`bigint` within it a number, and a real object that looks like an exact number is escaped with `~`, and the
+extraction then declares `reservedForms` ("Exact numbers" in the extractions contract). A value JSON can't hold
+(a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
 
 ### `setSummaries`
 

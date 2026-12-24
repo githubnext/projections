@@ -157,10 +157,11 @@ export function valueLiteral(value: unknown): string | undefined {
   if (isExactNumber(value)) return value.exactNumber
   const bounded = (text: string) => (text.length <= changeValueLength ? text : undefined)
   if (Array.isArray(value)) return value.every(isScalar) ? bounded(`[${value.map(literalItem).join(', ')}]`) : undefined
-  if (!isRecord(value)) return undefined
-  // By key, so two objects that differ only in key order read the same, as `sameValue` compares them; a real object
-  // escaped because it looks like a reserved form (`{"~exactNumber": "12"}`) as its document wrote it.
-  const entries = Object.entries(unescapeReserved(value) as Record<string, unknown>).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
+  // A real object escaped because it looks like a reserved form (`{"~exactNumber": "12"}`) as its document wrote it.
+  const plain = unescapeReserved(value)
+  if (!isRecord(plain)) return undefined
+  // By key, so two objects that differ only in key order read the same, as `sameValue` compares them.
+  const entries = Object.entries(plain).toSorted(([a], [b]) => (a < b ? -1 : Number(a > b)))
   if (!entries.length) return '{}'
   const fields = entries.flatMap(([key, item]) => (isScalar(item) ? [`${literalKey(key)}: ${literalItem(item)}`] : []))
   return fields.length === entries.length ? bounded(`{ ${fields.join(', ')} }`) : undefined

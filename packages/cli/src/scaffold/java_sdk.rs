@@ -12,6 +12,13 @@ use std::path::{Path, PathBuf};
 pub const JAVA_PACKAGES_VARIABLE: &str = "PROJECTIONS_JAVA_PACKAGES";
 /// The directory beside the starter that holds the jar.
 pub const LIB_DIRECTORY: &str = "lib";
+/// The starter's `.gitignore`: its files are the extractor and its sources, which projections read from Git, so they
+/// are committed even where the repository ignores `*.jar` or `lib/`, whether init copied the jar or someone fetched it.
+pub const GITIGNORE: &str = "# The Java starter and the Java extractor SDK's jar, the extractor's sources, which projections read from Git:\n\
+# commit them, even where the repository ignores such files.\n\
+!/Extract.java\n\
+!/lib/\n\
+!/lib/**\n";
 /// The jar's Maven group, as a path.
 const GROUP_PATH: &str = "com/githubnext/projections";
 /// The jar's artifact.
@@ -61,8 +68,9 @@ impl JavaSdk {
         };
         let version = super::VERSION;
         let name = jar_name(version);
-        let local =
-            format!("or set {JAVA_PACKAGES_VARIABLE} to a directory holding it (or the unzipped Maven repository) and run init again");
+        let local = format!(
+            "or copy it there from a local copy; next time, set {JAVA_PACKAGES_VARIABLE} to a directory holding it (or the unzipped Maven repository) before init, and init copies it"
+        );
         if reported.contains("-dev.") {
             let pack = checkout.map_or_else(
                 || "node packages/extractors/sdk-java/scripts/release-asset.mjs DIR in the source checkout this build came from".to_owned(),

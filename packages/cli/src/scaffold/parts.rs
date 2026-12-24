@@ -109,6 +109,8 @@ impl Draft<'_> {
                 let mut sources = vec![declared.clone()];
                 if language == super::Language::Java {
                     sources.push(self.java_starter_sdk(&program));
+                    self.files
+                        .push((format!("{}/.gitignore", self.component), super::java_sdk::GITIGNORE.to_owned()));
                 }
                 // The starter only reads the revision's files, so it needs nothing the environment prepares.
                 self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": sources});

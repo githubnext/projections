@@ -1,6 +1,6 @@
 // How the default build identifies a key or index: by the name the schema gave it, by its columns as prisma-schema
 // identifies one, or, for an index Prisma 8 named itself, by its columns, their orders and its qualifiers.
-import type {Index, IndexColumn, Key} from './contract.ts'
+import type {ContractJson, Index, IndexColumn, Key} from './contract.ts'
 import {columnsKey} from './ids.ts'
 
 /** What a key or index is in the extraction: a primary key, a unique constraint or an index. */
@@ -51,14 +51,31 @@ export function orderedColumn(column: IndexColumn): string {
   return `${columnName(column)} ${order}`
 }
 
+/** A JSON value with every object's keys in order, at every depth, as one line: what an index's options are in its ID. */
+function canonicalJson(value: ContractJson): string {
+  return JSON.stringify(sortedKeys(value))
+}
+
+function sortedKeys(value: ContractJson): ContractJson {
+  if (Array.isArray(value)) return value.map(sortedKeys)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.keys(value)
+      .toSorted()
+      .map(key => [key, sortedKeys(value[key] ?? null)]),
+  )
+}
+
 /**
- * What an index Prisma 8 named itself has besides its columns, which Prisma keeps apart from another on the same
- * columns: its access method (` using hash`, an index type's identifier) and its predicate
- * (` where deleted_at IS NULL`, the rest of the identity), in that order, each only when the index has it.
+ * What an index Prisma 8 named itself has besides its columns or SQL, which Prisma keeps apart from another with the
+ * same columns: its access method (` using hash`, an index type's identifier), its options as JSON with their keys in
+ * order (` with {"fillfactor":"70"}`) and its predicate (` where deleted_at IS NULL`, the rest of the identity), in
+ * that order, each only when the index has it.
  */
 export function qualifiers(index: Index): string {
   let result = ''
   if (index.type !== undefined) result += ` using ${index.type}`
+  if (index.options !== undefined) result += ` with ${canonicalJson(index.options)}`
   if (index.where !== undefined) result += ` where ${index.where}`
   return result
 }
@@ -74,15 +91,18 @@ function identifiedColumn(column: IndexColumn): string {
 }
 
 /**
- * What identifies an index Prisma 8 named itself (one with a `prefix`), always, whatever else the table has: its
- * columns, each with its order when it gives one (`["placed_at" desc nulls last]`), or an expression index's prefix as
- * JSON (the name the schema gave it, which stays the same when its SQL changes: `"accounts_handle_lower"`), then its
- * qualifiers (`["slug"] using hash`, `["email"] where deleted_at IS NULL`). An index with columns and none of these is
- * identified by its columns alone, `["slug"]`, as prisma-schema identifies one.
+ * What identifies an index Prisma 8 named itself (one with a `prefix`), always, whatever else the table has: what
+ * Prisma identifies it by (its content, not its name, since Prisma refuses two with the same content and allows two
+ * with one prefix). That is its columns, each with its order when it gives one (`["placed_at" desc nulls last]`), or an
+ * expression index's SQL as JSON (`"lower(handle)"`), then its qualifiers (`["slug"] using hash`,
+ * `["email"] where deleted_at IS NULL`). An index with columns and no order or qualifier is identified by its columns
+ * alone, `["slug"]`, as prisma-schema identifies one.
  */
 export function generatedIdentity(index: Index): string {
   const base =
-    index.columns === undefined ? JSON.stringify(index.prefix ?? index.name ?? '') : `[${index.columns.map(identifiedColumn).join(',')}]`
+    index.columns === undefined
+      ? JSON.stringify(index.expression ?? index.name ?? '')
+      : `[${index.columns.map(identifiedColumn).join(',')}]`
   return `${base}${qualifiers(index)}`
 }
 

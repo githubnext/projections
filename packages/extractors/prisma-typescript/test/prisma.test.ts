@@ -13,6 +13,7 @@ import {
   generatedIdentity,
   NEWEST_FORMAT_VERSION,
   parseContract,
+  percent,
   type ContractRequest,
   type Extraction,
 } from '../src/index.ts'
@@ -151,25 +152,30 @@ test("an index Prisma 8 named itself carries its columns' orders in its ID, and 
   )
 })
 
-test('an index Prisma 8 named itself carries its access method and predicate in its ID', async () => {
+test('an index Prisma 8 named itself carries its access method, options and predicate in its ID', async () => {
   const extraction = await extract(request('qualified-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
-  const article = (part: string) => entity(extraction, `constraint:table%3A%2Farticles/index/${part}`)
-  assert.equal(article('%5B%22slug%22%5D')?.label, 'index (slug)')
-  const hash = article('%5B%22slug%22%5D%20using%20hash')
+  const article = (part: string) => entity(extraction, `constraint:table%3A%2Farticles/index/${percent(part)}`)
+  assert.equal(article('["slug"]')?.label, 'index (slug)')
+  const hash = article('["slug"] using hash')
   assert.equal(hash?.label, 'index (slug) using hash')
   assert.equal(hash.data?.algorithm, 'Hash')
-  assert.equal(article('%5B%22email%22%5D')?.label, 'index (email)')
-  const partial = article('%5B%22email%22%5D%20where%20deleted_at%20IS%20NULL')
+  // Two btree indexes on one column that differ only in their options.
+  const seventy = article('["slug"] using btree with {"fillfactor":"70"}')
+  assert.equal(seventy?.label, 'index (slug) using btree with {"fillfactor":"70"}')
+  assert.deepEqual(seventy.data?.options, {fillfactor: '70'})
+  assert.deepEqual(article('["slug"] using btree with {"fillfactor":"90"}')?.data?.options, {fillfactor: '90'})
+  assert.equal(article('["email"]')?.label, 'index (email)')
+  const partial = article('["email"] where deleted_at IS NULL')
   assert.equal(partial?.label, 'index (email) where deleted_at IS NULL')
   assert.equal(partial.data?.where, 'deleted_at IS NULL')
   // A column named `slug desc` is its name, quoted, and a column sorted descending has its order outside the quotes.
-  assert.equal(article('%5B%22slug%20desc%22%5D')?.label, 'index (slug desc)')
+  assert.equal(article('["slug desc"]')?.label, 'index (slug desc)')
   assert.notEqual(
     generatedIdentity({columns: ['slug desc'], prefix: 'articles_slug_desc_idx'}),
     generatedIdentity({columns: [{name: 'slug', direction: 'desc'}], prefix: 'articles_slug_idx'}),
   )
   assert.equal(generatedIdentity({columns: [{name: 'slug', direction: 'desc'}], prefix: 'articles_slug_idx'}), '["slug" desc]')
-  assert.equal(extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index').length, 5)
+  assert.equal(extraction.entities.filter(item => item.kind === 'constraint' && item.data?.type === 'index').length, 7)
 })
 
 // prisma7-indexes' contract is what Prisma 8.0.0-rc.28's prisma7Schema emitted from its schema.prisma, with its
@@ -184,20 +190,22 @@ test('a contract emitted from a Prisma 7 schema gives its keys the IDs and field
   for (const [id, fields] of theirs) assert.deepEqual(ours.get(id), fields, id)
 })
 
-test('an expression index is identified by the name the schema gave it, with its SQL and no columns', async () => {
+test('an expression index Prisma 8 named is identified by its SQL, as Prisma identifies it, with no columns', async () => {
   const extraction = await extract(request('expression-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
-  // `name:` is identified by its prefix, quoted, which stays the same when the SQL, and so the hash Prisma appends, changes.
-  const handle = entity(extraction, 'constraint:table%3A%2Faccounts/unique/%22accounts_handle_lower%22')
-  assert.equal(handle?.label, 'unique (lower(handle))')
-  assert.deepEqual(handle.data, {
+  const account = (kind: string, part: string) => entity(extraction, `constraint:table%3A%2Faccounts/${kind}/${percent(part)}`)
+  // Two with one `name:` (so one prefix) and different SQL, which Prisma keeps apart.
+  const lower = account('unique', '"lower(handle)"')
+  assert.equal(lower?.label, 'unique (lower(handle))')
+  assert.deepEqual(lower.data, {
     table: 'table:/accounts',
     type: 'unique',
     fields: [],
     expression: 'lower(handle)',
     databaseName: 'accounts_handle_lower_7b5f591a',
   })
+  assert.equal(account('unique', '"upper(handle)"')?.data?.databaseName, 'accounts_handle_lower_822ac4ea')
   // `map:` is identified by the exact name it sets.
-  const email = entity(extraction, 'constraint:table%3A%2Faccounts/index/accounts_email_lower_idx')
+  const email = account('index', 'accounts_email_lower_idx')
   assert.equal(email?.label, 'accounts_email_lower_idx')
   assert.deepEqual(email.data, {
     table: 'table:/accounts',
@@ -207,7 +215,10 @@ test('an expression index is identified by the name the schema gave it, with its
     expression: 'lower(email)',
     databaseName: 'accounts_email_lower_idx',
   })
-  const expressions = new Set([handle.id, email.id])
+  const expressions = new Set(
+    extraction.entities.filter(item => item.kind === 'constraint' && item.data?.expression !== undefined).map(item => item.id),
+  )
+  assert.equal(expressions.size, 3)
   assert.deepEqual(
     extraction.relationships.filter(item => item.kind === 'constrains' && expressions.has(item.from)),
     [],

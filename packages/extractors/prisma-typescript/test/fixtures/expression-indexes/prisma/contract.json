@@ -97,6 +97,12 @@
                   "name": "accounts_handle_lower_7b5f591a",
                   "prefix": "accounts_handle_lower",
                   "unique": true
+                },
+                {
+                  "expression": "upper(handle)",
+                  "name": "accounts_handle_lower_822ac4ea",
+                  "prefix": "accounts_handle_lower",
+                  "unique": true
                 }
               ],
               "primaryKey": {
@@ -112,7 +118,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "2d86f4d305b3740774eb7f5a35ea192a9e7ad0dbeee258aeee1e2f5ed38edf58"
+    "storageHash": "7b539eec35a45330b22c9b6723285bc46a7ede4a0840dabbbc88b649a79b78b8"
   },
   "requiredCapabilities": [
     "conn.interactiveTransactions",

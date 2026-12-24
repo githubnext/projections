@@ -61,6 +61,8 @@ export interface Index {
   readonly expression?: string
   /** A partial index's predicate, the SQL after `WHERE` (`deleted_at IS NULL`). */
   readonly where?: string
+  /** Options of its index type (`{fillfactor: "70"}`, pgvector's `{m: 16}`). */
+  readonly options?: Readonly<Record<string, ContractJson>>
   readonly name?: string
   /** The name the schema gave an index Prisma names itself, hashing its content onto the end (`users_email_idx`). */
   readonly prefix?: string

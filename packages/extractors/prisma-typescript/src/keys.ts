@@ -49,9 +49,10 @@ function addKey(context: ContractContext, namespaceId: string, table: string, ke
   if (method !== undefined && method !== FULL_TEXT) data.algorithm = ALGORITHMS[method] ?? method
   if (kind === 'index') data.indexType = method === FULL_TEXT ? 'fulltext' : 'normal'
   data.fields = (key.columns ?? []).map(field)
-  const {expression, where} = key as Index
+  const {expression, where, options} = key as Index
   if (expression !== undefined) data.expression = expression
   if (where !== undefined) data.where = where
+  if (options !== undefined) data.options = options
   data.databaseName = key.name ?? null
   const constraint = add(context, {id: identity, kind: 'constraint', label: keyLabel(table, key, kind), data})
   connect(context, 'contains', owner, constraint)

@@ -67,35 +67,38 @@ constraints, so a project moving from Prisma 7 keeps them. A column's
 records storage types, not Prisma 7's scalar names. An index column's order
 (`sort(placedAt, Desc, nulls: Last)`) is its field's `sortOrder`
 (`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`). A
-partial index's predicate is `data.where`. An expression index
-(`@@index(expression: …)`) has no fields: its SQL is `data.expression`.
+partial index's predicate is `data.where`, and an index type's options are
+`data.options`. An expression index (`@@index(expression: …)`) has no fields:
+its SQL is `data.expression`.
 
 How keys are identified:
 
 - **An index Prisma 8 named itself** (written without `map:`; the contract
-  records the `prefix` it hashed) is identified by its columns, each its name as
-  JSON with its order after the quotes when it gives one, then ` using <type>`
-  and ` where <predicate>` when it has them, always:
+  records the `prefix` it hashed) is identified by what Prisma identifies it by,
+  always: its content, not its name. Prisma refuses two with the same content
+  and keeps apart two with one prefix. That is its columns, each its name as
+  JSON with its order after the quotes when it gives one, or an expression
+  index's SQL as JSON, then ` using <type>`, ` with <options>` (JSON, keys in
+  order) and ` where <predicate>` when it has them:
   `index/["placed_at" desc nulls last]`, `index/["slug"] using hash`,
-  `index/["email"] where deleted_at IS NULL`. Prisma keeps such indexes on the
-  same columns apart, and each keeps its own ID whatever else the table has; a
-  column named `placed_at desc` is `["placed_at desc"]`, apart from
-  `["placed_at" desc]`. One with none of these has the column-only ID
-  `prisma-schema` gives (`index/["slug"]`). An expression index is identified by
-  its prefix, the name the schema gave it, as JSON (`"accounts_handle_lower"`),
-  in place of columns. Changing an order, method or predicate changes the ID, so
-  a comparison shows the index removed and added, as the database drops and
-  recreates it.
+  `index/["slug"] using btree with {"fillfactor":"70"}`,
+  `index/["email"] where deleted_at IS NULL`, `unique/"lower(handle)"`. Each
+  keeps its own ID whatever else the table has, and a column named
+  `placed_at desc` is `["placed_at desc"]`, apart from `["placed_at" desc]`. One
+  with none of these has the column-only ID `prisma-schema` gives
+  (`index/["slug"]`). Changing its columns, an order, its SQL, method, options
+  or predicate changes the ID, so a comparison shows the index removed and
+  added, as the database drops and recreates it.
 - **Every other key** is identified as `prisma-schema` identifies it: by the
   name the schema gave it (`map:`), or by its column names when it has Prisma
-  7's conventional name (`posts_slug_idx`), whatever order, method or predicate
-  it has. Prisma 7 refuses two keys with one name, so these never collide, and a
-  contract `prisma7Schema` emits gives `prisma-schema`'s IDs.
+  7's conventional name (`posts_slug_idx`), whatever order, method, options or
+  predicate it has. Prisma 7 refuses two keys with one name, so these never
+  collide, and a contract `prisma7Schema` emits gives `prisma-schema`'s IDs.
 - **One case still collides:** an index with Prisma 7's conventional name for
   its columns, written with `map:` in a Prisma 8 schema, beside an index Prisma
-  8 named on the same columns with no order, method or predicate. Both are
-  `index/["a"]`, and the extraction keeps only the first. Give the first another
-  `map:` name, or drop its `map:`.
+  8 named on the same columns with no order, method, options or predicate. Both
+  are `index/["a"]`, and the extraction keeps only the first. Give the first
+  another `map:` name, or drop its `map:`.
 
 Evidence names the contract file without a line, since the contract records no
 source locations.

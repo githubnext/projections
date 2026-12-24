@@ -1,7 +1,7 @@
 // Runs the checks against one subject.
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {CheckId, CheckResult, StageState, StageSubject} from '../types.js'
-import {adviceChecks, checkTitles, allChecks, harnessOnlyChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
+import {adviceChecks, checkTitles, allChecks, ownCraftChecks, type CheckDriver, type CheckOptions} from './catalog.js'
 import {defaultMaxEntities, defaultPhoneWidth, stageOverflowWidths} from '../constants.js'
 import {Skip, Passed, progressModes, unanswered, type Settings, type Checks} from './support.js'
 import {styleChecks} from './style.js'
@@ -17,6 +17,8 @@ import {craftChecks} from './craft.js'
 import {surfaceChecks} from './surfaces.js'
 import {textChecks} from './text.js'
 import {sharingPresentations} from './presentations.js'
+import {checkGroups} from './groups.js'
+import {listingOffSystem, withOffSystem} from './off-system.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -30,8 +32,7 @@ export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly
  */
 export function selectedChecks(options: Pick<CheckOptions, 'checks' | 'builtInRenderer'>): readonly CheckId[] {
   if (options.checks) return options.checks
-  const defaults = allChecks.filter(id => !harnessOnlyChecks.includes(id))
-  return options.builtInRenderer === true ? defaults.filter(id => !ownCraftChecks.includes(id)) : defaults
+  return options.builtInRenderer === true ? allChecks.filter(id => !ownCraftChecks.includes(id)) : allChecks
 }
 
 const run: Checks = {
@@ -90,8 +91,10 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     options.onStart?.(id)
     const started = Date.now()
     let result: CheckResult
+    // A look check passes subtrees marked off the design system by, and lists them (`withOffSystem`).
+    const listing = checkGroups[id] === 'look' ? listingOffSystem(driver) : undefined
     try {
-      const findings = await run[id](driver, subject, settings)
+      const findings = await run[id](listing?.driver ?? driver, subject, settings)
       const failures = Array.isArray(findings) ? findings : findings.details
       // An advisory check advises, but on what it finds binding (`Binding`).
       const found = adviceChecks.includes(id) && Array.isArray(findings) ? 'advice' : 'fail'
@@ -99,6 +102,7 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     } catch (error) {
       result = {id, title: checkTitles[id], ...thrownOutcome(error), durationMs: 0}
     }
+    if (listing) result = withOffSystem(result, listing.listed())
     result.durationMs = Date.now() - started
     results.push(result)
     options.onResult?.(result)

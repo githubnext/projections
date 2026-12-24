@@ -165,6 +165,10 @@
 .graph-block-change.renamed {
   fill: var(--violet);
 }
+/* Each count's change icon, in its count's hue (`data-change-hue`). */
+.graph-block-change-icon {
+  color: var(--pk-change-ink);
+}
 .graph-block.receded {
   filter: opacity(0.28);
 }
@@ -536,40 +540,4 @@
   :is(.graph-edge, .graph-arrowhead) {
   stroke-opacity: 0;
   fill-opacity: 0;
-}
-.pk-edge-labels {
-  /* Decoration over the lines: the pointer reaches the relationship under a label. */
-  pointer-events: none;
-}
-.pk-edge-label-back {
-  fill: var(--graph-bg);
-}
-.pk-edge-label-text {
-  font-size: var(--projections-font-size-xs);
-  font-family: var(--projections-font-family);
-  pointer-events: none;
-}
-.pk-edge-label-muted {
-  fill: var(--muted);
-}
-.pk-edge-label-added {
-  fill: var(--green);
-}
-.pk-edge-label-removed {
-  fill: var(--red);
-}
-.pk-edge-label-modified {
-  fill: var(--amber);
-}
-.pk-edge-label-renamed {
-  fill: var(--violet);
-}
-.pk-edge-label-note {
-  /* One line whatever it says, so its band keeps one height as the count changes. */
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: var(--projections-space-1) var(--projections-space-3);
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
 }

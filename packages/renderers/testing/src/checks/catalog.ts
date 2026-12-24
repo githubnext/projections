@@ -1,94 +1,8 @@
-// The built-in checks, their titles and descriptions, and the driver they run through.
-import type {Comparison, Extraction} from '@githubnext/projections-schemas'
+// The built-in checks, their titles and descriptions; the driver they run through is in driver.ts.
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
-import type {ComparisonMode, FilterPayload, RendererOptions} from '@githubnext/projections-renderer-sdk/protocol'
-import type {CheckId, CheckResult, ProbeCall, StageHighlighting, StageSeek, StageState, StageSubject} from '../types.js'
+import type {CheckId} from '../types.js'
 
-/**
- * How `runChecks` presents and measures a renderer: the stage's operations, so the same checks run in the Inspector's
- * fixtures mode and in Playwright. `load` and `seek` resolve once the renderer has painted.
- */
-export interface CheckDriver {
-  /** Presents a subject with the scenario's renderer and resolves once it has painted `progress`. */
-  /** Presents a subject; `comparisonMode: 'diff'` presents a comparison as one static diff, without progress. */
-  load: (
-    subject: StageSubject,
-    options: {
-      progress: number
-      width?: number
-      /** A fixed frame height, as a host that sizes its frames gives one; by default the frame follows the renderer. */
-      height?: number
-      highlighting?: StageHighlighting
-      comparisonMode?: ComparisonMode
-      /** The host's color mode; light unless a check asks for dark. */
-      colorMode?: 'light' | 'dark'
-      /** Present in the open frame when it can (see `StageLoad.reuse`). */
-      reuse?: boolean
-      /** One held pane of side by side or swipe, as a host presents each at progress 0 or 1 (see `StageLoad.pane`). */
-      pane?: 'before' | 'after'
-      /** `false` presents it in a view where nothing can be selected (see `StageLoad.selectable`). */
-      selectable?: boolean
-      /** `static` presents it as a still image, where nothing can be pressed (see `StageLoad.medium`). */
-      medium?: 'interactive' | 'static'
-      /** The host's scope, summary filter and find, sent with `init` (see `StageLoad.filter`): `changesOnly` for Changes. */
-      filter?: FilterPayload
-      /** Theme tokens the host adds, such as what it overlays at the frame's foot (see `StageLoad.tokens`). */
-      tokens?: Record<string, string>
-    },
-  ) => Promise<StageState>
-  seek: (progress: number, options?: StageSeek) => Promise<StageState>
-  select: (id: string | null) => void | Promise<void>
-  hover: (id: string | null) => void | Promise<void>
-  /**
-   * Invokes one of the renderer's action controls, as a host's button does (such as the kit's `zoom-in`). A driver
-   * without it leaves out the parts of checks that act through controls.
-   */
-  action?: (id: string) => void | Promise<void>
-  /**
-   * Sends the host's scope, summary filter and find to the open presentation, as a host does when the person switches
-   * between Changes and All. A driver without it leaves out the checks that switch scope (`scope-switch`).
-   */
-  filter?: (payload: FilterPayload) => void | Promise<void>
-  state: () => StageState | Promise<StageState>
-  measure: <T = unknown>(call: ProbeCall, args?: unknown) => Promise<T>
-  /** The default comparison with no options. */
-  compare: (before: Extraction, after: Extraction) => Promise<Comparison>
-  sleep: (ms: number) => Promise<void>
-}
-
-/** The options of `runChecks`: which checks to run, their limits, and a callback for each result as it arrives. */
-export interface CheckOptions {
-  /** Which checks to run; all by default. */
-  checks?: readonly CheckId[]
-  /** Most entities hovered and selected by the affordance check. */
-  maxEntities?: number
-  /** Width of the phone viewport, in CSS pixels. */
-  phoneWidth?: number
-  /** The wider frames `stage-overflow` measures, in CSS pixels (`stageOverflowWidths` by default). */
-  stageWidths?: readonly number[]
-  /**
-   * The renderer options the driver presents the subject with (a definition's `presentation.rendererOptions`), for
-   * checks that depend on what they ask the renderer to draw: a `relationships` option naming one relationship kind
-   * (the built-in graph renderers' **Relationships**), or `showRelationships: false`, limits which relationships the
-   * relationships check expects.
-   */
-  rendererOptions?: RendererOptions
-  /**
-   * The subject's renderer is a built-in one, not the definition's own: checks of the renderer's own craft
-   * (`ownCraftChecks`) don't run unless `checks` names them, since only the built-in's maintainers can act on what
-   * they find, and its harness holds it to them. `projections check` of a definition that names a built-in sets it.
-   */
-  builtInRenderer?: boolean
-  /** Called as each check finishes. */
-  onResult?: (result: CheckResult) => void
-  /** Called as each check starts, so a caller can say which one is running. */
-  onStart?: (id: CheckId) => void
-  /**
-   * Called once the subject's first load, which reads the renderer's comparison modes before any check, has finished,
-   * with how long it took: one render on this machine, which a caller can size its time for the checks by.
-   */
-  onLoaded?: (durationMs: number) => void
-}
+export type {CheckDriver, CheckOptions} from './driver.js'
 
 /** Each built-in check's short title, as the Inspector and test reports name it. */
 export const checkTitles: Record<CheckId, string> = {
@@ -141,6 +55,7 @@ export const checkTitles: Record<CheckId, string> = {
   'link-routes': 'Links routed around cards',
   'link-craft': 'Links clear of boundaries, with room for their arrowheads',
   'link-shape': 'Links drawn square, with standard turns',
+  'status-glyphs': 'Change status drawn with icons, never text glyphs',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
@@ -186,7 +101,11 @@ export const checkDescriptions: Record<CheckId, string> = {
   'read-only':
     "In a view where nothing can be selected (`RendererEnvironment.selectable: false`, a read-only embed or a picture), hovering or tapping an item changes nothing it paints (no ring, tint or underline, apart from controls in it that still act, such as a fold), and no control that selects an item stays in the tab order: nothing with `aria-pressed`, marked `data-projections-select`, or an item's own button. The kit's `useSelectControl` takes a control out of the tab order there and marks it unavailable; a control that is its own action, such as a toggle, carries `data-projections-action`. Checked in the default mode and the diff.",
   'still-controls':
-    "In a still image (`RendererEnvironment.medium: 'static'`: `--png`, a pull request comment's images), nothing can be pressed, so the renderer draws no control: nothing marked `data-projections-control` or `data-projections-action`, nothing that opens something (`aria-expanded`, `aria-haspopup`), and no button, link or form field but an item drawn as its own button. A control that says something keeps it as text, such as a fold's count; one that only acts is left out, and what is around it takes its room (the SDK's `Interactive`). Advisory, and run only when named (`--only still-controls`) until #1474 is fixed; the built-in renderers are held to it. Checked in the default mode and the diff, under Changes and All.",
+    "In a still image (`RendererEnvironment.medium: 'static'`: `--png`, a pull request comment's images), nothing can be pressed, so the renderer draws no control: " +
+    'nothing marked `data-projections-control` or `data-projections-action`, nothing that opens something (`aria-expanded`, `aria-haspopup`), no button, link or form field, ' +
+    'and nothing that behaves as one: a pointer cursor of its own, or a click listener of its own outside an item. An item drawn as its own button passes, as does what holds items. ' +
+    "A control that says something keeps it as text, such as a fold's count; one that only acts is left out (the kit's `Control`, or the SDK's `Interactive`). " +
+    'Checked in the default mode and the diff, under Changes and All.',
   'stable-layout':
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
@@ -215,10 +134,12 @@ export const checkDescriptions: Record<CheckId, string> = {
   'extraction-status':
     "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':
-    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word: its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
+    "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word, as a word or as a segment of an identifier (UseFileCreationTimeForDateAdded, which a code cell breaks before Added): its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
   'pane-marks':
     "In each held pane of side by side or swipe, with highlighting, the pane marks only its side's changes: Before its removals and changes, After its additions and changes, so nothing in Before is marked added and nothing in After removed (in status words shown or said to assistive technology, edge or band). " +
-    "A status word counts as shown when it is a status mark's (data-change-status) or the whole of its run of text, so one inside a name (\"Send Recipient Removed Email\") is no mark. A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue, or all neutral when it holds changes; never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard` (or a graph card), which draws a pane so. Skipped for a renderer without side-by-side or swipe mode.",
+    'A status word counts as shown when it is a status mark\'s (data-change-status) or the whole of its run of text, so one inside a name ("Send Recipient Removed Email") is no mark.' +
+    " A changed card (taller than a chip or tag) carries its status the diff's way: its edge all the way round and the band behind its status words (and its tint) in one change hue; one that holds changes has a neutral body, its edge and band neutral too, or amber when it is modified, and a modified one with no band of its own (a `DataTable` row, its status in the Change column) keeps its amber edge alone." +
+    " Never a tinted band on a neutral edge, or a stripe beside the edge for one. Use the kit's `EntityCard`, `DataTable` (or a graph card), which draw a pane so. Skipped for a renderer without side-by-side or swipe mode.",
   'content-top':
     "The renderer draws no header of its own (the host shows the title, schema and counts): its first entity, canvas or marked content region (data-projections-content) starts within the stage padding of the frame top (the host's stage-inset, else 12 px, or its stage-inset-top where that is more), at full and phone width. A zoomable canvas (a scroll container marked data-zoom) counts as a whole, since it opens fitted (or at the text floor) and centres what it draws.",
   'stage-insets':
@@ -240,7 +161,7 @@ export const checkDescriptions: Record<CheckId, string> = {
     `or, where that row lies beyond the view's width (a layout left to right), the drawing's left side and the top of what the view reaches across, and no entity cut off at the visible canvas's left or top edge. ` +
     `A diff may open on its changes (marked data-change) instead: one at least in view, zoomed past the floor only when every change is wholly in view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped.`,
   relationships:
-    'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
+    'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id or presented by a card in data-entity-aliases, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
   identifiers:
     'Code identifiers and symbols the renderer marks with data-projections-identifier (names, paths, routes, event names, IDs) compute a monospace font; human-language labels stay sans.',
   palette:
@@ -314,6 +235,14 @@ export const checkDescriptions: Record<CheckId, string> = {
     'are all square at rest routes square, so a link that leaves its shape while it moves (a route blended point by ' +
     "point into a diagonal) fails rather than advises: the kit's `morphRoute` and `followEndpoints` keep square " +
     'routes square, and `routesMorph` says when one must be redrawn instead (`redrawPresence`).',
+  'status-glyphs':
+    "Change status is drawn with the kit's change icons (`statusIcons`), never a text character. Fails for a glyph " +
+    '(+, −, -, ~, ±, → or −/+) before a status word (`− Removed`) and, where a change is marked (`data-change`, `del`, ' +
+    "`ins`, a status band, tab or word, a value's or chip's sign), a sign alone, a sign and a space before what " +
+    'changed (`+ lodash`) or a tilde before a count (`~3`); and for a change icon drawn filled (its circled badge) ' +
+    "outside a status (a status part, cell, tab, band or footer): a mark of what changed draws the icon's bare " +
+    "variant, not encircled (the kit's `ChangeSign`). A quantity or a before and after (`+9 lines`) needs no icon. " +
+    'Checked in the diff and the animation (or each held pane).',
   'link-craft':
     'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
     'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +
@@ -333,7 +262,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'unchecked-surfaces':
     "Edges, bands and labels are drawn with the kit's marked primitives (data-projections-surface, data-projections-route), so the checks that read those markers see them. Fails for an SVG line or open path with a visible stroke at least 24px long outside a marked route or card (an edge), text on a surface at most 48px tall across its unit's top or bottom outside a marked primitive (a band), and text on any other such surface outside a marked primitive and `pk-label` (a label). A renderer declares reviewed exceptions in one place, the kit's `MountOptions.uncheckedSurfaces` (CSS selectors, each with its reason): what they match passes, listed with its reason. Checked at full width in the diff (or the extraction).",
   'chip-density':
-    "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks, or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
+    "Advice: chips are rare. Reported for a unit with more than six boxed values that aren't change marks or a route's method pill (the kit's `HttpMethod`, part of the route), or with at least four and one for every 15 characters of its text; a selectable chip counts half. Show values, settings and versions as text (the kit's `Facts` and `ValueList`) and keep chips for a few items a reader picks out or selects.",
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
   'changes-shown':
@@ -349,17 +278,21 @@ export const checkDescriptions: Record<CheckId, string> = {
     '(`EmbedController@getPayload`, `actions/checkout@v5`), a flag (`--force`), an identifier (`snake_case`, ' +
     '`SCREAMING_CASE`, a dotted name starting with a lowercase word such as `user.currentLicenseId`, a call such as ' +
     '`getPayload()`, `Foo::bar`, `App\\Http\\Kernel`, `Order#total`), an expression (`throttle:60,1,embeds`, `node:22`, ' +
-    '`env=production`) or a version (`1.2.3`, `^18.2.0`, `v4`); and for text in the monospace font that reads as prose: ' +
-    'a sentence of four or more plain words (letters only, capitalized at most at the start, and no brackets or `=`) ' +
-    'with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a full stop, or six or ' +
-    "more plain words. A run is the text laid out in one element in one font; a document's own text, quoted as written " +
-    "(`pre`, or text that keeps its spaces, as a text diff's lines do), is left out. Words joined by one slash " +
-    '(`and/or`), hyphenated words, camelCase and acronyms are not code. Set code in monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and ' +
-    'labels, prose, counts and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
+    '`env=production`), a version standing alone (`1.2.3`, `v4`) or a range (`^18.2.0`); and for text in the monospace ' +
+    'font that reads as prose: a sentence of four or more plain words (letters only, capitalized at most at the start, ' +
+    'and no brackets or `=`) with a word such as `the`, `of` or `for` among them, starting with a capital or ending in a ' +
+    'full stop, or six or more plain words, unless they are a list of names between commas (`region, group, status`, ' +
+    "`email: String!, password: String!`). A run is the text laid out in one element in one font; a document's own " +
+    "text, quoted as written (`pre`, or text that keeps its spaces, as a text diff's lines do), is left out, as is text " +
+    "whose font the renderer declared (a kit component's `font`, a `DataTable` column's included). Names people say are " +
+    'not code: words joined by one slash (`and/or`), hyphenated words, camelCase, acronyms, `Node.js`, a product named ' +
+    'for its domain (`fonio.ai`, `cal.com`) and a version mentioned among words ("introduced in v5.0"). Set code in ' +
+    'monospace (`Code`, `Identifier`, `Text variant="code"`, or a component\'s `font="code"`), and labels, prose, counts ' +
+    'and descriptions in the UI font. Checked at full width in the diff (or the extraction).',
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font', 'link-shape', 'still-controls']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font', 'link-shape']
 
 /**
  * Checks of how a renderer sets its own text, which a definition can't change: run on a built-in renderer only in its
@@ -367,14 +300,6 @@ export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatmen
  * fix, so a note about them in `projections check` of a definition is one nobody running it can act on.
  */
 export const ownCraftChecks: readonly CheckId[] = ['code-font']
-
-/**
- * Checks that run only when a run names them, as the built-in renderers' harness names every check, so neither
- * `projections check` nor the fixtures workbench runs them by default. `still-controls` draws each view again as a still,
- * which a check run lays out afresh, and a fresh layout late in a run that checks several large graphs in one page can
- * run it out of memory (githubnext/projections#1474). Its harness runs each scenario in a page of its own.
- */
-export const harnessOnlyChecks: readonly CheckId[] = ['still-controls']
 
 /** Every built-in check's ID, in the order `runChecks` runs them by default. */
 export const allChecks = Object.keys(checkTitles) as CheckId[]

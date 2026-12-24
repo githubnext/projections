@@ -5,7 +5,9 @@ import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
 import {dotnetPlan} from './dotnet.ts'
-import {crateName, inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
+import {javaPlan} from './java.ts'
+import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
+import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
 import {display, onPath, posix, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
@@ -65,15 +67,6 @@ function workspaceCommands(context: GateContext, script: string): Plan {
     ? {commands: units.map(unit => npm('run', script, '--workspace', npmName(unit)))}
     : {skip: `no affected workspace has a ${script} script`}
 }
-
-const affectedCrates = (context: GateContext, changedOnly = false) =>
-  context.units
-    .filter(
-      unit =>
-        unit.kinds.includes('crate') &&
-        [...(context.affected?.changed ?? []), ...(changedOnly ? [] : (context.affected?.dependants ?? []))].includes(unit.path),
-    )
-    .map(crateName)
 
 /** The Go modules to check: every one, or those the change touches. */
 const goModules = (context: GateContext) =>
@@ -321,6 +314,12 @@ export const gates: Gate[] = [
     fix: `${TOOLS} fix --only dotnet-format`,
   },
   {
+    name: 'java',
+    fast: true,
+    description: 'Java projects compile for Java 17, every lint an error; the Maven repository packs and proves (npm run check:java)',
+    plan: javaPlan,
+  },
+  {
     name: 'build',
     description: 'Build every workspace in dependency order (npm run build)',
     plan: context => (context.affected ? workspaceCommands(context, 'build') : {commands: [npm('run', 'build')]}),
@@ -338,6 +337,7 @@ export const gates: Gate[] = [
         ? {skip: 'no crate, notices or release target changed'}
         : {commands: [npm('run', '--silent', 'check:notices')]},
   },
+  serdeJsonGate,
   {
     name: 'comparators',
     description: 'Comparator files and docs examples against the schema and the rules interpreter (npm run check:comparators)',

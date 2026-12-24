@@ -177,6 +177,11 @@ export interface ProjectionViewProps {
    */
   comparisonMade?: ComparisonMade | undefined
   /**
+   * Where each side that came from the network came from, shown in About this projection: "Base: CI run 4242 of
+   * owner/repo, downloaded just now" (`networkSources`).
+   */
+  networkSources?: readonly string[] | undefined
+  /**
    * Content at the start of the toolbar; `ComparisonExplorer` puts its `PairPicker` here. A function receives
    * whether the toolbar is condensed (`compact`) and the pair picker's planned `form` (`full`, `short` or `merged`),
    * for example to draw a compact picker.

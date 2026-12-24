@@ -3,6 +3,7 @@ import type {OffPixelChild} from '../types.js'
 import {innerEdges} from './labels.js'
 import {colorAlpha, describe, effectiveOpacity, px} from './paint.js'
 import {centredLeast, noLength, paintedAlpha, pxQuoteScale, wholePixelLargest, wholePixelSlack, widestGap} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 const whole = (value: number) => Math.abs(value - Math.round(value)) <= wholePixelSlack
 
@@ -83,12 +84,14 @@ function scaleOf(element: Element): {x: number; y: number} {
  * ancestor, at most 48px across that way, with at most 16px either side) whose gaps either side aren't equal and whole:
  * a half pixel either side, or one more on one side than the other, which snapping to device pixels makes uneven. A box
  * centres on whole pixels when the room around it is whole and even: whole line boxes (the kit's `pk-label`) and
- * even icons. Gaps are in the holder's own CSS pixels, so a drawing scaled to fit is held to the layout it scales.
+ * even icons. Gaps are in the holder's own CSS pixels, so a drawing scaled to fit is held to the layout it scales. A
+ * box in a subtree marked off the design system (`offSystem`) is passed by.
  */
 export function offPixelChildren(root: Element = document.body): OffPixelChild[] {
   const found: OffPixelChild[] = []
+  const exempt = offSystem(root)
   for (const child of root.querySelectorAll('*')) {
-    if (!painted(child)) continue
+    if (exempt(child) || !painted(child)) continue
     let holder = child.parentElement
     while (holder && holder !== root && !painted(holder)) holder = holder.parentElement
     if (!holder || holder === root) continue

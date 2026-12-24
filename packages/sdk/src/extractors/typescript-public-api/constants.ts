@@ -12,7 +12,8 @@ export const ELIDED_MODULE = '<module>'
 
 /**
  * The options the `printed` stage's declaration-emitting twin of a program takes over the project's own: declarations
- * only, nothing written beside them, and `@internal` declarations kept, since the stages decide what is public.
+ * only, nothing written beside them, `@internal` declarations kept, since the stages decide what is public, and no
+ * module resolution trace, which the compiler writes to stdout, where only the extraction goes.
  */
 export const DECLARATION_EMIT_OPTIONS = {
   declaration: true,
@@ -25,4 +26,15 @@ export const DECLARATION_EMIT_OPTIONS = {
   composite: false,
   incremental: false,
   stripInternal: false,
+  traceResolution: false,
 } as const
+
+/** A drawn member's key for a merged value's call signatures, its function declarations or a function type. */
+export const STATIC_CALL = 'static:call'
+/** A drawn member's key for a merged value's construct signatures, or a constructor type. */
+export const COMPANION_CONSTRUCTOR = 'constructor'
+/** A drawn member's key for a merged value that has no members of its own to draw (`value`): its whole statement. */
+export const STATIC_VALUE = 'static:variable'
+
+/** How unnamed members key apart from the type's own and named statics, which use `static <name>` instead. */
+export const UNNAMED_SIDE = {static: 'static:', instance: ''} as const

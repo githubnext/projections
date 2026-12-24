@@ -321,13 +321,13 @@ stdout so scripts and agents can handle them programmatically:
 ```
 
 The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (with `stderr`),
-`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR`. Failed
-processes are identified by filename (or extractor ID for built-ins), never by
-the absolute path they ran from. The Inspector and VS Code extension surface the
-extractor's own error once—picking the key stderr line (an `Extractor <id>:`
-message, the first `Error:`-style line, the last line of a Python traceback, or
-a Rust panic message) without source excerpts—while tucking the full stderr
-under **Raw output**.
+`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR` (also a
+run the CLI stopped: Ctrl+C, SIGTERM or a bound it enforces). Failed processes
+are identified by filename (or extractor ID for built-ins), never by their
+absolute path. The Inspector and VS Code extension surface the extractor's own
+error once—picking the key stderr line (an `Extractor <id>:` message, the first
+`Error:`-style line, a Python traceback's last line, or a Rust panic message)
+without source excerpts—while tucking the full stderr under **Raw output**.
 
 ## Output
 
@@ -428,9 +428,9 @@ viewer loops it at 1× speed (forward from base to head, a hold, backward, and a
 hold, with direction-specific motion, pacing, and per-step holds) as one looping
 animated PNG: each hold is one frame with its full duration, starting at the
 base hold, and both endpoints omit change highlighting. It keeps full color and
-alpha, so the rounded card sits cleanly on any background, and plays in browsers
-and on GitHub; other viewers show its first frame. Repeated frames join, and
-later frames hold only the region that changed.
+alpha, so it sits cleanly on any background, and plays in browsers and on
+GitHub. Repeated frames join, and later ones hold only what changed. The page
+opens once and steps through it; `light,dark` records each theme on that page.
 
 ```sh
 projections compare main..HEAD -p files --theme dark --scale 2 --apng change-dark.png

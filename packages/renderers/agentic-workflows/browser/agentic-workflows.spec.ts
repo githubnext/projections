@@ -90,7 +90,7 @@ test('the diff draws each workflow once in its group, with each section’s dire
   await expect(section('loads').locator('.pk-value-mark[data-change="removed"]')).toContainText('skills/check-links')
   await expect(section('repos').locator('.pk-value-mark[data-change="added"]')).toHaveText(/octo-org\/docs-site/u)
   // Entries are text marked inline, each with its sign, not chips.
-  await expect(section('repos').locator('.pk-value-mark[data-change="added"] .pk-value-sign')).toHaveText('+')
+  await expect(section('repos').locator('.pk-value-mark[data-change="added"] .pk-value-sign')).toHaveAttribute('data-icon', 'added')
   await expect(card.locator('.pk-chip')).toHaveCount(0)
   // A limit that moves reads old → new: on one line when short, as the old value leaving and the new arriving when not.
   const examples = renderer.frame.locator('[data-entity-id="workflow:.github/workflows/docs-bot-examples.md"]')

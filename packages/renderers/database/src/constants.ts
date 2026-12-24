@@ -89,6 +89,7 @@ export const schemaMetrics = {
 // tags.tsx
 
 export const tagLimit = 500
+
 /** A pill wider than this never grows its line: the frame scrolls rather than squeezing it. */
 export const resizeHysteresis = 16
 /** Most characters each value of a tag's change shows in the diff; the details have it whole. */

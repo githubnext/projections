@@ -123,7 +123,11 @@ package (unless the npm lockfile shows none does), since Node resolves that
 import from your working tree, where the installed package is, and for
 executables run through `node_modules/.bin`, which are your working tree's. A
 copy of the definition's own files from another revision, and a copy for
-`extractor.access: "files"`, get the same links.
+`extractor.access: "files"`, get the same links. The built-in TypeScript
+extractors read an installed package's declarations through these links as they
+read them in place. A link counts as lent only when it resolves to the same real
+path as your working tree's entry at that path; any other link that leaves the
+copy is still refused.
 
 What such a run loads from your packages is nothing its cache key holds, so a
 run that borrows them is never read from or written to the extraction cache,
@@ -264,9 +268,9 @@ steps a revision doesn't declare); a custom extractor that declares
 - If they all match your working tree's, the commit borrows your installation,
   as above, with no install and no cost.
 - If any differs, the commit's workspace installs that commit's own packages
-  before the extractor runs, with scripts disabled, from each governing
-  lockfile's directory, and `request.repository.checkout` points to the
-  workspace:
+  (with `--remote`, as below) before the extractor runs, with scripts disabled,
+  from each governing lockfile's directory, and `request.repository.checkout`
+  points to the workspace:
 
 <!-- prettier-ignore -->
 | Lockfile | Install |
@@ -317,13 +321,17 @@ get it (for Yarn or pnpm, `corepack enable`, which provides the version
 `package.json`'s `packageManager` names), and `projections doctor` warns about
 it. Such an extraction isn't cached, so the next run tries the install again.
 
-Installing runs the package manager on the commit's lockfile and fetches what it
-names, so it happens only with `--trust`. Without it, an extraction whose
-lockfile differs borrows your installation and its limitation says to pass
-`--trust`. A commit installed this way uses its own TypeScript, which can print
-an unchanged declaration differently from your working tree's version. Declared
-prepare steps replace this install entirely: declare them when the project needs
-its install scripts, a build, or other setup.
+Installing runs the package manager on the commit's lockfile and may download
+what it names from your registry, so it happens only with both `--trust` and
+`--remote` (or `"remote": true` in your user configuration; see
+[network use](network.md#--remote)). Without them, an extraction whose lockfile
+differs borrows your installation and its limitation says which to pass; a
+trusted run reuses an install its workspace already holds without `--remote`,
+and `--offline` refuses the install. A commit installed this way uses its own
+TypeScript, which can print an unchanged declaration differently from your
+working tree's version. Declared prepare steps replace this install entirely:
+declare them when the project needs its install scripts, a build, or other
+setup.
 
 ### A Python virtual environment
 

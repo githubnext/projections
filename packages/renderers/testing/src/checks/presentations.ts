@@ -1,6 +1,7 @@
 // Presentations the checks share: what an untouched presentation measures is measured once, and loaded only when needed.
 import type {CheckId, ProbeCall, StageState, StageSubject} from '../types.js'
 import type {CheckDriver} from './catalog.js'
+import {checkGroups} from './groups.js'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
@@ -50,10 +51,12 @@ const readOnly: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'textBreaks',
   'kindLines',
   'subjectIcons',
+  'statusGlyphs',
   'labelLines',
   'textCuts',
   'viewport',
   'frameState',
+  'offSystem',
 ])
 
 /**
@@ -69,6 +72,7 @@ const settledReads: ReadonlyMap<ProbeCall, CheckId> = new Map<ProbeCall, CheckId
   ['textCuts', 'wrap-before-cut'],
   ['kindLines', 'kind-lines'],
   ['subjectIcons', 'subject-icons'],
+  ['statusGlyphs', 'status-glyphs'],
   ['labelLines', 'label-lines'],
   ['statusRoom', 'extraction-status'],
   ['cardInsets', 'card-insets'],
@@ -91,6 +95,8 @@ const snapshots: ReadonlySet<ProbeCall> = new Set<ProbeCall>([
   'statusText',
   // The link routes and how they meet boundaries, which `link-routes` and `link-craft` both read in the same views.
   'routes',
+  // The subtrees marked off the design system, which the runner lists for every look check (see `listingOffSystem`).
+  'offSystem',
   ...settledReads.keys(),
 ])
 
@@ -124,6 +130,9 @@ interface Known {
  */
 export function sharingPresentations(driver: CheckDriver, checks?: readonly CheckId[]): CheckDriver {
   const along = [...settledReads].filter(([, check]) => !checks || checks.includes(check)).map(([call]) => call)
+  // A look check's presentation lists its off-system subtrees after each measurement: kept with every snapshot, so a
+  // look check answered from snapshots isn't loaded again only to list them.
+  const offSystemAlong = !checks || checks.some(id => checkGroups[id] === 'look')
   const ids = new WeakMap<object, number>()
   let counted = 0
   const idOf = (value: object) => {
@@ -157,9 +166,12 @@ export function sharingPresentations(driver: CheckDriver, checks?: readonly Chec
     shown = {key, fresh, settled: false}
     return state
   }
-  /** Takes the settled reads of the run's checks (`along`) the shown presentation hasn't answered yet, for when they ask. */
-  const readAlong = async (kept: Map<string, unknown>) => {
-    for (const other of along) {
+  /**
+   * Takes the reads the shown presentation hasn't answered yet (by default the settled reads of the run's checks,
+   * `along`), for when they ask.
+   */
+  const readAlong = async (kept: Map<string, unknown>, reads: readonly ProbeCall[] = along) => {
+    for (const other of reads) {
       const key = answerKey(other, undefined)
       if (kept.has(key)) continue
       try {
@@ -179,6 +191,7 @@ export function sharingPresentations(driver: CheckDriver, checks?: readonly Chec
     const kept = known.get(shown.key)?.measured
     kept?.set(answerKey(call, args), structuredClone(result))
     if (kept && args === undefined && settledReads.has(call)) await readAlong(kept)
+    if (kept && offSystemAlong && call !== 'offSystem') await readAlong(kept, ['offSystem'])
     return result
   }
   /** Loads what the last load asked for, if it was answered without loading, and settles it if the check did. */

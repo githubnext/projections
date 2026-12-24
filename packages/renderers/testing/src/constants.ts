@@ -580,10 +580,12 @@ export const motionStallMs = 100
  */
 export const motionFadingOpacity = 0.99
 /**
- * How long a scope switch is watched at least once the new scope is drawn, ms: the longest the kit's view change takes
- * (its `viewChangeLongestMs`, a second) and time for a renderer to start it; then until it rests (`motionStill`).
+ * How long a scope switch's view must draw nothing new, after it lands or last moved, ms, for its move to be over: the
+ * view change itself is read as it goes, so this is only room for a renderer to start its move after the new scope
+ * lands, or to pause in it. Over the built-in renderers' 502 switches (December 2026, a workstation running four
+ * workers), none started later than 161 ms after landing or paused longer once started; this is about three times that.
  */
-export const motionWatchMs = 1600
+export const motionQuietMs = 500
 /**
  * How long a scope switch may draw the new scope busy, laying it out in the background, before the check calls it a
  * switch that never lands, ms: a large graph takes seconds to lay out on a slow machine.
@@ -592,8 +594,9 @@ export const scopeLandingTimeoutMs = 30_000
 /** How many frames running a scope switch's recording draws every item in the same place for the view to be at rest. */
 export const motionStillFrames = 3
 /**
- * How long past `motionWatchMs` a scope switch is watched for its view to come to rest, ms: a machine that draws few
- * frames steps a view change on for more of them (`viewMorphLeastFrames`), so it ends later than its duration.
+ * The most a scope switch is watched once the new scope lands, for its view to come to rest (`motionQuietMs`), ms: a
+ * machine that draws few frames steps a view change on for more of them (`viewMorphLeastFrames`), so it ends later than
+ * its duration.
  */
 export const motionRestTimeoutMs = 10_000
 /**

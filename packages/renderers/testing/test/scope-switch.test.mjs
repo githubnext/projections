@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mock, test} from 'node:test'
-import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks} from '../dist/src/checks/frame/scope-switch.js'
+import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks, vanishedItems} from '../dist/src/checks/frame/scope-switch.js'
 
 const viewport = {width: 800, height: 600}
 /** A recording of one item at each of `ys` in turn, a frame every `ms`. */
@@ -26,6 +26,26 @@ test('an item that swings past where it goes and back moves, though one of its s
 
 test('a quick move drawn through a few frames moves', () => {
   assert.deepEqual(moved(path([100, ...glide(100, 300, 4), 300]), viewport), [])
+})
+
+test("an arrow whose end sweeps past its fixed start's side moves, though its box's near side gets there in a frame", () => {
+  // From a start fixed at (640, 437), its end sweeping from (610, 525) to (776, 533), a frame every 33 ms as a busy
+  // machine paints them: the box's left side is the nearer end, which crosses the start between two frames and stops
+  // there, while its right side follows the end the rest of the way (graph/storage-module's storage->db).
+  const arrow = ends =>
+    ends.map(([x, y], index) => ({
+      ms: index * 33,
+      items: {arrow: [Math.min(640, x), 437, Math.abs(x - 640), y - 437]},
+    }))
+  const sweep = [610, 610, 611, 645, 680, 715, 745, 765, 776, 776].map((x, index) => [x, 525 + index])
+  assert.deepEqual(moved(arrow(sweep)), [])
+  // Its end half its way a frame: the near side crosses in one step and the far side in the next, so the box never
+  // goes there whole in one.
+  const staggered = [610, 610, 640, 670, 670].map(x => [x, 525])
+  assert.deepEqual(moved(arrow(staggered)), [])
+  // Drawn at its new end at once, both sides cross together: it jumps.
+  const leap = [610, 610, 610, 776, 776].map((x, index) => [x, index < 3 ? 525 : 533])
+  assert.deepEqual(moved(arrow(leap)), [{item: 'arrow', px: 30, ms: 33}])
 })
 
 test('on a machine that paints few frames, a jump between close frames jumps; one between distant frames is not read', () => {
@@ -182,6 +202,62 @@ test('an item only one end draws arrives or leaves, which is not a jump', () => 
   assert.deepEqual(moved(frames), [])
 })
 
+test('an item only the old scope draws that is gone the next frame vanishes; one that fades out first leaves', () => {
+  const row = [10, 100, 200, 30]
+  const gone = [
+    {ms: 0, items: {kept: row, row}},
+    {ms: 16, items: {kept: row}},
+  ]
+  assert.deepEqual(vanishedItems(gone, viewport), [{item: 'row', ms: 0}], 'last drawn as the switch starts')
+  const fading = [
+    {ms: 0, items: {kept: row, row}},
+    {ms: 16, items: {kept: row, row}, fading: ['row']},
+    {ms: 32, items: {kept: row}},
+  ]
+  assert.deepEqual(vanishedItems(fading, viewport), [])
+})
+
+test('an item that leaves the view, or whose last frame is too far from the next to tell, does not vanish', () => {
+  const below = [
+    {ms: 0, items: {row: [10, 100, 200, 30]}},
+    {ms: 16, items: {row: [10, 700, 200, 30]}},
+    {ms: 32, items: {}},
+  ]
+  assert.deepEqual(vanishedItems(below, viewport), [])
+  const slow = [
+    {ms: 0, items: {row: [10, 100, 200, 30]}},
+    {ms: 400, items: {}},
+  ]
+  assert.deepEqual(vanishedItems(slow, viewport), [])
+})
+
+test('an item drawn another way the next frame, a link between other rows of its relationship, is still drawn', () => {
+  const frames = [
+    {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},
+    {ms: 16, items: {'rel→column': [10, 120, 200, 30]}, drawings: {'rel→column': 'rel'}},
+  ]
+  assert.deepEqual(vanishedItems(frames, viewport), [])
+  // Its element still drawn where it was, no longer naming it (a key marker the new scope keeps), it is still drawn.
+  const unnamed = [frames[0], {ms: 16, items: {}, unnamed: ['rel→table']}]
+  assert.deepEqual(vanishedItems(unnamed, viewport), [])
+  // Drawn another way, then gone at once in turn, it vanishes.
+  const thenGone = [...frames, {ms: 32, items: {}}]
+  assert.deepEqual(vanishedItems(thenGone, viewport), [{item: 'rel→table', ms: 16}])
+  // Drawn two ways, one of which stays to the end, it is still drawn.
+  const oneStays = [
+    {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},
+    {ms: 16, items: {'rel→column': [10, 120, 200, 30], 'rel→row': [10, 160, 200, 30]}, drawings: {'rel→column': 'rel', 'rel→row': 'rel'}},
+    {ms: 32, items: {'rel→row': [10, 160, 200, 30]}, drawings: {'rel→row': 'rel'}},
+  ]
+  assert.deepEqual(vanishedItems(oneStays, viewport), [])
+  // Both going at once in turn, it vanishes when the last does.
+  const bothGo = [...oneStays, {ms: 48, items: {}}]
+  assert.deepEqual(vanishedItems(bothGo, viewport), [{item: 'rel→table', ms: 32}])
+  // Another item's new drawing doesn't keep it.
+  const other = [frames[0], {ms: 16, items: {'fk→column': [10, 120, 200, 30]}, drawings: {'fk→column': 'fk'}}]
+  assert.deepEqual(vanishedItems(other, viewport), [{item: 'rel→table', ms: 0}])
+})
+
 test('a switch whose new scope is still drawn busy when the wait ends fails as one that never lands', async () => {
   mock.timers.enable({apis: ['Date']})
   try {
@@ -256,7 +332,7 @@ test('a switch is read once the renderer has drawn it, and recorded until its vi
         if (call === 'frameState') return {waiting: false}
         if (call === 'motionStart') moving = 3
         // Still moving for the first three reads after each switch, as on a machine stepping a long move.
-        if (call === 'motionStill') return moving-- <= 0
+        if (call === 'motionQuiet') return moving-- <= 0 ? {quietMs: 500, stillFrames: 3} : {quietMs: 0, stillFrames: 0}
         if (call === 'motionRead') return {frames: [], viewport}
         return undefined
       },
@@ -267,9 +343,119 @@ test('a switch is read once the renderer has drawn it, and recorded until its vi
     assert.deepEqual(await scopeSwitchChecks['scope-switch'](driver, subject, {modes: ['diff']}), [])
     const first = measured.slice(measured.indexOf('motionStart'), measured.indexOf('motionRead') + 1)
     assert.ok(first.indexOf('motionFrames') < first.indexOf('frameState'), 'drawn before it is read')
-    assert.equal(first.filter(call => call === 'motionStill').length, 4, 'recorded until it rests')
+    assert.ok(first.indexOf('frameState') < first.indexOf('motionLanded'), 'its quiet counted from when it lands')
+    assert.equal(first.filter(call => call === 'motionQuiet').length, 4, 'recorded until it rests')
   } finally {
     mock.timers.reset()
+  }
+})
+
+/**
+ * A switch recorded on a simulated clock, through the probe's own `motionLanded` and `motionQuiet`: the renderer draws a
+ * frame every 16 ms, the new scope lands at 40 ms, and `row` moves 300 px over 300 ms from `moveStart`.
+ */
+async function recordedOnClock(moveStart) {
+  const {recordSwitch} = await import('../dist/src/checks/frame/switches.js')
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  const frameMs = 16
+  const landsMs = 40
+  let now = 0
+  const place = ms => 100 + Math.min(300, Math.max(0, ms - moveStart))
+  const drawn = ms => ({ms, items: {row: [10, place(ms), 200, 30]}})
+  const frames = []
+  const advance = ms => {
+    const until = now + ms
+    for (let next = (Math.floor(now / frameMs) + 1) * frameMs; next <= until; next += frameMs) frames.push(drawn(next))
+    now = until
+    mock.timers.tick(ms)
+  }
+  mock.timers.enable({apis: ['Date']})
+  mock.method(performance, 'now', () => now)
+  try {
+    const driver = {
+      filter: async () => undefined,
+      async measure(call) {
+        if (call === 'motionStart') {
+          frames.push(drawn(0))
+          globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn, changed: {checked: 0, index: 0}}
+        }
+        if (call === 'motionFrames') advance(2 * frameMs)
+        if (call === 'frameState') return {waiting: now < landsMs}
+        if (call === 'motionLanded') return motionLanded()
+        if (call === 'motionQuiet') return motionQuiet()
+        if (call === 'motionRead') return {frames: [...frames, drawn(now)], viewport}
+        return undefined
+      },
+      sleep: async ms => advance(ms),
+    }
+    return await recordSwitch(driver, {query: '', changesOnly: false, ids: null, scope: null})
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
+    mock.timers.reset()
+  }
+}
+
+test('a switch is watched until its view has drawn nothing new for a while, so a move that starts late is still read', async () => {
+  // Starting 360 ms after the scope lands, after a frame or two of quiet past any one a renderer took: read whole.
+  const late = await recordedOnClock(400)
+  const lastY = frames => frames.at(-1).items.row[1]
+  assert.equal(lastY(late.frames), 400, 'recorded until the late move ends')
+  assert.ok(
+    late.frames.some(frame => frame.items.row[1] > 100 && frame.items.row[1] < 400),
+    'its frames under way are read',
+  )
+  assert.ok(late.frames.at(-1).ms >= 700 + 500, 'watched for the quiet window after it ends')
+  // A move that starts as the scope lands is read once it has rested for the window, not after a fixed watch.
+  const prompt = await recordedOnClock(40)
+  assert.equal(lastY(prompt.frames), 400)
+  assert.ok(prompt.frames.at(-1).ms < 1000, `read at ${prompt.frames.at(-1).ms} ms, not after 1.6 s`)
+})
+
+test('a view whose frames stall after it lands is not quiet, however long it waits', async () => {
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  let now = 0
+  mock.method(performance, 'now', () => now)
+  try {
+    const frame = (ms, y = 100) => ({ms, items: {row: [10, y, 200, 30]}})
+    const frames = [frame(0), frame(16), frame(32), frame(48)]
+    globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn: frame, changed: {checked: 0, index: 0}}
+    now = 50
+    motionLanded()
+    // Frames drawn before it landed, and none since: nothing is known about the new scope yet.
+    now = 700
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0})
+    // Once frames are drawn again, its quiet is counted from the landing, through the latest of them.
+    for (let ms = 64; ms <= 600; ms += 16) frames.push(frame(ms))
+    assert.deepEqual(motionQuiet(), {quietMs: 592 - 50, stillFrames: 34})
+    // A frame that moves starts the count again.
+    frames.push(frame(608, 140))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0})
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
+  }
+})
+
+test('a label that moves or fades while its cards stand still keeps a switch from being quiet', async () => {
+  const {motionLanded, motionQuiet} = await import('../dist/src/measure/motion.js')
+  mock.method(performance, 'now', () => 0)
+  try {
+    const frame = (ms, label = {}) => ({ms, items: {row: [10, 100, 200, 30]}, ...label})
+    const frames = [frame(0)]
+    globalThis.projectionsMotion = {frames, start: 0, stop: () => undefined, drawn: frame, changed: {checked: 0, index: 0}}
+    motionLanded()
+    for (let ms = 16; ms <= 400; ms += 16) frames.push(frame(ms))
+    assert.equal(motionQuiet().quietMs, 400)
+    frames.push(frame(416, {labels: {'a->b': [40, 60, 30, 12]}}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label shown resets the count')
+    frames.push(frame(432, {labels: {'a->b': [44, 60, 30, 12]}}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label that moves resets it')
+    frames.push(frame(448, {labels: {'a->b': [44, 60, 30, 12]}, fadingLabels: ['a->b']}))
+    assert.deepEqual(motionQuiet(), {quietMs: 0, stillFrames: 0}, 'a label that starts to fade resets it')
+  } finally {
+    globalThis.projectionsMotion = undefined
+    mock.restoreAll()
   }
 })
 
@@ -304,7 +490,7 @@ test('link-shape reads the routes drawn while a switch moves them, and fails a r
     filter: async () => undefined,
     async measure(call) {
       if (call === 'frameState') return {waiting: false}
-      if (call === 'motionStill') return true
+      if (call === 'motionQuiet') return {quietMs: 500, stillFrames: 3}
       if (call === 'motionRead') return {frames: recorded, viewport}
       if (call === 'routes') return {count: 1, crossing: [], craft: [], shape: resting}
       return undefined

@@ -1,5 +1,5 @@
 import {fieldLineValues, type FieldLine} from '../diff/lines.js'
-import {fieldValueLength, memberSign, presenceLines, presenceTone} from './field-presence.js'
+import {fieldValueLength, memberSign, memberSignRoom, presenceLines, presenceTone} from './field-presence.js'
 import {notePlacement, noteSpans} from './kind-note.js'
 import {wrapCut, wrapText} from '../wrap.js'
 import {diffCardMetrics, type DiffCardLine, type DiffCardSpan} from './metrics.js'
@@ -229,7 +229,7 @@ function writeMembers(card: CardLines, {added, removed}: NonNullable<FieldLine['
   const members = [...removed.map(text => ({text, tone: 'was' as const})), ...added.map(text => ({text, tone: 'now' as const}))]
   const lines = members.map(({text, tone}) =>
     wrapIn(card, text, Math.max(1, card.room - 2)).map((part, index): DiffCardSpan[] => [
-      {text: index ? '  ' : memberSign(tone), tone: 'arrow'},
+      index ? {text: '  ', tone: 'arrow'} : {text: memberSignRoom, tone: 'sign', sign: memberSign(tone)},
       {text: part, tone},
     ]),
   )

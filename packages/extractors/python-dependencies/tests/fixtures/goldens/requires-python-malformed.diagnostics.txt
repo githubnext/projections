@@ -1,0 +1,1 @@
+warning: No dependency source was found: no lockfile or requirements files, no dependencies in pyproject.toml, and no install_requires or extras_require in setup.cfg or setup.py. The graph has only the project, which doesn't mean it has no dependencies.

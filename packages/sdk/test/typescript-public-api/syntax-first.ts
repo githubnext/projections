@@ -394,7 +394,7 @@ export function go(route: AppRouteId): void {}
     checked: 'extracts',
     syntaxFirst: 'extracts',
     signatures: {
-      Load: 'interface Load<RouteId extends import("shape").RouteId | null = import("shape").RouteId | null>',
+      Load: 'interface Load<RouteId extends import("./shape.js").RouteId | null = import("./shape.js").RouteId | null>',
       go: 'go(route: RouteId): void',
     },
   },
@@ -420,10 +420,64 @@ export function narrow<B extends core.SomeType>(value: B): B { return value }
     checked: 'extracts',
     syntaxFirst: 'extracts',
     signatures: {
-      'Client:instance:socket': 'socket: import("ws").WebSocket',
+      'Client:instance:socket': 'socket: WebSocketAlias',
       MinifyOptions: 'interface MinifyOptions extends import("@fixture/core").MinifyOptions',
       narrow: 'narrow<B extends import("@fixture/core").SomeType>(value: B): B',
     },
+  },
+  {
+    id: 'shadowed-name-from-a-relative-module',
+    title: "A shadowed name from a relative module: by the API's name for it, else by the module as the source writes it",
+    files: {
+      'package.json': manifest('@fixture/relay'),
+      'tsconfig.json': tsconfig(),
+      // Declarations, whose types are spelled by name though the API doesn't export them.
+      'src/local.d.ts': 'export declare class Socket { readonly local: true }\nexport declare class Channel { readonly local: true }\n',
+      'src/index.ts': `import type {Socket as SocketAlias, Channel as ChannelAlias} from './local.js'
+export type {Socket as SocketExport} from './local.js'
+export interface Client { socket: SocketAlias; channel: ChannelAlias }
+export declare class Socket { readonly protocol: string }
+export declare class Channel { readonly name: string }
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {
+      'Client:instance:socket': 'socket: SocketExport',
+      'Client:instance:channel': 'channel: import("./local.js").Channel',
+    },
+  },
+  {
+    id: 'shadowed-name-in-an-export-equals-namespace',
+    title: "A shadowed name in an `export =` module's namespace: by the namespace the API exports, never as a global",
+    files: {
+      'package.json': manifest('@fixture/sockets-cjs'),
+      'tsconfig.json': tsconfig(),
+      'src/ws.d.ts': `declare class WebSocket { onmessage: ((event: WebSocket.MessageEvent) => void) | null }
+declare namespace WebSocket { interface MessageEvent { data: string } }
+export = WebSocket
+`,
+      'src/index.ts': "import WebSocketAlias = require('./ws.js')\nexport {WebSocketAlias as WebSocket}\n",
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {'WebSocket:instance:onmessage': 'onmessage: ((event: WebSocket.MessageEvent) => void) | null'},
+  },
+  {
+    id: 'shadowed-name-from-an-export-equals-package',
+    title: "A shadowed name from a default import of an `export =` package: the package's own member, without `default`",
+    files: {
+      'package.json': manifest('@fixture/events'),
+      'tsconfig.json': tsconfig({esModuleInterop: true}),
+      ...installed('@fixture/event-lib', 'declare namespace Lib { interface Event { value: string } }\nexport = Lib\n'),
+      'src/index.ts': `import Lib from '@fixture/event-lib'
+export type Event = Lib.Event
+export interface Client { event: Lib.Event }
+`,
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {'Client:instance:event': 'event: import("@fixture/event-lib").Event'},
   },
   {
     id: 'indexed-access-of-an-indexed-access',

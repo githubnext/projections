@@ -478,6 +478,19 @@ still does,
 summarizes what V8's `--trace-gc-object-stats` logged as alive at the last
 collection.
 
+It also found three module-qualified names consumers can't resolve, each now
+fixed with a fixture that failed before. Where a canonical name is shadowed, the
+name written is, in order:
+
+- the name the API exports the declaration by, or a namespace around it
+  (`SocketExport`, `WebSocket.MessageEvent`);
+- the package the written name imports (`import("react").MouseEvent`; an
+  `export =` module's default import is the module itself, never `.default`);
+- where it's declared: a module declared by name, a module file by the specifier
+  the source writes or the path from the writing file (`import("./local.js")`,
+  not the bare `import("local")`), or the global scope only when it really is
+  global (a module's own namespace, as in an `export =` module, is not).
+
 **Still open:**
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they
@@ -489,11 +502,6 @@ collection.
   raw `ENOENT`, and an empty entry list fails the two analyses differently.
 - excalidraw's 9-package group and `packages/excalidraw` without dependencies
   need measuring again with the third run's fix.
-- The third run found module-qualified names that consumers can't resolve: a
-  relative module written as if it were a package (`import("schemas").File`), a
-  module's own namespace written as a global
-  (`globalThis.WebSocket.MessageEvent`), and a default import of an `export =`
-  module as `.default`.
 
 ## What we lose
 

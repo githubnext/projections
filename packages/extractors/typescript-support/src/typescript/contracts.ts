@@ -177,7 +177,8 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
 /**
  * Declaration text and contract facts for the types `checker` sees; `local` says which files are the API's own package,
  * `qualified` names namespace members by their namespace, and `untyped` which module specifiers resolved to JavaScript
- * the compiler types as an implicit `any`. `syntaxFirst` writes annotations from their syntax (see `typeText`).
+ * the compiler types as an implicit `any`. `syntaxFirst` writes annotations from their syntax (see `typeText`), and
+ * `names` the names the entry points export symbols by.
  */
 export function renderer(
   checker: ts.TypeChecker,
@@ -186,8 +187,9 @@ export function renderer(
   qualified?: ReadonlyMap<ts.Symbol, string>,
   untyped?: UntypedModule,
   syntaxFirst = false,
+  names?: ReadonlyMap<ts.Symbol, string>,
 ) {
-  const text = typeText(checker, exported, local, qualified, untyped, syntaxFirst)
+  const text = typeText(checker, exported, local, qualified, untyped, syntaxFirst, names)
   return {...text, ...typeFacts(checker, text)}
 }
 

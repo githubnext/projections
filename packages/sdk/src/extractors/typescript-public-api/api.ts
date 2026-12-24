@@ -95,6 +95,8 @@ export class Api {
   exported = new Set<ts.Symbol>()
   /** Exported namespaces' members, by their namespace's name (`API.Left`). */
   qualified = new Map<ts.Symbol, string>()
+  /** The name an entry point exports each exported symbol by (see `exportedSymbols`). */
+  names = new Map<ts.Symbol, string>()
   /**
    * The entry points `exports` listed any export of. One a stage then left every export of out of `exports` declares
    * none of the API, so an error in its file doesn't fail the extraction.
@@ -137,6 +139,7 @@ export class Api {
       this.qualified,
       program && untypedModules(program),
       this.analysis.mode === ANALYSIS.syntaxFirst,
+      this.names,
     )
     this.renderers.set(entry, created)
     return created

@@ -24,6 +24,7 @@ import {
   type Write,
 } from './syntax-nodes.js'
 import {Shadows} from './shadows.js'
+import {Qualifier} from './qualify.js'
 
 /** What writing an annotation from its syntax needs of the type renderer (syntax first). */
 export interface SyntaxRenderer {
@@ -42,6 +43,8 @@ export interface SyntaxRenderer {
    * text), so a reference can tell whether its arguments met one.
    */
   recorded: () => number
+  /** The name an entry point exports a symbol by, if one does. */
+  exportedName: (symbol: ts.Symbol) => string | undefined
 }
 
 /**
@@ -76,15 +79,16 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
     nodes !== undefined && nodes.length > 0 ? `<${nodes.map(item => write(item, seen)).join(', ')}>` : ''
   const shadows = new Shadows(checker)
+  const qualifier = new Qualifier(checker, (node, name) => shadows.means(node, name), render.exportedName)
   /**
    * The name a symbol is spelled by here: its canonical name, unless that names something else where it's written (an
-   * import renamed `AppShape` beside a type parameter `Shape`), when it's qualified by its module (see
-   * `Shadows.qualified`): the name as written is often one only its file knows (an import's local name).
+   * import renamed `AppShape` beside a type parameter `Shape`), when it's a name that means it wherever the API is read
+   * (see `Qualifier`): the name as written is often one only its file knows (an import's local name).
    */
   const spelledHere = (node: ts.Node, name: ts.EntityName | ts.Expression, symbol: ts.Symbol): string => {
     const canonical = render.nameOf(symbol)
     const [first = canonical] = canonical.split('.')
-    if (entityText(name) !== canonical && shadows.shadowed(node, first, symbol)) return shadows.qualified(symbol, name)
+    if (entityText(name) !== canonical && shadows.shadowed(node, first, symbol)) return qualifier.name(node, symbol, name)
     else return canonical
   }
 

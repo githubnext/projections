@@ -1,15 +1,11 @@
 // Syntax first: whether a name means something else where an annotation writes it (a type parameter `RouteId` beside
-// an import renamed from `RouteId`), and the name to write instead, one that means the declaration wherever it's read.
+// an import renamed from `RouteId`). What to write instead is `Qualifier`'s (./qualify.ts).
 //
 // A name is looked up as the compiler scopes it, innermost first: the type parameters of the declarations around it
 // and the types declared in the blocks and namespaces around it, then its file's names and the globals. The file's,
 // which is most of them (the globals, lib's included), are listed once per file; the ones around it are read from the
 // syntax, so a lookup costs a walk up the tree rather than a copy of every name in scope.
 import ts from 'typescript'
-import {importedModule} from './printing.js'
-
-/** A declared module's quoted name, then the path to a declaration in it, as `getFullyQualifiedName` writes them. */
-const MODULE_QUALIFIED = /^"(?<module>[^"]+)"\.(?<path>.+)$/u
 
 /** The infer declarations of a conditional type's check, which its true branch can name. */
 function inferred(node: ts.Node, into: ts.TypeParameterDeclaration[]): void {
@@ -58,19 +54,10 @@ export class Shadows {
     return found !== undefined && this.#resolved(found) !== symbol
   }
 
-  /**
-   * A name for `symbol` (`written` here) that means it wherever it's read: its module's, as an
-   * import type names it (`import("pkg").Options`), or the global's (`globalThis.WebSocket`). The module is the one
-   * the written name imports when that's a package's, which readers can import too, else the declaring file's, by its
-   * module alone (`importedModule`).
-   */
-  qualified(symbol: ts.Symbol, written: ts.EntityName | ts.Expression): string {
-    const imported = this.#importedFrom(written)
-    if (imported !== undefined) return imported
-    const name = this.#checker.getFullyQualifiedName(symbol)
-    const full = MODULE_QUALIFIED.exec(name)?.groups
-    if (full?.module === undefined || full.path === undefined) return `globalThis.${name}`
-    return `import(${JSON.stringify(importedModule(full.module))}).${full.path}`
+  /** What `name` means where `node` is, through an import, if anything. */
+  means(node: ts.Node, name: string): ts.Symbol | undefined {
+    const found = this.#lookup(node, name)
+    return found && this.#resolved(found)
   }
 
   /** The symbol `name` means where `node` is, if any: the innermost declaration of it around `node`. */
@@ -126,46 +113,4 @@ export class Shadows {
   #resolved(item: ts.Symbol): ts.Symbol {
     return item.flags & ts.SymbolFlags.Alias ? this.#checker.getAliasedSymbol(item) : item
   }
-
-  /**
-   * The import type for a written name whose first part a package's import makes (`core.SomeType`, from
-   * `import * as core from "zod/v4/core"`, is `import("zod/v4/core").SomeType`); nothing for any other.
-   */
-  #importedFrom(written: ts.EntityName | ts.Expression): string | undefined {
-    const parts: string[] = []
-    let first: ts.Node = written
-    for (;;) {
-      if (ts.isQualifiedName(first)) {
-        parts.unshift(first.right.text)
-        first = first.left
-      } else if (ts.isPropertyAccessExpression(first)) {
-        parts.unshift(first.name.text)
-        first = first.expression
-      } else break
-    }
-    const alias = this.#checker.getSymbolAtLocation(first)
-    const declaration = alias && alias.flags & ts.SymbolFlags.Alias ? alias.declarations?.[0] : undefined
-    const imported = declaration && importOf(declaration)
-    if (!imported || imported.module.startsWith('.') || imported.module.startsWith('/')) return undefined
-    return [`import(${JSON.stringify(imported.module)})`, ...imported.names, ...parts].join('.')
-  }
-}
-
-/** The module an import declaration names and the names it imports from it: `Options` for `{Options as Local}`. */
-function importOf(declaration: ts.Declaration): {module: string; names: string[]} | undefined {
-  let names: string[]
-  let clause: ts.Node | undefined
-  if (ts.isImportSpecifier(declaration)) {
-    names = [(declaration.propertyName ?? declaration.name).text]
-    clause = declaration.parent.parent
-  } else if (ts.isNamespaceImport(declaration)) {
-    names = []
-    clause = declaration.parent
-  } else if (ts.isImportClause(declaration)) {
-    names = ['default']
-    clause = declaration
-  } else return undefined
-  const statement = clause.parent
-  if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) return undefined
-  return {module: statement.moduleSpecifier.text, names}
 }

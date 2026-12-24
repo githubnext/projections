@@ -114,9 +114,10 @@ export function exportsStage(): ApiStage {
  */
 export function exportsOf(api: Api): Export[] {
   const {project} = api.analysis
-  const {exported, qualified} = exportedSymbols(project, api.entries)
+  const {exported, qualified, names} = exportedSymbols(project, api.entries)
   api.exported = exported
   api.qualified = qualified
+  api.names = names
   const found = api.entries.flatMap(entry => {
     const {checker} = entrySource(project, entry)
     const module = entryModule(project, entry)

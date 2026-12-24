@@ -473,6 +473,236 @@ fn constraint<'e>(extraction: &'e Value, table: &str, name: &str) -> Option<&'e 
 }
 
 #[test]
+fn postgres_cascade_uses_only_surviving_original_candidates() {
+    for (extra, remove, ambiguous) in [
+        ("CREATE UNIQUE INDEX uq ON p(id);", "DROP INDEX uq;", false),
+        (
+            "ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);",
+            "ALTER TABLE p DROP CONSTRAINT uq;",
+            false,
+        ),
+        (
+            "ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);",
+            "ALTER TABLE p DROP CONSTRAINT uq CASCADE;",
+            true,
+        ),
+        (
+            "ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);",
+            "ALTER TABLE p DROP CONSTRAINT uq, ADD CONSTRAINT uq UNIQUE(c2); ALTER TABLE p DROP CONSTRAINT uq CASCADE;",
+            false,
+        ),
+    ] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(ID int PRIMARY KEY, c2 int); {extra} CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p(id)); {remove} CREATE UNIQUE INDEX later ON p(id); ALTER TABLE p DROP CONSTRAINT P_PKEY CASCADE;"
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(constraint(&extraction, "c", "fk").is_none(), "{remove}: {diagnostics}");
+        assert_eq!(
+            diagnostics.contains("cannot determine which unique key supports"),
+            ambiguous,
+            "{remove}: {diagnostics}"
+        );
+    }
+}
+
+#[test]
+fn postgres_cascade_tracks_renamed_keys_even_when_names_are_reused_on_one_line() {
+    for (drop, survives) in [("uq", true), ("original", false)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(a int CONSTRAINT uq UNIQUE,b int); CREATE TABLE c(x int,CONSTRAINT fk FOREIGN KEY(x) REFERENCES p(a)); ALTER TABLE p RENAME CONSTRAINT uq TO original; ALTER TABLE p ADD CONSTRAINT uq UNIQUE(b); ALTER TABLE p DROP CONSTRAINT {drop} CASCADE;"
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives, "{drop}");
+        assert!(!extraction.to_string().contains("sql-ddl:"));
+    }
+}
+
+#[test]
+fn postgres_cascade_matches_folded_but_not_distinct_quoted_columns() {
+    for column in ["id", "ID"] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    r#"CREATE TABLE p(id int PRIMARY KEY, "ID" int UNIQUE);
+CREATE TABLE c(x int, y int, CONSTRAINT folded FOREIGN KEY(x) REFERENCES p({column}),
+ CONSTRAINT quoted FOREIGN KEY(y) REFERENCES p("ID"));
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;"#
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(constraint(&extraction, "c", "folded").is_none());
+        assert!(constraint(&extraction, "c", "quoted").is_some());
+        assert!(!extraction.to_string().contains("sql-ddl:"));
+    }
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_drops_only_dependent_foreign_keys() {
+    let initial = "CREATE TABLE p (id int CONSTRAINT p_pk PRIMARY KEY, code text CONSTRAINT p_uq UNIQUE);
+CREATE TABLE c (pid int, pcode text,
+  CONSTRAINT fk_id FOREIGN KEY (pid) REFERENCES p(id),
+  CONSTRAINT fk_code FOREIGN KEY (pcode) REFERENCES p(code));";
+    for (drop, removed, kept) in [("p_pk", "fk_id", "fk_code"), ("p_uq", "fk_code", "fk_id")] {
+        let (extraction, diagnostics) = extract(
+            &[("schema.sql", format!("{initial}\nALTER TABLE p DROP CONSTRAINT {drop} CASCADE;"))],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(constraint(&extraction, "c", removed).is_none(), "{drop}: {removed}");
+        assert!(constraint(&extraction, "c", kept).is_some(), "{drop}: {kept}");
+    }
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_handles_implicit_and_reordered_references() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(a int, b int, CONSTRAINT p_pk PRIMARY KEY (a, b));
+CREATE TABLE c (a int, b int,
+    CONSTRAINT implicit FOREIGN KEY (a, b) REFERENCES p,
+    CONSTRAINT reordered FOREIGN KEY (b, a) REFERENCES p(b, a));
+CREATE TABLE other(a int, b int, CONSTRAINT other_pk PRIMARY KEY (a, b));
+ALTER TABLE c ADD CONSTRAINT unrelated FOREIGN KEY (a, b) REFERENCES other(a, b);
+CREATE UNIQUE INDEX partial ON p(a, b) WHERE a > 0;
+ALTER TABLE p DROP CONSTRAINT p_pk CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert!(constraint(&extraction, "c", "implicit").is_none());
+    assert!(constraint(&extraction, "c", "reordered").is_none());
+    assert!(constraint(&extraction, "c", "unrelated").is_some());
+    assert!(constraint(&extraction, "p", "partial").is_some());
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_preserves_same_name_standalone_index() {
+    for actual_foreign_key in [false, true] {
+        let mut schema =
+            String::from("CREATE TABLE parent(id int PRIMARY KEY);\nCREATE TABLE p(id int);\nCREATE UNIQUE INDEX ix ON p(id);");
+        if actual_foreign_key {
+            schema.push_str("\nALTER TABLE p ADD CONSTRAINT ix FOREIGN KEY (id) REFERENCES parent(id);");
+        }
+        schema.push_str("\nCREATE TABLE c(id int REFERENCES p(id));\nALTER TABLE p DROP CONSTRAINT IF EXISTS ix CASCADE;");
+        let (extraction, diagnostics) = extract(&[("schema.sql", schema)], json!({"dialect": "postgresql"}));
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(
+            constraint(&extraction, "p", "ix").unwrap()["data"]["type"],
+            "unique",
+            "{actual_foreign_key}"
+        );
+        assert!(
+            entities(&extraction)
+                .values()
+                .any(|e| e["data"]["table"] == "table:c" && e["data"]["type"] == "foreign-key")
+        );
+        assert!(
+            !entities(&extraction)
+                .values()
+                .any(|e| e["data"]["table"] == "table:p" && e["data"]["type"] == "foreign-key")
+        );
+    }
+}
+
+#[test]
+fn postgres_cascade_ignores_indexes_added_after_foreign_key_declaration() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY (id) REFERENCES p(id));
+CREATE UNIQUE INDEX extra ON p(id);
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(constraint(&extraction, "c", "fk").is_none(), "{diagnostics}");
+    assert!(constraint(&extraction, "p", "extra").is_some());
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
+fn postgres_drop_index_keeps_same_name_foreign_key() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(id int, CONSTRAINT ix FOREIGN KEY (id) REFERENCES p(id));
+CREATE UNIQUE INDEX ix ON c(id);
+DROP INDEX ix;
+DROP INDEX p_pkey;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert_eq!(constraint(&extraction, "c", "ix").unwrap()["data"]["type"], "foreign-key");
+    assert!(
+        entities(&extraction)
+            .values()
+            .any(|e| e["data"]["table"] == "table:p" && e["data"]["type"] == "primary-key")
+    );
+    assert!(diagnostics.contains("backs a constraint"), "{diagnostics}");
+}
+
+#[test]
+fn postgres_cascade_keeps_declaration_binding_across_files_and_key_renames() {
+    let (extraction, diagnostics) = extract(
+        &[
+            (
+                "migrations/001_init.sql",
+                "CREATE TABLE p (id int CONSTRAINT original PRIMARY KEY);
+CREATE TABLE c(id int CONSTRAINT fk REFERENCES p(id));",
+            ),
+            (
+                "migrations/002_update.sql",
+                "CREATE UNIQUE INDEX extra ON p(id);
+ALTER TABLE p RENAME CONSTRAINT original TO renamed;
+ALTER TABLE p DROP CONSTRAINT renamed CASCADE;",
+            ),
+        ],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(
+        !entities(&extraction)
+            .values()
+            .any(|e| e["data"]["table"] == "table:c" && e["data"]["type"] == "foreign-key")
+    );
+    assert!(constraint(&extraction, "p", "extra").is_some());
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_reports_ambiguous_foreign_key_dependencies() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (id int PRIMARY KEY);
+CREATE UNIQUE INDEX other ON p(id);
+CREATE TABLE c (id int, CONSTRAINT fk FOREIGN KEY (id) REFERENCES p(id));
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.contains("cannot determine which unique key supports"), "{diagnostics}");
+    assert!(constraint(&extraction, "c", "fk").is_some());
+    assert!(constraint(&extraction, "p", "other").is_some());
+}
+
+#[test]
 fn a_constraint_rename_is_its_tables_own_and_an_index_rename_the_index_s() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures/renames")

@@ -258,7 +258,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             super::tables::sqlite_keys(target, self.dialect);
         }
         target.constraints.extend(constraints);
-        self.schema.foreign_keys.extend(foreign_keys);
+        self.add_foreign_keys(foreign_keys);
         true
     }
 
@@ -321,7 +321,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             }
         }
         target.constraints.extend(constraints);
-        self.schema.foreign_keys.extend(foreign_keys);
+        self.add_foreign_keys(foreign_keys);
         true
     }
 

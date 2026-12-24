@@ -471,9 +471,13 @@ installed the lists are empty, which is why only the bare runs abort; and the
 abort came sooner than in the second run, which had no such lists. Each
 collection now keeps a type once (a class's members each take what they met),
 with the same output. On a synthetic shape without dependencies, peak memory
-falls from 677 MiB to 363 MiB and the longest list from 2,299 entries to 27, but
-that shape never ran out of heap, so excalidraw needs measuring again. If it
-still does,
+falls from 677 MiB to 363 MiB and the longest list from 2,299 entries to 27. A
+fourth run confirmed it on excalidraw without dependencies: the 9-package group
+now finishes in 32.0 s with a peak of 1,202 MiB (1,714 entities, 664 marked) and
+`packages/excalidraw` in 12.4 s with 657 MiB (256 entities, 129 marked), where
+checked fails on TypeScript's errors. With dependencies installed nothing
+changed: the same signature differences as the third run, and no printed or ID
+differences. Should a run run out of heap again,
 [`tools/scripts/gc-object-stats.mjs`](../../tools/scripts/gc-object-stats.mjs)
 summarizes what V8's `--trace-gc-object-stats` logged as alive at the last
 collection.
@@ -491,6 +495,13 @@ name written is, in order:
   not the bare `import("local")`), or the global scope only when it really is
   global (a module's own namespace, as in an `export =` module, is not).
 
+One cosmetic difference is fixed too: a union member another member absorbs
+(`"baseline"` beside a `Target` that includes `string`) is left out, as the
+compiler leaves it out, so `target?: "baseline" | Target | false` is written
+`target?: Target | false`, as checked writes it
+(`union-member-a-wider-member-absorbs`). Where a member didn't resolve, every
+member is kept.
+
 **Still open:**
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they
@@ -500,8 +511,6 @@ name written is, in order:
   because of it.
 - A tsconfig missing at a revision (astro 5.12.0) crashes both analyses with a
   raw `ENOENT`, and an empty entry list fails the two analyses differently.
-- excalidraw's 9-package group and `packages/excalidraw` without dependencies
-  need measuring again with the third run's fix.
 
 ## What we lose
 

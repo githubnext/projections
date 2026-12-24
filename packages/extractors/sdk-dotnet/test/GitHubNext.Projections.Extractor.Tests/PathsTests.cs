@@ -7,7 +7,29 @@ public sealed class PathsTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("projections-paths-").FullName;
 
-    public void Dispose() => Directory.Delete(root, recursive: true);
+    public void Dispose()
+    {
+        // Windows won't delete a read-only file, as git writes its objects; a junction, which isn't, the tests remove first.
+        var files = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in Directory.EnumerateFiles(root, "*", files))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(root, recursive: true);
+    }
+
+    /// <summary>
+    /// Removes the junction <paramref name="path" /> as a link: a recursive delete removes it too but then throws, as it
+    /// first tries to unmount it as a volume.
+    /// </summary>
+    private static void RemoveJunction(string path)
+    {
+        if (Directory.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        {
+            Directory.Delete(path);
+        }
+    }
 
     [Theory]
     [InlineData("packages/app", "src/./index.ts", "packages/app/src/index.ts")]
@@ -200,6 +222,7 @@ public sealed class PathsTests : IDisposable
         }
         finally
         {
+            RemoveJunction(Path.Join(root, "real", "junction"));
             Directory.Delete(outside, recursive: true);
         }
     }
@@ -244,6 +267,7 @@ public sealed class PathsTests : IDisposable
         }
         finally
         {
+            RemoveJunction(Path.Join(root, "held"));
             Directory.Delete(outside, recursive: true);
         }
     }

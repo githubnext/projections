@@ -1,0 +1,87 @@
+"""The extraction's writer for numbers past JavaScript's safe-integer range and the objects that look like the form it
+writes them in ("Exact numbers" and "Reserved forms" in the extractions contract)."""
+
+from decimal import Decimal
+
+# The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
+_SAFE_INTEGER = 2**53 - 1
+# The reserved name of an exact number, and the field an extraction declares it in.
+_EXACT_NUMBER = "exactNumber"
+_RESERVED_FORMS = "reservedForms"
+
+
+def _exponential(value):
+    """A float as ECMAScript's `Number#toExponential()` writes it: its shortest round-trip digits (`repr`), one before
+    the point, and a signed exponent (`1e+308`, `9.223372036854776e+18`)."""
+    sign, digits, exponent = Decimal(repr(value)).normalize().as_tuple()
+    places = "".join(str(digit) for digit in digits)
+    power = exponent + len(digits) - 1
+    mantissa = places[0] + ("." + places[1:] if len(places) > 1 else "")
+    return f"{'-' if sign else ''}{mantissa}e{'+' if power >= 0 else '-'}{abs(power)}"
+
+
+def _exact_text(value):
+    """The canonical text of a number the Engine can't hold, `None` for one it can: an `int` outside ±(2^53 − 1) as its
+    digits, and an integer-valued `float` of that magnitude in exponent form, so it never shares a text with an int."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value) if abs(value) > _SAFE_INTEGER else None
+    if isinstance(value, float) and value.is_integer() and abs(value) > _SAFE_INTEGER:
+        return _exponential(value)
+    return None
+
+
+class _Writer:
+    """How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or
+    wrote any."""
+
+    def __init__(self, escaping):
+        self.escaping = escaping
+        self.declared = False
+
+    def fields(self, fields):
+        """Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms."""
+        return {key: self.value(value) for key, value in fields.items()}
+
+    def value(self, value):
+        text = _exact_text(value)
+        if text is not None:
+            self.declared = True
+            return {_EXACT_NUMBER: text}
+        if isinstance(value, (list, tuple)):
+            return [self.value(item) for item in value]
+        if not isinstance(value, dict):
+            return value
+        if self.escaping and len(value) == 1:
+            ((key, inner),) = value.items()
+            if isinstance(key, str) and key.lstrip("~") == _EXACT_NUMBER:
+                self.declared = True
+                return {f"~{key}": self.value(inner)}
+        return self.fields(value)
+
+
+def _with_exact_numbers(document):
+    """`document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
+    `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
+    safe-integer range as an exact number, `{"exactNumber": "<text>"}`. It declares `exactNumber` in its
+    `reservedForms` when it escaped or wrote any; one that declares it already is escaped already, so only its numbers
+    are written. A new document: `document` is unchanged."""
+    names = document.get(_RESERVED_FORMS)
+    names = list(names) if isinstance(names, (list, tuple)) else []
+    writer = _Writer(_EXACT_NUMBER not in names)
+
+    def items(listed):
+        if not isinstance(listed, list):
+            return listed
+        return [
+            dict(item, data=writer.fields(item["data"])) if isinstance(item, dict) and isinstance(item.get("data"), dict) else item
+            for item in listed
+        ]
+
+    output = dict(document, entities=items(document.get("entities")), relationships=items(document.get("relationships")))
+    if isinstance(document.get("metadata"), dict):
+        output["metadata"] = writer.fields(document["metadata"])
+    if writer.declared and writer.escaping:
+        output[_RESERVED_FORMS] = [*names, _EXACT_NUMBER]
+    return output

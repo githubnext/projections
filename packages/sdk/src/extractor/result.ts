@@ -1,11 +1,12 @@
 // `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
-import type {Entity, Extraction, Relationship} from '@githubnext/projections-schemas'
+import {reservedFormsField, type Entity, type Extraction, type Relationship} from '@githubnext/projections-schemas'
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
 import {extractionWritten, stdoutTaken, warnings, wroteExtraction} from './report.ts'
 import {writeAll} from './stdout.ts'
+import {written} from './exact-numbers.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 
@@ -25,7 +26,7 @@ export interface ExtractionFields extends Partial<Omit<Extraction, 'protocolVers
   readonly relationships?: Items<Relationship> | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
+const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 
@@ -133,18 +134,21 @@ export function extraction(fields: ExtractionFields = {}): Extraction {
   return withSubject(document) as unknown as Extraction
 }
 
-let written = false
+let resultWritten = false
 
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
- * is written as it is), with the warnings `warn()` reported
- * beside it. Call it once, with everything. A value
- * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
+ * Writes the extraction to stdout and returns it as written: `extraction(fields)`, as JSON (so an extraction
+ * `extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
+ * everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
+ * safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
+ * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~`, and the
+ * extraction then declares `reservedForms` ("Exact numbers" in the extractions contract). A value JSON can't hold
+ * (a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
   // Once by any copy of the SDK: stdout takes one document.
-  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
-  const document = extraction(fields)
+  if (resultWritten || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  const document = written(extraction(fields))
   const lists = new Set<unknown>([document.entities, document.relationships])
   // The warnings `warn()` reported travel beside the extraction; the runner takes them off before reading it.
   const warned = warnings()
@@ -164,7 +168,7 @@ export function result(fields: ExtractionFields = {}): Extraction {
   if (stdoutTaken()) return document
   // Whole, before it returns: fail() or an uncaught error may end the process next.
   writeAll(1, text)
-  written = true
+  resultWritten = true
   wroteExtraction()
   return document
 }

@@ -33,9 +33,22 @@ def _extract(case):
     if "fail" in case:
         projections.fail(*case["fail"])
     if "result" in case:
-        projections.result(**case["result"])
+        projections.result(**_native(case["result"]))
     else:
         sys.stdout.write(json.dumps(checked, ensure_ascii=False))
+
+
+def _native(value):
+    """`value` with each `{"native": [type, text]}` in it the number a Python extractor holds: a `double` as a float,
+    and an `int64`, `uint64` or any-size `integer` as an int."""
+    if isinstance(value, list):
+        return [_native(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if list(value) == ["native"]:
+        kind, text = value["native"]
+        return float(text) if kind == "double" else int(text)
+    return {key: _native(item) for key, item in value.items()}
 
 
 def _protocol(case):

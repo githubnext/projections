@@ -161,13 +161,19 @@ test('result writes one extraction to stdout, once', () => {
 })
 
 test('result names the item whose value JSON cannot hold', () => {
-  for (const value of ['Number.NaN', '1n']) {
+  for (const item of ['data: {v: Number.NaN}', "evidence: [{kind: 'source', source: 'a', location: {line: 1n}}]"]) {
     assert.throws(
-      () => run(`result({entities: [{id: 'a', kind: 'k', label: 'A'}, {id: 'b', kind: 'k', label: 'B', data: {v: ${value}}}]})`),
+      () => run(`result({entities: [{id: 'a', kind: 'k', label: 'A'}, {id: 'b', kind: 'k', label: 'B', ${item}}]})`),
       (error: {stdout: string; stderr: string}) =>
         error.stderr.includes(`The item "b" holds a value JSON can't represent`) && error.stdout === '',
     )
   }
+})
+
+test('result writes a bigint in data as a number, or past the safe-integer range as an exact number', () => {
+  const written = run(`result({entities: [{id: 'a', kind: 'k', label: 'A', data: {small: 1n, large: 9223372036854775807n}}]})`)
+  assert.deepEqual(JSON.parse(written).entities[0].data, {small: 1, large: {exactNumber: '9223372036854775807'}})
+  assert.deepEqual(JSON.parse(written).reservedForms, ['exactNumber'])
 })
 
 test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {

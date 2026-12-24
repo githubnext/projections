@@ -42,8 +42,23 @@ function extract(testCase) {
   const checked = (testCase.checks ?? []).map(([name, argument]) => request[name](argument))
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
-  if (testCase.result) result(testCase.result)
+  if (testCase.result) result(native(testCase.result))
   else process.stdout.write(JSON.stringify(checked))
+}
+
+/**
+ * `value` with each `{"native": [type, text]}` in it the number a TypeScript extractor holds: a `double` as a
+ * `number`, and an `int64`, `uint64` or any-size `integer` as a `bigint`, as an exact reader gives one.
+ */
+function native(value) {
+  if (Array.isArray(value)) return value.map(native)
+  if (typeof value !== 'object' || value === null) return value
+  const keys = Object.keys(value)
+  if (keys.length === 1 && keys[0] === 'native') {
+    const [type, text] = value.native
+    return type === 'double' ? Number(text) : BigInt(text)
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, native(item)]))
 }
 
 /** A protocol case, run as an extractor runs: its stdout's value, its failure report, or its message. */

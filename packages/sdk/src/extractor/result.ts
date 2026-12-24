@@ -16,14 +16,26 @@ export type Items<Item extends {readonly id: string}> =
   | ReadonlyMap<string, Omit<Item, 'id'> & {readonly id?: string}>
   | Readonly<Record<string, Omit<Item, 'id'> & {readonly id?: string}>>
 
+/** A value in an item's `data` or the `metadata` as `result()` takes it: JSON, with a `bigint` anywhere a number is. */
+type Writable = null | boolean | number | bigint | string | readonly Writable[] | {readonly [key: string]: Writable}
+
+/** An item as `result()` takes it: its `data` may hold a `bigint` anywhere a number is. */
+type WritableItem<Item extends Entity | Relationship> = Omit<Item, 'data'> & {
+  readonly data?: {readonly [key: string]: Writable} | undefined
+}
+
 /** What an extraction holds, for `extraction()` and `result()`. */
-export interface ExtractionFields extends Partial<Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships'>> {
+export interface ExtractionFields extends Partial<
+  Omit<Extraction, 'protocolVersion' | 'schema' | 'entities' | 'relationships' | 'metadata'>
+> {
   /** The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. */
   readonly protocolVersion?: Extraction['protocolVersion'] | undefined
   /** The domain schema (default `graph/v0`). */
   readonly schema?: Extraction['schema'] | undefined
-  readonly entities?: Items<Entity> | undefined
-  readonly relationships?: Items<Relationship> | undefined
+  /** Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). */
+  readonly metadata?: {readonly [key: string]: Writable} | undefined
+  readonly entities?: Items<WritableItem<Entity>> | undefined
+  readonly relationships?: Items<WritableItem<Relationship>> | undefined
 }
 
 const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile', reservedFormsField])
@@ -72,7 +84,10 @@ function byCodeUnits(left: string, right: string): number {
 }
 
 /** Sort and check IDs without applying process-wide subject state. @internal */
-export function sortedItems(entities: Items<Entity>, relationships: Items<Relationship>): Pick<Extraction, 'entities' | 'relationships'> {
+export function sortedItems(
+  entities: Items<WritableItem<Entity>>,
+  relationships: Items<WritableItem<Relationship>>,
+): Pick<Extraction, 'entities' | 'relationships'> {
   const sorted = {
     entities: listed(entities, 'entities') as unknown as Entity[],
     relationships: listed(relationships, 'relationships') as unknown as Relationship[],

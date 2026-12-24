@@ -16,6 +16,26 @@ type Fields = Record<string, unknown>
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/**
+ * A double's text an exact number held that no `number` holds (`1e+400`, or more digits than a double has), as a
+ * reader gives it: it reads as the nearest `number`, and the writer writes its text back unchanged.
+ */
+class HeldNumber {
+  readonly text: string
+  constructor(text: string) {
+    this.text = text
+  }
+  valueOf(): number {
+    return Number(this.text)
+  }
+  toString(): string {
+    return this.text
+  }
+  toJSON(): number {
+    return Number(this.text)
+  }
+}
+
 /** An exact number of `text`. */
 const exact = (text: string): ExactNumber => ({[exactNumber]: text})
 
@@ -58,6 +78,10 @@ class Writer {
   }
 
   value(value: unknown): unknown {
+    if (value instanceof HeldNumber) {
+      this.declared = true
+      return exact(value.text)
+    }
     if (typeof value === 'number' || typeof value === 'bigint') {
       const text = exactText(value)
       if (text === undefined) return typeof value === 'bigint' ? Number(value) : value
@@ -92,13 +116,17 @@ export function written(document: Extraction): Extraction {
   return output as unknown as Extraction
 }
 
-/** The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a `number`. */
-function exactValue(value: Fields): bigint | number | undefined {
+/**
+ * The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a
+ * `number`, or a `HeldNumber` when no `number` writes its text.
+ */
+function exactValue(value: Fields): bigint | number | HeldNumber | undefined {
   const entries = Object.entries(value)
   const [entry] = entries
   if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return undefined
   else if (/^-?\d+$/u.test(entry[1])) return BigInt(entry[1])
-  else return Number(entry[1])
+  else if (Number.isFinite(Number(entry[1])) && Number(entry[1]).toExponential() === entry[1]) return Number(entry[1])
+  else return new HeldNumber(entry[1])
 }
 
 function decodedValue(value: unknown): unknown {
@@ -127,8 +155,14 @@ export function decoded<Value>(value: Value): Value {
   return decodedValue(value) as Value
 }
 
-/** A definition whose inputs are read as written when it declares its reserved forms (see `decoded`). */
+/**
+ * A definition whose inputs are read as written when it declares its reserved forms (see `decoded`): each input's
+ * value, as `inputs` itself only names them.
+ */
 export function definitionAsWritten(definition: Definition): Definition {
   if (!definition[reservedFormsField]?.includes(exactNumber) || definition.inputs === undefined) return definition
-  else return {...definition, inputs: decoded(definition.inputs)}
+  else {
+    const inputs = Object.fromEntries(Object.entries(definition.inputs).map(([name, value]) => [name, decoded(value)]))
+    return {...definition, inputs}
+  }
 }

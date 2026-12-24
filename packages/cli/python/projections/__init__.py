@@ -260,12 +260,13 @@ class Request(dict):
     @property
     def definition(self):
         """The projection's definition. One that declares its reserved forms (`reservedForms`) holds its inputs as a
-        writer writes them, which are read as written: each exact number an `int` or a `float`, each escaped key
-        unescaped."""
+        writer writes them, which are read as written: in each input's value (`inputs` itself only names them), each
+        exact number an `int` or a `float`, each escaped key unescaped."""
         definition = (self.get("projection") or {}).get("definition") or {}
-        if "exactNumber" not in (definition.get("reservedForms") or ()) or "inputs" not in definition:
+        inputs = definition.get("inputs")
+        if "exactNumber" not in (definition.get("reservedForms") or ()) or not isinstance(inputs, dict):
             return definition
-        return dict(definition, inputs=_decoded(definition["inputs"]))
+        return dict(definition, inputs={name: _decoded(value) for name, value in inputs.items()})
 
     @property
     def inputs(self):

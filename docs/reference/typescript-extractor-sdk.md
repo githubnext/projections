@@ -188,19 +188,19 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 ### `ExtractionFields`
 
 ```ts
-interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "protocolVersion" | "relationships" | "schema">>
+interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "metadata" | "protocolVersion" | "relationships" | "schema">>
 ```
 
 What an extraction holds, for `extraction()` and `result()`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `entities` | `readonly entities?: Items<Entity> \| undefined` |  |
-| `metadata` | `metadata?: Record<string, Json>` |  |
+| `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } } }> \| undefined` |  |
+| `metadata` | `readonly metadata?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } }` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
-| `relationships` | `readonly relationships?: Items<Relationship> \| undefined` |  |
+| `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: undefined \| { readonly [key: string]: ReadonlyArray<Writable> \| bigint \| boolean \| null \| number \| string \| { readonly [key: string]: Writable } } }> \| undefined` |  |
 | `reservedForms` | `reservedForms?: Array<"exactNumber">` |  |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |

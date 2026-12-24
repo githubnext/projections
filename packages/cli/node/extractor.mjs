@@ -574,6 +574,25 @@ const databaseRules = [
 /** The reserved name of an exact number. */
 const exactNumber = 'exactNumber'
 const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/**
+ * A double's text an exact number held that no `number` holds (`1e+400`, or more digits than a double has), as a
+ * reader gives it: it reads as the nearest `number`, and the writer writes its text back unchanged.
+ */
+var HeldNumber = class {
+  text
+  constructor(text) {
+    this.text = text
+  }
+  valueOf() {
+    return Number(this.text)
+  }
+  toString() {
+    return this.text
+  }
+  toJSON() {
+    return Number(this.text)
+  }
+}
 /** An exact number of `text`. */
 const exact = text => ({[exactNumber]: text})
 /**
@@ -608,6 +627,10 @@ var Writer = class {
     return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, this.value(value)]))
   }
   value(value) {
+    if (value instanceof HeldNumber) {
+      this.declared = true
+      return exact(value.text)
+    }
     if (typeof value === 'number' || typeof value === 'bigint') {
       const text = exactText(value)
       if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
@@ -649,13 +672,17 @@ function written(document) {
   if (writer.declared && writer.escaping) output[reservedFormsField] = [...names, exactNumber]
   return output
 }
-/** The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a `number`. */
+/**
+ * The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a
+ * `number`, or a `HeldNumber` when no `number` writes its text.
+ */
 function exactValue(value) {
   const entries = Object.entries(value)
   const [entry] = entries
   if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return void 0
   else if (/^-?\d+$/u.test(entry[1])) return BigInt(entry[1])
-  else return Number(entry[1])
+  else if (Number.isFinite(Number(entry[1])) && Number(entry[1]).toExponential() === entry[1]) return Number(entry[1])
+  else return new HeldNumber(entry[1])
 }
 function decodedValue(value) {
   if (Array.isArray(value)) return value.map(decodedValue)
@@ -680,14 +707,19 @@ function decodedValue(value) {
 function decoded$1(value) {
   return decodedValue(value)
 }
-/** A definition whose inputs are read as written when it declares its reserved forms (see `decoded`). */
+/**
+ * A definition whose inputs are read as written when it declares its reserved forms (see `decoded`): each input's
+ * value, as `inputs` itself only names them.
+ */
 function definitionAsWritten(definition) {
   if (!definition['reservedForms']?.includes(exactNumber) || definition.inputs === void 0) return definition
-  else
+  else {
+    const inputs = Object.fromEntries(Object.entries(definition.inputs).map(([name, value]) => [name, decoded$1(value)]))
     return {
       ...definition,
-      inputs: decoded$1(definition.inputs),
+      inputs,
     }
+  }
 }
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */

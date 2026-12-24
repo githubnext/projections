@@ -1,6 +1,7 @@
 """The extraction's writer for numbers past JavaScript's safe-integer range and the objects that look like the form it
 writes them in ("Exact numbers" and "Reserved forms" in the extractions contract)."""
 
+import math
 from decimal import Decimal
 
 # The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers against it.
@@ -13,9 +14,11 @@ _RESERVED_FORMS = "reservedForms"
 def _exponential(value):
     """A float as ECMAScript's `Number#toExponential()` writes it: its shortest round-trip digits (`repr`), one before
     the point, and a signed exponent (`1e+308`, `9.223372036854776e+18`)."""
-    sign, digits, exponent = Decimal(repr(value)).normalize().as_tuple()
+    # `as_tuple` is exact whatever the decimal context; `normalize()` would round to its precision.
+    sign, digits, exponent = Decimal(repr(value)).as_tuple()
     places = "".join(str(digit) for digit in digits)
-    power = exponent + len(digits) - 1
+    power = exponent + len(places) - 1
+    places = places.rstrip("0") or "0"
     mantissa = places[0] + ("." + places[1:] if len(places) > 1 else "")
     return f"{'-' if sign else ''}{mantissa}e{'+' if power >= 0 else '-'}{abs(power)}"
 
@@ -32,6 +35,22 @@ def _exact_text(value):
     return None
 
 
+class _HeldFloat(float):
+    """A double's text an exact number held that no `float` writes (`1e+400`, or more digits than a double has), as a
+    reader gives it: it is the nearest `float`, and the writer writes its text back unchanged."""
+
+    def __new__(cls, text):
+        held = super().__new__(cls, text)
+        held.text = text
+        return held
+
+
+def _float_or_held(text):
+    """The `float` whose exponent form is `text`, or a `_HeldFloat` of `text` when no `float` writes it."""
+    value = float(text)
+    return value if math.isfinite(value) and _exponential(value) == text else _HeldFloat(text)
+
+
 class _Writer:
     """How one extraction is written: whether it escapes (one already written doesn't), and whether it escaped or
     wrote any."""
@@ -45,7 +64,7 @@ class _Writer:
         return {key: self.value(value) for key, value in fields.items()}
 
     def value(self, value):
-        text = _exact_text(value)
+        text = value.text if isinstance(value, _HeldFloat) else _exact_text(value)
         if text is not None:
             self.declared = True
             return {_EXACT_NUMBER: text}
@@ -99,7 +118,7 @@ def _decoded(value):
     if len(value) == 1:
         ((key, inner),) = value.items()
         if key == _EXACT_NUMBER and isinstance(inner, str):
-            return float(inner) if "e" in inner else int(inner)
+            return _float_or_held(inner) if "e" in inner else int(inner)
         if isinstance(key, str) and key.startswith("~") and key.lstrip("~") == _EXACT_NUMBER:
             return {key[1:]: _decoded(inner)}
     return {key: _decoded(item) for key, item in value.items()}

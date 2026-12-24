@@ -51,6 +51,16 @@
       }
     },
     {
+      "name": "The .NET SDK's no-follow reads are platform-dependent: a change to them runs the .NET job on Windows without a label",
+      "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs"],
+      "expect": {
+        "platforms": true,
+        "jobs": {
+          "dotnet": ["ubuntu-24.04", "windows-2025"]
+        }
+      }
+    },
+    {
       "name": "Markdown a crate embeds or a generator reads or writes runs the Linux checks alone",
       "each": true,
       "files": [

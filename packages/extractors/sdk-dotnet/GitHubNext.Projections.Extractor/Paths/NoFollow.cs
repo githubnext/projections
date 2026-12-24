@@ -63,6 +63,13 @@ internal static partial class NoFollow
     private const int StatusObjectNameInvalid = unchecked((int)0xC000_0033);
 
     /// <summary>
+    /// For tests: called on Windows with each directory's path once <see cref="OpenBeneath" /> has opened and checked it
+    /// and while it holds it, so a test can change the directory in place before the walk goes on.
+    /// </summary>
+    [ThreadStatic]
+    internal static Action<string>? AfterDirectoryChecked;
+
+    /// <summary>
     /// A handle to read the regular file <paramref name="relative" /> (<c>/</c>-separated, without <c>.</c> or
     /// <c>..</c>) under the directory <paramref name="root" />, reached without following a symlink at any component
     /// below <paramref name="root" />. On Unix each directory is opened relative to the one before it
@@ -147,6 +154,8 @@ internal static partial class NoFollow
                 {
                     throw new IOException($"Cannot open {path}: {cursor} is a symlink or not a directory");
                 }
+
+                AfterDirectoryChecked?.Invoke(cursor);
             }
 
             var opened = OpenRelative(directory, parts[^1], GenericRead | Synchronize, FileShareRead, FileNonDirectoryFile, out var file);

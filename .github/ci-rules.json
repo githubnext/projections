@@ -164,7 +164,7 @@
       }
     },
     "platform-dependent": {
-      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {
@@ -180,6 +180,7 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
+              "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",

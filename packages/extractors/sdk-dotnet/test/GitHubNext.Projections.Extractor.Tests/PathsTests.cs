@@ -189,7 +189,7 @@ public sealed class PathsTests : IDisposable
 
             Assert.Equal("outside", File.ReadAllText(Path.Join(root, "real", "junction", "secret.txt")));
 
-            // As if `real/junction` had become a junction after the path was checked: the read never leaves the root.
+            // A junction in the middle of the path is refused, never followed.
             var refused = Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction/secret.txt"));
             Assert.Equal(
                 $"Cannot open {Path.Join(root, "real", "junction", "secret.txt")}: {Path.Join(root, "real", "junction")} is a symlink or not a directory",
@@ -197,6 +197,50 @@ public sealed class PathsTests : IDisposable
             Assert.Throws<IOException>(() => RepositoryPaths.ReadFileBeneath(root, "real/junction/secret.txt", 100));
             Assert.Throws<IOException>(() => NoFollow.OpenBeneath(root, "real/junction"));
             Assert.Equal("a"u8.ToArray(), RepositoryPaths.ReadFileBeneath(root, "real/a.txt", 100));
+        }
+        finally
+        {
+            Directory.Delete(outside, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ADirectoryTurnedIntoAMountPointWhileTheWalkHoldsItIsNeverFollowed()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Mount points are Windows'");
+        var outside = Directory.CreateTempSubdirectory("projections-outside-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Join(outside, "secret.txt"), "outside");
+            Write("held/secret.txt", "inside");
+            var held = Path.Join(root, "held");
+            var swapped = false;
+            NoFollow.AfterDirectoryChecked = directory =>
+            {
+                if (directory != held || swapped)
+                {
+                    return;
+                }
+
+                // The walk holds `held` without delete sharing, so it can't be renamed or removed: another process empties
+                // it and makes it a mount point in place, after the walk checked it and before it opens the file.
+                File.Delete(Path.Join(held, "secret.txt"));
+                MountPoint.Set(held, outside);
+                swapped = true;
+            };
+            try
+            {
+                // A walk that opened the file by its path from the root would follow `held` out of the root and read
+                // "outside"; opened relative to the handle it holds, `held` is still the empty directory it checked.
+                Assert.Throws<IOException>(() => RepositoryPaths.ReadFileBeneath(root, "held/secret.txt", 100));
+            }
+            finally
+            {
+                NoFollow.AfterDirectoryChecked = null;
+            }
+
+            Assert.True(swapped);
+            Assert.Equal("outside", File.ReadAllText(Path.Join(held, "secret.txt")));
         }
         finally
         {

@@ -76,7 +76,11 @@ internal static class ProtocolFamily
             JsonArray items => new JsonArray([.. items.Select(Walk)]),
             JsonObject { Count: 1 } marker when marker["native"] is JsonArray given => Number(given[0]!.GetValue<string>(), given[1]!.GetValue<string>()),
             JsonObject { Count: 1 } marker when marker["record"] is JsonObject fields => DomainData.Of(
-                fields.ToDictionary(field => field.Key, field => Walk(field.Value) is JsonValue value ? value.GetValue<object>() : null)),
+                fields.ToDictionary(field => field.Key, field => Walk(field.Value) switch
+                {
+                    JsonValue value => value.GetValue<object>(),
+                    var other => (object?)other,
+                })),
             JsonObject { Count: 1 } marker when marker["replayed"] is JsonArray given => store.Get(
                 given[0]!.GetValue<string>(),
                 Basis.Of(new Dictionary<string, string> { ["model"] = given[1]!.GetValue<string>() })),

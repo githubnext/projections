@@ -30,6 +30,9 @@ func native(request *extractor.Request, e extractor.Extraction) (extractor.Extra
 			}
 			return items
 		case map[string]any:
+			if fields, ok := value["record"].(map[string]any); ok && len(value) == 1 {
+				return record(fields, walk)
+			}
 			if built, ok, err := marker(request, store, value); ok {
 				failed = errors.Join(failed, err)
 				return built
@@ -92,10 +95,6 @@ func marker(request *extractor.Request, store *extractor.Generations, value map[
 		}
 		return nil, true, errors.New("no native type " + kind)
 	}
-	if fields, ok := value["record"].(map[string]any); ok {
-		built, err := record(request, store, fields)
-		return built, true, err
-	}
 	if given, ok := value["replayed"].([]any); ok && len(given) == 2 {
 		path, _ := given[0].(string)
 		model, _ := given[1].(string)
@@ -114,23 +113,17 @@ func marker(request *extractor.Request, store *extractor.Generations, value map[
 	return nil, false, nil
 }
 
-// record is a struct whose fields, tagged with their JSON names, hold each of fields' values, built as markers.
-func record(request *extractor.Request, store *extractor.Generations, fields map[string]any) (any, error) {
+// record is a struct whose fields, tagged with their JSON names, hold each of fields' values as walk builds them.
+func record(fields map[string]any, walk func(any) any) any {
 	names := make([]string, 0, len(fields))
 	for name := range fields {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	var failed error
 	types := make([]reflect.StructField, len(names))
 	values := make([]reflect.Value, len(names))
 	for index, name := range names {
-		value := fields[name]
-		if object, ok := value.(map[string]any); ok {
-			if built, isMarker, err := marker(request, store, object); isMarker {
-				value, failed = built, errors.Join(failed, err)
-			}
-		}
+		value := walk(fields[name])
 		kind := reflect.TypeFor[any]()
 		if value != nil {
 			kind = reflect.TypeOf(value)
@@ -144,5 +137,5 @@ func record(request *extractor.Request, store *extractor.Generations, fields map
 			built.Field(index).Set(value)
 		}
 	}
-	return built.Interface(), failed
+	return built.Interface()
 }

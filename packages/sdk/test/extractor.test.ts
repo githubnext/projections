@@ -172,8 +172,13 @@ test('result names the item whose value JSON cannot hold', () => {
 
 test('result writes a bigint in data as a number, or past the safe-integer range as an exact number', () => {
   const written = run(`result({entities: [{id: 'a', kind: 'k', label: 'A', data: {small: 1n, large: 9223372036854775807n}}]})`)
-  assert.deepEqual(JSON.parse(written).entities[0].data, {small: 1, large: {exactNumber: '9223372036854775807'}})
-  assert.deepEqual(JSON.parse(written).reservedForms, ['exactNumber'])
+  assert.deepEqual(JSON.parse(written), {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'a', kind: 'k', label: 'A', data: {small: 1, large: {exactNumber: '9223372036854775807'}}}],
+    relationships: [],
+    reservedForms: ['exactNumber'],
+  })
 })
 
 test("'messages' summaries share the error's messages, a failed child process still only how it ended", () => {

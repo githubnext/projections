@@ -208,6 +208,7 @@ test('an index Prisma 8 named itself keeps its ID however its SQL and options ar
     const indexes = (articles.indexes ?? []).map(index => {
       if (index.where !== undefined) return {...index, where: 'deleted_at   IS NULL'}
       if (index.options?.fillfactor === '70') return {...index, options: {fillfactor: 70}}
+      if (index.type === 'hash') return {...index, options: {}}
       return index
     })
     const entries = {...namespace.entries, table: {...namespace.entries.table, articles: {...articles, indexes}}}
@@ -224,6 +225,10 @@ test('an index Prisma 8 named itself keeps its ID however its SQL and options ar
     assert.equal(partial?.label, 'index (email) where deleted_at   IS NULL')
     assert.equal(partial.data?.where, 'deleted_at   IS NULL')
     assert.deepEqual(article('["slug"] using btree with {"fillfactor":"70"}')?.data?.options, {fillfactor: 70})
+    // Empty options leave the ID and label as without them, and the data as the contract writes them.
+    const hash = article('["slug"] using hash')
+    assert.equal(hash?.label, 'index (slug) using hash')
+    assert.deepEqual(hash.data?.options, {})
   } finally {
     await rm(root, {recursive: true, force: true})
   }

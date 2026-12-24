@@ -1,10 +1,11 @@
 import ts from 'typescript'
 import type {Entity, Json} from '../types.js'
-import {child, evidence, id, type Project} from './model.js'
+import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
+import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
 import {annotation} from './written.js'
+import {memberWriting} from './mapped.js'
 
 interface Member {
   symbol: ts.Symbol
@@ -46,12 +47,14 @@ export class MemberNodes {
   private readonly checker: ts.TypeChecker
   private readonly render: Renderer
   private readonly sink: MemberSink
+  private readonly sources: ReadonlySet<string>
 
   constructor(project: Project, checker: ts.TypeChecker, render: Renderer, sink: MemberSink) {
     this.project = project
     this.checker = checker
     this.render = render
     this.sink = sink
+    this.sources = new Set(project.sources.map(({source}) => native(source.fileName)))
   }
 
   /** Adds every public member of `symbol`'s declared type (and, unless it is exported type-only, any merged value or constructor side). */
@@ -61,7 +64,10 @@ export class MemberNodes {
     const isAlias = Boolean(symbol.flags & ts.SymbolFlags.TypeAlias)
     const structuredType = isClass || isInterface
     if (!structuredType && typeOnly) return
-    const members = initialMembers(declared, structuredType, isAlias)
+    const callableValue = !structuredType && !isAlias && !(symbol.flags & ts.SymbolFlags.ValueModule)
+    const members = initialMembers(declared, structuredType, isAlias).filter(
+      member => !callableValue || member.symbol.declarations?.some(at => this.authored(at)),
+    )
     if (!typeOnly && (isClass || ((isInterface || isAlias) && Boolean(symbol.flags & ts.SymbolFlags.Value)))) {
       this.valueSide(exportId, symbol, declaration, isClass, members)
     }
@@ -86,13 +92,16 @@ export class MemberNodes {
       })
     }
     if (isAlias) return
-    for (const index of this.checker.getIndexInfosOfType(declared)) this.index(exportId, declaration, index)
+    for (const index of this.checker.getIndexInfosOfType(declared)) {
+      if (!callableValue || this.authored(index.declaration)) this.index(exportId, declaration, index)
+    }
+    const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
     const signatureGroups = structuredType
       ? ([
           ['call', declared.getCallSignatures()],
-          ['construct', declared.getConstructSignatures()],
+          ['construct', constructors],
         ] as const)
-      : ([['construct', declared.getConstructSignatures()]] as const)
+      : ([['construct', constructors]] as const)
     for (const [kind, signatures] of signatureGroups) {
       if (!signatures.length) continue
       this.node(exportId, child(exportId, kind), undefined, {
@@ -104,6 +113,10 @@ export class MemberNodes {
         evidence: evidence(this.project, declaration),
       })
     }
+  }
+
+  private authored(declaration: ts.Declaration | undefined): boolean {
+    return authoredValueMember(declaration, this.sources)
   }
 
   private valueSide(exportId: string, symbol: ts.Symbol, declaration: ts.Declaration, isClass: boolean, members: Member[]): void {
@@ -203,10 +216,12 @@ export class MemberNodes {
   private contract(member: Member, declaration: ts.Declaration): Json {
     const at = member.symbol.valueDeclaration ?? member.symbol.declarations?.[0] ?? declaration
     const value = this.checker.getTypeOfSymbolAtLocation(member.symbol, at)
-    return this.render.within(at, () => this.facts(member, value))
+    const writing = memberWriting(this.checker, member.symbol, value)
+    // A mapped type's own template is judged first, inside the property it maps (see `MemberWriting`).
+    return this.render.within(at, () => this.render.within(writing.declaration, () => this.facts(member, value, writing.annotation)))
   }
 
-  private facts(member: Member, value: ts.Type): Json {
+  private facts(member: Member, value: ts.Type, written: ts.TypeNode | undefined): Json {
     const common = {
       optional: Boolean(member.symbol.flags & ts.SymbolFlags.Optional),
       static: member.static,
@@ -220,7 +235,7 @@ export class MemberNodes {
           ...common,
           readonly:
             hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
-          type: this.render.fact(value, undefined, annotation(member.symbol.valueDeclaration ?? member.symbol.declarations?.[0])),
+          type: this.render.fact(value, undefined, written),
         })
   }
 

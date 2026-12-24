@@ -93,9 +93,26 @@ impl<'a> Node<'a> {
 fn escaped_key(sides: [Option<Node>; 2], key: &str) -> String {
     let escaped = format!("~{key}");
     let reserved = crate::parse::reserved::NAMES.contains(&key.trim_start_matches('~'));
-    let holds = |node: Node| node.keys() == [escaped.as_str()];
+    // `data` itself is never escaped: only an object inside it is.
+    let holds = |node: Node| matches!(node, Node::Value(_)) && node.keys() == [escaped.as_str()];
     if reserved && sides.into_iter().flatten().any(holds) {
         escaped
+    } else {
+        key.to_owned()
+    }
+}
+
+/// A key as the extractor wrote it: one `~` less when it is the only key of
+/// an object inside `data` and escapes a reserved name, so a `*` binds the
+/// name a basis or spread path written for the same key resolves.
+fn written_key(sides: [Option<Node>; 2], key: &str) -> String {
+    let Some(name) = key.strip_prefix('~') else {
+        return key.to_owned();
+    };
+    let reserved = crate::parse::reserved::NAMES.contains(&name.trim_start_matches('~'));
+    let escapes = |node: Node| matches!(node, Node::Value(_)) && node.keys() == [key];
+    if reserved && sides.into_iter().flatten().any(escapes) {
+        name.to_owned()
     } else {
         key.to_owned()
     }
@@ -145,7 +162,7 @@ fn walk(
     for key in all {
         let next = sides.map(|side| side.and_then(|node| node.child(&key)));
         if wild {
-            bound.push(key.clone());
+            bound.push(written_key(sides, &key));
         }
         keys.push(key);
         walk(rest, next, keys, bound, out);
@@ -158,17 +175,25 @@ fn walk(
 
 /// A declared path with its `*` segments bound, in order, to `bound`, which
 /// has at least as many keys as the path has `*` segments.
-pub(crate) fn render(segments: &[Segment], bound: &[String]) -> Concrete {
+///
+/// `bound` holds keys as the extractor wrote them; each key is spelled as
+/// `data` stores it, escaped where it escapes a reserved name
+/// ([`escaped_key`]).
+pub(crate) fn render(segments: &[Segment], bound: &[String], data: [Option<&Fields>; 2]) -> Concrete {
     let mut wild = 0;
-    let keys = segments
-        .iter()
-        .map(|segment| match segment {
-            Segment::Key(key) => key.clone(),
+    let mut sides = data.map(|data| data.map(Node::Data));
+    let mut keys = Vec::with_capacity(segments.len());
+    for segment in segments {
+        let written = match segment {
+            Segment::Key(key) => key.as_str(),
             Segment::Any => {
                 wild += 1;
-                bound[wild - 1].clone()
+                bound[wild - 1].as_str()
             }
-        })
-        .collect();
+        };
+        let key = escaped_key(sides, written);
+        sides = sides.map(|side| side.and_then(|node| node.child(&key)));
+        keys.push(key);
+    }
     Concrete::new(keys)
 }

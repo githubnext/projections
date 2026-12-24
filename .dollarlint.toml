@@ -26,6 +26,10 @@ exclude = [
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/_journal.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/*_snapshot.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/*/snapshot.json",
+  # A test-only CycloneDX fixture; its catalog schema is remote. The name matches SchemaStore's CycloneDX entry, whose
+  # schema is outside the allowed domains below, though the file is a spring-di snapshot that starts with a byte order
+  # mark, which the Java spring library's tests read.
+  "packages/extractors/sdk-java/spring/src/test/resources/fixtures/revision/bom.json",
   # VS Code's MCP server configuration (JSON with comments), which has no published schema: the mcp-server extractor
   # reads it in its fixture server's revisions, and its tests are the check.
   "packages/extractors/mcp-server/tests/fixtures/**/.vscode/mcp.json",

@@ -57,8 +57,5 @@
   "schema": "architecture/v0",
   "vocabularies": [
     "infrastructure/v0"
-  ],
-  "reservedForms": [
-    "exactNumber"
   ]
 }

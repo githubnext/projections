@@ -97,6 +97,66 @@ test('a contract emitted from a Prisma 7 schema keeps every item prisma-schema g
   assert.ok(kept.has('table:/_TagToUser'))
 })
 
+// The sorted-indexes contract is the shop's, edited by hand into the form Prisma emits from 8.0.0-rc.29 on for
+// `sort(...)` (an index column `{direction?, name, nulls?}`, formatVersion still 1), since no Prisma the package feed has
+// emits it yet. Re-emit it from its contract.prisma with Prisma 8.0.1 once the feed has that.
+test('an index column with a sort order or nulls placement is its column, with the order as its sortOrder', async () => {
+  const extraction = await extract(request('sorted-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
+  // Its default name is the one Prisma gives the column's index, so it is identified by its column, as without an order.
+  const placed = 'constraint:table%3A%2Forders/index/%5B%22placed_at%22%5D'
+  assert.deepEqual(entity(extraction, placed)?.data?.fields, [{name: 'placed_at', sortOrder: 'desc nulls last'}])
+  assert.deepEqual(entity(extraction, 'constraint:table%3A%2Fcustomers/index/%5B%22name%22%5D')?.data?.fields, [
+    {name: 'name', sortOrder: 'nulls first'},
+  ])
+  // An index Prisma named is identified by its columns' names, whatever order it gives them.
+  const lines = entity(extraction, 'constraint:table%3A%2Forder_lines/index/%5B%22order_id%22%2C%22quantity%22%5D')
+  assert.equal(lines?.label, 'index (order_id, quantity)')
+  assert.deepEqual(lines.data?.fields, [{name: 'order_id'}, {name: 'quantity', sortOrder: 'desc'}])
+  const constrained = extraction.relationships.filter(item => item.kind === 'constrains' && item.from === placed).map(item => item.to)
+  assert.deepEqual(constrained, ['column:table%3A%2Forders/placed_at'])
+  const known = new Set(extraction.entities.map(item => item.id))
+  assert.deepEqual(
+    extraction.relationships.filter(item => !known.has(item.from) || !known.has(item.to)).map(item => item.id),
+    [],
+  )
+  // Everything else is the shop's.
+  const kept = new Set(ids(extraction))
+  assert.deepEqual(
+    ids(await extract(shop())).filter(id => !kept.has(id)),
+    [],
+  )
+})
+
+test('an expression index is identified by the name the schema gave it, with its SQL and no columns', async () => {
+  const extraction = await extract(request('expression-indexes', ['prisma/contract.json', 'prisma/contract.prisma']))
+  // `name:` is identified by its prefix, which stays the same when the SQL, and so the hash Prisma appends, changes.
+  const handle = entity(extraction, 'constraint:table%3A%2Faccounts/unique/accounts_handle_lower')
+  assert.equal(handle?.label, 'unique (lower(handle))')
+  assert.deepEqual(handle.data, {
+    table: 'table:/accounts',
+    type: 'unique',
+    fields: [],
+    expression: 'lower(handle)',
+    databaseName: 'accounts_handle_lower_7b5f591a',
+  })
+  // `map:` is identified by the exact name it sets.
+  const email = entity(extraction, 'constraint:table%3A%2Faccounts/index/accounts_email_lower_idx')
+  assert.equal(email?.label, 'accounts_email_lower_idx')
+  assert.deepEqual(email.data, {
+    table: 'table:/accounts',
+    type: 'index',
+    indexType: 'normal',
+    fields: [],
+    expression: 'lower(email)',
+    databaseName: 'accounts_email_lower_idx',
+  })
+  const expressions = new Set([handle.id, email.id])
+  assert.deepEqual(
+    extraction.relationships.filter(item => item.kind === 'constrains' && expressions.has(item.from)),
+    [],
+  )
+})
+
 test('a list column is a list, and a default with a quoted comma stays one expression', async () => {
   const extraction = await extract(request('prisma7', ['prisma/contract.json', 'prisma/schema.prisma']))
   const root = await mkdtemp(path.join(tmpdir(), 'prisma-contract-'))

@@ -64,8 +64,13 @@ It gives items the IDs `prisma-schema` gives the same tables, columns, enums and
 constraints, so a project moving from Prisma 7 keeps them. A column's
 `data.type` is its database type (`int4`, `text`, `uuid`) or its enum, with
 `databaseType` adding the type's parameters (`varchar(160)`): the contract
-records storage types, not Prisma 7's scalar names. Evidence names the contract
-file without a line, since the contract records no source locations.
+records storage types, not Prisma 7's scalar names. An index column's order
+(`sort(placedAt, Desc, nulls: Last)`) is its field's `sortOrder`
+(`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`), and
+the index keeps the ID it has without one. An expression index
+(`@@index(expression: …)`) has no fields: its SQL is `data.expression`, and it's
+identified by the name the schema gave it. Evidence names the contract file
+without a line, since the contract records no source locations.
 
 ## Its building blocks
 
@@ -86,7 +91,8 @@ imports it and adds its conventions, without forking it:
   replace or remove one, with `before`, `after`, `replace` and `without`, and
   name it in a namespace of your own (`shop/soft-delete`): a stage's name is its
   namespace, a slash and its own name. `tableId`, `columnId` and `enumId` give
-  the IDs the default build uses, so your stage can link to what it built.
+  the IDs the default build uses, so your stage can link to what it built, and
+  `columnNames(key)` and `sortOrder(column)` read a key's columns as it does.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or

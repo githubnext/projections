@@ -1,11 +1,14 @@
 # Exact numbers
 
-Status: **proposed**, 2026-12-23. Not yet approved. The representation, the
-key's name and collision handling are the owner's to decide
-([open questions](#open-questions)).
+Status: **approved**, 2026-12-23. Every question it raised is
+[decided](#decisions): a tagged `{"exactNumber": "…"}`, canonical text in RFC
+8785's form, and collisions escaped with `~`, which is the general rule for
+every reserved form
+([0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+Implementation follows the [work breakdown](#work-breakdown).
 
 An extraction fails whenever a document holds a number past JavaScript's
-safe-integer range, and it fails on every revision. This page proposes one
+safe-integer range, and it fails on every revision. This page records one
 central fix, so that no extractor in any SDK can fail this way again.
 
 ## The problem
@@ -52,7 +55,7 @@ remembered.
   [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
   [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md): the fix lives
   in the five public SDKs, and built-ins get it the same way any extractor does.
-  A new SDK concept needs the owner's sign-off (0035). This is one.
+  A new SDK concept needs the owner's sign-off (0035), which this one has.
 - [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md): bundled
   extractors are versioned, and their changed output is attributed to the
   version ([migration](#migration)).
@@ -60,6 +63,10 @@ remembered.
   gaps can only shrink.
 - [0017](../../../.decisions/0017-correctness-over-zero-setup.md): exactness
   over convenience.
+- [0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md): reserved
+  forms in free-form data are single-key objects, and a real object that
+  collides with one is escaped with `~`. Decided for this proposal, and binding
+  on every later reserved form.
 
 ## Prior art
 
@@ -128,8 +135,15 @@ still gets `unsafe-integer`, with a message that names the tagged form.
   TypeScript's `Json` (`packages/schemas/src/constants.ts`) gains `ExactNumber`.
 - **Contract.** A short section in
   [extractions](../../contracts/extractions.md), after the paragraph with the
-  `unsafe-integer` rule, covers the form, the canonical text, escaping, and the
-  fact that writers produce it so extractors never do.
+  `unsafe-integer` rule, covers the form, the canonical text, and the fact that
+  writers produce it so extractors never do.
+- **Reserved forms.** A new "Reserved forms" section of the extractions contract
+  is the one list of reserved names, each with its value, starting with
+  `exactNumber`. It states 0059's rule: a reserved form is a single-key object
+  whose key is a listed name, it may appear anywhere in free-form data (`data`,
+  `metadata`, `inputs`, options), and a real single-key object whose key is `~*`
+  plus a listed name is escaped by one more `~`, whatever its value. A future
+  form is added to that list and nowhere else.
 - **Domain schemas audited.** Only counts, sizes and ordinals are typed as
   numbers in `packages/schemas/schemas/**`: `metrics` and `treemap` `value`,
   `scenarios` `version`, and the vocabularies' `ordinal`. None can legitimately
@@ -184,20 +198,22 @@ natively, as `[type, text]` (`["int64", "9223372036854775807"]`,
 because a driver that read them from JSON would already have rounded them. Each
 case expects the exact tagged extraction, and the runner checks that the Engine
 accepts it. Further cases check that an in-range extraction is written byte for
-byte as before, and check [escaping](#collisions). A type a language can't hold
-is a declared gap in `gaps.json`. Since gaps can only shrink, a new SDK, or a
-new path in an old one, fails CI.
+byte as before, and check [escaping](#collisions): an object already escaped
+once, and one whose value isn't a string. A type a language can't hold is a
+declared gap in `gaps.json`. Since gaps can only shrink, a new SDK, or a new
+path in an old one, fails CI.
 
 ## Collisions
 
-A document can hold a real `{"exactNumber": "12"}`. Django's `value()` writes a
+Decided ([0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+A document can hold a real `{"exactNumber": "12"}`: Django's `value()` writes a
 dict default as an object with the same keys, and YAML values pass through
-untouched. Proposed: before it writes its own tags, the writer escapes any
-object whose only key matches `^~*exactNumber$` and whose value is a string, by
-adding one `~` to the key. Readers (the SDK helpers below) strip one. It's
-reversible, it touches nothing else, and it never fails. The alternatives are to
-fail on such an object, which is visible but brings back a whole-extraction
-failure, or to accept the ambiguity.
+untouched. Before it writes its own tags, the writer escapes any object whose
+only key matches `^~*exactNumber$`, whatever its value, by adding one `~` to the
+key. Readers (the SDK helpers below) strip exactly one. It's reversible, it
+touches nothing else, and it never fails. The escape ignores the value so that
+one rule serves every reserved form, whatever value each one takes. Failing on
+such an object and accepting the ambiguity were both rejected.
 
 ## Comparison
 
@@ -259,8 +275,9 @@ database renderer). Counts, sizes and scales never come close.
 Readers first, as in 0043. Each PR leaves `main` releasable.
 
 1. **Contract and schema.** `$defs/exactNumber`, the `ExactNumber` type, the
-   contract section and the `unsafe-integer` message hint. Tests: schema
-   conformance accepts a tag and rejects a malformed one.
+   contract section with its "Reserved forms" list, and the `unsafe-integer`
+   message hint. Tests: schema conformance accepts a tag and rejects a malformed
+   one.
 2. **Renderer SDK, kit and the three renderers.** Helpers, kit formatting and
    the fixes above. Tests: helper units including escaped keys, `formatChange`
    for a tag against its digit string, and the three renderer fixtures.
@@ -272,16 +289,23 @@ Readers first, as in 0043. Each PR leaves `main` releasable.
    `bigint` instead of throwing.
 5. **Go and .NET writers.** Remove the last gaps.
 
-## Open questions
+## Decisions
 
-1. **Plain strings or a tag?** Recommended: the tag. Plain strings are simpler,
-   but a number and a string become indistinguishable.
-2. **The key's name.** It's a new public name. Proposed: `exactNumber`, which
-   says what it is and is camelCase like the contract's other names.
-   Alternatives: `$numberLong` or `$number` (Mongo's convention, but `$` keys
-   read as JSON Schema keywords inside OpenAPI and CRD data), `number` (short,
-   but a likely real field name), and `bigint` (wrong for `1e308`).
-3. **Collisions.** Escape with `~` (recommended), fail, or accept the ambiguity.
-4. **Smaller details.** Doubles as `"1e+308"` (RFC 8785) or `"1e308"`, and
-   whether the Engine should someday check a tag's text is canonical. Proposed:
-   RFC 8785, and no.
+Each question this proposal left open is settled:
+
+1. **Plain strings or a tag?** The tag, as recommended: with plain strings, a
+   number and a string become indistinguishable.
+2. **The key's name.** `exactNumber`, which says what it is and is camelCase
+   like the contract's other names. Rejected: `$numberLong` or `$number`
+   (Mongo's convention, but `$` keys read as JSON Schema keywords inside OpenAPI
+   and CRD data), `number` (short, but a likely real field name), and `bigint`
+   (wrong for `1e308`).
+3. **Collisions.** Escaped with `~`, as the general rule for every reserved form
+   in free-form data
+   ([0059](../../../.decisions/0059-reserved-forms-escape-with-tilde.md)).
+4. **Canonical text for doubles.** RFC 8785's form, `"1e+308"` rather than
+   `"1e308"`. It is what JavaScript's `String(1e308)` writes, so JavaScript
+   readers round-trip it with `Number()`, and #1727 already writes it.
+5. **An Engine check of a tag's text.** No. The Engine interprets no reserved
+   form (0059), and the shared fixture holds every SDK writer to the canonical
+   text.

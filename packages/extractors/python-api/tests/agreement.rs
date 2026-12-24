@@ -40,6 +40,18 @@ def normalized(value):
     return value
 
 
+def accepted(test):
+    found = []
+    for point in range(0x110000):
+        if 0xD800 <= point <= 0xDFFF or not test(chr(point)):
+            continue
+        if found and found[-1][1] + 1 == point:
+            found[-1][1] = point
+        else:
+            found.append([point, point])
+    return found
+
+
 def document(text):
     try:
         return normalized(layout.manifest(text))
@@ -93,6 +105,8 @@ answers = {
     "importNames": [layout.import_name(name) for name in cases["names"]],
     "identifiers": [layout.is_identifier(name) for name in cases["names"]],
     "documents": [document(text) for text in cases["documents"]],
+    "firstCharacters": accepted(layout.is_identifier),
+    "followingCharacters": accepted(lambda character: layout.is_identifier("a" + character)),
 }
 json.dump(answers, sys.stdout, ensure_ascii=False, sort_keys=True)
 "#;
@@ -390,11 +404,29 @@ fn answers(cases: &Value) -> Value {
         "versions": parsed,
         "importNames": names.iter().map(|name| layout::import_name(name)).collect::<Vec<_>>(),
         "identifiers": names.iter().map(|name| layout::is_identifier(name)).collect::<Vec<_>>(),
+        "firstCharacters": accepted(|character| layout::is_identifier(&character.to_string())),
+        "followingCharacters": accepted(|character| layout::is_identifier(&format!("a{character}"))),
         "documents": texts(&cases["documents"])
             .iter()
             .map(|text| layout::manifest(text).ok().map(normalized))
             .collect::<Vec<_>>(),
     })
+}
+
+/// The inclusive ranges of every code point `test` accepts, as `[start, end]`.
+fn accepted(test: impl Fn(char) -> bool) -> Vec<[u32; 2]> {
+    let mut found: Vec<[u32; 2]> = Vec::new();
+    for character in (0..=u32::from(char::MAX))
+        .filter_map(char::from_u32)
+        .filter(|character| test(*character))
+    {
+        let point = u32::from(character);
+        match found.last_mut() {
+            Some([_, end]) if *end + 1 == point => *end = point,
+            _ => found.push([point, point]),
+        }
+    }
+    found
 }
 
 /// The key the `toml` crate writes a date or time under, read into JSON.
@@ -503,6 +535,14 @@ fn the_rules_and_the_librarys_copy_agree() {
         "2fast",
         "",
         "acme1",
+        "\u{1c5}x",
+        "x\u{301}",
+        "\u{663}a",
+        "a\u{663}",
+        "\u{216b}",
+        "\u{1d518}nicode",
+        "a\u{200d}",
+        "\u{e01}\u{e31}",
     ];
     let cases = json!({
         "layouts": layouts(),
@@ -527,6 +567,9 @@ fn the_rules_and_the_librarys_copy_agree() {
         .zip(library["documents"].as_array().unwrap());
     for (index, (rule, copy)) in documents.enumerate() {
         assert_eq!(rule, copy, "document {index}: {:?}", DOCUMENTS[index]);
+    }
+    for key in ["firstCharacters", "followingCharacters"] {
+        assert_eq!(rules[key], library[key], "{key}: the code points each accepts differ");
     }
     assert_eq!(rules, library);
 }

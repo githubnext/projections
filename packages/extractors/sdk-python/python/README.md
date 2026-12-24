@@ -46,7 +46,10 @@ python3 -m pip install \
   do, with the copy of [`tomli`](projections_python/_vendor/tomli/LICENSE) 2.5.0
   (MIT) the library ships, privately, in `projections_python._vendor`, on every
   Python, never the standard library's `tomllib`, so a manifest reads the same
-  whichever Python runs it.
+  whichever Python runs it. An import name's letters and digits are those of a
+  table the pinned Rust toolchain writes (`_identifiers`, generated), so the
+  library reads a name as the Rust rules do whatever Unicode version its Python
+  has.
 - `modules` lists a package's modules: every `.py` and `.pyi` whose path is a
   dotted identifier, a stub standing in for its module, outside the subpackages
   setuptools doesn't ship.

@@ -6,23 +6,23 @@ function below. They are the rules `projections explore` and `doctor` apply in R
 
 from __future__ import annotations
 
+import bisect
 import re
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from .._toml import loads
 from .._values import trim
+from ._identifiers import ALPHABETIC, NUMERIC
 from .constants import PACKAGE_INIT, SETUP_PY, SETUPTOOLS_BACKEND, SOURCE_DIRECTORY, SOURCE_EXTENSION, STUB_EXTENSION
 
 # The characters a setuptools `find` pattern, Poetry's `include` or PDM's `includes` holds when it is a glob, which
 # includes files, not a package Python imports by name.
 _GLOB = ("*", "?", "[")
 
-# The Unicode categories Rust's `char::is_alphabetic` counts (its Alphabetic property, but for the marks it adds), and
-# those `char::is_alphanumeric` adds to them (its Numeric property).
-_ALPHABETIC = ("Lu", "Ll", "Lt", "Lm", "Lo", "Nl")
-_NUMERIC = ("Nd", "Nl", "No")
+# Where each range of the tables of letters and digits (`_identifiers`) starts, to find a code point's.
+_ALPHABETIC_STARTS = [start for start, _ in ALPHABETIC]
+_NUMERIC_STARTS = [start for start, _ in NUMERIC]
 
 
 @dataclass
@@ -108,14 +108,26 @@ def locate(manifest: Any, names: list[str], root: str, files: list[str]) -> list
 
 
 def is_identifier(name: str) -> bool:
-    """Whether `name` can be imported: a Python identifier (`my-tool` can't be). Letters and digits are Unicode's, as Rust
-    counts them, so the explore and doctor rules agree."""
+    """Whether `name` can be imported: a Python identifier (`my-tool` can't be). Its letters and digits are those Rust's
+    `char::is_alphabetic` and `char::is_alphanumeric` hold, from the tables the pinned toolchain writes (`_identifiers`),
+    so the explore and doctor rules agree, whatever Unicode version this Python has."""
     if not name:
         return False
     first, rest = name[0], name[1:]
-    if first != "_" and unicodedata.category(first) not in _ALPHABETIC:
+    if first != "_" and not _within(first, ALPHABETIC, _ALPHABETIC_STARTS):
         return False
-    return all(character == "_" or unicodedata.category(character) in _ALPHABETIC + _NUMERIC for character in rest)
+    return all(character == "_" or _alphanumeric(character) for character in rest)
+
+
+def _alphanumeric(character: str) -> bool:
+    """Whether `character` is a letter or a digit, as Rust's `char::is_alphanumeric` reads it."""
+    return _within(character, ALPHABETIC, _ALPHABETIC_STARTS) or _within(character, NUMERIC, _NUMERIC_STARTS)
+
+
+def _within(character: str, ranges: tuple, starts: list) -> bool:
+    """Whether `character` is in one of the inclusive `ranges`, whose starts are `starts`."""
+    index = bisect.bisect_right(starts, ord(character)) - 1
+    return index >= 0 and ord(character) <= ranges[index][1]
 
 
 class _Files:

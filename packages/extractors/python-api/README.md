@@ -33,7 +33,12 @@ drift.
 
 ## Tests
 
-`cargo test -p projections-extractor-python-api` runs the rules' unit tests and
-`tests/agreement.rs`, which needs Python 3 on `PATH`. The built-in's own tests,
-with its fixtures and golden outputs, are in
+`cargo test -p projections-extractor-python-api` runs the rules' unit tests,
+`tests/agreement.rs`, which needs Python 3 on `PATH` and checks every code point
+as an import name's first character and a following one, and
+`tests/identifiers.rs`, which checks that the library's table of an import
+name's letters and digits (`projections_python/api/_identifiers.py`) is the one
+this toolchain's `char::is_alphabetic` and `char::is_alphanumeric` write; after
+a Rust upgrade that changes them, `npm run tools -- fix` writes it again. The
+built-in's own tests, with its fixtures and golden outputs, are in
 [`python-public-api`](../python-public-api/README.md#tests).

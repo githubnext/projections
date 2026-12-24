@@ -502,6 +502,48 @@ compiler leaves it out, so `target?: "baseline" | Target | false` is written
 (`union-member-a-wider-member-absorbs`). Where a member didn't resolve, every
 member is kept.
 
+### Fifth run
+
+IDs were identical in all 50 extractions where both analyses succeeded, and the
+third run's four repros were fixed on real code. It found two more names a
+consumer can't resolve, both for a dependency's declarations, each now fixed
+with a fixture that failed before:
+
+- A name through a dependency's UMD global (`React.KeyboardEvent` without an
+  import, beside the DOM's `KeyboardEvent`) was written by its declaration file,
+  `import("@types/react/index")`. A dependency's file is now written by the
+  specifier its package's manifest exposes it at: `exports`, else `types` or
+  `typings` (any path, where there's no `exports`), with a type package's name
+  standing for the package it types. That gives `import("react").KeyboardEvent`
+  (`shadowed-name-through-a-umd-global`).
+- A name a dependency imports from a chunk of its own bundle
+  (`interface MinifyOptions extends MinifyOptions$1`, from rolldown's
+  `./parse-….mjs`) was written by that relative path, which resolves only inside
+  the dependency. A file the manifest doesn't expose has no spelling a consumer
+  can import, so the name is written as the dependency writes it, `Options$1`
+  (`shadowed-name-inside-a-dependency`).
+
+**Time.** Installed, syntax first took 1.03× to 1.13× checked's time on
+excalidraw and at most 1.03× elsewhere. (The bare ratios, 1.19× to 1.87×,
+compare a full extraction with checked's failure after type-checking.) On this
+repository's renderer kit, the most comparable API here, syntax first is faster
+overall (6.3 s against 7.9 s), because it skips the semantic diagnostics (1.3
+s), but its rendering stage takes about 11% longer (1.70 s against 1.53 s). Most
+of that is in writing each annotation: where checked writes an annotation by
+reference and keeps the reference opaque in its contract, syntax first writes it
+as written and also computes the checker's constituents for the contract, which
+for a union of unexported types means expanding each. On an API whose rendering
+dominates, as excalidraw's does, that isn't offset. Whether it is excalidraw's
+whole difference needs a profile of excalidraw itself:
+[`tools/scripts/cpu-profile-diff.mjs`](../../tools/scripts/cpu-profile-diff.mjs)
+compares two `--cpu-prof` profiles by each function's inclusive time. If it is,
+writing a reference's contract as checked does (opaque) would remove it, but
+would change what syntax first's contracts say about unions an annotation names.
+
+**Separately, not syntax first's:** SvelteKit's definition that names its
+committed dts-buddy bundle fails in both analyses in every run, since the bundle
+isn't in the package's tsconfig program (see the first run, above).
+
 **Still open:**
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they

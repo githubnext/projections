@@ -497,6 +497,53 @@ export interface Resolved extends Required<Omit<BuildOptions, 'omitted'>> {}
     signatures: {'BuildOptions:instance:mode': 'mode?: "fast" | "slow" | string & {}'},
   },
   {
+    id: 'shadowed-name-through-a-umd-global',
+    title: "A shadowed name through a dependency's UMD global: by the package it declares, never its declaration file",
+    files: {
+      'package.json': manifest('@fixture/menus'),
+      'tsconfig.json': tsconfig({lib: ['es2022', 'dom'], allowUmdGlobalAccess: true}),
+      'node_modules/@types/umd-events/package.json': JSON.stringify({name: '@types/umd-events', version: '1.0.0', types: 'index.d.ts'}),
+      'node_modules/@types/umd-events/index.d.ts': `export = Events
+export as namespace Events
+declare namespace Events { interface MouseEvent<T = Element> { target: T } }
+`,
+      'src/index.ts': 'export type MenuProps = { onSelect?: (event: Events.MouseEvent<HTMLAnchorElement>) => void }\n',
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {MenuProps: 'type MenuProps = { onSelect?: (event: import("umd-events").MouseEvent<HTMLAnchorElement>) => void }'},
+  },
+  {
+    id: 'shadowed-name-inside-a-dependency',
+    title: "A shadowed name a dependency imports from a chunk it doesn't export: as the dependency writes it",
+    files: {
+      'package.json': manifest('@fixture/bundler'),
+      'tsconfig.json': tsconfig(),
+      'node_modules/@fixture/chunked/package.json': JSON.stringify({
+        name: '@fixture/chunked',
+        version: '1.0.0',
+        type: 'module',
+        exports: {'.': {types: './index.d.mts'}, './shared': {types: './shared/public.d.mts'}},
+      }),
+      'node_modules/@fixture/chunked/index.d.mts': "import {a as Options} from './shared/options-abc123.mjs'\nexport {type Options}\n",
+      'node_modules/@fixture/chunked/shared/public.d.mts': 'export interface Mode { fast: boolean }\n',
+      'node_modules/@fixture/chunked/shared/base-def456.d.mts': 'interface Options { compress?: boolean }\nexport {Options as B}\n',
+      'node_modules/@fixture/chunked/shared/options-abc123.d.mts': `import {B as Options$1} from './base-def456.mjs'
+import type {Mode as Options$2} from './public.mjs'
+interface Options extends Options$1 { map?: string; mode?: Options$2 }
+export {Options as a}
+interface Mode { slow: boolean }
+`,
+      'src/index.ts': "export type {Options} from '@fixture/chunked'\n",
+    },
+    checked: 'extracts',
+    syntaxFirst: 'extracts',
+    signatures: {
+      Options: 'interface Options extends Options$1',
+      'Options:instance:mode': 'mode?: import("@fixture/chunked/shared").Mode',
+    },
+  },
+  {
     id: 'indexed-access-of-an-indexed-access',
     title: 'An indexed access of an indexed access, grouped only where the type it indexes binds looser',
     files: {

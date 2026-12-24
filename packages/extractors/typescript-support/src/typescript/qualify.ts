@@ -3,11 +3,15 @@
 // - a name the API exports it by, or a namespace around it (`WebSocket.MessageEvent`), that isn't shadowed there;
 // - else the package the written name imports, as an import type (`import("zod/v4/core").SomeType`; an `export =`
 //   module's default import is the module itself, `import("react").MouseEvent`);
-// - else where it's declared: a module declared by name (`import("pkg").Event`), a module file, by the module
-//   specifier the source writes or the path from the writing file (`import("./local.js").Socket`), or the global scope
-//   (`globalThis.Event`).
+// - else where it's declared: a module declared by name (`import("pkg").Event`), a dependency's file by the specifier
+//   its package exposes it at (`import("react").KeyboardEvent`, though written through the UMD global `React`), or as
+//   the source writes it where the package exposes no such file (a bundler's internal chunk); the repository's own
+//   module file by the specifier the source writes or the path from the writing file (`import("./local.js").Socket`);
+//   or the global scope (`globalThis.Event`).
 import path from 'node:path'
 import ts from 'typescript'
+import {PublicSpecifiers, dependency} from './public-specifier.js'
+import {entityText} from './syntax-nodes.js'
 
 /** A module file's extension, and the one an import of it writes. */
 const IMPORTED_EXTENSIONS: readonly (readonly [string, string])[] = [
@@ -93,6 +97,7 @@ export class Qualifier {
   readonly #checker: ts.TypeChecker
   readonly #means: (node: ts.Node, name: string) => ts.Symbol | undefined
   readonly #exportedName: (symbol: ts.Symbol) => string | undefined
+  readonly #specifiers = new PublicSpecifiers()
 
   constructor(
     checker: ts.TypeChecker,
@@ -141,11 +146,17 @@ export class Qualifier {
     // An `export =` module's own namespace is the module: its members are the module's.
     const inner = names[0] === exportEquals(module) ? names.slice(1) : names
     const specifier = ts.isSourceFile(top) ? this.#fileSpecifier(node, written, top) : top.name.text
+    // A file no import reaches is written as the source writes it: no other spelling resolves.
+    if (specifier === undefined) return entityText(written)
     return [`import(${JSON.stringify(specifier)})`, ...inner].join('.')
   }
 
-  /** How the writing file names a module file: as its own import of it writes it, else by the path to it. */
-  #fileSpecifier(node: ts.Node, written: ts.EntityName | ts.Expression, file: ts.SourceFile): string {
+  /**
+   * How the writing file names a module file: a dependency's by the specifier its package exposes it at (nothing where
+   * it exposes none); the repository's own as the writing file's import of it writes it, else by the path to it.
+   */
+  #fileSpecifier(node: ts.Node, written: ts.EntityName | ts.Expression, file: ts.SourceFile): string | undefined {
+    if (dependency(file.fileName)) return this.#specifiers.of(file.fileName)
     const imported = this.#importOf(partsOf(written).first)
     const module = imported && this.#checker.getSymbolAtLocation(imported.specifier)
     if (imported && module && module === this.#checker.getSymbolAtLocation(file)) return imported.specifier.text

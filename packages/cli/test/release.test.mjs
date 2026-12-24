@@ -407,6 +407,22 @@ test('npm publishing, once configured, needs a protected npm environment', async
   await assertEnvironmentCheck(t, protection.run, 'npm')
 })
 
+test('every release attaches the Java SDK as a Maven repository, proved on Java 17 with its jars alone', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['maven-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const java = steps.find(step => step.uses?.startsWith('actions/setup-java@'))
+  assert.equal(java.with['java-version'], '17', "the SDK's floor")
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the Maven repository').run
+  assert.match(pack, /node packages\/extractors\/sdk-java\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack, /node packages\/extractors\/sdk-java\/scripts\/check-maven\.mjs --zip "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
 /**
  * Holds an environment check (release-approval.yml's, publish-npm.yml's) to failing closed: it passes only when the
  * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.

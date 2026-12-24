@@ -32,7 +32,10 @@ fn a_volatile_path_names_an_escaped_key_as_written() {
 #[test]
 fn an_escaped_basis_part_is_not_a_part_name() {
     let declaration = json!([{"path": "/data/summary", "generated": true, "basis": "/data/summaryBasis"}]);
-    let escaped = extraction(json!({"summary": "Sums", "summaryBasis": {"~exactNumber": "sha256:x"}}), declaration);
+    let escaped = extraction(
+        json!({"summary": "Sums", "summaryBasis": {"~exactNumber": "sha256:x"}}),
+        declaration,
+    );
     let failure = normalize(&escaped, "").unwrap_err();
     assert!(failure[0].path.ends_with("/summaryBasis/~0exactNumber"), "{failure:?}");
 }

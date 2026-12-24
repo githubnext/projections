@@ -826,7 +826,7 @@ pub fn string(value: &Value) -> Option<&str>
 ```
 
 The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits
-(`big_integer`) and for anything but a string.
+(`big_integer`), for a double's text a replayed value keeps as it was written, and for anything but a string.
 
 ### `numbers::text`
 
@@ -1694,7 +1694,7 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 |---|---|---|
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
-| `string` | `pub fn string(value: &Value) -> Option<&str>` | The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits (`big_integer`) and for anything but a string. |
+| `string` | `pub fn string(value: &Value) -> Option<&str>` | The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits (`big_integer`), for a double's text a replayed value keeps as it was written, and for anything but a string. |
 | `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its document wrote it, at any depth. |
 
 ### `pipeline`

@@ -142,11 +142,12 @@ example with tests.
   extractor copies what a document says as it is. Reading the request does the
   reverse: a generated value `Generations` replays, and the inputs of a
   definition that declares `reservedForms`, come back as the numbers they were
-  (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one, `f64`),
-  so writing one again gives what was stored. An integer past 64 bits is a
-  string that starts with U+E000, which `numbers::parse` gives a document's own
-  such string a second one of; a string an extractor makes itself that starts
-  with U+E000 and digits reads as that number.
+  (`i64`, `u64`, an integer past 64 bits as `numbers::parse` keeps one, `f64`,
+  or a double's text no `f64` holds, such as `1e+400`, kept the same way), so
+  writing one again gives what was stored. Such a number is a string that starts
+  with U+E000, which `numbers::parse` gives a document's own such string a
+  second one of; a string an extractor makes itself that starts with U+E000 and
+  a number's text reads as that number.
 - `database::Emitter` builds a `database/v0` extraction's table → constraint →
   column graph the way the built-in schema extractors do: it adds tables'
   columns, constraints (`database::Constraint`) and foreign keys

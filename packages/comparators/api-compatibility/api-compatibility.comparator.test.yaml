@@ -355,13 +355,14 @@ cases:
     snapshot: snapshots/dotnet-types.json
   - name: .NET member rules
     # The snapshot holds the summaries of Pair (IDs that, unlike Roslyn's, don't spell out generic places), Outer (a
-    # name that stops being a generic parameter) and Pointers (generic parameters named like function pointer syntax).
+    # name that stops being a generic parameter), and Pointers and Wrapper (generic parameters named like function
+    # pointer syntax or a generic type).
     before: fixtures/dotnet-members-before.json
     after: fixtures/dotnet-members-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 11, additive: 3, compatible: 11, unknown: 0}
+          counts: {breaking: 11, additive: 3, compatible: 13, unknown: 0}
       changes:
         - id: M:Base.Run
           summary: 'Breaking (binary, source): Is no longer `abstract` or `virtual`.'

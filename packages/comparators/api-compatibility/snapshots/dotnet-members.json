@@ -383,6 +383,29 @@
     },
     {
       "after": [
+        "M:Wrapper`1.Make"
+      ],
+      "before": [
+        "M:Wrapper`1.Make"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Wrapper`1",
+          "contains:T:Wrapper`1:M:Wrapper`1.Make"
+        ],
+        "before": [
+          "T:Wrapper`1",
+          "contains:T:Wrapper`1:M:Wrapper`1.Make"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Wrapper`1.Make",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
         "P:Base.Id"
       ],
       "before": [
@@ -538,6 +561,19 @@
       "id": "T:Pointers`3",
       "status": "modified",
       "summary": "Compatible: Type parameter `Cdecl` was renamed to `T`; Type parameter `unmanaged` was renamed to `U`; Type parameter `in` was renamed to `V`."
+    },
+    {
+      "after": [
+        "T:Wrapper`1"
+      ],
+      "before": [
+        "T:Wrapper`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Wrapper`1",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `Item` was renamed to `T`."
     }
   ],
   "groups": [],
@@ -800,6 +836,17 @@
           "level": "compatible",
           "reason": "Only nullable annotations or formatting changed"
         },
+        "M:Wrapper`1.Make": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
+        },
         "P:Base.Id": {
           "findings": [
             {
@@ -918,12 +965,23 @@
           ],
           "level": "compatible",
           "reason": "Type parameter `Cdecl` was renamed to `T`; Type parameter `unmanaged` was renamed to `U`; Type parameter `in` was renamed to `V`"
+        },
+        "T:Wrapper`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `Item` was renamed to `T`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `Item` was renamed to `T`"
         }
       },
       "counts": {
         "additive": 3,
         "breaking": 11,
-        "compatible": 11,
+        "compatible": 13,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -956,6 +1014,7 @@
         "M:IStore.Parse(System.String)",
         "M:Pair`2.Put",
         "M:Pointers`3.Call",
+        "M:Wrapper`1.Make",
         "P:Base.Id",
         "P:Base.Key",
         "P:Base.Name",
@@ -963,7 +1022,8 @@
         "T:Outer`1",
         "T:Outer`1.Inner",
         "T:Pair`2",
-        "T:Pointers`3"
+        "T:Pointers`3",
+        "T:Wrapper`1"
       ],
       "kind": "restructure"
     }

@@ -30,7 +30,9 @@
     {"id":"T:Outer`1.Inner","kind":"type","label":"Inner","data":{"signature":"public class Outer<V>.Inner","contract":{"declaration":"class","term":"class","visibility":"public"}}},
     {"id":"P:Outer`1.Inner.Value","kind":"property","label":"Value","data":{"signature":"public K Outer<V>.Inner.Value { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"K"},"access":{"read":"public"}}}},
     {"id":"T:Pointers`3","kind":"type","label":"Pointers`3","data":{"signature":"public class Pointers<T, U, V>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"T"},{"constraints":[],"name":"U"},{"constraints":[],"name":"V"}]}}},
-    {"id":"M:Pointers`3.Call","kind":"method","label":"Call","data":{"signature":"public void Pointers<T, U, V>.Call(delegate* unmanaged[Cdecl]<in System.Int32, System.Void> p)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"p","optional":false,"passing":"value","type":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"},"variadic":false}],"returns":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"}}]}}}
+    {"id":"M:Pointers`3.Call","kind":"method","label":"Call","data":{"signature":"public void Pointers<T, U, V>.Call(delegate* unmanaged[Cdecl]<in System.Int32, System.Void> p)","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[{"name":"p","optional":false,"passing":"value","type":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"},"variadic":false}],"returns":{"text":"delegate* unmanaged[Cdecl]<in System.Int32, System.Void>"}}]}}},
+    {"id":"T:Wrapper`1","kind":"type","label":"Wrapper`1","data":{"signature":"public class Wrapper<T>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"T"}]}}},
+    {"id":"M:Wrapper`1.Make","kind":"method","label":"Make","data":{"signature":"public Item<System.Int32> Wrapper<T>.Make()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"Item<System.Int32>"}}]}}}
   ],
   "relationships": [
     {"id":"contains:T:Base:M:Base.Run","kind":"contains","from":"T:Base","to":"M:Base.Run"},
@@ -53,6 +55,7 @@
     {"id":"contains:T:Pair`2:M:Pair`2.Put","kind":"contains","from":"T:Pair`2","to":"M:Pair`2.Put"},
     {"id":"contains:T:Outer`1:T:Outer`1.Inner","kind":"contains","from":"T:Outer`1","to":"T:Outer`1.Inner"},
     {"id":"contains:T:Outer`1.Inner:P:Outer`1.Inner.Value","kind":"contains","from":"T:Outer`1.Inner","to":"P:Outer`1.Inner.Value"},
-    {"id":"contains:T:Pointers`3:M:Pointers`3.Call","kind":"contains","from":"T:Pointers`3","to":"M:Pointers`3.Call"}
+    {"id":"contains:T:Pointers`3:M:Pointers`3.Call","kind":"contains","from":"T:Pointers`3","to":"M:Pointers`3.Call"},
+    {"id":"contains:T:Wrapper`1:M:Wrapper`1.Make","kind":"contains","from":"T:Wrapper`1","to":"M:Wrapper`1.Make"}
   ]
 }

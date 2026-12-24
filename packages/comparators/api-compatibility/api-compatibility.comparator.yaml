@@ -1286,13 +1286,20 @@ functions:
   dotnetGenericsNumbered:
     description: >-
       Tokens with each generic parameter's name replaced by its place: which scope declares it, innermost first, and
-      where in that scope's list. A tuple element's name stays, even one a generic parameter has, and so does a
-      function pointer's syntax.
+      where in that scope's list. A token that can't name a generic parameter stays (`dotnetNeverGeneric`).
     params: [{name: tokens, type: list<string>}, 'scopes']
     returns: list<string>
     body: |-
-      lists.enumerate(tokens).map(e, dotnetTupleName(tokens, e[0]) || dotnetPointerSyntax(tokens, e[0])
-        ? e[1] : dotnetGenericNumber(e[1], scopes))
+      lists.enumerate(tokens).map(e, dotnetNeverGeneric(tokens, e[0]) ? e[1] : dotnetGenericNumber(e[1], scopes))
+  dotnetNeverGeneric:
+    description: >-
+      Whether token `i` can't name a generic parameter, even one with its name: a tuple element's name, a function
+      pointer's syntax, or a generic type's name, which type arguments follow (a generic parameter takes none), such as
+      `Item` in `Item<System.Int32>`, written without `global::`.
+    params: [{name: tokens, type: list<string>}, {name: i, type: int}]
+    returns: bool
+    body: |-
+      dotnetTupleName(tokens, i) || dotnetPointerSyntax(tokens, i) || (i + 1 < size(tokens) && tokens[i + 1] == '<')
   dotnetPointerSyntax:
     description: >-
       Whether token `i` is a function pointer's syntax, never a generic parameter whatever their names: a keyword

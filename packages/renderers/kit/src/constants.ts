@@ -828,12 +828,6 @@ export const routeTail = 8
  * leave) has no direction to read, so it is absorbed into its neighbour.
  */
 export const shortestStretch = 0.5
-/**
- * Longest straight stub an S draws between its last turn and the arrowhead's lead-in, in drawing units, that runs on
- * into the lead-in instead: under two units, it bends from its turn's circle by less than path data's rounding, so it
- * reads as part of the turn and not a straight piece (the `link-shape` check reads a 1.5-unit stub that way).
- */
-export const leadInStub = 2
 
 // routes/tracks.ts
 

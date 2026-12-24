@@ -1158,18 +1158,17 @@ functions:
       }, situation), false, fields)
   dotnetWithoutMethodGroup:
     description: >-
-      Whether only passing arguments to a member's parameters reaches them: a class's or struct's constructor or
-      indexer, which no method group names (a method's would give a lambda the parameter's type), that no consumer can
-      override either.
+      Whether only passing arguments to a member's parameters reaches them: a class's or struct's constructor, or an
+      indexer of a type no consumer can derive from (a struct, or an effectively sealed class). No method group names
+      them (a method's would give a lambda the parameter's type), and a consumer's type can't override an indexer or,
+      by deriving and declaring an interface, implement one with it, either of which must repeat its tuple names.
     params: ['d']
     variables:
       - name: parent
         expression: parentOf(d)
-      - name: overridable
-        expression: holds(d, 'virtual') || is(d, 'abstract') || (holds(d, 'override') && !holds(d, 'sealed'))
     body: |-
-      kind(d) in ['constructor', 'property'] && kindOf(variables.parent) in ['class', 'struct']
-        && (!variables.overridable || is(variables.parent, 'sealed'))
+      kindOf(variables.parent) in ['class', 'struct']
+        && (kind(d) == 'constructor' || (kind(d) == 'property' && is(variables.parent, 'sealed')))
   dotnetTokens:
     description: >-
       A type's text, as Roslyn writes it, in tokens: each delimiter (`(`, `)`, `<`, `>`, `[`, `]`, `,`, `*`, `?` and a

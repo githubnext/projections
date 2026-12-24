@@ -105,7 +105,7 @@ the names of its generic parameters, and classifies the change by what differs:
 | What differs | Rule | Classification |
 |---|---|---|
 | Only the names of generic parameters | `type-parameter-name` | `compatible` |
-| Only tuple element names, in a parameter passed by value to a constructor or indexer that consumers can't override or implement, outside any generic argument or function pointer | `compile-time-type` | `compatible` |
+| Only tuple element names, in a parameter passed by value to a constructor, or to an indexer of a struct or a class no consumer can derive from, outside any generic argument or function pointer | `compile-time-type` | `compatible` |
 | Only tuple element names, `dynamic` for `object`, or `nint` and `nuint` for `System.IntPtr` and `System.UIntPtr`, anywhere else | `compile-time-type` | `breaking` (source) |
 | Only the order of unmanaged calling conventions | CP0002 | `breaking` (binary) |
 | Anything else | CP0002 | `breaking` (binary, source) |
@@ -116,7 +116,9 @@ handler, a lambda's parameter (through a generic argument), and an override or
 implementation, which must repeat the names. A method's parameter is one of
 them, because a method group's type carries it: after `var f = C.M;`,
 `Use(f, t => t.a)` infers `t`'s type from `M`'s parameter. Constructors and
-indexers have no method group.
+indexers have no method group, but a consumer's class that derives from an
+indexer's class can declare an interface the inherited indexer implements, which
+must repeat the names too.
 
 Each classification rests on consumers that were compiled against revision A and
 run; run again, without recompiling, with B's assembly in place of A's; then
@@ -138,7 +140,8 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | | `var f = C.M; Use(f, t => t.a)` | runs | CS1061 | |
 | Tuple names in a constructor's parameter | `new C((1, 2))`, and `base((a: 1, b: 2))` | runs | compiles | `compatible` |
 | Tuple names in a sealed type's indexer parameter | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
-| Tuple names in a sealed override indexer's parameter, or a virtual indexer's in a class no consumer can derive from | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
+| Tuple names in the parameter of a virtual indexer in a class no consumer can derive from | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
+| Tuple names in a sealed override or non-virtual indexer's parameter, in a class consumers can derive from | `c[(a: 1, b: 2)]`; `class D : C, IIndexed;` | runs | compiles; CS8141 | `breaking` (source) |
 | Tuple names in a virtual, overriding or interface indexer's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
 | Tuple names in an abstract method's or interface method's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
 | Tuple names in a return type, `out` parameter, field, property or event | `.a`, `out var t; t.a`, `E += t => t.a` | runs | CS1061 | `breaking` (source) |

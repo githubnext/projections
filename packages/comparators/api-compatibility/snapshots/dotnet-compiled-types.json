@@ -435,7 +435,7 @@
       "correspondence": "exact",
       "id": "P:Lib.TupleSealedOverrideIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
       "status": "modified",
-      "summary": "Compatible: Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees."
+      "summary": "Breaking (source): Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs."
     },
     {
       "after": [
@@ -800,13 +800,19 @@
         "P:Lib.TupleSealedOverrideIndexer.Item(System.ValueTuple{System.Int32,System.Int32})": {
           "findings": [
             {
-              "level": "compatible",
-              "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees",
+              "kinds": [
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs",
               "rule": "compile-time-type"
             }
           ],
-          "level": "compatible",
-          "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)` only in tuple element names, which no caller sees"
+          "kinds": [
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs"
         },
         "P:Lib.TupleUnderivableIndexer.Item(System.ValueTuple{System.Int32,System.Int32})": {
           "findings": [
@@ -850,8 +856,8 @@
       },
       "counts": {
         "additive": 0,
-        "breaking": 15,
-        "compatible": 7,
+        "breaking": 16,
+        "compatible": 6,
         "unknown": 0
       },
       "ecosystem": "dotnet",

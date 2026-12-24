@@ -50,6 +50,25 @@
       }
     },
     {
+      "id": "api:Lib:P:Lib.TupleUnsealedIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
+      "change": "Tuple element names in the parameter of a non-virtual indexer in a class consumers can derive from",
+      "classification": {
+        "level": "breaking",
+        "kinds": [
+          "source"
+        ],
+        "rules": [
+          "compile-time-type"
+        ]
+      },
+      "consumers": {
+        "TupleUnsealedIndexerIndex": [],
+        "TupleUnsealedIndexerInterface": [
+          "source"
+        ]
+      }
+    },
+    {
       "id": "api:Lib:P:Lib.TupleVirtualIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
       "change": "Tuple element names in a virtual indexer's parameter",
       "classification": {
@@ -89,14 +108,19 @@
       "id": "api:Lib:P:Lib.TupleSealedOverrideIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
       "change": "Tuple element names in a sealed override indexer's parameter",
       "classification": {
-        "level": "compatible",
-        "kinds": [],
+        "level": "breaking",
+        "kinds": [
+          "source"
+        ],
         "rules": [
           "compile-time-type"
         ]
       },
       "consumers": {
-        "TupleSealedOverrideIndexerIndex": []
+        "TupleSealedOverrideIndexerIndex": [],
+        "TupleSealedOverrideIndexerInterface": [
+          "source"
+        ]
       }
     },
     {

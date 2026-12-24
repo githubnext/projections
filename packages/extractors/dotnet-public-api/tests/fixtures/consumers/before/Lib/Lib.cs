@@ -9,6 +9,7 @@ namespace Lib;
 public static class TupleMethodParameter { public static void M((int a, int b) p) { } }
 public class TupleConstructorParameter { public TupleConstructorParameter((int a, int b) p) { } }
 public sealed class TupleIndexerParameter { public int this[(int a, int b) p] => p.Item1; }
+public class TupleUnsealedIndexer { public int this[(int a, int b) p] => p.Item1; }
 public class TupleVirtualIndexer { public virtual int this[(int a, int b) p] => p.Item1; }
 public class TupleOverrideIndexer : TupleVirtualIndexer { public override int this[(int a, int b) p] => p.Item2; }
 public class TupleSealedOverrideIndexer : TupleVirtualIndexer { public sealed override int this[(int a, int b) p] => p.Item2; }

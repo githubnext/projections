@@ -381,7 +381,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 15, additive: 0, compatible: 7, unknown: 0}
+          counts: {breaking: 16, additive: 0, compatible: 6, unknown: 0}
     snapshot: snapshots/dotnet-compiled-types.json
   - name: Go type rules
     before: fixtures/go-types-before.json

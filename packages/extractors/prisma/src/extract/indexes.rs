@@ -2,10 +2,51 @@
 
 use super::builder::Builder;
 use super::{column_id, column_name, has_column, id, table_id};
-use crate::model::{Index, IndexKind, Model};
+use crate::model::{Index, IndexField, IndexKind, Model};
 use anyhow::Result;
 use projections_extractor_sdk::stable;
 use serde_json::{Map, Value, json};
+
+/// A field's column with its order after it (`placed_at desc nulls last`), or its column alone.
+fn ordered(model: &Model, field: &IndexField) -> String {
+    let name = column_name(model, &field.name);
+    match field.sort {
+        Some(sort) => format!("{name} {sort}"),
+        None => name.to_owned(),
+    }
+}
+
+/// What a Prisma 8 index has besides its columns: ` using <type>` and ` where <predicate>`, each when it has it.
+fn qualifiers(index: &Index) -> String {
+    let mut result = String::new();
+    if let Some(method) = &index.method {
+        result.push_str(&format!(" using {method}"));
+    }
+    if let Some(predicate) = &index.predicate {
+        result.push_str(&format!(" where {predicate}"));
+    }
+    result
+}
+
+/// What identifies an index Prisma 8 named itself (one with a prefix), always: its columns, each with its order
+/// (`["placed_at desc nulls last"]`), or an expression index's prefix, then its qualifiers (`["slug"] using hash`).
+fn generated_identity(model: &Model, index: &Index, prefix: &str) -> String {
+    let base = match index.expression {
+        Some(_) => prefix.to_owned(),
+        None => stable(&json!(index.fields.iter().map(|field| ordered(model, field)).collect::<Vec<_>>())),
+    };
+    format!("{base}{}", qualifiers(index))
+}
+
+/// The label of an index Prisma 8 named itself: its kind, its columns with their orders (or its SQL), and its
+/// qualifiers (`index (placed_at desc) using btree`).
+fn generated_label(model: &Model, index: &Index, kind: &str) -> String {
+    let shown = match &index.expression {
+        Some(expression) => expression.clone(),
+        None => index.fields.iter().map(|field| ordered(model, field)).collect::<Vec<_>>().join(", "),
+    };
+    format!("{kind} ({shown}){}", qualifiers(index))
+}
 
 pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Result<()> {
     let table = table_id(model);
@@ -33,11 +74,19 @@ pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Resu
         })
         .collect();
     let columns: Vec<&str> = index.fields.iter().map(|field| column_name(model, &field.name)).collect();
-    let identity = id(
-        "constraint",
-        &[&table, kind, &index.db_name.clone().unwrap_or_else(|| stable(&json!(columns)))],
-    );
-    let label = index.db_name.clone().unwrap_or_else(|| format!("{kind} ({})", columns.join(", ")));
+    let (part, label) = match &index.prefix {
+        Some(prefix) => (generated_identity(model, index, prefix), generated_label(model, index, kind)),
+        None => (
+            index.db_name.clone().unwrap_or_else(|| stable(&json!(columns))),
+            index.db_name.clone().unwrap_or_else(|| format!("{kind} ({})", columns.join(", "))),
+        ),
+    };
+    let identity = id("constraint", &[&table, kind, &part]);
+    // A Prisma 7 name written with `map:` beside an index Prisma 8 named on the same columns, without an order, type
+    // or predicate, has the same identity: the extraction keeps the first, as @githubnext/projections-prisma does.
+    if builder.contract && builder.ids.contains(&identity) {
+        return Ok(());
+    }
     let mut data = Map::new();
     data.insert("table".into(), json!(table));
     if let Some(algorithm) = &index.algorithm {
@@ -57,6 +106,12 @@ pub(super) fn index(builder: &mut Builder, model: &Model, index: &Index) -> Resu
         _ => {}
     }
     data.insert("fields".into(), Value::Array(fields));
+    if let Some(expression) = &index.expression {
+        data.insert("expression".into(), json!(expression));
+    }
+    if let Some(predicate) = &index.predicate {
+        data.insert("where".into(), json!(predicate));
+    }
     data.insert("databaseName".into(), json!(index.db_name));
     let constraint = builder.entity("constraint", identity, &label, Value::Object(data), index.span)?;
     builder.relationship("contains", &table, &constraint, "", None, index.span)?;

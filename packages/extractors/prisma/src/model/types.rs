@@ -117,12 +117,24 @@ pub struct Index {
     pub algorithm: Option<String>,
     pub clustered: Option<bool>,
     pub span: Span,
+    /// A Prisma 8 contract's index that Prisma named itself: the prefix it hashed into the name (`orders_placed_at_idx`
+    /// of `orders_placed_at_idx_3f9a0c21`). Such an index is identified by its columns with their orders and its
+    /// qualifiers ([`Index::method`], [`Index::predicate`]), or by this prefix in place of an expression index's columns.
+    pub prefix: Option<String>,
+    /// A Prisma 8 contract's index type as the contract writes it (`hash`, `fullText`).
+    pub method: Option<String>,
+    /// A partial index's predicate, the SQL of its `where:`.
+    pub predicate: Option<String>,
+    /// An expression index's SQL, in place of fields.
+    pub expression: Option<String>,
 }
 
 #[derive(Debug)]
 pub struct IndexField {
     /// The Prisma field name.
     pub name: String,
+    /// `asc` or `desc`, with a Prisma 8 nulls placement after it when the index gives one (`desc nulls last`, `nulls
+    /// first`).
     pub sort: Option<&'static str>,
     pub length: Option<u64>,
     pub operator_class: Option<String>,

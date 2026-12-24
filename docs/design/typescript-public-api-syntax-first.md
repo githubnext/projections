@@ -453,6 +453,31 @@ it's reached, would bound the time for certain, but would change text depending
 on what was rendered first, so it isn't proposed unless the measurements need
 it.
 
+### Third run
+
+With the second run's fixes, syntax first was faster than checked on zod (0.90×
+installed, 0.87× without dependencies) and used less memory. Both of
+excalidraw's largest definitions finished with dependencies installed (80 s and
+37 s), with no ID or printed differences, and main's checked analysis matched
+the prototype's in all 50 runs where both succeeded. Without dependencies, both
+definitions still ran out of a 4 GiB heap within about a minute, where checked
+fails in seconds on TypeScript's errors.
+
+The likely cause is the lists of unresolved types the memory keeps. A remembered
+expansion kept every unresolved type it met as often as it met it, replays
+included, and each replay pushed its whole list into every collection around it,
+so the lists multiplied with how deeply expansions nest. With dependencies
+installed the lists are empty, which is why only the bare runs abort; and the
+abort came sooner than in the second run, which had no such lists. Each
+collection now keeps a type once (a class's members each take what they met),
+with the same output. On a synthetic shape without dependencies, peak memory
+falls from 677 MiB to 363 MiB and the longest list from 2,299 entries to 27, but
+that shape never ran out of heap, so excalidraw needs measuring again. If it
+still does,
+[`tools/scripts/gc-object-stats.mjs`](../../tools/scripts/gc-object-stats.mjs)
+summarizes what V8's `--trace-gc-object-stats` logged as alive at the last
+collection.
+
 **Still open:**
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they

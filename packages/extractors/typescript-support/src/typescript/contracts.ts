@@ -83,13 +83,17 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
       .toSorted((a, b) => textOrder(a.text, b.text))
     return {text: written, union}
   }
-  /** A type as the checker gives it: its text and its union constituents. */
-  const checkerFact = (value: ts.Type, expand?: ts.Symbol): {text: string; union: ReturnType<typeof constituent>[]} => {
+  /** A type's union constituents as the checker gives them. */
+  const checkerUnion = (value: ts.Type, expand?: ts.Symbol): ReturnType<typeof constituent>[] => {
     // As signatures write them: an enum spelled by name is one constituent, so a member added to it changes it alone.
     const constituents = value.isUnion() ? text.constituents(value.types) : [value]
     // A type alias's one constituent is the type it names, written out as its text is, not by the alias's name.
     const alias = !value.isUnion() && expand !== undefined && (expand.flags & ts.SymbolFlags.TypeAlias) !== 0
-    const union = constituents.map(item => constituent(item, alias ? expand : undefined)).toSorted((a, b) => textOrder(a.text, b.text))
+    return constituents.map(item => constituent(item, alias ? expand : undefined)).toSorted((a, b) => textOrder(a.text, b.text))
+  }
+  /** A type as the checker gives it: its text and its union constituents. */
+  const checkerFact = (value: ts.Type, expand?: ts.Symbol): {text: string; union: ReturnType<typeof constituent>[]} => {
+    const union = checkerUnion(value, expand)
     return {text: type(value, new Set(), expand), union}
   }
   /**
@@ -101,7 +105,8 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
   const syntaxFact = (value: ts.Type, expand: ts.Symbol | undefined, node: ts.TypeNode): Json | undefined => {
     const {value: written, unresolved} = text.collect(() => text.written(node, new Set()))
     if (written === undefined) return undefined
-    if (!unresolved.length) return {...checkerFact(value, expand), text: written}
+    // The text is the declaration's; only the checker's constituents are needed.
+    if (!unresolved.length) return {text: written, union: checkerUnion(value, expand)}
     const whole = unwrap(node)
     const union = (ts.isUnionTypeNode(whole) ? whole.types : [whole])
       .map(member => {

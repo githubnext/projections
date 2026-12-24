@@ -624,7 +624,8 @@ isn't in the package's tsconfig program (see the first run, above).
   on one side only is a real difference (a type resolved on one side and not the
   other) and classifies `unknown`. Extractions from before the switch have no
   marks because they either succeeded with every type resolved or failed.
-- **Rollout, readers first:**
+- **Rollout, readers first** (the first sketch; the
+  [adoption plan](#adoption-plan) below replaces it):
   1. The `api-compatibility` rule, and the renderer showing a marked declaration
      as such (not prototyped).
   2. Syntax first as an option (`ANALYSIS.syntaxFirst`, as prototyped), and a
@@ -636,6 +637,72 @@ isn't in the package's tsconfig program (see the first run, above).
      (#1667's, the implicit-any rules) with the checked analysis itself, or keep
      it as an option for teams that want an extraction to fail on any type
      error.
+
+## Adoption plan
+
+Seven measurements of eight repositories found no ID differences between the
+analyses, no `printed` differences, and every defect they found is fixed with a
+fixture. With dependencies installed, syntax first now takes at most checked's
+time everywhere measured (0.80× on vite, 0.93× to 0.98× on excalidraw); without
+them it extracts where checked fails. This is how it would ship, if adopted. It
+replaces the rollout sketched under Migration.
+
+**What changes in `typescript-public-api`.**
+
+- Exports, declarations and members are read from the syntax; a type a
+  declaration writes is written as written, and the checker gives only what
+  syntax can't (inferred types, what a re-export or alias resolves to).
+- A type that doesn't resolve marks the declaration that uses it
+  (`contract.native.unresolved`) with a limitation, instead of failing the
+  extraction. Only an entry point that can't be found or parsed fails it.
+- Signatures change once, mostly shorter, as written: 4% to 13% of a
+  repository's entities. IDs and `printed` don't change.
+- `api-compatibility` classifies a modified declaration marked on either side as
+  `unknown`, unless a finding is breaking.
+- The extractor's version changes, so a comparison across it attributes the
+  changed signatures to the version
+  ([0048](../../.decisions/0048-deprecation-optional-before-1-0.md)).
+
+**How it's gated.** Three pull requests, readers first:
+
+1. The `api-compatibility` rule for `unresolved`, and the `api` renderer showing
+   a marked declaration as one whose types the extraction couldn't read. No
+   extractor changes, so no output changes.
+2. Syntax first behind a definition input, `inputs.analysis`: `"checked"`, the
+   default, or `"syntax-first"`, with its fixtures and the measurement script.
+   Output changes only for a projection that opts in. A release goes out with it
+   opt-in, so teams can try it on their own repositories.
+3. In a later release, `"syntax-first"` becomes the default; `"checked"` keeps
+   today's behavior. A decision record goes with it, in `.decisions/`, on the
+   principle (syntax first, failures local) and the decisions it touches (0017's
+   "an honest `unknown`", 0043's one-sided rules).
+
+The shared improvements the measurements produced are already on `main` and help
+the checked analysis too: the expansion memory
+([#1743](https://github.com/githubnext/projections/pull/1743),
+[#1786](https://github.com/githubnext/projections/pull/1786)).
+
+**What the release note says** (the third pull request, `behaviour-changes`):
+
+> - **`typescript-public-api` reads the public API from its syntax and no longer
+>   fails on types it can't resolve** (#…). A declaration whose types the
+>   extraction couldn't read, because a dependency isn't installed, code isn't
+>   generated or the code doesn't type-check, is marked
+>   (`contract.native.unresolved`) and listed in the extraction's limitations,
+>   and `api-compatibility` classifies a change to it as `unknown`; the
+>   extraction fails only when an entry point can't be found or parsed. Types
+>   are written as the source writes them, so the first comparison across this
+>   upgrade shows some signatures modified, attributed to the extractor's new
+>   version; their contracts and IDs are unchanged. To keep failing on any type
+>   error, set `inputs.analysis` to `"checked"`.
+
+**What happens to `checked`.** It stays, as the input's other value: for a team
+that wants an extraction to fail when its API doesn't type-check, which is the
+open question below. It keeps its behavior, including its exceptions (#1667's
+ignored optional peer and the implicit-`any` rules); they don't grow further,
+since a case one would have covered is a mark under syntax first. Whether to
+remove it is decided later, from how many projections set it, and per 0048 needs
+no deprecation period before 1.0.
 
 ## Open questions
 

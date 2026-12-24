@@ -81,6 +81,21 @@ test("a document's fields are offered as badges (scalars and lists) and colors (
   )
 })
 
+test("a field's exact numbers badge, color and size cards as numbers, and their changes are never hidden", async () => {
+  const max = {exactNumber: '9223372036854775807'}
+  const one = entity('db', 'store', {connections: max, ports: [5432, max], name: {'~exactNumber': 'x'}})
+  assert.deepEqual(badgeValues(one, 'connections'), ['9223372036854775807'])
+  assert.deepEqual(badgeValues(one, 'ports'), ['5432', '9223372036854775807'])
+  assert.deepEqual(badgeValues(one, 'name'), [])
+  assert.equal(colorValue(one, '/data/connections'), '9223372036854775807')
+  const was = extraction([entity('db', 'store', {connections: 10})], [])
+  const now = extraction([entity('db', 'store', {connections: max})], [])
+  const sized = comparisonModel(was, now, await engine.compare(was, now))
+  assert.deepEqual(factFields(sized).numbers, ['connections'])
+  // A header can't tell two exact numbers apart, so their change keeps its own line.
+  assert.deepEqual(shownMetrics(sized.entities[0], [{field: 'connections', unit: 'connections'}]), [])
+})
+
 test('badges and colors read lists, strings, numbers and booleans', () => {
   const read = after.entities[2]
   assert.deepEqual(badgeValues(read, 'capabilities'), ['jsonValue'])

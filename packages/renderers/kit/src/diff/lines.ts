@@ -1,5 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {isExactNumber, unescapeReserved, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, fieldStatus, sameValue} from './fields.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
@@ -171,14 +171,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * What differs between two values, down to the leaves: objects by key
  * (`hardwareProfile.vmSize`) and arrays of the same length by index
  * (`ingress[0].from_port`), in key order; anything else, or arrays whose
- * length changed, whole.
+ * length changed, whole. An exact number is a leaf (`limits.max`, never
+ * `limits.max.exactNumber`).
  */
 export function leafChanges(a: unknown, b: unknown, path: string): {key: string; before: unknown; after: unknown}[] {
   if (sameValue(a, b)) return []
-  if (isRecord(a) && isRecord(b)) {
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+  // An exact number is a leaf, a number; a real object escaped because it looks like one reads as its document wrote it.
+  const [x, y] = [unescapeReserved(a), unescapeReserved(b)]
+  if (isRecord(x) && isRecord(y) && !isExactNumber(a) && !isExactNumber(b)) {
+    return [...new Set([...Object.keys(x), ...Object.keys(y)])]
       .toSorted()
-      .flatMap(key => leafChanges(a[key], b[key], path ? `${path}.${key}` : key))
+      .flatMap(key => leafChanges(x[key], y[key], path ? `${path}.${key}` : key))
   }
   if (Array.isArray(a) && Array.isArray(b) && a.length === b.length && path) {
     return a.flatMap((value, index) => leafChanges(value, b[index], `${path}[${index}]`))

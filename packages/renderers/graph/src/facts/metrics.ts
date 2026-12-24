@@ -1,4 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
+import {isExactNumber} from '@githubnext/projections-renderer-sdk/presentation'
 import {isCardIconName, type CardMetric, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {fieldPointer, numberValue, pointerField} from './fields.js'
 import {compactNumbers} from './numbers.js'
@@ -20,10 +21,14 @@ export function metricFields(options: unknown): MetricField[] {
   })
 }
 
-/** Suppress a metric's field change only when its values can actually be represented in the header. */
+/**
+ * Suppress a metric's field change only when its values can actually be represented in the header: never an exact
+ * number, whose header value is only its nearest double, so its change line says it exactly.
+ */
 export function shownMetrics(row: {before?: Entity | undefined; after?: Entity | undefined}, fields: readonly MetricField[]) {
+  const represented = (side: Entity, field: string) => numberValue(side, field) !== undefined && !isExactNumber(side.data?.[field])
   return fields
-    .filter(({field}) => [row.before, row.after].every(side => side?.data?.[field] === undefined || numberValue(side, field) !== undefined))
+    .filter(({field}) => [row.before, row.after].every(side => side?.data?.[field] === undefined || represented(side, field)))
     .map(({field}) => field)
 }
 

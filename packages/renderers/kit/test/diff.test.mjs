@@ -192,6 +192,39 @@ test('field changes compare values structurally and show them verbatim', () => {
   assert.equal(formatValue(undefined), 'null')
 })
 
+test('an exact number is written as its number, told apart from its digits as a string, and never walked into', () => {
+  const max = {exactNumber: '9223372036854775807'}
+  assert.equal(formatValue(max), '9223372036854775807')
+  assert.equal(formatValue({exactNumber: '1e+308'}), '1e+308')
+  assert.equal(valueLiteral([1, max]), '[1, 9223372036854775807]')
+  assert.equal(valueLiteral({maximum: max, minimum: 0}), '{ maximum: 9223372036854775807, minimum: 0 }')
+  // A real object escaped because it looks like one reads as its document wrote it, never as a number.
+  assert.equal(formatValue({'~exactNumber': '12'}), '{ exactNumber: "12" }')
+  assert.equal(formatValue({'~~exactNumber': 5}), '{ "~exactNumber": 5 }')
+  // A number that became its digits as a string still shows the change.
+  assert.deepEqual(formatChange(max, '9223372036854775807'), {before: '9223372036854775807', after: '"9223372036854775807"'})
+  assert.deepEqual(formatChange(max, {exactNumber: '9223372036854775806'}), {
+    before: '9223372036854775807',
+    after: '9223372036854775806',
+  })
+  assert.deepEqual(listMembers([max], [max, 1]), {added: ['1'], removed: []})
+  assert.equal(listMembers([max], ['9223372036854775807']), undefined)
+  // A changed exact number inside an object is the field's change, not its `exactNumber` key's.
+  const bounds = value => ({schema: {maximum: value, title: 'Priority', nested: {deep: [1, 2, 3]}}})
+  assert.deepEqual(
+    fieldLines(
+      {
+        id: 'crd',
+        status: 'modified',
+        before: {id: 'crd', kind: 'crd', label: 'crd', data: {values: bounds(max)}},
+        after: {id: 'crd', kind: 'crd', label: 'crd', data: {values: bounds({exactNumber: '1e+308'})}},
+      },
+      {object: 'values'},
+    ),
+    [{key: 'schema.maximum', before: '9223372036854775807', after: '1e+308'}],
+  )
+})
+
 test('a changed value is a short literal, its shape or the paths that changed in it, never JSON', () => {
   // Scalars as themselves; short lists and flat objects as literals, as code writes them: strings quoted, keys in order.
   assert.equal(formatValue(3), '3')

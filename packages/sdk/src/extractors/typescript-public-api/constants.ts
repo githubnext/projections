@@ -43,3 +43,5 @@ export const UNNAMED_SIDE = {static: 'static:', instance: ''} as const
 export const OBJECT_TYPE = {open: '{ ', close: ' }', empty: '{}'} as const
 /** The text between an object type's members, as its type is written. */
 export const MEMBER_SEPARATOR = '; '
+/** The text between an object type's member's key and its type. */
+export const KEY_SEPARATOR = ': '

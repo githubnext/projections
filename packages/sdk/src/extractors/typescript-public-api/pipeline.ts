@@ -41,7 +41,7 @@ import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
-import {strippedExport} from './internal-exports.ts'
+import {newReporters, strippedExport} from './internal-exports.ts'
 import {withoutInternalEnumMembers} from './internal-enums.ts'
 
 /** A named step of typescript-public-api's composition. */
@@ -258,12 +258,13 @@ export function stripInternal(): ApiStage {
 function withoutStrippedExports(api: Api): void {
   const stripped = new Set(api.exports.filter(item => strippedInternal(api, item.checker, item.symbol) || strippedExport(api, item)))
   if (!stripped.size) return
-  for (const item of stripped) api.remove(item.id)
+  // An ID a kept variant shares (a format condition's) is drawn again from it.
+  const removed = new Set([...stripped].map(item => item.id).filter(drawn => api.has(drawn)))
+  for (const drawn of removed) api.remove(drawn)
   const kept = api.exports.filter(item => !stripped.has(item))
   api.exports = reporting(kept)
   const surfaces = new Map<string, string>()
-  for (const [index, item] of api.exports.entries()) {
-    if (kept[index]?.reported || !item.reported || api.has(item.id)) continue
+  for (const item of newReporters(api, kept, removed)) {
     declare(api, item, surfaces)
     if (api.declaration(item.id)?.description.structured) drawMembers(api, item.id)
   }

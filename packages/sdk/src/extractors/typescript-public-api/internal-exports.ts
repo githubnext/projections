@@ -38,15 +38,17 @@ function immediate(checker: TypeScript.TypeChecker, alias: TypeScript.Symbol): T
 }
 
 /**
- * Whether an alias's declaration is a specifier of, or is, an export or import-equals statement that the project
+ * Whether an alias's declaration is a specifier of, or is, an export, export assignment or import-equals statement that the project
  * emitting its file strips (`strippedDeclaration`).
  */
 function internalStatement(api: Api, checker: TypeScript.TypeChecker, declaration: TypeScript.Declaration): boolean {
   const ts = api.analysis.compiler
   if (ts.isExportSpecifier(declaration)) return strippedDeclaration(api, checker, declaration.parent.parent)
   if (ts.isNamespaceExport(declaration)) return strippedDeclaration(api, checker, declaration.parent)
-  // `export import Alias = Namespace.Value` is a statement of its own.
-  if (ts.isImportEqualsDeclaration(declaration)) return strippedDeclaration(api, checker, declaration)
+  // `export import Alias = Namespace.Value` and `export default local` are statements of their own.
+  if (ts.isImportEqualsDeclaration(declaration) || ts.isExportAssignment(declaration)) {
+    return strippedDeclaration(api, checker, declaration)
+  }
   return false
 }
 
@@ -62,4 +64,15 @@ function starsOnly(api: Api, checker: TypeScript.TypeChecker, source: TypeScript
     return target !== undefined && checker.getExportsOfModule(target).some(exported => exported.name === name)
   })
   return exporting.length > 0 && exporting.every(statement => strippedDeclaration(api, checker, statement))
+}
+
+/**
+ * The exports `api` reports now that weren't drawn: those that report a declaration only since the stripped exports
+ * left (`before`, the kept exports as they were), and those sharing an ID the stripped ones `removed` were drawn under.
+ */
+export function newReporters(api: Api, before: readonly Export[], removed: ReadonlySet<string>): Export[] {
+  return api.exports.filter((item, index) => {
+    const reportsNow = !before[index]?.reported || removed.has(item.id)
+    return reportsNow && item.reported && !api.has(item.id)
+  })
 }

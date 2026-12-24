@@ -3,7 +3,7 @@
 import type * as TypeScript from 'typescript'
 import {enumDeclaration, type Json} from '@githubnext/projections-typescript-support/api'
 import type {Api, Declaration} from './api.ts'
-import {OBJECT_TYPE, MEMBER_SEPARATOR} from './constants.ts'
+import {KEY_SEPARATOR, MEMBER_SEPARATOR, OBJECT_TYPE} from './constants.ts'
 import {strippedDeclaration, stripsInternal} from './internal.ts'
 
 /**
@@ -38,9 +38,7 @@ function withoutEntries(contract: Json | undefined, keys: ReadonlySet<string>): 
   if (typeof type !== 'object' || type === null || Array.isArray(type) || typeof type.text !== 'string') return contract
   const text = type.text
   if (!text.startsWith(OBJECT_TYPE.open) || !text.endsWith(OBJECT_TYPE.close)) return contract
-  const entries = topLevel(text.slice(OBJECT_TYPE.open.length, -OBJECT_TYPE.close.length)).filter(
-    entry => !keys.has(entry.slice(0, entry.indexOf(': '))),
-  )
+  const entries = topLevel(text.slice(OBJECT_TYPE.open.length, -OBJECT_TYPE.close.length)).filter(entry => !keys.has(keyOf(entry)))
   const written = entries.length ? `${OBJECT_TYPE.open}${entries.join(MEMBER_SEPARATOR)}${OBJECT_TYPE.close}` : OBJECT_TYPE.empty
   return {...contract, type: {...type, text: written}}
 }
@@ -61,4 +59,16 @@ function topLevel(body: string): string[] {
   }
   entries.push(body.slice(start))
   return entries
+}
+
+/** An object type member's key, as written before its `: `: a quoted key whole, though it holds `: ` itself. */
+function keyOf(entry: string): string {
+  let quoted = false
+  for (let index = 0; index < entry.length; index++) {
+    const character = entry[index]
+    if (character === '\\' && quoted) index++
+    else if (character === '"') quoted = !quoted
+    else if (!quoted && entry.startsWith(KEY_SEPARATOR, index)) return entry.slice(0, index)
+  }
+  return entry
 }

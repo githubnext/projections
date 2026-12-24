@@ -208,7 +208,12 @@ the compiler, so they aren't here either. Each declaration follows the
 for its files, the program's for the rest. An export an `@internal` re-export
 leaves out is reported under another entry that still exports it publicly, such
 as a wildcard subpath. Without `stripInternal`, `@internal` declarations are the
-API, as the compiler emits them.
+API, as the compiler emits them. Not yet stripped: a call, construct or index
+signature, or a constructor, a subtype inherits from an `@internal` one; an
+`@internal` member of a namespace's value or of an interface a namespace of
+types holds; a getter's `@internal` setter (the property reads as `readonly`);
+an `@internal` value merged into a public type; and an `@internal`
+`export * from …` in a barrel an entry point's own `export *` reaches.
 
 Limitations: this is a static checker surface, not a declaration emitter or
 complete ABI compatibility checker. Overload order is conservatively preserved

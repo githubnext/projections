@@ -188,6 +188,12 @@ export enum Level {
   High = 2,
 }
 
+export enum Quoted {
+  /** @internal */
+  "a: b" = 1,
+  shown = 2,
+}
+
 export enum Hidden {
   /** @internal */
   Only = 'only',
@@ -227,6 +233,7 @@ test('under stripInternal, a kept declaration is described as its declaration fi
   assert.equal(stripped.get('Level')?.signature, 'enum Level { Low = 0, High = 2 }')
   assert.doesNotMatch(JSON.stringify(stripped.get('Level')?.contract), /Secret/u)
   assert.equal(stripped.get('Hidden')?.signature, 'enum Hidden {}')
+  assert.doesNotMatch(JSON.stringify(stripped.get('Quoted')), /a: b/u)
   assert.match(JSON.stringify(stripped.get('Hidden')?.contract), /"text":"\{\}"/u)
   const kept = await dataOf(t, false)
   assert.deepEqual(native(kept.get('Branded')), {nominalBrand: true, staticNominalBrand: true})
@@ -268,6 +275,25 @@ test('under stripInternal, what only an @internal export statement exports is no
   assert.deepEqual([...kept].toSorted(), ['Inner', 'aliased', 'both', 'kept', 'local', 'named', 'space', 'starred'])
 })
 
+/** `files` written to a scratch checkout and extracted as the built-in reads the definition's `inputs`. */
+async function extractRead(t: TestContext, files: Record<string, string>, inputs: Record<string, string>): Promise<Extraction> {
+  const root = scratch(t, 'read-')
+  writeFiles(root, files)
+  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs}
+  const context: ExtractorContext = {
+    extractor: 'typescript-public-api',
+    files: Object.keys(files),
+    toolchain: {checkout},
+    input: {
+      protocolVersion: 0,
+      projection: {id: 'api', definition},
+      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
+      capabilities: {trusted: false, network: false},
+    },
+  }
+  return extractDefinition(context)
+}
+
 /** Two composite projects: B, built with `stripInternal`, re-exports what A, built without it, emits. */
 const referenced = {
   'packages/a/package.json': JSON.stringify({name: '@fixture/a', type: 'module', exports: {'.': './src/index.ts'}}),
@@ -294,21 +320,7 @@ const referenced = {
 }
 
 test("a re-export of another project's declaration is stripped by that project's stripInternal, not the reader's", async t => {
-  const root = scratch(t, 'referenced-')
-  writeFiles(root, referenced)
-  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {tsconfig: 'packages/b/tsconfig.json'}}
-  const context: ExtractorContext = {
-    extractor: 'typescript-public-api',
-    files: Object.keys(referenced),
-    toolchain: {checkout},
-    input: {
-      protocolVersion: 0,
-      projection: {id: 'api', definition},
-      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
-      capabilities: {trusted: false, network: false},
-    },
-  }
-  const extraction = await extractDefinition(context)
+  const extraction = await extractRead(t, referenced, {tsconfig: 'packages/b/tsconfig.json'})
   const names = extraction.entities.map(entity => entity.label).toSorted()
   assert.deepEqual(names, ['helperA', 'pubA', 'pubB'])
 })
@@ -322,4 +334,24 @@ test('an export an @internal root re-export leaves out is reported by the public
   const extraction = await extract(t, files, {printed: false, entrypoints: {'.': 'src/index.ts', './*': 'src/*.ts'}})
   const found = extraction.entities.map(entity => entity.id.slice(`ts-api:${encodeURIComponent(PACKAGE)}:`.length)).toSorted()
   assert.deepEqual(found, ['.%2Ffoo:Foo', '.%2Ffoo:Foo:instance:x', '.:rootPub'])
+})
+
+test('under stripInternal, an @internal export default of a local is left out', async t => {
+  const source = 'const local = 1\n/** @internal */\nexport default local\nexport const kept = 2\n'
+  const stripped = await extract(t, {'tsconfig.json': tsconfig(true), 'src/index.ts': source}, {printed: false})
+  assert.deepEqual([...ids(stripped)].toSorted(), ['kept'])
+})
+
+test('a format condition that stays public keeps the export another condition marks @internal', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: PACKAGE, type: 'module', exports: {'.': {import: './src/esm.ts', require: './src/cjs.ts'}}}),
+    'tsconfig.json': tsconfig(true),
+    'src/esm.ts': 'export const value: string = ""\n',
+    'src/cjs.ts': 'const value: string = ""\n/** @internal */\nexport { value }\n',
+  }
+  const found = await extractRead(t, files, {})
+  assert.deepEqual(
+    found.entities.map(entity => entity.label),
+    ['value'],
+  )
 })

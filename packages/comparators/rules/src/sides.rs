@@ -16,7 +16,6 @@ use cel::Value as Cel;
 use cel::common::types::{CelList, CelMap, CelMapKey, CelNull};
 use cel::common::value::Val;
 use projections_engine::{Collection, Extraction, ItemRef};
-use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 
 /// Both revisions' items, before then after.
@@ -77,11 +76,9 @@ impl<'a> Side<'a> {
                 (collection.name().to_owned(), read_or_null(reads.field(collection.name()), listed))
             })
             .collect();
-        if let Value::Object(written) = self.extraction.fields_to_json() {
-            for (name, value) in written {
-                let converted = read_or_null(reads.field(&name), || val(to_cel(&value)));
-                fields.push((name, converted));
-            }
+        let written = self.extraction.fields_to_json();
+        for (name, value) in written.as_object().into_iter().flatten() {
+            fields.push((name.clone(), read_or_null(reads.field(name), || val(to_cel(value)))));
         }
         map(fields)
     }

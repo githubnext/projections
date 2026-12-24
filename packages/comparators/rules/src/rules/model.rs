@@ -417,3 +417,22 @@ impl Rules {
         all
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Reads;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn reading_nothing_at_a_path_records_nothing() {
+        let mut reads = Reads::None;
+        reads.read(&["entities", "label"], &Reads::None);
+        assert_eq!(reads, Reads::None);
+        let mut fields = Reads::Fields(BTreeMap::from([("id".to_owned(), Reads::All)]));
+        let before = fields.clone();
+        fields.read(&["label"], &Reads::None);
+        assert_eq!(fields, before);
+        fields.read(&["label"], &Reads::All);
+        assert_eq!(fields.field("label"), Reads::All);
+    }
+}

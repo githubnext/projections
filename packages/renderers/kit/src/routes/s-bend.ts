@@ -21,6 +21,7 @@ import {
   arcAngleParts,
   arcHandleFactor,
   cubicPoints,
+  leadInStub,
   penultimate,
   positionTolerance,
   routeRadius,
@@ -161,12 +162,13 @@ export function sBend(start: Point, end: Point, axis: Point, options: RouteOptio
   const hasRun = Math.abs(across) - 2 * rise > shortestStretch
   const runEnd = hasRun ? add(runStart, side, Math.abs(across) - 2 * rise) : runStart
   const turnOut = add(add(runEnd, axis, reach), side, rise)
-  const stubOut = dot({x: finish.x - turnOut.x, y: finish.y - turnOut.y}, axis) > shortestStretch
+  // A stub too short to read as straight beside its turn runs on into the lead-in (`leadInStub`).
+  const stubOut = dot({x: finish.x - turnOut.x, y: finish.y - turnOut.y}, axis) > (lead ? leadInStub : shortestStretch)
   let route: Spline = stubIn ? lineSpline(start, turnIn) : [start]
   route = joinSplines(route, arc(turnIn, runStart, axis, heading, radius, angle))
   if (hasRun) route = joinSplines(route, lineSpline(runStart, runEnd))
-  // A stub too short to draw before the lead-in is part of the lead-in, which runs on along the same line: the turn
-  // keeps its radius. Without a lead-in the turn ends at the finish.
+  // A stub too short to draw, or to read as straight, before the lead-in is part of the lead-in, which runs on along the
+  // same line: the turn keeps its radius. Without a lead-in the turn ends at the finish.
   const short = dot({x: finish.x - turnOut.x, y: finish.y - turnOut.y}, axis)
   // On the line into the finish, where the turn ends along the axis.
   let outEnd = finish

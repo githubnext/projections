@@ -875,6 +875,28 @@ test('an S whose last turn stops within half a unit of its lead-in keeps its rad
   assert.ok(largestKink(route) < 0.5)
 })
 
+test('an S never draws a stub of under two units between its last turn and its lead-in: it runs on into the lead-in', () => {
+  // The database view's foreign key as a scope switch moves its row from 54 to 86 and back: shallow turns of 20.5 stop
+  // 0.5 to 2 units short of the lead-in partway, a stub that reads as part of its turn (`link-shape` read 68° curves).
+  const stubs = []
+  for (let step = 0; step <= 320; step++) {
+    const y = 54 + step / 10
+    const route = sBend({x: 506, y}, {x: 440, y: 54}, {x: -1, y: 0}, {radius: 28})
+    const end = route.at(-1)
+    const straights = straightSegments(route)
+    const lead = straights.at(-1)
+    assert.ok(lead && Math.abs(lead.to.x - end.x) < 1e-6 && Math.abs(lead.to.y - end.y) < 1e-6, `y ${y}: no lead-in`)
+    const before = straights.at(-2)
+    // The straight just before the lead-in, when it joins it: a stub after the last turn.
+    if (before && Math.hypot(before.to.x - lead.from.x, before.to.y - lead.from.y) < 1e-6 && before.length < 2) {
+      stubs.push(`y ${y}: ${before.length.toFixed(2)}`)
+    }
+    assert.deepEqual(diagonalStraights(route), [], `y ${y}`)
+    assert.ok(largestKink(route) < 0.5, `y ${y}: kink ${largestKink(route).toFixed(2)}`)
+  }
+  assert.deepEqual(stubs, [])
+})
+
 test('an S whose offset is just past both quarter turns still ends on its finish: the turns tighten to leave a run', () => {
   // A 49-unit band holds turns of 19.6; an offset of 39.4 leaves 0.2 across them, too short a run to draw, which the S
   // used to drop, ending 0.2 off its finish on a diagonal into the lead-in.

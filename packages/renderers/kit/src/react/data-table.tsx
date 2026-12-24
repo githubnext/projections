@@ -7,8 +7,9 @@ import {useScopeKept} from './shell/scope.js'
 import {tableSortOf, tableSortValue} from '../table-controls.js'
 import {Row} from './data-table-row.js'
 import {columnMarks} from './data-table-cell.js'
-import {equalColumns, reachesFrameEnd, tableTracks} from './data-table-tracks.js'
+import {equalColumns, firstColumnFits, reachesFrameEnd, tableTracks} from './data-table-tracks.js'
 import {useEqualColumns} from './data-table-equal.js'
+import {useSubgridRelayout} from './data-table-relayout.js'
 import {absentAt, groupPresence, rowPresence} from './data-table-presence.js'
 import {Fold, useFoldState} from './fold.js'
 import {Interactive, useSelectable} from './shell/frame.js'
@@ -293,10 +294,14 @@ export function DataTable<T>({
   const template = tableTracks(columns, statusColumn)
   // The last column reaches the frame's right edge when no Change column or spare track follows it.
   const framed = reachesFrameEnd(columns, statusColumn)
+  // A first column that fits its content wraps past its widest, as the other fitted columns do.
+  const fitsFirst = firstColumnFits(columns)
   // Columns that share one width keep it however narrow the frame.
   const table = useRef<HTMLDivElement>(null)
   const equal = useMemo(() => equalColumns(columns), [columns])
   useEqualColumns(table, equal, entries)
+  // Its rows laid out again at the columns' new widths, in WebKit too, before anything reads them.
+  useSubgridRelayout(table, entries)
   const sorted = sort && columns.some(column => column.id === sort.column && isSortable(column)) ? sort : null
   // In a still image a heading is its text (`Interactive`): nothing can sort the table there, so no button and no sort
   // mark.
@@ -393,6 +398,7 @@ export function DataTable<T>({
                 statusColumn={statusColumn}
                 headingStatus={headingStatus}
                 framed={framed}
+                fitsFirst={fitsFirst}
                 diff={diff}
                 progress={rowProgress ? rowProgress(entry.item) : progress}
                 emphasis={emphasis ? emphasis(entry.item) : 0}

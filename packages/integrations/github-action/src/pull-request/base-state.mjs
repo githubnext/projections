@@ -2,7 +2,7 @@
 // request below's run supplied no comparable base for), checked before the comment command trusts it (the index comes
 // from an artifact), and why a base wasn't compared. No dependencies.
 import {commitSha, projectionId, writerProfile} from '../lib.mjs'
-import {maxBaseRuns} from './lib.mjs'
+import {incompleteProjection, maxBaseRuns} from './lib.mjs'
 
 /** A base branch run ID: a positive integer, which the comment prints as it is. */
 const runId = value => Number.isSafeInteger(value) && value > 0
@@ -23,12 +23,12 @@ const baseFields = {
 }
 
 /**
- * A base's state, as the comment records what it shows: `missing` while it waits for one, `partial` when, in a stack,
- * the base from the pull request below's run left some projections uncompared, else the base commit.
+ * The base recorded in the comment: `missing` while it waits, `partial` when a projection is uncompared,
+ * otherwise the base commit.
  */
-export function baseState(base) {
+export function baseState({base, projections}) {
   if (base.missing) return 'missing'
-  return base.withheld?.length ? 'partial' : base.revision
+  return base.withheld?.length || projections.some(incompleteProjection) ? 'partial' : base.revision
 }
 
 /** The first of a base's optional fields that isn't as it should be, or undefined when each is. */

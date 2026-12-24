@@ -387,7 +387,7 @@ test(
 
       // The base branch is the head of pull request #3, which gets pull_request runs but never push runs. Its run's merge
       // commit has the base commit's tree, so its artifact is the base's.
-      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', stacked: 3, run: 100})
+      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', stacked: 3, run: 100, finished: [100]})
 
       // Only a projection a push run would have extracted the same is compared: a built-in reading just the base
       // commit's files (determinism pure) that examined its tree, with no build outputs, prepare steps or granted
@@ -519,7 +519,7 @@ test(
         })(),
       })
       const requests = api.state.requests.length
-      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', run: 102})
+      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', run: 102, finished: [102]})
       assert.ok(!api.state.requests.slice(requests).some(request => request.path.endsWith('/pulls') && request.search.includes('head=')))
     } finally {
       api.close()
@@ -578,7 +578,7 @@ test(
       assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
       assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
       const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
-      assert.deepEqual(plan.base, {revision: newer, ref: 'main', run: 11})
+      assert.deepEqual(plan.base, {revision: newer, ref: 'main', run: 11, finished: [11]})
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})
@@ -631,7 +631,7 @@ test("the comment command takes a stacked comparison from the run below's comple
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-stack-comment-'))
   try {
     const stack = stackedPullRequests(api, directory)
-    const post = async (triggering, base) => {
+    const post = async (triggering, base, projections) => {
       const comparisonDirectory = mkdtempSync(path.join(directory, 'comparison-'))
       const index = {
         format: 'projections.pull-request-comparison',
@@ -640,7 +640,9 @@ test("the comment command takes a stacked comparison from the run below's comple
         number: 4,
         head: {revision: stack.upperMerge, head: stack.upper, run: 200},
         base: {revision: stack.lower, ref: 'lower', stacked: 3, ...base},
-        projections: base.missing ? [] : [{id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}],
+        projections:
+          projections ??
+          (base.missing ? [] : [{id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}]),
         notes: [],
       }
       writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
@@ -691,6 +693,26 @@ test("the comment command takes a stacked comparison from the run below's comple
     assert.equal(late.status, 0, late.stderr)
     assert.match(late.stdout, /already compares all of [0-9a-f]{7}; left as it is/u)
     assert.match(api.state.comments[0].body, new RegExp(`base=${stack.lower} -->`, 'u'))
+    for (const status of ['unavailable', 'not-produced']) {
+      const incomplete = [{id: 'teams', status, notable: false}]
+      const completeBody = api.state.comments[0].body
+      const old = await post(stack.runs.lower, {run: 100, finished: [100]}, incomplete)
+      assert.equal(old.status, 0, old.stderr)
+      assert.match(old.stdout, /already compares all of [0-9a-f]{7}; left as it is/u)
+      assert.equal(api.state.comments[0].body, completeBody)
+
+      api.state.comments.splice(0)
+      api.state.runs.push({...stack.runs.lower, id: 106, event: 'push', pull_requests: []})
+      const afterDeletion = await post(stack.runs.upper, {run: 100, finished: [100]}, incomplete)
+      assert.match(afterDeletion.stdout, /has finished since; its comparison comments/u)
+      assert.equal(api.state.comments.length, 0)
+      api.state.runs.pop()
+
+      assert.equal((await post(stack.runs.lower, {run: 100}, incomplete)).status, 0)
+      assert.match(api.state.comments[0].body, /base=partial -->/u)
+      assert.equal((await post(stack.runs.lower, {run: 100})).status, 0)
+      assert.match(api.state.comments[0].body, new RegExp(`base=${stack.lower} -->`, 'u'))
+    }
     // Nor recreates the comment that comparison deleted: a push run of the base branch it didn't see finish compares.
     api.state.comments.splice(0)
     api.state.runs.push({...stack.runs.lower, id: 105, event: 'push', pull_requests: []})
@@ -821,7 +843,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
     'services.dark.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/services.dark.png',
   }
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
-  assert.ok(body.startsWith(`${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n### Projections\n`))
+  assert.ok(body.startsWith(`${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=partial -->\n### Projections\n`))
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)
   assert.match(body, /#### Teams \\<script\\>@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
   // A title is Markdown in a heading: it can't add an image or a link.

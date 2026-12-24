@@ -80,11 +80,10 @@ export function checkIndex(index) {
 
 /**
  * The comment's record of what it shows, on the line after its marker: the pull request head it compared, and the base
- * commit it compared with, `missing` while it waited for one, or `partial` when, in a stack, the base from the pull
- * request below's run left some projections uncompared (`base.withheld`).
+ * commit it compared with, `missing` while it waited for one, or `partial` when some projections went uncompared.
  */
 export function comparisonState(index) {
-  return `<!-- projections:compared head=${index.head.head} base=${baseState(index.base)} -->`
+  return `<!-- projections:compared head=${index.head.head} base=${baseState(index)} -->`
 }
 
 /** What an earlier comment recorded it shows (comparisonState): `{head, base}`, or undefined when it recorded none. */

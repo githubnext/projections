@@ -44,8 +44,12 @@ any component, as the other SDKs do with `openat` and `O_NOFOLLOW`:
 - Elsewhere, from Java 22, through the operating system's own calls, made with
   the foreign function API: `openat(O_NOFOLLOW | O_NONBLOCK)` relative to each
   directory on macOS (and on Linux, where only tests use it), and on Windows
-  each directory opened refusing a reparse point and held open without delete
-  sharing while the next opens, as the .NET SDK does.
+  `NtCreateFile` relative to each directory's handle, opening each component as
+  itself (`FILE_OPEN_REPARSE_POINT`, `OBJ_DONT_REPARSE`) and refusing a reparse
+  point, each held open without delete sharing until the file is read. Opening
+  relative to a held handle, never by a path from the root, means a directory
+  turned into a junction in place after its check can't redirect the next open;
+  the .NET SDK's path-based opens don't have that guarantee yet.
 - On Windows and macOS with Java 17 to 21, a read fails closed, saying to run
   the extractor on Java 22 or newer.
 

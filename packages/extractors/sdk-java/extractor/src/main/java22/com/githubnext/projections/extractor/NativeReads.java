@@ -8,8 +8,8 @@ import java.util.Locale;
 /**
  * Java 22's reads through the operating system's no-follow calls, made with the foreign function API: on Linux and
  * macOS each directory is opened relative to the one before it with {@code openat} and {@code O_NOFOLLOW}
- * ({@link PosixReads}), and on Windows each directory is opened, refusing a reparse point, and held open without
- * delete sharing so it can't be swapped while the file below it opens ({@link WindowsReads}).
+ * ({@link PosixReads}), and on Windows each segment is opened relative to the handle of the directory before it,
+ * as itself, refusing a reparse point ({@link WindowsReads}).
  */
 final class NativeReads {
     /** This platform's calls, or null where there are none. */

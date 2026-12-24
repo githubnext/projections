@@ -99,9 +99,9 @@ attaches it (`scripts/check-maven.mjs`).
   is opened relative to the one before it, which the JDK offers on Linux, and on
   macOS from Java 24 (`SecureDirectoryStream`); elsewhere from Java 22 the
   operating system's own calls do it (the jar's Java 22 classes, through the
-  foreign function API: `openat` on macOS, and on Windows each directory held
-  open while the next opens), and on Windows and macOS with Java 17 to 21 a read
-  is refused rather than risked
+  foreign function API: `openat` on macOS, and `NtCreateFile` relative to each
+  directory's handle on Windows), and on Windows and macOS with Java 17 to 21 a
+  read is refused rather than risked
   ([0060](../../../.decisions/0060-java-sdk-native-reads-from-java-22.md)). From
   Java 22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and

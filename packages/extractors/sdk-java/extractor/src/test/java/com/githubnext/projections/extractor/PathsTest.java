@@ -77,11 +77,16 @@ final class PathsTest {
         assertTrue(waited.getMessage().startsWith("Not a regular file or directory: fifo didn't open in 1 seconds"), waited.getMessage());
         assertTrue(System.nanoTime() - start < 10_000_000_000L, "the open is abandoned once its time is up");
         Path root = Files.createTempDirectory("projections-java-fifo");
-        if (NoFollow.available(root) && new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() == 0) {
+        if (NoFollow.available(root) && fifo(root.resolve("pipe"))) {
             Files.writeString(root.resolve("listed.txt"), "");
             java.io.IOException fifo = assertThrows(java.io.IOException.class, () -> request(root, "", null).readText("pipe"));
             assertTrue(fifo.getMessage().contains("pipe"), fifo.getMessage());
         }
+    }
+
+    /** Makes a FIFO at {@code path} with {@code mkfifo}: whether it could, never on Windows, which has neither. */
+    private static boolean fifo(Path path) throws Exception {
+        return !ToolPath.windows() && new ProcessBuilder("mkfifo", path.toString()).start().waitFor() == 0;
     }
 
     /** File attributes of a path read without following it, as the JDK reports them. */
@@ -196,7 +201,7 @@ final class PathsTest {
     @Test
     void returnsPromptlyWhenAReadStalledOnAFifoIsInterrupted() throws Exception {
         Path root = Files.createTempDirectory("projections-java-fifo-interrupt");
-        if (new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() != 0) {
+        if (!fifo(root.resolve("pipe"))) {
             return;
         }
         List<String> segments = List.of("pipe", "a.txt");
@@ -234,8 +239,11 @@ final class PathsTest {
             assertTrue(Thread.currentThread().isInterrupted(), "the interrupt stays set for the caller");
             assertTrue(System.nanoTime() - start < 10_000_000_000L, "the read returned rather than waited for a writer");
         } finally {
+            // The interrupt is this test's own: clear it before joining, which an interrupt would cut short, and stop the
+            // interrupter if it hasn't fired, so no later test sees one.
+            Thread.interrupted();
+            interrupter.interrupt();
             interrupter.join();
-            // The interrupt was this test's own: no later test sees it.
             Thread.interrupted();
         }
     }
@@ -256,6 +264,15 @@ final class PathsTest {
         assertTrue(large.getMessage().contains("exceeded 1 bytes"), large.getMessage());
         java.io.IOException directory = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "b"), shown, 8));
         assertEqual("Not a regular file: shown", directory.getMessage());
+        if (ToolPath.windows()) {
+            // A junction, which needs no privilege to create, is refused in the middle of a path as a symlink is.
+            Process mklink = new ProcessBuilder("cmd", "/c", "mklink", "/J", root.resolve("a/junction").toString(),
+                    root.resolve("a/b").toString()).redirectErrorStream(true).start();
+            assertEqual(0, mklink.waitFor());
+            java.io.IOException junction = assertThrows(
+                    java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "junction", "c.txt"), shown, 8));
+            assertTrue(junction.getMessage().contains("junction"), junction.getMessage());
+        }
         try {
             Files.createSymbolicLink(root.resolve("a/linked"), root.resolve("a/b"));
             Files.createSymbolicLink(root.resolve("a/link.txt"), root.resolve("outside.txt"));
@@ -267,7 +284,7 @@ final class PathsTest {
         java.io.IOException middle = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("a", "linked", "c.txt"), shown, 8));
         assertTrue(middle.getMessage().contains("symlink"), middle.getMessage());
         assertThrows(java.nio.file.FileSystemException.class, () -> NativeReads.read(root, List.of("a", "link.txt"), shown, 8));
-        if (new ProcessBuilder("mkfifo", root.resolve("pipe").toString()).start().waitFor() == 0) {
+        if (fifo(root.resolve("pipe"))) {
             long start = System.nanoTime();
             java.io.IOException fifo = assertThrows(java.io.IOException.class, () -> NativeReads.read(root, List.of("pipe"), shown, 8));
             assertEqual("Not a regular file: shown", fifo.getMessage());

@@ -26,7 +26,7 @@ import java.util.concurrent.TimeoutException;
  * was checked, as the other SDKs do with {@code openat} and {@code O_NOFOLLOW}: each directory is opened relative to
  * the one before it, refusing a link, through {@link SecureDirectoryStream}, which the JDK offers on Linux and, from
  * Java 24, on macOS; elsewhere from Java 22 through the operating system's own calls ({@link NativeReads}: openat on
- * macOS, and on Windows each directory held open while the next opens). Where neither is offered (Windows and macOS
+ * macOS, and NtCreateFile relative to each directory's handle on Windows). Where neither is offered (Windows and macOS
  * on Java 17 to 21), a read is refused rather than made by checking each component and then opening the path, which a
  * component swapped for a link in between would escape.
  */

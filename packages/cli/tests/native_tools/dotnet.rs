@@ -1644,14 +1644,12 @@ fn native_dotnet_consumers_observe_each_compatibility_classification() {
         let mut observed = std::collections::BTreeSet::new();
         for (consumer, recorded) in case["consumers"].as_object().unwrap() {
             met.insert(consumer.clone());
-            let saw: std::collections::BTreeSet<String> = [
-                ("binary", binary.get(consumer).is_some()),
-                ("source", source.contains_key(consumer)),
-            ]
-            .into_iter()
-            .filter(|(_, broke)| *broke)
-            .map(|(kind, _)| kind.to_owned())
-            .collect();
+            let saw: std::collections::BTreeSet<String> =
+                [("binary", binary.contains_key(consumer)), ("source", source.contains_key(consumer))]
+                    .into_iter()
+                    .filter(|(_, broke)| *broke)
+                    .map(|(kind, _)| kind.to_owned())
+                    .collect();
             assert_eq!(
                 saw,
                 kinds(recorded),

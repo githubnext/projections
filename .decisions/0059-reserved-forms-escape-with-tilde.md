@@ -118,9 +118,17 @@ safe-integer range ([exact numbers](../docs/design/proposals/exact-numbers.md)).
 - Readers that interpret reserved forms (the renderer SDK's helpers, the kit and
   each extractor SDK's request reader) unescape. A reader that doesn't shows the
   escaped key, which is visible rather than wrong.
-- The Engine interprets no reserved form, so it doesn't escape or unescape
-  ([0005](0005-separate-layers.md)). Digests and comparisons cover the written,
-  escaped form, which is canonical.
+- An extraction declares the reserved names its writer escaped and wrote
+  (`reservedForms`), and one without the field declares none, so a literal
+  object an older writer left unescaped is never read as a form. A definition
+  declares the same for its `inputs` and options, which are otherwise read
+  literally. A name added later is declared only by writers that know it.
+- The Engine interprets no reserved form ([0005](0005-separate-layers.md)). Its
+  one part is syntactic: when it normalizes an extraction, it escapes each
+  listed name the extraction doesn't declare, as a writer would have. So
+  extractions of every version compare exactly, and every reader of normalized
+  extractions can interpret the listed names without a version check. Digests
+  and comparisons cover the written, escaped form, which is canonical.
 - A reserved name never appears with other keys. An object with a reserved name
   and any other key is ordinary data, and nothing escapes it.
 

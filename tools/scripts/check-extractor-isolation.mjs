@@ -67,17 +67,17 @@ export function forbiddenSource(source) {
   return (
     /(?:\.|::)\s*tool\s*\(/u.test(code) ||
     /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
-    /\buse\s[^;]*\bprojections_extractor_sdk\s*::\s*(?:run\b|\{[^;]*\brun\b)/su.test(code) ||
+    /\buse\s[^;]*\bprojections_extractor_sdk\s*::\s*(?:run\b|\{[^;]*\brun\b)/u.test(code) ||
     /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||
     importsSdkRoot(code) ||
     /\bextern\s+crate\s+projections_extractor_sdk\b/u.test(code) ||
     /\bprojections_extractor_sdk\s*::\s*run\b/u.test(code) ||
     /\bstd\s*::\s*net\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*Command\b/u.test(code) ||
-    /\bstd\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/su.test(code) ||
+    /\bstd\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/u.test(code) ||
     /\bstd\s*::\s*process\s*(?:[;,}]|as\b)/u.test(code) ||
     /\bstd\s*::\s*\*/u.test(code) ||
-    /\buse\s[^;]*\bstd\s*::\s*\{[^;]*(?:\b(?:net|process)\b|\bself\s+as\b|\*)/su.test(code) ||
+    /\buse\s[^;]*\bstd\s*::\s*\{[^;]*(?:\b(?:net|process)\b|\bself\s+as\b|\*)/u.test(code) ||
     /\bstd\s+as\b/u.test(code)
   )
 }

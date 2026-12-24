@@ -23,13 +23,8 @@ stderr.
 extractor may use the network: true when its definition says so
 (`"execution": {"network": true}`) or a built-in declares a need for its inputs,
 and the run isn't offline ([network use](../runner/network.md)). An extractor
-whose tools have an offline mode runs them in it when it is false.
-
-URLs read from a repository are inert text. Projections does not fetch, open or
-resolve them, and hosts and renderers do not turn them into links or resource
-references. Explicitly remote actions are separate. A loopback canary exercises
-files-only built-ins, and a dependency and source check guards them against
-network and process capabilities.
+whose tools have an offline mode runs them in it when it is false. URLs read
+from a repository are inert text that nothing fetches, opens, resolves or links.
 
 An optional field extends the request when a projection uses generated values:
 

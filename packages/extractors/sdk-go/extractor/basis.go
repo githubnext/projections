@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -149,15 +151,66 @@ func (g *Generations) Get(path string, basis Basis) (json.RawMessage, bool) {
 }
 
 // Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
-// generated now. Numbers in untyped values are json.Number, as written, so a number past float64's precision is kept.
+// generated now. In an untyped value (any), a number is a float64, as encoding/json gives one, except a number past
+// JavaScript's safe-integer range, which a writer only writes as an exact number: that is a json.Number of its text,
+// which Write writes back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
+// decodes it.
 func Generate[T any](g *Generations, path string, basis Basis, produce func() (T, error)) (T, error) {
 	if stored, ok := g.Get(path, basis); ok {
 		var value T
 		if decodeNumbers(stored, &value) == nil {
+			plainNumbers(reflect.ValueOf(&value).Elem())
 			return value, nil
 		}
 	}
 	return produce()
+}
+
+// plainNumbers turns each json.Number an untyped value (an interface) holds within JavaScript's safe-integer range into
+// the float64 encoding/json gives for it, at any depth.
+func plainNumbers(of reflect.Value) {
+	switch of.Kind() {
+	case reflect.Interface:
+		if of.IsNil() {
+			return
+		}
+		inner := of.Elem()
+		if number, ok := inner.Interface().(json.Number); ok {
+			if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger && of.CanSet() {
+				of.Set(reflect.ValueOf(float))
+			}
+			return
+		}
+		// What an interface holds isn't addressable: change a copy, then put it back.
+		copied := reflect.New(inner.Type()).Elem()
+		copied.Set(inner)
+		plainNumbers(copied)
+		if of.CanSet() {
+			of.Set(copied)
+		}
+	case reflect.Pointer:
+		if !of.IsNil() {
+			plainNumbers(of.Elem())
+		}
+	case reflect.Struct:
+		for index := range of.NumField() {
+			if of.Type().Field(index).IsExported() {
+				plainNumbers(of.Field(index))
+			}
+		}
+	case reflect.Slice, reflect.Array:
+		for index := range of.Len() {
+			plainNumbers(of.Index(index))
+		}
+	case reflect.Map:
+		iterator := of.MapRange()
+		for iterator.Next() {
+			value := reflect.New(of.Type().Elem()).Elem()
+			value.Set(iterator.Value())
+			plainNumbers(value)
+			of.SetMapIndex(iterator.Key(), value)
+		}
+	}
 }
 
 // asWritten is a stored value as the extractor wrote it ([decoded]), as JSON; the value as it is when it isn't JSON.

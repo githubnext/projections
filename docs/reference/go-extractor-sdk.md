@@ -264,7 +264,10 @@ func Generate[T any](g *Generations, path string, basis Basis, produce func() (T
 ```
 
 Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
-generated now. Numbers in untyped values are json.Number, as written, so a number past float64's precision is kept.
+generated now. In an untyped value (any), a number is a float64, as encoding/json gives one, except a number past
+JavaScript's safe-integer range, which a writer only writes as an exact number: that is a json.Number of its text,
+which Write writes back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
+decodes it.
 
 ### `LoadGenerations`
 
@@ -714,7 +717,7 @@ Request is the document an extractor receives on stdin.
 | `Capabilities` | `Capabilities Capabilities` | Capabilities is whether the run is trusted and may use the network. |
 | `Checkout` | `func (*Request) Checkout() (string, bool)` | Checkout is the project's directory where its dependencies (node_modules, a virtualenv, a module cache) are installed, and whether there is one. |
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
-| `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. One that declares its reserved forms (reservedForms) holds its inputs as a writer writes them, which it gives as written: each exact number a json.Number of its text, each escaped key unescaped. |
+| `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. One that declares its reserved forms (reservedForms) holds its inputs as a writer writes them, which it gives as written: in each input's value (inputs itself only names them), each exact number a json.Number of its text, each escaped key unescaped. |
 | `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
 | `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |

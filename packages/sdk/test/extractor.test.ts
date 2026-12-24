@@ -7,7 +7,7 @@ import {syncBuiltinESMExports} from 'node:module'
 import {join} from 'node:path'
 import {mock, test} from 'node:test'
 import {runInNewContext} from 'node:vm'
-import {basis, basisDigest, canonicalJson, extraction, generations} from '../src/extractor.ts'
+import {basis, basisDigest, canonicalJson, extraction, generations, type result} from '../src/extractor.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'
@@ -172,6 +172,15 @@ test('result names the item whose value JSON cannot hold', () => {
         error.stderr.includes(`The item "b" holds a value JSON can't represent`) && error.stdout === '',
     )
   }
+})
+
+test('extraction() and result() take a bigint anywhere a number is in data and metadata, as their types say', () => {
+  const fields = {
+    entities: [{id: 'a', kind: 'k', label: 'A', data: {large: 9223372036854775807n, list: [{small: 1n}]}}],
+    metadata: {count: 2n},
+  } satisfies Parameters<typeof result>[0]
+  const built = extraction(fields)
+  assert.deepEqual(built.metadata, {count: 2n})
 })
 
 test('result writes a bigint in data as a number, or past the safe-integer range as an exact number', () => {

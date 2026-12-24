@@ -34,10 +34,10 @@ fn marked_digits(text: &str) -> Option<&str> {
 }
 
 /// The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits
-/// ([`big_integer`]) and for anything but a string.
+/// ([`big_integer`]), for a double's text a replayed value keeps as it was written, and for anything but a string.
 pub fn string(value: &Value) -> Option<&str> {
     let text = value.as_str()?;
-    if big_integer(value).is_some() {
+    if marked_exact(text).is_some() {
         return None;
     }
     Some(text.strip_prefix(INTEGER).filter(|rest| rest.starts_with(INTEGER)).unwrap_or(text))
@@ -46,8 +46,8 @@ pub fn string(value: &Value) -> Option<&str> {
 /// `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its
 /// document wrote it, at any depth.
 pub fn text(value: &Value) -> String {
-    if let Some(digits) = big_integer(value) {
-        return digits.to_owned();
+    if let Some(number) = value.as_str().and_then(marked_exact) {
+        return number;
     }
     match value {
         Value::String(_) => Value::from(string(value).unwrap_or_default()).to_string(),
@@ -207,7 +207,7 @@ impl Writer {
             // An extraction written already holds its strings as written.
             Value::String(_) if !self.escaping => false,
             Value::String(text) => {
-                if let Some(canonical) = marked_digits(text).map(canonical_integer) {
+                if let Some(canonical) = marked_exact(text) {
                     *value = exact(canonical);
                     return true;
                 }
@@ -253,11 +253,43 @@ pub(crate) fn decode(value: Value) -> Value {
     }
 }
 
-/// The number an exact number holds, `None` for any other object.
+/// The canonical text a marked string holds: an integer's digits, or (as [`decode`] keeps a double's text no `f64`
+/// holds) a double's text in exponent form.
+fn marked_exact(text: &str) -> Option<String> {
+    if let Some(digits) = marked_digits(text) {
+        return Some(canonical_integer(digits));
+    }
+    text.strip_prefix(INTEGER).filter(|rest| exponent_text(rest)).map(str::to_owned)
+}
+
+/// Whether `text` is a double's text as an exact number writes it: `-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)`.
+fn exponent_text(text: &str) -> bool {
+    let Some((significand, exponent)) = text.strip_prefix('-').unwrap_or(text).split_once('e') else {
+        return false;
+    };
+    let (whole, fraction) = significand.split_once('.').unwrap_or((significand, ""));
+    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+    let fraction_ok = significand.len() == whole.len() || (!fraction.is_empty() && digits(fraction) && !fraction.ends_with('0'));
+    let power = exponent.strip_prefix(['+', '-']).unwrap_or("");
+    whole.len() == 1
+        && whole != "0"
+        && digits(whole)
+        && fraction_ok
+        && !power.is_empty()
+        && digits(power)
+        && (power == "0" || !power.starts_with('0'))
+}
+
+/// The number an exact number holds, `None` for any other object. A double's text that no `f64` writes (`1e+400`, or
+/// more digits than a double has) stays its text, marked, so writing it again gives it back.
 fn exact_value(object: &Map<String, Value>) -> Option<Value> {
     let text = object.get(EXACT_NUMBER).filter(|_| object.len() == 1)?.as_str()?;
     if text.contains('e') {
-        return text.parse::<f64>().ok().and_then(serde_json::Number::from_f64).map(Value::Number);
+        let held = text.parse::<f64>().ok().filter(|float| exponential(*float) == text);
+        return match held.and_then(serde_json::Number::from_f64) {
+            Some(number) => Some(Value::Number(number)),
+            None => exponent_text(text).then(|| Value::String(format!("{INTEGER}{text}"))),
+        };
     }
     text.parse::<i64>()
         .map(Value::from)
@@ -444,5 +476,17 @@ mod tests {
         assert_eq!(replayed["doubles"][0], json!(1e308));
         let (again, _) = written_data(replayed);
         assert_eq!(again, written);
+    }
+
+    #[test]
+    fn a_doubles_text_no_f64_holds_decodes_to_what_writes_it_again() {
+        for text in ["1e+400", "-1e+400", "1.00000000000000000001e+20"] {
+            let written = json!({"value": {"exactNumber": text}});
+            let (again, declared) = written_data(decode(written.clone()));
+            assert!(declared, "{text}");
+            assert_eq!(again, written, "{text}");
+        }
+        assert!(!exponent_text("1.0e+5") && !exponent_text("01e+5") && !exponent_text("1e+05") && !exponent_text("1e5"));
+        assert!(exponent_text("9.223372036854776e+18") && exponent_text("-1e-7") && exponent_text("1e+0"));
     }
 }

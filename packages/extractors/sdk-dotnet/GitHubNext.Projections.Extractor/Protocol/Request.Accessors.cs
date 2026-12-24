@@ -38,14 +38,21 @@ public sealed partial class Request
     /// unescaped.
     /// </summary>
     [JsonIgnore]
-    public JsonObject Definition => Projection.Definition["inputs"] is { } inputs && ExactNumbers.Declares(Projection.Definition)
-        ? WithInputs(Projection.Definition, ExactNumbers.Decoded(inputs))
+    public JsonObject Definition => Projection.Definition["inputs"] is JsonObject inputs && ExactNumbers.Declares(Projection.Definition)
+        ? WithInputs(Projection.Definition, inputs)
         : Projection.Definition;
 
-    private static JsonObject WithInputs(JsonObject definition, JsonNode? inputs)
+    /// <summary>A copy of <paramref name="definition"/> with each input's value decoded: <c>inputs</c> only names them.</summary>
+    private static JsonObject WithInputs(JsonObject definition, JsonObject inputs)
     {
         var copy = definition.DeepClone().AsObject();
-        copy["inputs"] = inputs;
+        var decoded = new JsonObject();
+        foreach (var (name, value) in inputs)
+        {
+            decoded[name] = ExactNumbers.Decoded(value);
+        }
+
+        copy["inputs"] = decoded;
         return copy;
     }
 

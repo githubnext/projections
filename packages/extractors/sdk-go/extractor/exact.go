@@ -27,6 +27,8 @@ const safeInteger = 1<<53 - 1
 var (
 	safeBig        = big.NewInt(safeInteger)
 	integerPattern = regexp.MustCompile(`^-?[0-9]+$`)
+	// exponentPattern is a double's text as an exact number writes it.
+	exponentPattern = regexp.MustCompile(`^-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$`)
 )
 
 // exactInteger is the canonical text of an integer past the safe range, or "" for one within it.
@@ -48,7 +50,9 @@ func exactFloat(float float64) string {
 }
 
 // exactNumberText is the canonical text of a json.Number past the safe range, read by its grammar: digits are an
-// integer's, anything else a float's; "" for one within it.
+// integer's, anything else a float's; "" for one within it. A double's text in exponent form past the range, as a
+// reader decodes an exact number to, is kept as it is, even one no float64 holds (1e+400) or writes (more digits than
+// a double has).
 func exactNumberText(number json.Number) string {
 	text := string(number)
 	if integerPattern.MatchString(text) {
@@ -59,6 +63,9 @@ func exactNumberText(number json.Number) string {
 		return exactInteger(integer)
 	}
 	float, err := strconv.ParseFloat(text, 64)
+	if exponentPattern.MatchString(text) && (err != nil || exactFloat(float) != "") {
+		return text
+	}
 	if err != nil {
 		return ""
 	}
@@ -196,42 +203,4 @@ func written(e Extraction) Extraction {
 		e.ReservedForms = append(slices.Clone(e.ReservedForms), exactNumber)
 	}
 	return e
-}
-
-// decoded is value as an extractor holds it, read back from what a writer wrote (a generated value the generation
-// store replays, or the inputs of a definition that declares its reserved forms): each exact number as a json.Number
-// of its text, which Write writes back as it was, and each escaped key with one ~ less.
-func decoded(value any) any {
-	switch value := value.(type) {
-	case []any:
-		items := make([]any, len(value))
-		for index, item := range value {
-			items[index] = decoded(item)
-		}
-		return items
-	case map[string]any:
-		if text, ok := value[exactNumber].(string); ok && len(value) == 1 {
-			return json.Number(text)
-		}
-		plain := make(map[string]any, len(value))
-		for key, item := range value {
-			if len(value) == 1 && strings.HasPrefix(key, "~") && collides(key) {
-				key = key[1:]
-			}
-			plain[key] = decoded(item)
-		}
-		return plain
-	}
-	return value
-}
-
-// declares is whether a definition or an extraction's reservedForms declares exactNumber.
-func declares(names any) bool {
-	list, _ := names.([]any)
-	for _, name := range list {
-		if name == exactNumber {
-			return true
-		}
-	}
-	return false
 }

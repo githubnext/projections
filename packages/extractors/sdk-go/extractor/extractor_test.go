@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -130,6 +131,45 @@ func TestGenerationsReuseAStoredValueByDeclaredPathAndBasis(t *testing.T) {
 	bag, _ := NewBasis(map[string]any{"input": "class Bag {}"})
 	if value, _ := Generate(store, "/data/summary", bag, produce); value != "Fresh." || calls != 1 {
 		t.Fatalf("got %q after %d calls", value, calls)
+	}
+}
+
+func TestAStoredNumberIsAFloat64UnlessItWasAnExactNumber(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "generations.jsonl")
+	line := `{"path":"/data/n","basis":"` + cartDigest + `","value":{"plain":[1.5,9007199254740991],` +
+		`"exact":{"exactNumber":"9223372036854775807"},"huge":{"exactNumber":"1e+400"}}}`
+	if err := os.WriteFile(file, []byte(line+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := LoadGenerations(&Request{Generations: &GenerationSnapshot{File: file}})
+	none := func() (map[string]any, error) { return nil, errors.New("generated") }
+	value, err := Generate(store, "/data/n", cart(t), none)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{
+		"plain": []any{1.5, float64(9007199254740991)},
+		"exact": json.Number("9223372036854775807"),
+		"huge":  json.Number("1e+400"),
+	}
+	if !reflect.DeepEqual(value, want) {
+		t.Fatalf("got %#v, want %#v", value, want)
+	}
+	type typed struct {
+		Plain []float64
+		Exact *big.Int
+	}
+	fields, err := Generate(store, "/data/n", cart(t), func() (typed, error) { return typed{}, errors.New("generated") })
+	if err != nil || fields.Exact.String() != "9223372036854775807" || fields.Plain[1] != 9007199254740991 {
+		t.Fatalf("got %+v, %v", fields, err)
+	}
+	// Written again, each is what was stored.
+	var out bytes.Buffer
+	if _, err := Write(&out, Extraction{Entities: []Entity{{ID: "a", Kind: "k", Label: "A", Data: value}}}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), `"exact":{"exactNumber":"9223372036854775807"},"huge":{"exactNumber":"1e+400"},"plain":[1.5,9007199254740991]`) {
+		t.Fatalf("wrote %s", out.String())
 	}
 }
 

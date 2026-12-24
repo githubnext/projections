@@ -21,6 +21,14 @@ internal static partial class ExactNumbers
     [GeneratedRegex("^-?[0-9]+$")]
     private static partial Regex IntegerText();
 
+    /// <summary>An integer's text as an exact number writes it.</summary>
+    [GeneratedRegex("^-?(0|[1-9][0-9]*)$")]
+    private static partial Regex CanonicalInteger();
+
+    /// <summary>A double's text as an exact number writes it.</summary>
+    [GeneratedRegex(@"^-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$")]
+    private static partial Regex ExponentText();
+
     /// <summary>
     /// Writes <paramref name="extraction"/>'s free-form data as the Engine holds it: in its items' data and its
     /// metadata, each one-key object whose key is <c>exactNumber</c> after any <c>~</c> escaped with one more
@@ -59,7 +67,7 @@ internal static partial class ExactNumbers
     public static JsonNode? Decoded(JsonNode? value) => value switch
     {
         JsonArray items => new JsonArray([.. items.Select(Decoded)]),
-        JsonObject fields when Exact(fields) is { } text => JsonNode.Parse(text),
+        JsonObject fields when Exact(fields) is { } text && (CanonicalInteger().IsMatch(text) || ExponentText().IsMatch(text)) => JsonNode.Parse(text),
         JsonObject fields => Plain(fields),
         _ => value?.DeepClone(),
     };
@@ -116,10 +124,21 @@ internal static partial class ExactNumbers
         return $"{(negative ? "-" : string.Empty)}{written}e{(power10 >= 0 ? "+" : "-")}{Math.Abs(power10)}";
     }
 
-    /// <summary>The canonical text of a JSON number past the safe range, read by its grammar, or null.</summary>
-    private static string? Text(string text) => IntegerText().IsMatch(text)
-        ? Integer(BigInteger.Parse(text, CultureInfo.InvariantCulture))
-        : Double(double.Parse(text, CultureInfo.InvariantCulture));
+    /// <summary>
+    /// The canonical text of a JSON number past the safe range, read by its grammar, or null. A double's text in exponent
+    /// form past the range, as a reader decodes an exact number to, is kept as it is, even one no <c>double</c> holds
+    /// (<c>1e+400</c>) or writes (more digits than a double has).
+    /// </summary>
+    private static string? Text(string text)
+    {
+        if (IntegerText().IsMatch(text))
+        {
+            return Integer(BigInteger.Parse(text, CultureInfo.InvariantCulture));
+        }
+
+        var number = double.Parse(text, CultureInfo.InvariantCulture);
+        return ExponentText().IsMatch(text) && (!double.IsFinite(number) || Double(number) is not null) ? text : Double(number);
+    }
 
     /// <summary>The canonical text of a number past the safe range a value holds, or null.</summary>
     private static string? Number(JsonValue value)

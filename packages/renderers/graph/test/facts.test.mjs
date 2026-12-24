@@ -94,6 +94,14 @@ test("a field's exact numbers badge, color and size cards as numbers, and their 
   assert.deepEqual(factFields(sized).numbers, ['connections'])
   // A header can't tell two exact numbers apart, so their change keeps its own line.
   assert.deepEqual(shownMetrics(sized.entities[0], [{field: 'connections', unit: 'connections'}]), [])
+  // The size field likewise, and the change line says both values exactly, never compacted or only named.
+  assert.deepEqual(shownMetrics(sized.entities[0], [{field: 'connections'}]), [])
+  assert.deepEqual(cardChanges(sized.entities[0], [], 'en'), [{key: 'connections', before: '10', after: '9223372036854775807'}])
+  const next = extraction([entity('db', 'store', {connections: {exactNumber: '9223372036854775806'}})], [])
+  const both = comparisonModel(now, next, await engine.compare(now, next))
+  assert.deepEqual(cardChanges(both.entities[0], [], 'en'), [
+    {key: 'connections', before: '9223372036854775807', after: '9223372036854775806'},
+  ])
 })
 
 test('badges and colors read lists, strings, numbers and booleans', () => {

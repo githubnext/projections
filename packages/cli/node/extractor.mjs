@@ -135,19 +135,20 @@ function described(value) {
 /** The reserved name of an exact number. */
 const exactNumber = 'exactNumber'
 const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** The tags of a boxed number, string or boolean, which `JSON.stringify` writes as its primitive. */
+const boxed = /* @__PURE__ */ new Set(['[object Number]', '[object String]', '[object Boolean]'])
 /**
- * Whether `value` is a plain object, made by a literal, `Object.create(null)` or `JSON.parse`. Any other object (a
- * `Date`, a `URL`, a class's instance) is written as `JSON.stringify` writes it, its `toJSON()` included.
+ * What `JSON.stringify` writes for an object at `key`: what its `toJSON(key)` returns (a `Date`'s or a `URL`'s
+ * string), a boxed primitive's value, or the object itself.
  */
-function isPlain(value) {
-  if (!isFields(value)) return false
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
+function serialized(value, key) {
+  const toJSON = Reflect.get(value, 'toJSON')
+  if (typeof toJSON === 'function') return Reflect.apply(toJSON, value, [key])
+  else if (boxed.has(Object.prototype.toString.call(value))) return value.valueOf()
+  else return value
 }
-/** An integer's text as an exact number writes it. */
-const integerText = /^-?(?:0|[1-9]\d*)$/u
-/** A double's text as an exact number writes it. */
-const exponentText = /^-?[1-9](?:\.\d*[1-9])?e[+-](?:0|[1-9]\d*)$/u
+/** Whether `JSON.stringify` leaves an object's field out: an undefined, a function or a symbol. */
+const omitted = value => value === void 0 || typeof value === 'function' || typeof value === 'symbol'
 /**
  * A double's text an exact number held that no `number` holds (`1e+400`, or more digits than a double has), as a
  * reader gives it: it reads as the nearest `number`, and the writer writes its text back unchanged.
@@ -186,25 +187,32 @@ function exactText(value) {
 function colliding(value) {
   const entries = Object.entries(value)
   const [entry] = entries
-  if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === exactNumber) return entry
+  if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === 'exactNumber') return entry
   else return void 0
 }
 /** Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. */
 function writtenFields(fields) {
-  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, writtenValue(value)]))
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, writtenValue(value, key)]))
 }
-function writtenValue(value) {
+/**
+ * `value` at `key` as the writer writes it: what `JSON.stringify` would write (`serialized`, once, as it calls
+ * `toJSON()` once), with its numbers written and its reserved forms escaped among the fields it keeps.
+ */
+function writtenValue(value, key, own = true) {
   if (value instanceof HeldNumber) return exact(value.text)
   if (typeof value === 'number' || typeof value === 'bigint') {
     const text = exactText(value)
     if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
     else return exact(text)
   }
-  if (Array.isArray(value)) return value.map(writtenValue)
-  if (!isPlain(value)) return value
-  const escaped = colliding(value)
-  if (escaped === void 0) return writtenFields(value)
-  else return {[`~${escaped[0]}`]: writtenValue(escaped[1])}
+  if (typeof value !== 'object' || value === null) return value
+  const effective = own ? serialized(value, key) : value
+  if (effective !== value) return writtenValue(effective, key, false)
+  if (Array.isArray(value)) return value.map((item, index) => writtenValue(item, String(index)))
+  const kept = Object.fromEntries(Object.entries(value).filter(([, item]) => !omitted(item)))
+  const escaped = colliding(kept)
+  if (escaped === void 0) return writtenFields(kept)
+  else return {[`~${escaped[0]}`]: writtenValue(escaped[1], escaped[0])}
 }
 /**
  * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
@@ -228,6 +236,11 @@ function written(document) {
   if (isFields(document.metadata)) output.metadata = writtenFields(document.metadata)
   return output
 }
+// src/extractor/exact-numbers-read.ts
+/** An integer's text as an exact number writes it. */
+const integerText = /^-?(?:0|[1-9]\d*)$/u
+/** A double's text as an exact number writes it. */
+const exponentText = /^-?[1-9](?:\.\d*[1-9])?e[+-](?:0|[1-9]\d*)$/u
 /**
  * The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a
  * `number`, or a `HeldNumber` when no `number` writes its text. Undefined for any other object, one whose text isn't
@@ -236,7 +249,7 @@ function written(document) {
 function exactValue(value) {
   const entries = Object.entries(value)
   const [entry] = entries
-  if (entries.length !== 1 || entry?.[0] !== exactNumber || typeof entry[1] !== 'string') return void 0
+  if (entries.length !== 1 || entry?.[0] !== 'exactNumber' || typeof entry[1] !== 'string') return void 0
   else if (integerText.test(entry[1])) return BigInt(entry[1])
   else if (!exponentText.test(entry[1])) return void 0
   else if (Number.isFinite(Number(entry[1])) && Number(entry[1]).toExponential() === entry[1]) return Number(entry[1])
@@ -251,7 +264,7 @@ function decodedValue(value) {
   const only = entries.length === 1
   return Object.fromEntries(
     entries.map(([key, item]) => [
-      only && key.startsWith('~') && key.replace(/^~*/u, '') === exactNumber ? key.slice(1) : key,
+      only && key.startsWith('~') && key.replace(/^~*/u, '') === 'exactNumber' ? key.slice(1) : key,
       decodedValue(item),
     ]),
   )

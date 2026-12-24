@@ -138,6 +138,8 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | | `var f = C.M; Use(f, t => t.a)` | runs | CS1061 | |
 | Tuple names in a constructor's parameter | `new C((1, 2))`, and `base((a: 1, b: 2))` | runs | compiles | `compatible` |
 | Tuple names in a sealed type's indexer parameter | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
+| Tuple names in a sealed override indexer's parameter, or a virtual indexer's in a class no consumer can derive from | `c[(a: 1, b: 2)]` | runs | compiles | `compatible` |
+| Tuple names in a virtual, overriding or interface indexer's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
 | Tuple names in an abstract method's or interface method's parameter | an override or implementation | runs | CS8139, CS8141 | `breaking` (source) |
 | Tuple names in a return type, `out` parameter, field, property or event | `.a`, `out var t; t.a`, `E += t => t.a` | runs | CS1061 | `breaking` (source) |
 | Tuple names in a `ref` parameter | `var t = (a: 1, b: 2); M(ref t); t.a` | runs | compiles | `breaking` (source), conservatively |
@@ -145,7 +147,7 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | Tuple names in a constructor's `Action<(int a, int b)>` | `new C(t => t.a)` | runs | CS1061 | `breaking` (source) |
 | Tuple names in a generic return type | `C.M()[0].a` | runs | CS1061 | `breaking` (source) |
 | Tuple names in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |
-| A method's generic parameter renamed, plain, abstract or in a function pointer | `C.M(1)`, an override, `C.M<int>(&Target)` | runs | compiles | `compatible` |
+| A method's generic parameter renamed: plain, the second of two, abstract or in a function pointer | `C.M(1)`, an override, `C.M<int>(&Target)` | runs | compiles | `compatible` |
 | A type's generic parameter renamed, in a member's function pointer | `new C<int>().M(&Target)` | runs | compiles | `compatible` |
 | `dynamic` return type to `object` | `C.M().Length` | runs | CS1061 | `breaking` (source) |
 | `object` to `dynamic` in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |

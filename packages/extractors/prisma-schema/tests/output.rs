@@ -50,8 +50,12 @@ fn golden(path: &Path, actual: &str) {
 /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`),
 /// and its diagnostics as `<name>.diagnostics.txt` when it has any. Returns the extraction.
 fn check(name: &str, root: &Path, inputs: Value) -> Option<Value> {
-    let goldens = fixtures().join("goldens");
-    fs::create_dir_all(&goldens).unwrap();
+    check_in(&fixtures().join("goldens"), name, root, inputs)
+}
+
+/// [`check`], with the goldens in `goldens`.
+fn check_in(goldens: &Path, name: &str, root: &Path, inputs: Value) -> Option<Value> {
+    fs::create_dir_all(goldens).unwrap();
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": inputs});
     let cx = testing::context(root, definition).with_files(files);
@@ -185,4 +189,18 @@ fn prisma_schema_output_is_pinned() {
         write(&at, "schema.prisma", schema);
         check(&format!("invalid-{index:02}"), &at, json!({}));
     }
+}
+
+/// A Prisma 8 project's committed contract (`tests/contracts`, see tests/contract.rs), read for its schema marked
+/// `// use prisma-8`; and one without its contract, or with a MongoDB one, refused.
+#[test]
+fn prisma_8_contract_output_is_pinned() {
+    let contracts = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/contracts");
+    let goldens = contracts.join("goldens");
+    for case in ["expression-indexes", "mongo", "mysql", "qualified-indexes", "sorted-indexes"] {
+        check_in(&goldens, case, &contracts.join(case), json!({}));
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    write(scratch.path(), "prisma/contract.prisma", "// use prisma-8\n");
+    check_in(&goldens, "missing", scratch.path(), json!({}));
 }

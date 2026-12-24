@@ -1,0 +1,19 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model Article {
+  id        Int                     @id @default(autoincrement())
+  slug      String
+  email     String
+  deletedAt DateTime(as: temporal)? @map("deleted_at")
+
+  @@index([slug])
+  @@index([slug], type: "hash")
+  @@index([email])
+  @@index([email], where: sql`deleted_at IS NULL`)
+  @@map("articles")
+}

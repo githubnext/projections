@@ -376,12 +376,12 @@ perpendicular stub leaves the source (at least `routeTail`, 8 units), a quarter
 circle turns sideways, a straight run crosses the gap perpendicular to the
 layers, a second quarter circle turns back, and a straight stub enters the
 target perpendicular to its face, finishing with the arrowhead's lead-in
-(`arrowHeadReach`). Straight segments are never diagonal, every join is
-tangent-continuous, and routes have a single inflection without doubling back.
-Every turn uses `routeRadius` (20), with one exception: when the lateral offset
-is smaller than two radii, the straight run disappears and the two arcs meet
-directly at less than 90° as a gentle wave rather than two tight hooks. (`sTurn`
-computes this geometry without rendering it.)
+(`arrowHeadReach`). Joins are tangent-continuous, with one inflection and no
+doubling back. `orthogonalSpline` builds every route: horizontal and vertical
+runs joined by quarter turns of `routeRadius` (20), smaller only where a leg is
+too short. Its one named exception is a shift under two radii: a **brief S**
+(`briefSpline`), not two quarter turns
+([0047](../../.decisions/0047-brief-s.md)). `sTurn` only computes one.
 
 A route prefers to turn in the gap immediately after its source (its band to the
 next layer) so edges leaving the same card in the same direction share a single
@@ -390,9 +390,9 @@ tries the full span or uses `gappedBend` in the widest gap between
 rows—whichever clears every card by at least 8 units. Its horizontal run stays
 centered in the band, shifted only for track separation and only as far as both
 turns keep their full radius. Only when no single S can reach the target does a
-route fall back to ELK's orthogonal path around cards, smoothing each jog with a
-centered S (`smoothRoute`); ELK keeps jogs spaced a full turn plus the arrowhead
-lead-in from each layer so those turns keep the full radius as well.
+route fall back to ELK's orthogonal path around cards, drawn the same way
+(`smoothRoute`); ELK keeps jogs spaced a full turn plus the arrowhead lead-in
+from each layer so those turns keep the full radius as well.
 
 Outgoing edges from a card share a single centered port on the exit face—unless
 the card has just one outgoing edge whose target port sits directly across on
@@ -448,8 +448,8 @@ routes morph segment-by-segment by arc position while preserving tangent
 continuity; if morphing would clip a card, wiggle, bend further than either
 endpoint, or slant a straight run, the route crossfades out and in instead while
 anchoring its tail stub and lead-in to its cards so their lengths never distort.
-`drawnEdge` and `cardBox` expose the rendered edge and card geometry for a given
-frame.
+Only one passing a card on opposite sides may fade (0054); `drawnEdge` and
+`cardBox` give the rendered edge and card geometry.
 
 **Arrowheads.** Every kit renderer draws the same arrowhead via
 `arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle

@@ -7,15 +7,19 @@ import {
   arrowHeadLeadIn,
   arrowHeadLength,
   arrowHeadStrokeWidth,
+  briefShape,
+  briefSpline,
   cardBox,
   classifyChange,
   comparisonModel,
   createGraphTransition,
   extractionModel,
   drawnEdge,
+  gappedBend,
   interpolateSpline,
   layoutGraph,
   lineSpline,
+  orthogonalSpline,
   roundedSpline,
   routesCross,
   polylineCrossings,
@@ -37,7 +41,6 @@ import {
   inflections,
   largestDeviation,
   largestKink,
-  largestTurn,
   minimumRadius,
   portIssues,
   sharedCourse,
@@ -196,6 +199,22 @@ test('rounded orthogonal routes are one smooth chain through every corner of the
   for (const point of route) assert.ok(point.x >= -1e-9 && point.x <= 126 + 1e-9 && point.y >= -1e-9 && point.y <= 140 + 1e-9)
 })
 
+test('a last leg shorter than the lead-in asked for still turns into it: the lead-in gives way, never the turn', () => {
+  for (const side of [1, -1]) {
+    // A turn onto a 7-unit last leg with a 12-unit lead-in requested, and its mirror image.
+    const polyline = [
+      {x: 0, y: 0},
+      {x: 0, y: 40},
+      {x: 60 * side, y: 40},
+      {x: 60 * side, y: 47},
+    ]
+    const route = orthogonalSpline(polyline, {lead: 12})
+    assert.deepEqual(route.at(-1), polyline.at(-1))
+    assert.ok(largestKink(route) < 0.5, `kink of ${largestKink(route).toFixed(1)}°`)
+    assert.deepEqual(draftingIssues(route, routeRadius, 12), [])
+  }
+})
+
 test('compound layouts route every relationship as one smooth curve, with no stitched kinks or stair-steps', async () => {
   for (const name of ['terraform-before', 'terraform-after', 'azure-before', 'azure-after', 'platform-before', 'platform-after']) {
     const layout = await layoutOf(await fixture(name), name.startsWith('platform') ? {compound: true} : infrastructure)
@@ -259,15 +278,18 @@ test('every route is drafted: perpendicular stubs, quarter-circle turns as wide 
         }
         assert.ok(last && Math.abs(last.direction.x * axis.x + last.direction.y * axis.y) > 0.9999, `${label}: lead not perpendicular`)
         const turn = turnOf(route, layout.ports.get(edge.id), axis)
+        // Straight runs and quarter turns of the standard radius, smaller only where a turn uses up a short leg.
+        assert.deepEqual(draftingIssues(route, routeRadius), [], label)
         if (turn) {
-          // Both turns have the S's radius: the largest the gap allows, up to the kit's.
-          const limit = Math.min(routeRadius, turn.middle - turn.band[0], turn.band[1] - turn.middle)
-          assert.ok(minimumRadius(route) >= limit - 0.5, `${label}: radius ${minimumRadius(route).toFixed(1)} < ${limit.toFixed(1)}`)
-          // Quarter circles, unless the offset is under two radii (then two shallower arcs meet, with no run between).
-          if (Math.abs(turn.across) >= 2 * turn.radius + 0.5) {
-            assert.ok(Math.abs(largestTurn(route) - 90) < 1, `${label}: turns ${largestTurn(route).toFixed(1)}°, not 90°`)
+          // An S's two turns: the standard radius, or half an offset too small for two.
+          const expected = Math.min(routeRadius, Math.abs(turn.across) / 2)
+          if (turn.band[1] - turn.band[0] >= 2 * expected) {
+            assert.ok(
+              minimumRadius(route) >= expected - 0.5,
+              `${label}: radius ${minimumRadius(route).toFixed(1)} < ${expected.toFixed(1)}`,
+            )
           }
-        } else if (route.length > 4) assert.ok(minimumRadius(route) >= 4, `${label}: radius ${minimumRadius(route).toFixed(1)}`)
+        }
         if (inflections(route) <= 1) continue
         // More than one inflection only where a single S between the same ports would cross a card.
         const single = sBend(route[0], route.at(-1), axis)
@@ -868,19 +890,148 @@ test('routes from different cards of one boundary run a track apart, beside a bo
 })
 
 test('an S whose last turn stops within half a unit of its lead-in keeps its radius: the lead-in runs on from the turn', () => {
-  // Turns of radius 20.5 in a 49-unit band, shallow enough that the last stops half a unit short of the lead-in.
-  const route = sBend({x: 367, y: 86}, {x: 301, y: 54}, {x: -1, y: 0}, {radius: 28})
-  assert.ok(minimumRadius(route) >= 20.5 - 0.5, `radius ${minimumRadius(route).toFixed(1)}`)
-  assert.deepEqual(diagonalStraights(route), [])
+  // A 49-unit span whose S's middle sits 28.5 along it, so its last turn of 20 stops half a unit short of the lead-in.
+  const route = sBend({x: 367, y: 86}, {x: 301, y: 26}, {x: -1, y: 0})
+  assert.ok(minimumRadius(route) >= routeRadius - 0.5, `radius ${minimumRadius(route).toFixed(1)}`)
+  assert.deepEqual(draftingIssues(route, routeRadius), [])
   assert.ok(largestKink(route) < 0.5)
 })
 
-test('an S whose offset is just past both quarter turns still ends on its finish: the turns tighten to leave a run', () => {
-  // A 49-unit band holds turns of 19.6; an offset of 39.4 leaves 0.2 across them, too short a run to draw, which the S
-  // used to drop, ending 0.2 off its finish on a diagonal into the lead-in.
-  const route = sBend({x: 514, y: 86.48}, {x: 440, y: 47.09}, {x: -1, y: 0}, {radius: 28, track: -4.9})
+test("a track beyond room for two full turns is kept: the turn toward it meets the route's start or its lead-in", () => {
+  // A 49-unit span (as the database's rank gap) with runs a track apart: the run moves, its near turn tightening.
+  for (const track of [-10, 10]) {
+    const route = sBend({x: 0, y: 0}, {x: 60, y: 66}, {x: 0, y: 1}, {track})
+    const turn = sTurn({x: 0, y: 0}, {x: 60, y: 66}, {x: 0, y: 1}, {track})
+    assert.ok(Math.abs(turn.middle - (28.5 + track)) < 0.01, `track ${track}: middle ${turn.middle}`)
+    assert.deepEqual(draftingIssues(route, routeRadius), [], `track ${track}`)
+  }
+})
+
+/** Where a route runs off the line it starts on (x = its start's), along y: the span its S takes. */
+function shiftSpan(route) {
+  const off = sampleSpline(route, 0.25).filter(point => Math.abs(point.x - route[0].x) > 0.01 && Math.abs(point.x - route.at(-1).x) > 0.01)
+  return [Math.min(...off.map(point => point.y)), Math.max(...off.map(point => point.y))]
+}
+
+test('a small shift is a brief S: two bends and a short slant, not two tiny quarter turns', () => {
+  // A shift of 6, far under the 40 two full turns need: bends of the standard radius, a slant between them.
+  const route = sBend({x: 0, y: 0}, {x: 6, y: 120}, {x: 0, y: 1})
+  const turn = sTurn({x: 0, y: 0}, {x: 6, y: 120}, {x: 0, y: 1})
+  assert.ok(turn.brief, 'a brief S')
+  assert.ok(Math.abs(minimumRadius(route) - routeRadius) < 0.5, `radius ${minimumRadius(route).toFixed(1)}`)
+  assert.equal(straightSegments(route).filter(({direction}) => Math.abs(direction.x) > 0.01).length, 1, 'one slant')
+  assert.deepEqual(draftingIssues(route, routeRadius), [])
+  assert.ok(largestKink(route) < 0.5)
+  // Centred in its gap: the shift happens about the middle of the span before the lead-in.
+  const [from, to] = shiftSpan(route)
+  assert.ok(Math.abs((from + to) / 2 - turn.middle) < 0.5, `centred at ${((from + to) / 2).toFixed(1)}, not ${turn.middle.toFixed(1)}`)
+  // A jog in any orthogonal course is drawn the same way, centred on the jog.
+  const course = orthogonalSpline([
+    {x: 0, y: 0},
+    {x: 0, y: 60},
+    {x: 8, y: 60},
+    {x: 8, y: 140},
+  ])
+  const [low, high] = shiftSpan(course)
+  assert.ok(Math.abs((low + high) / 2 - 60) < 0.5 && high - low < 2 * routeRadius, `${low.toFixed(1)}–${high.toFixed(1)}`)
+  assert.deepEqual(draftingIssues(course, routeRadius), [])
+})
+
+test('a brief S stays brief in a tall gap: its length along depends on the shift, never on the room', () => {
+  const spans = [120, 600].map(height => shiftSpan(sBend({x: 0, y: 0}, {x: 4, y: height}, {x: 0, y: 1})))
+  const [short, tall] = spans.map(([from, to]) => to - from)
+  assert.ok(Math.abs(short - tall) < 0.01, `${short.toFixed(2)} and ${tall.toFixed(2)}`)
+  assert.ok(tall < 2 * routeRadius, `${tall.toFixed(1)} along`)
+  // Longer along for a larger shift, and never past two full turns, however near to them.
+  const extents = [1, 4, 12, 24, 39.9].map(shift => briefShape(shift).extent)
+  assert.ok(
+    extents.every((extent, index) => index === 0 || extent > extents[index - 1]),
+    extents.join(', '),
+  )
+  assert.ok(
+    extents.every(extent => extent <= 2 * routeRadius + 0.01),
+    extents.join(', '),
+  )
+  // As the shift nears two full turns, the bends become quarter turns and the slant goes: no jump at the threshold.
+  const nearly = briefShape(2 * routeRadius - 0.02)
+  assert.ok(Math.abs(nearly.angle - Math.PI / 2) < 0.05 && nearly.slant < 0.1, `${nearly.angle}, ${nearly.slant}`)
+})
+
+test('a shift of two full turns or more turns at quarter turns, and a short band tightens a brief S, never stretches it', () => {
+  for (const shift of [2 * routeRadius, 60]) {
+    const route = sBend({x: 0, y: 0}, {x: shift, y: 120}, {x: 0, y: 1})
+    assert.equal(sTurn({x: 0, y: 0}, {x: shift, y: 120}, {x: 0, y: 1}).brief, undefined, `shift ${shift}`)
+    assert.deepEqual(diagonalStraights(route), [], `shift ${shift}`)
+    assert.deepEqual(draftingIssues(route, routeRadius), [], `shift ${shift}`)
+  }
+  // A band of 16 holds no full brief S for a shift of 10 (which needs about 30): its bends tighten to fit inside it.
+  const turn = sTurn({x: 0, y: 0}, {x: 10, y: 120}, {x: 0, y: 1}, {band: [50, 66]})
+  assert.ok(turn.brief && turn.brief.extent <= 16 + 0.01 && turn.radius < routeRadius, JSON.stringify(turn))
+  const [from, to] = shiftSpan(gappedBend({x: 0, y: 0}, {x: 10, y: 120}, {x: 0, y: 1}, 50, 66))
+  assert.ok(from >= 50 - 0.01 && to <= 66 + 0.01, `${from.toFixed(1)}–${to.toFixed(1)}`)
+})
+
+test('the drafting check takes a brief S, but not a long swoop or a straight diagonal', () => {
+  const shape = briefShape(6)
+  const brief = briefSpline({x: 0, y: 0}, {x: 0, y: 1}, {x: 1, y: 0}, shape)
+  assert.deepEqual(draftingIssues(brief, routeRadius), [])
+  // The same bends with a slant stretched down a tall gap: a swoop.
+  const swoop = briefSpline({x: 0, y: 0}, {x: 0, y: 1}, {x: 1, y: 0}, {...shape, slant: 80})
+  assert.notDeepEqual(draftingIssues(swoop, routeRadius), [])
+  assert.notDeepEqual(draftingIssues(lineSpline({x: 0, y: 0}, {x: 6, y: 120}), routeRadius), [])
+})
+
+test('a wide offset in a short gap, and a diagonal leg in a course, are still straight runs and quarter turns', () => {
+  // A wide offset in a short gap the whole span: each turn takes the room it has, meeting the start and the lead-in.
+  const short = sBend({x: 0, y: 0}, {x: 120, y: 40}, {x: 0, y: 1})
+  assert.deepEqual(draftingIssues(short, routeRadius), [])
+  // A diagonal leg in a course is drawn as two legs, one turn between them.
+  const course = orthogonalSpline([
+    {x: 0, y: 0},
+    {x: 0, y: 40},
+    {x: 100, y: 140},
+    {x: 100, y: 200},
+  ])
+  assert.deepEqual(draftingIssues(course, routeRadius), [])
+  assert.deepEqual(diagonalStraights(course), [])
+})
+
+test('an S whose offset is just under two full turns still ends on its finish', () => {
+  // An offset of 39.4 is a brief S of standard turns (under 40): the S used to drop the 0.2 left across two turns of
+  // 19.6, ending 0.2 off its finish on a diagonal into the lead-in.
+  const route = sBend({x: 514, y: 86.48}, {x: 440, y: 47.09}, {x: -1, y: 0}, {track: -4.9})
   assert.deepEqual(diagonalStraights(route), [])
   assert.ok(largestKink(route) < 0.5, `kink ${largestKink(route).toFixed(2)}`)
   const end = route.at(-1)
   assert.ok(Math.abs(end.x - 440) < 1e-6 && Math.abs(end.y - 47.09) < 1e-6)
+})
+
+test('relationships drawn as one labelled arrow are laid out as one: they enter their target at its middle', async () => {
+  const {mergeGroups} = await import('../dist/graph-canvas/edge-labels.js')
+  const nodes = await sizedNodes([
+    {id: 'web', kind: 'project', label: 'web'},
+    {id: 'api', kind: 'project', label: 'api'},
+  ])
+  const kindLabel = kind => ({references: 'references', 'waits-for': 'waits for'})[kind]
+  const edges = [
+    {id: 'r', kind: 'references', from: 'web', to: 'api'},
+    {id: 'w', kind: 'waits-for', from: 'web', to: 'api'},
+  ]
+  const merges = mergeGroups(edges, kindLabel)
+  assert.equal(merges.get('r'), merges.get('w'))
+  assert.ok(merges.get('r'))
+  // Two kinds drawn differently, or one no vocabulary names, are drawn as an arrow each.
+  assert.equal(mergeGroups([edges[0], {...edges[1], bundle: 'added'}], kindLabel).size, 0)
+  assert.equal(mergeGroups(edges, kind => (kind === 'references' ? 'references' : undefined)).size, 0)
+  const middle = layout => layout.points.get('api').x
+  const merged = await layoutGraph(
+    nodes,
+    edges.map(edge => ({...edge, merge: merges.get(edge.id)})),
+  )
+  for (const id of ['r', 'w']) {
+    assert.ok(Math.abs(merged.routes.get(id).at(-1).x - middle(merged)) < 0.5, `${id} enters off its target's middle`)
+  }
+  // Apart, each takes a port of its own, at the face's thirds.
+  const apart = await layoutGraph(nodes, edges)
+  assert.notEqual(Math.round(apart.routes.get('r').at(-1).x), Math.round(apart.routes.get('w').at(-1).x))
 })

@@ -7,13 +7,15 @@
 //                                      its edge label, if it carries one: its text (as a placed pill reads it) and the
 //                                      views that place it or leave it out;
 //                                      and, drawn at both ends of an animated comparison, its least opacity in between,
-//                                      with the reason the known fades list it (`knownFade`), when they do.
+//                                      with the reason the known fades list it (`knownFade`), when they do, and
+//                                      `roundCard` when every drop is the kit's round-card exception (decision 0054).
 //
 // A scenario lists the known fades that name no relationship it draws (`unknownFades`): a stale or renamed key.
 //
 // Each scenario `contains` its relationships, so the api renderer lists them under it.
 import {crossings, courseLength, turns} from './geometry.mjs'
 import {animationSteps, opacityDecimals} from './constants.mjs'
+import {passesRoundCard} from '../../../packages/renderers/kit/browser/invariants/scrub.ts'
 
 // Rounded down, so a value under a threshold never rounds up to meet it.
 const roundDown = (value, decimals) => Math.floor(value * 10 ** decimals) / 10 ** decimals
@@ -98,12 +100,32 @@ function leastOpacities(steps) {
   return least
 }
 
+/**
+ * The relationships every drop of which (a step drawn below 0.999) is the kit's round-card exception (`passesRoundCard`,
+ * decision 0054): the layouts held either side (`scenario.held`) run it past a card both draw on opposite sides.
+ */
+function roundCards(scenario, least) {
+  const held = (scenario.held ?? []).map(frame => ({
+    progress: frame.progress,
+    edges: frame.routes.map(route => ({id: route.key, from: route.from, to: route.to, opacity: route.opacity, course: route.points})),
+    cardBoxes: frame.cards,
+  }))
+  const covered = new Set()
+  for (const [key, value] of least) {
+    if (value >= 0.999) continue
+    const drops = (scenario.steps ?? []).flatMap((step, index) => ((step[key] ?? 0) < 0.999 ? [index / animationSteps] : []))
+    if (drops.every(progress => passesRoundCard(key, held, progress))) covered.add(key)
+  }
+  return covered
+}
+
 /** One scenario's rows: the scenario's, then each relationship's. `fades` are its known fades' reasons, by edge key. */
 function scenarioRows(scenario, source, fades) {
   const rows = new Map()
   for (const [view, drawing] of Object.entries(scenario.views)) readView(rows, view, drawing, source.relationships)
   if (scenario.midway) readView(rows, 'animated', scenario.midway, source.relationships, {geometry: false})
   const least = scenario.steps ? leastOpacities(scenario.steps) : new Map()
+  const roundCard = roundCards(scenario, least)
   const hiddenLabels = Object.fromEntries(
     [...Object.entries(scenario.views), ...(scenario.midway ? [['animated', scenario.midway]] : [])].map(([view, drawing]) => [
       view,
@@ -146,6 +168,7 @@ function scenarioRows(scenario, source, fades) {
         ...(label ? {label} : {}),
         ...(least.has(row.key) ? {leastOpacity: roundDown(least.get(row.key), opacityDecimals)} : {}),
         ...(fades.has(row.key) ? {knownFade: fades.get(row.key)} : {}),
+        ...(roundCard.has(row.key) ? {roundCard: true} : {}),
       },
     })
     relationships.push({id: `${id}:contains`, kind: 'contains', from: scenario.key, to: id})

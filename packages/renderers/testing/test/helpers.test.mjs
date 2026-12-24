@@ -2402,6 +2402,19 @@ test('brief S shapes the kit draws pass link-shape, however their path data roun
   const unseenJog =
     'M0,0 C0,10 0,20 0,30 C0,30.53 0.02,31.06 0.06,31.58 C0.1,32.11 0.15,32.63 0.19,33.15 C0.23,33.67 0.25,34.2 0.25,34.73 C0.25,48.07 0.25,61.4 0.25,74.73'
   assert.equal(routeShapeOf('unseen-jog', unseenJog), undefined)
+  // A tenth of a unit across, as two crossings meet mid-move: rounded, its bends merge into one straight piece off square.
+  const mergedJog =
+    'M436.58,254.88 C436.22,254.88 435.85,254.88 435.49,254.88 C435.26,254.88 435.03,254.87 434.8,254.85 C434.57,254.83 434.34,254.81 434.11,254.79 C433.88,254.78 433.65,254.77 433.42,254.77 C433.03,254.77 432.64,254.77 432.25,254.77 C428.47,254.77 424.7,254.77 420.93,254.77'
+  assert.equal(routeShapeOf('merged-jog', mergedJog), undefined)
+  // Its last bend rounded into a piece of its own, a little off square: still the one jog.
+  const lastPiece =
+    'M378.19,585.82 C376.48,585.82 374.78,585.82 373.07,585.82 C372.39,585.82 371.72,585.78 371.05,585.72 C370.39,585.65 369.73,585.58 369.07,585.51 C368.4,585.45 367.72,585.41 367.05,585.41 C366.48,585.41 365.91,585.41 365.35,585.41 C356.13,585.41 346.92,585.41 337.71,585.41'
+  assert.equal(routeShapeOf('last-piece', lastPiece), undefined)
+  // Shifting just under two turns, its bends a degree short of quarters: one, its sliver of slant merged in, reads as a
+  // quarter turn and the other as a degree short of one. Still a brief S.
+  const nearlyQuarters =
+    'M675.63,57.79 C619.95,57.79 564.28,57.79 508.6,57.79 C497.67,57.79 488.77,66.56 488.6,77.49 C488.6,77.55 488.6,77.62 488.6,77.69 C488.44,88.61 479.53,97.39 468.6,97.39 C465.77,97.39 462.94,97.39 460.1,97.39'
+  assert.equal(routeShapeOf('nearly-quarters', nearlyQuarters), undefined)
   // A jog of a pixel and a half drawn as straight pieces is seen: diagonal, with a kink at each end.
   const seen = routeShapeOf('seen-jog', 'M0,0 L0,30 L0.75,31 L1.5,32 L1.5,100')
   assert.deepEqual([seen?.diagonal, seen?.kinks], [[2.5], 2])
@@ -2488,7 +2501,7 @@ test('a small shift drawn as a brief S passes link-shape; stretched into a long 
   assert.ok(swoop.swoops[0].extent > 40, JSON.stringify(swoop))
 })
 
-test('link-shape advises on links that are not straight runs joined by standard turns, and skips a renderer that routes none', async () => {
+test('link-shape fails on links declared square that are not straight runs and standard turns, advises on others, and skips a renderer that routes none', async () => {
   const routesDriver = measurement => ({
     async load() {
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
@@ -2502,8 +2515,14 @@ test('link-shape advises on links that are not straight runs joined by standard 
   assert.equal(clear.status, 'pass', clear.details.join('\n'))
   const shape = [{id: 'api->db', diagonal: [72.1], curves: [{degrees: 140, radius: 36}], radii: [8], kinks: 1}]
   const [bent] = await runChecks(routesDriver({count: 2, crossing: [], shape}), subject, {checks: ['link-shape']})
-  // Advice, not a failure: the built-in renderers' harness holds them to it (`heldAdvice` in checks.spec.ts).
+  // A link that doesn't declare it is drawn square (`routeMark`'s `shape`) is advised on.
   assert.equal(bent.status, 'advice')
+  // One that does fails, and only its findings are reported.
+  const square = [...shape.map(link => ({...link, square: true})), {id: 'web->api', diagonal: [5], square: false}]
+  const [failed] = await runChecks(routesDriver({count: 2, crossing: [], shape: square}), subject, {checks: ['link-shape']})
+  assert.equal(failed.status, 'fail')
+  assert.match(failed.details.join('\n'), /api->db runs diagonally/u)
+  assert.doesNotMatch(failed.details.join('\n'), /web->api/u)
   assert.match(bent.details.join('\n'), /api->db runs diagonally \(72\.1px\)/u)
   assert.match(bent.details.join('\n'), /curves 140° at a radius of 36px/u)
   assert.match(bent.details.join('\n'), /turns at a radius of 8px: turn at 20px/u)

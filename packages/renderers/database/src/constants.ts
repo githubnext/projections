@@ -29,20 +29,17 @@ export const diffStartMargin = 16
 /** Below this, an item is invisible and omitted from the frame. */
 export const VISIBLE = 1e-6
 
-// link-geometry.ts
-
-/**
- * The widest a link turns: the room between ranks (`schemaMetrics.rankGap`) keeps a gap's S turns to about 22, and a
- * gutter lane's corners take up to this. Wider than the graphs' `routeRadius`, which keeps their layers close.
- */
-export const linkRadius = 28
-
 // links.ts
 
 /** How far beside its card a link from a table to itself loops out, CSS px. */
 export const selfLoop = 20
 /** Room along a gap below which a link's S fades (fully gone at half of it): a table moving into a gap never bends a link backwards. */
 export const turnRoom = 32
+/**
+ * How present, of its fade with the scope, a link only one scope draws stays while a switch leaves its turns no room:
+ * faint, but never gone in a frame (the scope switch fades out what leaves rather than dropping it).
+ */
+export const crampedPresence = 0.3
 /** Least distance from a link's port to its row's top or bottom, when several links meet one row on one side. */
 export const rowPortInset = 6
 /**
@@ -69,8 +66,8 @@ export const schemaMetrics = {
   header: 38,
   row: 32,
   /**
-   * Room between ranks for a link's tail stub, two turns of about 22 (short of the view's `linkRadius`, so measured
-   * card widths keep their share of a narrow frame) and its arrowhead's lead-in.
+   * Room between ranks for a link's tail stub, two of the kit's standard turns (`routeRadius`) and its arrowhead's
+   * lead-in.
    */
   rankGap: 66,
   tableGap: 24,
@@ -137,6 +134,11 @@ export const jumpFadeSpan = 0.25
 /** Half a CSS pixel: a height within this of a measure is that measure, apart from layout's rounding (as the kit's). */
 export const pixelTolerance = 0.5
 
+// switch-routes.ts
+
+/** How near two waypoints' coordinates are to lie on one horizontal or vertical run (the kit's `positionTolerance`). */
+export const alignedTolerance = 0.01
+
 // diff-links.ts
 
 /** A link's last bend before its end: its second-to-last point. */
@@ -148,8 +150,6 @@ export const laneRoutePoints = 4
 
 /** Points closer than this are one: no straight piece is drawn between them. */
 export const pointEpsilon = 0.01
-/** A quarter circle's cubic handles, as a share of its radius. */
-export const quarterCircleHandle = 0.5523
 /** Points a cubic segment adds past its start: two handles and its end. */
 export const cubicPoints = 3
 
@@ -170,6 +170,10 @@ export const selfLoopClearance = 4
  * kit's `sTurn` draws no S in under 2), and its bend grows with its room beyond it.
  */
 export const growingBendRoom = 4
+/** The stub an S keeps straight at its start before it bends, CSS px: the kit's `routeTail`. */
+export const growingStub = 8
+/** An S shorter than four stubs keeps a quarter of its length as its stub instead: the kit's `tailSpanParts`. */
+export const growingStubParts = 4
 
 // measure.tsx
 

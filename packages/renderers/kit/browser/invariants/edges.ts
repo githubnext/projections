@@ -12,9 +12,23 @@ export interface EdgeMeasurement {
   to: string
   /** The opacity a viewer sees: its own times its ancestors'. */
   opacity: number
+  /**
+   * Points along its route every few pixels, in CSS pixels from the diagram's corner (as `measureCardBoxes` places
+   * cards), when asked for (`measureEdges(root, true)`).
+   */
+  course?: {x: number; y: number}[]
 }
 
-export function measureEdges(root: Element): EdgeMeasurement[] {
+/** A card drawn in full (opacity above 0.999), in CSS pixels from the diagram's corner. */
+export interface CardBox {
+  id: string
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+export function measureEdges(root: Element, courses = false): EdgeMeasurement[] {
   const opacityOf = (element: Element) => {
     let value = 1
     for (let node: Element | null = element; node; node = node.parentElement) {
@@ -23,10 +37,51 @@ export function measureEdges(root: Element): EdgeMeasurement[] {
     }
     return value
   }
+  // A view opened above its fit scrolls; positions are taken from the diagram's corner so scrolling never moves them.
+  const origin = (root.querySelector('svg.graph, svg.fp-packing') ?? root).getBoundingClientRect()
+  const courseOf = (route: Element) => {
+    const path = route.querySelector<SVGPathElement>('path[d]')
+    const matrix = path?.getScreenCTM()
+    if (!path || !matrix) return []
+    const length = path.getTotalLength()
+    const steps = Math.max(1, Math.ceil(length / 4))
+    return Array.from({length: steps + 1}, (_, step) => {
+      const point = path.getPointAtLength((length * step) / steps).matrixTransform(matrix)
+      return {x: point.x - origin.left, y: point.y - origin.top}
+    })
+  }
   return [...root.querySelectorAll<HTMLElement | SVGElement>('[data-projections-route]')].map(route => ({
     id: route.dataset.edgeKey ?? route.dataset.linkKey ?? route.dataset.entityId ?? '',
     from: route.dataset.from ?? route.dataset.fromId ?? '',
     to: route.dataset.to ?? route.dataset.toId ?? '',
     opacity: opacityOf(route),
+    ...(courses ? {course: courseOf(route)} : {}),
   }))
+}
+
+/**
+ * The cards a frame draws in full, placed as `measureEdges` places routes' courses. Runs inside the renderer document,
+ * so self-contained.
+ */
+export function measureCardBoxes(root: Element): CardBox[] {
+  const origin = (root.querySelector('svg.graph, svg.fp-packing') ?? root).getBoundingClientRect()
+  const opacityOf = (element: Element) => {
+    let value = 1
+    for (let node: Element | null = element; node && node !== root; node = node.parentElement) {
+      value *= Number(node.getAttribute('opacity') ?? getComputedStyle(node).opacity)
+    }
+    return value
+  }
+  return [...root.querySelectorAll<HTMLElement | SVGGElement>('.graph-node:not(.graph-group), .hierarchy-row, .fp-node')]
+    .filter(node => opacityOf(node) > 0.999)
+    .map(node => {
+      const rect = (node.querySelector('.node-surface, .fp-surface') ?? node).getBoundingClientRect()
+      return {
+        id: node.dataset.entityId ?? '',
+        left: rect.left - origin.left,
+        top: rect.top - origin.top,
+        right: rect.right - origin.left,
+        bottom: rect.bottom - origin.top,
+      }
+    })
 }

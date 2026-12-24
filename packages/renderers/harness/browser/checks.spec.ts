@@ -103,14 +103,6 @@ function wrapsAtBefore(detail: string): boolean {
 const breaksBeforeInsertedComma = (detail: string) =>
   /^In the diff at [a-z ]+ width: pre\.api-signature\.pk-label breaks a line inside a word, at "[^"|]*\|, /u.test(detail)
 
-/** Why the database renderer's links fail `link-shape`: its own corners take the room each leg leaves, not the kit's turn. */
-const databaseCorners =
-  "The database renderer rounds its links' corners itself, as large as each leg allows, rather than with the kit's standard turns (orthogonalSpline)."
-
-/** Why two relationships drawn as one labelled arrow fail `link-shape`: the arrow averages their two routes. */
-const averagedArrow =
-  "Two relationships drawn as one labelled arrow follow the average of their two routes, so where those differ its turns aren't quarter turns."
-
 /**
  * Advisory checks the built-in renderers are held to here: what they report fails as a failing check's would, so the
  * routes listed in `knownIssues` are the only ones left to change.
@@ -215,30 +207,6 @@ for (const [key, cause] of Object.entries(scopeJumps)) {
   knownIssues[key] = {...knownIssues[key], 'scope-switch': {cause, waives: scopeJumpDetail}}
 }
 
-/** Today's routes that `link-shape` advises on, by scenario, apart from `knownIssues` since those scenarios list others. */
-const routeShapeIssues: Readonly<Partial<Record<string, string>>> = {
-  'database/cleanup': databaseCorners,
-  'database/django-library': databaseCorners,
-  'database/django-migrations': databaseCorners,
-  'database/drizzle-library': databaseCorners,
-  'database/ecto-storefront': databaseCorners,
-  'database/go-orm-forge': databaseCorners,
-  'database/invoicing': databaseCorners,
-  'database/laravel-helpdesk': databaseCorners,
-  'database/large-schema': databaseCorners,
-  'database/organizations': databaseCorners,
-  'database/payments': databaseCorners,
-  'database/prisma-licensing': databaseCorners,
-  'database/prisma-lists': databaseCorners,
-  'database/prisma-partners': databaseCorners,
-  'database/prisma-shop': databaseCorners,
-  'database/sql-billing': databaseCorners,
-  // Until database links take the kit's one route primitive (#821, part 2).
-  'database/sql-circulation': databaseCorners,
-  'graph/aspire-branches': averagedArrow,
-  'graph/aspire-ordering': averagedArrow,
-}
-
 /**
  * The Inspector's built-in checks (neutral endpoints, still holds, per-step
  * highlighting scope, affordances, a host-drawn legend, no overflow at phone, gallery and desktop widths,
@@ -268,9 +236,7 @@ for (const [index, {key}] of everyScenario.entries()) {
       test.slow()
       const checks = checksOf(part, count)
       const known = Object.fromEntries(
-        Object.entries({...knownIssues[key], ...(routeShapeIssues[key] ? {'link-shape': routeShapeIssues[key]} : {})}).filter(
-          ([id, issue]) => checks.some(check => check === id) && applies(issue),
-        ),
+        Object.entries(knownIssues[key] ?? {}).filter(([id, issue]) => checks.some(check => check === id) && applies(issue)),
       )
       const results = await checkScenario(page, harnessInspector(), key, {checks})
       const failures = results.filter(result => result.status === 'fail' || (result.status === 'advice' && heldAdvice.has(result.id)))

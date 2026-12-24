@@ -2,7 +2,7 @@
 format: projections.rule-tests
 version: 0
 cases:
-  - name: a label placed in every view and an edge that stays drawn pass
+  - name: a label placed in every view, an edge that stays drawn and one that fades round a card pass
     extraction:
       protocolVersion: 0
       schema: api/v0
@@ -25,10 +25,19 @@ cases:
             scenario: graph/demo
             after: {turns: 2, length: 200, crossings: 1, arrows: 1}
             leastOpacity: 1
+        # Fades because its two layouts run it past a card on opposite sides (decision 0054).
+        - id: graph/demo/web-db
+          kind: property
+          label: web-db
+          data:
+            signature: web → db (reads)
+            scenario: graph/demo
+            leastOpacity: 0
+            roundCard: true
       relationships: []
     expect:
       labels-kept: {outcome: pass, selected: 1}
-      edges-continuous: {outcome: pass, selected: 2}
+      edges-continuous: {outcome: pass, selected: 3}
       known-fades-current: {outcome: pass, selected: 1}
 
   - name: a label left out and an edge that fades out mid-animation are violations

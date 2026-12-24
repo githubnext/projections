@@ -256,7 +256,7 @@ export function routingState(geometry: RoutingGeometry): RoutingState {
     const keys = input.parts.get(edge.id)!
     const list = keys.map((key, index): Segment => {
       const {from, to} = input.ends.get(key)!
-      return new Segment(key, from, to, index === keys.length - 1, edge.bundle, {start: outPort(from)})
+      return new Segment(key, from, to, index === keys.length - 1, edge.bundle, {start: outPort(from)}, edge.merge)
     })
     for (const segment of list) {
       if (!cards.has(segment.to)) replan(segment, {end: {x: box(segment.to).x, y: box(segment.to).y}})

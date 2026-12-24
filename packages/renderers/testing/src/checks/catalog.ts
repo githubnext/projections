@@ -221,20 +221,20 @@ export const checkDescriptions: Record<CheckId, string> = {
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   'link-shape':
-    'Advice, failing for a renderer that routes square: every link a renderer routes between cards ' +
-    '(data-projections-route) is drawn square, read ' +
+    'Every link a renderer routes between cards (data-projections-route) is drawn square, read ' +
     "from its path data: horizontal and vertical runs joined by quarter turns of 20px (the kit's `routeRadius`), " +
-    "smaller only where a turn meets the next, the route's start or its straight lead-in. A sideways shift under two " +
-    'turns is a brief S: two matching bends and a slant of at most 10px, no longer than two turns (`briefSpline`). ' +
+    "smaller only where a turn meets the next, the route's start or its straight lead-in. The one named exception " +
+    '(decision 0047): a sideways shift under two turns is a brief S, two matching bends and a slant of at most 10px, ' +
+    'no longer than two turns (`briefSpline`), never two quarter turns. ' +
     "Fails for a diagonal run, a swoop (a small shift stretched longer), a curve that isn't a quarter turn square to " +
     'the page, a turn of any other radius and a kink (a join where the tangents either side differ: a corner without ' +
     'a turn, or a turn entered or left across its tangent). A jog under a pixel across, which path data rounded to ' +
-    'hundredths draws as short straight pieces, passes. Checked at full width in the diff and at the end of the ' +
-    'animation, and in every frame drawn while a switch between the Changes scope and All moves the picture, both ' +
-    'ways, where the renderer takes the scope; skipped for a renderer that routes no links. A renderer whose links ' +
-    'are all square at rest routes square, so a link that leaves its shape while it moves (a route blended point by ' +
-    "point into a diagonal) fails rather than advises: the kit's `morphRoute` and `followEndpoints` keep square " +
-    'routes square, and `routesMorph` says when one must be redrawn instead (`redrawPresence`).',
+    'hundredths draws as short straight pieces, passes. Checked at full width in the diff, half way through and at ' +
+    'the end of the animation, and in every frame of a switch between the Changes scope and All, both ways, where ' +
+    'the renderer takes the scope. Fails on links marked square (data-projections-route-shape="square", set by the ' +
+    "kit's `routeMark`), as the built-in renderers mark theirs, so a square route blended into a diagonal while it " +
+    "moves fails: the kit's `morphRoute` and `followEndpoints` keep it square, and `routesMorph` says when to redraw " +
+    'it instead. Advises on other links. Skipped for a renderer that routes no links.',
   'status-glyphs':
     "Change status is drawn with the kit's change icons (`statusIcons`), never a text character. Fails for a glyph " +
     '(+, −, -, ~, ±, → or −/+) before a status word (`− Removed`) and, where a change is marked (`data-change`, `del`, ' +
@@ -292,7 +292,7 @@ export const checkDescriptions: Record<CheckId, string> = {
 }
 
 /** The checks that advise rather than fail: what they find is a craft note to look at (`CheckResult.status` `advice`). */
-export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font', 'link-shape']
+export const adviceChecks: readonly CheckId[] = ['chip-density', 'mixed-treatments', 'code-font']
 
 /**
  * Checks of how a renderer sets its own text, which a definition can't change: run on a built-in renderer only in its

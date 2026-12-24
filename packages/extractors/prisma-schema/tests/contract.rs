@@ -256,6 +256,27 @@ fn an_index_prisma_8_named_itself_keeps_its_id_however_its_sql_and_options_are_s
     });
     let ids = |extraction: &Value| keyed(extraction).into_keys().collect::<Vec<_>>();
     assert_eq!(ids(&respelled), ids(&original));
+    // Options without keys are none to Prisma: `options: {}` and no options give one ID.
+    let unset = |options: Option<Value>| {
+        let extraction = edited("qualified-indexes", |contract| {
+            let indexes = contract
+                .pointer_mut("/storage/namespaces/public/entries/table/articles/indexes")
+                .unwrap();
+            indexes.as_array_mut().unwrap().retain(|index| index.get("options").is_none());
+            let mut btree = json!({"columns": ["slug"], "name": "articles_slug_idx_0b7c2e11", "prefix": "articles_slug_idx", "type": "btree", "unique": false});
+            if let Some(options) = options {
+                btree["options"] = options;
+            }
+            indexes.as_array_mut().unwrap().push(btree);
+        });
+        keyed(&extraction).into_keys().find(|id| id.contains("using%20btree")).unwrap()
+    };
+    let bare = unset(None);
+    assert_eq!(
+        bare,
+        format!("constraint:table%3A%2Farticles/index/{}", percent(r#"["slug"] using btree"#))
+    );
+    assert_eq!(unset(Some(json!({}))), bare);
     // Its label and data keep the contract's spelling.
     let article = |part: &str| entity(&respelled, &format!("constraint:table%3A%2Farticles/index/{}", percent(part))).clone();
     let partial = article(r#"["email"] where deleted_at IS NULL"#);

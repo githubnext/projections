@@ -7,6 +7,7 @@ import type {
   ProjectionEngine,
 } from '@githubnext/projections-schemas'
 import {comparisonComparator} from './applied.js'
+import {digestHolds} from './digest.js'
 import {validateComparisonDocument, validateExtractionDocument, type SchemaValidator} from './validators.js'
 import {artifactByteLimit} from '../constants.js'
 import {EngineError} from '../transport.js'
@@ -94,10 +95,10 @@ async function verifyExtraction(document: ExtractionDocument, engine: Projection
   }
   const extraction = await engine.normalize(document.extraction)
   const canonical = await engine.canonicalize(extraction)
-  if (canonical.digest !== document.digest) {
+  if (!(await digestHolds(document, canonical.digest, engine))) {
     throw new ArtifactError('ARTIFACT_DIGEST', `${prefix}/digest`, 'Extraction digest does not match its content')
   }
-  return {...document, extraction}
+  return {...document, extraction, digest: canonical.digest}
 }
 
 /**

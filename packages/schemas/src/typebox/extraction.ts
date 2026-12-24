@@ -20,7 +20,7 @@ const document = 'extraction'
 const safe = Number.MAX_SAFE_INTEGER
 // An `ExactNumber`'s canonical text: an integer's exact digits, or a double in exponent form as ECMAScript's
 // `toExponential()` writes it, so an integer and a double never share one.
-const exactNumberPattern = '^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-][0-9]+$'
+const exactNumberPattern = '^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$'
 
 /** A string that isn't empty or only whitespace, as IDs and kinds must be; the extraction schema's `$defs/text`. */
 export const Text = define(document, 'text', NonBlank())

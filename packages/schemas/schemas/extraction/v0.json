@@ -148,7 +148,10 @@
       "additionalProperties": false,
       "required": ["exactNumber"],
       "properties": {
-        "exactNumber": {"type": "string", "pattern": "^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-][0-9]+$"}
+        "exactNumber": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$"
+        }
       }
     },
     "reservedForms": {

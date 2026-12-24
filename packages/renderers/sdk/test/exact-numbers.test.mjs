@@ -19,6 +19,7 @@ test("an exact number is a one-key object holding a number's canonical text, nev
     {exactNumber: '9223372036854776000.0'},
     {exactNumber: '10e+20'},
     {exactNumber: '1.50e+20'},
+    {exactNumber: '1e+0308'},
     {exactNumber: 'NaN'},
     '9223372036854775807',
     9007199254740991,

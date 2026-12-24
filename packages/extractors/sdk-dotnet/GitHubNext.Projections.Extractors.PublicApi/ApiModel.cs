@@ -69,8 +69,11 @@ public sealed record Declaration(string Id, string Symbol, string Name, string P
     public IReadOnlyList<DeclarationSite> Sites { get; init; } = [];
 }
 
-/// <summary>Where a declaration is written: a file, relative to the project, and the line and column it starts at, from 1.</summary>
-/// <param name="Path">The file, <c>/</c>-separated; a generated source keeps its generator-relative path.</param>
+/// <summary>Where a declaration is written: a file, and the line and column it starts at, from 1.</summary>
+/// <param name="Path">
+/// The file, <c>/</c>-separated: relative to the repository root for source files; generated sources keep their
+/// generator-relative paths.
+/// </param>
 /// <param name="Line">The line, from 1.</param>
 /// <param name="Column">The column, from 1.</param>
 public sealed record DeclarationSite(string Path, long? Line, long? Column);

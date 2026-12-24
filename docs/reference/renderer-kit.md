@@ -2525,7 +2525,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; reservedForms?: "exactNumber"[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -2538,6 +2538,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `presence` | `presence?: "absent" \| "present"` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
+| `reservedForms` | `reservedForms?: Array<"exactNumber">` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
 | `volatile` | `volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
@@ -2954,7 +2955,8 @@ formatChange(before: unknown, after: unknown): { after: string; before: string }
 ```
 
 A change's two values as `formatValue` writes them, a string quoted (`"false"`, `"1"`, `"[]"`) where the two
-would otherwise read alike, so the line still shows the change. Two lists or objects too long or deep to write
+would otherwise read alike, so the line still shows the change: an exact number and its digits as a string read
+`9223372036854775807 → "9223372036854775807"`. Two lists or objects too long or deep to write
 (`valueLiteral`) may still read alike (`list of 3 items`): `changedDetails` names what changed in them instead.
 
 ### `formatValue`
@@ -2963,8 +2965,8 @@ would otherwise read alike, so the line still shows the change. Two lists or obj
 formatValue(value: unknown): string
 ```
 
-An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself, a
-short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
+An extracted value as it is written: a string as it is, an absent value as `null`, a number or boolean as itself (an
+exact number as its text, `9223372036854775807`), a short list or flat object as a literal (`valueLiteral`: `["web", "api"]`), and anything deeper or longer by its shape (`valueShape`):
 never as JSON, and never longer than `changeValueLength` but for a string, which is the author's own text.
 
 ### `gapAlignedPort`
@@ -4077,7 +4079,8 @@ leafChanges(a: unknown, b: unknown, path: string): Array<{ after: unknown; befor
 What differs between two values, down to the leaves: objects by key
 (`hardwareProfile.vmSize`) and arrays of the same length by index
 (`ingress[0].from_port`), in key order; anything else, or arrays whose
-length changed, whole.
+length changed, whole. An exact number is a leaf (`limits.max`, never
+`limits.max.exactNumber`).
 
 ### `LegendItem`
 
@@ -7286,7 +7289,8 @@ valueLiteral(value: unknown): string | undefined
 ```
 
 A value as a short literal, as code writes it: a string as it is, an absent value as `null`, a number or boolean as
-itself, a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
+itself (an exact number as its text, the SDK's `valueText`, and a real object escaped as one, `{"~exactNumber": …}`,
+unescaped), a list of strings, numbers or booleans in brackets (`["web", "api"]`) and an object of them in braces, by key
 (`{ cpu: 2, memory: "4Gi" }`), a string inside them quoted, so no two differing lists or objects read alike.
 Undefined for a list or object holding another, or one longer than `changeValueLength`: too deep or too long to read
 on a line.

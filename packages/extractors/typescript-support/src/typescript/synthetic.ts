@@ -15,6 +15,28 @@ export function printedParameter(name: ts.Identifier): ts.Symbol | undefined {
   return isSymbol(symbol) && symbol.flags & ts.SymbolFlags.TypeParameter ? symbol : undefined
 }
 
+/** Bindings introduced by the generated type itself, absent from the enclosing source scopes. */
+export function printedBindings(node: ts.Node): ts.Symbol[] {
+  const symbols: ts.Symbol[] = []
+  const add = (parameter: ts.TypeParameterDeclaration) => {
+    const symbol = printedParameter(parameter.name)
+    if (symbol) symbols.push(symbol)
+  }
+  if (ts.isMappedTypeNode(node)) add(node.typeParameter)
+  if (ts.isFunctionLike(node)) node.typeParameters?.forEach(add)
+  if (ts.isConditionalTypeNode(node)) {
+    const collect = (part: ts.Node): void => {
+      if (ts.isInferTypeNode(part)) add(part.typeParameter)
+      // Only a nested conditional's extends clause binds its own inferred parameters.
+      ts.forEachChild(part, child => {
+        if (!ts.isConditionalTypeNode(part) || child !== part.extendsType) collect(child)
+      })
+    }
+    collect(node.extendsType)
+  }
+  return symbols
+}
+
 /** Whether a value is a type. */
 const isType = (value: unknown): value is ts.Type =>
   typeof value === 'object' &&

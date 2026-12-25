@@ -116,6 +116,37 @@ internal static partial class ExactNumbers
     }
 
     /// <summary>
+    /// <paramref name="extraction"/> as the protocol's JSON, serialized with <paramref name="options"/> after its
+    /// free-form data is written (<see cref="Write"/>). The extraction itself is left as it was, so writing it again
+    /// writes the same, never escaping the exact numbers the first write made.
+    /// </summary>
+    public static JsonObject Document(Extraction extraction, JsonSerializerOptions options)
+    {
+        var entities = extraction.Entities.Select(entity => entity.Data).ToList();
+        var relationships = extraction.Relationships.Select(relationship => relationship.Data).ToList();
+        var metadata = extraction.Metadata;
+        Write(extraction);
+        try
+        {
+            return JsonSerializer.SerializeToNode(extraction, options)!.AsObject();
+        }
+        finally
+        {
+            for (var index = 0; index < entities.Count; index++)
+            {
+                extraction.Entities[index].Data = entities[index];
+            }
+
+            for (var index = 0; index < relationships.Count; index++)
+            {
+                extraction.Relationships[index].Data = relationships[index];
+            }
+
+            extraction.Metadata = metadata;
+        }
+    }
+
+    /// <summary>
     /// <paramref name="value"/> as an extractor holds it, read back from what a writer wrote (a generated value the
     /// generation store replays): each exact number as a JSON number of its text, or a <see cref="HeldNumber"/> for a
     /// double's text no <c>double</c> writes, which <see cref="Write"/> writes back as it was, and each escaped key with
@@ -275,8 +306,11 @@ internal static partial class ExactNumbers
 
         if (value.TryGetValue(out decimal exact))
         {
-            // A fractional one is read as the double it is nearest, as the Engine reads its JSON.
-            return decimal.Truncate(exact) == exact ? Integer(new BigInteger(exact)) : Double((double)exact);
+            // A fractional one is read as the double its digits parse to, as the Engine reads the same digits in JSON: a
+            // cast rounds differently (9007199254740992.9m to 9007199254740994).
+            return decimal.Truncate(exact) == exact
+                ? Integer(new BigInteger(exact))
+                : Double(double.Parse(exact.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture));
         }
 
         if (value.TryGetValue(out double number))

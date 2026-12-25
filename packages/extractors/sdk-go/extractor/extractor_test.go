@@ -258,6 +258,24 @@ func TestADocumentsNumberIsWrittenInItsCanonicalText(t *testing.T) {
 	}
 }
 
+func TestWritingAnExtractionTwiceWritesItAlikeAndLeavesItUnchanged(t *testing.T) {
+	data := map[string]any{"big": int64(9223372036854775807), "literal": map[string]any{"exactNumber": "12"}}
+	e := Extraction{Entities: []Entity{{ID: "a", Kind: "k", Label: "A", Data: data}}, Metadata: map[string]any{"big": uint64(18446744073709551615)}}
+	var first, second bytes.Buffer
+	if _, err := Write(&first, e); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Write(&second, e); err != nil {
+		t.Fatal(err)
+	}
+	if first.String() != second.String() || !strings.Contains(first.String(), `"literal":{"~exactNumber":"12"}`) {
+		t.Fatalf("wrote %s, then %s", first.String(), second.String())
+	}
+	if !reflect.DeepEqual(data, map[string]any{"big": int64(9223372036854775807), "literal": map[string]any{"exactNumber": "12"}}) {
+		t.Fatalf("the data changed: %#v", data)
+	}
+}
+
 func TestWithoutASnapshotEveryValueIsGenerated(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.jsonl")
 	for _, request := range []*Request{nil, {}, {Generations: &GenerationSnapshot{File: missing}}} {

@@ -14,11 +14,19 @@ public class ExactNumbersTests
             Schema = "graph/v0",
             Entities = [],
             Relationships = [],
-            Metadata = new JsonObject { ["near"] = 9007199254740992.5m, ["safe"] = 1.5m, ["integral"] = 9007199254740993m },
+            Metadata = new JsonObject
+            {
+                ["near"] = 9007199254740992.5m,
+                ["nearer"] = 9007199254740992.9m,
+                ["parsed"] = JsonNode.Parse("9007199254740992.9"),
+                ["safe"] = 1.5m,
+                ["integral"] = 9007199254740993m,
+            },
         };
         ExactNumbers.Write(extraction);
+        // A decimal rounds to the double its digits parse to, as the same digits read from JSON do.
         var expected = JsonNode.Parse(
-            """{"near":{"exactNumber":"9.007199254740992e+15"},"safe":1.5,"integral":{"exactNumber":"9007199254740993"}}""");
+            """{"near":{"exactNumber":"9.007199254740992e+15"},"nearer":{"exactNumber":"9.007199254740992e+15"},"parsed":{"exactNumber":"9.007199254740992e+15"},"safe":1.5,"integral":{"exactNumber":"9007199254740993"}}""");
         Assert.True(JsonNode.DeepEquals(expected, extraction.Metadata), extraction.Metadata!.ToJsonString());
     }
 

@@ -6,6 +6,7 @@ import test from 'node:test'
 import {discover, inside, readCase, select} from './case.mjs'
 import {failureOf, judge, portable, rendered, warningsOf} from './outcome.mjs'
 import {atLeast, required, requirement, unmet} from './toolchains.mjs'
+import {cliEnvironment} from './run.mjs'
 
 /** A checkout holding one extractor, `demo`, with the files `files` names (path to text). */
 function checkout(files) {
@@ -182,4 +183,9 @@ test('a case holds no symbolic link, whose copy would point back into the checko
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
+})
+
+test('the CLI runs in CI everywhere, with no run to link, so a failure says the same words on a laptop and in a job', () => {
+  const environment = cliEnvironment({PATH: '/bin', GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '1', GITHUB_SERVER_URL: 'https://github.com'})
+  assert.deepEqual(environment, {PATH: '/bin', CI: 'true'})
 })

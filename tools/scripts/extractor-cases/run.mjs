@@ -43,10 +43,22 @@ function git(cwd, args) {
   if (ran.status !== 0) throw new Error(`git ${args.join(' ')} failed in ${cwd}: ${ran.stderr.trim()}`)
 }
 
+/** The variables a GitHub Actions job's CLI reads to link its run's log, which say it runs in CI. */
+const RUN_LOG_VARIABLES = ['GITHUB_ACTIONS', 'GITHUB_SERVER_URL', 'GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT']
+
+/**
+ * The CLI's environment: this process's, in CI as the CLI tells it everywhere (`CI=true`, and no GitHub Actions run to
+ * link), so a failure says the same words on a laptop and in a CI job, writing no log file to point to.
+ */
+export function cliEnvironment(environment = process.env) {
+  const kept = Object.fromEntries(Object.entries(environment).filter(([name]) => !RUN_LOG_VARIABLES.includes(name)))
+  return {...kept, CI: 'true'}
+}
+
 /** Runs the CLI with `args` in `cwd`: its exit status and what it printed. */
 function cli(program, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, {cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'], timeout: RUN_TIMEOUT_MS})
+    const child = spawn(program, args, {cwd, env: cliEnvironment(), stdio: ['ignore', 'pipe', 'pipe'], timeout: RUN_TIMEOUT_MS})
     const stdout = []
     const stderr = []
     let size = 0

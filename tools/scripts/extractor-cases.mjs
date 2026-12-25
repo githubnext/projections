@@ -13,7 +13,7 @@
 import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
-import {dirname, join, relative} from 'node:path'
+import {dirname, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {discover, readCase, select} from './extractor-cases/case.mjs'
@@ -125,7 +125,8 @@ async function main() {
       json: {type: 'boolean', default: false},
     },
   })
-  const program = options.cli ?? process.env.PROJECTIONS_CLI ?? BUILT_CLI
+  // Absolute, as each case runs it from its scratch repository.
+  const program = resolve(options.cli ?? process.env.PROJECTIONS_CLI ?? BUILT_CLI)
   if (!existsSync(program)) {
     console.error(`No CLI at ${program}: build it (npm run tools -- build packages/cli), or name one with --cli or PROJECTIONS_CLI`)
     process.exitCode = 1
@@ -147,6 +148,11 @@ async function main() {
     return probed.get(name)
   }
   const jobs = Number(options.jobs ?? Math.max(1, Math.min(MAX_DEFAULT_JOBS, Math.floor(availableParallelism() / 2))))
+  if (!Number.isSafeInteger(jobs) || jobs < 1) {
+    console.error(`--jobs is how many cases run at once, a whole number from 1, not ${options.jobs}`)
+    process.exitCode = 1
+    return
+  }
   const results = await pool(cases, jobs, testCase =>
     verdict(testCase, {program, templates, toolchains, requiredToolchains, bless: options.bless, keep: options.keep}),
   )

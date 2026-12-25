@@ -141,6 +141,14 @@ public final class ExtendTest {
                 "src/main/java/com/example/shop/Customer.java", CUSTOMER,
                 "src/main/java/com/example/shop/Coupon.java", COUPON));
         try {
+            String refused = Fixtures.readsRefused();
+            if (refused != null) {
+                // Where the SDK refuses to read the revision, the built-in fails reading its sources instead.
+                String written = Fixtures.run(
+                        request -> JpaSchema.extract(request, JpaSchema::defaults), Fixtures.request(root, Json.parse("{}")));
+                assertTrue(written.contains(refused), written);
+                return;
+            }
             Extraction builtIn = extraction(root, JpaSchema::defaults);
             Extraction extended = extraction(root, ExtendTest::compose);
             assertEqual(
@@ -153,8 +161,7 @@ public final class ExtendTest {
                     tables(builtIn));
             // Every table the strategy names is prefixed: an entity's, a collection table's, and a join table's, whose
             // implicit name is built from its owner's prefixed name and prefixed again, as Hibernate does. A quoted
-            // name
-            // is kept as written.
+            // name is kept as written.
             assertEqual(
                     Set.of(
                             "LegacyCoupon",
@@ -208,7 +215,8 @@ public final class ExtendTest {
             String request = Fixtures.request(root, Json.parse("{\"snapshot\":\"snapshot.json\"}"));
             // The snapshot isn't JSON, so reading it fails, but the composition's failure comes first.
             String read = Fixtures.run(given -> JpaSchema.extract(given, JpaSchema::defaults), request);
-            assertTrue(read.contains("Cannot read JSON input snapshot.json"), read);
+            String refused = Fixtures.readsRefused();
+            assertTrue(read.contains(refused == null ? "Cannot read JSON input snapshot.json" : refused), read);
             assertTrue(!read.contains("which it doesn't have"), read);
             IllegalStateException error = assertThrows(IllegalStateException.class, () -> JpaSchema.extract(
                     Request.read(request), options -> JpaSchema.defaults(options).after("tables", mine())));

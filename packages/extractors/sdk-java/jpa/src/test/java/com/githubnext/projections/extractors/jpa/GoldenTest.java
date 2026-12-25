@@ -33,7 +33,9 @@ public final class GoldenTest {
 
     @Test
     void everyCaseWritesWhatTheRustBuiltInWrote() {
+        String refused = Fixtures.readsRefused();
         List<String> differing = new ArrayList<>();
+        List<String> refusedCases = new ArrayList<>();
         JsonArray cases = (JsonArray) Fixtures.json("cases.json");
         int compared = 0;
         for (JsonValue value : cases) {
@@ -43,10 +45,21 @@ public final class GoldenTest {
             assertEqual(golden, CanonicalJson.write(Json.parse(golden)));
             String expected = expected(name, (JsonObject) Json.parse(golden));
             String written = Fixtures.run(Fixtures.request(testCase.string("revision"), testCase.get("inputs")));
-            if (!expected.equals(CanonicalJson.write(Json.parse(written)))) {
+            boolean same = expected.equals(CanonicalJson.write(Json.parse(written)));
+            if (!same && refused != null) {
+                // Where the SDK refuses to read the revision, a case that reads it fails with that refusal instead.
+                JsonObject failure = ((JsonObject) Json.parse(written)).object("failure");
+                JsonObject first = failure == null ? null : failure.object("first");
+                assertTrue(first != null && first.string("message").contains(refused), name + ": " + written);
+                refusedCases.add(name);
+            } else if (!same) {
                 differing.add(name + ": " + written);
             }
             compared++;
+        }
+        if (!refusedCases.isEmpty()) {
+            System.out.println("GoldenTest: " + refusedCases.size() + " cases fail with the SDK's refusal, not their goldens: "
+                    + refused);
         }
         String differences = String.join("\n", differing);
         assertTrue(differing.isEmpty(), differing.size() + " differ from their goldens:\n" + differences);
@@ -80,6 +93,9 @@ public final class GoldenTest {
     void aSnapshotThatIsNotJsonFailsNamingIt() {
         JsonObject failure = failure("{\"snapshot\":\"broken.json\"}");
         assertEqual("broken.json", failure.object("first").string("path"));
+        if (refused(failure)) {
+            return;
+        }
         assertTrue(
                 failure.object("first").string("message").startsWith("Cannot read JSON input broken.json: "),
                 failure.toString());
@@ -89,9 +105,25 @@ public final class GoldenTest {
     void aSnapshotThatIsNotUtf8FailsNamingIt() {
         JsonObject failure = failure("{\"snapshot\":\"latin1.json\"}");
         assertEqual("latin1.json", failure.object("first").string("path"));
+        if (refused(failure)) {
+            return;
+        }
         assertTrue(
                 failure.object("first").string("message").startsWith("Cannot read UTF-8 extractor input latin1.json"),
                 failure.toString());
+    }
+
+    /**
+     * Whether the SDK refuses to read the revision on this platform, in which case {@code failure} must be that refusal,
+     * not the snapshot's own failure.
+     */
+    private static boolean refused(JsonObject failure) {
+        String refused = Fixtures.readsRefused();
+        if (refused != null) {
+            assertTrue(failure.object("first").string("message").contains(refused), failure.toString());
+            System.out.println("GoldenTest: an unreadable snapshot fails with the SDK's refusal, not for its contents: " + refused);
+        }
+        return refused != null;
     }
 
     /**

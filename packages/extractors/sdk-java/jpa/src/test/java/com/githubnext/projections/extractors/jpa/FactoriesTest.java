@@ -2,6 +2,7 @@ package com.githubnext.projections.extractors.jpa;
 
 import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 import static com.githubnext.projections.extractor.TestRunner.assertThrows;
+import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
 import com.githubnext.projections.extractor.ExtractorFailedException;
 import com.githubnext.projections.extractor.Pipeline;
@@ -103,6 +104,12 @@ public final class FactoriesTest {
             String declared = run(root, "{\"sources\":[\"src\"]}", JpaSchema::defaults);
             assertEqual(declared, run(root, "{}", options -> JpaSchema.defaults(selected)));
             String discovered = run(root, "{}", JpaSchema::defaults);
+            String refused = Fixtures.readsRefused();
+            if (refused != null) {
+                // Where the SDK refuses to read the revision, discovery fails reading the source instead.
+                assertTrue(discovered.contains(refused), discovered);
+                return;
+            }
             JsonValue presence = ((JsonObject) Json.parse(discovered)).get("presence");
             assertEqual(Json.parse("\"absent\""), presence);
             JpaSchemaOptions discovering = JpaSchemaOptions.defaults();

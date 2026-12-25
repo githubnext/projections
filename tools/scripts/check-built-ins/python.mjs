@@ -2,63 +2,25 @@
 // code with its comments and string literals blanked, its imports, its functions and its packages.
 import {escape} from './bodies.mjs'
 import {normalize, parent} from './paths.mjs'
+import {pythonCode} from './python-code.mjs'
+
+export {pythonCode}
 
 /** The Python SDK's module, `packages/cli/python/projections`: it and its public submodules are public API. */
 export const pythonSdkModule = 'projections'
-
-/**
- * `source` with every comment and string literal (docstrings, bytes and f-strings included) blanked to spaces, newlines
- * kept, so brackets, names and line numbers are code's. An f-string's replacement fields are blanked too: a name the
- * check looks for is code, not formatting.
- */
-export function pythonCode(source) {
-  let out = ''
-  let at = 0
-  while (at < source.length) {
-    const character = source[at]
-    if (character === '#') {
-      const end = source.indexOf('\n', at)
-      const stop = end < 0 ? source.length : end
-      out += ' '.repeat(stop - at)
-      at = stop
-      continue
-    }
-    // A literal's prefix (`r`, `b`, `f`, `rb`…) and its quote; a name's last letters before a quote are no prefix.
-    const literal = /^([bfru]{0,2})("""|'''|"|')/iu.exec(source.slice(at, at + 5))
-    const startsName = /\w/u.test(source[at - 1] ?? '')
-    if (literal && !startsName) {
-      const quote = literal[2]
-      const raw = /r/iu.test(literal[1])
-      let end = at + literal[0].length
-      while (end < source.length && !source.startsWith(quote, end)) {
-        if (source[end] === '\\' && !raw) end++
-        else if (source[end] === '\\' && raw && source[end + 1] === quote[0]) end++
-        if (quote.length === 1 && source[end] === '\n') break
-        end++
-      }
-      end = Math.min(source.length, end + quote.length)
-      out += source.slice(at, end).replaceAll(/[^\n]/gu, ' ')
-      at = end
-      continue
-    }
-    out += character
-    at++
-  }
-  return out
-}
 
 /** Whether a module's dotted name, or a path within a package, is private: one of its parts starts with `_`. */
 export const pythonPrivate = name => name.split(/[./]/u).some(part => part.startsWith('_') && !/^__\w+__$/u.test(part))
 
 /**
- * The imports of `source`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
+ * The imports of `source`, each statement's after a line's start or a `;`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
  * `level` the leading dots of a relative import, `from` whether it is a `from … import`, and `names` what it binds:
  * `[{name, as}]`, `name` the module's own for `import a.b` (bound as `a`), else each imported name.
  */
 export function pythonImports(source) {
   const code = pythonCode(source).replaceAll('\\\n', ' ')
   const imports = []
-  for (const match of code.matchAll(/^[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n;]+)/gmu)) {
+  for (const match of code.matchAll(/(?:^|;)[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n;]+)/gmu)) {
     const [dots] = /^\.*/u.exec(match[1])
     const names = match[2]
       .replaceAll(/[()]/gu, ' ')
@@ -71,7 +33,7 @@ export function pythonImports(source) {
       })
     imports.push({module: match[1].slice(dots.length), level: dots.length, names, from: true})
   }
-  for (const match of code.matchAll(/^[ \t]*import[ \t]+([^\n;]+)/gmu)) {
+  for (const match of code.matchAll(/(?:^|;)[ \t]*import[ \t]+([^\n;]+)/gmu)) {
     for (const part of match[1]
       .split(',')
       .map(item => item.trim())
@@ -128,7 +90,7 @@ export function pythonFunctions(code) {
   return functions
 }
 
-/** Whether a function declares `name` itself: a parameter, an assignment, a loop or `with` target, or an import. */
+/** Whether a function declares `name` itself: a parameter, an assignment, a loop or `with` target, or an import (aliased or not). */
 export function pythonShadows(text, name) {
   const at = escape(name)
   const signature = /\(([\s\S]*?)\)\s*(?:->[^:]*)?:/u.exec(text)?.[1] ?? ''
@@ -138,6 +100,7 @@ export function pythonShadows(text, name) {
     new RegExp(`^[ \\t]*(?:\\w+\\s*,\\s*)*${at}(?:\\s*,\\s*\\w+)*\\s*=(?!=)`, 'mu'),
     new RegExp(`\\bfor\\s+(?:\\w+\\s*,\\s*)*${at}(?:\\s*,\\s*\\w+)*\\s+in\\b`, 'u'),
     new RegExp(`\\bas\\s+${at}\\b`, 'u'),
+    new RegExp(`\\bimport\\s+\\(?\\s*(?:[\\w.]+(?:\\s+as\\s+\\w+)?\\s*,\\s*)*${at}(?![\\w])(?!\\s+as\\b)`, 'u'),
     new RegExp(`^[ \\t]*(?:async[ \\t]+)?def\\s+${at}\\s*\\(`, 'mu'),
   ].some(pattern => pattern.test(text.slice(text.indexOf(':') + 1)))
 }

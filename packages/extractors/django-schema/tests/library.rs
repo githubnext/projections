@@ -38,4 +38,14 @@ fn the_programs_it_runs_are_the_machines_python_and_the_projects() {
     // The project's default is the machine's, named once.
     assert_eq!(named(json!({})), ["python3"]);
     assert!(named(json!({"snapshot": "schema.json"})).is_empty());
+    // A bare name is installed when any name the library tries for it is.
+    let alternatives = |inputs| {
+        programs(&inputs)
+            .into_iter()
+            .map(|program| program.alternatives)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(alternatives(json!({})), [["python", "py"]]);
+    assert_eq!(alternatives(json!({"python": "python"})), [["python", "py"], ["python3", "py"]]);
+    assert_eq!(alternatives(json!({"python": "./.venv/bin/python"}))[1], Vec::<String>::new());
 }

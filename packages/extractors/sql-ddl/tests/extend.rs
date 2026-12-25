@@ -128,3 +128,34 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         "{error}"
     );
 }
+
+#[test]
+fn external_constraint_literals_and_finished_index_data_keep_the_public_shape() {
+    use projections_extractor_sql_ddl::{Constraint, Dialect, Origin, Rules, read};
+
+    let mut constraint = Constraint {
+        kind: "unique",
+        name: Some("ix".to_owned()),
+        columns: vec!["id".to_owned()],
+        origin: Origin::new("schema.sql", 2),
+        data: Map::new(),
+    };
+    constraint.data.insert("custom".to_owned(), json!(true));
+    assert_eq!(projections_extractor_sql_ddl::model::constraint(&constraint).data["custom"], true);
+
+    let schema = read(
+        &[(
+            "schema.sql".to_owned(),
+            "CREATE TABLE t (id int);\nCREATE UNIQUE INDEX ix ON t(id);".to_owned(),
+        )],
+        Dialect::MsSql,
+        &Rules::default(),
+    );
+    let index = &schema.table("t").unwrap().constraints[0];
+    assert_eq!(index.kind, "unique");
+    assert!(index.data.is_empty(), "{:?}", index.data);
+    assert_eq!(
+        projections_extractor_sql_ddl::model::constraint(index).data,
+        Map::from_iter([("databaseName".to_owned(), json!("ix"))])
+    );
+}

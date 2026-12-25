@@ -25,8 +25,8 @@ impl Applier<'_, '_, '_> {
 
     /// `DROP INDEX`: the index named `name`, on `table` when MySQL or SQL Server names it, else in its schema.
     pub(super) fn drop_index(&mut self, name: &str, table: Option<&str>, if_exists: bool, line: usize) -> bool {
-        if self.dialect == Dialect::Postgres {
-            return self.drop_postgres_index(name, table, if_exists, line);
+        if matches!(self.dialect, Dialect::Postgres | Dialect::MsSql) {
+            return self.drop_standalone_index(name, table, if_exists, line);
         }
         // The index's table and the name it has there.
         let found = self.index_named(name, table).map(|(at, index)| {
@@ -45,7 +45,7 @@ impl Applier<'_, '_, '_> {
             }
         }
     }
-    pub(super) fn drop_postgres_index(&mut self, name: &str, table: Option<&str>, if_exists: bool, line: usize) -> bool {
+    fn drop_standalone_index(&mut self, name: &str, table: Option<&str>, if_exists: bool, line: usize) -> bool {
         if let Some((at, index)) = self.index_named(name, table) {
             let target = &mut self.schema.tables[at];
             if target.constraints[index].standalone_index() {

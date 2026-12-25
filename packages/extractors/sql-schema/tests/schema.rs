@@ -1623,3 +1623,110 @@ CREATE TABLE public.customers (id integer PRIMARY KEY);
         ]
     );
 }
+
+#[test]
+fn sql_server_default_named_like_a_postgres_key_does_not_drop_the_primary_key() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (id int PRIMARY KEY, v int);
+ALTER TABLE t ADD CONSTRAINT t_pkey DEFAULT 0 FOR v;
+ALTER TABLE t DROP CONSTRAINT t_pkey;",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let all = entities(&extraction);
+    assert_eq!(all["column:table%3At/v"]["data"]["hasDefault"], false);
+    assert!(all.values().any(|e| e["data"]["type"] == "primary-key"));
+}
+
+#[test]
+fn sql_server_indexes_are_table_scoped_and_do_not_own_foreign_keys() {
+    for index in ["fk", "fk_ix"] {
+        for (operation, keep_index, keep_fk) in [
+            (String::new(), true, true),
+            (format!("DROP INDEX {index} ON t;"), false, true),
+            ("ALTER TABLE t DROP CONSTRAINT fk;".to_owned(), true, false),
+        ] {
+            let (extraction, diagnostics) = extract(
+                &[(
+                    "schema.sql",
+                    format!(
+                        "CREATE TABLE p (id int PRIMARY KEY);
+CREATE TABLE t (id int, CONSTRAINT fk FOREIGN KEY (id) REFERENCES p(id));
+CREATE TABLE other (id int);
+CREATE INDEX {index} ON t(id);
+CREATE INDEX {index} ON other(id);
+{operation}"
+                    ),
+                )],
+                json!({"dialect":"sqlserver"}),
+            );
+            assert!(diagnostics.is_empty(), "{operation}: {diagnostics}");
+            let all = entities(&extraction);
+            assert_eq!(all.contains_key(&format!("constraint:table%3At/index/{index}")), keep_index);
+            assert!(all.contains_key(&format!("constraint:table%3Aother/index/{index}")));
+            assert_eq!(
+                all.values()
+                    .any(|e| e["data"]["type"] == "foreign-key" && e["data"]["databaseName"] == "fk"),
+                keep_fk
+            );
+        }
+    }
+}
+
+#[test]
+fn sql_server_drops_defaults_and_indexes_in_their_own_namespaces() {
+    for (declaration, kind) in [("INDEX", "index"), ("UNIQUE INDEX", "unique")] {
+        let initial = format!(
+            "CREATE TABLE dbo.t (id int, v int);
+ALTER TABLE dbo.t ADD CONSTRAINT ix DEFAULT 0 FOR v;
+CREATE {declaration} ix ON dbo.t(id);"
+        );
+        for (drop, index_survives, default_survives) in [
+            ("ALTER TABLE dbo.t DROP CONSTRAINT ix;", true, false),
+            ("DROP INDEX ix ON dbo.t;", false, true),
+        ] {
+            let (extraction, diagnostics) = extract(&[("schema.sql", format!("{initial}\n{drop}"))], json!({"dialect": "sqlserver"}));
+            assert!(diagnostics.is_empty(), "{drop}: {diagnostics}");
+            let tables = entities(&extraction);
+            assert_eq!(
+                tables.contains_key(&format!("constraint:table%3At/{kind}/ix")),
+                index_survives,
+                "{kind}: {drop}"
+            );
+            assert_eq!(tables["column:table%3At/v"]["data"]["hasDefault"], default_survives, "{drop}");
+        }
+    }
+}
+
+#[test]
+fn sql_server_unique_indexes_and_unique_constraints_drop_separately() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE dbo.t (id int CONSTRAINT pk PRIMARY KEY, a int, b int, c int,
+    CONSTRAINT uq UNIQUE (a));
+CREATE UNIQUE INDEX ix ON dbo.t (b);
+CREATE UNIQUE INDEX kept ON dbo.t (c);
+DROP INDEX ix ON dbo.t;
+DROP INDEX uq ON dbo.t;
+DROP INDEX pk ON dbo.t;
+ALTER TABLE dbo.t DROP CONSTRAINT kept;
+ALTER TABLE dbo.t DROP CONSTRAINT uq;",
+        )],
+        json!({"dialect": "sqlserver"}),
+    );
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("constraint:table%3At/primary-key/pk"));
+    assert!(tables.contains_key("constraint:table%3At/unique/kept"));
+    assert!(!tables.contains_key("constraint:table%3At/unique/ix"));
+    assert!(!tables.contains_key("constraint:table%3At/unique/uq"));
+    assert!(diagnostics.contains("drops index uq, which backs a constraint"), "{diagnostics}");
+    assert!(diagnostics.contains("drops index pk, which backs a constraint"), "{diagnostics}");
+    assert!(
+        diagnostics.contains("drops constraint kept of t, which doesn't exist"),
+        "{diagnostics}"
+    );
+}

@@ -34,7 +34,13 @@
     {"id":"T:Wrapper`1","kind":"type","label":"Wrapper`1","data":{"signature":"public class Wrapper<Item>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"Item"}]}}},
     {"id":"M:Wrapper`1.Make","kind":"method","label":"Make","data":{"signature":"public Item<System.Int32> Wrapper<Item>.Make()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"Item<System.Int32>"}}]}}},
     {"id":"T:Keyword`1","kind":"type","label":"Keyword`1","data":{"signature":"public class Keyword<@class>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"class"}]}}},
-    {"id":"M:Keyword`1.Get","kind":"method","label":"Get","data":{"signature":"public @class Keyword<@class>.Get()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"@class"}}]}}}
+    {"id":"M:Keyword`1.Get","kind":"method","label":"Get","data":{"signature":"public @class Keyword<@class>.Get()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"@class"}}]}}},
+    {"id":"T:Counted`1","kind":"type","label":"Counted`1","data":{"signature":"public class Counted<T>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"T"}]}}},
+    {"id":"P:Counted`1.Count","kind":"property","label":"Count","data":{"signature":"public System.Int32 Counted<T>.Count { get; }","contract":{"declaration":"property","term":"property","visibility":"public","type":{"text":"System.Int32"},"access":{"read":"public"},"native":{"placed":{"type":"System.Int32"}}}}},
+    {"id":"T:GlobalRename`1","kind":"type","label":"GlobalRename`1","data":{"signature":"public class GlobalRename<Item>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"Item"}]}}},
+    {"id":"M:GlobalRename`1.Get","kind":"method","label":"Get","data":{"signature":"public Item GlobalRename<Item>.Get()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"Item"}}]}}},
+    {"id":"T:GlobalCapture`1","kind":"type","label":"GlobalCapture`1","data":{"signature":"public class GlobalCapture<Item>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"Item"}]}}},
+    {"id":"M:GlobalCapture`1.Get","kind":"method","label":"Get","data":{"signature":"public Item GlobalCapture<Item>.Get()","contract":{"declaration":"method","term":"method","visibility":"public","signatures":[{"parameters":[],"returns":{"text":"Item"}}]}}}
   ],
   "relationships": [
     {"id":"contains:T:Base:M:Base.Run","kind":"contains","from":"T:Base","to":"M:Base.Run"},
@@ -59,6 +65,9 @@
     {"id":"contains:T:Outer`1.Inner:P:Outer`1.Inner.Value","kind":"contains","from":"T:Outer`1.Inner","to":"P:Outer`1.Inner.Value"},
     {"id":"contains:T:Pointers`3:M:Pointers`3.Call","kind":"contains","from":"T:Pointers`3","to":"M:Pointers`3.Call"},
     {"id":"contains:T:Wrapper`1:M:Wrapper`1.Make","kind":"contains","from":"T:Wrapper`1","to":"M:Wrapper`1.Make"},
-    {"id":"contains:T:Keyword`1:M:Keyword`1.Get","kind":"contains","from":"T:Keyword`1","to":"M:Keyword`1.Get"}
+    {"id":"contains:T:Keyword`1:M:Keyword`1.Get","kind":"contains","from":"T:Keyword`1","to":"M:Keyword`1.Get"},
+    {"id":"contains:T:Counted`1:P:Counted`1.Count","kind":"contains","from":"T:Counted`1","to":"P:Counted`1.Count"},
+    {"id":"contains:T:GlobalRename`1:M:GlobalRename`1.Get","kind":"contains","from":"T:GlobalRename`1","to":"M:GlobalRename`1.Get"},
+    {"id":"contains:T:GlobalCapture`1:M:GlobalCapture`1.Get","kind":"contains","from":"T:GlobalCapture`1","to":"M:GlobalCapture`1.Get"}
   ]
 }

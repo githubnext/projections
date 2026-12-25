@@ -767,7 +767,7 @@ functions:
         expression: changed(ecosystem, before, after)
       - name: facts
         expression: >-
-          changedFacts(facts(before), facts(after)).filter(name, name != 'printed'
+          changedFacts(facts(before), facts(after)).filter(name, !(name in ['printed', 'native.placed'])
           && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
       - name: printed
         expression: printedChanged(before, after)
@@ -1039,10 +1039,16 @@ functions:
         expression: 'variables.callable ? returnText(before) : typeText(before)'
       - name: new
         expression: "kind(after) in ['method', 'constructor'] ? returnText(after) : typeText(after)"
+      - name: placed
+        expression: dotnetBothPlaced(before, after)
       - name: oldPlaces
-        expression: "dotnetPlaces(before, variables.old, dotnetPlaced(before, variables.callable ? 'returns' : 'type'))"
+        expression: |-
+          dotnetPlaces(before, variables.old,
+            variables.placed ? dotnetPlaced(before, variables.callable ? 'returns' : 'type') : null)
       - name: newPlaces
-        expression: "dotnetPlaces(after, variables.new, dotnetPlaced(after, kind(after) in ['method', 'constructor'] ? 'returns' : 'type'))"
+        expression: |-
+          dotnetPlaces(after, variables.new,
+            variables.placed ? dotnetPlaced(after, kind(after) in ['method', 'constructor'] ? 'returns' : 'type') : null)
     body: |-
       collect({
         dotnetTypeChanged(variables.old, variables.new, variables.oldPlaces, variables.newPlaces):
@@ -1108,10 +1114,12 @@ functions:
     description: 'Parameter `i` of `before` and `after`, by position; ApiCompat calls passing by value `none`.'
     params: ['before', 'after', 'old', 'new', {name: i, type: int}]
     variables:
+      - name: placed
+        expression: dotnetBothPlaced(before, after)
       - name: oldPlaces
-        expression: dotnetPlaces(before, old.type.text, dotnetPlacedParameter(before, i))
+        expression: 'dotnetPlaces(before, old.type.text, variables.placed ? dotnetPlacedParameter(before, i) : null)'
       - name: newPlaces
-        expression: dotnetPlaces(after, new.type.text, dotnetPlacedParameter(after, i))
+        expression: 'dotnetPlaces(after, new.type.text, variables.placed ? dotnetPlacedParameter(after, i) : null)'
       - name: parameter
         expression: prose.code(old.name)
       - name: renamed
@@ -1202,6 +1210,13 @@ functions:
         text == null: [],
         placed != null: dotnetTokens(placed),
       }, dotnetGenericsNumbered(dotnetTokens(text), dotnetGenericScopes(d)))
+  dotnetBothPlaced:
+    description: >-
+      Whether the extractor placed generic parameters (native `placed`) on both sides. An extraction from before it
+      did, or one written by hand, has none, and then both sides are read from names, so the two compare alike; the
+      engine already sees no change in `placed` written on one side only.
+    params: ['before', 'after']
+    body: "nativeFact(before, 'placed') != null && nativeFact(after, 'placed') != null"
   dotnetPlaced:
     description: >-
       What the extractor placed (native `placed`, each type's text with its generic parameters written as

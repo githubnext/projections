@@ -2,7 +2,7 @@ use super::declaration::Declaration;
 use super::generated::judge_generated;
 use super::paths::{Concrete, expand, render};
 use super::tolerance::{Effective, Rule, judge, merge};
-use crate::model::{Confidence, Extraction, Fields, ItemRef, lookup};
+use crate::model::{Confidence, Datum, Extraction, Fields, ItemRef, lookup};
 use crate::{pointer, utf16_cmp};
 use projections_engine_verified::content::{self, Skip};
 use std::collections::{BTreeMap, HashMap};
@@ -211,22 +211,42 @@ pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMa
     residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()
 }
 
-/// Data paths that never make a change when only one side has them: `api/v0`'s
-/// `contract.printed`, which an older extraction, or an extractor that leaves its
-/// stage out, doesn't write (decision 0043). When both sides have one, it
-/// compares like any other fact.
-const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"]];
+/// Data paths that never make a change when only one side has them, because an
+/// older extraction, or an extractor that leaves their stage out, doesn't write
+/// them: `api/v0`'s `contract.printed` (decision 0043), and .NET's
+/// `contract.native.placed`, the place of each generic parameter a member's
+/// types name. When both sides have one, it compares like any other fact.
+const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"], &["contract", "native", "placed"]];
 
 /// The [`ONE_SIDED`] paths only one of a pair has, to skip.
 fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
     let mut skip = Skip::new();
     for path in ONE_SIDED {
         let keys: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
-        if lookup(before.data, &keys).is_some() != lookup(after.data, &keys).is_some() {
-            skip.insert(&keys);
-        }
+        let (present, absent) = match (lookup(before.data, &keys).is_some(), lookup(after.data, &keys).is_some()) {
+            (true, false) => (before.data, after.data),
+            (false, true) => (after.data, before.data),
+            _ => continue,
+        };
+        skip.insert(&keys[..alone(present, absent, &keys)]);
     }
     skip
+}
+
+/// How much of a one-sided path to skip: all of it, or the shortest prefix that,
+/// on the side with the path, holds nothing else and, on the other, is missing,
+/// as a `native` holding only `placed` is beside no `native` at all.
+fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
+    let mut depth = keys.len();
+    while depth > 1 {
+        let parent = &keys[..depth - 1];
+        let only_child = matches!(lookup(present, parent), Some(Datum::Object(fields)) if fields.len() == 1);
+        if !only_child || lookup(absent, parent).is_some() {
+            break;
+        }
+        depth -= 1;
+    }
+    depth
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

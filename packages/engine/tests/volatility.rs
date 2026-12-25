@@ -492,6 +492,35 @@ fn a_printed_declaration_on_one_side_only_is_no_change() {
     assert!(!assess(declared(None), grown).unchanged());
 }
 
+#[test]
+fn placed_generic_parameters_on_one_side_only_are_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |native: Value| {
+        let mut contract = json!({"declaration": "property", "type": {"text": "System.Int32"}});
+        if native != json!({}) {
+            contract["native"] = native;
+        }
+        item(json!({"contract": contract}))
+    };
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    let placed = json!({"type": "System.Int32"});
+    // An older extraction writes no `native` at all, or one without `placed`.
+    assert!(assess(declared(json!({})), declared(json!({"placed": placed}))).unchanged());
+    assert!(assess(declared(json!({"placed": placed})), declared(json!({}))).unchanged());
+    assert!(
+        assess(
+            declared(json!({"virtual": true})),
+            declared(json!({"virtual": true, "placed": placed}))
+        )
+        .unchanged()
+    );
+    // Both sides placed: it compares like any other fact.
+    let moved = assess(declared(json!({"placed": placed})), declared(json!({"placed": {"type": "`1.0"}})));
+    assert!(!moved.unchanged());
+    // Another native fact on one side is still a change, beside `placed` or not.
+    assert!(!assess(declared(json!({})), declared(json!({"virtual": true, "placed": placed}))).unchanged());
+}
+
 fn results(duration: i64, status: &str) -> Value {
     normalized(
         json!([

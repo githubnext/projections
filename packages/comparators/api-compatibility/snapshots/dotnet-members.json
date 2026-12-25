@@ -291,6 +291,29 @@
     },
     {
       "after": [
+        "M:GlobalRename`1.Get"
+      ],
+      "before": [
+        "M:GlobalRename`1.Get"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:GlobalRename`1",
+          "contains:T:GlobalRename`1:M:GlobalRename`1.Get"
+        ],
+        "before": [
+          "T:GlobalRename`1",
+          "contains:T:GlobalRename`1:M:GlobalRename`1.Get"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:GlobalRename`1.Get",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Return type `Item` kept its text but names something else: `Item` was generic parameter 1 of the declaring type and is now not a generic parameter."
+    },
+    {
+      "after": [
         "M:IStore.Describe"
       ],
       "before": [
@@ -522,6 +545,19 @@
       "id": "P:Outer`1.Inner.Value",
       "status": "modified",
       "summary": "Breaking (binary, source): Type `K` kept its text but names something else: `K` was generic parameter 1 of the type 2 levels out and is now not a generic parameter."
+    },
+    {
+      "after": [
+        "T:GlobalRename`1"
+      ],
+      "before": [
+        "T:GlobalRename`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:GlobalRename`1",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `Item` was renamed to `T`."
     },
     {
       "after": [
@@ -799,6 +835,25 @@
           "level": "compatible",
           "reason": "Is no longer `virtual`; its type can't be inherited, so nothing overrode it"
         },
+        "M:GlobalRename`1.Get": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Return type `Item` kept its text but names something else: `Item` was generic parameter 1 of the declaring type and is now not a generic parameter",
+              "rule": "CP0002"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Return type `Item` kept its text but names something else: `Item` was generic parameter 1 of the declaring type and is now not a generic parameter"
+        },
         "M:IStore.Describe": {
           "findings": [
             {
@@ -954,6 +1009,17 @@
           "level": "breaking",
           "reason": "Type `K` kept its text but names something else: `K` was generic parameter 1 of the type 2 levels out and is now not a generic parameter"
         },
+        "T:GlobalRename`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `Item` was renamed to `T`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `Item` was renamed to `T`"
+        },
         "T:Keyword`1": {
           "findings": [
             {
@@ -1038,8 +1104,8 @@
       },
       "counts": {
         "additive": 3,
-        "breaking": 11,
-        "compatible": 15,
+        "breaking": 12,
+        "compatible": 16,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -1068,6 +1134,7 @@
         "M:Base.Walk",
         "M:Final.Fly",
         "M:Final.Go",
+        "M:GlobalRename`1.Get",
         "M:IStore.Describe",
         "M:IStore.Parse(System.String)",
         "M:Keyword`1.Get",
@@ -1078,6 +1145,7 @@
         "P:Base.Key",
         "P:Base.Name",
         "P:Outer`1.Inner.Value",
+        "T:GlobalRename`1",
         "T:Keyword`1",
         "T:Outer`1",
         "T:Outer`1.Inner",

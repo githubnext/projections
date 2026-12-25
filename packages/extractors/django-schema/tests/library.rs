@@ -14,7 +14,12 @@ fn the_librarys_own_tests_pass() {
         .args(["-m", "unittest", "discover", "-s", "tests"])
         .current_dir(&library)
         .env_clear()
-        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        // Windows' Python needs SystemRoot to load its sockets, which `unittest.mock` imports.
+        .envs(
+            ["PATH", "SystemRoot"]
+                .into_iter()
+                .filter_map(|name| std::env::var_os(name).map(|value| (name, value))),
+        )
         .env("PYTHONPATH", path)
         .env("PYTHONDONTWRITEBYTECODE", "1")
         .env("PYTHONIOENCODING", "utf-8")

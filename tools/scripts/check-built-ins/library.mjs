@@ -15,6 +15,8 @@ export const libraryKind = (repo, library) => adapterOfLibrary(repo, library)?.k
 /** (a): problems with one declared library, which must be public API. */
 export function libraryProblems(repo, library, sdkExports) {
   const adapter = adapterOfLibrary(repo, library)
-  if (!adapter) return [`${library} is not a Go package, a Rust crate, a C# project, a Java project, a Python package or an export of ${npmSdk}`]
+  if (!adapter) {
+    return [`${library} is not a Go package, a Rust crate, a C# project, a Java project, a Python package or an export of ${npmSdk}`]
+  }
   return adapter.libraryProblems(repo, library, {sdkExports})
 }

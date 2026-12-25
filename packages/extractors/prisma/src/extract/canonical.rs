@@ -132,7 +132,7 @@ fn number_text(number: f64) -> String {
     } else if 0 < point && point <= PLAIN_MAX_EXPONENT {
         let (whole, fraction) = digits.split_at(point as usize);
         format!("{whole}.{fraction}")
-    } else if PLAIN_MIN_EXPONENT <= point && point <= 0 {
+    } else if (PLAIN_MIN_EXPONENT..=0).contains(&point) {
         format!("0.{}{digits}", "0".repeat((-point) as usize))
     } else {
         let sign = if exponent < 0 { '-' } else { '+' };

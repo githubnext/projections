@@ -1393,3 +1393,38 @@ CREATE TABLE public.customers (id integer PRIMARY KEY);
         ]
     );
 }
+
+#[test]
+fn postgres_unnamed_partial_indexes_are_distinguished_by_predicate() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'open';
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'pending';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    let mut predicates: Vec<_> = tables.values().filter_map(|e| e["data"]["where"].as_str()).collect();
+    predicates.sort_unstable();
+    assert_eq!(predicates, ["status = 'open'", "status = 'pending'"]);
+}
+
+#[test]
+fn postgres_named_partial_and_unnamed_plain_index_ids_stay_stable() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id);
+CREATE UNIQUE INDEX active ON orders(customer_id) WHERE status = 'open';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/%5B%22customer_id%22%5D"));
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/active"));
+}

@@ -259,13 +259,13 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
   name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
-  unnamed one by its expression or columns. Data: `table`, `type`
-  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
-  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
-  `deferrable` and `notValid` as declared; a foreign key's `target`,
-  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
-  ...).
+  unnamed one by its expression or columns and, for a partial index, its
+  predicate. Data: `table`, `type` (`primary-key`, `unique`, `index`, `check`,
+  `exclusion` or `foreign-key`), `columns`, `databaseName`, and `expression`,
+  `where`, `using`, `include`, `order`, `collation`, `opclass`, `length`,
+  `indexType`, `nullsNotDistinct`, `deferrable` and `notValid` as declared; a
+  foreign key's `target`, `references`, `onDelete` and `onUpdate` (`cascade`,
+  `set null`, `restrict`, ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the

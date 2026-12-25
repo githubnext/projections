@@ -168,7 +168,13 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
                 Some(expression) if item.columns.is_empty() => format!("{kind} ({expression})"),
                 _ => format!("{kind} ({})", item.columns.join(", ")),
             };
-            db::Constraint::new(kind, discriminator, label, &item.columns)
+            let mut constraint = db::Constraint::new(kind, discriminator, label, &item.columns);
+            if matches!(kind, "index" | "unique")
+                && let Some(predicate) = item.data.get("where").and_then(Value::as_str)
+            {
+                constraint.discriminator.push(predicate.to_owned());
+            }
+            constraint
         }
     };
     let mut data = Map::new();

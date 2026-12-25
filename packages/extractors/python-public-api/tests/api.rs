@@ -420,6 +420,12 @@ fn an_interpreter_on_path_inside_the_repository_never_runs() {
     fs::create_dir_all(root.join("bin")).unwrap();
     for name in ["python3", "python", "py", "python3.exe", "python.exe", "py.exe"] {
         fs::write(root.join("bin").join(name), "").unwrap();
+        // Interpreters that could run, which only their place passes over.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(root.join("bin").join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
     }
     let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
     let path = std::env::join_paths([root.join("bin")]).unwrap().into_string().unwrap();

@@ -435,4 +435,21 @@ mod tests {
         fields.read(&["label"], &Reads::All);
         assert_eq!(fields.field("label"), Reads::All);
     }
+
+    #[test]
+    fn a_record_reads_everything_only_past_its_bound() {
+        let mut reads = Reads::None;
+        for index in 0..Reads::MAX_FIELDS {
+            reads.read(&[format!("field{index}").as_str()], &Reads::All);
+        }
+        assert_eq!(reads.fields(), Reads::MAX_FIELDS);
+        reads.bound();
+        assert!(
+            matches!(reads, Reads::Fields(_)),
+            "a record of exactly MAX_FIELDS fields keeps them"
+        );
+        reads.read(&["one more"], &Reads::All);
+        reads.bound();
+        assert_eq!(reads, Reads::All);
+    }
 }

@@ -429,6 +429,14 @@ metadata:
     }
 
     #[test]
+    fn an_operator_reads_its_operands_not_a_field_named_by_one() {
+        // `_==_` is a global call of two arguments, as an index is, but `'graph'` names no field of `before.schema`.
+        let text = "format: projections.comparator\nversion: 0\nmetadata:\n  values:\n    graph: \"before.schema == 'graph'\"\n";
+        let rules = Rules::parse(&crate::yaml::parse(text).unwrap(), &super::environment()).unwrap();
+        assert_eq!(format!("{:?}", rules.reads.field("before")), r#"Fields({"schema": All})"#);
+    }
+
+    #[test]
     fn reads_through_branching_functions_stay_bounded() {
         // Each function passes two fields of its parameter to the one before: 2^40 paths, unbounded.
         let mut functions = String::from("  f0:\n    params: [x]\n    body: has(x.leaf)\n");

@@ -58,9 +58,12 @@ def repositories(request: dict) -> list[str]:
 
 
 def _inside(file: str, repositories: list[str]) -> bool:
-    """Whether `file`, as it is named or as it resolves through links, is inside one of `repositories`."""
+    """Whether `file`, as it is named, as its directory resolves through links (a checkout reached through a link to it,
+    whose virtual environment links its interpreter out of it) or as it resolves itself, is inside one of
+    `repositories`."""
     canonical = os.path.realpath(file) if os.path.exists(file) else file
-    return any(_starts_with(named, repository) for named in (file, canonical) for repository in repositories)
+    directory = os.path.join(os.path.realpath(os.path.dirname(file)), os.path.basename(file))
+    return any(_starts_with(named, repository) for named in (file, directory, canonical) for repository in repositories)
 
 
 def _starts_with(file: str, directory: str) -> bool:
@@ -70,7 +73,8 @@ def _starts_with(file: str, directory: str) -> bool:
 
 
 def _on_path(program: str, path: str | None) -> list[str]:
-    """Every file named `program` (or, on Windows, `program.exe`) in the directories of `path`, in order."""
+    """Every file named `program` (or, on Windows, `program.exe`) in the directories of `path`, in order, as absolute
+    paths, so the file checked is the one that runs from any directory."""
     if path is None:
         return []
     names = [program]
@@ -79,6 +83,6 @@ def _on_path(program: str, path: str | None) -> list[str]:
     return [
         candidate
         for directory in path.split(os.pathsep)
-        for candidate in (os.path.join(directory, name) for name in names)
+        for candidate in (os.path.abspath(os.path.join(directory, name)) for name in names)
         if os.path.isfile(candidate)
     ]

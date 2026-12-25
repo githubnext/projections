@@ -387,8 +387,10 @@ def _is_module(path: str, files: _Files) -> bool:
 
 
 def _has_files_under(path: str, files: _Files) -> bool:
+    """Whether any file is under the directory `path`: the first file sorted at or after its prefix starts with it."""
     prefix = f"{path}/"
-    return any(file.startswith(prefix) for file in files.sorted)
+    start = bisect.bisect_left(files.sorted, prefix)
+    return start < len(files.sorted) and files.sorted[start].startswith(prefix)
 
 
 def _globbed(path: str) -> bool:

@@ -108,6 +108,24 @@ class InterpreterTest(unittest.TestCase):
                 os.symlink(os.path.join(repository, "bin", "python3"), os.path.join(tools, "python"))
                 with self.assertRaises(InterpreterError):
                     resolve("python", tools, repositories)
+                # So is a virtual environment's interpreter, a link out to the machine's, in a checkout reached through
+                # a link to it.
+                os.makedirs(os.path.join(repository, ".venv", "bin"))
+                os.symlink(os.path.join(tools, "python3"), os.path.join(repository, ".venv", "bin", "python3"))
+                os.symlink(repository, os.path.join(scratch, "alias"))
+                with self.assertRaises(InterpreterError):
+                    resolve("python3", os.path.join(scratch, "alias", ".venv", "bin"), repositories)
+
+    def test_a_relative_path_entry_is_checked_and_returned_as_the_absolute_file_it_names(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            scratch = os.path.realpath(scratch)
+            os.makedirs(os.path.join(scratch, "tools"))
+            with open(os.path.join(scratch, "tools", "python3"), "w", encoding="utf-8") as file:
+                file.write("#!/bin/sh\n")
+            caller = os.getcwd()
+            os.chdir(scratch)
+            self.addCleanup(os.chdir, caller)
+            self.assertEqual(resolve("python3", "tools", []), os.path.join(scratch, "tools", "python3"))
 
 
 if __name__ == "__main__":

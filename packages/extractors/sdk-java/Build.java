@@ -19,8 +19,9 @@ import javax.tools.ToolProvider;
  * </pre>
  *
  * <p>Every source compiles for Java 17 ({@code --release 17}), the SDK's floor, with every lint as an error. The output
- * directory holds {@code classes/}, the SDK, its testing harness, the built-ins' libraries ({@code spring/}) and the
- * driver, and {@code test-classes/}; it is {@code build/} under this directory unless {@code --out} names another.
+ * directory holds {@code classes/}, the SDK, its testing harness, the built-ins' libraries ({@code spring/} and
+ * {@code jpa/}) and the driver, and {@code test-classes/}; it is {@code build/} under this directory unless {@code --out}
+ * names another.
  */
 public final class Build {
     /** The Java release every source compiles for: the SDK's floor. */
@@ -45,15 +46,21 @@ public final class Build {
                 sdk.resolve("extractor/src/main/java"),
                 sdk.resolve("extractor-testing/src/main/java"),
                 sdk.resolve("spring/src/main/java"),
+                sdk.resolve("jpa/src/main/java"),
                 sdk.resolve("conformance/src/main/java")));
         switch (command) {
             case "compile" -> {}
             case "test" -> {
                 Path tests = out.resolve("test-classes");
                 compile(tests, List.of(classes), sources(
-                        sdk.resolve("extractor/src/test/java"), sdk.resolve("spring/src/test/java")));
+                        sdk.resolve("extractor/src/test/java"),
+                        sdk.resolve("spring/src/test/java"),
+                        sdk.resolve("jpa/src/test/java")));
                 String classpath = String.join(java.io.File.pathSeparator,
-                        classes.toString(), tests.toString(), sdk.resolve("spring/src/test/resources").toString());
+                        classes.toString(),
+                        tests.toString(),
+                        sdk.resolve("spring/src/test/resources").toString(),
+                        sdk.resolve("jpa/src/test/resources").toString());
                 int status = new ProcessBuilder(
                                 java(), "-cp", classpath,
                                 "com.githubnext.projections.extractor.TestRunner", filter)

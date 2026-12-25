@@ -949,7 +949,20 @@ functions:
             {'old': prose.code(facts(before).underlying), 'new': prose.code(facts(after).underlying)}))),
       })
       + dotnetConstraints(before, after, holds(before, 'sealed'))
+      + (term(after) == 'struct' ? dotnetRefLike(nativeFact(before, 'refLike'), nativeFact(after, 'refLike')) : [])
       + dotnetGeneratedChanges(before, after)
+  dotnetRefLike:
+    description: >-
+      A struct becoming ref-like rules out boxing and heap storage. Removing the
+      restriction can affect pattern-based disposal. Older extractions lack the fact.
+    params: ['old', 'new']
+    body: |-
+      cond({
+        old == new: [],
+        type(old) != bool || type(new) != bool:
+          [unknown('ref-like', 'Re-extract both versions to compare whether the struct is ref-like')],
+        new == true: [breaks('dotnet', breaking('ref-like', 'Became a `ref struct`; boxing and array storage are no longer allowed'))],
+      }, [unknown('ref-like', 'Is no longer a `ref struct`; check pattern-based disposal in `using` statements')])
   dotnetGenerated:
     description: >-
       The members the compiler generated for a record (`native.generated`), each as a declaration would be (its

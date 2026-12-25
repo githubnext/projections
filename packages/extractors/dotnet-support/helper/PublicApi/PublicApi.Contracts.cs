@@ -166,6 +166,15 @@ internal static partial class PublicApi
                 break;
             case IFieldSymbol field:
                 contract["type"] = TypeRef(ContractType(field.Type));
+                // Keep value fields stable when a struct gains or loses ref. Missing
+                // facts in older extractions don't establish value storage.
+                if (!field.IsStatic && field.ContainingType.TypeKind == TypeKind.Struct)
+                    native["fieldRefKind"] = field.RefKind switch
+                    {
+                        RefKind.Ref => "ref",
+                        RefKind.RefReadOnly => "ref readonly",
+                        _ => "value",
+                    };
                 Put(contract, "readonly", field.IsReadOnly);
                 Put(contract, "required", field.IsRequired);
                 if (field.HasConstantValue) contract["value"] = Literal(field.ConstantValue);

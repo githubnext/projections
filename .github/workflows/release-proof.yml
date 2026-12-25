@@ -75,7 +75,9 @@ jobs:
       - uses: actions/setup-java@v6.2.0
         with:
           distribution: temurin
-          java-version: '17'
+          # The Java programs' oldest JDK, 17, except on Windows on Arm, which Temurin publishes no 17 for: its 21 runs
+          # them too.
+          java-version: ${{ matrix.runner == 'windows-11-arm' && '21' || '17' }}
       - name: Extract the executable under its gh name
         shell: bash
         run: |

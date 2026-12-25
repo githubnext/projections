@@ -87,6 +87,29 @@ extracts it; it updates when that run finishes. If the base branch moves on
 again before then, the comment says the comparison is out of date: push to the
 pull request or re-run its workflow to compare it with the current base.
 
+**Which comparison the comment shows.** Several runs compare one pull request
+(its own runs and their re-runs, and the base branch's runs), and they finish in
+any order. The comment always shows the best of their comparisons, in one order:
+
+1. a comparison of the pull request's current head;
+2. then one with the newer base;
+3. then the more complete one: every projection compared, then some (in a stack,
+   as described below), then none, while it waits for the base;
+4. then the newer pull request run, and its newer attempt;
+5. then the one that saw more of the base branch's runs.
+
+A comparison writes the comment only when the comment, which records its own
+comparison's rank in a hidden line, doesn't show a better one. When the best
+comparison changes no projection, it deletes the comment. A comparison also
+leaves the comment alone when GitHub already has something newer than what it
+compared, whose own comparison decides: a newer run or attempt of the pull
+request that uploaded an artifact, or a base artifact newer than any it looked
+at, while the pull request still merges into that base. That way, a late
+comparison never brings back a comment a better one deleted. A comparison that
+can only say the base branch has moved on corrects a comment waiting for that
+base, but never adds one. When an older run of the pull request finishes after a
+newer one, its comparison compares the newer run instead.
+
 **Stacked pull requests.** In a stack, each pull request above the bottom one
 targets the head branch of the pull request below it. That branch gets
 `pull_request` runs, never `push` runs. When the base branch has no push run for

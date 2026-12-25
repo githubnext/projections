@@ -380,6 +380,8 @@ const index = {
   number: plan.number,
   base: plan.base,
   head: plan.head,
+  // The artifacts' name, for the comment command to find newer ones (ranking.mjs).
+  artifactName: plan.artifactName,
   cli: plan.cli,
   notes: plan.notes ?? [],
   projections,

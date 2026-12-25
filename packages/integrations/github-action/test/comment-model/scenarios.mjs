@@ -1,0 +1,66 @@
+// The scenarios the comment model explores, and what each checkout's comparisons are meant to show (its profile).
+// Each scenario bounds the world: how many re-runs, base moves, new heads and reopens may happen, the outcomes a run
+// may end with, and which head and base pairs change a projection (`changed`, as `H1B1`).
+
+/** Whether `index` compared nothing, compared some projections, or compared them all: higher is more complete. */
+const baseCompleteness = index => {
+  if (index.base.missing) return 0
+  if (index.base.withheld?.length) return 1
+  return 2
+}
+
+/** What the comparisons of each checkout are meant to show. */
+export const profiles = {
+  main: {
+    finishedAlways: false,
+    completeness: baseCompleteness,
+    notable: index => Boolean(index.base.missing) || index.projections.some(projection => projection.notable),
+  },
+  // #1476: a projection one side didn't produce makes a comparison partial, and the comment shows it; one neither side
+  // produced is nothing to show.
+  pr1476: {
+    finishedAlways: true,
+    completeness: index => {
+      if (index.base.missing) return 0
+      const incomplete = new Set(['not-produced', 'unavailable', 'withheld'])
+      if (index.base.withheld?.length || index.projections.some(projection => incomplete.has(projection.status))) return 1
+      return 2
+    },
+    notable: index =>
+      Boolean(index.base.missing) ||
+      index.projections.some(
+        projection =>
+          projection.notable || projection.status === 'unavailable' || (projection.status === 'not-produced' && projection.modelBase),
+      ),
+  },
+  current: {
+    finishedAlways: false,
+    observed: true,
+    newestRun: true,
+    detectMove: true,
+    comparesMoved: true,
+    upgradeMoved: true,
+    reRunArtifacts: true,
+    completeness: baseCompleteness,
+    notable: index => Boolean(index.base.missing) || index.projections.some(projection => projection.notable),
+  },
+}
+
+const tables = {
+  'changes against B1 only': ['H1B1'],
+  'changes against B2 only': ['H1B2'],
+  'changes against both': ['H1B1', 'H1B2'],
+  'changes nothing': [],
+}
+const gaps = {pr: ['full', 'gap'], push: ['full', 'gap', 'cancelled']}
+
+/** Every scenario: each bound of the world with each table of changes. */
+export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
+  {group: 're-runs', name: `re-runs, ${table}`, changed, budget: {reruns: 2}},
+  {group: 're-runs', name: `re-runs with gaps, ${table}`, changed, budget: {reruns: 1}, outcomes: gaps},
+  {group: 'base moves', name: `base moves, ${table}`, changed, budget: {moves: 1, reopens: 1}},
+  {group: 'base moves', name: `base moves with re-runs, ${table}`, changed, budget: {moves: 1, reruns: 1}},
+  {group: 'base moves', name: `base moves with gaps, ${table}`, changed, budget: {moves: 1}, outcomes: gaps},
+  {group: 'new head', name: `new head, ${table}`, changed, budget: {heads: 1, reruns: 1}},
+  {group: 'reopen', name: `reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}},
+])

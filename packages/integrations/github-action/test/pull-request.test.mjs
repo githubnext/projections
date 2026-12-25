@@ -143,7 +143,7 @@ test('the comparison joins the base branch run of the commit the merge commit me
   ]
   assert.deepEqual(
     baseRuns(runs, {revision: sha('a'), branch: 'main', repository, workflowId: 7}).map(value => value.id),
-    [3, 2, 1],
+    [7, 3, 2, 1],
   )
 })
 
@@ -387,7 +387,15 @@ test(
 
       // The base branch is the head of pull request #3, which gets pull_request runs but never push runs. Its run's merge
       // commit has the base commit's tree, so its artifact is the base's.
-      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', stacked: 3, run: 100})
+      // It records the runs it saw, and the newest base artifact it looked at, for the comment command (ranking.mjs).
+      assert.deepEqual(await resolve(), {
+        revision: stack.lower,
+        ref: 'lower',
+        observed: [{run: 100, attempt: 1, completed: true}],
+        seen: 100,
+        stacked: 3,
+        run: 100,
+      })
 
       // Only a projection a push run would have extracted the same is compared: a built-in reading just the base
       // commit's files (determinism pure) that examined its tree, with no build outputs, prepare steps or granted
@@ -420,6 +428,11 @@ test(
       assert.deepEqual(mixedPlan.base, {
         revision: stack.lower,
         ref: 'lower',
+        observed: [
+          {run: 103, attempt: 1, completed: true},
+          {run: 100, attempt: 1, completed: true},
+        ],
+        seen: 103,
         stacked: 3,
         run: 103,
         withheld: ['built', 'command', 'elsewhere', 'granted', 'prepared', 'toolchain'],
@@ -519,7 +532,13 @@ test(
         })(),
       })
       const requests = api.state.requests.length
-      assert.deepEqual(await resolve(), {revision: stack.lower, ref: 'lower', run: 102})
+      assert.deepEqual(await resolve(), {
+        revision: stack.lower,
+        ref: 'lower',
+        observed: [{run: 102, attempt: 1, completed: true}],
+        seen: 102,
+        run: 102,
+      })
       assert.ok(!api.state.requests.slice(requests).some(request => request.path.endsWith('/pulls') && request.search.includes('head=')))
     } finally {
       api.close()
@@ -578,7 +597,7 @@ test(
       assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
       assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
       const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
-      assert.deepEqual(plan.base, {revision: newer, ref: 'main', run: 11})
+      assert.deepEqual(plan.base, {revision: newer, ref: 'main', observed: [{run: 11, attempt: 1, completed: true}], seen: 11, run: 11})
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})
@@ -642,6 +661,7 @@ test("the comment command takes a stacked comparison from the run below's comple
         base: {revision: stack.lower, ref: 'lower', stacked: 3, ...base},
         projections: base.missing ? [] : [{id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}],
         notes: [],
+        artifactName: 'projections',
       }
       writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
       const eventPath = path.join(comparisonDirectory, 'event.json')
@@ -658,47 +678,48 @@ test("the comment command takes a stacked comparison from the run below's comple
       })
     }
     // Compared when the lower pull request's run completed: the comment says which run projected the base.
-    const compared = await post(stack.runs.lower, {run: 100})
+    const compared = await post(stack.runs.lower, {run: 100, seen: 100})
     assert.equal(compared.status, 0, compared.stderr + compared.stdout)
     assert.match(
       api.state.comments[0].body,
       /the base branch commit \(projected by pull request #3's run, whose merge commit has its files\)/u,
     )
     // A fork's run triggers the comparison of its own run alone.
-    const fromFork = await post({...stack.runs.lower, head_repository: {full_name: 'fork/delivery'}}, {run: 100})
+    const fromFork = await post({...stack.runs.lower, head_repository: {full_name: 'fork/delivery'}}, {run: 100, seen: 100})
     assert.notEqual(fromFork.status, 0)
     assert.match(fromFork.stderr, /it is not of the run that triggered this one/u)
-    // The upper pull request's own comparison, waiting on a run below that has finished since, leaves the comment to
-    // that run's comparison, even after one that found no change deleted it.
+    // The upper pull request's own comparison, waiting while the run below has uploaded an artifact it didn't look at,
+    // leaves the comment to that run's comparison, even after one that found no change deleted it.
     api.state.comments.splice(0)
     const waiting = await post(stack.runs.upper, {missing: 'waiting', finished: []})
     assert.equal(waiting.status, 0, waiting.stderr)
-    assert.match(waiting.stdout, /has finished since; its comparison comments/u)
+    assert.match(waiting.stdout, /base branch run 100 has uploaded a newer artifact, and its comparison decides/u)
     assert.equal(api.state.comments.length, 0)
-    // One that had seen that run finish comments.
-    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
+    // One that had looked at that artifact (and found it isn't the base's) comments.
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100], seen: 100})).status, 0)
     assert.equal(api.state.comments.length, 1)
     // Another pull request's run from that branch at that commit (one closed since, say) isn't the run below's.
     api.state.comments.splice(0)
-    api.state.runs.push({...stack.runs.lower, id: 104, pull_requests: [{number: 9}]})
-    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100]})).status, 0)
+    api.state.runs.push({...stack.runs.lower, id: 104, pull_requests: [{number: 9}], artifacts: [{id: 104, name: 'projections'}]})
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100], seen: 100})).status, 0)
     assert.equal(api.state.comments.length, 1)
     // A comparison that left projections uncompared (in a stack, withheld) never replaces one that compared them all,
-    // whichever posts last.
-    assert.equal((await post(stack.runs.lower, {run: 100})).status, 0)
-    const partialBase = {run: 100, withheld: ['stable'], finished: [100]}
+    // whichever posts last: it ranks below it.
+    assert.equal((await post(stack.runs.lower, {run: 100, seen: 100})).status, 0)
+    const partialBase = {run: 100, withheld: ['stable'], seen: 100}
     const late = await post(stack.runs.lower, partialBase)
     assert.equal(late.status, 0, late.stderr)
-    assert.match(late.stdout, /already compares all of [0-9a-f]{7}; left as it is/u)
+    assert.match(late.stdout, /the comment shows a better comparison/u)
     assert.match(api.state.comments[0].body, new RegExp(`base=${stack.lower} -->`, 'u'))
-    // Nor recreates the comment that comparison deleted: a push run of the base branch it didn't see finish compares.
+    // Nor recreates the comment that comparison deleted: a push run of the base branch uploaded a newer artifact, and
+    // its comparison decides.
     api.state.comments.splice(0)
-    api.state.runs.push({...stack.runs.lower, id: 105, event: 'push', pull_requests: []})
+    api.state.runs.push({...stack.runs.lower, id: 105, event: 'push', pull_requests: [], artifacts: [{id: 105, name: 'projections'}]})
     const deleted = await post(stack.runs.lower, partialBase)
-    assert.match(deleted.stdout, /has finished since; its comparison comments/u)
+    assert.match(deleted.stdout, /base branch run 105 has uploaded a newer artifact/u)
     assert.equal(api.state.comments.length, 0)
-    // One that saw every run finish comments, and records that it is partial.
-    assert.equal((await post(stack.runs.lower, {...partialBase, finished: [100, 105]})).status, 0)
+    // One that looked at every artifact comments, and records that it is partial.
+    assert.equal((await post(stack.runs.lower, {...partialBase, seen: 105})).status, 0)
     assert.match(api.state.comments[0].body, /base=partial -->/u)
   } finally {
     api.close()
@@ -794,7 +815,11 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
     'services.dark.png': 'https://github.com/octo-org/delivery/raw/1/pull/4/compare/services.dark.png',
   }
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
-  assert.ok(body.startsWith(`${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n### Projections\n`))
+  assert.ok(
+    body.startsWith(
+      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 observed=0.0.0 -->\n### Projections\n`,
+    ),
+  )
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)
   assert.match(body, /#### Teams \\<script\\>@\u2060everyone \(<code>teams<\/code>\)\n\n2 added, 1 removed\./u)
   // A title is Markdown in a heading: it can't add an image or a link.
@@ -879,11 +904,12 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
     ...index,
     projections: index.projections.map(projection => (projection.text ? {...projection, text: 'x'.repeat(3000)} : projection)),
   }
-  const tight = comparisonComment(long, {images, limit: 2600})
+  // The limit leaves room for the hidden lines: the marker, the state and the rank.
+  const tight = comparisonComment(long, {images, limit: 2800})
   assert.doesNotMatch(tight, /<summary>Changes<\/summary>/u)
   assert.match(tight, /#### <code>services<\/code>/u)
-  assert.ok(tight.length < 2600)
-  const tighter = comparisonComment(long, {images, limit: 1600})
+  assert.ok(tight.length < 2800)
+  const tighter = comparisonComment(long, {images, limit: 1800})
   assert.match(tighter, /1 more projection didn't fit here/u)
 })
 
@@ -2116,8 +2142,15 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
   assert.equal(resolved.outputs.skip, 'false')
   const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
-  assert.deepEqual(plan.base, {revision: base, ref: 'main', run: 100, cli: plan.head.cli})
-  assert.deepEqual({...plan.head, cli: undefined}, {revision: merge, head, run: 200, cli: undefined})
+  assert.deepEqual(plan.base, {
+    revision: base,
+    ref: 'main',
+    observed: [{run: 100, attempt: 1, completed: true}],
+    seen: 1,
+    run: 100,
+    cli: plan.head.cli,
+  })
+  assert.deepEqual({...plan.head, cli: undefined}, {revision: merge, head, run: 200, attempt: 1, artifact: 2, cli: undefined})
   // The token went to the API, never to blob storage.
   const blobs = api.state.requests.filter(request => request.path.startsWith('/blobs/'))
   assert.equal(blobs.length, 2)
@@ -2339,38 +2372,41 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.equal(api.state.comments.length, 1)
   assert.doesNotMatch(api.state.comments[0].body, /can't be compared yet/u)
   assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
-  // The pull request's own comparison, still waiting for the base, posting after it never replaces it.
+  // The pull request's own comparison, still waiting for the base, posting after it never replaces it: the base's
+  // artifact it never looked at is that comparison's.
   const late = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
   assert.equal(late.status, 0, late.stderr)
-  assert.match(late.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(late.stdout, /base branch run 100 has uploaded a newer artifact, and its comparison decides/u)
   assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
-  // Nor after a comparison that found no change deleted the comment: the base run it waited for has finished.
+  // Nor after a comparison that found no change deleted the comment: the base run it waited for has uploaded an
+  // artifact it never looked at, and that run's comparison decides.
   const saved = api.state.comments.splice(0)
   const afterDeletion = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
   assert.equal(afterDeletion.status, 0, afterDeletion.stderr)
-  assert.match(afterDeletion.stdout, /has finished since; its comparison comments/u)
+  assert.match(afterDeletion.stdout, /base branch run 100 has uploaded a newer artifact, and its comparison decides/u)
   assert.equal(api.state.comments.length, 0)
-  // So for a base no run had uploaded yet, when a run finishes after the comparison; a run that had already finished
-  // without uploading one leaves the comment to say so.
+  // So for a base no run had uploaded yet when it looked; one that had looked at that artifact (and couldn't use it)
+  // says so.
   const noBase = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: empty.outputs.directory})
-  assert.match(noBase.stdout, /has finished since; its comparison comments/u)
+  assert.match(noBase.stdout, /base branch run 100 has uploaded a newer artifact/u)
   assert.equal(api.state.comments.length, 0)
   const seenIndex = JSON.parse(readFileSync(path.join(empty.outputs.directory, comparisonIndex), 'utf8'))
   assert.deepEqual(seenIndex.base.finished, [])
   const seen = path.join(directory, 'seen')
   cpSync(empty.outputs.directory, seen, {recursive: true})
-  writeFileSync(path.join(seen, comparisonIndex), JSON.stringify({...seenIndex, base: {...seenIndex.base, finished: [100]}}))
+  writeFileSync(path.join(seen, comparisonIndex), JSON.stringify({...seenIndex, base: {...seenIndex.base, finished: [100], seen: 1}}))
   assert.equal((await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: seen})).status, 0)
   assert.match(api.state.comments[0]?.body ?? '', /no run of the base branch \\\(main\\\) has uploaded/u)
   api.state.comments.splice(0)
-  // Only the compared run's workflow finishing counts: another workflow's push run at that commit doesn't.
+  // Only the compared run's workflow's artifacts count: another workflow's push run at that commit doesn't.
   baseRun.workflow_id = 8
   const otherWorkflow = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
   assert.equal(otherWorkflow.status, 0, otherWorkflow.stderr)
   assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
   baseRun.workflow_id = 7
   api.state.comments.splice(0)
-  // A token without actions: read can't tell whether the base run finished: the waiting comparison comments.
+  // A token without actions: read can't tell whether the base run uploaded an artifact: the waiting comparison
+  // comments.
   api.state.fail.set(/^GET \/actions\/workflows\/\d+\/runs$/u, 403)
   const unreadable = await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})
   api.state.fail.clear()
@@ -2412,6 +2448,8 @@ test('end to end: compare joins a pull request run with its base run and draws w
   const movedMerge = sha('f')
   api.state.commits.set(movedMerge, [moved, head])
   baseRun.status = 'in_progress'
+  const uploaded = baseRun.artifacts
+  baseRun.artifacts = []
   api.state.comments.splice(0)
   assert.equal(
     (await script('pull-request/post.mjs', {...commentEnvironment, PROJECTIONS_COMPARISON: pending.outputs.directory})).status,
@@ -2419,6 +2457,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   )
   assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
   baseRun.status = 'completed'
+  baseRun.artifacts = uploaded
   api.state.pulls.set(4, {...current, merge_commit_sha: movedMerge})
   const blobsBeforeMoved = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
   const outdated = await script('pull-request/resolve.mjs', {
@@ -2457,12 +2496,12 @@ test('end to end: compare joins a pull request run with its base run and draws w
   // It never replaces a comparison, nor comments where there was none.
   api.state.comments.splice(0, 1, ...saved)
   const notWaiting = await script('pull-request/post.mjs', outdatedEnvironment)
-  assert.match(notWaiting.stdout, /already compares [0-9a-f]{7} with its base; left as it is/u)
+  assert.match(notWaiting.stdout, /the comment shows a better comparison/u)
   assert.match(api.state.comments[0].body, /affects 1 projection: \x60teams\x60/u)
   api.state.comments.splice(0)
   const noComment = await script('pull-request/post.mjs', outdatedEnvironment)
   assert.equal(noComment.status, 0, noComment.stderr)
-  assert.match(noComment.stdout, /isn't waiting on [0-9a-f]{7}'s base; left as it is/u)
+  assert.match(noComment.stdout, /it says only that the base branch has moved on, and there's no comment to correct/u)
   assert.equal(api.state.comments.length, 0)
   api.state.comments.push(...saved)
   api.state.pulls.set(4, current)

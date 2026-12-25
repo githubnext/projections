@@ -1,0 +1,70 @@
+---
+id: '0066'
+title: The pull request comment shows the best comparison by one order
+status: accepted
+date: 2026-12-25
+kind: decision
+supersedes: []
+superseded_by: []
+keywords:
+  - pull request comment
+  - sticky comment
+  - comment ordering
+  - comparison order
+  - rank
+  - re-run
+  - attempt
+  - base branch run
+  - out of date
+  - post.mjs
+  - comment model
+paths:
+  - packages/integrations/github-action/src/pull-request/ranking.mjs
+  - packages/integrations/github-action/src/pull-request/post.mjs
+  - packages/integrations/github-action/src/pull-request/resolve.mjs
+  - packages/integrations/github-action/test/comment-model/**
+  - packages/integrations/github-action/test/comment-ordering.test.mjs
+links:
+  - docs/setup/pull-request-comments.md
+  - .decisions/0003-ci-job-projects-own-commit.md
+  - .decisions/0010-explicit-state-machines.md
+---
+
+# The pull request comment shows the best comparison by one order
+
+## Decision
+
+Every comparison of a pull request is ranked in one total order: the current
+head, then the newer base, then the more complete comparison (all projections,
+some, none), then the newer pull request run and attempt, then what it saw of
+the base branch's runs. The comment step writes, or deletes, the one comment
+only when the comparison the comment's hidden rank line records doesn't outrank
+its own, and only when GitHub has nothing newer than what it compared (a newer
+run or attempt that uploaded an artifact, or a base artifact newer than any it
+looked at, while the pull request still merges into that base), whose own
+comparison decides. What makes a comparison more or less complete is decided in
+one function, `comparisonCompleteness` in `ranking.mjs`. The comment's text is a
+pure function of the winning comparison.
+
+The model in `test/comment-model/` explores every interleaving of runs, re-runs,
+base branch moves, new heads, reopens and comment steps, running the real
+`post.mjs`, and checks that a settled pull request's comment shows the best
+comparison offered. It runs in CI with zero violations.
+
+## Why
+
+The comment step used to decide through special cases about the comment's
+recorded state (waiting, partial, moved, which base runs had finished). Each new
+case interacted with the others, and the model found more than a dozen orders of
+events that left the wrong comment on main. One order with one write rule closes
+the whole class: a later comparison can only replace a worse one.
+
+## Implications
+
+- A change to what the comment shows adds a key to the order or a case to
+  `comparisonCompleteness`, never a guard in `post.mjs`, and keeps the model
+  passing.
+- Deleting the comment leaves no record, so a lower comparison must not recreate
+  it: the comment step defers to newer inputs it can see in GitHub's API.
+- A comparison that only says the base branch has moved on corrects a waiting
+  comment but never creates one.

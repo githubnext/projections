@@ -39,6 +39,8 @@ import {
 import {missingReason} from './base-state.mjs'
 import {checkRenderers, stageRenderers} from './renderers.mjs'
 import {stackedBase, stackedNote} from './stacked-base.mjs'
+import {headProblem, runArtifacts} from './run-artifacts.mjs'
+import {newestOf, observedRuns} from './workflow-runs.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -67,7 +69,7 @@ if (!Number.isSafeInteger(runId) || runId < 1) {
 }
 // Testing the compare command: a stand-in for GitHub's API.
 const client = gitHub({api: environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL, repository, token: environment.GH_TOKEN})
-const run = await client.request(`/actions/runs/${runId}`)
+let run = await client.request(`/actions/runs/${runId}`)
 if (run?.event !== 'pull_request') skip(`run ${runId} ran for a ${run?.event} event, not a pull request`)
 if (run.repository?.full_name !== repository) throw new Error(`Run ${runId} is ${run.repository?.full_name}'s, not ${repository}'s`)
 
@@ -75,11 +77,17 @@ const inputs = path.join(temporary, 'projections-pull-request-inputs')
 rmSync(inputs, {recursive: true, force: true})
 mkdirSync(inputs, {recursive: true})
 
+const artifacts = runArtifacts(client, artifactName)
+/** The ID of the artifact download took from each run, by the run's ID. */
+const downloaded = new Map()
+/** The pull request runs whose artifacts were downloaded as the head. */
+const headRuns = new Set()
+
 /** Downloads run `id`'s artifact into `directory`: its manifest, or undefined when the run uploaded none. */
 async function download(id, directory) {
-  const artifacts = await client.list(`/actions/runs/${id}/artifacts?name=${encodeURIComponent(artifactName)}`, {key: 'artifacts'})
-  const [artifact] = artifacts.filter(value => value.name === artifactName && !value.expired).toSorted((a, b) => b.id - a.id)
+  const artifact = await artifacts.newest(id)
   if (!artifact) return undefined
+  downloaded.set(id, artifact.id)
   if (artifact.size_in_bytes > maxArtifactBytes) throw new Error(`Run ${id}'s ${artifactName} artifact exceeds ${maxArtifactBytes} bytes`)
   const archive = await client.download(`/actions/artifacts/${artifact.id}/zip`, maxArtifactBytes)
   rmSync(directory, {recursive: true, force: true})
@@ -118,15 +126,28 @@ if (expectedBase) {
     skip(`pull request #${numbers[0]} merges into ${shown(parent)}, not ${expectedBase.slice(0, 7)}: that commit's run compares it`)
   }
 }
-const headManifest = await download(run.id, path.join(inputs, 'head'))
-if (!headManifest) skip(`run ${run.id} uploaded no ${artifactName} artifact`)
-const headProblem = manifestProblem(headManifest, {kind: 'pull-request', repository, run: run.id, head: run.head_sha})
-if (headProblem) skip(`run ${run.id}'s ${artifactName} artifact can't be compared: ${headProblem}`, 'warning')
-const {number, revision} = headManifest.subject
+/** Downloads pull request run `head`'s artifact as the head: its manifest, after checking it is that run's. */
+async function downloadHead(head) {
+  headRuns.add(head.id)
+  const manifest = await download(head.id, path.join(inputs, 'head'))
+  const {problem, level} = headProblem(manifest, head, {repository, artifactName})
+  if (problem) skip(problem, level)
+  return manifest
+}
+let headManifest = await downloadHead(run)
+const {number} = headManifest.subject
 // The pull request number is the artifact's: it must be the one GitHub associates with the run.
 const {pull, problem: unbound} = await runPullRequest(client.request, run, number)
 if (unbound) skip(unbound, 'warning')
+const newest = await artifacts.newestRun(run, pull.head.sha, number)
+if (newest) {
+  console.log(`Run ${newest.id} is pull request #${number}'s newest at its head: comparing it rather than run ${run.id}.`)
+  run = newest
+  headManifest = await downloadHead(run)
+  if (headManifest.subject.number !== number) skip(`run ${run.id}'s artifact is of another pull request`, 'warning')
+}
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
+const {revision} = headManifest.subject
 
 // The base: the base branch commit the merge commit merges into, its first parent as GitHub's API (never the artifact)
 // records it. Never the pull request's base.sha, nor the event's: GitHub moves those only when the pull request is
@@ -141,21 +162,33 @@ try {
   skip(`GitHub no longer has the merge commit ${revision.slice(0, 7)} run ${run.id} projected; its pull request's next run compares`)
 }
 if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #${number}'s head`, 'warning')
-// Compared when a base branch run finishes: GitHub's merge commit for the pull request merges into that run's commit
-// (checked above), but the one this run projected merges into an older one. The base branch has moved on since, and
-// nothing compares this run with either: its comment says so, rather than wait for a comparison that won't come.
-const movedTo = expectedBase && base !== expectedBase ? expectedBase : undefined
+// The base branch has moved on from the base when GitHub's merge commit for the pull request, as it has it now, merges
+// into another commit: the base branch run's that triggered this comparison (expected-base, checked above), or, on the
+// pull request's own run's completion, its current merge commit's. plan.mjs compares the pull requests that merge into
+// a base branch commit when its run finishes, so once the branch has moved on nothing compares this run on its base's
+// run's completion, and a comparison that waits for it says it's out of date.
+// Without a merge commit (GitHub may not have made one yet), its lookup finds nothing: the base counts as current.
+const currentBase = expectedBase || (await firstParent(pull.merge_commit_sha))
+const movedTo = base === currentBase ? undefined : currentBase
+// Compared on a newer base commit's run's completion: that run is no base of this one.
+const onNewerBase = Boolean(expectedBase && movedTo)
 
 const branch = pull.base.ref
-const runs = movedTo
-  ? []
-  : await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
-      key: 'workflow_runs',
-      limit: baseRunPages,
-    })
+const runs = await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
+  key: 'workflow_runs',
+  limit: baseRunPages,
+})
+/**
+ * Whether the base's run `candidate` may be compared with: always, but when a newer commit's run triggered this
+ * comparison, only with an artifact uploaded after the pull request run's, which no comparison of that run has seen.
+ */
+async function comparable(candidate) {
+  return !onNewerBase || artifacts.newer(candidate.id, downloaded.get(run.id))
+}
 let baseManifest
 let baseRun
 for (const candidate of baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})) {
+  if (!(await comparable(candidate))) continue
   const manifest = await download(candidate.id, path.join(inputs, 'base'))
   if (manifest && !manifestProblem(manifest, {kind: 'push', repository, run: candidate.id, revision: base, ref: `refs/heads/${branch}`})) {
     baseManifest = manifest
@@ -166,23 +199,14 @@ for (const candidate of baseRuns(runs, {revision: base, branch, repository, work
 const pending = runs.some(
   value => value.event === 'push' && value.head_branch === branch && value.head_sha === base && value.status !== 'completed',
 )
-// The base branch runs of this workflow that had already finished: the comment command leaves a missing base to any
-// run that finishes after these, whose completion compares the pull request again.
-const finished = runs
-  .filter(
-    value =>
-      value.event === 'push' &&
-      value.status === 'completed' &&
-      value.workflow_id === run.workflow_id &&
-      value.head_branch === branch &&
-      value.head_sha === base &&
-      value.head_repository?.full_name === repository,
-  )
-  .map(value => value.id)
+// What the comparison saw of the base branch's runs, so the comment command can tell a newer one (ranking.mjs), and
+// those that had finished, which the index lists for its readers.
+const observed = observedRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})
+const finished = observed.filter(value => value.completed).map(value => value.run)
 
 const stacked =
-  baseManifest || movedTo
-    ? {finished: []}
+  baseManifest || onNewerBase
+    ? {finished: [], observed: []}
     : await stackedBase({client, download, directory: path.join(inputs, 'base'), repository, artifactName, run, branch, base})
 if (stacked.manifest) {
   baseManifest = stacked.manifest
@@ -301,17 +325,28 @@ const plan = {
   version: 0,
   repository,
   number,
-  head: {revision, head: run.head_sha, run: run.id, cli: producerTag(headManifest)},
+  head: {
+    revision,
+    head: run.head_sha,
+    run: run.id,
+    // The attempt that uploaded it; the comment command checks it (ranking.mjs).
+    attempt: headManifest.run.attempt,
+    artifact: downloaded.get(run.id),
+    cli: producerTag(headManifest),
+  },
+  artifactName,
   base: {
     revision: base,
     ref: branch,
+    observed: [...observed, ...stacked.observed],
+    seen: newestOf(downloaded, id => !headRuns.has(id)),
     // Left out of plan.json when there is no pull request below.
     stacked: stacked.lower,
     ...(baseRun
       ? {
           run: baseRun,
           cli: producerTag(baseManifest),
-          // Partial: the runs it saw finish, so the comment command defers to one that finishes after (post.mjs).
+          // Partial: the runs it saw finish.
           ...(stacked.withheld?.length ? {withheld: stacked.withheld, finished: [...finished, ...stacked.finished]} : {}),
         }
       : {

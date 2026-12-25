@@ -76,22 +76,23 @@ export function withheldProjections(directory, manifest, tree) {
  * branch as its head leaves everything else out but an empty `finished`), `run` and `manifest` the run whose artifact
  * (downloaded into `directory` by `download`) is the base's, `withheld` the projections whose base extraction from it
  * isn't compared (withheldProjections), `pending` says one of its runs hasn't finished, `finished` lists those that
- * had, and `reason` says why none is the base.
+ * had, `observed` each with its attempt and whether it had finished, and `reason` says why none is the base.
  * @param {{client: any, download: (id: number, directory: string) => Promise<any>, directory: string, repository: string,
  *   artifactName: string, run: any, branch: string, base: string}} context
  * @returns {Promise<{lower?: number, run?: number, manifest?: any, withheld?: string[], pending?: boolean, finished: number[],
- *   reason?: string}>}
+ *   observed: {run: number, attempt: number, completed: boolean}[], reason?: string}>}
  */
 export async function stackedBase({client, download, directory, repository, artifactName, run, branch, base}) {
   const short = base.slice(0, 7)
   const owner = repository.split('/')[0]
   const open = await client.list(`/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`, {limit: 1})
   const lowers = open.filter(value => value.head?.ref === branch && value.head?.repo?.full_name === repository)
-  if (lowers.length === 0) return {finished: []}
+  if (lowers.length === 0) return {finished: [], observed: []}
   if (lowers.length > 1) {
     const numbers = lowers.map(value => `#${value.number}`).join(', ')
     return {
       finished: [],
+      observed: [],
       reason:
         `the base branch (${branch}) is the head of ${lowers.length} open pull requests (${numbers}), so none of their runs ` +
         `is taken as its commit ${short}'s. This comment updates when a push run of ${branch} uploads a ${artifactName} ` +
@@ -105,7 +106,12 @@ export async function stackedBase({client, download, directory, repository, arti
   })
   const candidates = stackedRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id, number: lower})
   const completed = candidates.filter(value => value.status === 'completed')
-  const result = {lower, finished: completed.map(value => value.id), pending: completed.length < candidates.length}
+  const result = {
+    lower,
+    finished: completed.map(value => value.id),
+    observed: candidates.map(value => ({run: value.id, attempt: value.run_attempt ?? 1, completed: value.status === 'completed'})),
+    pending: completed.length < candidates.length,
+  }
   let outdated
   let expected
   for (const candidate of completed) {

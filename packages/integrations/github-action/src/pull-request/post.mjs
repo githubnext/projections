@@ -9,9 +9,11 @@ import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {prArtifactLinks} from './artifacts.mjs'
+import {missingReason} from './base-state.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
 import {comparisonIdentity, shownIdentity} from './identity.mjs'
 import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
+import {commentAction, comparisonRank, newerInput, shownRank} from './ranking.mjs'
 
 const environment = process.env
 const directory = environment.PROJECTIONS_COMPARISON
@@ -54,31 +56,61 @@ if (pull.head?.sha !== index.head.head) {
   process.exit(0)
 }
 
-/**
- * Whether the compared run's workflow has completed a push run of the base branch for the compared base commit since
- * the comparison (one it didn't see finished), as GitHub's API has it: that run's completion compares the head again.
- * In a stack (`base.stacked`), so does a run of the pull request below at that commit, as resolve.mjs counts them.
- * Without actions: read (a comment job the pull request's run triggered needs only pull-requests: write), it can't
- * tell, and the comparison comments.
- */
-async function baseRunFinishedSince() {
-  const events = index.base.stacked ? ['push', 'pull_request'] : ['push']
-  const runs = []
+/** A list from GitHub's API, or none when the token can't read it (a comment job needs only pull-requests: write). */
+async function readable(read) {
   try {
-    for (const name of events) {
-      runs.push(
-        ...(await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${index.base.revision}&event=${name}`, {
-          key: 'workflow_runs',
-          limit: baseRunPages,
-        })),
-      )
-    }
+    return await read()
   } catch (error) {
-    if (error.status === 403 || error.status === 404) return false
+    if ([403, 404].includes(error.status)) return []
     throw error
   }
-  const seen = new Set(index.base.finished ?? [])
+}
+
+/** The IDs of run `id`'s artifacts of the name the comparison compared (none without the name, or actions: read). */
+async function artifactIds(id) {
+  if (!index.artifactName) return []
+  const route = `/actions/runs/${id}/artifacts?name=${encodeURIComponent(index.artifactName)}`
+  const artifacts = await readable(() => client.list(route, {key: 'artifacts'}))
+  return artifacts.filter(artifact => artifact.name === index.artifactName && !artifact.expired).map(artifact => artifact.id)
+}
+
+/**
+ * What GitHub has now that decides whether a newer comparison than this one is coming (ranking.mjs's newerInput): the
+ * pull request's runs of the compared run's workflow at its head from the compared run on, and the base
+ * branch runs for the compared base commit, as resolve.mjs counts them (in a stack, those of the pull request below
+ * too), each with its artifacts; and the base commit the pull request merges into now, from its merge commit.
+ */
+async function currentInputs(current) {
   const workflowId = run.workflow_id
+  const ownRuns = await readable(() =>
+    client.list(`/actions/workflows/${workflowId}/runs?head_sha=${current.head.sha}&event=pull_request`, {
+      key: 'workflow_runs',
+      limit: baseRunPages,
+    }),
+  )
+  const own = {
+    revision: current.head.sha,
+    branch: run.head_branch,
+    repository: run.head_repository?.full_name,
+    workflowId,
+    number: index.number,
+  }
+  const headRuns = []
+  for (const value of stackedRuns(ownRuns, own).filter(entry => entry.id >= index.head.run)) {
+    headRuns.push({id: value.id, artifacts: await artifactIds(value.id)})
+  }
+  const events = index.base.stacked ? ['push', 'pull_request'] : ['push']
+  const runs = []
+  for (const name of events) {
+    runs.push(
+      ...(await readable(() =>
+        client.list(`/actions/workflows/${workflowId}/runs?head_sha=${index.base.revision}&event=${name}`, {
+          key: 'workflow_runs',
+          limit: baseRunPages,
+        }),
+      )),
+    )
+  }
   const pushed = runs.filter(
     value =>
       value.event === 'push' &&
@@ -87,11 +119,30 @@ async function baseRunFinishedSince() {
       value.head_branch === index.base.ref &&
       value.head_repository?.full_name === repository,
   )
-  // The pull request below's runs, as resolve.mjs counted them into `finished`.
+  // The pull request below's runs, as resolve.mjs counts them.
   const below = index.base.stacked
     ? stackedRuns(runs, {revision: index.base.revision, branch: index.base.ref, repository, workflowId, number: index.base.stacked})
     : []
-  return [...pushed, ...below].some(value => value.status === 'completed' && !seen.has(value.id))
+  const baseArtifacts = []
+  for (const value of [...pushed, ...below]) baseArtifacts.push({id: value.id, artifacts: await artifactIds(value.id)})
+  let currentBase
+  try {
+    if (current.merge_commit_sha) currentBase = (await client.request(`/commits/${current.merge_commit_sha}`)).parents?.[0]?.sha
+  } catch (error) {
+    if (![403, 404, 422].includes(error.status)) throw error
+  }
+  return {headRuns, baseRuns: baseArtifacts, currentBase}
+}
+
+/**
+ * The comparison as it stands now: one that waits for its base says it's out of date once the pull request merges into
+ * another commit (`currentBase`), since nothing compares it when that base's run finishes (resolve.mjs).
+ */
+function outOfDate(compared, currentBase) {
+  const {base} = compared
+  if (!base.missing || base.moved || !currentBase || currentBase === base.revision) return compared
+  const missing = missingReason({branch: base.ref, base: base.revision, movedTo: currentBase, run: compared.head.run})
+  return {...compared, base: {...base, missing, moved: currentBase}}
 }
 
 /** The sticky comment an earlier run left, if any. */
@@ -155,38 +206,22 @@ try {
     await addImages(comment)
     process.exit(0)
   }
-  if (!notable(index)) {
-    if (comment) await client.request(`/issues/comments/${comment.id}`, {method: 'DELETE'})
-    console.log(`Pull request #${index.number} changes no projection${comment ? '; deleted the comment' : ''}.`)
+  // One order ranks every comparison of the pull request (ranking.mjs): this one writes only when it is the best yet.
+  const facts = await currentInputs(pull)
+  const compared = outOfDate(index, facts.currentBase)
+  const rank = comparisonRank(compared)
+  const shown = comment
+    ? shownRank(comment.body, {compared: shownState(comment.body), run: shownIdentity(comment.body)?.compared})
+    : undefined
+  const newer = newerInput(compared, facts)
+  const {action, why} = commentAction({rank, notable: notable(compared), head: pull.head.sha, comment: Boolean(comment), shown, newer})
+  if (action === 'leave') {
+    console.log(`Left the comment on pull request #${index.number} as it is: ${why}.`)
     process.exit(0)
   }
-  // A pull request's run and its base branch's run can each compare the same head, in either order: a comparison still
-  // waiting for the base never replaces one that has compared it.
-  const shown = shownState(comment?.body)
-  if (index.base.missing && shown?.head === index.head.head && shown.base !== 'missing') {
-    console.log(
-      `The comment on pull request #${index.number} already compares ${index.head.head.slice(0, 7)} with its base; left as it is.`,
-    )
-    process.exit(0)
-  }
-  // The base branch moved on past the commit the compared run merged into: that only corrects a comment still waiting
-  // on this head, which would otherwise promise a comparison that won't come. It never replaces a comparison, nor
-  // comments where there was none.
-  if (index.base.moved && !(shown?.head === index.head.head && shown.base === 'missing')) {
-    console.log(`The comment on pull request #${index.number} isn't waiting on ${index.head.head.slice(0, 7)}'s base; left as it is.`)
-    process.exit(0)
-  }
-  // In a stack, a comparison that left projections uncompared never replaces one that compared them all.
-  const partial = Boolean(index.base.withheld?.length)
-  if (partial && shown?.head === index.head.head && !['missing', 'partial'].includes(shown.base)) {
-    console.log(`The comment on pull request #${index.number} already compares all of ${index.head.head.slice(0, 7)}; left as it is.`)
-    process.exit(0)
-  }
-  // Waiting for a base branch run that has finished since, or partial when one may have: that run's comparison
-  // comments, even after one that found no change deleted the comment. A moved base is never compared again; the check
-  // above applies to it instead.
-  if (((index.base.missing && !index.base.moved) || partial) && (await baseRunFinishedSince())) {
-    console.log(`A run for the base commit ${index.base.revision.slice(0, 7)} has finished since; its comparison comments.`)
+  if (action === 'delete') {
+    await client.request(`/issues/comments/${comment.id}`, {method: 'DELETE'})
+    console.log(`Pull request #${index.number} changes no projection; deleted the comment.`)
     process.exit(0)
   }
   const runUrl = `${server}/${repository}/actions/runs/${environment.GITHUB_RUN_ID}`
@@ -196,14 +231,14 @@ try {
     prArtifacts: prArtifactLinks(environment.PROJECTIONS_PR_ARTIFACTS, {server, repository, number: index.number}),
   }
   const identity = workflowRun ? comparisonIdentity({run: workflowRun, compared: index.head.run, links}) : undefined
-  const body = comparisonComment(index, {images, ...links, runUrl, server, identity})
+  const body = comparisonComment(compared, {images, ...links, runUrl, server, identity})
   // The job's summary shows it too, so a run that can't comment still shows what it found: without its hidden lines.
   const shownLines = body.split('\n').filter(line => !/^<!-- projections:[\w-]+[ >]/u.test(line))
   if (environment.GITHUB_STEP_SUMMARY) appendFileSync(environment.GITHUB_STEP_SUMMARY, `${shownLines.join('\n')}\n`)
   const payload = JSON.stringify({body})
-  if (comment) await client.request(`/issues/comments/${comment.id}`, {method: 'PATCH', body: payload})
+  if (action === 'update') await client.request(`/issues/comments/${comment.id}`, {method: 'PATCH', body: payload})
   else await client.request(`/issues/${index.number}/comments`, {method: 'POST', body: payload})
-  console.log(`${comment ? 'Updated' : 'Created'} the comment on pull request #${index.number}.`)
+  console.log(`${action === 'update' ? 'Updated' : 'Created'} the comment on pull request #${index.number}: ${why}.`)
 } catch (error) {
   if (error.status === 403 || error.status === 404) {
     warn(`Could not comment (${error.message}). The job needs pull-requests: write.`)

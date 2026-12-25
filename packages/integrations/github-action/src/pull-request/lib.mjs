@@ -10,6 +10,7 @@ import {shortened} from '../shortened.mjs'
 
 export {artifactManifest, compareTags}
 export {comparatorFile} from '../artifact.mjs'
+export {baseRuns, stackedRuns} from './workflow-runs.mjs'
 /** The comparison's index, beside its images in the artifact the compare command uploads. */
 export const comparisonIndex = 'comparison.json'
 /** What resolve.mjs hands render.mjs, beside the two artifacts and the CLI. */
@@ -151,43 +152,6 @@ export function manifestProblem(manifest, expected) {
     return `it is not a push run of ${expected.revision.slice(0, 12)} on ${expected.ref}`
   }
   return undefined
-}
-
-/**
- * The runs that may have projected the base commit, best first: completed push runs of `revision` on the base branch
- * in this repository (never a fork's), the pull request's own workflow first, then the newest.
- */
-export function baseRuns(runs, {revision, branch, repository, workflowId}) {
-  return runs
-    .filter(
-      run =>
-        run.event === 'push' &&
-        run.head_sha === revision &&
-        run.head_branch === branch &&
-        run.head_repository?.full_name === repository &&
-        run.status === 'completed',
-    )
-    .toSorted((a, b) => Number(b.workflow_id === workflowId) - Number(a.workflow_id === workflowId) || b.id - a.id)
-}
-
-/**
- * In a stack, where the base branch is the head of the pull request below (`number`): that pull request's runs that may
- * have projected the base commit, newest first. Only pull_request runs of `workflowId` at `revision` from the base
- * branch in this repository (never a fork's) that list `number` when they list any pull request. Whether one projected
- * the base commit's files is for its merge commit's tree to say.
- */
-export function stackedRuns(runs, {revision, branch, repository, workflowId, number}) {
-  return runs
-    .filter(
-      run =>
-        run.event === 'pull_request' &&
-        run.head_sha === revision &&
-        run.head_branch === branch &&
-        run.head_repository?.full_name === repository &&
-        run.workflow_id === workflowId &&
-        (!run.pull_requests?.length || run.pull_requests.some(value => value.number === number)),
-    )
-    .toSorted((a, b) => b.id - a.id)
 }
 
 /** The comparison's base: the base branch commit the merge commit merges into, its first parent; it must merge `head`. */

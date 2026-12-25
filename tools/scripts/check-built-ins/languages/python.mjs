@@ -134,13 +134,22 @@ export const python = {
       functions.some(({name, indent}) => name === local && indent === 0) ||
       new RegExp(`^${escape(local)}\\s*(?::[^=\\n]*)?=(?!=)`, 'mu').test(code)
     const locals = bindings(source, modules, member).filter(({local}) => !redeclared(local.split('.')[0]))
+    const called = (body, {local, qualified}) => {
+      if (!qualified) return bare(local).test(body)
+      return new RegExp(`(?<![.\\w])${escape(local)}\\s*\\.\\s*${escape(member)}(?!\\w)`, 'u').test(body)
+    }
+    // A function's own import of the composition from the library binds it there rather than shadowing it.
     const uses = (body, text) =>
-      locals.some(({local, qualified}) => {
-        if (pythonShadows(text, local.split('.')[0])) return false
-        if (!qualified) return bare(local).test(body)
-        return new RegExp(`(?<![.\\w])${escape(local)}\\s*\\.\\s*${escape(member)}(?!\\w)`, 'u').test(body)
-      })
-    const live = reachable(functions, tests, pythonShadows)
+      bindings(text, modules, member).some(binding => called(body, binding)) ||
+      locals.some(binding => !pythonShadows(text, binding.local.split('.')[0]) && called(body, binding))
+    // A method a test calls through `self` or `cls` runs too: reachability reads those calls as bare ones.
+    const calls = functions.map(original => ({
+      ...original,
+      body: original.body.replaceAll(/\b(?:self|cls)\.\b/gu, match => ' '.repeat(match.length)),
+      original,
+    }))
+    const roots = calls.filter(({original}) => tests.includes(original))
+    const live = reachable(calls, roots, pythonShadows).map(({original}) => original)
     return {test: tests.length > 0, uses: live.some(({body, text}) => uses(body, text))}
   },
 

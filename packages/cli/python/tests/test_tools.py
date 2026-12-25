@@ -203,7 +203,9 @@ class ToolTest(unittest.TestCase):
             self.addCleanup(os.environ.pop, name, None)
         script = "import json, os, sys; sys.stdout.write(json.dumps(dict(os.environ)))"
         environment = json.loads(request_for(self.root).run(*python(script)).stdout)
-        self.assertEqual({name: environment.get(name) for name in offline}, offline)
+        # Windows' variable names are case-insensitive, and Python lists them uppercased there.
+        listed = str.upper if os.name == "nt" else str
+        self.assertEqual({name: environment.get(listed(name)) for name in offline}, offline)
 
     def test_a_tool_runs_only_in_a_trusted_run_unless_it_runs_no_repository_code(self):
         untrusted = request_for(self.root, trusted=False)

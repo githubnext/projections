@@ -33,6 +33,7 @@ Contract (`dotnet`):
 | `attributes` | all, parameters, return values (`returnAttributes`) | Each attribute as Roslyn writes it |
 | `native.virtual`, `native.override`, `native.sealed` | members (`sealed` on types too) | The modifiers, which CP0012, CP0013, CP0018, CP0021 and CP0009's reason distinguish |
 | `native.generated` | records | The members the compiler generated for it, each as a declaration would be: its `id`, `kind`, a `label` of its name and parameter types (without nullable annotations) and its contract |
+| `native.placed` | members that can name a generic parameter (their own or a containing type's) | Their `type`, what they `returns` and their `parameters`' types, each as its text with every generic parameter written as its place, `` `depth.position `` (depth 0 the member's own, 1 its declaring type's, then each type further out), from what each name binds to |
 
 A record's compiler-generated members (`Equals`, `GetHashCode`, `ToString`,
 `==`, `!=`, `Deconstruct`, `<Clone>$`, `PrintMembers`, `EqualityContract` and
@@ -126,9 +127,15 @@ indexer's class can override it, or declare an interface the inherited indexer
 implements, and either must repeat the names. That includes a class without an
 accessible constructor, which a public subclass can open to consumers.
 
-The names of generic parameters are read from the member's own and from up to
-eight containing types'. A rename of a generic parameter of a type nested deeper
-keeps CP0002, because the rules can't follow an unbounded chain.
+A type's text can't say what each name binds to: Roslyn writes `global::Item` as
+`Item`, just like a generic parameter named `Item`. So the comparator reads each
+generic parameter's place from `native.placed`, which `dotnet-public-api` takes
+from Roslyn's binding. An extraction without it, such as an older one or one
+written by hand, falls back to the names: those of the member's own generic
+parameters and of up to eight containing types'. Then a generic parameter that
+shares a name with a type in scope can be misread, and a rename of a generic
+parameter of a type nested deeper keeps CP0002, because the rules can't follow
+an unbounded chain.
 
 Each classification rests on consumers that were compiled against revision A and
 run; run again, without recompiling, with B's assembly in place of A's; then
@@ -165,6 +172,8 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | A type's generic parameters renamed so that `A` moves from first to second (`Box<A, B>` to `Box<T, A>`), in a return type and a property's type that still read `A` | `string s = new C<string, int>().Get("text");`, `string s = new C<string, int>().Value;` | `MissingMethodException` | CS0029 | `breaking` (binary, source) |
 | A return type that still reads `T` while `T` moves from the type's generic parameters to the method's (`C<T>.Read<U>(): T` to `C<V>.Read<T>(): T`) | `int n = new C<int>().Read<string>();` | `MissingMethodException` | CS0029 | `breaking` (binary, source) |
 | Control: a type's first generic parameter renamed in place (`A Get(A)` in `C<A, B>` to `T Get(T)` in `C<T, B>`) | `new C<string, int>().Get("text")`, as a method group too | runs | compiles | `compatible` |
+| A generic parameter `Item` renamed to `T` while the member keeps returning `global::Item`, a global type: both texts read `Item` | `global::Item i = new C<int>().Get();` | runs | compiles | `compatible` |
+| A member of `C<Item>` that returned `global::Item` returns the generic parameter `Item`: both texts read `Item` | `global::Item i = new C<int>().Get();` | `MissingMethodException` | CS0029 | `breaking` (binary, source) |
 | Tuple names in a return type, renamed with the generic parameter one shares a name with (`(int T, int b) M<T>()`) | `C.M<int>().T` | runs | CS1061 | `breaking` (source) |
 | `dynamic` return type to `object` | `C.M().Length` | runs | CS1061 | `breaking` (source) |
 | `object` to `dynamic` in a function pointer's parameter | `C.M(&Target)` | runs | compiles | `breaking` (source), conservatively |

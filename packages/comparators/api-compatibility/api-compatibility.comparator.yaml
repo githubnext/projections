@@ -1039,10 +1039,15 @@ functions:
         expression: 'variables.callable ? returnText(before) : typeText(before)'
       - name: new
         expression: "kind(after) in ['method', 'constructor'] ? returnText(after) : typeText(after)"
+      - name: oldPlaces
+        expression: "dotnetPlaces(before, variables.old, dotnetPlaced(before, variables.callable ? 'returns' : 'type'))"
+      - name: newPlaces
+        expression: "dotnetPlaces(after, variables.new, dotnetPlaced(after, kind(after) in ['method', 'constructor'] ? 'returns' : 'type'))"
     body: |-
       collect({
-        dotnetTypeChanged(before, after, variables.old, variables.new): dotnetRetyped(variables.callable ? 'returns' : 'type', before, after,
-          variables.old, variables.new, false, {'old': prose.code(variables.old), 'new': prose.code(variables.new)}),
+        dotnetTypeChanged(variables.old, variables.new, variables.oldPlaces, variables.newPlaces):
+          dotnetRetyped(variables.callable ? 'returns' : 'type', variables.old, variables.new, variables.oldPlaces,
+            variables.newPlaces, false, {'old': prose.code(variables.old), 'new': prose.code(variables.new)}),
       })
       + dotnetParameters(before, after)
       + (kindOf(variables.parent) == 'interface'
@@ -1097,11 +1102,16 @@ functions:
       cond({
         variables.olds == null || variables.news == null: [],
         size(variables.olds) != size(variables.news): [arityChanged('dotnet', variables.olds, variables.news)],
-      }, lists.zip(variables.olds, variables.news).map(pair, dotnetParameter(before, after, pair[0], pair[1])).flatten())
+      }, lists.enumerate(lists.zip(variables.olds, variables.news))
+        .map(e, dotnetParameter(before, after, e[1][0], e[1][1], e[0])).flatten())
   dotnetParameter:
-    description: 'One parameter of `before` and `after`, by position; ApiCompat calls passing by value `none`.'
-    params: ['before', 'after', 'old', 'new']
+    description: 'Parameter `i` of `before` and `after`, by position; ApiCompat calls passing by value `none`.'
+    params: ['before', 'after', 'old', 'new', {name: i, type: int}]
     variables:
+      - name: oldPlaces
+        expression: dotnetPlaces(before, old.type.text, dotnetPlacedParameter(before, i))
+      - name: newPlaces
+        expression: dotnetPlaces(after, new.type.text, dotnetPlacedParameter(after, i))
       - name: parameter
         expression: prose.code(old.name)
       - name: renamed
@@ -1119,8 +1129,8 @@ functions:
         old.name != new.name: source(breaking('CP0017',
           template('Parameter {parameter} was renamed to {renamed}, breaking named arguments'))),
         // A parameter passed by value on one side is on the other too: passing it by reference changes the member's ID.
-        old.type != new.type || dotnetTypeChanged(before, after, old.type.text, new.type.text):
-          dotnetRetyped('parameter', before, after, old.type.text, new.type.text,
+        old.type != new.type || dotnetTypeChanged(old.type.text, new.type.text, variables.oldPlaces, variables.newPlaces):
+          dotnetRetyped('parameter', old.type.text, new.type.text, variables.oldPlaces, variables.newPlaces,
             old.passing == 'value' && dotnetWithoutMethodGroup(before),
             {'name': variables.parameter, 'old': prose.code(old.type.text), 'new': prose.code(new.type.text)}),
         old.passing != new.passing: source(breaking('ref-kind',
@@ -1148,40 +1158,60 @@ functions:
       and `System.UIntPtr`, so only recompiling can break, and doesn't for tuple names a caller can't observe
       (`unobserved`: `unobservable` holds, and no generic argument or function pointer holds them, where a lambda
       could). The order of unmanaged calling conventions alone (`reordered`) is the reverse: compiled code matches it
-      exactly, the compiler doesn't. A consumer of each, compiled and run before and after, is in dotnet-public-api's
+      exactly, the compiler doesn't. `oldTokens` and `newTokens` are the texts' tokens with generic parameters placed
+      (`dotnetPlaces`). A consumer of each, compiled and run before and after, is in dotnet-public-api's
       tests/fixtures/consumers.
-    params: ['situation', 'before', 'after', 'old', 'new', 'unobservable', 'fields']
+    params:
+      ['situation', 'old', 'new', {name: oldTokens, type: list<string>}, {name: newTokens, type: list<string>}, 'unobservable', 'fields']
     variables:
-      - name: oldTokens
-        expression: dotnetGenericsNumbered(dotnetTokens(old), dotnetGenericScopes(before))
-      - name: newTokens
-        expression: dotnetGenericsNumbered(dotnetTokens(new), dotnetGenericScopes(after))
       - name: oldUnnamed
-        expression: dotnetUnnamed(variables.oldTokens)
+        expression: dotnetUnnamed(oldTokens)
       - name: newUnnamed
-        expression: dotnetUnnamed(variables.newTokens)
+        expression: dotnetUnnamed(newTokens)
       - name: filled
         expression: |-
           {'name': fields.?name.orValue(''), 'old': fields.old, 'new': fields.new,
-            'moves': old == new ? dotnetMoves(dotnetTokens(old), variables.oldTokens, variables.newTokens) : ''}
+            'moves': old == new ? dotnetMoves(dotnetTokens(old), oldTokens, newTokens) : ''}
     body: |-
       retyped('dotnet', cond({
-        variables.oldTokens == variables.newTokens: situation + '-renamed',
+        oldTokens == newTokens: situation + '-renamed',
         old == new: situation + '-moved',
         unobservable && variables.oldUnnamed == variables.newUnnamed && !old.contains('<'):
           situation + '-unobserved',
         dotnetErased(variables.oldUnnamed) == dotnetErased(variables.newUnnamed): situation + '-compiled',
-        dotnetReordered(variables.oldTokens.join('')) == dotnetReordered(variables.newTokens.join('')): situation + '-reordered',
+        dotnetReordered(oldTokens.join('')) == dotnetReordered(newTokens.join('')): situation + '-reordered',
       }, situation), false, variables.filled)
   dotnetTypeChanged:
     description: >-
       Whether a member's type, stated on both sides, changed: its text, or the place of a generic parameter it names
-      (`dotnetGenericsNumbered`), which can move while its text stays, as `A` does from `Box<A, B>` to `Box<T, A>`.
-    params: ['before', 'after', 'old', 'new']
+      (`oldTokens` and `newTokens`, as `dotnetPlaces` gives them), which can move while its text stays, as `A` does
+      from `Box<A, B>` to `Box<T, A>`.
+    params: ['old', 'new', {name: oldTokens, type: list<string>}, {name: newTokens, type: list<string>}]
     body: |-
-      changedText(old, new) || (old != null && new != null
-        && dotnetGenericsNumbered(dotnetTokens(old), dotnetGenericScopes(before))
-          != dotnetGenericsNumbered(dotnetTokens(new), dotnetGenericScopes(after)))
+      changedText(old, new) || (old != null && new != null && oldTokens != newTokens)
+  dotnetPlaces:
+    description: >-
+      A type's text in tokens, with each generic parameter it names as its place: as the extractor placed it
+      (`placed`, from `dotnetPlaced`), by what each name binds to, which tells `global::Item` from a generic parameter
+      `Item` although both are written `Item`; or, without it, read from the names in scope (`dotnetGenericsNumbered`),
+      as for an extraction written by hand. None for no text.
+    params: ['d', 'text', 'placed']
+    returns: list<string>
+    body: |-
+      cond({
+        text == null: [],
+        placed != null: dotnetTokens(placed),
+      }, dotnetGenericsNumbered(dotnetTokens(text), dotnetGenericScopes(d)))
+  dotnetPlaced:
+    description: >-
+      What the extractor placed (native `placed`, each type's text with its generic parameters written as
+      `` `depth.position ``) for a member's `type` or what it `returns`; null where it placed nothing.
+    params: ['d', {name: key, type: string}]
+    body: "field(nativeFact(d, 'placed'), key)"
+  dotnetPlacedParameter:
+    description: "What the extractor placed (`dotnetPlaced`) for parameter `i`'s type; null where it placed nothing."
+    params: ['d', {name: i, type: int}]
+    body: "orElse(dotnetPlaced(d, 'parameters'), [])[?i].orValue(null)"
   dotnetMoves:
     description: >-
       The generic parameters an unchanged text names in another place, each once, with its old place and its new:

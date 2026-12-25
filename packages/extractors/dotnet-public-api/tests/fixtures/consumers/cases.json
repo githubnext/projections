@@ -751,6 +751,68 @@
       }
     },
     {
+      "id": "api:Lib:T:Lib.GenericGlobalRename`1",
+      "change": "A generic parameter named like the global type `Item` renamed (`Item` to `T`)",
+      "classification": {
+        "level": "compatible",
+        "kinds": [],
+        "rules": [
+          "type-parameter-name"
+        ]
+      },
+      "consumers": {
+        "GenericGlobalRenameCall": []
+      }
+    },
+    {
+      "id": "api:Lib:M:Lib.GenericGlobalRename`1.#ctor",
+      "change": "A generic parameter named like the global type `Item` renamed, in its constructor's signature",
+      "classification": {
+        "level": "compatible",
+        "kinds": [],
+        "rules": [
+          "annotations"
+        ]
+      },
+      "consumers": {
+        "GenericGlobalRenameCall": []
+      }
+    },
+    {
+      "id": "api:Lib:M:Lib.GenericGlobalRename`1.Get",
+      "change": "A return type of `global::Item`, which reads `Item` like the generic parameter renamed from `Item` to `T`",
+      "classification": {
+        "level": "compatible",
+        "kinds": [],
+        "rules": [
+          "annotations"
+        ]
+      },
+      "consumers": {
+        "GenericGlobalRenameCall": []
+      }
+    },
+    {
+      "id": "api:Lib:M:Lib.GenericGlobalCapture`1.Get",
+      "change": "A return type that reads `Item` on both sides: `global::Item`, then the generic parameter `Item`",
+      "classification": {
+        "level": "breaking",
+        "kinds": [
+          "binary",
+          "source"
+        ],
+        "rules": [
+          "CP0002"
+        ]
+      },
+      "consumers": {
+        "GenericGlobalCaptureCall": [
+          "binary",
+          "source"
+        ]
+      }
+    },
+    {
       "id": "api:Lib:M:Lib.GenericAbstractRename.M``1(``0)",
       "change": "An abstract method's generic parameter renamed",
       "classification": {

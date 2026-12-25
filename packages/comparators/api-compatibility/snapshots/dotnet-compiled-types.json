@@ -117,6 +117,52 @@
     },
     {
       "after": [
+        "M:Lib.GenericGlobalCapture`1.Get"
+      ],
+      "before": [
+        "M:Lib.GenericGlobalCapture`1.Get"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericGlobalCapture`1",
+          "contains:T:Lib.GenericGlobalCapture`1:M:Lib.GenericGlobalCapture`1.Get"
+        ],
+        "before": [
+          "T:Lib.GenericGlobalCapture`1",
+          "contains:T:Lib.GenericGlobalCapture`1:M:Lib.GenericGlobalCapture`1.Get"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Lib.GenericGlobalCapture`1.Get",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Return type `Item` kept its text but names something else: `Item` was not a generic parameter and is now generic parameter 1 of the declaring type."
+    },
+    {
+      "after": [
+        "M:Lib.GenericGlobalRename`1.Get"
+      ],
+      "before": [
+        "M:Lib.GenericGlobalRename`1.Get"
+      ],
+      "collection": "entities",
+      "context": {
+        "after": [
+          "T:Lib.GenericGlobalRename`1",
+          "contains:T:Lib.GenericGlobalRename`1:M:Lib.GenericGlobalRename`1.Get"
+        ],
+        "before": [
+          "T:Lib.GenericGlobalRename`1",
+          "contains:T:Lib.GenericGlobalRename`1:M:Lib.GenericGlobalRename`1.Get"
+        ]
+      },
+      "correspondence": "exact",
+      "id": "M:Lib.GenericGlobalRename`1.Get",
+      "status": "modified",
+      "summary": "Compatible: Only nullable annotations or formatting changed."
+    },
+    {
+      "after": [
         "M:Lib.GenericKeywordRename.M``1(``0)"
       ],
       "before": [
@@ -658,6 +704,19 @@
     },
     {
       "after": [
+        "T:Lib.GenericGlobalRename`1"
+      ],
+      "before": [
+        "T:Lib.GenericGlobalRename`1"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Lib.GenericGlobalRename`1",
+      "status": "modified",
+      "summary": "Compatible: Type parameter `Item` was renamed to `T`."
+    },
+    {
+      "after": [
         "T:Lib.GenericNested`1"
       ],
       "before": [
@@ -906,6 +965,36 @@
           ],
           "level": "breaking",
           "reason": "Return type changed from `dynamic` to `System.Object`; code compiled earlier still runs"
+        },
+        "M:Lib.GenericGlobalCapture`1.Get": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Return type `Item` kept its text but names something else: `Item` was not a generic parameter and is now generic parameter 1 of the declaring type",
+              "rule": "CP0002"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Return type `Item` kept its text but names something else: `Item` was not a generic parameter and is now generic parameter 1 of the declaring type"
+        },
+        "M:Lib.GenericGlobalRename`1.Get": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Only nullable annotations or formatting changed",
+              "rule": "annotations"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Only nullable annotations or formatting changed"
         },
         "M:Lib.GenericKeywordRename.M``1(``0)": {
           "findings": [
@@ -1304,6 +1393,17 @@
           "level": "breaking",
           "reason": "Parameter `p`'s type changed from `(System.Int32 a, System.Int32 b)` to `(System.Int32 x, System.Int32 y)`; code compiled earlier still runs"
         },
+        "T:Lib.GenericGlobalRename`1": {
+          "findings": [
+            {
+              "level": "compatible",
+              "reason": "Type parameter `Item` was renamed to `T`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "level": "compatible",
+          "reason": "Type parameter `Item` was renamed to `T`"
+        },
         "T:Lib.GenericNested`1": {
           "findings": [
             {
@@ -1416,8 +1516,8 @@
       },
       "counts": {
         "additive": 0,
-        "breaking": 21,
-        "compatible": 16,
+        "breaking": 22,
+        "compatible": 18,
         "unknown": 0
       },
       "ecosystem": "dotnet",
@@ -1438,6 +1538,8 @@
         "M:Lib.ControlReturn.M",
         "M:Lib.ConventionOrderParameter.M([])|fp0:delegate%2A%20unmanaged%5BCdecl%2C%20SuppressGCTransition%5D%3CSystem.Int32%2C%20System.Void%3E%5B%5D",
         "M:Lib.DynamicReturn.M",
+        "M:Lib.GenericGlobalCapture`1.Get",
+        "M:Lib.GenericGlobalRename`1.Get",
         "M:Lib.GenericKeywordRename.M``1(``0)",
         "M:Lib.GenericNested`1.A.B.C.M",
         "M:Lib.GenericScopeMove`1.Read``1",
@@ -1461,6 +1563,7 @@
         "P:Lib.TupleSealedOverrideIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
         "P:Lib.TupleUnderivableIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
         "P:Lib.TupleVirtualIndexer.Item(System.ValueTuple{System.Int32,System.Int32})",
+        "T:Lib.GenericGlobalRename`1",
         "T:Lib.GenericNested`1",
         "T:Lib.GenericNested`1.A",
         "T:Lib.GenericNested`1.A.B",

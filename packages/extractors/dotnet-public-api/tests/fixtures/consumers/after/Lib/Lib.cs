@@ -58,6 +58,11 @@ public class GenericSlotMoveProperty<T, A> { public A Value { get; set; } }
 public class GenericScopeMove<V> { public T Read<T>() => default; }
 public class GenericSlotKeep<T, B> { public T Get(T p) => p; }
 
+// A generic parameter named like the global type Item (Global.cs): Item renamed to T while the member keeps returning
+// global::Item, and Item kept while the member returns it instead of global::Item. Both texts read `Item` throughout.
+public class GenericGlobalRename<T> { public Item Get() => new Item(); }
+public class GenericGlobalCapture<Item> { public Item Get() => default; }
+
 // dynamic and object, swapped from A.
 public static class DynamicReturn { public static object M() => "text"; }
 public static unsafe class DynamicPointerParameter { public static void M(delegate*<dynamic, void> p) { } }

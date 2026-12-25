@@ -20,8 +20,8 @@ import javax.tools.ToolProvider;
  *
  * <p>Every source compiles for Java 17 ({@code --release 17}), the SDK's floor, with every lint as an error. The output
  * directory holds {@code classes/}, the SDK, its testing harness, the built-ins' libraries ({@code spring/}, with
- * their resources) and the driver, and {@code test-classes/}; it is {@code build/} under this directory unless
- * {@code --out} names another.
+ * their resources), the built-ins' programs ({@code cmd/}) and the driver, and {@code test-classes/}; it is
+ * {@code build/} under this directory unless {@code --out} names another.
  */
 public final class Build {
     /** The Java release every source compiles for: the SDK's floor. */
@@ -46,6 +46,7 @@ public final class Build {
                 sdk.resolve("extractor/src/main/java"),
                 sdk.resolve("extractor-testing/src/main/java"),
                 sdk.resolve("spring/src/main/java"),
+                sdk.resolve("cmd/spring-di/src/main/java"),
                 sdk.resolve("conformance/src/main/java")));
         copy(sdk.resolve("spring/src/main/resources"), classes);
         switch (command) {

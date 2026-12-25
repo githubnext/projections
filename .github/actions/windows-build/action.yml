@@ -35,6 +35,11 @@ runs:
         cache-dependency-path: package-lock.json
     - shell: bash
       run: rustup toolchain install
+    # The build's Java built-ins' programs (spring-di's), which the installed proof requires, build with a JDK 17.
+    - uses: actions/setup-java@v6.2.0
+      with:
+        distribution: temurin
+        java-version: '17'
     # The dependencies' build output, as in .github/actions/check: keyed on the toolchain, Cargo.lock and what the job
     # compiles. Only pushes to main save it; pull requests restore main's.
     - uses: Swatinem/rust-cache@v2.9.3

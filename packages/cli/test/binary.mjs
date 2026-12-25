@@ -6,8 +6,8 @@
 //   node packages/cli/test/binary.mjs [--binary PATH] [--gh-extension]
 //
 // Optional ecosystem helpers are proved when their tools are on PATH: `dotnet` (.NET 8+
-// SDK), `go`, `python` and `node` with this checkout's `typescript`. Name tools that must
-// be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,python,typescript);
+// SDK), `go`, `java` (a JDK 17+), `python` and `node` with this checkout's `typescript`. Name tools
+// that must be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,java,python,typescript);
 // PROJECTIONS_REQUIRE_HELPERS=1 requires the .NET proof as before.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -26,7 +26,9 @@ const {values} = parseArgs({options: {binary: {type: 'string'}, 'gh-extension': 
 const built = path.resolve(values.binary ?? path.join(source, 'packages/cli/dist', `projections${exe}`))
 const required = new Set((process.env.PROJECTIONS_PROOF_REQUIRE ?? '').split(',').filter(Boolean))
 if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') required.add('dotnet')
-for (const name of required) if (!['dotnet', 'go', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+for (const name of required) {
+  if (!['dotnet', 'go', 'java', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+}
 
 /** The first executable named `name` on the caller's PATH. */
 function find(name) {
@@ -288,6 +290,24 @@ try {
     assert.match(result.stderr, /[Dd]jango/u)
     assert.ok(existsSync(path.join(await cached(), 'python/django_schema.py')))
     proved.python = true
+  }
+
+  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build.
+  const javaDirectory = await toolDirectory('java')
+  if (!javaDirectory) skip('java', 'java is not on PATH')
+  else {
+    await mkdir(path.join(repo, 'spring'), {recursive: true})
+    await writeFile(path.join(repo, 'spring/README.md'), '# Not a build\n')
+    await mkdir(path.join(repo, '.github/projections/spring'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/spring/projection.json'),
+      JSON.stringify({id: 'spring', renderer: 'dependency-injection', extractor: 'spring-di', inputs: {project: 'spring'}}),
+    )
+    commit('Spring')
+    const result = run(['show', '-p', 'spring', '--trust', '--json'], {status: 1, extra: [javaDirectory]})
+    assert.match(result.stderr, /No Gradle or Maven build was found in the project directory/u)
+    assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-spring-di.jar')))
+    proved.java = true
   }
 
   // TypeScript: the embedded helper bundle run with the repository's own Node and compiler.

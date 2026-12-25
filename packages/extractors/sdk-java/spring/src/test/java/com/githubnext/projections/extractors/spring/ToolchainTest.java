@@ -4,6 +4,7 @@ import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
 import com.githubnext.projections.extractor.TestRunner.Test;
+import com.githubnext.projections.extractor.ToolNotStartedException;
 import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.json.JsonBoolean;
@@ -82,6 +83,24 @@ public final class ToolchainTest {
         assertEqual(bin.resolve("javac.exe").toString(), Toolchain.jdkTool("/opt/jdk", "javac", ".exe"));
         assertEqual(bin.resolve("java").toString(), Toolchain.jdkTool("/opt/jdk", "java", ""));
         assertEqual("java", Toolchain.jdkTool(null, "java", ".exe"));
+    }
+
+    @Test
+    void aToolIsMissingWhenItsSystemErrorIsOneRustCallsNotFoundOrPermissionDenied() {
+        assertTrue(ToolErrors.missing(notStarted("error=2, No such file or directory"), false), "ENOENT");
+        assertTrue(ToolErrors.missing(notStarted("Exec failed, error: 13 (Permission denied)"), false), "EACCES");
+        assertTrue(ToolErrors.missing(notStarted("error=1, Operation not permitted"), false), "EPERM");
+        assertTrue(!ToolErrors.missing(notStarted("error=8, Exec format error"), false), "ENOEXEC");
+        assertTrue(ToolErrors.missing(notStarted("CreateProcess error=2, The system cannot find the file specified"), true), "2");
+        assertTrue(ToolErrors.missing(notStarted("CreateProcess error=3, The system cannot find the path specified"), true), "3");
+        assertTrue(ToolErrors.missing(notStarted("CreateProcess error=5, Access is denied"), true), "5");
+        // Windows' 13 is invalid data, not permission denied.
+        assertTrue(!ToolErrors.missing(notStarted("CreateProcess error=13, The data is invalid"), true), "13");
+        assertTrue(!ToolErrors.missing(notStarted("CreateProcess error=193, %1 is not a valid Win32 application"), true), "193");
+    }
+
+    private static ToolNotStartedException notStarted(String reason) {
+        return new ToolNotStartedException("javac", new IOException("Cannot run program \"javac\": " + reason));
     }
 
     @Test

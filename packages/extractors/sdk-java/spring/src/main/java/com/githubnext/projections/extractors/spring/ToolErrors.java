@@ -19,14 +19,23 @@ import java.util.regex.Pattern;
  * spring-di's own context.
  */
 final class ToolErrors {
-    /** Whether this is Windows, where wrappers are {@code .cmd} files and programs {@code .exe} ones. */
+    /** Whether this is Windows, where wrappers are {@code .bat} or {@code .cmd} files and programs {@code .exe} ones. */
     static final boolean WINDOWS = File.separatorChar == '\\';
 
     /** The executable suffix of the JDK's tools here. */
     static final String EXECUTABLE_SUFFIX = WINDOWS ? ".exe" : "";
 
-    /** The system errors that mean a tool isn't there, or can't be run: no such file, and permission denied. */
-    private static final Set<Integer> MISSING = Set.of(2, 13);
+    /**
+     * The POSIX errors that mean a tool isn't there, or can't be run, as Rust's {@code ErrorKind} classifies them:
+     * no such file ({@code ENOENT}), and permission denied ({@code EPERM}, {@code EACCES}).
+     */
+    private static final Set<Integer> MISSING_POSIX = Set.of(1, 2, 13);
+
+    /**
+     * The Windows errors that mean the same, as Rust's {@code ErrorKind} classifies them: not found (no such file or
+     * path, an invalid drive, a bad network path or name) and access denied.
+     */
+    private static final Set<Integer> MISSING_WINDOWS = Set.of(2, 3, 5, 15, 53, 67);
 
     /** The system error a program PATH doesn't hold is: no such file. */
     private static final int NOT_FOUND = 2;
@@ -49,7 +58,13 @@ final class ToolErrors {
 
     /** Whether {@code error} is a failure to start a tool: it isn't there, or can't be run. */
     static boolean missing(ToolException error) {
-        return error instanceof ToolNotStartedException && MISSING.contains(systemError(error.getCause()));
+        return missing(error, WINDOWS);
+    }
+
+    /** Whether {@code error} is a failure to start a tool on Windows ({@code windows}) or a POSIX system. */
+    static boolean missing(ToolException error, boolean windows) {
+        Set<Integer> missing = windows ? MISSING_WINDOWS : MISSING_POSIX;
+        return error instanceof ToolNotStartedException && missing.contains(systemError(error.getCause()));
     }
 
     /**

@@ -132,9 +132,23 @@ test('the Python conformance test uses the composition in code a test case runs,
     'def unused():\n    return defaults()\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n',
     'class T(unittest.TestCase):\n    def test_a(self):\n        defaults = list\n        defaults()\n',
     'def defaults():\n    return 1\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        defaults()\n',
+    'class T(unittest.TestCase):\n    def test_a(self):\n        from another import defaults\n        defaults()\n',
+    'class T(unittest.TestCase):\n    def test_a(self):\n        import defaults\n        defaults()\n',
   ]) {
     assert.ok(
       run(extend(body)).some(problem => problem.includes(uses)),
+      body,
+    )
+  }
+  // Only a TestCase's test methods run: a module-level function, a plain class's method or a nested function don't.
+  for (const body of [
+    'def test_a():\n    defaults()\n',
+    'class T:\n    def test_a(self):\n        defaults()\n',
+    'class T(unittest.TestCase):\n    def helper(self):\n        def test_a():\n            defaults()\n',
+    'class T(unittest.TestCase):\n    pass\n\n\ndef helper():\n    def test_a():\n        defaults()\n',
+  ]) {
+    assert.ok(
+      run(extend(body)).some(problem => problem.includes('is not a test')),
       body,
     )
   }
@@ -145,9 +159,9 @@ test('the Python conformance test uses the composition in code a test case runs,
   )
   // Through the module, by an alias or by its name, it counts.
   for (const source of [
-    'import projections_shop.schema as shop\n\n\ndef test_a():\n    shop.defaults()\n',
-    'import projections_shop.schema\n\n\ndef test_a():\n    projections_shop.schema.defaults()\n',
-    'from projections_shop import schema\n\n\ndef test_a():\n    schema.defaults()\n',
+    'import unittest\nimport projections_shop.schema as shop\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        shop.defaults()\n',
+    'import unittest\nimport projections_shop.schema\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        projections_shop.schema.defaults()\n',
+    'import unittest\nfrom projections_shop import schema\n\n\nclass Base(unittest.TestCase):\n    pass\n\n\nclass T(Base):\n    def test_a(self):\n        self.assertTrue(f"{schema.defaults()}")\n',
   ]) {
     assert.deepEqual(
       run({[conformance]: source}).filter(problem => problem.includes(uses)),
@@ -179,6 +193,12 @@ test("a Python library's stages have factories, and only its options module and 
   assert.ok(findings.factories[0].startsWith('STAGE_KEYS has no exported factory'))
   assert.equal(findings.options.length, 1)
   assert.ok(findings.options[0].startsWith(`${library}/pipeline.py:14 reads the definition's inputs (\`["inputs"]\`)`))
+  // An f-string's replacement field is code that runs, and reads them as well.
+  const formatted = stageFindings(
+    repo({[`${library}/pipeline.py`]: 'def tables(schema, request):\n    return f"{request.definition[\'inputs\']}"\n'}),
+    library,
+  )
+  assert.equal(formatted.options.length, 1)
 })
 
 test('Python source readers find code, not comments or strings', () => {
@@ -204,6 +224,16 @@ test('Python source readers find code, not comments or strings', () => {
       ['a.b', ['c', 'e']],
       ['os', ['os']],
       ['sys', ['system']],
+    ],
+  )
+  assert.ok(code.includes(' import_f '), "an f-string's replacement fields are code")
+  assert.ok(!pythonCode('f"{{import_f}}"').includes('import_f'), 'doubled braces are literal text')
+  assert.deepEqual(
+    pythonImports('from a import b; import c\nx = 1; from .d import e').map(({module, level}) => [module, level]),
+    [
+      ['a', 0],
+      ['d', 1],
+      ['c', 0],
     ],
   )
   assert.deepEqual(

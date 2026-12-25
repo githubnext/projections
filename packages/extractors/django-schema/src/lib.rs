@@ -95,6 +95,12 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
         "python3",
         "install Python 3 (https://www.python.org/downloads/) with the project's Django",
     );
+    // A bare `python3` or `python` runs as the library finds it: that name, then the other, then `py -3`.
+    let project = match project.program.as_str() {
+        "python3" => project.or(&["python", "py"]),
+        "python" => project.or(&["python3", "py"]),
+        _ => project,
+    };
     if project.program == machine.program {
         return vec![project];
     }

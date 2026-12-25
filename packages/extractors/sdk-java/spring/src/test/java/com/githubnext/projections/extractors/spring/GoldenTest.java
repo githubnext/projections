@@ -41,7 +41,9 @@ public final class GoldenTest {
 
     @Test
     void everyCaseWritesWhatTheRustBuiltInWrote() {
+        String refused = Fixtures.readsRefused();
         List<String> differing = new ArrayList<>();
+        List<String> refusedCases = new ArrayList<>();
         int compared = 0;
         for (JsonValue value : (JsonArray) Fixtures.json("cases.json")) {
             JsonObject testCase = (JsonObject) value;
@@ -50,10 +52,18 @@ public final class GoldenTest {
             assertEqual(golden, CanonicalJson.write(Json.parse(golden)));
             String expected = expected(name, (JsonObject) Json.parse(golden));
             String written = Fixtures.run(extractor(testCase), request(testCase));
-            if (!expected.equals(CanonicalJson.write(Json.parse(written)))) {
+            if (refused != null && readsTheRevision(testCase) && !expected.equals(CanonicalJson.write(Json.parse(written)))) {
+                // Where the SDK refuses to read the revision, a case that reads it fails with that refusal instead.
+                JsonObject first = ((JsonObject) Json.parse(written)).object("failure").object("first");
+                assertTrue(first != null && first.string("message").contains(refused), name + ": " + written);
+                refusedCases.add(name);
+            } else if (!expected.equals(CanonicalJson.write(Json.parse(written)))) {
                 differing.add(name + ": " + written);
             }
             compared++;
+        }
+        if (!refusedCases.isEmpty()) {
+            System.out.println("GoldenTest: " + String.join(", ", refusedCases) + " fail with the SDK's refusal, not their goldens: " + refused);
         }
         assertTrue(differing.isEmpty(), "differ from their goldens:\n" + String.join("\n", differing));
         assertTrue(compared == ((JsonArray) Fixtures.json("cases.json")).size(), "every case is compared");
@@ -77,10 +87,22 @@ public final class GoldenTest {
         return CanonicalJson.write(golden);
     }
 
+    /** Whether {@code testCase} reads the revision's files: it names a snapshot. */
+    private static boolean readsTheRevision(JsonObject testCase) {
+        JsonValue inputs = testCase.get("inputs");
+        return inputs instanceof JsonObject object && object.get("snapshot") instanceof JsonString;
+    }
+
     @Test
     void aSnapshotThatIsNotJsonFailsNamingIt() {
         JsonObject testCase = (JsonObject) Json.parse("{\"inputs\":{\"snapshot\":\"broken.snapshot\"}}");
         JsonObject failure = ((JsonObject) Json.parse(Fixtures.run(extractor(testCase), request(testCase)))).object("failure");
+        String refused = Fixtures.readsRefused();
+        if (refused != null) {
+            assertTrue(failure.object("first").string("message").contains(refused), failure.toString());
+            System.out.println("GoldenTest: a snapshot that isn't JSON fails with the SDK's refusal, not for its JSON: " + refused);
+            return;
+        }
         assertEqual(
                 "The bean snapshot can't be read: fix the file inputs.snapshot names, or export it again",
                 failure.string("summary"));

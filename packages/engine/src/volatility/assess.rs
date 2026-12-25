@@ -218,19 +218,56 @@ pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMa
 /// types name. When both sides have one, it compares like any other fact.
 const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"], &["contract", "native", "placed"]];
 
-/// The [`ONE_SIDED`] paths only one of a pair has, to skip.
+/// Lists of declarations nested in an item's data, whose `data` can hold the
+/// [`ONE_SIDED`] paths too: a .NET record's compiler-generated members
+/// (`contract.native.generated`), each as a declaration would be.
+const NESTED: &[&[&str]] = &[&["contract", "native", "generated"]];
+
+/// The [`ONE_SIDED`] paths only one of a pair has, to skip: in the item's data,
+/// and in the `data` of each [`NESTED`] declaration that has the same `id` at
+/// the same position on both sides (one that doesn't is a change anyway).
 fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
     let mut skip = Skip::new();
-    for path in ONE_SIDED {
-        let keys: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
-        let (present, absent) = match (lookup(before.data, &keys).is_some(), lookup(after.data, &keys).is_some()) {
-            (true, false) => (before.data, after.data),
-            (false, true) => (after.data, before.data),
-            _ => continue,
+    one_sided_in(before.data, after.data, &[], &mut skip);
+    for list in NESTED {
+        let keys = owned(list);
+        let (Some(Datum::Array(olds)), Some(Datum::Array(news))) = (lookup(before.data, &keys), lookup(after.data, &keys)) else {
+            continue;
         };
-        skip.insert(&keys[..alone(present, absent, &keys)]);
+        for (index, (old, new)) in olds.iter().zip(news).enumerate() {
+            if let (Some(old_data), Some(new_data)) = (data_of(old), data_of(new))
+                && old.child("id").is_some()
+                && old.child("id") == new.child("id")
+            {
+                let prefix = [keys.clone(), vec![index.to_string(), "data".to_owned()]].concat();
+                one_sided_in(old_data, new_data, &prefix, &mut skip);
+            }
+        }
     }
     skip
+}
+
+/// Adds to `skip`, under `prefix`, the [`ONE_SIDED`] paths only one of
+/// `before` and `after` has.
+fn one_sided_in(before: &Fields, after: &Fields, prefix: &[String], skip: &mut Skip) {
+    for path in ONE_SIDED {
+        let keys = owned(path);
+        let (present, absent) = match (lookup(before, &keys).is_some(), lookup(after, &keys).is_some()) {
+            (true, false) => (before, after),
+            (false, true) => (after, before),
+            _ => continue,
+        };
+        skip.insert(&[prefix, &keys[..alone(present, absent, &keys)]].concat());
+    }
+}
+
+/// A nested declaration's `data`, when it is an object.
+fn data_of(declaration: &Datum) -> Option<&Fields> {
+    declaration.child("data").and_then(Datum::as_object)
+}
+
+fn owned(path: &[&str]) -> Vec<String> {
+    path.iter().map(|key| (*key).to_owned()).collect()
 }
 
 /// How much of a one-sided path to skip: all of it, or the shortest prefix that,

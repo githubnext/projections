@@ -768,7 +768,8 @@ functions:
       - name: facts
         expression: >-
           changedFacts(facts(before), facts(after)).filter(name, !(name in ['printed', 'native.placed'])
-          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
+          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after))
+          && !(name == 'native.generated' && dotnetGeneratedPlacedOnly(before, after)))
       - name: printed
         expression: printedChanged(before, after)
     body: |-
@@ -965,6 +966,17 @@ functions:
   dotnetGeneratedIds:
     params: ['d']
     body: 'dotnetGenerated(d).map(g, g.id)'
+  dotnetGeneratedPlacedOnly:
+    description: >-
+      Whether a record's compiler-generated members differ only in `native.placed`: the same members, by ID, whose
+      contracts differ in nothing else. The member rules judge `placed`, and only one side has it beside an older
+      extraction.
+    params: ['before', 'after']
+    body: |-
+      dotnetGeneratedIds(before) == dotnetGeneratedIds(after)
+        && lists.zip(dotnetGenerated(before), dotnetGenerated(after)).all(pair,
+          changedFacts(pair[0].?data.?contract.orValue({}), pair[1].?data.?contract.orValue({}))
+            .all(name, name == 'native.placed'))
   dotnetGeneratedEntry:
     description: >-
       The member with `id` the compiler generated for the record `d`, as a declaration of `d`'s side that keeps `d` as

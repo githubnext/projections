@@ -328,7 +328,7 @@ cases:
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 8, additive: 2, compatible: 10, unknown: 0}
+          counts: {breaking: 9, additive: 2, compatible: 11, unknown: 0}
       changes:
         - id: T:Point
           summary: >-

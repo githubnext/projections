@@ -254,6 +254,7 @@ first release:
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
    | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
+   | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -298,6 +299,14 @@ first release:
    `packages/extractors/sdk-dotnet/packages.json` records, and installed from a
    local folder source by a project outside the repository before they are
    attached ([NuGet publishing](nuget-publishing.md)).
+   `githubnext-projections-maven-<version>.zip` holds the Java extractor SDK's
+   artifacts (`com.githubnext.projections:projections-extractor`,
+   `projections-extractor-testing` and `projections-spring`) in a Maven
+   repository's layout, until Maven Central is approved. The release proof's
+   `maven-package` job builds it with the JDK alone on Java 17 and proves it
+   with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
+   file and checksum where Maven looks, each POM at the release's version, and
+   an extractor and an extension test built on the jars alone.
 
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish

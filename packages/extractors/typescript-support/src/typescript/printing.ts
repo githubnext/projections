@@ -1,6 +1,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {memberName} from './symbols.js'
+import {printedParameter} from './synthetic.js'
 import {MAX_SINGLE_UNIT_CODE_POINT} from '../constants.js'
 
 /** Text in code-unit order: the order union constituents and object members are written in. */
@@ -72,8 +73,17 @@ function hostFreeText(text: string): string {
  * overloads and call, construct and index signatures keep their order, which overload resolution depends on. An import
  * type naming a host path names its module instead (`hostFreeImport`).
  */
-function canonicalNode(node: ts.Node): ts.Node {
-  const visited = ts.visitEachChild(node, canonicalNode, undefined)
+function canonicalNode(node: ts.Node, parameter: (symbol: ts.Symbol) => string): ts.Node {
+  const visited = ts.visitEachChild(node, child => canonicalNode(child, parameter), undefined)
+  if (ts.isTypeReferenceNode(visited) && ts.isIdentifier(visited.typeName)) {
+    const symbol = printedParameter(visited.typeName)
+    if (symbol) {
+      const name = parameter(symbol)
+      if (name !== symbol.name) {
+        return ts.factory.updateTypeReferenceNode(visited, ts.factory.createIdentifier(name), visited.typeArguments)
+      }
+    }
+  }
   if (ts.isImportTypeNode(visited)) return hostFreeImport(visited)
   if (ts.isUnionTypeNode(visited)) {
     return ts.factory.updateUnionTypeNode(visited, ts.factory.createNodeArray(byKey(visited.types, printNode)))
@@ -92,7 +102,11 @@ function canonicalNode(node: ts.Node): ts.Node {
  * text is the same however unrelated code shifts the checker's type IDs, and a declaration it names by its file's host
  * path named by its module instead (see `importedModule`).
  */
-export function canonicalTypeText(checker: ts.TypeChecker, value: ts.Type): {text: string; bare: boolean} {
+export function canonicalTypeText(
+  checker: ts.TypeChecker,
+  value: ts.Type,
+  parameter: (symbol: ts.Symbol) => string = symbol => symbol.name,
+): {text: string; bare: boolean} {
   const node = checker.typeToTypeNode(
     value,
     undefined,
@@ -104,7 +118,7 @@ export function canonicalTypeText(checker: ts.TypeChecker, value: ts.Type): {tex
   }
   // A function or conditional type is written in parentheses inside a union or intersection.
   const bare = !(ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) || ts.isConditionalTypeNode(node))
-  return {text: printNode(canonicalNode(node)), bare}
+  return {text: printNode(canonicalNode(node, parameter)), bare}
 }
 
 /**

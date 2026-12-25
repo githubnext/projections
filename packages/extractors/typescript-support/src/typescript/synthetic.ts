@@ -9,6 +9,12 @@ const isSymbol = (value: unknown): value is ts.Symbol =>
   typeof Reflect.get(value, 'flags') === 'number' &&
   typeof Reflect.get(value, 'escapedName') === 'string'
 
+/** The checker attaches the binding to a generated type name, which has no source location to resolve. */
+export function printedParameter(name: ts.Identifier): ts.Symbol | undefined {
+  const symbol: unknown = Reflect.get(name, 'symbol')
+  return isSymbol(symbol) && symbol.flags & ts.SymbolFlags.TypeParameter ? symbol : undefined
+}
+
 /** Whether a value is a type. */
 const isType = (value: unknown): value is ts.Type =>
   typeof value === 'object' &&

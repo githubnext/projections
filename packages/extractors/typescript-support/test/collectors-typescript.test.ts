@@ -3655,6 +3655,38 @@ test('shadowed generic type parameters preserve outer versus inner binding ident
   assert.equal(comparison.changed, true)
   assert.deepEqual([...modifiedLabels(comparison, after)], ['shadow'])
 })
+test('composite shadow bindings distinguish inferred outer and inner type parameters', async t => {
+  const cases = {
+    keys: 'keyof T',
+    indexed: 'T["a"]',
+    conditional: 'T extends string ? 1 : 2',
+    mapped: '{ [K in keyof T]: T[K] }',
+    object: '{ T: keyof T; label: "T" }',
+  }
+  const collect = async (result: string) => {
+    const members = Object.entries(cases).map(
+      ([name, type]) => `
+      ${name}Field!: ${type};
+      ${name}<T extends { a: string }>(inner: ${type}) { return ${result || `this.${name}Field`}; }
+    `,
+    )
+    const source = `export class Outer<T extends { a: string }> { ${members.join('\n')} }`
+    return collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  }
+  const before = await collect('')
+  const after = await collect('inner')
+  const signature = (state: Extraction, name: string) =>
+    stringData(
+      state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`)),
+      'signature',
+    )
+  for (const name of Object.keys(cases)) {
+    assert.match(signature(before, name), /T#1/u, name)
+    assert.doesNotMatch(signature(after, name), /T#1/u, name)
+  }
+  assert.match(signature(before, 'object'), /T: keyof T#1; label: "T"/u)
+  assert.deepEqual(new Set(modifiedLabels(await compareExtractions(before, after), after)), new Set(Object.keys(cases)))
+})
 test('readonly arrays of shadowed generic type parameters keep readonly and inner/outer identity', async t => {
   const source = (modifier: string) =>
     [

@@ -13,14 +13,14 @@ export const pythonSdkModule = 'projections'
 export const pythonPrivate = name => name.split(/[./]/u).some(part => part.startsWith('_') && !/^__\w+__$/u.test(part))
 
 /**
- * The imports of `source`, each statement's after a line's start or a `;`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
+ * The imports of `source`, each statement's after a line's start, a `;` or a one-line suite's `:`: `{module, names, level}` for each, `module` the dotted module (`''` for `from . import x`),
  * `level` the leading dots of a relative import, `from` whether it is a `from … import`, and `names` what it binds:
  * `[{name, as}]`, `name` the module's own for `import a.b` (bound as `a`), else each imported name.
  */
 export function pythonImports(source) {
   const code = pythonCode(source).replaceAll('\\\n', ' ')
   const imports = []
-  for (const match of code.matchAll(/(?:^|;)[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n;]+)/gmu)) {
+  for (const match of code.matchAll(/(?:^|[;:])[ \t]*from[ \t]+([.\w]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n;]+)/gmu)) {
     const [dots] = /^\.*/u.exec(match[1])
     const names = match[2]
       .replaceAll(/[()]/gu, ' ')
@@ -33,7 +33,7 @@ export function pythonImports(source) {
       })
     imports.push({module: match[1].slice(dots.length), level: dots.length, names, from: true})
   }
-  for (const match of code.matchAll(/(?:^|;)[ \t]*import[ \t]+([^\n;]+)/gmu)) {
+  for (const match of code.matchAll(/(?:^|[;:])[ \t]*import[ \t]+([^\n;]+)/gmu)) {
     for (const part of match[1]
       .split(',')
       .map(item => item.trim())

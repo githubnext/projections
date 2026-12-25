@@ -67,10 +67,45 @@ function importsSdkRoot(code) {
   return false
 }
 
+// The SDK's `Context::run(&self, cwd, argv, stdin, environment, purpose)` skips the trust check and starts a process.
+const contextRunArguments = 5
+
+// The arguments of the call whose opening parenthesis is just before `start`, split at its top-level commas.
+function callArguments(code, start) {
+  const closing = {')': '(', ']': '[', '}': '{'}
+  const stack = []
+  const parts = ['']
+  for (const character of code.slice(start)) {
+    if ('([{'.includes(character)) stack.push(character)
+    else if (character in closing) {
+      if (stack.length === 0) break
+      stack.pop()
+    } else if (character === ',' && stack.length === 0) {
+      parts.push('')
+      continue
+    }
+    parts[parts.length - 1] += character
+  }
+  return parts.filter(part => part.trim() !== '')
+}
+
+// Whether the code calls `Context::run`: by path, as a method of a binding typed `Context`, or with its five arguments.
+function runsContext(code) {
+  if (/\bContext\s*::\s*run\b/u.test(code)) return true
+  const contexts = new Set(['cx', 'ctx', 'context'])
+  for (const match of code.matchAll(/\b(\w+)\s*:\s*(?:&\s*(?:'\w+\s+)?(?:mut\s+)?)?(?:\w+\s*::\s*)*Context\b/gu)) contexts.add(match[1])
+  for (const match of code.matchAll(/(?:\b(\w+)\s*)?\.\s*run\s*\(/gu)) {
+    if (contexts.has(match[1])) return true
+    else if (callArguments(code, match.index + match[0].length).length === contextRunArguments) return true
+  }
+  return false
+}
+
 export function forbiddenSource(source) {
   const code = codeOnly(withoutTests(source))
   return (
     /(?:\.|::)\s*tool\s*\(/u.test(code) ||
+    runsContext(code) ||
     /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
     /\buse\s[^;]*\bprojections_extractor_sdk\s*::\s*(?:run\b|\{[^;]*\brun\b)/u.test(code) ||
     /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||

@@ -22,6 +22,18 @@ test('network and process dependencies and Tokio features are rejected', () => {
 test('Rust source cannot use network or process APIs', () => {
   assert.equal(forbiddenSource('cx.tool("curl").arg(url).skip_trust_check().run();'), true)
   assert.equal(forbiddenSource('Context::tool(&cx, "curl").run();'), true)
+  assert.equal(forbiddenSource('cx.run(root, &argv, None, &environment, None)?;'), true)
+  assert.equal(forbiddenSource('self.cx.run(root, &argv, None, &BTreeMap::new(), Some("fetch"))?;'), true)
+  assert.equal(forbiddenSource('Context::run(cx, root, &argv, None, &environment, None)?;'), true)
+  assert.equal(forbiddenSource('projections_extractor_sdk::Context::run(&cx, root, &argv, None, &env, None)?;'), true)
+  // A turbofish's comma hides the arity, but the binding is typed Context.
+  assert.equal(
+    forbiddenSource("fn walk(input: &'a sdk::Context) { input.run(root, &argv, None, &BTreeMap::<String, String>::new(), None); }"),
+    true,
+  )
+  assert.equal(forbiddenSource('let launcher = cx; launcher.run(root, &argv, None, &env, None);'), true)
+  assert.equal(forbiddenSource('stage.run(&mut database)?;'), false)
+  assert.equal(forbiddenSource('for stage in stages { stage.run(&mut model, (a, b))?; }'), false)
   assert.equal(forbiddenSource('use projections_extractor_sdk::{execute as launch, Context};'), true)
   assert.equal(forbiddenSource('use projections_extractor_sdk::run as launch;'), true)
   assert.equal(forbiddenSource('use projections_extractor_sdk as sdk; sdk::run();'), true)

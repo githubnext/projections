@@ -21,12 +21,14 @@ fn copy_canary_fixture(from: &std::path::Path, to: &std::path::Path) {
 fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'static str> {
     use std::fs;
     // The subject is a file read by the extractor. A comment or a JSON field puts
-    // the listener URL in that file without changing the existing fixture's model.
+    // the listener URL in that file without changing the existing fixture's model;
+    // where the format has a field that names a remote input (a requirements
+    // include, a lockfile's sources), the URL is that field instead.
     let fixture = match id {
         "php-public-api" => Some(("ledgerkit/v2", "src/Entry.php", "//")),
         "xcode-modules" => Some(("harbor-app", "Harbor.xcodeproj/project.pbxproj", "//")),
-        "python-dependencies" => Some(("requirements", "requirements.txt", "#")),
-        "bundler-dependencies" => Some(("rails-app/v1", "Gemfile.lock", "#")),
+        "python-dependencies" => Some(("requirements", "requirements.txt", "requirement")),
+        "bundler-dependencies" => Some(("rails-app/v1", "Gemfile.lock", "remote")),
         "mix-dependencies" => Some(("phoenix-app/v1", "mix.exs", "#")),
         "composer-dependencies" => Some(("storefront/v1", "composer.json", "json")),
         "terraform-modules" => Some(("moves", "main.tf", "#")),
@@ -64,6 +66,20 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
                 value.to_string()
             }
             "markdown" => format!("{contents}\n[canary]({url})\n"),
+            "requirement" => format!("{contents}\n-r {url}\n"),
+            "remote" => {
+                let remotes = [
+                    "  remote: https://github.com/heartcombo/devise.git\n",
+                    "  remote: https://rubygems.org/\n",
+                ];
+                assert!(
+                    remotes.iter().all(|remote| contents.contains(remote)),
+                    "the fixture's remotes moved"
+                );
+                remotes
+                    .iter()
+                    .fold(contents, |contents, remote| contents.replace(remote, &format!("  remote: {url}\n")))
+            }
             _ => format!("{contents}\n{style} {url}\n"),
         };
         fs::write(path, contents).unwrap();
@@ -73,10 +89,25 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
     }
 }
 
+/// The canary's context: trusted, so a tool run reaches its runner rather than
+/// failing the trust check first, and the runner counts each attempt in
+/// `attempts` and refuses it, so an extractor that ignores the error is still
+/// caught.
+fn canary_context(
+    root: &std::path::Path,
+    definition: Value,
+    attempts: &std::sync::Arc<std::sync::atomic::AtomicUsize>,
+) -> projections_extractor_sdk::Context {
+    let attempts = std::sync::Arc::clone(attempts);
+    projections_extractor_sdk::testing::trusted(root, definition).with_tools(move |_| {
+        attempts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Err(anyhow::anyhow!("files-only extractor attempted to run a tool"))
+    })
+}
+
 #[test]
 fn files_only_extractors_leave_repository_urls_inert() {
     use projections_extractor_sdk::Access;
-    use projections_extractor_sdk::testing::context;
     use std::fs;
     use std::io::{ErrorKind, Write};
     use std::net::TcpListener;
@@ -233,13 +264,23 @@ fn files_only_extractors_leave_repository_urls_inert() {
             _ => descriptor.template_inputs.unwrap_or_else(|| json!({})),
         };
         let attempts = Arc::new(AtomicUsize::new(0));
-        let recorded_attempts = Arc::clone(&attempts);
-        let cx = context(&subject_root, json!({"id": "subject", "extractor": extractor.id, "inputs": inputs})).with_tools(move |_| {
-            recorded_attempts.fetch_add(1, Ordering::SeqCst);
-            Err(anyhow::anyhow!("files-only extractor attempted to run a tool"))
-        });
+        let definition = json!({"id": "subject", "extractor": extractor.id, "inputs": inputs});
+        let cx = canary_context(&subject_root, definition, &attempts);
         let extraction = (extractor.collect)(&cx).unwrap_or_else(|error| panic!("{}: {error:#}", extractor.id));
         assert_eq!(attempts.load(Ordering::SeqCst), 0, "{} attempted to run a tool", extractor.id);
+        // Where the URL is a field naming a remote input, the extraction shows the field was read.
+        let read = match extractor.id {
+            "python-dependencies" => extraction["metadata"]["skipped"]
+                .as_array()
+                .is_some_and(|skipped| skipped.contains(&json!(["requirements.txt", format!("-r {url}")]))),
+            "bundler-dependencies" => ["devise", "rails"].iter().all(|name| {
+                extraction["entities"].as_array().unwrap().iter().any(|entity| {
+                    entity["label"] == *name && entity["data"]["source"].as_str().is_some_and(|source| source.ends_with(&url))
+                })
+            }),
+            _ => true,
+        };
+        assert!(read, "{} didn't read the remote field naming {url}: {extraction}", extractor.id);
         assert!(
             !extraction["entities"].as_array().unwrap().is_empty(),
             "{} subject was not read",
@@ -274,14 +315,23 @@ fn files_only_canary_records_even_ignored_tool_errors() {
     };
 
     let scratch = tempfile::tempdir().unwrap();
+    let definition = json!({"id": "subject", "extractor": "test"});
     let attempts = Arc::new(AtomicUsize::new(0));
-    let recorded_attempts = Arc::clone(&attempts);
-    let cx = context(scratch.path(), json!({"id": "subject", "extractor": "test"})).with_tools(move |_| {
-        recorded_attempts.fetch_add(1, Ordering::SeqCst);
+    let cx = canary_context(scratch.path(), definition.clone(), &attempts);
+    // An extractor that ignores the error, with the trust check and without it.
+    assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
+    assert!(cx.tool("curl").arg("https://example.invalid").skip_trust_check().run().is_err());
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+
+    // An untrusted context refuses an ordinary run before its runner, which would then count nothing.
+    let untrusted = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&untrusted);
+    let cx = context(scratch.path(), definition).with_tools(move |_| {
+        counted.fetch_add(1, Ordering::SeqCst);
         Err(anyhow::anyhow!("tool attempted"))
     });
-    assert!(cx.tool("curl").arg("https://example.invalid").skip_trust_check().run().is_err());
-    assert_eq!(attempts.load(Ordering::SeqCst), 1);
+    assert!(cx.tool("curl").arg("https://example.invalid").run().is_err());
+    assert_eq!(untrusted.load(Ordering::SeqCst), 0);
 }
 
 #[test]

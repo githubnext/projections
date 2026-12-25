@@ -44,14 +44,14 @@ function git(cwd, args) {
 }
 
 /** The variables a GitHub Actions job's CLI reads to link its run's log, which say it runs in CI. */
-const RUN_LOG_VARIABLES = ['GITHUB_ACTIONS', 'GITHUB_SERVER_URL', 'GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT']
+const RUN_LOG_VARIABLES = new Set(['GITHUB_ACTIONS', 'GITHUB_SERVER_URL', 'GITHUB_REPOSITORY', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT'])
 
 /**
  * The CLI's environment: this process's, in CI as the CLI tells it everywhere (`CI=true`, and no GitHub Actions run to
  * link), so a failure says the same words on a laptop and in a CI job, writing no log file to point to.
  */
 export function cliEnvironment(environment = process.env) {
-  const kept = Object.fromEntries(Object.entries(environment).filter(([name]) => !RUN_LOG_VARIABLES.includes(name)))
+  const kept = Object.fromEntries(Object.entries(environment).filter(([name]) => !RUN_LOG_VARIABLES.has(name)))
   return {...kept, CI: 'true'}
 }
 

@@ -5,8 +5,9 @@
 // - A push run of a base branch completed: the comparisons waiting on its artifact can now be made. Compare, for each
 //   open pull request into that branch, its newest completed pull_request run of the same workflow at its current head
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
-//   the pushed commit. The cap applies only to those. compare's expected-base checks again, and compare finds the base
-//   the run's own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub
+//   the pushed commit, or when that run started after the push run did (run IDs grow as runs are made), so it may have
+//   merged into the pushed commit before the branch moved on. The cap applies only to those. compare's expected-base
+//   decides, from the base the run's own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub
 //   lists with a pull request or a run: GitHub moves it only when the pull request is updated, not when the base branch
 //   moves and the merge commit is remade, so it can name an older commit.
 // - A pull request's run from this repository completed, and no push run of its head branch at that commit is still
@@ -100,9 +101,6 @@ async function waiting() {
       break
     }
     const head = pull.head?.sha
-    // Only a pull request whose merge commit merges into the pushed commit, as GitHub has it, is waiting on this run:
-    // the rest, from forks too, never take a place in the plan.
-    if (!(await mergesInto(pull, base))) continue
     // This workflow's runs alone, so others' can't crowd them out of the page.
     const runs = await client.list(
       `/actions/workflows/${triggering.workflow_id}/runs?head_sha=${head}&event=pull_request&status=completed`,
@@ -125,8 +123,10 @@ async function waiting() {
           (!run.pull_requests?.length || run.pull_requests.some(value => value.number === pull.number)),
       )
       .toSorted((a, b) => b.id - a.id)
-    // No completed run at its head: that run compares when it completes.
-    if (!newest) continue
+    // No completed run at its head: that run compares when it completes. Only a pull request whose merge commit merges
+    // into the pushed commit, as GitHub has it, or whose run started after the pushed commit's may wait on this run:
+    // the rest, from forks too, never take a place in the plan.
+    if (!newest || !(newest.id > triggering.id || (await mergesInto(pull, base)))) continue
     planned.push({run: newest.id, number: pull.number})
   }
   return planned

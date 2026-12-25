@@ -113,19 +113,10 @@ async function firstParent(commit) {
   }
 }
 
-// Compared when a base branch run finishes: before anything is downloaded, the run's one pull request must merge into
-// that run's commit as GitHub has it now; the merge commit the run projected is checked again below.
+// Compared when a base branch run finishes (expected-base): checked below, once the merge commit the run projected says
+// which commit it merged into.
 const expectedBase = environment.INPUT_EXPECTED_BASE ?? ''
 if (expectedBase && !commitSha.test(expectedBase)) throw new Error(`expected-base must be a commit SHA, not ${shown(expectedBase)}`)
-if (expectedBase) {
-  const numbers = await associatedPullRequests(client.request, run)
-  if (numbers.length !== 1) skip(`run ${run.id} is associated with ${numbers.length} pull requests, not one`)
-  const {merge_commit_sha: mergeCommit} = await client.request(`/pulls/${numbers[0]}`)
-  const parent = mergeCommit ? await firstParent(mergeCommit) : undefined
-  if (parent !== expectedBase) {
-    skip(`pull request #${numbers[0]} merges into ${shown(parent)}, not ${expectedBase.slice(0, 7)}: that commit's run compares it`)
-  }
-}
 /** Downloads pull request run `head`'s artifact as the head: its manifest, after checking it is that run's. */
 async function downloadHead(head) {
   headRuns.add(head.id)
@@ -134,18 +125,32 @@ async function downloadHead(head) {
   if (problem) skip(problem, level)
   return manifest
 }
-let headManifest = await downloadHead(run)
-const {number} = headManifest.subject
+/**
+ * The pull request run `head`'s artifact (`manifest`) names (`number`), or, for a run that uploaded none (it failed,
+ * or was cancelled), the one GitHub associates with it: its newer run's comparison may have been cancelled for it.
+ */
+async function pullRequestOf(head) {
+  if (await artifacts.newest(head.id)) {
+    const manifest = await downloadHead(head)
+    return {number: manifest.subject.number, manifest}
+  }
+  const numbers = await associatedPullRequests(client.request, head)
+  if (numbers.length !== 1) skip(`run ${head.id} uploaded no ${artifactName} artifact`)
+  return {number: numbers[0]}
+}
+const {number, manifest: triggered} = await pullRequestOf(run)
 // The pull request number is the artifact's: it must be the one GitHub associates with the run.
 const {pull, problem: unbound} = await runPullRequest(client.request, run, number)
 if (unbound) skip(unbound, 'warning')
-const newest = await artifacts.newestRun(run, pull.head.sha, number)
-if (newest) {
+// Its newest run with an artifact at its head, which may not be the run that triggered this comparison.
+const newest = (await artifacts.newestRun(run, pull.head.sha, number)) ?? run
+const switched = newest.id !== run.id
+if (switched) {
   console.log(`Run ${newest.id} is pull request #${number}'s newest at its head: comparing it rather than run ${run.id}.`)
-  run = newest
-  headManifest = await downloadHead(run)
-  if (headManifest.subject.number !== number) skip(`run ${run.id}'s artifact is of another pull request`, 'warning')
 }
+const headManifest = switched || !triggered ? await downloadHead(newest) : triggered
+run = newest
+if (headManifest.subject.number !== number) skip(`run ${run.id}'s artifact is of another pull request`, 'warning')
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 const {revision} = headManifest.subject
 
@@ -162,33 +167,30 @@ try {
   skip(`GitHub no longer has the merge commit ${revision.slice(0, 7)} run ${run.id} projected; its pull request's next run compares`)
 }
 if (!base) skip(`${revision.slice(0, 7)} isn't a merge commit of pull request #${number}'s head`, 'warning')
-// The base branch has moved on from the base when GitHub's merge commit for the pull request, as it has it now, merges
-// into another commit: the base branch run's that triggered this comparison (expected-base, checked above), or, on the
-// pull request's own run's completion, its current merge commit's. plan.mjs compares the pull requests that merge into
-// a base branch commit when its run finishes, so once the branch has moved on nothing compares this run on its base's
-// run's completion, and a comparison that waits for it says it's out of date.
-// Without a merge commit (GitHub may not have made one yet), its lookup finds nothing: the base counts as current.
-const currentBase = expectedBase || (await firstParent(pull.merge_commit_sha))
+// The commit GitHub's merge commit for the pull request merges into now (none while it has made none). The base branch
+// has moved on from the base when that is another commit.
+const currentBase = await firstParent(pull.merge_commit_sha)
 const movedTo = base === currentBase ? undefined : currentBase
-// Compared on a newer base commit's run's completion: that run is no base of this one.
-const onNewerBase = Boolean(expectedBase && movedTo)
+// A base branch run's completion compares a run that merged into its commit (plan.mjs plans every pull request), even
+// once the branch has moved on, and one whose pull request merges into it now, which says it's out of date: compared
+// with that newer commit's run, it compares nothing. It never compares with another ancestor.
+const onNewerBase = Boolean(expectedBase) && base !== expectedBase
+if (onNewerBase && currentBase !== expectedBase) {
+  skip(
+    `run ${run.id} merged into ${base.slice(0, 7)}, and pull request #${number} merges into ${shown(currentBase)}, not ${expectedBase.slice(0, 7)}`,
+  )
+}
 
 const branch = pull.base.ref
-const runs = await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
-  key: 'workflow_runs',
-  limit: baseRunPages,
-})
-/**
- * Whether the base's run `candidate` may be compared with: always, but when a newer commit's run triggered this
- * comparison, only with an artifact uploaded after the pull request run's, which no comparison of that run has seen.
- */
-async function comparable(candidate) {
-  return !onNewerBase || artifacts.newer(candidate.id, downloaded.get(run.id))
-}
+const runs = onNewerBase
+  ? []
+  : await client.list(`/actions/workflows/${run.workflow_id}/runs?head_sha=${base}&event=push`, {
+      key: 'workflow_runs',
+      limit: baseRunPages,
+    })
 let baseManifest
 let baseRun
 for (const candidate of baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})) {
-  if (!(await comparable(candidate))) continue
   const manifest = await download(candidate.id, path.join(inputs, 'base'))
   if (manifest && !manifestProblem(manifest, {kind: 'push', repository, run: candidate.id, revision: base, ref: `refs/heads/${branch}`})) {
     baseManifest = manifest
@@ -335,6 +337,8 @@ const plan = {
     cli: producerTag(headManifest),
   },
   artifactName,
+  // The run the comparison was asked for, which names its artifact, when it compared another (the pull request's newest).
+  ...(run.id === runId ? {} : {requestedRun: runId}),
   base: {
     revision: base,
     ref: branch,

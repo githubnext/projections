@@ -38,7 +38,8 @@ export const profiles = {
     observed: true,
     newestRun: true,
     detectMove: true,
-    comparesMoved: true,
+    planAll: true,
+    anyRun: true,
     upgradeMoved: true,
     reRunArtifacts: true,
     completeness: baseCompleteness,
@@ -53,6 +54,10 @@ const tables = {
   'changes nothing': [],
 }
 const gaps = {pr: ['full', 'gap'], push: ['full', 'gap', 'cancelled']}
+// A pull request run that fails before it uploads its artifact.
+const failures = {pr: ['full', 'failed'], push: ['full', 'cancelled']}
+// A projection that fails at the head, and at the base or not: whether the head's failure is news depends on the base.
+const errors = {pr: ['error'], push: ['full', 'error']}
 
 /** Every scenario: each bound of the world with each table of changes. */
 export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
@@ -63,4 +68,13 @@ export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
   {group: 'base moves', name: `base moves with gaps, ${table}`, changed, budget: {moves: 1}, outcomes: gaps},
   {group: 'new head', name: `new head, ${table}`, changed, budget: {heads: 1, reruns: 1}},
   {group: 'reopen', name: `reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}},
+  {group: 'failures', name: `failed runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: failures},
+  {group: 'failures', name: `failed runs on a new head, ${table}`, changed, budget: {heads: 1, reruns: 1}, outcomes: failures},
+  {
+    group: 'failures',
+    name: `failing projections, base moves with re-runs, ${table}`,
+    changed,
+    budget: {moves: 1, reruns: 1},
+    outcomes: errors,
+  },
 ])

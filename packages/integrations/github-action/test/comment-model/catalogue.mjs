@@ -36,7 +36,7 @@ for (const scenario of scenarios.filter(value => !only || only.test(value.name))
     // A digest of each state: millions of them must fit in memory.
     key: state => createHash('sha1').update(stableKey(state)).digest('base64'),
     depth: scenario.depth ?? 40,
-    limit: scenario.limit ?? 400_000,
+    limit: scenario.limit ?? Number(process.env.LIMIT ?? 2_000_000),
     invariants: {
       'the comment shows the best comparison': (state, at) => {
         for (const kind of violations(state, {profile, changed: scenario.changed, render})) {
@@ -47,7 +47,7 @@ for (const scenario of scenarios.filter(value => !only || only.test(value.name))
     },
   })
   states += result.states.size
-  if (result.truncated) console.error(`${scenario.name}: truncated at ${result.states.size} states`)
+  console.error(`${scenario.name}: ${result.states.size} states${result.truncated ? ', truncated' : ''}`)
 }
 post.close()
 

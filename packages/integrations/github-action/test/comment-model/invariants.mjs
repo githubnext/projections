@@ -6,6 +6,8 @@
 // - I2: that comparison is at least as good as one of the newest artifact at the head (coverage): a comparison the
 //   workflow cancelled or skipped never leaves the pull request showing an older one.
 // - I3: it promises no update that won't come: from a base run that has finished, or for a base the branch has left.
+//
+// A head none of whose runs uploaded an artifact can't be compared, so the comment stays as it was: none of them apply.
 import {below, commentBody, coverage, normalized, offeredIndex, settled, sha} from './world.mjs'
 
 /** What a comment shows: nothing, or the runs it compares (`head`, `base`), whether it waits for the base, and its body. */
@@ -44,6 +46,9 @@ function relation(expected, actual) {
 export function violations(state, {profile, changed, render}) {
   if (state.failure) return [`post.mjs failed: ${state.failure.split('\n')[0]}`]
   if (!settled(state)) return []
+  // A head none of whose runs uploaded an artifact can't be compared: the comment stays as the previous head's
+  // comparison left it (compare skips such a run, before ranks too).
+  if (!coverage(state, {profile, changed})) return []
   const kinds = []
   const best = offeredIndex(state)
   const expected = best && profile.notable(best) ? normalized(render(best)) : null

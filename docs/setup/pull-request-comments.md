@@ -42,17 +42,18 @@ keyed by branch alone. Remove that condition, so base branch runs reach it too,
 and use the concurrency group above, so one base commit's run doesn't cancel
 another's.
 
-When a pull request's run completes, it compares that run. When a push run of a
-base branch completes, it compares each open pull request into that branch whose
-merge commit, as GitHub has it, merges into that commit and whose newest run at
-its head is waiting on that commit's artifact, so a pull request synced just
+When a pull request's run completes, it compares the pull request's newest run
+that uploaded an artifact: usually that run, but runs finish in any order. When
+a push run of a base branch completes, it compares each open pull request into
+that branch whose newest run at its head merged into that commit, or whose merge
+commit, as GitHub has it now, merges into it. So a pull request synced just
 after a merge, while the base branch's run was still going, is compared as soon
-as that run finishes. A pull request whose merge commit merges into another
-commit is left to that commit's run: it's never compared with a different
-ancestor. A first `plan` job (`actions: read`, `pull-requests: read`) picks the
-runs from the event and GitHub's API alone, at most 20 for one base branch run,
-the most recently updated first. Each comparison then runs two jobs, each with
-only the permissions it needs:
+as that run finishes, even if the branch has moved on again since. A run is
+never compared with a different ancestor than the one it merged into. A first
+`plan` job (`actions: read`, `pull-requests: read`) picks the runs from the
+event and GitHub's API alone, at most 20 for one base branch run, the most
+recently updated first. Each comparison then runs two jobs, each with only the
+permissions it needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
    for the workflow's merge-parent checks, stacked trees and legacy comparators)
@@ -104,11 +105,13 @@ comparison changes no projection, it deletes the comment. A comparison also
 leaves the comment alone when GitHub already has something newer than what it
 compared, whose own comparison decides: a newer run or attempt of the pull
 request that uploaded an artifact, or a base artifact newer than any it looked
-at, while the pull request still merges into that base. That way, a late
-comparison never brings back a comment a better one deleted. A comparison that
-can only say the base branch has moved on corrects a comment waiting for that
-base, but never adds one. When an older run of the pull request finishes after a
-newer one, its comparison compares the newer run instead.
+at (that base run's completion compares the pull request again, even once the
+branch has moved on). That way, a late comparison never brings back a comment a
+better one deleted. A comparison that can only say the base branch has moved on
+corrects a comment waiting for that base, but never adds one. When an older run
+of the pull request finishes after a newer one, its comparison compares the
+newer run instead. A new head none of whose runs uploaded an artifact can't be
+compared, so the comment stays as the previous head's comparison left it.
 
 **Stacked pull requests.** In a stack, each pull request above the bottom one
 targets the head branch of the pull request below it. That branch gets

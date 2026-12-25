@@ -10,7 +10,7 @@
 //   share a concurrency group, so they never overlap; plan and compare only read.
 // - GitHub remakes a pull request's merge commit as soon as its base branch moves.
 // - Commits are fresh: a new head or base commit is never one the pull request had before.
-// - A pull request run always uploads its artifact; a push run of the base branch uploads one unless it is cancelled.
+// - A pull request run uploads its artifact unless it fails first; a push run of the base branch, unless it is cancelled.
 // - No stacks: the base comes from the base branch's push runs alone.
 import {createHash} from 'node:crypto'
 import {defineMachine} from '@githubnext/projections-machine'
@@ -43,6 +43,8 @@ const internIndex = index => {
 /** The comment's body in `state`, or null when there is none. */
 export const commentBody = state => (state.comment === null ? null : bodies[state.comment])
 
+/** The outcomes of an attempt that uploaded an artifact: in full, without projection q (a gap), or with p failed. */
+const uploading = ['full', 'gap', 'error']
 const last = run => run.attempts.at(-1)
 const running = run => last(run) === 'running'
 /** The attempts of a run that uploaded an artifact, newest first, by number (1-based). */
@@ -50,7 +52,8 @@ const uploaded = (run, outcomes) => run.attempts.flatMap((outcome, at) => (outco
 
 /** The run as GitHub's API lists it. */
 function apiRun(run, kind) {
-  const conclusion = last(run) === 'cancelled' ? 'cancelled' : 'success'
+  const conclusions = {cancelled: 'cancelled', failed: 'failure'}
+  const conclusion = conclusions[last(run)] ?? 'success'
   return {
     id: run.id,
     event: kind === 'pr' ? 'pull_request' : 'push',
@@ -101,19 +104,17 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
   let movedTo = expectedBase && base !== expectedBase ? expectedBase : undefined
   // The pull request's own run's comparison finds the base moved on too (in checkouts that look); and so does the
   // comparison a settled pull request should have, when its base's artifact came too late for any to use it.
-  if ((profile.detectMove || !baseUsable) && !expectedBase && state.tip !== base) movedTo = state.tip
-  // A base branch run's completion compares nothing once the branch has moved on (in checkouts before ranks), or only
-  // with an artifact of the old base uploaded after the pull request run's.
-  const unlisted = Boolean(movedTo && expectedBase && !profile.comparesMoved)
+  if (profile.detectMove && state.tip !== base) movedTo = state.tip
+  else if (!baseUsable && !expectedBase && state.tip !== base) movedTo = state.tip
+  // A newer base commit's run's completion compares nothing: that run is no base of this one.
+  const unlisted = Boolean(expectedBase && base !== expectedBase)
   const runs = unlisted ? [] : state.pushRuns.filter(push => push.commit === base)
-  const newestArtifactId = push => Math.max(0, ...(push.artifacts ?? []))
-  const comparable = push => !(movedTo && expectedBase) || newestArtifactId(push) > (run.artifacts?.[attempt - 1] ?? 0)
   // resolve.mjs's baseRuns: completed runs, newest first; download takes a run's newest artifact.
   const candidates = runs.filter(push => profile.reRunArtifacts || !running(push)).toSorted((a, b) => b.id - a.id)
   // The attempts whose artifacts it may use: every one, or, for the comparison a settled pull request should have, those
   // uploaded by `baseArtifactLimit` (`limit`: artifact IDs grow with time).
-  const allowed = push => uploaded(push, ['full', 'gap']).filter(at => limit === undefined || push.artifacts[at - 1] <= limit)
-  const baseRun = baseUsable ? candidates.find(push => comparable(push) && allowed(push).length) : undefined
+  const allowed = push => uploaded(push, uploading).filter(at => limit === undefined || push.artifacts[at - 1] <= limit)
+  const baseRun = baseUsable ? candidates.find(push => allowed(push).length) : undefined
   const baseAttempt = baseRun && allowed(baseRun)[0]
   const pending = runs.some(running)
   const finished = runs
@@ -136,6 +137,13 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
     : {missing, finished, ...(pending ? {pending: true} : {}), ...(movedTo ? {moved: sha(movedTo)} : {})}
   const recorded = profile.observed && !unlisted ? {observed} : {}
   const isChanged = changed.includes(`${run.head}${base}`)
+  // p failed at the head: news unless it failed at the base too (lib.mjs's projectionPlan).
+  const headError = run.attempts[attempt - 1] === 'error'
+  const baseError = baseRun?.attempts[baseAttempt - 1] === 'error'
+  let p = {id: 'p', status: 'unchanged', notable: false}
+  if (headError) p = {id: 'p', status: 'failed', notable: !baseError, message: 'p failed'}
+  else if (baseError) p = {id: 'p', status: 'unavailable', notable: false}
+  else if (isChanged) p = {id: 'p', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}
   // modelBase: whether the base produced q, which the index doesn't say when the head didn't.
   let q = {id: 'q', status: 'unchanged', notable: false}
   if (headGap) q = {id: 'q', status: 'not-produced', notable: false, modelBase: !baseGap}
@@ -150,38 +158,37 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
     cli: '0.12.0',
     artifactName: 'projections',
     notes: [],
-    projections: baseRun
-      ? [
-          isChanged
-            ? {id: 'p', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}
-            : {id: 'p', status: 'unchanged', notable: false},
-          q,
-        ]
-      : [],
+    projections: baseRun ? [p, q] : [],
   }
 }
 
 /** The pull request run a comparison compares, and its artifact's attempt; undefined when compare skips it. */
 function compared(state, trigger, profile) {
   let run
-  if (trigger.event === 'pull_request') run = state.prRuns.find(value => value.id === trigger.run)
+  const push = trigger.event === 'push' && state.pushRuns.find(value => value.id === trigger.run)
+  if (!push) run = state.prRuns.find(value => value.id === trigger.run)
   else {
-    // plan.mjs: the pull request's merge commit must merge into the pushed commit, and its newest completed run at its
-    // head is compared.
-    const push = state.pushRuns.find(value => value.id === trigger.run)
-    if (push.commit !== state.tip) return undefined
+    // plan.mjs: the pull request's newest completed run at its head is compared, when its merge commit merges into the
+    // pushed commit or (since ranks) that run started after the push run.
     run = state.prRuns.filter(value => value.head === state.head && !running(value)).toSorted((a, b) => b.id - a.id)[0]
+    if (push.commit !== state.tip && !(profile.planAll && run?.id > push.id)) return undefined
   }
-  if (!run || !uploaded(run, ['full', 'gap']).length) return undefined
-  // resolve.mjs: the pull request's newest run at its head with an artifact, in place of an older one.
+  if (!run) return undefined
+  const requested = run.id
+  // resolve.mjs: the pull request's newest run at its head with an artifact, in place of the one asked for, whether or
+  // not that one uploaded one (before ranks, it had to, and only a newer one took its place).
+  const has = value => uploaded(value, uploading).length > 0
+  if (!profile.newestRun && !has(run)) return undefined
   const [newest] = state.prRuns
-    .filter(value => profile.newestRun && value.id > run.id && value.head === state.head)
-    .filter(value => uploaded(value, ['full', 'gap']).length)
+    .filter(value => (profile.newestRun ? has(value) && value.head === state.head : false))
+    .filter(value => profile.anyRun || value.id > run.id)
     .toSorted((a, b) => b.id - a.id)
   run = newest ?? run
-  if (run.head !== state.head) return undefined
-  const [attempt] = uploaded(run, ['full', 'gap'])
-  return {run, attempt}
+  if (!has(run) || run.head !== state.head) return undefined
+  // A base branch run's completion compares a run that merged into its commit, or whose pull request merges into it now.
+  if (push && profile.planAll && run.base !== push.commit && state.tip !== push.commit) return undefined
+  const [attempt] = uploaded(run, uploading)
+  return {run, attempt, requested}
 }
 
 /** The rendered comment, without what differs between comparisons of one result: hidden lines, the run's link. */
@@ -238,11 +245,9 @@ function baseArtifactLimit(state, run, attempt) {
  * both, nothing compares them, and the comment says it's out of date). Undefined when no run at its head has finished.
  */
 export function coverage(state, options) {
-  const [run] = state.prRuns
-    .filter(value => value.head === state.head && uploaded(value, ['full', 'gap']).length)
-    .toSorted((a, b) => b.id - a.id)
+  const [run] = state.prRuns.filter(value => value.head === state.head && uploaded(value, uploading).length).toSorted((a, b) => b.id - a.id)
   if (!run) return undefined
-  const [attempt] = uploaded(run, ['full', 'gap'])
+  const [attempt] = uploaded(run, uploading)
   const limit = baseArtifactLimit(state, run, attempt)
   const index = comparisonIndex(state, run, attempt, {...options, baseUsable: limit > 0, baseArtifactLimit: limit})
   return {index, rank: rankOf(state, run, index, options.profile)}
@@ -252,7 +257,7 @@ export function coverage(state, options) {
 export const offeredIndex = state => (state.best ? indexes[state.best.index] : undefined)
 
 /** The outcomes a run's attempt may end with. */
-export const outcomes = {pr: ['full', 'gap'], push: ['full', 'cancelled']}
+export const outcomes = {pr: uploading, push: ['full', 'cancelled']}
 
 /**
  * The world, for exploring with `explore` from @githubnext/projections-machine/testing: `post` runs the comment step
@@ -279,7 +284,7 @@ export function commentWorld({post, profile, changed, cancelInProgress = true, o
             const run = pr ?? state.pushRuns.find(value => value.id === id)
             run.attempts[run.attempts.length - 1] = outcome
             run.artifacts ??= []
-            run.artifacts[run.attempts.length - 1] = ['full', 'gap'].includes(outcome) ? state.next++ : 0
+            run.artifacts[run.attempts.length - 1] = uploading.includes(outcome) ? state.next++ : 0
             const newestArtifact = push => Math.max(0, ...(push.artifacts ?? []))
             if (pr) {
               pr.saw[run.attempts.length - 1] = Math.max(0, ...state.pushRuns.filter(push => push.commit === pr.base).map(newestArtifact))
@@ -322,7 +327,10 @@ export function commentWorld({post, profile, changed, cancelInProgress = true, o
             if (!found) state.comparisons = state.comparisons.filter(value => value !== comparison)
             else {
               const push = comparison.trigger.event === 'push' && state.pushRuns.find(run => run.id === comparison.trigger.run)
-              const index = comparisonIndex(state, found.run, found.attempt, {...options, expectedBase: push?.commit})
+              const index = {
+                ...comparisonIndex(state, found.run, found.attempt, {...options, expectedBase: push?.commit}),
+                ...(profile.anyRun && found.requested !== found.run.id ? {requestedRun: found.requested} : {}),
+              }
               comparison.index = internIndex(index)
               comparison.head = found.run.head
               comparison.rank = rankOf(state, found.run, index, profile)

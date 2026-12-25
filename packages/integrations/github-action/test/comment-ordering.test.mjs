@@ -57,13 +57,19 @@ test("the comment records its comparison's rank, and one a release before ranks 
   const legacy = shownRank('<!-- projections:compared head=… -->', {compared: {head: sha('a'), base: 'missing'}, run: '10'})
   assert.deepEqual(legacy, {head: sha('a'), base: undefined, completeness: 0, run: 10, attempt: 0, moved: 0, observed: [0, 0, 0]})
   assert.ok(outranks(rank, legacy, sha('a')))
+  // A partial one from before ranks recorded no base: any comparison that records its own outranks it, even one that
+  // waits for a newer base.
+  const partial = shownRank('', {compared: {head: sha('a'), base: 'partial'}, run: '10'})
+  const waiting = comparisonRank(comparison({base: sha('c'), run: 11, missing: 'waiting'}))
+  assert.ok(outranks(waiting, partial, sha('a')))
+  assert.ok(!outranks(partial, waiting, sha('a')))
   assert.equal(shownRank('no marker'), undefined)
 })
 
-test("a comparison defers to a newer artifact only while that artifact's comparison is still coming", () => {
+test("a comparison defers to a newer artifact it didn't look at, whose own comparison decides", () => {
   const index = comparison({artifact: 30, run: 10, base: sha('b')})
   index.base.seen = 20
-  const none = {headRuns: [{id: 10, artifacts: [30]}], baseRuns: [{id: 5, artifacts: [20]}], currentBase: sha('b')}
+  const none = {headRuns: [{id: 10, artifacts: [30]}], baseRuns: [{id: 5, artifacts: [20]}]}
   assert.equal(newerInput(index, none), undefined)
   // A newer run, or a newer attempt of its run, that uploaded an artifact (#1476's third bug: a late attempt).
   assert.match(newerInput(index, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [31]}]}), /run 11 is newer/u)
@@ -72,9 +78,8 @@ test("a comparison defers to a newer artifact only while that artifact's compari
   // A base artifact newer than the one it compared, from a re-run that keeps its run's ID; a cancelled attempt, which
   // uploads none, changes nothing a comparison shows.
   assert.match(newerInput(index, {...none, baseRuns: [{id: 5, artifacts: [20, 33]}]}), /base branch run 5/u)
-  // Only while the pull request merges into that base: once the branch has moved on, that run's completion compares
-  // nothing.
-  assert.equal(newerInput(index, {...none, baseRuns: [{id: 5, artifacts: [20, 33]}], currentBase: sha('c')}), undefined)
+  // Not one it looked at and couldn't use (in a stack, the run below's when its files differ).
+  assert.equal(newerInput({...index, base: {...index.base, seen: 33}}, {...none, baseRuns: [{id: 5, artifacts: [20, 33]}]}), undefined)
 })
 
 test('the comment step writes only the best comparison yet, and an out-of-date one never makes a comment', () => {
@@ -233,6 +238,26 @@ const catalogue = [
     ],
   },
   {
+    bug: 'after a comparison with a newer base artifact deleted the comment and the branch moved on, an older one brings it back',
+    scenario: {changed: [], budget: {moves: 1, reruns: 1}, outcomes: {pr: ['error'], push: ['full', 'error']}},
+    steps: [
+      'finish run=100 outcome=full',
+      'finish run=101 outcome=error',
+      'resolve comparison=105',
+      'resolve comparison=103',
+      'comment comparison=103',
+      'rerun run=100',
+      'finish run=100 outcome=error',
+      'resolve comparison=107',
+      'comment comparison=107',
+      'moveBase',
+      'comment comparison=105',
+      'finish run=108 outcome=full',
+      'resolve comparison=110',
+      'comment comparison=110',
+    ],
+  },
+  {
     bug: '#1476: a projection neither side produced keeps a comment',
     scenario: {changed: ['H1B2'], budget: {reruns: 1}, outcomes: gaps},
     steps: [
@@ -252,13 +277,17 @@ test("every path in the catalogue of the comment's ordering bugs ends with the c
   }
 })
 
-/** The scenarios explored on every run: one of each kind, small enough to explore in a minute or two. */
+/**
+ * The scenarios explored on every run: one of each kind, small enough to explore in about two minutes.
+ * comment-model/catalogue.mjs explores every scenario.
+ */
 const explored = [
   're-runs, changes against B1 only',
   're-runs with gaps, changes nothing',
-  'new head, changes against B1 only',
-  'reopen with re-runs, changes against B2 only',
-  'base moves, changes against B2 only',
+  'base moves with gaps, changes against B2 only',
+  'failed runs, changes against B1 only',
+  'failed runs on a new head, changes nothing',
+  'failing projections, base moves with re-runs, changes nothing',
 ]
 
 test('whatever order runs finish and comments are written in, the comment shows the best comparison', () => {

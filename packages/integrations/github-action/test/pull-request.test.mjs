@@ -210,7 +210,7 @@ test('a damaged archive is refused, never read past its end', () => {
   assert.throws(() => unzip(local, 1000), /damaged entry/u)
 })
 
-test("a base branch run's completion plans each open pull request waiting on its commit, and no other", async () => {
+test("a base branch run's completion plans each open pull request that may wait on its commit, and no other", async () => {
   const api = await fakeGitHub(repository)
   try {
     const own = {full_name: repository}
@@ -233,8 +233,8 @@ test("a base branch run's completion plans each open pull request waiting on its
       pull_requests: [],
       ...extra,
     })
-    // 25 recently updated pull requests from forks, merging into an older base, come before the one waiting on this run:
-    // none takes a place in the plan.
+    // 25 recently updated pull requests from forks, merging into an older base with runs that started before this one,
+    // come before the one waiting on this run: none takes a place in the plan.
     const stale = Array.from({length: 25}, (_, index) => 100 + index)
     for (const number of stale) {
       const head = number.toString(16).padStart(40, 'f')
@@ -252,6 +252,9 @@ test("a base branch run's completion plans each open pull request waiting on its
       pull(11, sha('3')),
       // Pull request 12's merge commit is one GitHub no longer has: it is left out, and the rest are planned.
       {...pull(12, sha('2')), merge_commit_sha: sha('0')},
+      // Pull request 13 merges into a newer commit now, but its run started after this one: it may have merged into the
+      // pushed commit before the branch moved on, which compare tells from its artifact.
+      pull(13, sha('1'), own, 'main', sha('d')),
     ]) {
       api.state.pulls.set(value.number, value)
     }
@@ -270,6 +273,7 @@ test("a base branch run's completion plans each open pull request waiting on its
       run(206, sha('3'), 10, {pull_requests: [{number: 10}]}),
       run(207, sha('3'), 11, {pull_requests: [{number: 11}]}),
       run(208, sha('2'), 12),
+      run(1600, sha('1'), 13),
     )
     const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
     const planFor = async workflowRun => {
@@ -283,7 +287,7 @@ test("a base branch run's completion plans each open pull request waiting on its
         RUNNER_TEMP: directory,
       })
     }
-    const push = {id: 100, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
+    const push = {id: 1500, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
     const pushed = await planFor(push)
     assert.equal(pushed.status, 0, pushed.stderr)
     assert.deepEqual(JSON.parse(pushed.outputs.runs), [
@@ -292,6 +296,7 @@ test("a base branch run's completion plans each open pull request waiting on its
       {run: 203, number: 7},
       {run: 206, number: 10},
       {run: 207, number: 11},
+      {run: 1600, number: 13},
     ])
     assert.equal(pushed.outputs['expected-base'], baseSha)
     // A pull request's own run is the one compared; a push that isn't this repository's plans nothing.
@@ -598,6 +603,41 @@ test(
       assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
       const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
       assert.deepEqual(plan.base, {revision: newer, ref: 'main', observed: [{run: 11, attempt: 1, completed: true}], seen: 11, run: 11})
+    } finally {
+      api.close()
+      rmSync(directory, {recursive: true, force: true})
+    }
+  },
+)
+
+test(
+  "a run's completion compares its pull request's newest run with an artifact, even when it uploaded none itself",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const api = await fakeGitHub(repository)
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-newest-run-'))
+    try {
+      const stack = stackedPullRequests(api, directory)
+      // Pull request #3's run 99 failed before uploading its artifact, and finished after its newer run 100 did: in the
+      // caller's concurrency group, its comparison cancelled run 100's.
+      api.state.runs.push({...stack.runs.lower, id: 99, artifacts: []})
+      const standIn = path.join(directory, 'projections')
+      writeFileSync(standIn, `#!${process.execPath}\nconsole.log('projections 0.8.0')\n`, {mode: 0o755})
+      const resolved = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '99',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
+      assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
+      assert.match(resolved.stdout, /Run 100 is pull request #3's newest at its head: comparing it rather than run 99\./u)
+      const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
+      // The comparison is run 100's; its artifact keeps run 99's name, which the images step downloads it by.
+      assert.equal(plan.head.run, 100)
+      assert.equal(plan.requestedRun, 99)
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})
@@ -1135,9 +1175,17 @@ test("the images step's plan lists this run's comparisons whose comment shows im
       {run: 100, number: 3},
       {run: 200, number: 4},
     ])
-    // A comparison named after another run than it compared, or of another repository, is refused.
+    // A comparison named after another run than it was asked for, or of another repository, is refused.
     write('projections-comparison-600', indexOf(7, 601, [drawn]))
-    assert.match((await plan()).stderr, /projections-comparison-600 compares run 601, not run 600/u)
+    assert.match((await plan()).stderr, /projections-comparison-600 is the comparison for run 601, not run 600/u)
+    // One asked for run 600 that compared the pull request's newest run, 601: its images are run 601's, its artifact
+    // run 600's.
+    write('projections-comparison-600', {...indexOf(7, 601, [drawn]), requestedRun: 600})
+    assert.deepEqual(JSON.parse((await plan()).outputs.comparisons), [
+      {run: 100, number: 3},
+      {run: 200, number: 4},
+      {run: 601, number: 7, artifact: 600},
+    ])
     rmSync(path.join(directory, 'projections-comparison-600'), {recursive: true})
     assert.match((await plan({GITHUB_REPOSITORY: 'octo-org/other'})).stderr, /not octo-org\/other's/u)
     // No comparison at all: nothing to publish.
@@ -2415,7 +2463,8 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
   api.state.comments.splice(0)
   api.state.comments.push(...saved)
-  // A merge commit GitHub no longer has (the pull request moved on) skips the comparison before any download.
+  // The run merged into the commit whose run finished: it is compared, whatever merge commit GitHub has now (here one it
+  // no longer has).
   const current = api.state.pulls.get(4)
   api.state.pulls.set(4, {...current, merge_commit_sha: sha('9')})
   const gone = await script('pull-request/resolve.mjs', {
@@ -2426,9 +2475,10 @@ test('end to end: compare joins a pull request run with its base run and draws w
     PROJECTIONS_TEST_CLI: cli,
   })
   assert.equal(gone.status, 0, gone.stderr)
-  assert.equal(gone.outputs.skip, 'true')
+  assert.equal(gone.outputs.skip, 'false', gone.stdout)
   api.state.pulls.set(4, current)
-  // A merge commit that merges into another commit than the one whose run finished is never compared with it.
+  // A run that merged into another commit than the one whose run finished, of a pull request that merges into another
+  // now, is never compared with it.
   const blobsBefore = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
   const elsewhere = await script('pull-request/resolve.mjs', {
     ...pushGithub,
@@ -2438,9 +2488,9 @@ test('end to end: compare joins a pull request run with its base run and draws w
     PROJECTIONS_TEST_CLI: cli,
   })
   assert.equal(elsewhere.outputs.skip, 'true')
-  assert.match(elsewhere.stdout, /merges into "[0-9a-f]{40}", not ddddddd/u)
-  // Skipped before any artifact is downloaded.
-  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBefore)
+  assert.match(elsewhere.stdout, /run 200 merged into [0-9a-f]{7}, and pull request #4 merges into "[0-9a-f]{40}", not ddddddd/u)
+  // Skipped once the head's artifact says which commit it merged into: no base is downloaded.
+  assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBefore + 1)
 
   // The base branch moved on while the comment waited: GitHub's merge commit now merges into a newer commit, whose run
   // finishes. The waiting comment says the comparison is out of date, and how to compare with the current base.
@@ -2456,8 +2506,8 @@ test('end to end: compare joins a pull request run with its base run and draws w
     0,
   )
   assert.match(api.state.comments[0].body, /hasn't finished\. This comment updates when it does\./u)
+  // It finished without uploading one (else its own comparison decides, which compares the run with it).
   baseRun.status = 'completed'
-  baseRun.artifacts = uploaded
   api.state.pulls.set(4, {...current, merge_commit_sha: movedMerge})
   const blobsBeforeMoved = api.state.requests.filter(request => request.path.startsWith('/blobs/')).length
   const outdated = await script('pull-request/resolve.mjs', {
@@ -2504,6 +2554,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.match(noComment.stdout, /it says only that the base branch has moved on, and there's no comment to correct/u)
   assert.equal(api.state.comments.length, 0)
   api.state.comments.push(...saved)
+  baseRun.artifacts = uploaded
   api.state.pulls.set(4, current)
 
   // A run whose pull request head is another repository's than the run's is refused.

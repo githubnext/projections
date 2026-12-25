@@ -49,14 +49,16 @@ export function comparisonRank(index) {
 
 /** A positive integer, as a run, an attempt and an artifact ID are. */
 const positive = value => Number.isSafeInteger(value) && value > 0
-/** Each optional field ranks read outside the base (base-state.mjs checks its), and what it must be. */
+/** Each optional field of which run and artifact a comparison compared, outside its base (base-state.mjs checks its). */
 const rankFields = {
   'head.attempt': index => index.head.attempt === undefined || positive(index.head.attempt),
   'head.artifact': index => index.head.artifact === undefined || positive(index.head.artifact),
   artifactName: index => index.artifactName === undefined || /^[\w.-]{1,100}$/u.test(String(index.artifactName)),
+  // The run the comparison was asked for, which names its artifact, when it compared another.
+  requestedRun: index => index.requestedRun === undefined || positive(index.requestedRun),
 }
 
-/** The first of the fields ranks read from comparison `index` that isn't as it should be, or undefined. */
+/** The first of those fields of comparison `index` that isn't as it should be, or undefined. */
 export function invalidRankField(index) {
   return Object.keys(rankFields).find(field => !rankFields[field](index))
 }
@@ -66,8 +68,9 @@ const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, ...
 
 /**
  * Whether rank `a` outranks rank `b` (undefined: no comparison). Of two comparisons of different heads, the current
- * head's wins (`head`). Of two with different bases, the newer pull request run's, whose base is the newer: a run
- * merges into the base branch as it is when the run starts, and the branch only moves on. Otherwise the keys decide in
+ * head's wins (`head`). One that records its base outranks a comment's from before ranks that didn't. Of two with
+ * different bases, the newer pull request run's, whose base is the newer: a run merges into the base branch as it is
+ * when the run starts, and the branch only moves on. Otherwise the keys decide in
  * order; equal ranks are the same comparison, which never outranks itself.
  * @param {ReturnType<typeof comparisonRank>} a
  * @param {ReturnType<typeof comparisonRank> | undefined} b
@@ -76,7 +79,9 @@ const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, ...
 export function outranks(a, b, head) {
   if (!b) return true
   if (a.head !== b.head) return a.head === head
-  if (a.base && b.base && a.base !== b.base) return a.run > b.run
+  // A comment from before ranks that waited for its base, or compared part of it, didn't record that base.
+  if (!a.base !== !b.base) return Boolean(a.base)
+  if (a.base !== b.base) return a.run > b.run
   const [x, y] = [keys(a), keys(b)]
   const at = x.findIndex((value, position) => value !== y[position])
   return at >= 0 && x[at] > y[at]
@@ -129,21 +134,20 @@ export function shownRank(body, {compared, run} = {}) {
  * decides instead: undefined, or why. Its run's newer attempt, or a newer run of the pull request at its head, that
  * uploaded an artifact (`headRuns`: the pull request's runs at its head, each with the IDs of its artifacts); or a
  * base artifact newer than the newest it looked at (`base.seen`; `baseRuns`: the base's runs, each with the IDs of its
- * artifacts), while the pull request still merges into that base (`currentBase`; undefined when unknown, which counts
- * as still merging): only then does that run's completion compare the pull request again. A comparison of the same
+ * artifacts), whose run's completion compares the pull requests whose newest run merged into that base (plan.mjs,
+ * resolve.mjs), even once the branch has moved on. A comparison of the same
  * artifacts shows the same, so only newer artifacts matter: this is what keeps a comparison from bringing back a
  * comment a better one deleted, which leaves no record.
  * @param {any} index
- * @param {{headRuns: {id: number, artifacts: number[]}[], baseRuns: {id: number, artifacts: number[]}[], currentBase?: string}} facts
+ * @param {{headRuns: {id: number, artifacts: number[]}[], baseRuns: {id: number, artifacts: number[]}[]}} facts
  */
-export function newerInput(index, {headRuns, baseRuns, currentBase}) {
+export function newerInput(index, {headRuns, baseRuns}) {
   const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.length)
   if (newerRun) return `run ${newerRun.id} is newer, and its comparison decides`
   const own = headRuns.find(run => run.id === index.head.run)
   if (index.head.artifact && own?.artifacts.some(id => id > index.head.artifact)) {
     return `a newer attempt of run ${index.head.run} uploaded an artifact, and its comparison decides`
   }
-  if (currentBase !== undefined && currentBase !== index.base.revision) return undefined
   const newerBase = baseRuns.find(run => run.artifacts.some(id => id > (index.base.seen ?? 0)))
   if (newerBase) return `base branch run ${newerBase.id} has uploaded a newer artifact, and its comparison decides`
   return undefined

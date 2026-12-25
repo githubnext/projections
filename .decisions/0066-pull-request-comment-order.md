@@ -41,10 +41,13 @@ the base branch's runs. The comment step writes, or deletes, the one comment
 only when the comparison the comment's hidden rank line records doesn't outrank
 its own, and only when GitHub has nothing newer than what it compared (a newer
 run or attempt that uploaded an artifact, or a base artifact newer than any it
-looked at, while the pull request still merges into that base), whose own
-comparison decides. What makes a comparison more or less complete is decided in
-one function, `comparisonCompleteness` in `ranking.mjs`. The comment's text is a
-pure function of the winning comparison.
+looked at), whose own comparison decides. That holds because every artifact gets
+a comparison: a pull request run's completion compares the pull request's newest
+run with an artifact, and a base branch run's completion compares each open pull
+request whose newest run merged into its commit, even once the branch has moved
+on. What makes a comparison more or less complete is decided in one function,
+`comparisonCompleteness` in `ranking.mjs`. The comment's text is a pure function
+of the winning comparison.
 
 The model in `test/comment-model/` explores every interleaving of runs, re-runs,
 base branch moves, new heads, reopens and comment steps, running the real
@@ -68,3 +71,8 @@ the whole class: a later comparison can only replace a worse one.
   it: the comment step defers to newer inputs it can see in GitHub's API.
 - A comparison that only says the base branch has moved on corrects a waiting
   comment but never creates one.
+- The deferral needs every artifact to get a comparison: a change to which runs
+  plan.mjs plans, or which run compare compares, keeps that true, and the model
+  checks it (coverage).
+- A head none of whose runs uploaded an artifact can't be compared, so the
+  comment stays as the previous head's comparison left it.

@@ -7,7 +7,6 @@ import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.json.JsonValue;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * The checks a definition's input values get, in the words the SDKs' value helpers use, so an input given by hand is
@@ -57,35 +56,5 @@ final class InputValues {
         } else {
             return fallback;
         }
-    }
-
-    /**
-     * {@code pattern} in the Rust SDK's glob grammar: {@code **}{@code /} any folders (none included), {@code **} any
-     * characters, {@code *} any but {@code /}, {@code ?} one but {@code /}, everything else itself, matched whole. As
-     * in
-     * Rust's {@code regex}, {@code .} doesn't match a line feed.
-     */
-    static Pattern glob(String pattern) {
-        StringBuilder source = new StringBuilder();
-        int[] chars = pattern.codePoints().toArray();
-        for (int at = 0; at < chars.length; at++) {
-            int c = chars[at];
-            if (c == '*' && at + 1 < chars.length && chars[at + 1] == '*') {
-                at++;
-                if (at + 1 < chars.length && chars[at + 1] == '/') {
-                    at++;
-                    source.append("(?:.*/)?");
-                } else {
-                    source.append(".*");
-                }
-            } else if (c == '*') {
-                source.append("[^/]*");
-            } else if (c == '?') {
-                source.append("[^/]");
-            } else {
-                source.append(Pattern.quote(Character.toString(c)));
-            }
-        }
-        return Pattern.compile(source.toString(), Pattern.UNIX_LINES);
     }
 }

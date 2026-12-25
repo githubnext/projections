@@ -6,7 +6,6 @@ import com.githubnext.projections.extractor.Request;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * The Java and Kotlin sources an extraction scans: those {@code inputs.sources} selects (files, folders or globs), or
@@ -77,9 +76,9 @@ final class Sources {
             if (!Subjects.matches(request, trimmed, files)) {
                 return chosen;
             }
-            Pattern pattern = InputValues.glob(trimmed);
+            Glob pattern = Glob.of(trimmed);
             for (String file : files) {
-                if (sourceFile(file) && pattern.matcher(file).matches()) {
+                if (sourceFile(file) && pattern.matches(file)) {
                     chosen.add(file);
                 }
             }

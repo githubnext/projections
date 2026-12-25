@@ -11,10 +11,6 @@ import com.githubnext.projections.extractor.json.JsonValue;
 import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Relationship;
 import java.io.IOException;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -181,18 +177,13 @@ public final class JpaDatabase {
         this.sources.addAll(JpaSchema.parse(read));
     }
 
-    /** {@code bytes} as UTF-8, each maximal invalid sequence as U+FFFD, as Rust's {@code String::from_utf8_lossy}. */
+    /**
+     * {@code bytes} as UTF-8, as Rust's {@code String::from_utf8_lossy} reads them: each maximal subpart of an ill-formed
+     * sequence (the longest prefix of a well-formed one, or else one byte) as one U+FFFD, the Unicode Standard's
+     * practice (section 3.9), which the JDK's decoder doesn't follow for every sequence.
+     */
     static String lossy(byte[] bytes) {
-        try {
-            return StandardCharsets.UTF_8
-                    .newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPLACE)
-                    .onUnmappableCharacter(CodingErrorAction.REPLACE)
-                    .decode(ByteBuffer.wrap(bytes))
-                    .toString();
-        } catch (CharacterCodingException unexpected) {
-            throw new IllegalStateException(unexpected);
-        }
+        return Utf8.lossy(bytes);
     }
 
     /**

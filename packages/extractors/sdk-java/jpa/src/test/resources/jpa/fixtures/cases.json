@@ -572,6 +572,16 @@
     "inputs": {}
   },
   {
+    "name": "malformed-utf8",
+    "revision": "malformed-utf8",
+    "inputs": {}
+  },
+  {
+    "name": "long-literal",
+    "revision": "long-literal",
+    "inputs": {}
+  },
+  {
     "name": "snapshot",
     "revision": "snapshots",
     "inputs": {

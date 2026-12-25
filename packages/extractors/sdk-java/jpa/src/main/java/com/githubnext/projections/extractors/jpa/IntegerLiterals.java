@@ -121,7 +121,10 @@ final class IntegerLiterals {
             if (digit < 0) {
                 return null;
             }
-            value = value.multiply(base).add(BigInteger.valueOf(digit));
+            // Past 64 bits it's too large for either caller, which rejects it: only the digits are still checked.
+            if (value.bitLength() <= Long.SIZE) {
+                value = value.multiply(base).add(BigInteger.valueOf(digit));
+            }
         }
         return value;
     }

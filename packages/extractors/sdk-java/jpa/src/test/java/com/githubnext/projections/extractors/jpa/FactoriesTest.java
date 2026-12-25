@@ -118,4 +118,18 @@ public final class FactoriesTest {
             Fixtures.delete(root);
         }
     }
+
+    @Test
+    void aGlobMatchesWithoutBacktracking() {
+        // A backtracking matcher takes combinatorial time to find that this exclude misses the source; Rust's regex
+        // doesn't, and nor does this one.
+        String name = "a".repeat(64) + ".java";
+        Path root = Fixtures.revision(Map.of(name, "class Plain {}\n"));
+        try {
+            String excluded = run(root, "{\"exclude\":[\"" + "*a".repeat(16) + "b\"]}", JpaSchema::defaults);
+            assertEqual(run(root, "{}", JpaSchema::defaults), excluded);
+        } finally {
+            Fixtures.delete(root);
+        }
+    }
 }

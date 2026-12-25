@@ -47,7 +47,8 @@ The inputs:
     the extraction and its message and line are compared.
   - The rest are written for the inputs, the selection and the snapshot:
     `shop`, `snapshots`, `plain`, `invalid`, `broken-mapping`, `odd`, `empty`,
-    `entityless`, `latin1` and `room`.
+    `entityless`, `latin1`, `room`, `malformed-utf8` (ill-formed UTF-8 inside names, which
+    Rust's `from_utf8_lossy` replaces subpart by subpart) and `long-literal`.
 
 ## Producing the goldens again
 

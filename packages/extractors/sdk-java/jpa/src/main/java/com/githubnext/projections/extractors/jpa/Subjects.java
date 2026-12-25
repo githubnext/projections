@@ -8,7 +8,6 @@ import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.schema.Presence;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 
 /**
  * The subject's anchors, as the Rust SDK's context checks them, on the Java SDK's {@link Request#subjectExists} and
@@ -24,8 +23,8 @@ final class Subjects {
      */
     static boolean matches(Request request, String pattern, List<String> files) {
         request.subjectMatches(pattern);
-        Pattern glob = InputValues.glob(pattern);
-        return files.stream().anyMatch(file -> glob.matcher(file).matches());
+        Glob glob = Glob.of(pattern);
+        return files.stream().anyMatch(file -> glob.matches(file));
     }
 
     /** Whether the path anchor {@code path} exists, recorded; {@code ""} is the project itself. */
@@ -68,8 +67,8 @@ final class Subjects {
         }
         List<String> matching = new ArrayList<>();
         for (String pattern : anchors) {
-            Pattern glob = InputValues.glob(pattern);
-            if (files.stream().anyMatch(file -> glob.matcher(file).matches())) {
+            Glob glob = Glob.of(pattern);
+            if (files.stream().anyMatch(file -> glob.matches(file))) {
                 matching.add(pattern);
             }
         }

@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
-import java.util.regex.Pattern;
 
 /**
  * The built-in's inputs, read once from the definition ({@link #read(JsonObject)}): the files stage takes the
@@ -119,11 +118,11 @@ public record JpaSchemaOptions(String snapshot, List<String> sources, List<Strin
      * whether a source is one they leave out. {@link JpaSchema#select} and the files stage check them so too.
      */
     static Predicate<String> checkExclude(List<String> exclude) {
-        List<Pattern> patterns = new ArrayList<>();
+        List<Glob> patterns = new ArrayList<>();
         for (String glob : checked(INVALID_EXCLUDE, () -> InputValues.strings(JsonArray.ofStrings(exclude), EXCLUDE))) {
-            patterns.add(InputValues.glob(glob));
+            patterns.add(Glob.of(glob));
         }
-        return file -> patterns.stream().anyMatch(pattern -> pattern.matcher(file).matches());
+        return file -> patterns.stream().anyMatch(pattern -> pattern.matches(file));
     }
 
     /**

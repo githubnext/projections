@@ -13,6 +13,9 @@ export const npmSdk = '@githubnext/projections-sdk'
 /** The .NET SDK's directory, whose projects publish the .NET built-ins' libraries, and its core's namespace (and project). */
 export const dotnetSdk = 'packages/extractors/sdk-dotnet'
 export const dotnetSdkNamespace = 'GitHubNext.Projections.Extractor'
+/** The Java SDK's directory, whose projects publish the Java built-ins' libraries, and its core's package. */
+export const javaSdk = 'packages/extractors/sdk-java'
+export const javaSdkPackage = 'com.githubnext.projections.extractor'
 export const firstPartyScope = '@githubnext/projections-'
 
 /** A built-in's own code stays a composition: at most this many code lines per entry file, tests excluded. */
@@ -24,5 +27,5 @@ export const extendingHeading = /^##\s+Extending\b/mu
 /** The Python extractors' directory, whose distributions publish the Python built-ins' libraries and programs. */
 export const pythonExtractors = 'packages/extractors/sdk-python'
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs', python: '.py'}
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

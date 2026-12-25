@@ -847,6 +847,15 @@ fn conditional_all_warns_and_avoids_silently_picking_the_last_branch() {
         first_warnings.iter().any(|w| w.message.contains("`__all__` is set conditionally")),
         "{first_warnings:?}"
     );
+    // The warning names the file and the line of the conditional assignment that set it last.
+    let conditional_at = |warnings: &[projections_extractor_sdk::Diagnostic]| {
+        warnings
+            .iter()
+            .find(|w| w.message.contains("`__all__` is set conditionally"))
+            .map(|w| (w.path.clone(), w.line))
+    };
+    assert_eq!(conditional_at(&first_warnings), Some((Some("cond.py".to_owned()), Some(15))));
+    assert_eq!(conditional_at(&swapped_warnings), Some((Some("cond.py".to_owned()), Some(15))));
     assert!(
         swapped_warnings
             .iter()
@@ -869,6 +878,7 @@ fn conditional_all_warns_and_avoids_silently_picking_the_last_branch() {
             .any(|w| w.message.contains("`__all__` is set conditionally")),
         "{mutated_warnings:?}"
     );
+    assert_eq!(conditional_at(&mutated_warnings), Some((Some("cond.py".to_owned()), Some(12))));
 
     // Control: an unconditional `__all__` beside an unrelated version guard stays quiet and authoritative.
     let (static_all, static_warnings) = run_case(

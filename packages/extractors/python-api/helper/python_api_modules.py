@@ -166,6 +166,7 @@ def read_all(module, statement, conditional=False):
     def assign(value, replace):
         if conditional:
             module.all_problem = "`__all__` is set conditionally, so it can't be read without running the module"
+            module.all_problem_line = statement.lineno
             return
         read = parts(value)
         if read is None:
@@ -194,6 +195,7 @@ def read_all(module, statement, conditional=False):
     ):
         if conditional:
             module.all_problem = "`__all__` is set conditionally, so it can't be read without running the module"
+            module.all_problem_line = statement.lineno
             return
         call = statement.value
         argument = call.args[0] if len(call.args) == 1 else None

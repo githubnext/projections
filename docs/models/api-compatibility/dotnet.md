@@ -135,7 +135,15 @@ written by hand, falls back to the names: those of the member's own generic
 parameters and of up to eight containing types'. Then a generic parameter that
 shares a name with a type in scope can be misread, and a rename of a generic
 parameter of a type nested deeper keeps CP0002, because the rules can't follow
-an unbounded chain.
+an unbounded chain. When only one side has `native.placed`, as beside an older
+extraction, both sides are read from the names, and `native.placed` alone is no
+change.
+
+Places are read only for a member's types. A type's supertypes and its generic
+parameters' constraints are still compared by text, so a generic parameter that
+keeps its name but moves there goes unseen: from `Derived<A, B> : List<A>` to
+`Derived<T, A> : List<A>`, the base type reads `List<A>` on both sides
+([#1836](https://github.com/githubnext/projections/issues/1836)).
 
 Each classification rests on consumers that were compiled against revision A and
 run; run again, without recompiling, with B's assembly in place of A's; then

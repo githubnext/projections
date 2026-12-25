@@ -156,7 +156,7 @@ pub fn table_data(table: &Table) -> Map<String, Value> {
 }
 
 /// The SDK constraint a key, index or check is drawn as: told apart by its name, else its expression, else its
-/// columns, and labelled by its name, else its kind and columns or expression.
+/// columns. An unnamed partial index also needs its predicate, separate from the expression or columns.
 pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     let expression = item.data.get("expression").and_then(Value::as_str);
     let mut drawn = match (item.kind, &item.name) {

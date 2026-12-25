@@ -152,5 +152,49 @@
       "  </metadata>",
       "</package>"
     ]
+  },
+  "GitHubNext.Projections.Extractors.PublicApi": {
+    "files": [
+      "GitHubNext.Projections.Extractors.PublicApi.nuspec",
+      "README.md",
+      "[Content_Types].xml",
+      "_rels/.rels",
+      "contentFiles/any/net10.0/projections-dotnet-helper/Projections.Dotnet.PublicApi.dll",
+      "contentFiles/any/net10.0/projections-dotnet-helper/Projections.Dotnet.deps.json",
+      "contentFiles/any/net10.0/projections-dotnet-helper/Projections.Dotnet.dll",
+      "contentFiles/any/net10.0/projections-dotnet-helper/Projections.Dotnet.runtimeconfig.json",
+      "lib/net10.0/GitHubNext.Projections.Extractors.PublicApi.dll",
+      "lib/net10.0/GitHubNext.Projections.Extractors.PublicApi.xml",
+      "package/services/metadata/core-properties/nuget.psmdcp"
+    ],
+    "nuspec": [
+      "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+      "<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\">",
+      "  <metadata>",
+      "    <id>GitHubNext.Projections.Extractors.PublicApi</id>",
+      "    <version>{version}</version>",
+      "    <authors>GitHub</authors>",
+      "    <license type=\"expression\">MIT</license>",
+      "    <licenseUrl>https://licenses.nuget.org/MIT</licenseUrl>",
+      "    <readme>README.md</readme>",
+      "    <projectUrl>https://github.com/githubnext/projections</projectUrl>",
+      "    <description>The Projections dotnet-public-api extractor's library: a model of a C# project's public API, read with the SDK's Roslyn by the prebuilt .NET helper the package carries, and the stages that draw it.</description>",
+      "    <copyright>Copyright (c) GitHub, Inc.</copyright>",
+      "    <tags>projections extractor code-review</tags>",
+      "    <repository type=\"git\" url=\"https://github.com/githubnext/projections\" commit=\"{commit}\" />",
+      "    <dependencies>",
+      "      <group targetFramework=\"net10.0\">",
+      "        <dependency id=\"GitHubNext.Projections.Extractor\" version=\"{version}\" exclude=\"Build,Analyzers\" />",
+      "      </group>",
+      "    </dependencies>",
+      "    <contentFiles>",
+      "      <files include=\"any/net10.0/projections-dotnet-helper/Projections.Dotnet.deps.json\" buildAction=\"None\" copyToOutput=\"true\" />",
+      "      <files include=\"any/net10.0/projections-dotnet-helper/Projections.Dotnet.dll\" buildAction=\"None\" copyToOutput=\"true\" />",
+      "      <files include=\"any/net10.0/projections-dotnet-helper/Projections.Dotnet.PublicApi.dll\" buildAction=\"None\" copyToOutput=\"true\" />",
+      "      <files include=\"any/net10.0/projections-dotnet-helper/Projections.Dotnet.runtimeconfig.json\" buildAction=\"None\" copyToOutput=\"true\" />",
+      "    </contentFiles>",
+      "  </metadata>",
+      "</package>"
+    ]
   }
 }

@@ -1,9 +1,10 @@
 // Checks the .NET extractor SDK's NuGet packages as a release attaches them: packs them (or takes the packages in the
 // directory --packages names, such as the release's), then
 //
-// 1. every package is the release version (Directory.Build.props), names the commit packed, holds exactly the files
-//    packages.json lists and has the nuspec it records, and a package that carries the prebuilt .NET helper carries
-//    the published helper's files, byte for byte;
+// 1. every library in the solution that isn't a test project packs; every package is the release version
+//    (Directory.Build.props), names the commit packed, holds exactly the files packages.json lists and has the nuspec
+//    it records, and a package that carries the prebuilt .NET helper carries the published helper's files, byte for
+//    byte;
 // 2. (unless --contents) a project outside this repository installs them from a local folder source, builds, and runs
 //    an extractor that loads every package's library with the helper beside it.
 //
@@ -15,10 +16,22 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
-import {contentProblems, describe, expectedFile, pack, packagesIn, proveInstall, readPackage, releaseVersion} from './packages.mjs'
+import {
+  contentProblems,
+  describe,
+  expectedFile,
+  pack,
+  packagesIn,
+  proveInstall,
+  readPackage,
+  releaseVersion,
+  unpackedLibraries,
+} from './packages.mjs'
 
 /** Packs into a scratch directory, or reads the given one, then runs the checks; returns the problems found. */
 export function checkPack({contents = false, update = false, keep = false, packages: given} = {}) {
+  const unpacked = unpackedLibraries()
+  if (unpacked.length) return unpacked
   const scratch = given ? undefined : mkdtempSync(path.join(tmpdir(), 'projections-nuget-pack-'))
   try {
     const directory = given ?? path.join(scratch ?? '', 'packages')

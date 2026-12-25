@@ -89,11 +89,11 @@ hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 
 ## Installing
 
-The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di` and
-`efcore-schema`, so a definition names them as it always has
-([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)). To
-build on a library now, for a local extractor or a stage of your own, take its
-packages from a release. Each release attaches every package as
+The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di`,
+`efcore-schema` and `dotnet-public-api`, so a definition names them as it always
+has ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+To build on a library now, for a local extractor or a stage of your own, take
+its packages from a release. Each release attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a
 `.sha256` and the release's attestation. Download the ones you use into a
 directory in your repository, such as `nuget/`:
@@ -132,8 +132,8 @@ runs your extractor:
 <PackageReference Include="GitHubNext.Projections.Extractors.EfCore" Version="0.12.0" />
 ```
 
-`GitHubNext.Projections.Extractors.DotnetServices` and `.EfCore` carry the
-prebuilt .NET helper, which your build copies beside your program as
+`GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and `.PublicApi`
+carry the prebuilt .NET helper, which your build copies beside your program as
 `projections-dotnet-helper/`; each depends on `GitHubNext.Projections.Extractor`
 at the same version, so you reference only the library.
 

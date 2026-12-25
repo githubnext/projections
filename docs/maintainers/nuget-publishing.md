@@ -29,6 +29,7 @@ with the metadata `Directory.Build.props` gives them all and its own
 | `GitHubNext.Projections.Extractor.Testing`         | the extension conformance harness                                                              |
 | `GitHubNext.Projections.Extractors.DotnetServices` | `dotnet-di`'s library, with the prebuilt .NET helper it runs, copied beside a consumer's build |
 | `GitHubNext.Projections.Extractors.EfCore`         | `efcore-schema`'s library, with the same helper                                                |
+| `GitHubNext.Projections.Extractors.PublicApi`      | `dotnet-public-api`'s library, with the same helper                                            |
 
 Every package has the release version, in lockstep with the CLI: `<Version>` in
 `Directory.Build.props`, which `npm run tools -- version <version>` writes and

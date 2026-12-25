@@ -60,10 +60,28 @@ export const packagesIn = directory =>
     .toSorted()
     .map(name => path.join(directory, name))
 
+/**
+ * The solution's libraries that don't pack: every project in the slnx that builds a library (no `<OutputType>Exe`)
+ * and isn't a test project must set `<IsPackable>true</IsPackable>`, since Directory.Build.props turns packing off and
+ * `dotnet pack` silently skips a project that leaves it off. Returns one problem each.
+ */
+export function unpackedLibraries() {
+  const projects = [...readFileSync(path.join(sdkDirectory, solution), 'utf8').matchAll(/<Project Path="([^"]+\.csproj)"/gu)]
+  return projects.flatMap(([, project = '']) => {
+    const text = readFileSync(path.join(sdkDirectory, project), 'utf8')
+    const executable = /<OutputType>\s*Exe\s*<\/OutputType>/u.test(text)
+    const test = /<IsTestProject>\s*true\s*<\/IsTestProject>/u.test(text)
+    if (executable || test || /<IsPackable>\s*true\s*<\/IsPackable>/u.test(text)) return []
+    return [`${project} is a library in ${solution} that doesn't pack: set IsPackable, its Description and README as the others do`]
+  })
+}
+
 /** Packs every packable project of the solution into `output`, and returns the packages' paths, sorted. */
 export function pack(output) {
   if (!existsSync(path.join(publishDirectory, 'Projections.Dotnet.dll'))) {
-    throw new Error('Publish the .NET helper first, which two packages carry: node packages/extractors/dotnet-support/scripts/publish.mjs')
+    throw new Error(
+      'Publish the .NET helper first, which three packages carry: node packages/extractors/dotnet-support/scripts/publish.mjs',
+    )
   }
   rmSync(output, {recursive: true, force: true})
   mkdirSync(output, {recursive: true})

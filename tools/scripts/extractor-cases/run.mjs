@@ -83,6 +83,8 @@ function copyFixtures(testCase, scratch) {
   const wanted = [testCase.directory, ...testCase.sides.map(side => side.repository)]
   cpSync(testCase.tests, scratch, {
     recursive: true,
+    // A link shared fixtures hold stays as it is written, never rewritten to point back into the checkout.
+    verbatimSymlinks: true,
     // Outside cases/, everything; inside it, the case's own files, the repositories it names and the directories above them.
     filter: source => !inside(cases, source) || wanted.some(path => inside(path, source) || inside(source, path)),
   })

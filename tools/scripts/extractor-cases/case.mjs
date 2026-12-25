@@ -1,8 +1,8 @@
 // A built-in extractor's end-to-end case (packages/extractors/README.md#end-to-end-cases): a directory
 // under `packages/extractors/<id>/tests/cases/` holding `case.yaml`, the repository it examines and the outcome it
 // expects. This module finds the cases and reads each one; ../extractor-cases.mjs runs them.
-import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs'
-import {isAbsolute, join, relative, resolve} from 'node:path'
+import {existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs'
+import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {parse} from 'yaml'
 import {requirement} from './toolchains.mjs'
 
@@ -23,10 +23,33 @@ const FIELDS = new Set(['description', 'requires', 'trust', 'inputs', 'execution
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Whether `path` is `directory` or inside it. */
+/** `path` with every symbolic link in it resolved; for a path that doesn't exist yet, its nearest existing directory's. */
+function real(path) {
+  try {
+    return realpathSync(path)
+  } catch {
+    const parent = dirname(path)
+    return parent === path ? path : join(real(parent), basename(path))
+  }
+}
+
+/** Whether `path` is `directory` or inside it, once symbolic links in either are resolved. */
 export function inside(directory, path) {
-  const between = relative(directory, path)
+  const between = relative(real(directory), real(path))
   return between === '' || (!between.startsWith('..') && !isAbsolute(between))
+}
+
+/**
+ * The symbolic links at or below `path`, relative to `root`. A case holds none: copied, a link would point back into the
+ * checkout, so the run would write there, and what it names would put a machine's path in what the case expects.
+ */
+export function symbolicLinks(root, path) {
+  const found = lstatSync(path, {throwIfNoEntry: false})
+  if (found?.isSymbolicLink()) return [relative(root, path)]
+  else if (!found?.isDirectory()) return []
+  return readdirSync(path)
+    .toSorted()
+    .flatMap(name => symbolicLinks(root, join(path, name)))
 }
 
 /** Every case directory of `root`'s built-in extractors, by extractor and then name: `{extractor, name, directory}`. */
@@ -147,6 +170,8 @@ export function readCase(root, found) {
     if (!inside(tests, path)) problems.push(`its repository, ${relative(root, path)}, isn't in ${relative(root, tests)}`)
     else if (!existsSync(path)) problems.push(`its repository, ${relative(root, path)}, doesn't exist`)
   }
+  const links = [...new Set([directory, ...sides.map(({path}) => path)].flatMap(path => symbolicLinks(root, path)))]
+  for (const link of links) problems.push(`${link} is a symbolic link: a case's files and repositories are plain files and directories`)
   const shared = sharedExtractions(spec.expected, sides, problems)
   const resolved = sides.map(({side, path}) => {
     const named = shared[side ?? 'extraction']

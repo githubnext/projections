@@ -461,8 +461,8 @@ state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
   `tests/cases/<case>/`
   ([format](../../packages/extractors/README.md#end-to-end-cases)). Add the
   directory and `case.yaml`, write the outcome with
-  `node tools/scripts/extractor-cases.mjs --filter <id>/<case> --bless` and
-  review it; `npm run tools -- test packages/extractors/<id>` runs the cases.
+  `PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>`,
+  which builds the CLI first, and review it.
 - **Focused tests** for each rule the reading code applies, in the extractor's
   or the library's tests.
 - **The conformance test** in the library, composing a sample convention.

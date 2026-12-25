@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs'
+import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
-import {discover, readCase, select} from './case.mjs'
+import {discover, inside, readCase, select} from './case.mjs'
 import {failureOf, judge, portable, rendered, warningsOf} from './outcome.mjs'
 import {atLeast, required, requirement, unmet} from './toolchains.mjs'
 
@@ -154,6 +154,31 @@ test("a case's outcome is checked byte for byte, and blessing writes it and remo
     const changed = judge(root, testCase, {sides: [{extraction: {schema: 'graph/v0', entities: [1]}, warnings: ['a.txt: skipped']}]})
     assert.equal(changed.problems.length, 1)
     assert.match(changed.problems[0].diff, /^- {2}"entities": \[\]$/mu)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('a case holds no symbolic link, whose copy would point back into the checkout, and inside() sees through links', () => {
+  const root = checkout({
+    [`${cases}/linked/case.yaml`]: 'description: A linked repository.\n',
+    [`${cases}/file/case.yaml`]: 'description: A linked file.\n',
+    [`${cases}/file/repo/a.txt`]: 'a',
+    'packages/extractors/demo/tests/fixtures/real/b.txt': 'b',
+  })
+  try {
+    symlinkSync(join(root, 'packages/extractors/demo/tests/fixtures/real'), join(root, cases, 'linked/repo'))
+    symlinkSync(join(root, cases, 'file/repo/a.txt'), join(root, cases, 'file/repo/b.txt'))
+    const [file, linked] = discover(root).map(found => readCase(root, found))
+    assert.deepEqual(file.problems, [
+      `${cases}/file/repo/b.txt is a symbolic link: a case's files and repositories are plain files and directories`,
+    ])
+    assert.deepEqual(linked.problems, [
+      `${cases}/linked/repo is a symbolic link: a case's files and repositories are plain files and directories`,
+    ])
+    // Through the link, the repository is outside the case, wherever its name says it is.
+    assert.equal(inside(join(root, cases, 'linked'), join(root, cases, 'linked/repo/b.txt')), false)
+    assert.equal(inside(join(root, 'packages/extractors/demo/tests'), join(root, cases, 'linked/repo/missing')), true)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

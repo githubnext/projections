@@ -87,12 +87,15 @@ from machine to machine is written as a placeholder: the scratch repository as
 ```sh
 npm run tools -- test packages/extractors/<id>                        # its crate's tests, then its cases
 npm run tools -- test extractor-cases                                 # every built-in's cases
-node tools/scripts/extractor-cases.mjs --filter <id>/<case> --bless   # write what a case expects
+PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>   # write what a case expects
 ```
 
 `tools test` builds the CLI first when it is out of date (`--no-build` uses it
-as it is). The runner alone uses `packages/cli/dist/projections`, or the CLI
-`--cli` or `PROJECTIONS_CLI` names; `--keep` keeps each case's scratch copy.
+as it is), so bless through it. The runner alone
+(`node tools/scripts/extractor-cases.mjs`, with `--bless` to write) runs
+`packages/cli/dist/projections` as it is, holding the extractors as they were
+when it was built, or the CLI `--cli` or `PROJECTIONS_CLI` names; `--keep` keeps
+each case's scratch copy.
 [Contribute a built-in extractor](../../docs/guides/contribute-a-built-in-extractor.md#what-the-tests-cover)
 says how a case fits a built-in's tests.
 

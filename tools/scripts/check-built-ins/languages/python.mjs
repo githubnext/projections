@@ -17,6 +17,7 @@ import {
   pythonShadows,
   pythonSources,
 } from '../python.mjs'
+import {pythonTestMethods} from '../python-tests.mjs'
 import {lineAt, optionsModule} from '../stages-text.mjs'
 
 /** Whether a module is `root` or one of its submodules. */
@@ -120,12 +121,12 @@ export const python = {
     return problems
   },
 
-  /** (c): a test case (`test…`), or a function of the file one calls, uses the composition through the library. */
+  /** (c): a test case (a `TestCase`'s `test…` method), or a function of the file one calls, uses the composition through the library. */
   conformanceEvidence(repo, file, source, libraries, composition) {
     const named = /(?:^|\/)(?:test_\w+|\w+_test)\.py$/u.test(file)
     const code = pythonCode(source)
     const functions = pythonFunctions(code)
-    const tests = named ? functions.filter(({name}) => /^test/u.test(name)) : []
+    const tests = named ? pythonTestMethods(code, functions) : []
     const member = composition.replace(/\(\)$/u, '').split('.').at(-1)
     const modules = libraries.map(library => pythonModule(repo, library)).filter(Boolean)
     // A module-level declaration of the same name after the import is the file's own, not the library's.

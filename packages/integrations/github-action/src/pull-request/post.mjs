@@ -56,13 +56,17 @@ if (pull.head?.sha !== index.head.head) {
   process.exit(0)
 }
 
+/** Whether a list the comment step reads was out of the token's reach (it lacks actions: read). */
+let unreadable = false
+
 /** A list from GitHub's API, or none when the token can't read it (a comment job needs only pull-requests: write). */
 async function readable(read) {
   try {
     return await read()
   } catch (error) {
-    if ([403, 404].includes(error.status)) return []
-    throw error
+    if (![403, 404].includes(error.status)) throw error
+    unreadable = true
+    return []
   }
 }
 
@@ -208,6 +212,11 @@ try {
   }
   // One order ranks every comparison of the pull request (ranking.mjs): this one writes only when it is the best yet.
   const facts = await currentInputs(pull)
+  // Without actions: read, it can't see a newer artifact whose comparison decides, so it acts as the best comparison
+  // yet: one that comes late may bring back a comment a better one deleted.
+  if (unreadable) {
+    warn("Without actions: read, the comment can't tell whether a newer comparison has decided; grant it to the comment job.")
+  }
   const compared = outOfDate(index, facts.currentBase)
   const rank = comparisonRank(compared)
   const shown = comment

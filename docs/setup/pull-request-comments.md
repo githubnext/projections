@@ -208,10 +208,12 @@ To arrange the jobs yourself, use the commands directly, for example
 `pull-requests: read` for the current merge, and `contents: read`, which a
 private repository needs to read the merge commit it compares, the current one
 included, and every repository needs for v0/v1 custom comparators. Then use
-`githubnext/projections/comment@v0` in a job with `pull-requests: write` (and
-`actions: read` outside `workflow_run`, to read the compared run). Each binds
-the pull request an artifact names to the one GitHub associates with the run,
-and refuses anything ambiguous.
+`githubnext/projections/comment@v0` in a job with `pull-requests: write` and
+`actions: read`, which it needs outside `workflow_run` to read the compared run,
+and always to tell whether a newer comparison has decided: without it, the
+comment step warns, and a comparison that comments late may bring back a comment
+a better one deleted. Each binds the pull request an artifact names to the one
+GitHub associates with the run, and refuses anything ambiguous.
 
 The commands' inputs and outputs are in the
 [GitHub Action reference](../reference/github-action.md#compare).

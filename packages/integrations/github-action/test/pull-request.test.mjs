@@ -2460,6 +2460,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
   api.state.fail.clear()
   assert.equal(unreadable.status, 0, unreadable.stderr)
   assert.doesNotMatch(unreadable.stdout, /Could not comment/u)
+  assert.match(unreadable.stdout, /::warning title=Projections comment::Without actions: read, the comment can't tell/u)
   assert.match(api.state.comments[0]?.body ?? '', /hasn't finished\. This comment updates when it does\./u)
   api.state.comments.splice(0)
   api.state.comments.push(...saved)

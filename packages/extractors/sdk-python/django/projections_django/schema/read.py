@@ -154,7 +154,8 @@ def pre_exported_snapshot(request: Any, filename: str) -> dict[str, Any]:
     absent."""
     text(filename, "inputs.snapshot")
     if request.subject_exists(filename):
-        value = database_extraction(json.loads(request.read_text(filename)))
+        # A leading byte order mark is no part of the JSON, as the Rust reader takes it.
+        value = database_extraction(json.loads(request.read_text(filename).removeprefix("\ufeff")))
     else:
         value = dict(_EMPTY)
     metadata = value.setdefault("metadata", {})
@@ -169,6 +170,8 @@ def database_extraction(value: Any) -> dict[str, Any]:
     """`value` when it is a `database/v0` extraction whose columns each have a type."""
     if not (
         isinstance(value, dict)
+        # The integer 0, not `False` or `0.0`, which Python counts equal to it.
+        and type(value.get("protocolVersion")) is int
         and value.get("protocolVersion") == 0
         and value.get("schema") == SCHEMA
         and isinstance(value.get("entities"), list)

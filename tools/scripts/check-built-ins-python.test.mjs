@@ -157,8 +157,10 @@ test('the Python conformance test uses the composition in code a test case runs,
       problem => problem.includes('is not a test'),
     ),
   )
-  // Through the module, by an alias or by its name, it counts.
+  // Through the module, by an alias or by its name, imported in the test itself, or in a method it calls through self, it counts.
   for (const source of [
+    'import unittest\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        from projections_shop.schema import defaults\n        defaults()\n',
+    'import unittest\nfrom projections_shop.schema import defaults\n\n\nclass T(unittest.TestCase):\n    def composed(self):\n        return defaults()\n\n    def test_a(self):\n        self.composed()\n',
     'import unittest\nimport projections_shop.schema as shop\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        shop.defaults()\n',
     'import unittest\nimport projections_shop.schema\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        projections_shop.schema.defaults()\n',
     'import unittest\nfrom projections_shop import schema\n\n\nclass Base(unittest.TestCase):\n    pass\n\n\nclass T(Base):\n    def test_a(self):\n        self.assertTrue(f"{schema.defaults()}")\n',
@@ -229,11 +231,16 @@ test('Python source readers find code, not comments or strings', () => {
   assert.ok(code.includes(' import_f '), "an f-string's replacement fields are code")
   assert.ok(!pythonCode('f"{{import_f}}"').includes('import_f'), 'doubled braces are literal text')
   assert.deepEqual(
-    pythonImports('from a import b; import c\nx = 1; from .d import e').map(({module, level}) => [module, level]),
+    pythonImports('from a import b; import c\nx = 1; from .d import e\nif True: from f import g\nelse: import h').map(({module, level}) => [
+      module,
+      level,
+    ]),
     [
       ['a', 0],
       ['d', 1],
+      ['f', 0],
       ['c', 0],
+      ['h', 0],
     ],
   )
   assert.deepEqual(

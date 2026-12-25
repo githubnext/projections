@@ -282,6 +282,18 @@ class ReadTest(Scratch):
         extraction = isolated(lambda: read(request, Options(snapshot="given.json"))).extraction
         self.assertEqual(extraction["metadata"]["snapshot"], "given.json")
         self.assertEqual(extraction["entities"][0]["id"], "table:given")
+        # With a byte order mark, as the Rust reader takes it.
+        self.write("marked.json", "\ufeff" + schema("table:marked"))
+        for version in ["false", "0.0"]:
+            self.write(f"{version}.json", schema("table:odd").replace('"protocolVersion": 0', f'"protocolVersion": {version}'))
+        request = fixture_request(self.root)
+        extraction = isolated(lambda: read(request, Options(snapshot="marked.json"))).extraction
+        self.assertEqual(extraction["entities"][0]["id"], "table:marked")
+        # A protocol version Python counts equal to 0, but isn't the integer 0, is no database/v0 extraction.
+        for version in ["false", "0.0"]:
+            with self.subTest(version=version):
+                failed = isolated(lambda: raised(lambda: read(request, Options(snapshot=f"{version}.json"))))
+                self.assertIn("export it again as database/v0", str(failed))
 
     def test_the_helper_runs_with_the_options_it_is_given(self):
         self.write("site/shop/settings.py")

@@ -217,7 +217,14 @@ fn the_first_python_new_enough_runs_the_program() {
     let bin = installed.scratch.path().join("bin");
     fs::create_dir_all(&bin).unwrap();
     for name in ["python3", "python"] {
-        fs::write(bin.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)), "").unwrap();
+        let file = bin.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+        fs::write(&file, "").unwrap();
+        // Only a file that may run is found on PATH.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
     }
     let runs = Arc::new(Mutex::new(Vec::new()));
     let context = |versions: &'static [(&'static str, &'static str)]| {

@@ -58,14 +58,39 @@ fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
     std::env::split_paths(path)
         .map(|directory| base.join(directory))
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
-        .filter(|candidate| candidate.is_file())
+        .filter(|candidate| candidate.is_file() && runnable(candidate))
         .collect()
+}
+
+/// Whether `file` may run: on Unix, one of its execute bits is set, so a non-executable file of the name earlier on
+/// `PATH` doesn't hide one that runs; elsewhere, any file.
+fn runnable(file: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = file;
+        true
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
+
+    /// A script at `file` that may run.
+    fn script(file: &Path) {
+        fs::write(file, "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
 
     #[test]
     fn an_interpreter_inside_the_repository_is_passed_over() {
@@ -74,8 +99,8 @@ mod tests {
         let tools = scratch.path().join("tools");
         fs::create_dir_all(repository.join("bin")).unwrap();
         fs::create_dir_all(&tools).unwrap();
-        fs::write(repository.join("bin/python3"), "#!/bin/sh\n").unwrap();
-        fs::write(tools.join("python3"), "#!/bin/sh\n").unwrap();
+        script(&repository.join("bin/python3"));
+        script(&tools.join("python3"));
         let repositories = [repository.canonicalize().unwrap()];
         let path = std::env::join_paths([repository.join("bin"), tools.clone()]).unwrap();
         assert_eq!(resolve("python3", path.to_str(), &repositories).unwrap(), tools.join("python3"));
@@ -105,8 +130,8 @@ mod tests {
         let repository = caller.join("repository");
         fs::create_dir_all(repository.join("bin")).unwrap();
         fs::create_dir_all(caller.join("tools")).unwrap();
-        fs::write(repository.join("bin/python3"), "#!/bin/sh\n").unwrap();
-        fs::write(caller.join("tools/python3"), "#!/bin/sh\n").unwrap();
+        script(&repository.join("bin/python3"));
+        script(&caller.join("tools/python3"));
         let repositories = [repository.clone()];
         // From the caller's directory, `repository/bin` is inside the repository, and `tools` is the machine's.
         let inside = resolve_from("python3", Some("repository/bin"), &repositories, &caller);
@@ -115,5 +140,18 @@ mod tests {
         assert_eq!(found, caller.join("tools/python3"));
         // The project's `bin` is relative to the caller, not the project: it names nothing there.
         assert!(resolve_from("python3", Some("bin"), &repositories, &caller).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_cannot_run_earlier_on_path_is_passed_over() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (first, second) = (scratch.path().join("first"), scratch.path().join("second"));
+        fs::create_dir_all(&first).unwrap();
+        fs::create_dir_all(&second).unwrap();
+        fs::write(first.join("python3"), "not a program\n").unwrap();
+        script(&second.join("python3"));
+        let path = std::env::join_paths([&first, &second]).unwrap();
+        assert_eq!(resolve("python3", path.to_str(), &[]).unwrap(), second.join("python3"));
     }
 }

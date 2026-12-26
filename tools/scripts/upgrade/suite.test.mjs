@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {fileURLToPath} from 'node:url'
 import {applicableKnown, coverage, missingSources, unknownSelectors} from './suite.mjs'
 
 const suite = {cases: [{extractor: 'kubernetes-resources'}], uncovered: [{extractor: 'command-output', reason: 'r'}]}
@@ -29,7 +30,7 @@ test('known failures belong to the release they were recorded against: none for 
 })
 
 test('a case source that moved is named before anything runs', () => {
-  const root = new URL('../../..', import.meta.url).pathname
+  const root = fileURLToPath(new URL('../../..', import.meta.url))
   const moved = {
     cases: [{extractor: 'x', after: {a: 'tools/scripts/upgrade/cases.yaml'}, before: {a: 'tools/scripts/upgrade/gone'}}],
     uncovered: [],

@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs'
 import {homedir, tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {join, resolve as resolvePath} from 'node:path'
 
 /** The Rust target of each platform and architecture the release has a `.tar.xz` archive for. */
 const TARGETS = {
@@ -31,7 +31,8 @@ const download = (repository, tag, name) => `https://github.com/${repository}/re
 
 /** Where downloaded releases are kept: PROJECTIONS_UPGRADE_CACHE, else the user's cache directory. */
 export function cacheDirectory(env = process.env) {
-  if (env.PROJECTIONS_UPGRADE_CACHE) return env.PROJECTIONS_UPGRADE_CACHE
+  // Absolute, since the cases run the executable from their own directories.
+  if (env.PROJECTIONS_UPGRADE_CACHE) return resolvePath(env.PROJECTIONS_UPGRADE_CACHE)
   const base = env.XDG_CACHE_HOME || join(homedir(), '.cache')
   return join(base, 'projections-upgrade')
 }

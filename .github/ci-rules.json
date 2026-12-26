@@ -292,6 +292,8 @@
               "packages/extractors/**/*.csproj",
               "packages/extractors/**/Cargo.toml",
               "packages/extractors/**/tests/fixtures/**",
+              "packages/extractors/**/tests/cases/**",
+              "packages/extractors/**/src/**/*.json",
               "packages/extractors/typescript-support/test/fixtures/**",
               "packages/extractors/**/vendor/**",
               "packages/engine/**/*.rs",

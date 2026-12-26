@@ -40,6 +40,9 @@ const files = {cases: join(here, 'cases.yaml'), known: join(here, 'known.json'),
 /** The longest an extraction or comparison may take: the slowest built-ins compile a project first. */
 const COMMAND_TIMEOUT_MS = 300_000
 
+/** How long a timed-out CLI has to cancel its extractors after SIGTERM before its process group is killed. */
+const KILL_GRACE_MS = 10_000
+
 /** The cases run at once, at most: each runs its CLIs one after another. */
 const MAX_CONCURRENCY = 4
 
@@ -88,22 +91,43 @@ function toolchains(to) {
 }
 
 /** Runs `argv` in `cwd`, resolving with its exit status and output; never rejects. */
+/** The last lines of a failed command's error output. */
+const tail = text => text.trim().split('\n').slice(-3).join(' | ')
+
+const windows = process.platform === 'win32'
+
+/**
+ * Runs `argv` in `cwd`, resolving with its exit status and output; never rejects. A command that runs out of time gets
+ * SIGTERM first, so the CLI cancels the extractors it started (in process groups of their own), then, after
+ * KILL_GRACE_MS, SIGKILL for its whole process group.
+ */
 function run(argv, cwd) {
   return new Promise(resolve => {
-    const child = spawn(argv[0], argv.slice(1), {cwd, stdio: ['ignore', 'pipe', 'pipe']})
+    // Its own process group on Unix, so the fallback reaches what it started in that group too.
+    const child = spawn(argv[0], argv.slice(1), {cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: !windows})
     const out = []
     const err = []
-    const timer = setTimeout(() => child.kill('SIGKILL'), COMMAND_TIMEOUT_MS)
+    const signal = name => {
+      try {
+        process.kill(windows ? child.pid : -child.pid, name)
+      } catch {
+        // It already exited.
+      }
+    }
+    let grace
+    const timer = setTimeout(() => {
+      signal('SIGTERM')
+      grace = setTimeout(() => signal('SIGKILL'), KILL_GRACE_MS)
+    }, COMMAND_TIMEOUT_MS)
+    const settle = result => {
+      clearTimeout(timer)
+      clearTimeout(grace)
+      resolve(result)
+    }
     child.stdout.on('data', chunk => out.push(chunk))
     child.stderr.on('data', chunk => err.push(chunk))
-    child.on('error', error => {
-      clearTimeout(timer)
-      resolve({status: -1, stdout: '', stderr: String(error)})
-    })
-    child.on('close', status => {
-      clearTimeout(timer)
-      resolve({status, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8')})
-    })
+    child.on('error', error => settle({status: -1, stdout: '', stderr: String(error)}))
+    child.on('close', status => settle({status, stdout: Buffer.concat(out).toString('utf8'), stderr: Buffer.concat(err).toString('utf8')}))
   })
 }
 
@@ -130,18 +154,25 @@ function repository(directory, testCase, revision, template) {
   mkdirSync(join(directory, '.projections', PROJECTION), {recursive: true})
   writeFileSync(join(directory, '.projections', PROJECTION, 'projection.json'), `${JSON.stringify(definition, null, 2)}\n`)
   writeFileSync(join(directory, '.gitignore'), 'node_modules\n')
-  const git = args =>
-    spawnSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'user.name=Upgrade', '-c', 'user.email=upgrade@example.invalid', ...args], {
-      cwd: directory,
-      stdio: 'ignore',
-    })
+  // The fixture commit ignores the user's hooks and signing, which could fail it, and a failure stops the case.
+  const identity = [
+    '-c',
+    'core.hooksPath=/dev/null',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'user.name=Upgrade',
+    '-c',
+    'user.email=upgrade@example.invalid',
+  ]
+  const git = args => {
+    const result = spawnSync('git', [...identity, ...args], {cwd: directory, encoding: 'utf8'})
+    if (result.status !== 0) throw new Error(`git ${args[0]} failed in the case repository: ${tail(result.stderr ?? '')}`)
+  }
   git(['init', '-q'])
   git(['add', '--all'])
   git(['commit', '-qm', 'fixture'])
 }
-
-/** The last lines of a failed command's error output. */
-const tail = text => text.trim().split('\n').slice(-3).join(' | ')
 
 /** Extracts the repository at `directory` with `executable` into `output`, or throws with why it couldn't. */
 async function extract(executable, directory, output, label, online) {

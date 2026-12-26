@@ -61,12 +61,23 @@ fn python_toolchain() -> bool {
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
-/// Whether Go is on PATH, which runs `go-orm-schema`'s program.
+/// Whether Go new enough to build `go-orm-schema`'s program is on PATH, which runs it.
 fn go() -> bool {
-    Command::new("go")
-        .arg("version")
-        .output()
-        .is_ok_and(|output| output.status.success())
+    let Ok(output) = Command::new("go").args(["env", "GOVERSION"]).output() else {
+        return false;
+    };
+    let version = String::from_utf8_lossy(&output.stdout);
+    let mut parts = version.trim().trim_start_matches("go").split('.');
+    let number = |part: Option<&str>| {
+        part.map(|part| part.chars().take_while(char::is_ascii_digit).collect::<String>())
+            .and_then(|digits| digits.parse::<u64>().ok())
+    };
+    output.status.success()
+        && (number(parts.next()), number(parts.next()))
+            >= (
+                Some(projections_extractor_go_support::MINIMUM_GO.0),
+                Some(projections_extractor_go_support::MINIMUM_GO.1),
+            )
 }
 
 fn node() -> bool {

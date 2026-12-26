@@ -1,7 +1,9 @@
 use super::*;
 use projections_extractor_sdk::{Output, testing};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 fn scratch(files: &[(&str, &str)]) -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -19,30 +21,111 @@ fn scratch(files: &[(&str, &str)]) -> PathBuf {
     projections_extractor_sdk::canonical(&root).unwrap()
 }
 
+/// An untrusted run of the built-in over `root` with `inputs`, as the runner gives it.
 fn context(root: &Path, inputs: Value) -> Context {
     let definition = json!({"id": "schema", "extractor": ID, "inputs": inputs});
-    testing::trusted(root, definition).with_files(projections_extractor_sdk::repository_files(root).unwrap())
+    testing::context(root, definition).with_files(projections_extractor_sdk::repository_files(root).unwrap())
 }
 
-/// The built-in is the Go SDK's program: it gets the extractor request on stdin, as an extension would, and its
-/// extraction is the built-in's, unchanged.
+/// A directory, outside every repository, holding a `go` that may run, for a `PATH` that finds it.
+fn machine_go() -> PathBuf {
+    let tools = scratch(&[]);
+    let go = tools.join("go");
+    fs::write(&go, "#!/bin/sh\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&go, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    tools
+}
+
+/// The built-in is the Go SDK's program, run untrusted with the machine's Go in the module's directory, isolated from
+/// the user's Go settings: it gets the extractor request on stdin, with the revision's files listed, as an extension
+/// would, and its extraction is the built-in's, unchanged.
+#[cfg(unix)]
 #[test]
-fn the_program_gets_the_request_and_its_extraction_is_the_built_ins() {
+fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_built_ins() {
     let root = scratch(&[("main.go", "package main\n")]);
+    let tools = machine_go();
     let extraction = json!({"protocolVersion": 0, "schema": "database/v0", "presence": "present",
         "entities": [{"id": "table:users", "kind": "table", "label": "users", "data": {"name": "users"}}], "relationships": [],
         "metadata": {"framework": "gorm"}});
     let returned = extraction.clone();
-    let cx = context(&root, json!({"goHelperPath": "/opt/go-orm-schema", "inferForeignKeys": false})).with_tools(move |call| {
-        assert_eq!(call.argv, ["/opt/go-orm-schema"]);
-        let request: Value = serde_json::from_str(call.stdin.unwrap()).unwrap();
-        assert_eq!(request["projection"]["definition"]["inputs"]["inferForeignKeys"], false);
-        Ok(Output {
-            stdout: returned.to_string(),
-            stderr: String::new(),
-        })
-    });
+    let calls: Arc<Mutex<Vec<(Vec<String>, BTreeMap<String, String>, Option<Value>)>>> = Arc::default();
+    let recorded = calls.clone();
+    let environment = BTreeMap::from([
+        ("PATH".to_owned(), tools.to_string_lossy().into_owned()),
+        ("GOFLAGS".to_owned(), "-mod=vendor".to_owned()),
+        ("GOWORK".to_owned(), "/elsewhere/go.work".to_owned()),
+        ("GOCACHE".to_owned(), "/runner/go-build".to_owned()),
+        ("HOME".to_owned(), "/home/dev".to_owned()),
+    ]);
+    let cx = context(&root, json!({"inferForeignKeys": false}))
+        .with_environment(environment)
+        .with_tools(move |call| {
+            let stdin = call.stdin.map(|stdin| serde_json::from_str(stdin).unwrap());
+            recorded
+                .lock()
+                .unwrap()
+                .push((call.argv.to_vec(), call.environment.clone(), stdin));
+            let stdout = if call.argv[1] == "env" { "go1.24.3\n".to_owned() } else { returned.to_string() };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    assert!(!cx.trusted());
     assert_eq!(collect(&cx).unwrap(), extraction);
+    let calls = calls.lock().unwrap();
+    let go = tools.join("go").to_string_lossy().into_owned();
+    assert_eq!(calls[0].0, [go.as_str(), "env", "GOVERSION"]);
+    assert_eq!(calls[1].0, [go.as_str(), "run", "-mod=mod", PROGRAM]);
+    let (_, environment, request) = &calls[1];
+    for (name, value) in [
+        ("GOWORK", "off"),
+        ("GOTOOLCHAIN", "local"),
+        ("GOFLAGS", ""),
+        ("GOENV", "off"),
+        ("GOPROXY", "off"),
+        ("GOCACHE", "/runner/go-build"),
+    ] {
+        assert_eq!(environment.get(name).map(String::as_str), Some(value), "{name}");
+    }
+    // Nothing of the user's: no home, so no `go env -w` file, and a private GOPATH.
+    assert!(!environment.contains_key("HOME"));
+    assert!(!environment["GOPATH"].starts_with("/home/dev"));
+    let request = request.as_ref().unwrap();
+    assert_eq!(request["projection"]["definition"]["inputs"]["inferForeignKeys"], false);
+    let listing = request["repository"]["files"]["file"].as_str().unwrap();
+    assert!(!Path::new(listing).exists(), "the run's own directory is removed after it");
+    drop(calls);
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&tools).unwrap();
+}
+
+/// Without Go on PATH outside the repository, it fails saying to install Go, and runs nothing the repository holds.
+#[cfg(unix)]
+#[test]
+fn without_the_machines_go_it_fails_and_never_runs_the_repositorys() {
+    let root = scratch(&[("main.go", "package main\n")]);
+    let bin = root.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("go"), "#!/bin/sh\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(bin.join("go"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let environment = BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]);
+    let cx = context(&root, json!({}))
+        .with_environment(environment)
+        .with_tools(|_| unreachable!("no Go runs"));
+    let failed = projections_extractor_sdk::Failed::summarized(&collect(&cx).unwrap_err(), projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "go-orm-schema needs Go 1.24 or newer on PATH, which runs its program: install Go"
+    );
+    assert!(failed.first.unwrap().message.contains("only inside the repository"));
     fs::remove_dir_all(&root).unwrap();
 }
 
@@ -69,8 +152,10 @@ fn a_revision_without_what_it_reads_is_absent_without_go() {
         json!({"paths": ["README.md"]}),
         json!({"paths": "README.md", "exclude": "vendor", "inferForeignKeys": false}),
     ] {
-        let cx = context(&root, inputs.clone()).with_tools(|_| anyhow::bail!("Go ran"));
-        assert!(format!("{:#}", collect(&cx).unwrap_err()).contains("Go ran"), "{inputs}");
+        let cx = context(&root, inputs.clone())
+            .with_environment(BTreeMap::from([("PATH".to_owned(), String::new())]))
+            .with_tools(|_| anyhow::bail!("Go ran"));
+        assert!(format!("{:#}", collect(&cx).unwrap_err()).contains("needs Go"), "{inputs}");
     }
     fs::remove_dir_all(&root).unwrap();
 }
@@ -130,12 +215,25 @@ fn conventions_are_checked_when_the_definition_loads() {
         "{found:?}"
     );
     assert!(found.iter().any(|p| p.starts_with("/inputs/conventions/fields: ")), "{found:?}");
-    let problems = check_inputs(&json!({"conventions": {"naming": {"tables": {"name": "logical.size()"}}}})).unwrap_err();
-    assert!(problems.0[0].message.contains("returns int"), "{problems}");
+    // A CEL hook is refused, pointing at a stage of the team's own.
+    let problems = check_inputs(&json!({"conventions": {"naming": {"tables": {"name": "'sales_' + name"}}}})).unwrap_err();
+    assert_eq!(problems.0[0].pointer, "/inputs/conventions/naming/tables/name");
+    assert!(problems.0[0].message.contains("use a stage"), "{problems}");
 }
 
 #[test]
 fn relevance_hints_are_the_go_sources_it_reads() {
     assert_eq!(relevance(&json!({})), ["**/*.go"]);
     assert_eq!(relevance(&json!({"paths": ["server/models"]})), ["server/models"]);
+}
+
+#[test]
+fn it_needs_no_trust_and_reads_files_only() {
+    let descriptor = descriptor();
+    assert!(matches!(descriptor.trust, Trust::None));
+    assert!(matches!(descriptor.access, projections_extractor_sdk::Access::Files));
+    assert!(!requires_trust(&json!({})));
+    // What doctor says to install names the oldest Go the module builds with.
+    let (major, minor) = projections_extractor_go_support::MINIMUM_GO;
+    assert!(INSTALL_GO.contains(&format!("Go {major}.{minor} or newer")), "{INSTALL_GO}");
 }

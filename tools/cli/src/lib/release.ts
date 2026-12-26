@@ -3,14 +3,15 @@
 // `[workspace.package] version`, which every crate in `packages/` inherits, and the version of every npm workspace in
 // `packages/`. Workspaces and crates elsewhere (`tools/`, `examples/`) are never released: they stay private at 0.0.0.
 // Workspaces and crates depend on each other at exact versions, and both lockfiles record them. The workspaces and
-// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, and the Python packages from the
-// `pyproject.toml` manifests `.sdks/` names, so nothing here lists paths.
+// crates come from the root package.json's `workspaces` and Cargo.toml's `members`, the Python packages from the
+// `pyproject.toml` manifests `.sdks/` names and the distributions of the Python libraries `.built-ins/` declares, and
+// the Maven artifacts from the `pom.xml` files of an SDK whose manifest is one, so nothing here lists paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {parse} from 'yaml'
 import {cargoMembers, npmWorkspaces} from './packages.ts'
 import {readText} from './repo.ts'
-import {isRecord, isString, optional, parseJson, shape} from './guards.ts'
+import {arrayOf, either, isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
 /** The version of everything that is never released. */
 export const unreleasedVersion = '0.0.0'
@@ -56,7 +57,8 @@ export function tableVersion(text: string, name: string): {value: string; index:
   if (/^version\.workspace\s*=\s*true\s*$/mu.test(found.body)) return 'inherited'
   const match = /^version\s*=\s*"([^"]*)"/mu.exec(found.body)
   const value = match?.[1]
-  return match && value !== undefined ? {value, index: found.start + match.index} : undefined
+  if (!match || value === undefined) return undefined
+  else return {value, index: found.start + match.index}
 }
 
 export interface Crate {
@@ -109,18 +111,92 @@ export interface PythonPackage {
   version: {value: string; index: number} | undefined
 }
 
+/** A Maven artifact in `packages/`: its published `pom.xml`, its own `<version>`, and its dependencies on its group's artifacts. */
+export interface MavenPackage {
+  file: string
+  text: string
+  version: {value: string; index: number} | undefined
+  dependencies: {artifactId: string; value: string; index: number}[]
+}
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
   crates: Crate[]
   workspaces: Workspace[]
   python: PythonPackage[]
+  maven: MavenPackage[]
 }
 
-const isSdkDeclaration = shape({manifest: optional(isString)})
+const isSdkDeclaration = shape({manifest: optional(isString), root: optional(isString)})
 
-/** The Python packages that release: each `pyproject.toml` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
-export function pythonPackages(root: string): PythonPackage[] {
+/** The directories a POM's search never enters: build output and installed dependencies. */
+const unsearched = new Set(['build', 'target', 'node_modules'])
+
+/** Every `pom.xml` under `directory` (repository-relative), its build output aside. */
+function pomsUnder(root: string, directory: string): string[] {
+  const absolute = join(root, directory)
+  if (!existsSync(absolute)) return []
+  return readdirSync(absolute, {withFileTypes: true})
+    .flatMap(entry => {
+      if (entry.isDirectory() && !unsearched.has(entry.name)) return pomsUnder(root, `${directory}/${entry.name}`)
+      else if (entry.isFile() && entry.name === 'pom.xml') return [`${directory}/pom.xml`]
+      else return []
+    })
+    .toSorted()
+}
+
+/** A POM's text before its dependencies, with its `<parent>` blanked out: where its own coordinates are. */
+const pomHead = (text: string) => {
+  const end = text.indexOf('<dependencies>')
+  return (end < 0 ? text : text.slice(0, end)).replace(/<parent>[\s\S]*?<\/parent>/u, parent => ' '.repeat(parent.length))
+}
+
+/** A POM's own `<version>`: the first after its `<artifactId>`, outside its `<parent>` and before its dependencies. */
+export function pomVersion(text: string): {value: string; index: number} | undefined {
+  const found = /<artifactId>[^<]*<\/artifactId>\s*<version>([^<]*)<\/version>/u.exec(pomHead(text))
+  const value = found?.[1]
+  if (!found || value === undefined) return undefined
+  return {value, index: found.index + found[0].length - '</version>'.length - value.length}
+}
+
+/** A POM's dependencies on artifacts of `group`, each with its version and where it is. */
+export function pomDependencies(text: string, group: string): {artifactId: string; value: string; index: number}[] {
+  return [...text.matchAll(/<dependency>([\s\S]*?)<\/dependency>/gu)].flatMap(found => {
+    const body = found[1] ?? ''
+    const artifactId = /<artifactId>([^<]*)<\/artifactId>/u.exec(body)?.[1]
+    const version = /<version>([^<]*)<\/version>/u.exec(body)
+    const value = version?.[1]
+    if (!body.includes(`<groupId>${group}</groupId>`) || !artifactId || !version || value === undefined) return []
+    const index = found.index + '<dependency>'.length + version.index + '<version>'.length
+    return [{artifactId, value, index}]
+  })
+}
+
+/**
+ * The Maven artifacts that release: each `pom.xml` under an extractor SDK (`.sdks/`) whose manifest is a POM, with its
+ * dependencies on its own group's artifacts, which release with it.
+ */
+export function mavenPackages(root: string): MavenPackage[] {
+  const directory = join(root, '.sdks')
+  if (!existsSync(directory)) return []
+  return readdirSync(directory)
+    .filter(name => name.endsWith('.yaml'))
+    .toSorted()
+    .flatMap(name => {
+      const declared: unknown = parse(readText(root, `.sdks/${name}`) ?? '')
+      if (!isSdkDeclaration(declared) || !declared.manifest?.endsWith('pom.xml') || !declared.root || !isReleased(declared.root)) return []
+      return pomsUnder(root, declared.root).flatMap(file => {
+        const text = readText(root, file)
+        if (text === undefined) return []
+        const group = /<groupId>([^<]*)<\/groupId>/u.exec(pomHead(text))?.[1] ?? ''
+        return [{file, text, version: pomVersion(text), dependencies: pomDependencies(text, group)}]
+      })
+    })
+}
+
+/** The `pyproject.toml` of each extractor SDK (`.sdks/`) that names one as its manifest. */
+function sdkManifests(root: string): string[] {
   const directory = join(root, '.sdks')
   if (!existsSync(directory)) return []
   return readdirSync(directory)
@@ -129,12 +205,51 @@ export function pythonPackages(root: string): PythonPackage[] {
     .flatMap(name => {
       const declared: unknown = parse(readText(root, `.sdks/${name}`) ?? '')
       const file = isSdkDeclaration(declared) ? declared.manifest : undefined
-      if (file === undefined || !isReleased(file) || !file.endsWith('pyproject.toml')) return []
-      const text = readText(root, file)
-      if (text === undefined) return []
-      const version = tableVersion(text, 'project')
-      return [{file, text, version: typeof version === 'object' ? version : undefined}]
+      return file?.endsWith('pyproject.toml') ? [file] : []
     })
+}
+
+const isBuiltInDeclaration = shape({parts: optional(recordOf(shape({library: optional(either(isString, arrayOf(isString)))})))})
+
+/**
+ * The `pyproject.toml` of each distribution that ships a Python library a built-in declares (`.built-ins/`): the nearest
+ * one above a library that is a package (it has an `__init__.py`).
+ */
+function builtInDistributions(root: string): string[] {
+  const directory = join(root, '.built-ins', 'extractors')
+  if (!existsSync(directory)) return []
+  const libraries = readdirSync(directory)
+    .filter(name => name.endsWith('.yaml'))
+    .toSorted()
+    .flatMap(name => {
+      const declared: unknown = parse(readText(root, `.built-ins/extractors/${name}`) ?? '')
+      if (!isBuiltInDeclaration(declared)) return []
+      return Object.values(declared.parts ?? {}).flatMap(part => [part.library ?? []].flat())
+    })
+  return libraries.flatMap(library => {
+    if (readText(root, `${library}/__init__.py`) === undefined) return []
+    const parts = library.split('/')
+    for (let length = parts.length - 1; length > 0; length--) {
+      const file = `${parts.slice(0, length).join('/')}/pyproject.toml`
+      if (readText(root, file) !== undefined) return [file]
+    }
+    return []
+  })
+}
+
+/**
+ * The Python packages that release: each `pyproject.toml` in `packages/` an extractor SDK (`.sdks/`) names as its
+ * manifest, or that ships a built-in's Python library (`.built-ins/`).
+ */
+export function pythonPackages(root: string): PythonPackage[] {
+  const files = [...new Set([...sdkManifests(root), ...builtInDistributions(root)])]
+  return files.flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    const version = tableVersion(text, 'project')
+    return [{file, text, version: typeof version === 'object' ? version : undefined}]
+  })
 }
 
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
@@ -160,5 +275,5 @@ export function readRelease(root: string): Release {
     const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
-  return {version, crates, workspaces, python: pythonPackages(root)}
+  return {version, crates, workspaces, python: pythonPackages(root), maven: mavenPackages(root)}
 }

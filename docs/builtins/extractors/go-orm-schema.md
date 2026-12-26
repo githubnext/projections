@@ -140,10 +140,8 @@ GORM `TablePrefix` or a naming function of your own, state it in
 { "conventions": { "naming": { "tables": { "prefix": "shop_" } } } }
 ```
 
-A rule is a `prefix`, `suffix` and `case`, or a CEL hook, `name`, that sees the
-Go type's name (`logical`) and the ORM's name for it (`name`). It renames the
-tables the ORM named, never one a `TableName()` names, and foreign keys follow.
-See
+A rule is a `prefix`, `suffix` and `case`. It renames the tables the ORM named,
+never one a `TableName()` names, and foreign keys follow. See
 [Conventions](../../../packages/extractors/go-orm-schema/README.md#conventions)
 and [the contract](../../contracts/conventions.md).
 

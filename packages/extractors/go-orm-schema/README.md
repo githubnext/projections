@@ -33,12 +33,12 @@ The built-in is composable: it is the default composition of the Go SDK's public
 [`goorm`](../sdk-go/goorm/README.md) package, `goorm.Main(goorm.Default)`, run
 as the program `cmd/go-orm-schema` of the [Go SDK module](../sdk-go/README.md).
 This crate only describes it, checks its conventions when the definition loads,
-and starts that program with the project's Go, passing it the extractor request
+and starts that program with the machine's Go, passing it the extractor request
 as the runner passes one to a custom extractor. The program uses only Go's
 standard library, so building it needs no module cache and no network. A team's
 own naming strategy, such as a table prefix, is data in its definition
-([Conventions](#conventions)) or, beyond what data and a CEL hook can say, a
-stage it adds in a small custom extractor ([Extending](#extending)).
+([Conventions](#conventions)) or, beyond what data can say, a stage it adds in a
+small custom extractor ([Extending](#extending)).
 
 ## Reading Go
 
@@ -103,13 +103,12 @@ ORMs (`framework`), the registering files (`sources`), what wasn't resolved
 ## Conventions
 
 Tables named by the ORM's naming follow its defaults: a GORM
-`NamingStrategy{TablePrefix: "shop_"}`, or a naming function of your own, isn't
-applied, since the reader doesn't run the Go that configures it. State it
-instead in `inputs.conventions`, with no code
-([Conventions](../../../docs/contracts/conventions.md)). The shared database
-`naming` convention names the tables the ORM derives; a table a `TableName()`
-names keeps its name, and foreign keys, declared or inferred, follow the renamed
-tables.
+`NamingStrategy{TablePrefix: "shop_"}` isn't applied, since the reader doesn't
+run the Go that configures it. State it instead in `inputs.conventions`, with no
+code and no `--trust` ([Conventions](../../../docs/contracts/conventions.md)).
+The shared database `naming` convention names the tables the ORM derives; a
+table a `TableName()` names keeps its name, and foreign keys, declared or
+inferred, follow the renamed tables.
 
 **Data: a prefix, a suffix and a case.** The ORM's name, in `case` (`snake`,
 `camel` or `pascal`) if given, between `prefix` and `suffix`:
@@ -122,22 +121,11 @@ tables.
 }
 ```
 
-**An expression: a CEL hook.** `name` sees `logical`, the Go type's name, and
-`name`, the ORM's name for it, and returns the table's name, or `null` for the
-ORM's:
-
-```json
-{
-  "naming": {
-    "tables": { "name": "logical.endsWith('Order') ? 'sales_' + name : null" }
-  }
-}
-```
-
 The convention applies to tables only: columns are named by their tags or the
 ORM's own naming, so `naming.columns` fails to load. Each rule is a stage the
 library exports (`goorm.NamingTables(rule)`, and `goorm.TablePrefix` for data),
-run by the default composition's `conventions` stage after `models`.
+run by the default composition's `conventions` stage after `models`. A naming
+function of your own is a stage in your own extractor ([Extending](#extending)).
 
 ## Extending
 

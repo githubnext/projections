@@ -4,15 +4,17 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's
 //! public `goorm` package, and the program it runs, `cmd/go-orm-schema` in the Go SDK module, is that package's default
 //! composition, `goorm.Main(goorm.Default)`. This crate only describes it, checks its conventions when the definition
-//! loads, and starts that program with the project's own Go toolchain, passing it the extractor request, as the runner
-//! passes one to a custom extractor that composes its own stages on top. The program uses only the Go standard
-//! library, so building it needs neither a module cache nor the network.
+//! loads, and starts that program with the machine's Go, outside the repository and isolated from the user's Go
+//! settings ([`run_machine_program`]), passing it the extractor request, as the runner passes one to a custom extractor
+//! that composes its own stages on top. The program uses only the Go standard library, so building it needs neither a
+//! module cache nor the network, and it reads the repository's Go source as text, running none of its code, so the
+//! built-in needs no `--trust`.
 
 use anyhow::Result;
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 use projections_extractor_conventions::naming::{self, Targets};
-use projections_extractor_conventions::{Environment, Problems, Unread, pointer, root};
-use projections_extractor_go_support::run_program;
+use projections_extractor_conventions::{Problems, Unread, pointer, root};
+use projections_extractor_go_support::{GO, run_machine_program};
 use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, database_extraction, extraction, fail, strings, text};
 use serde_json::{Value, json};
 
@@ -30,29 +32,25 @@ pub fn descriptor() -> Descriptor {
         description: "Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags",
         schema: "database/v0",
         renderer: "database",
-        trust: Trust::WhenExecutingTools,
-        access: projections_extractor_sdk::Access::Checkout,
-        determinism: projections_extractor_sdk::Determinism::Environmental,
+        trust: Trust::None,
+        access: projections_extractor_sdk::Access::Files,
+        determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
             "paths": "Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata",
             "exclude": "Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare",
             "inferForeignKeys": "Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true",
             "conventions": "How the ORM names the tables it derives, such as a prefix (naming.tables)",
-            "goHelperPath": "Optional compatible helper executable",
-            "goPath": "Go executable"
         }),
         template_inputs: None,
-        // Go finds the user's caches through HOME, or on Windows these.
-        template_execution: Some(
-            json!({"environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "GOPATH", "GOCACHE", "GOMODCACHE"]}),
-        ),
+        template_execution: None,
         detects: &["**/*.go"],
     }
 }
 
-/// It runs the project's Go toolchain to build and run its program.
+/// Its program runs with the machine's Go and reads the Go source as text, never running the repository's code:
+/// conventions are data, which reads nothing but names. None needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
-    true
+    false
 }
 
 /// The conventions it reads: the shared database `naming` convention, for tables only.
@@ -68,14 +66,14 @@ const TARGETS: Targets<'static> = Targets {
 };
 
 /// Checks `inputs` when the definition loads: its conventions (`docs/contracts/conventions.md`), a table naming rule as
-/// data or a CEL hook, which the program reads again and applies as the Go SDK's `goorm` does. `Err` names every
+/// data, which the program reads again and applies as the Go SDK's `goorm` does. `Err` names every
 /// problem, each at its pointer into the definition.
 pub fn check_inputs(inputs: &Value) -> Result<(), Problems> {
     let mut problems = Problems::default();
     if let Some(sections) = projections_extractor_conventions::sections(inputs, ID, &SECTIONS, &[], &mut problems)
         && let Some(section) = sections.get(NAMING)
     {
-        naming::read(section, &pointer(&root(), NAMING), &TARGETS, &Environment::new(), &mut problems);
+        naming::read(section, &pointer(&root(), NAMING), &TARGETS, &mut problems);
     }
     problems.or(())
 }
@@ -88,25 +86,14 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["paths"], under(".", &["**/*.go"]))
 }
 
-/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
-pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    // A prebuilt helper runs instead of `go run` of the shipped one.
-    if let Some(helper) = inputs.get("goHelperPath").and_then(Value::as_str) {
-        return vec![projections_extractor_sdk::Program {
-            input: Some("goHelperPath"),
-            ..projections_extractor_sdk::Program::fixed(
-                helper,
-                "build the Go helper inputs.goHelperPath names, or remove inputs.goHelperPath to run the shipped helper with go",
-            )
-        }];
-    }
-    vec![projections_extractor_sdk::Program::named(
-        inputs,
-        "goPath",
-        "go",
-        "install Go (https://go.dev/doc/install)",
-    )]
+/// The programs this extractor runs, which `projections doctor` and `explore` check are installed: the machine's Go,
+/// which runs its program.
+pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    vec![projections_extractor_sdk::Program::fixed(GO, INSTALL_GO)]
 }
+
+/// What to do without Go, as `projections doctor` says it.
+const INSTALL_GO: &str = "install Go 1.24 or newer (https://go.dev/doc/install) on PATH, outside the repository, which runs the built-in's program";
 
 /// The Go SDK module's program that is this built-in.
 pub const PROGRAM: &str = "./cmd/go-orm-schema";
@@ -116,8 +103,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if absent_subject(cx, paths.as_deref())? {
         return absent();
     }
-    let request = serde_json::to_string(cx.request())?;
-    database_extraction(run_program(cx, PROGRAM, vec![], Some(&request))?)
+    database_extraction(run_machine_program(cx, PROGRAM)?)
 }
 
 /// `inputs.paths` (a single path as a list of one), `None` without it, once `inputs.paths`, `inputs.exclude` and

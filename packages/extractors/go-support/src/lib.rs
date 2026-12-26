@@ -23,11 +23,13 @@ use std::path::Path;
 
 mod failure;
 mod lex;
+mod machine;
 mod modules;
 pub mod registrations;
 mod relevance;
 pub mod toolchain;
 use modules::runner_cache;
+pub use machine::{GO, run_machine_program};
 pub use relevance::package_sources;
 
 /// Where installed distributions keep the Go SDK module's source.
@@ -388,7 +390,7 @@ fn go_environment(d: &Value, cx: &Context, scratch: &Path, executable: &str) -> 
 
 /// Major and minor version from `go env GOVERSION` (`go1.24.3`, `go1.25rc1`,
 /// `devel go1.26-abcdef ...`); `None` when unrecognized.
-fn go_version(output: &str) -> Option<(u64, u64)> {
+pub(crate) fn go_version(output: &str) -> Option<(u64, u64)> {
     let version = output.trim().trim_start_matches("devel ").strip_prefix("go")?;
     let mut parts = version.splitn(3, '.');
     let major = parts.next()?.parse().ok()?;

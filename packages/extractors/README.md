@@ -19,6 +19,7 @@ first.
 | `<library>/` | A composable built-in's public library, its core and stages: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
+| `sdk-java/` | The public [Java extractor SDK](sdk-java/README.md), for custom extractors written in Java, built with the JDK alone |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
@@ -52,7 +53,8 @@ verifies it on every use (see
 | --- | --- |
 | `helpers/go` | `sdk-go`, the Go SDK module, whose programs the Go built-ins run; it uses only the Go standard library |
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
-| `helpers/python` | `django-models/helper`, the `django-schema` helper |
+| `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
+| `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, with the `django-schema` helper), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
 | `helpers/python-public-api` | `python-public-api/helper`, which uses only Python's standard library |
 | `helpers/spring` | `spring-beans/helper`, first-party Java source compiled with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
@@ -63,6 +65,18 @@ Every built-in extractor needs only the Projections executable and the toolchain
 the examined project already uses. Helpers ship with the executable and never
 download dependencies while extracting; a missing or unsupported toolchain fails
 with an explicit error, never a fallback.
+
+Built-ins for a code ecosystem are moving, one at a time, to extractors in that
+ecosystem's language, on its SDK, including those that read source statically
+and need nothing today. From the release that moves one, it needs that
+ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
+1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema` and
+Node.js for `prisma-schema`. Projections assumes the runtime is already there,
+on CI machines and dev boxes, and never installs it. A moved built-in that still
+only reads files still needs no `--trust`. It's a deliberate trade: a team
+customizes the extractor in the language it already writes
+([decision 0067](../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md)).
+The table below says what each needs in this release.
 
 <!-- prettier-ignore -->
 | Extractors | Requires |
@@ -75,7 +89,7 @@ with an explicit error, never a fallback.
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
-| `django-schema` | Python with the project's Django ([Django](django-schema/README.md)) |
+| `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `spring-di` | A JDK 17+ with `javac` and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md)) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |

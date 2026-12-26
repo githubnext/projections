@@ -193,7 +193,7 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
                     name: name.clone(),
                     inputs: json!({"configuration": {"file": file, "server": name}}),
                     file: file.to_owned(),
-                    scripts: node_scripts(entry.command, &entry.arguments, &directory, files),
+                    scripts: node_scripts(entry.command, &entry.arguments, &directory, files, read),
                 });
             }
         }
@@ -289,7 +289,7 @@ mod tests {
         ]);
         let scripted = entry_points(&listed, &|file| texts.get(file).cloned());
         assert_eq!(scripted[0].scripts, ["servers/notes/setup.cjs", "servers/notes/server.mjs"]);
-        let scripts = |arguments: &[&str]| commands::node_scripts("node", arguments, "servers/notes/", &listed);
+        let scripts = |arguments: &[&str]| commands::node_scripts("node", arguments, "servers/notes/", &listed, &|_| None);
         assert_eq!(
             scripts(&["--import=./setup.cjs", "--", "server.mjs"]),
             ["servers/notes/setup.cjs", "servers/notes/server.mjs"]
@@ -301,8 +301,28 @@ mod tests {
             ["servers/notes/preload.js", "servers/notes/server.mjs"]
         );
         assert_eq!(scripts(&["-r", "dotenv/config", "server.mjs"]), ["servers/notes/server.mjs"]);
+        // A preload above where it runs is matched as the path it names, and one that leaves the project isn't one.
+        let mut wider = listed.clone();
+        wider.extend(
+            [
+                "servers/setup.js",
+                "servers/notes/hook/package.json",
+                "servers/notes/hook/start.cjs",
+            ]
+            .map(str::to_owned),
+        );
+        let above = commands::node_scripts("node", &["--require", "../setup", "server.mjs"], "servers/notes/", &wider, &|_| {
+            None
+        });
+        assert_eq!(above, ["servers/setup.js", "servers/notes/server.mjs"]);
+        let outside = commands::node_scripts("node", &["-r", "../../../setup", "server.mjs"], "servers/notes/", &wider, &|_| None);
+        assert_eq!(outside, ["servers/notes/server.mjs"]);
+        // A directory preload loads the `main` its committed manifest names.
+        let main = |file: &str| (file == "servers/notes/hook/package.json").then(|| r#"{"main": "start.cjs"}"#.to_owned());
+        let hooked = commands::node_scripts("node", &["--require", "./hook", "server.mjs"], "servers/notes/", &wider, &main);
+        assert_eq!(hooked, ["servers/notes/hook/start.cjs", "servers/notes/server.mjs"]);
         assert!(scripts(&["notes.txt"]).is_empty());
-        assert!(commands::node_scripts("deno", &["server.mjs"], "servers/notes/", &listed).is_empty());
+        assert!(commands::node_scripts("deno", &["server.mjs"], "servers/notes/", &listed, &|_| None).is_empty());
         assert_eq!(configured("servers/notes"), 1);
         assert_eq!(configured("servers"), 0);
         assert_eq!(configured("${userHome}/notes"), 0);

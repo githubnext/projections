@@ -5,12 +5,12 @@
 //! output ([`unbuilt_output`]), so its failure says it needs a build rather than an install.
 
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::imports::{MOST_READ, environment_file};
 use super::reader::Reader;
-use super::runtime::{Mode, PROBES};
+use super::runtime::{Mode, PROBES, Runtime};
 use super::tsconfig;
 use crate::explore::constants::{MAX_MANIFEST_BYTES, MOST_MANIFESTS_READ};
 
@@ -97,7 +97,13 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
         .unwrap_or(Value::Null);
     let mode = Mode::of(&manifest);
     let mut imports: Vec<(Reader, Vec<String>)> = [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into();
-    let missing = follow(project, &listed, script, mode, &mut imports);
+    let mut modes = Modes::new(project, &listed);
+    // The package's own name, through its `exports` (Node resolves a package's import of itself only with them).
+    let own = manifest["name"].as_str().zip(read(project, &path)).and_then(|(name, text)| {
+        let runtime = Runtime::read(projections_extractor_sdk::without_bom(&text).as_bytes(), &directory);
+        matches!(runtime, Runtime::Exports(..)).then(|| (name, runtime))
+    });
+    let missing = follow(project, &listed, script, own.as_ref(), &mut modes, &mut imports);
     let mut needs = Vec::new();
     if let Some(missing) = missing {
         let sources = tracked
@@ -108,7 +114,7 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
             .take(MOST_READ);
         for file in sources {
             if let Some(text) = read(project, file) {
-                add_imports(&mut imports, mode.of_file(file), &text);
+                add_imports(&mut imports, modes.of(file), &text);
             }
         }
         let name = manifest["name"].as_str().unwrap_or_default();
@@ -150,13 +156,50 @@ fn package_directory(listed: &BTreeSet<&str>, file: &str) -> String {
     String::new()
 }
 
-/// The first relative import that, from `script` through the committed files its relative imports reach (in `mode`,
-/// each file in its own), reaches no committed file, adding each file's bare specifiers to `imports`.
+/// The module system each file loads in: its own extension's (`.mjs`, `.cjs`), else its nearest committed
+/// `package.json`'s `type`, read once per package.
+struct Modes<'a> {
+    project: &'a Path,
+    listed: &'a BTreeSet<&'a str>,
+    packages: BTreeMap<String, Mode>,
+}
+
+impl<'a> Modes<'a> {
+    fn new(project: &'a Path, listed: &'a BTreeSet<&'a str>) -> Self {
+        Self {
+            project,
+            listed,
+            packages: BTreeMap::new(),
+        }
+    }
+
+    /// The module system `file` loads in.
+    fn of(&mut self, file: &str) -> Mode {
+        let directory = package_directory(self.listed, file);
+        let (project, listed) = (self.project, self.listed);
+        let package = *self.packages.entry(directory.clone()).or_insert_with(|| {
+            let manifest = tsconfig::join(&directory, "package.json").unwrap_or_else(|| "package.json".to_owned());
+            let manifest = listed
+                .contains(manifest.as_str())
+                .then(|| read(project, &manifest))
+                .flatten()
+                .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
+                .unwrap_or(Value::Null);
+            Mode::of(&manifest)
+        });
+        package.of_file(file)
+    }
+}
+
+/// The first relative import (or import of its own package, `own`, by name) that, from `script` through the committed
+/// files its imports reach (each in its own module system, [`Modes`]), reaches no committed file, adding each file's
+/// bare specifiers to `imports`.
 fn follow(
     project: &Path,
     listed: &BTreeSet<&str>,
     script: &str,
-    mode: Mode,
+    own: Option<&(&str, Runtime)>,
+    modes: &mut Modes,
     imports: &mut [(Reader, Vec<String>)],
 ) -> Option<MissingImport> {
     let mut queue = vec![script.to_owned()];
@@ -171,31 +214,42 @@ fn follow(
         let Some(text) = read(project, &file) else {
             continue;
         };
-        for (specifier, loaded_as) in Reader::loads(mode.of_file(&file), &text) {
-            if !(specifier.starts_with("./") || specifier.starts_with("../")) {
+        let mode = modes.of(&file);
+        for (specifier, loaded_as) in Reader::loads(mode, &text) {
+            let candidates = if specifier.starts_with("./") || specifier.starts_with("../") {
+                let Some(specifier) = module_path(&specifier, loaded_as) else {
+                    continue;
+                };
+                let Some(path) = tsconfig::join(tsconfig::parent(&file), &specifier) else {
+                    continue;
+                };
+                // An ES module's import names its file exactly; only CommonJS (and a TypeScript loader) probe.
+                if loaded_as == Mode::Import && !tsconfig::source(&file) {
+                    vec![path]
+                } else {
+                    loaded(project, listed, &file, &path)
+                }
+            } else if let Some(targets) = own.and_then(|(name, runtime)| own_targets(name, runtime, &specifier, loaded_as)) {
+                targets
+            } else {
                 add_import(imports, specifier, loaded_as);
                 continue;
-            }
-            let Some(specifier) = module_path(&specifier, loaded_as) else {
-                continue;
             };
-            let Some(path) = tsconfig::join(tsconfig::parent(&file), specifier) else {
-                continue;
-            };
-            let candidates = loaded(project, listed, &file, &path);
             match candidates.iter().find(|candidate| listed.contains(candidate.as_str())) {
                 Some(found) => {
-                    if Reader::Node(mode).reads(found) && seen.insert(found.clone()) {
+                    if Reader::Node(modes.of(found)).reads(found) && seen.insert(found.clone()) {
                         queue.push(found.clone());
                     }
                 }
                 None if missing.is_none() => {
                     let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
-                    missing = Some(MissingImport {
-                        importer: file.clone(),
-                        path,
-                        local,
-                    });
+                    if let Some(path) = candidates.first() {
+                        missing = Some(MissingImport {
+                            importer: file.clone(),
+                            path: path.clone(),
+                            local,
+                        });
+                    }
                 }
                 None => {}
             }
@@ -204,16 +258,51 @@ fn follow(
     missing
 }
 
+/// The files Node may load for `specifier` when it names the package `name` itself (`@acme/mcp`, `@acme/mcp/stdio`),
+/// through its `exports` in `mode`; `None` for another package's.
+fn own_targets(name: &str, runtime: &Runtime, specifier: &str, mode: Mode) -> Option<Vec<String>> {
+    let subpath = specifier.strip_prefix(name)?;
+    let subpath = if subpath.is_empty() {
+        ".".to_owned()
+    } else {
+        format!(".{}", subpath.strip_prefix('/').map(|rest| format!("/{rest}"))?)
+    };
+    Some(runtime.targets(&subpath, mode))
+}
+
 /// The path a relative `specifier` names, as Node resolves it in `mode`: an ES module's import is a URL, whose query
-/// and fragment (`./x.js?v=1`) name the same file; CommonJS reads them as part of the file's name, which nothing
-/// committed has, so `None`.
-fn module_path(specifier: &str, mode: Mode) -> Option<&str> {
+/// and fragment (`./x.js?v=1`) name the same file and whose percent-encoded bytes are decoded (`./a%20b.js` is
+/// `a b.js`); CommonJS reads them as part of the file's name, which nothing committed has, so `None`.
+fn module_path(specifier: &str, mode: Mode) -> Option<String> {
     let end = specifier.find(['?', '#']);
     match (end, mode) {
-        (None, _) => Some(specifier),
-        (Some(end), Mode::Import) => Some(&specifier[..end]),
+        (_, Mode::Import) => decoded(&specifier[..end.unwrap_or(specifier.len())]),
+        (None, Mode::Require) => Some(specifier.to_owned()),
         (Some(_), Mode::Require) => None,
     }
+}
+
+/// `path` with its `%XX` escapes decoded; `None` when an escape is malformed, decodes to a `/` or `\` (which Node
+/// rejects in a file URL's path), or the bytes aren't UTF-8.
+fn decoded(path: &str) -> Option<String> {
+    let bytes = path.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let hex = std::str::from_utf8(bytes.get(index + 1..index + 3)?).ok()?;
+            let byte = u8::from_str_radix(hex, 16).ok()?;
+            if matches!(byte, b'/' | b'\\') {
+                return None;
+            }
+            out.push(byte);
+            index += 3;
+        } else {
+            out.push(bytes[index]);
+            index += 1;
+        }
+    }
+    String::from_utf8(out).ok()
 }
 
 /// The files Node may load for a relative import of `path` from `importer`: the path itself, with each extension
@@ -567,7 +656,7 @@ mod tests {
         std::fs::create_dir_all(root.path().join("packages/mcp/lib")).unwrap();
         std::fs::write(
             root.path().join("packages/mcp/lib/serve.js"),
-            "import {z} from 'zod'\nimport './options'\n",
+            "import {z} from 'zod'\nimport './options.js'\n",
         )
         .unwrap();
         std::fs::write(root.path().join("packages/mcp/lib/options.js"), "export const options = {}\n").unwrap();
@@ -590,6 +679,83 @@ mod tests {
         assert!(
             found[0].starts_with("its entry point packages/mcp/bin/server.js reaches packages/mcp/lib/options.js, which imports packages/mcp/generated/options.js, which isn't committed"),
             "{found:#?}"
+        );
+    }
+
+    /// The first need's message for `script`, once `files` are written and committed beside the workspace's.
+    fn first(files: &[(&str, &str)], script: &str) -> Option<String> {
+        let (root, mut tracked) = workspace();
+        for (path, text) in files {
+            let path_buf = root.path().join(path);
+            std::fs::create_dir_all(path_buf.parent().unwrap()).unwrap();
+            std::fs::write(path_buf, text).unwrap();
+            if !tracked.contains(&(*path).to_owned()) {
+                tracked.push((*path).to_owned());
+            }
+        }
+        messages(&root, &tracked, script).into_iter().next()
+    }
+
+    #[test]
+    fn an_es_module_s_import_names_its_file_exactly_as_a_url_does() {
+        // No extension is probed: Node fails with ERR_MODULE_NOT_FOUND.
+        let found = first(
+            &[
+                ("packages/mcp/bin/server.js", "import './options'\n"),
+                ("packages/mcp/bin/options.js", "export {}\n"),
+            ],
+            "packages/mcp/bin/server.js",
+        )
+        .unwrap();
+        assert!(
+            found.starts_with("its entry point packages/mcp/bin/server.js imports packages/mcp/bin/options,"),
+            "{found}"
+        );
+        // Percent-encoded bytes are the file's name.
+        let found = first(
+            &[
+                ("packages/mcp/bin/server.js", "import './a%20b.js'\n"),
+                ("packages/mcp/bin/a b.js", "export {}\n"),
+            ],
+            "packages/mcp/bin/server.js",
+        );
+        assert!(!found.as_deref().is_some_and(|found| found.contains("a%20b")), "{found:?}");
+    }
+
+    #[test]
+    fn each_reached_file_loads_in_its_own_package_s_module_system() {
+        // A CommonJS entry imports an ES module of a package of its own, whose static import, query and all, loads.
+        let found = first(
+            &[
+                ("packages/mcp/cjs/package.json", r#"{"type": "commonjs"}"#),
+                ("packages/mcp/cjs/entry.js", "import('../esm/bridge.js')\n"),
+                ("packages/mcp/esm/package.json", r#"{"type": "module"}"#),
+                ("packages/mcp/esm/bridge.js", "import './dist/stdio.js?v=1'\n"),
+            ],
+            "packages/mcp/cjs/entry.js",
+        )
+        .unwrap();
+        assert!(
+            found.contains("reaches packages/mcp/esm/bridge.js, which imports packages/mcp/esm/dist/stdio.js,"),
+            "{found}"
+        );
+    }
+
+    #[test]
+    fn an_import_of_its_own_package_by_name_resolves_through_its_exports() {
+        let manifest =
+            r#"{"name": "@acme/mcp", "type": "module", "exports": {"./stdio": "./dist/stdio.js"}, "dependencies": {"zod": "^4"}}"#;
+        let found = first(
+            &[
+                ("packages/mcp/package.json", manifest),
+                ("packages/mcp/bin/self.js", "import '@acme/mcp/stdio'\n"),
+            ],
+            "packages/mcp/bin/self.js",
+        )
+        .unwrap();
+        assert!(
+            found.starts_with("its entry point packages/mcp/bin/self.js imports packages/mcp/dist/stdio.js,"),
+            "{found}"
         );
     }
 }

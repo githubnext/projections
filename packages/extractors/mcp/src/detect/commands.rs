@@ -147,15 +147,23 @@ const NODE_EVALUATES: [&str; 5] = ["-e", "--eval", "-p", "--print", "--run"];
 /// Node's options whose value is a module it preloads with `require`, which resolves it as CommonJS does.
 const NODE_REQUIRES: [&str; 2] = ["-r", "--require"];
 
-/// What CommonJS tries after a path that names no file exactly: its extensions, then a directory's index. A
-/// directory's `package.json` `main` isn't read here.
-const REQUIRE_PROBES: [&str; 6] = [".js", ".json", ".node", "/index.js", "/index.json", "/index.node"];
+/// What CommonJS tries after a path that names no file exactly: its extensions.
+const REQUIRE_EXTENSIONS: [&str; 3] = [".js", ".json", ".node"];
+
+/// What CommonJS tries in a directory, after the `main` its `package.json` names: its index.
+const REQUIRE_INDEXES: [&str; 3] = ["/index.js", "/index.json", "/index.node"];
 
 /// The project's scripts a `node` command runs, project-relative: each module it preloads that is code of the project
 /// (`--import`'s exactly as [`runs_code`] reads it, `--require`'s as CommonJS resolves it: [`required`]), then its entry
 /// script, the first argument that isn't an option or an option's
 /// value, when that is code of the project. None for another program.
-pub(super) fn node_scripts(command: &str, arguments: &[&str], directory: &str, files: &[String]) -> Vec<String> {
+pub(super) fn node_scripts(
+    command: &str,
+    arguments: &[&str],
+    directory: &str,
+    files: &[String],
+    read: &dyn Fn(&str) -> Option<String>,
+) -> Vec<String> {
     if name_of(command) != "node" {
         return vec![];
     }
@@ -172,7 +180,7 @@ pub(super) fn node_scripts(command: &str, arguments: &[&str], directory: &str, f
         } else if NODE_VALUED.contains(&option) {
             let value = inline.or_else(|| parts.next().copied());
             if NODE_REQUIRES.contains(&option) {
-                scripts.extend(value.and_then(|value| required(value, directory, files)));
+                scripts.extend(value.and_then(|value| required(value, directory, files, read)));
             } else if NODE_PRELOADS.contains(&option) {
                 scripts.extend(value.and_then(code));
             }
@@ -218,16 +226,51 @@ pub(super) fn runs_a_project(command: &str, arguments: &[&str], directory: &str,
     }
 }
 
-/// The project's code a `--require` preload (`./setup`, from where the command runs) loads, as CommonJS resolves it:
-/// the path, then with each of [`REQUIRE_PROBES`]. `None` for a package's (`dotenv/config`), or one that is data.
-fn required(part: &str, directory: &str, files: &[String]) -> Option<String> {
+/// The project's code a `--require` preload (`./setup`, `../setup`, from where the command runs) loads, as CommonJS
+/// resolves it: the path, then with each of [`REQUIRE_EXTENSIONS`], then, for a directory, the `main` its committed
+/// `package.json` names (read with `read`), probed the same way, then its index ([`REQUIRE_INDEXES`]). `None` for a
+/// package's (`dotenv/config`), one that leaves the project, or one that is data.
+fn required(part: &str, directory: &str, files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
     if !(part.starts_with("./") || part.starts_with("../") || part.starts_with("${workspaceFolder}")) {
         return None;
     }
-    let path = project_path(part, directory);
-    std::iter::once(String::new())
-        .chain(REQUIRE_PROBES.iter().map(|probe| (*probe).to_owned()))
-        .map(|probe| format!("{path}{probe}"))
+    let path = normalized(&project_path(part, directory))?;
+    let probed = |path: &str| -> Vec<String> {
+        std::iter::once(path.to_owned())
+            .chain(REQUIRE_EXTENSIONS.iter().map(|probe| format!("{path}{probe}")))
+            .collect()
+    };
+    let indexes = |path: &str| -> Vec<String> { REQUIRE_INDEXES.iter().map(|index| format!("{path}{index}")).collect() };
+    let manifest = format!("{path}/package.json");
+    let main = files
+        .contains(&manifest)
+        .then(|| read(&manifest))
+        .flatten()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(text.trim_start_matches('\u{feff}')).ok())
+        .and_then(|manifest| normalized(&format!("{path}/{}", manifest["main"].as_str()?)));
+    let mut candidates = probed(&path);
+    if let Some(main) = main {
+        candidates.extend(probed(&main));
+        candidates.extend(indexes(&main));
+    }
+    candidates.extend(indexes(&path));
+    candidates
+        .into_iter()
         .find(|file| files.contains(file))
         .filter(|file| runs_code("node", file, "", files))
+}
+
+/// `path` with its `.` and `..` segments resolved, project-relative; `None` when it leaves the project.
+fn normalized(path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = vec![];
+    for part in path.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part),
+        }
+    }
+    Some(parts.join("/"))
 }

@@ -221,8 +221,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         }
         // python-public-api reads every source through the Context, then parses them with the host's Python, a helper
         // that ships with Projections and imports only the standard library, run isolated (`-I -S -B`) outside the
-        // repository with the sources on stdin. That one tool run is its exception, in the isolation check too.
-        if extractor.id == "python-public-api" {
+        // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
+        // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
+        // exception, in the isolation check too.
+        if matches!(extractor.id, "python-public-api" | "django-migrations") {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);

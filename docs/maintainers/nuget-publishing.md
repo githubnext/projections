@@ -60,8 +60,13 @@ fails when:
 
 It then installs them as a team would: a project outside the repository adds the
 packages' directory as a local folder source for `GitHubNext.Projections.*`
-(everything else through the package proxy), references every package, builds,
-and runs an extractor that loads each library and finds the helper beside it.
+(everything else through the package proxy), references every package at once,
+publishes, and runs the published extractor, which loads each library and finds
+the helper beside it. Publishing, not just building, is the test: every package
+that carries the helper packs it under `buildTransitive/` with the same
+`build/ProjectionsDotnetHelper.targets`, and only the first one imported copies
+it, because `dotnet publish` refuses two files for one output path (NETSDK1152)
+where a build would overwrite one with the other.
 
 CI runs it on every change to the .NET solution, after publishing the helper
 (`npm run check:dotnet-packages`, in the `dotnet` job). When a change to a

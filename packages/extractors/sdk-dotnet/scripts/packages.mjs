@@ -16,7 +16,7 @@ const solution = 'GitHubNext.Projections.slnx'
 /** What every package holds and its metadata, with the release version and commit left out (check-pack.mjs --update). */
 export const expectedFile = path.join(sdkDirectory, 'packages.json')
 /** Where a package that carries the prebuilt .NET helper puts it, which a consumer's build copies beside its program. */
-const helperPath = 'contentFiles/any/net10.0/projections-dotnet-helper/'
+const helperPath = 'buildTransitive/projections-dotnet-helper/'
 /** The most a package may unpack to: the helper's four files and an SDK assembly are a few hundred kilobytes. */
 const maxUnpackedBytes = 64 * 1024 * 1024
 const env = {...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: '1', DOTNET_NOLOGO: '1', DOTNET_SKIP_FIRST_TIME_EXPERIENCE: '1'}
@@ -255,7 +255,9 @@ return Extractor.Main(request =>
 /**
  * Installs `packages` (in `directory`) as a team would before they publish: a project outside this repository adds
  * the directory as a local folder source for `GitHubNext.Projections.*`, references every package at `version`,
- * builds, and runs an extractor that loads each library and finds the helper beside it. Returns the problems found.
+ * publishes (which dotnet publish refuses when two packages put a file at one path, NETSDK1152, though a build only
+ * overwrites), and runs the published extractor, which loads each library and finds the helper beside it. Returns the
+ * problems found.
  */
 export function proveInstall(directory, packages, version, {keep = false} = {}) {
   const scratch = mkdtempSync(path.join(tmpdir(), 'projections-nuget-'))
@@ -267,7 +269,7 @@ export function proveInstall(directory, packages, version, {keep = false} = {}) 
     // Its own packages folder: one this machine already holds at the same version would hide what was just packed.
     const installEnv = {NUGET_PACKAGES: path.join(scratch, 'packages')}
     const output = path.join(scratch, 'out')
-    run(['dotnet', 'build', '--configuration', 'Release', '--output', output, '--nologo', '--disable-build-servers'], {
+    run(['dotnet', 'publish', '--configuration', 'Release', '--output', output, '--nologo', '--disable-build-servers'], {
       cwd: scratch,
       env: installEnv,
     })

@@ -5,7 +5,7 @@
 //    (Directory.Build.props), names the commit packed, holds exactly the files packages.json lists and has the nuspec
 //    it records, and a package that carries the prebuilt .NET helper carries the published helper's files, byte for
 //    byte;
-// 2. (unless --contents) a project outside this repository installs them from a local folder source, builds, and runs
+// 2. (unless --contents) a project outside this repository installs them from a local folder source, publishes, and runs
 //    an extractor that loads every package's library with the helper beside it.
 //
 //   node packages/extractors/sdk-dotnet/scripts/check-pack.mjs [--contents] [--update] [--keep] [--packages DIR]

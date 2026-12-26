@@ -581,7 +581,7 @@ test("the .NET pack check refuses packages that drift from packages.json, the re
   t.after(() => rm(helper, {recursive: true, force: true}))
   for (const name of helperFiles) await writeFile(path.join(helper, name), `published ${name}`)
   const commit = 'a'.repeat(40)
-  const helperPath = 'contentFiles/any/net10.0/projections-dotnet-helper/'
+  const helperPath = 'buildTransitive/projections-dotnet-helper/'
   /** A package as readPackage reads one: its file, ID, version, nuspec and files. */
   const synthetic = ({
     id = 'GitHubNext.Projections.Extractors.EfCore',

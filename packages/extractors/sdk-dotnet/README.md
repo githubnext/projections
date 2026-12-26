@@ -150,9 +150,10 @@ runs your extractor:
 ```
 
 `GitHubNext.Projections.Extractors.DotnetServices`, `.EfCore` and `.PublicApi`
-carry the prebuilt .NET helper, which your build copies beside your program as
-`projections-dotnet-helper/`; each depends on `GitHubNext.Projections.Extractor`
-at the same version, so you reference only the library.
+carry the prebuilt .NET helper, which your build and `dotnet publish` copy
+beside your program as `projections-dotnet-helper/`, once however many of them
+you reference; each depends on `GitHubNext.Projections.Extractor` at the same
+version, so you reference only the libraries you use.
 
 Once the packages publish to NuGet.org, drop the local source and the downloads:
 `dotnet add package GitHubNext.Projections.Extractors.EfCore --version <version>`

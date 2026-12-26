@@ -61,7 +61,7 @@ func (r *Request) ReadBytes(relative string, max int) ([]byte, error) {
 		}
 		return reader.read(normalized, max)
 	}
-	return readBeneath(root, normalized, max)
+	return readBeneath(root, normalized, relative, max)
 }
 
 // ReadText is relative, a UTF-8 file of the revision (a path in the project, at most 32 MiB), read as

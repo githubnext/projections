@@ -100,8 +100,10 @@ func reparsePoint(info fs.FileInfo) bool {
 }
 
 // readBeneath is the bytes of the regular file normalized (repository-relative) under root, at most max, opened within
-// root, so even a symlink swapped in after the path was checked never reaches outside it.
-func readBeneath(root, normalized string, max int) ([]byte, error) {
+// root. Then the path is checked again, through directories alone, and must still name the very file opened, so a
+// symlink swapped in at any component while it was opened is refused, never followed: the standard library opens no
+// path component without following it on every platform.
+func readBeneath(root, normalized, given string, max int) ([]byte, error) {
 	path := filepath.Join(root, filepath.FromSlash(normalized))
 	within, err := os.OpenRoot(root)
 	if err != nil {
@@ -116,6 +118,12 @@ func readBeneath(root, normalized string, max int) ([]byte, error) {
 	info, err := file.Stat()
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("Not a regular file: %s", path)
+	}
+	if err := beneath(root, normalized, given); err != nil {
+		return nil, err
+	}
+	if named, err := os.Lstat(path); err != nil || !os.SameFile(info, named) {
+		return nil, fmt.Errorf("Extractor input may not traverse symlinks: %s", given)
 	}
 	if info.Size() > int64(max) {
 		return nil, fmt.Errorf("%s exceeds %d bytes", path, max)

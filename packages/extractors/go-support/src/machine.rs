@@ -6,7 +6,8 @@
 //! an environment of its own: the extractor's base environment without its grants or any of the user's Go settings, a
 //! workspace, toolchain switching, `GOFLAGS` and the user's `go env -w` file turned off, no proxy, checksum database or
 //! cgo, and a private `GOPATH` and temporary directory. The module uses only the Go standard library, so it builds with
-//! nothing fetched. The program reads the revision's files as the runner lists them, through the Go SDK.
+//! nothing fetched. The program reads the revision's files as the runner lists them, through the Go SDK, and its `PATH`
+//! holds only the machine's `git`, found outside the repository as its `go` is.
 
 use crate::{HELPER_ASSET, MINIMUM_GO, go_version};
 use anyhow::{Context as _, Result, bail};
@@ -17,6 +18,9 @@ use std::path::{Path, PathBuf};
 
 /// The program that runs a built-in's Go program, found on `PATH`.
 pub const GO: &str = "go";
+
+/// The program that reads a commit from Git objects, which the built-in's program runs.
+const GIT: &str = "git";
 
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
@@ -49,15 +53,23 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
         ));
     }
     let scratch = Scratch::temporary("go")?;
-    let environment = isolated(cx, &scratch.0);
+    let mut environment = isolated(cx, &scratch.0);
     let go = machine_go(cx, extractor, &helper, &environment)?;
+    // The program runs only `git`, to read a commit from Git objects: its PATH is the directory of the machine's, found
+    // as its Go is, so a `git` the repository holds never runs.
+    let git = resolve(GIT, environment.get("PATH").map(String::as_str), &repositories(cx)).ok();
+    let path = git
+        .as_deref()
+        .and_then(Path::parent)
+        .map(|directory| directory.to_string_lossy().into_owned());
+    environment.insert("PATH".into(), path.unwrap_or_default());
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
     request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
     let output = cx
         .tool(go.to_string_lossy())
-        .args(["run", "-mod=mod", package])
+        .args(["run", "-mod=mod", "-buildvcs=false", package])
         .dir(&helper)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()

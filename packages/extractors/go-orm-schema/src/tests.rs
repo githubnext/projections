@@ -32,14 +32,18 @@ fn context(root: &Path, inputs: Value) -> Context {
 #[cfg(unix)]
 fn machine_go() -> PathBuf {
     let tools = scratch(&[]);
-    let go = tools.join("go");
-    fs::write(&go, "#!/bin/sh\n").unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&go, fs::Permissions::from_mode(0o755)).unwrap();
+    for name in ["go", "git"] {
+        executable(&tools.join(name));
     }
     tools
+}
+
+/// A script at `file` that may run.
+#[cfg(unix)]
+fn executable(file: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::write(file, "#!/bin/sh\n").unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 /// A tool the built-in ran: its argv, its environment and the request it read.
@@ -60,8 +64,13 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
     let returned = extraction.clone();
     let calls: Arc<Mutex<Vec<Call>>> = Arc::default();
     let recorded = calls.clone();
+    // The repository's own `git`, first on PATH, never runs: the program's PATH is the machine's `git`'s directory.
+    let repository_bin = root.join("bin");
+    fs::create_dir_all(&repository_bin).unwrap();
+    executable(&repository_bin.join("git"));
+    let path = std::env::join_paths([&repository_bin, &tools]).unwrap();
     let environment = BTreeMap::from([
-        ("PATH".to_owned(), tools.to_string_lossy().into_owned()),
+        ("PATH".to_owned(), path.to_string_lossy().into_owned()),
         ("GOFLAGS".to_owned(), "-mod=vendor".to_owned()),
         ("GOWORK".to_owned(), "/elsewhere/go.work".to_owned()),
         ("GOCACHE".to_owned(), "/runner/go-build".to_owned()),
@@ -87,7 +96,7 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
     let calls = calls.lock().unwrap();
     let go = tools.join("go").to_string_lossy().into_owned();
     assert_eq!(calls[0].0, [go.as_str(), "env", "GOVERSION"]);
-    assert_eq!(calls[1].0, [go.as_str(), "run", "-mod=mod", PROGRAM]);
+    assert_eq!(calls[1].0, [go.as_str(), "run", "-mod=mod", "-buildvcs=false", PROGRAM]);
     let (_, environment, request) = &calls[1];
     for (name, value) in [
         ("GOWORK", "off"),
@@ -96,6 +105,7 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
         ("GOENV", "off"),
         ("GOPROXY", "off"),
         ("GOCACHE", "/runner/go-build"),
+        ("PATH", tools.to_str().unwrap()),
     ] {
         assert_eq!(environment.get(name).map(String::as_str), Some(value), "{name}");
     }

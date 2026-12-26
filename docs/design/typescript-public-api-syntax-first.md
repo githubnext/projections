@@ -279,9 +279,11 @@ in both modes. TypeScript 5.9.3.
 | `unbuilt-entry-point` | The entry point is uncommitted build output (boundary) | Fails | Fails, the same report |
 | `unparsed-entry-point` | The entry point doesn't parse (boundary) | Fails: 6 errors | Fails: its 1 syntax error |
 
-Where both extract, both draw the same IDs. Nine more fixtures, added for what
-the measurements on public repositories found, are listed under
-[Measured on public repositories](#measured-on-public-repositories).
+Where both extract, both draw the same IDs, and every fixture syntax first
+extracts lists every entity it draws. Nine more fixtures, added for what the
+measurements on public repositories found, are listed under
+[Measured on public repositories](#measured-on-public-repositories), and seven
+more, with nine comparisons, under [Review](#review).
 
 ## Measurements
 
@@ -581,6 +583,119 @@ isn't in the package's tsconfig program (see the first run, above).
 - A tsconfig missing at a revision (astro 5.12.0) crashes both analyses with a
   raw `ENOENT`, and an empty entry list fails the two analyses differently.
 
+## Review
+
+Joe Feser reviewed the prototype at `110bab9c` with synthetic cases of his own
+(thanks to [@joefeser](https://github.com/joefeser) for the review cases). His
+first point, that comparing a checked extraction with a syntax-first one reports
+differences from the analysis alone (`class B extends A` records `A<B>` checked
+and `A` syntax first, so the comparison says "No longer extends `A<B>`"), is
+left to the design of recording which analysis produced a revision's facts; the
+release note says to compare extractions read the same way. The others are
+fixed, each with a fixture in
+[`syntax-first-review.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-review.ts)
+that failed before, and the comparisons in it run through `api-compatibility`
+([test](../../packages/sdk/test/typescript-public-api-syntax-first-comparisons.test.ts)):
+
+- **Predicates and a signature's own type parameters are written as declared.**
+  `(x: unknown) => x is User` was written with a `boolean` return and
+  `<T = unknown>(sql: string) => …` without its binder, so removing either was
+  invisible or `compatible`. The printer now writes type predicates (`asserts`
+  included), a function, constructor, call or method signature's own type
+  parameters with their constraints, defaults and modifiers, and leaves any type
+  literal member it has no rule for (an accessor) to the checker, so the whole
+  literal is the checker's rather than an approximation. Read either way,
+  removing them is now `unknown`, as checked classifies it
+  (`predicates-and-own-type-parameters`,
+  `predicate-and-type-parameter-removed`).
+- **Uncertainty carries through to the findings that depend on it.** When the
+  dependency that supplies `Base` in `interface Box extends Base { ok: number }`
+  went missing, `Box`'s inherited `id` was reported removed, as if it had been
+  deleted. A class or interface whose bases reach a type that didn't resolve now
+  records them (`contract.native.incomplete`), and `api-compatibility` calls a
+  member on one side only `unknown` when its container's other side is
+  incomplete: "Its container's bases didn't resolve on the other side (`Base`),
+  so whether it is there can't be told". Independent evidence stands: in the
+  same change, a parameter that became required is still breaking, and removing
+  the member from a `Base` that resolves on both sides still breaks
+  (`dependency-supplying-a-base-removed`, `inherited-member-removed`). A member
+  keyed by a value that didn't resolve (`[key](): void`, `key` a unique symbol
+  from a missing dependency) was drawn as a numeric index signature, which code
+  using `key` can't call; it is now drawn by its key as written, `[ key ]`, as
+  with the dependency installed, and marked (`key-from-a-missing-dependency`).
+- **An export's origin is kept apart from its public name.**
+  `export {Original as Client} from './missing.js'` keeps the ID `Client` but
+  was marked `import("./missing.js").Client`, and changing `Original` or making
+  the export type-only changed nothing. Each such export now records where it
+  comes from (`contract.native.origins`: the name it asks for, the module, the
+  file that names it, the entry point that reaches it, which tells format
+  conditions' targets apart, and whether any re-export along the way is
+  type-only), for every way an export with its ID reaches it, and is marked with
+  what it asks for (`import("./missing.js").Original`). Which entry point
+  reports it is decided by its deepest re-export, as its declaration decides
+  once it resolves: with `{".": "./src/index.ts", "./*": "./src/*.ts"}`, an
+  index re-exporting `Client` from `client.ts`, which re-exports it from a
+  module that isn't generated, is reported at `.` alone, before and after
+  generating it (`wildcard-re-export-before-generation`). And an export whose
+  target didn't resolve is `unknown` whatever changed, never "Changed from a
+  `re-export` to a `class`" once its module is generated
+  (`generated-behind-a-wildcard`).
+
+`incomplete` and `origins` say nothing on one side only, as `printed` doesn't
+([0043](../../.decisions/0043-public-api-fidelity.md)): an extraction from
+before they were recorded compares the same as one that records them. They are
+left out when empty, and the Engine's one-sided paths, `api-compatibility`'s
+changed facts and the `api` renderer all skip them when only one side has them
+(`evidence-from-an-older-extraction`).
+
+**Validation.** Every fixture syntax first extracts now lists every entity it
+draws (`ids`), the healthy ones beside what didn't resolve included. Replacing
+syntax first's result with nothing whenever nothing is marked now fails 20 of
+the fixtures, the three unmarked recovery cases among them, where it failed only
+`whole-program` before; inventing an unmarked member fails
+`unresolved-base-at-a-distance`. The measurement script now also counts entities
+whose contract facts differ (`printed` and syntax first's marks left out),
+`printed` on one side only (lost or gained, apart from `printed` that differs),
+and how `api-compatibility` classifies going from the checked extraction to the
+syntax-first one; and it no longer reports a revision absent when its inputs
+declare no path (the defaults, or patterns alone).
+
+**Measured again** on this repository's APIs with the working tree's packages
+lent (the targets above, plus the state machine library through a wildcard
+pattern alone, `{"./*": "packages/machine/src/*.ts"}`, which the script used to
+report absent), and on every fixture:
+
+<!-- prettier-ignore -->
+| Revision | Checked | Syntax first | Signatures differ | Contracts differ | `printed` differs | `printed` on one side | `api-compatibility`, checked to syntax first |
+|---|---|---|---|---|---|---|---|
+| self-authoring-sdk, v0.10.0 | 3,159 | 3,159 | 102 | 167 | 0 | 0 | 1 breaking, 30 unknown, 136 compatible |
+| self-authoring-sdk, 7d58e59e1 | 2,959 | 2,959 | 97 | 159 | 0 | 0 | 1 breaking, 29 unknown, 129 compatible |
+| self-authoring-sdk, 6e27a4412 | 2,605 | 2,605 | 81 | 135 | 0 | 0 | 1 breaking, 28 unknown, 106 compatible |
+| machine, 4 revisions | 91 | 91 | 1 | 3 | 0 | 0 | 3 compatible |
+| machine through `./*`, 2 revisions | 94 | 94 | 1 | 3 | 0 | 0 | 3 compatible |
+| 19 fixtures both extract | 178 | 178 | 84 | 94 | 0 | 0 | 5 breaking, 62 unknown, 29 compatible |
+
+IDs were identical wherever both extracted, and `printed` never differed or went
+missing on one side. The SDK at HEAD and v0.12.0 and every revision of the
+renderer kit fail checked, as before, and extract syntax first (3,476 and 3,475
+entities with 1 marked; 1,143 to 1,832 with 249 to 370 marked). With `--bare`,
+checked fails on all 15 revisions and syntax first extracts all 15 (the SDK
+2,418 to 3,255 entities with 185 to 224 marked, the state machine library 88, or
+91 through the pattern, none marked, and the renderer kit 319 to 459 marked).
+What `api-compatibility` reports across the two analyses is Joe's first point:
+it compares contracts the two analyses write differently, not changes to the
+API. Every breaking finding is a base the checker writes with what it fills in
+or qualifies and syntax first writes as the source does: `RendererBoundary` "no
+longer extends `Component<BoundaryProps, { … }, any, RendererBoundary>`" (the
+SDK's one), `B` "no longer extends `A<B>`", `extends MinifyOptions` and
+`extends Options` beside a shadowed name, and `Load`'s default `RouteId | null`
+against `import("./shape.js").RouteId | null`. The unknowns are, likewise, a
+type parameter's constraint or a parameter's type that the checker expands and
+syntax first names, and two declarations syntax first marks where checked
+accepts what didn't resolve (#1667's exception, implicit `any`). So a comparison
+across the switch is read the same way on both sides, or classified knowing
+which analysis read each.
+
 ## What we lose
 
 - **Inferred types in code that doesn't type-check** print as `<unresolved>` and
@@ -599,13 +714,18 @@ isn't in the package's tsconfig program (see the first run, above).
   the three entities are simply absent, and a comparison with an extraction that
   had them shows them removed. See the open questions.
 - **Members inherited from an unresolved base** aren't drawn; the class is
-  marked.
+  marked, and records the bases (`contract.native.incomplete`), so a comparison
+  calls a member on one side only `unknown` rather than removed or added (see
+  [Review](#review)).
 - **Classification.** In `api-compatibility`, a modified declaration marked on
   either side is `unknown` unless a finding is breaking. Today the extraction
   would have failed, so this replaces no result; but a repository that moves
   from unmarked to marked (a dependency stopped being installed) sees `unknown`
-  on each marked declaration, by design. An added or removed declaration is
-  classified as before (additive, breaking), whatever its marks.
+  on each marked declaration, by design. An export whose target didn't resolve
+  is `unknown` whatever changed, and a member added or removed where its
+  container's other side has bases that didn't resolve is `unknown`; any other
+  added or removed declaration is classified as before (additive, breaking),
+  whatever its marks.
 
 ## Migration
 
@@ -623,7 +743,9 @@ isn't in the package's tsconfig program (see the first run, above).
 - **The mark is not one-sided.** Unlike `printed`, `contract.native.unresolved`
   on one side only is a real difference (a type resolved on one side and not the
   other) and classifies `unknown`. Extractions from before the switch have no
-  marks because they either succeeded with every type resolved or failed.
+  marks because they either succeeded with every type resolved or failed. The
+  evidence beside it, `contract.native.incomplete` and `.origins`, is one-sided,
+  as `printed` is: an extraction from before it was recorded compares the same.
 - **Rollout, readers first** (the first sketch; the
   [adoption plan](#adoption-plan) below replaces it):
   1. The `api-compatibility` rule, and the renderer showing a marked declaration

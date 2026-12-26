@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import test from 'node:test'
+import {createRulesRuntime} from '@githubnext/projections-comparator-runtime'
+import {ANALYSIS, type Extraction, type Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {COMPARISONS} from './typescript-public-api/syntax-first-review.ts'
+import {afterPackage, extracted} from './typescript-public-api/syntax-first-context.ts'
+
+const runtime = createRulesRuntime()
+const rules = new Uint8Array(
+  readFileSync(new URL('../../comparators/api-compatibility/api-compatibility.comparator.yaml', import.meta.url)),
+)
+
+/** The most a comparison's extractions may take. */
+const COMPARISON_TIMEOUT_MS = 120_000
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Whether a value read from an extraction is JSON, as every value in one is. */
+const isJson = (value: unknown): value is Json => value !== undefined && typeof value !== 'function'
+
+/** `value[key]` when `value` is an object, or nothing. */
+const field = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/** An extraction as the comparator reads one: without its warnings, which travel beside it. */
+function artifact(extraction: Extraction): Extraction {
+  const {warnings: _, ...rest} = extraction as Extraction & {warnings?: unknown}
+  return rest
+}
+
+/** An extraction as one from before `facts` were recorded writes it: each left out of every `contract.native`. */
+function older(extraction: Extraction, facts: readonly string[]): Extraction {
+  const entities = extraction.entities.map(entity => {
+    const contract = entity.data?.contract
+    const native = field(contract, 'native')
+    if (!isRecord(contract) || !isRecord(native)) return entity
+    const kept: Record<string, Json> = {}
+    for (const [name, value] of Object.entries(native)) if (!facts.includes(name) && isJson(value)) kept[name] = value
+    return {...entity, data: {...entity.data, contract: {...contract, native: kept}}}
+  })
+  return {...extraction, entities}
+}
+
+/** Each entity change api-compatibility classifies, by its ID after the package, with its level. */
+async function levels(before: Extraction, after: Extraction): Promise<Record<string, string>> {
+  const output: unknown = await runtime.compare(rules, {protocolVersion: 0, before, after, baseline: {}, options: {}})
+  const changes = field(field(field(output, 'metadata'), 'compatibility'), 'changes')
+  return Object.fromEntries(
+    Object.entries(isRecord(changes) ? changes : {}).flatMap(([id, change]) => {
+      const level = field(change, 'level')
+      return typeof level === 'string' && !id.startsWith('contains:') ? [[afterPackage(id), level]] : []
+    }),
+  )
+}
+
+for (const comparison of COMPARISONS) {
+  for (const mode of comparison.modes ?? [ANALYSIS.syntaxFirst]) {
+    test(`syntax first, compared: ${comparison.title} (${comparison.id}, ${mode})`, {timeout: COMPARISON_TIMEOUT_MS}, async t => {
+      const read = (files: typeof comparison.before) => extracted(t, comparison.id, files, comparison.inputs, mode)
+      const [before, after] = await Promise.all([read(comparison.before), read(comparison.after)])
+      if (before instanceof Error) throw before
+      if (after instanceof Error) throw after
+      const earlier = older(artifact(before), comparison.older ?? [])
+      assert.deepEqual(await levels(earlier, artifact(after)), comparison.changes)
+    })
+  }
+}

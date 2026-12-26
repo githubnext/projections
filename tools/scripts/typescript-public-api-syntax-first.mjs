@@ -1,8 +1,10 @@
 // Measures typescript-public-api's syntax-first analysis against its checked one, side by side, over revisions of
 // repositories and over the synthetic fixtures (docs/design/typescript-public-api-syntax-first.md#measurements). For
 // each revision it reports whether each analysis extracted, how many entities each drew, how many of the entities
-// both drew differ in their signature or `contract.printed`, how many syntax first marked as using a type that didn't
-// resolve, and the time and peak memory each took.
+// both drew differ in their signature, in their contract facts besides `printed`, or in `contract.printed` (both
+// having it), how many have `printed` on one side only, how api-compatibility classifies going from the checked
+// extraction to the syntax-first one, how many syntax first marked as using a type that didn't resolve, and the time
+// and peak memory each took.
 //
 // Usage:
 //   node tools/scripts/typescript-public-api-syntax-first.mjs [targets.json …] [--fixtures] [--bare] [--json out.json]
@@ -11,11 +13,13 @@
 //   {"targets": [{"name": "self-authoring-sdk", "repository": ".", "revisions": ["HEAD", "v0.12.0"],
 //                 "definition": ".github/projections/self-authoring-sdk/projection.json"}]}
 // Each target names a projection definition in the repository, whose inputs are read at each revision (a revision
-// without it is reported absent), or gives `inputs` itself. A revision is materialized with `git archive` into a
+// without it, or without any path its inputs declare, is reported absent; inputs that declare none, the defaults or
+// patterns alone, are read), or gives `inputs` itself. A revision is materialized with `git archive` into a
 // temporary directory, as the runner materializes one, and its `node_modules` are read from the repository's working
 // tree (lent, as the runner lends them), or, with `--bare`, from a directory that has `typescript` alone, as a revision
 // whose dependencies nobody installed. `--fixtures` adds the synthetic fixtures
-// (packages/sdk/test/typescript-public-api/syntax-first.ts). Build the SDK first (`npm run tools -- build packages/sdk`).
+// (packages/sdk/test/typescript-public-api/syntax-first.ts and syntax-first-review.ts). Build the SDK first
+// (`npm run tools -- build packages/sdk`).
 //
 // Each analysis runs in a child process of its own, so its time and memory are its own. Nothing here touches the
 // network, and no repository code runs: TypeScript only reads the sources.
@@ -29,6 +33,8 @@ import {fileURLToPath, pathToFileURL} from 'node:url'
 const script = fileURLToPath(import.meta.url)
 const repositoryRoot = path.resolve(path.dirname(script), '../..')
 const fixturesModule = path.join(repositoryRoot, 'packages/sdk/test/typescript-public-api/syntax-first.ts')
+const reviewModule = path.join(repositoryRoot, 'packages/sdk/test/typescript-public-api/syntax-first-review.ts')
+const comparatorFile = path.join(repositoryRoot, 'packages/comparators/api-compatibility/api-compatibility.comparator.yaml')
 const MODES = ['checked', 'syntax-first']
 /** Bytes in a mebibyte, for peak memory, which `process.resourceUsage` gives in kibibytes. */
 const KIB_PER_MIB = 1024
@@ -47,17 +53,15 @@ async function child(requestFile) {
   let result
   try {
     const pipeline = () => sdk.defaults().after(sdk.TYPESCRIPT_PUBLIC_API.MEMBERS, sdk.printed())
-    const extraction = await sdk.extract(context, pipeline, {mode})
+    const {warnings: _, ...extraction} = await sdk.extract(context, pipeline, {mode})
     const entities = Object.fromEntries(
       extraction.entities.map(entity => {
-        const contract = entity.data?.contract ?? {}
-        return [
-          entity.id,
-          {signature: entity.data?.signature, printed: contract.printed, unresolved: contract.native?.[sdk.UNRESOLVED_FACT]},
-        ]
+        const {printed, ...contract} = entity.data?.contract ?? {}
+        const facts = JSON.stringify(contract)
+        return [entity.id, {signature: entity.data?.signature, printed, facts, unresolved: contract.native?.[sdk.UNRESOLVED_FACT]}]
       }),
     )
-    result = {ok: true, entities, limitations: extraction.metadata?.limitations ?? []}
+    result = {ok: true, entities, limitations: extraction.metadata?.limitations ?? [], extraction}
   } catch (error) {
     const failure = sdk.failureOf(error)
     result = {ok: false, summary: failure.summary, first: failure.first}
@@ -90,7 +94,8 @@ async function main(argv) {
     }
     if (fixtures) {
       const {FIXTURES} = await import(pathToFileURL(fixturesModule).href)
-      for (const fixture of FIXTURES) rows.push(await measureFixture(scratch, fixture))
+      const {REVIEW_FIXTURES} = await import(pathToFileURL(reviewModule).href)
+      for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES]) rows.push(await measureFixture(scratch, fixture))
     }
   } finally {
     rmSync(scratch, {recursive: true, force: true})
@@ -128,15 +133,17 @@ async function measureRevision(scratch, target, revision, toolchain) {
   const commit = git(repository, ['rev-parse', '--short', `${revision}^{commit}`], {encoding: 'utf8'}).trim()
   const listed = git(repository, ['ls-tree', '-r', '-z', '--name-only', commit], {encoding: 'utf8'}).split('\0').filter(Boolean)
   const inputs = target.definition ? definitionInputs(repository, commit, target.definition, listed) : target.inputs
-  // As the built-in reads a revision from before its inputs were added: none of the paths they declare, no API.
-  if (inputs === undefined || !declaredPaths(inputs).some(file => listed.includes(file))) return {name, commit, absent: true}
+  // As the built-in reads a revision from before its inputs were added: none of the paths they declare, no API. Inputs
+  // that declare no path (the defaults, or patterns alone) say nothing about it, so the revision is read.
+  const declared = inputs === undefined ? [] : declaredPaths(inputs)
+  if (inputs === undefined || (declared.length > 0 && !declared.some(file => listed.includes(file)))) return {name, commit, absent: true}
   const present = withoutMissingEntries(inputs, listed)
   const root = path.join(scratch, `${target.name}-${commit}`)
   mkdirSync(root, {recursive: true})
   execFileSync('tar', ['-x', '-C', root], {input: git(repository, ['archive', '--format=tar', commit]), maxBuffer: MAX_ARCHIVE_BYTES})
   try {
     const context = contextFor(root, listed, present, toolchain ?? repository, commit)
-    return compare(name, commit, scratch, context)
+    return await compare(name, commit, scratch, context)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }
@@ -193,7 +200,7 @@ async function measureFixture(scratch, fixture) {
   try {
     const listed = Object.keys(fixture.files).filter(file => !file.startsWith('node_modules/'))
     const context = contextFor(root, listed, fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}, checkout, 'fixture')
-    return compare(`fixture ${fixture.id}`, 'fixture', scratch, context)
+    return await compare(`fixture ${fixture.id}`, 'fixture', scratch, context)
   } finally {
     rmSync(root, {recursive: true, force: true})
     if (checkout !== repositoryRoot) rmSync(checkout, {recursive: true, force: true})
@@ -215,7 +222,7 @@ function contextFor(root, files, inputs, checkout, commit) {
 }
 
 /** Run each analysis over `context` in a child process, and compare what they drew. */
-function compare(name, commit, scratch, context) {
+async function compare(name, commit, scratch, context) {
   const [checked, syntaxFirst] = MODES.map(mode => {
     const request = path.join(scratch, `${mode}.request.json`)
     const out = path.join(scratch, `${mode}.result.json`)
@@ -232,7 +239,36 @@ function compare(name, commit, scratch, context) {
       rmSync(out, {force: true})
     }
   })
-  return {name, commit, checked: summary(checked), syntaxFirst: summary(syntaxFirst), ...differences(checked, syntaxFirst)}
+  return {
+    name,
+    commit,
+    checked: summary(checked),
+    syntaxFirst: summary(syntaxFirst),
+    ...differences(checked, syntaxFirst),
+    ...(await classified(checked, syntaxFirst)),
+  }
+}
+
+/** The levels api-compatibility gives the changes from the checked extraction to the syntax-first one, counted and listed. */
+async function classified(checked, syntaxFirst) {
+  if (!checked.ok || !syntaxFirst.ok) return {}
+  const {createRulesRuntime} = await import('@githubnext/projections-comparator-runtime')
+  const runtime = createRulesRuntime()
+  const rules = new Uint8Array(readFileSync(comparatorFile))
+  const output = await runtime.compare(rules, {
+    protocolVersion: 0,
+    before: checked.extraction,
+    after: syntaxFirst.extraction,
+    baseline: {},
+    options: {},
+  })
+  const changes = Object.entries(output.metadata?.compatibility?.changes ?? {}).filter(([id]) => !id.startsWith('contains:'))
+  const levels = {breaking: 0, additive: 0, compatible: 0, unknown: 0}
+  for (const [, change] of changes) levels[change.level] = (levels[change.level] ?? 0) + 1
+  const findings = changes
+    .filter(([, change]) => change.level !== 'compatible')
+    .map(([id, change]) => ({id, level: change.level, reason: change.reason}))
+  return {comparator: levels, findings}
 }
 
 function summary(result) {
@@ -257,11 +293,23 @@ function differences(checked, syntaxFirst) {
     const [before, after] = [checked.entities[id].printed, syntaxFirst.entities[id].printed]
     return before !== undefined && after !== undefined && before !== after
   })
+  // `printed` on one side only says nothing in a comparison, so it's counted apart: syntax first lost it, or gained it.
+  const lostPrinted = both.filter(id => checked.entities[id].printed !== undefined && syntaxFirst.entities[id].printed === undefined)
+  const gainedPrinted = both.filter(id => checked.entities[id].printed === undefined && syntaxFirst.entities[id].printed !== undefined)
+  // The contract facts besides `printed`, the marks syntax first adds (`native`) left out: what the rules compare.
+  const withoutNative = text => {
+    const {native: _, ...facts} = JSON.parse(text)
+    return JSON.stringify(facts)
+  }
+  const contracts = both.filter(id => withoutNative(checked.entities[id].facts) !== withoutNative(syntaxFirst.entities[id].facts))
   return {
     onlyChecked: [...ids].filter(id => !syntaxFirst.entities[id]).length,
     onlySyntaxFirst: [...ids].filter(id => !checked.entities[id]).length,
     signatureDiffers: signatures.length,
+    contractDiffers: contracts.length,
     printedDiffers: printed.length,
+    printedLost: lostPrinted.length,
+    printedGained: gainedPrinted.length,
     differing: signatures.map(id => ({
       id,
       checked: checked.entities[id].signature,
@@ -282,14 +330,17 @@ function cost(side) {
 /** The rows as a Markdown table. */
 function table(rows) {
   const header = [
-    '| Revision | Checked | Syntax first | Signatures differ | Printed differs | Only checked / only syntax first | Checked cost | Syntax-first cost |',
-    '|---|---|---|---|---|---|---|---|',
+    '| Revision | Checked | Syntax first | Signatures differ | Contracts differ | Printed differs | Printed on one side (lost / gained) | Only checked / only syntax first | Comparator (breaking / unknown / additive / compatible) | Checked cost | Syntax-first cost |',
+    '|---|---|---|---|---|---|---|---|---|---|---|',
   ]
   const lines = rows.map(row => {
-    if (row.absent) return `| ${row.name} (${row.commit}) | absent | absent | | | | | |`
+    if (row.absent) return `| ${row.name} (${row.commit}) | absent | absent | | | | | | | | |`
     const both = row.signatureDiffers !== undefined
     const only = both ? `${row.onlyChecked} / ${row.onlySyntaxFirst}` : ''
-    return `| ${row.name} (${row.commit}) | ${outcome(row.checked)} | ${outcome(row.syntaxFirst)} | ${row.signatureDiffers ?? ''} | ${row.printedDiffers ?? ''} | ${only} | ${cost(row.checked)} | ${cost(row.syntaxFirst)} |`
+    const oneSided = both ? `${row.printedLost} / ${row.printedGained}` : ''
+    const levels = row.comparator
+    const verdict = levels ? `${levels.breaking} / ${levels.unknown} / ${levels.additive} / ${levels.compatible}` : ''
+    return `| ${row.name} (${row.commit}) | ${outcome(row.checked)} | ${outcome(row.syntaxFirst)} | ${row.signatureDiffers ?? ''} | ${row.contractDiffers ?? ''} | ${row.printedDiffers ?? ''} | ${oneSided} | ${only} | ${verdict} | ${cost(row.checked)} | ${cost(row.syntaxFirst)} |`
   })
   return [...header, ...lines].join('\n')
 }

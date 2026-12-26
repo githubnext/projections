@@ -1,59 +1,9 @@
 import assert from 'node:assert/strict'
-import {cpSync, realpathSync} from 'node:fs'
-import {createRequire} from 'node:module'
-import path from 'node:path'
-import test, {type TestContext} from 'node:test'
-import {fileURLToPath} from 'node:url'
-import {
-  ANALYSIS,
-  type AnalysisMode,
-  extract,
-  type Extraction,
-  type ExtractorContext,
-  UNRESOLVED_FACT,
-} from '@githubnext/projections-sdk/extractors/typescript-public-api'
-import {scratch, writeFiles} from './typescript-public-api/package.ts'
-import {FIXTURES, type Files, type Fixture, type Outcome} from './typescript-public-api/syntax-first.ts'
-
-// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
-const repositoryCheckout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)))
-
-/**
- * A checkout of a fixture's own (`lent`), holding its files and the workspace's `typescript`, copied as a package
- * manager installs it: the extractor refuses a compiler that resolves outside the checkout.
- */
-function lendingCheckout(t: TestContext, fixture: Fixture & {lent: Files}): string {
-  const directory = scratch(t, `syntax-first-${fixture.id}-checkout-`)
-  writeFiles(directory, fixture.lent)
-  const compiler = path.dirname(createRequire(import.meta.url).resolve('typescript/package.json'))
-  cpSync(compiler, path.join(directory, 'node_modules/typescript'), {recursive: true})
-  return directory
-}
-
-/** The request for a fixture written at `root`: its tracked files, outside `node_modules`, and its inputs. */
-function contextFor(root: string, fixture: Fixture, checkout: string): ExtractorContext {
-  const inputs = fixture.inputs ?? {entrypoints: {'.': 'src/index.ts'}}
-  return {
-    extractor: 'typescript-public-api',
-    files: Object.keys(fixture.files).filter(file => !file.startsWith('node_modules/')),
-    toolchain: {checkout},
-    input: {
-      protocolVersion: 0,
-      projection: {id: 'api', definition: {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs}},
-      repository: {root, mode: 'materialized', revision: {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false}},
-      capabilities: {trusted: false, network: false},
-    },
-  }
-}
-
-/** A fixture's extraction under `mode`, or what failed. */
-async function outcome(root: string, fixture: Fixture, mode: AnalysisMode, checkout: string): Promise<Extraction | Error> {
-  try {
-    return await extract(contextFor(root, fixture, checkout), undefined, {mode})
-  } catch (error) {
-    return error instanceof Error ? error : new Error(String(error))
-  }
-}
+import test from 'node:test'
+import {ANALYSIS, type Extraction, UNRESOLVED_FACT} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {FIXTURES, type Outcome} from './typescript-public-api/syntax-first.ts'
+import {REVIEW_FIXTURES} from './typescript-public-api/syntax-first-review.ts'
+import {afterPackage, extracted, lendingCheckout, repositoryCheckout} from './typescript-public-api/syntax-first-context.ts'
 
 /** The most a fixture's two extractions may take: far more than any does, far less than an exponential one. */
 const FIXTURE_TIMEOUT_MS = 120_000
@@ -64,6 +14,16 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** An entity's ID after the package and subpath, each part decoded (`* from "zod"`, `Options:instance:app`). */
 const localId = (id: string): string => id.split(':').slice(3).map(decodeURIComponent).join(':')
+
+/** Every entity an extraction draws, by subpath, each by its ID after the package and subpath, in order. */
+function idsBySubpath(extraction: Extraction): Record<string, string[]> {
+  const ids: Record<string, string[]> = {}
+  for (const entity of extraction.entities) {
+    const [subpath = '', ...rest] = afterPackage(entity.id).split(':')
+    ids[subpath] = [...(ids[subpath] ?? []), rest.join(':')].toSorted()
+  }
+  return ids
+}
 
 /** Each entity's signature, by its ID after the package and subpath. */
 const signatures = (extraction: Extraction): Map<string, unknown> =>
@@ -81,15 +41,13 @@ function marks(extraction: Extraction): Record<string, unknown> {
   )
 }
 
-for (const fixture of FIXTURES) {
+for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES]) {
   // A bounded run: the nested-types fixture took minutes when every expansion was rendered again (seconds now).
   test(`syntax first: ${fixture.title} (${fixture.id})`, {timeout: FIXTURE_TIMEOUT_MS}, async t => {
-    const root = scratch(t, `syntax-first-${fixture.id}-`)
-    writeFiles(root, fixture.files)
     const {lent} = fixture
-    const checkout = lent === undefined ? repositoryCheckout : lendingCheckout(t, {...fixture, lent})
-    const checked = await outcome(root, fixture, ANALYSIS.checked, checkout)
-    const syntaxFirst = await outcome(root, fixture, ANALYSIS.syntaxFirst, checkout)
+    const checkout = lent === undefined ? repositoryCheckout : lendingCheckout(t, fixture.id, lent)
+    const checked = await extracted(t, fixture.id, fixture.files, fixture.inputs, ANALYSIS.checked, checkout)
+    const syntaxFirst = await extracted(t, fixture.id, fixture.files, fixture.inputs, ANALYSIS.syntaxFirst, checkout)
     assert.equal(outcomeOf(checked), fixture.checked, `checked: ${checked instanceof Error ? checked.message : 'extracted'}`)
     assert.equal(
       outcomeOf(syntaxFirst),
@@ -97,6 +55,12 @@ for (const fixture of FIXTURES) {
       `syntax first: ${syntaxFirst instanceof Error ? syntaxFirst.message : 'extracted'}`,
     )
     if (syntaxFirst instanceof Error) return
+    // Every entity it draws, those beside what didn't resolve too: none lost, none invented.
+    assert.ok(fixture.ids, 'a fixture syntax first extracts lists every entity it draws (`ids`)')
+    assert.deepEqual(
+      idsBySubpath(syntaxFirst),
+      Object.fromEntries(Object.entries(fixture.ids).map(([subpath, ids]) => [subpath, ids.toSorted()])),
+    )
     // Every declaration that uses a type that didn't resolve is marked with its names, and nothing else is.
     assert.deepEqual(marks(syntaxFirst), fixture.marked ?? {})
     const limitations = syntaxFirst.metadata?.limitations

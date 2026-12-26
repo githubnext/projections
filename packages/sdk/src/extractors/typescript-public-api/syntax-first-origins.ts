@@ -56,9 +56,10 @@ export function unresolvedSite(
   resolved: TypeScript.Symbol | undefined,
   site: TypeScript.Declaration | undefined,
 ): {unresolvedAt?: TypeScript.Declaration} {
-  if (api.analysis.mode !== ANALYSIS.syntaxFirst || !site || resolved?.declarations?.length) return {}
+  if (api.analysis.mode !== ANALYSIS.syntaxFirst || !site || (resolved?.declarations?.length ?? 0) > 0) return {}
   const deepest = hops(api.analysis.compiler, checker, site).at(-1)
-  return deepest ? {unresolvedAt: deepest} : {}
+  if (deepest) return {unresolvedAt: deepest}
+  else return {}
 }
 
 /** The module an import or export around `site` names (`'./generated'`), if any. */

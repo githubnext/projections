@@ -211,6 +211,8 @@ missing contracts or an unrecognized ecosystem.
 | A declaration changes and no rule explains it | `unknown` | `unclassified` |
 | A declaration as its toolchain prints it (`contract.printed`) changes, and no finding beside it is breaking | `unknown` | `printed` |
 | A modified declaration uses types that didn't resolve on either side (`contract.native.unresolved`), and no finding is breaking | `unknown`; a breaking finding stands alone | `unresolved` |
+| A modified export whose target didn't resolve on either side (a `re-export` of `<unresolved>`) | `unknown`, whatever changed | `unresolved` |
+| A member is on one side only, and its container's other side has bases that didn't resolve (`contract.native.incomplete`) | `unknown`, not removed or added | `unresolved` |
 
 `contract.printed` is the declaration as the ecosystem's own toolchain prints
 it, such as TypeScript's declaration emit
@@ -228,6 +230,15 @@ failing. The rules compare only what the extractor could read, so a finding that
 isn't breaking can't be trusted for such a declaration, and its change is
 `unknown`, never `compatible`. Unlike `printed`, the mark on one side only is a
 real difference: a type resolved on one side and not the other.
+
+Beside the mark, syntax first records what it leaves uncertain:
+`contract.native.incomplete`, the bases a class's or interface's members come
+from that didn't resolve, so a member it lacks may still be inherited; and
+`contract.native.origins`, where an export that didn't resolve comes from (the
+name it asks a module for, the module, the files and whether it is type-only),
+so changing what it asks for is a change under the same public name. Neither is
+a change on one side only, as `printed` isn't: an extraction from before they
+were recorded says nothing about them.
 
 ## Each ecosystem's rules
 

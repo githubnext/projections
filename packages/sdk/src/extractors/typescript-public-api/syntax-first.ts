@@ -48,8 +48,8 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
   const source = at.getSourceFile()
   const place = {file: source.fileName, line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1}
   if (item.star !== undefined) {
-    if (!api.has(item.id))
-      api.drawUnresolved(unresolvedEntity(api, item, site, signature), [{name: `import(${JSON.stringify(item.star)})`, ...place}])
+    const mark = {name: `import(${JSON.stringify(item.star)})`, ...place}
+    if (!api.has(item.id)) api.drawUnresolved(unresolvedEntity(api, item, site, signature), [mark])
     return
   }
   const origin = originOf(api, item, site)

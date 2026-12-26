@@ -336,7 +336,10 @@ top in a custom extractor, without forking or patching the built-in.
   inferred types, and a type that doesn't resolve is marked on the declaration
   that uses it (`contract.native.unresolved`, the names as written) and listed
   in `metadata.limitations` instead of failing the extraction. Only an entry
-  point that can't be found or parsed fails it. See the
+  point that can't be found or parsed fails it. A class or interface whose bases
+  didn't resolve records them (`contract.native.incomplete`), and an export
+  whose target didn't resolve records where it comes from
+  (`contract.native.origins`). See the
   [proposal](../../../docs/design/typescript-public-api-syntax-first.md); the
   built-in's default is unchanged.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an

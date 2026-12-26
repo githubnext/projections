@@ -20,6 +20,17 @@
       }
     },
     {
+      "name": "machine-wildcard",
+      "repository": ".",
+      "revisions": ["HEAD", "v0.10.0"],
+      "inputs": {
+        "tsconfig": "packages/machine/tsconfig.json",
+        "entrypoints": {
+          "./*": "packages/machine/src/*.ts"
+        }
+      }
+    },
+    {
       "name": "renderer-kit",
       "repository": ".",
       "revisions": ["HEAD", "v0.10.0", "6e27a4412", "e0deede2d"],

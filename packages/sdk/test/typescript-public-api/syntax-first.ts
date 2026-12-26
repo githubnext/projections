@@ -31,6 +31,12 @@ export interface Fixture {
   readonly marked?: Readonly<Record<string, readonly string[]>>
   /** Entities, by their ID after the package and subpath, whose syntax-first signature is exactly checked's. */
   readonly sameAsChecked?: readonly string[]
+  /**
+   * Every entity syntax first draws, by subpath, each by its ID after the package and subpath: the declarations that
+   * use what didn't resolve and the healthy ones beside them, so an extraction that loses or invents one fails. Required
+   * of every fixture syntax first extracts.
+   */
+  readonly ids?: Readonly<Record<string, readonly string[]>>
   /** Syntax-first signatures, by the entity's ID after the package and subpath. */
   readonly signatures?: Readonly<Record<string, string>>
   /**
@@ -40,12 +46,12 @@ export interface Fixture {
   readonly lent?: Files
 }
 
-const manifest = (name: string): string => JSON.stringify({name, type: 'module'})
-const strict = {strict: true, module: 'nodenext', moduleResolution: 'nodenext', target: 'es2022', noEmit: true}
-const tsconfig = (compilerOptions: Record<string, unknown> = {}, rest: Record<string, unknown> = {}): string =>
+export const manifest = (name: string): string => JSON.stringify({name, type: 'module'})
+export const strict = {strict: true, module: 'nodenext', moduleResolution: 'nodenext', target: 'es2022', noEmit: true}
+export const tsconfig = (compilerOptions: Record<string, unknown> = {}, rest: Record<string, unknown> = {}): string =>
   JSON.stringify({compilerOptions: {...strict, skipLibCheck: true, ...compilerOptions}, include: ['src'], ...rest})
 /** An installed package of declarations alone. */
-const installed = (name: string, declarations: string): Files => ({
+export const installed = (name: string, declarations: string): Files => ({
   [`node_modules/${name}/package.json`]: JSON.stringify({name, version: '1.0.0', types: 'index.d.ts'}),
   [`node_modules/${name}/index.d.ts`]: declarations,
 })
@@ -80,9 +86,20 @@ function nestedTypes(count: number): string {
   return `${lines.join('\n')}\n`
 }
 
+/** The entities the nested-types fixture draws: each fourth type's exported interface, with its members, and function. */
+function nestedIds(count: number): string[] {
+  const ids: string[] = []
+  for (let index = 0; index < count; index += 4) {
+    ids.push(`E${index}`, `E${index}:instance:a`, `E${index}:instance:b`, `E${index}:instance:c`, `f${index}`)
+  }
+  return ids
+}
+
 /** How many kinds of element, and of helper, the recursive-types fixture declares, each naming the union of all elements. */
 export const RECURSIVE_KINDS = 8
 export const RECURSIVE_HELPERS = 3
+/** How many exported functions the recursive-types fixture declares, each using the union. */
+export const RECURSIVE_OPS = 40
 
 /**
  * Unexported element and helper types that all name each other through one union, as a drawing application's scene
@@ -103,7 +120,7 @@ function recursiveTypes(kinds: number, helpers: number): string {
     elements.push(`Kind${index}Element`)
   }
   lines.push(`type Element = ${elements.join(' | ')}`)
-  for (let index = 0; index < 40; index++) {
+  for (let index = 0; index < RECURSIVE_OPS; index++) {
     lines.push(`export function op${index}(element: Element, helper: Helper${index % helpers}): Element | null { return null }`)
   }
   return `${lines.join('\n')}\n`
@@ -144,6 +161,18 @@ export const VERSION = '1.0.0'
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'ServeOptions',
+        'ServeOptions:instance:app',
+        'ServeOptions:instance:middleware',
+        'ServeOptions:instance:port',
+        'Server',
+        'Server:constructor',
+        'VERSION',
+        'serve',
+      ],
+    },
     marked: {
       Server: ['Hono'],
       'ServeOptions:instance:app': ['Hono'],
@@ -169,6 +198,9 @@ export function connect(url: string): Promise<void> {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['PrismaClient', 'User', 'connect', 'greet'],
+    },
     marked: {
       PrismaClient: ['import("./generated/client.js").PrismaClient'],
       User: ['import("./generated/client.js").User'],
@@ -193,6 +225,9 @@ export interface PageData {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['PageData', 'PageData:instance:title', 'load'],
+    },
     marked: {load: ['Session']},
   },
   {
@@ -205,6 +240,7 @@ export interface PageData {
 export function handle(env: Env): Response {
   return new Response(env.name)
 }
+export const RUNTIME = 'worker'
 `,
       ...installed(
         '@fixture/runtime',
@@ -219,6 +255,9 @@ export interface Binding extends Env {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['RUNTIME', 'handle'],
+    },
   },
   {
     id: 'ignored-optional-peer',
@@ -244,6 +283,9 @@ export interface BuildOptions {
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['SiteConfig', 'SiteConfig:instance:devtools', 'SiteConfig:instance:minify', 'SiteConfig:instance:root'],
+    },
     marked: {'SiteConfig:instance:devtools': ['DevToolsConfig']},
   },
   {
@@ -260,6 +302,9 @@ export function close(): void {}
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['close', 'connect'],
+    },
     marked: {connect: ['Transport']},
   },
   {
@@ -271,10 +316,16 @@ export function close(): void {}
       'src/index.ts': `export function toStatic(app, options?: {dir: string}): Promise<void> {
   return Promise.resolve()
 }
+export function version(): string {
+  return '1.0.0'
+}
 `,
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['toStatic', 'version'],
+    },
   },
   {
     id: 'type-error-in-implementation',
@@ -286,10 +337,16 @@ export function close(): void {}
   const label: string = values.length
   return values.reduce((sum, value) => sum + value, 0)
 }
+export function mean(values: readonly number[]): number {
+  return values.length
+}
 `,
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['mean', 'total'],
+    },
   },
   {
     id: 'non-typescript-module',
@@ -304,7 +361,11 @@ export function mount(selector: string): void {}
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
-    marked: {Devtools: ['import("./Devtools.vue").Devtools']},
+    ids: {
+      '.': ['Devtools', 'mount'],
+    },
+    // Marked with what it asks the module for (`default`), not the name it's exported by.
+    marked: {Devtools: ['import("./Devtools.vue").default']},
   },
   {
     id: 'whole-program',
@@ -321,6 +382,9 @@ export function mount(selector: string): void {}
     inputs: {tsconfig: 'tsconfig.json'},
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['total'],
+    },
   },
   {
     id: 'unbuilt-entry-point',
@@ -374,6 +438,21 @@ export function onPosition(handler: ({position}: {position: number}) => void, {a
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'Context',
+        'Context:instance:id',
+        'Plugin',
+        'Plugin:instance:load',
+        'Plugin:instance:name',
+        'Plugin:instance:renderError',
+        'PluginOption',
+        'RunnerOptions',
+        'RunnerOptions:instance:debug',
+        'RunnerOptions:instance:list',
+        'onPosition',
+      ],
+    },
     sameAsChecked: [
       'Plugin:instance:renderError',
       'Plugin:instance:load',
@@ -398,6 +477,9 @@ export function go(route: AppRouteId): void {}
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['Load', 'Load:instance:route', 'RouteId', 'go'],
+    },
     signatures: {
       Load: 'interface Load<RouteId extends import("./shape.js").RouteId | null = import("./shape.js").RouteId | null>',
       go: 'go(route: RouteId): void',
@@ -424,6 +506,22 @@ export function narrow<B extends core.SomeType>(value: B): B { return value }
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'Client',
+        'Client:instance:socket',
+        'MinifyOptions',
+        'MinifyOptions:instance:compress',
+        'MinifyOptions:instance:mangle',
+        'SomeType',
+        'WebSocket',
+        'WebSocket:constructor',
+        'WebSocket:instance:client',
+        'WebSocketAlias',
+        'WebSocketAlias:instance:protocol',
+        'narrow',
+      ],
+    },
     signatures: {
       'Client:instance:socket': 'socket: WebSocketAlias',
       MinifyOptions: 'interface MinifyOptions extends import("@fixture/core").MinifyOptions',
@@ -447,6 +545,21 @@ export declare class Channel { readonly name: string }
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'Channel',
+        'Channel:constructor',
+        'Channel:instance:name',
+        'Client',
+        'Client:instance:channel',
+        'Client:instance:socket',
+        'Socket',
+        'Socket:constructor',
+        'Socket:instance:protocol',
+        'SocketExport',
+        'SocketExport:instance:local',
+      ],
+    },
     signatures: {
       'Client:instance:socket': 'socket: SocketExport',
       'Client:instance:channel': 'channel: import("./local.js").Channel',
@@ -466,6 +579,9 @@ export = WebSocket
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['WebSocket', 'WebSocket:constructor', 'WebSocket:instance:onmessage'],
+    },
     signatures: {'WebSocket:instance:onmessage': 'onmessage: ((event: WebSocket.MessageEvent) => void) | null'},
   },
   {
@@ -482,6 +598,9 @@ export interface Client { event: Lib.Event }
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['Client', 'Client:instance:event', 'Event'],
+    },
     signatures: {'Client:instance:event': 'event: import("@fixture/event-lib").Event'},
   },
   {
@@ -497,6 +616,18 @@ export interface Resolved extends Required<Omit<BuildOptions, 'omitted'>> {}
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'BuildOptions',
+        'BuildOptions:instance:mode',
+        'BuildOptions:instance:omitted',
+        'BuildOptions:instance:target',
+        'Resolved',
+        'Resolved:instance:mode',
+        'Resolved:instance:target',
+        'Target',
+      ],
+    },
     sameAsChecked: ['BuildOptions:instance:target', 'Resolved:instance:target'],
     // \`string & {}\` keeps the literals beside it, as the compiler does.
     signatures: {'BuildOptions:instance:mode': 'mode?: "fast" | "slow" | string & {}'},
@@ -516,6 +647,9 @@ declare namespace Events { interface MouseEvent<T = Element> { target: T } }
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['MenuProps'],
+    },
     signatures: {MenuProps: 'type MenuProps = { onSelect?: (event: import("umd-events").MouseEvent<HTMLAnchorElement>) => void }'},
   },
   {
@@ -543,6 +677,9 @@ interface Mode { slow: boolean }
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['Options', 'Options:instance:compress', 'Options:instance:map', 'Options:instance:mode'],
+    },
     signatures: {
       Options: 'interface Options extends Options$1',
       'Options:instance:mode': 'mode?: import("@fixture/chunked/shared").Mode',
@@ -572,6 +709,9 @@ export {Options as a}
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['Options', 'Options:instance:compress', 'Options:instance:map'],
+    },
     signatures: {Options: 'interface Options extends Options$1'},
   },
   {
@@ -587,6 +727,9 @@ export function insert(type: Exclude<Node['metadata']['type'], 'module'>, ids: N
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['insert'],
+    },
     signatures: {
       insert:
         'insert(type: Exclude<({ id: string } & { metadata: { type: "controller" | "provider" } } | { id: string } & { metadata: { type: "module" } })["metadata"]["type"], "module">, ids: Array<({ id: string } & { metadata: { type: "controller" | "provider" } } | { id: string } & { metadata: { type: "module" } })["id"]>): void',
@@ -632,6 +775,18 @@ export function fail(status, reason) {
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'ActionFailure',
+        'ActionFailure:instance:data',
+        'ActionFailure:instance:status',
+        'ParseUUIDPipe',
+        'ParseUUIDPipe:constructor',
+        'ParseUUIDPipe:instance:isUUID',
+        'ParseUUIDPipe:static:patterns',
+        'fail',
+      ],
+    },
     sameAsChecked: ['ParseUUIDPipe:instance:isUUID', 'fail'],
   },
   {
@@ -645,6 +800,9 @@ export function fail(status, reason) {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': ['* from "@fixture/missing-runtime"', '* from "@fixture/missing-schemas/v4"', 'local', 'ok'],
+    },
     marked: {
       '* from "@fixture/missing-runtime"': ['import("@fixture/missing-runtime")'],
       '* from "@fixture/missing-schemas/v4"': ['import("@fixture/missing-schemas/v4")'],
@@ -667,6 +825,22 @@ export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>>
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'FilteredAlias',
+        'FilteredAlias:instance:filter',
+        'FilteredInputProps',
+        'FilteredInputProps:instance:block',
+        'FilteredInputProps:instance:filter',
+        'TextInputAlias',
+        'TextInputProps',
+        'TextInputProps:instance:block',
+        'ViaAlias',
+        'ViaAlias:instance:block',
+        'ViaAlias:instance:extra',
+        'ViaAlias:instance:own',
+      ],
+    },
     // No index signatures: a base that didn't resolve gives every key one, which no source declares.
     marked: {
       FilteredAlias: ['InputAttributes', 'TextInputAlias'],
@@ -686,6 +860,7 @@ export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>>
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {'.': Array.from({length: RECURSIVE_OPS}, (_, index) => `op${index}`)},
   },
   {
     id: 'unresolved-names-in-recursive-unexported-types',
@@ -704,6 +879,18 @@ export class Editor { select(element: Element): Helper | null { return null } cl
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    ids: {
+      '.': [
+        'Editor',
+        'Editor:constructor',
+        'Editor:instance:clear',
+        'Editor:instance:select',
+        'Scene',
+        'Scene:instance:first',
+        'Scene:instance:plain',
+        'Scene:instance:second',
+      ],
+    },
     // Each member is marked with what it met itself, though an earlier one met the same names.
     marked: {
       'Editor:instance:select': ['Handle', 'Point'],
@@ -721,5 +908,6 @@ export class Editor { select(element: Element): Helper | null { return null } cl
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    ids: {'.': nestedIds(NESTED_TYPES)},
   },
 ]

@@ -84,12 +84,12 @@ export const INCOMPLETE_FACT = 'incomplete'
  */
 export function markExport(
   api: Api,
-  id: string,
+  exported: string,
   checker: TypeScript.TypeChecker,
   symbol: TypeScript.Symbol,
   unresolved: readonly Unresolved[],
 ): void {
   const bases = distantBases(api, checker, symbol)
-  api.mark(id, [...unresolved, ...bases])
-  api.note(id, INCOMPLETE_FACT, [...new Set(bases.map(item => item.name))].toSorted())
+  api.mark(exported, [...unresolved, ...bases])
+  api.note(exported, INCOMPLETE_FACT, [...new Set(bases.map(item => item.name))].toSorted())
 }

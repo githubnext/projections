@@ -4,19 +4,12 @@ import {
   analysisFailure,
   code,
   describeExport,
-  entryModule,
-  entrySource,
   evidence,
-  exportedSymbols,
   extraction,
   ExtractorFailure,
   foundPackage,
-  hasRuntimeSurface,
-  id,
-  isTypeOnlyExport,
   MemberNodes,
   native,
-  resolve,
   selectTypeScript,
   slash,
   ignoredTypes,
@@ -25,7 +18,6 @@ import {
   toleratedErrorsText,
   toleratedWarning,
   apiEntries,
-  wildcardReporters,
   type Diagnostic,
   type Entity,
   type Extraction,
@@ -36,11 +28,11 @@ import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../e
 import {inTurn} from '../turns.ts'
 import {ANALYSIS, analyzeNow, type Analysis, type AnalysisMode} from './analysis.ts'
 import {options, type Options} from './options.ts'
-import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
+import {Api, ENTITY, RESERVED, type ApiContext, type Export} from './api.ts'
 import {builtInLimitations, CHECKED_ANALYSIS, ECOSYSTEM, SCHEMA, written} from './outcome.ts'
 import {declareUnresolved, localized} from './syntax-first.ts'
 import {markExport} from './syntax-first-exports.ts'
-import {exportId, exportsOf, reporting} from './exports-of.ts'
+import {exportsOf, reporting} from './exports-of.ts'
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
 import {newReporters, strippedExport} from './internal-exports.ts'

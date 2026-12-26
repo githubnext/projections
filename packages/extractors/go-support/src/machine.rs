@@ -92,6 +92,12 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
 /// private `GOPATH` and `GOTMPDIR` in `scratch`, and, without the runner's, private caches there too.
 fn isolated(cx: &Context, scratch: &Path) -> BTreeMap<String, String> {
     let mut environment = cx.environment(&[]);
+    // Windows spells it `Path`, as it was received: one `PATH`, which both lookups here read.
+    if let Some(name) = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned()
+        && let Some(path) = environment.remove(&name)
+    {
+        environment.insert("PATH".into(), path);
+    }
     environment.retain(|name, _| !name.starts_with("GO") || ["GOCACHE", "GOMODCACHE"].contains(&name.as_str()));
     let private = |name: &str| scratch.join(name).to_string_lossy().into_owned();
     environment.entry("GOCACHE".into()).or_insert_with(|| private("cache"));

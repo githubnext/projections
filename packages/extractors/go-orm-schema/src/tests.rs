@@ -283,6 +283,12 @@ fn conventions_are_checked_when_the_definition_loads() {
         "{found:?}"
     );
     assert!(found.iter().any(|p| p.starts_with("/inputs/conventions/fields: ")), "{found:?}");
+    // So is it by the built-in run as a command, even on a revision without Go source, which needs no Go.
+    let root = scratch(&[("README.md", "# Shop\n")]);
+    let cx = context(&root, json!({"conventions": {"naming": {"tables": {"name": "name"}}}})).with_tools(|_| unreachable!("no Go runs"));
+    let failed = projections_extractor_sdk::Failed::summarized(&collect(&cx).unwrap_err(), projections_extractor_sdk::Summaries::Sdk);
+    assert_eq!(failed.summary, projections_extractor_conventions::INVALID);
+    fs::remove_dir_all(&root).unwrap();
     // A CEL hook is refused, pointing at a stage of the team's own.
     let problems = check_inputs(&json!({"conventions": {"naming": {"tables": {"name": "'sales_' + name"}}}})).unwrap_err();
     assert_eq!(problems.0[0].pointer, "/inputs/conventions/naming/tables/name");

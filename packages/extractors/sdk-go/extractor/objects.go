@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 )
 
 // gitObjectsMode is the Repository.Mode in which the runner gives the revision as Git objects, with nothing on disk.
@@ -94,6 +95,9 @@ func openGitObjects(directory, tree string) (*gitObjects, error) {
 		// What Git wrote is the run's log, never the failure the extractor reports.
 		os.Stderr.Write(stderr.Bytes())
 		return nil, fmt.Errorf("git exited with exit code %d", exited.ExitCode())
+	}
+	if !utf8.Valid(listing) {
+		return nil, errors.New("Git tree paths are not UTF-8")
 	}
 	entries := map[string]treeEntry{}
 	for _, line := range strings.Split(string(listing), "\x00") {

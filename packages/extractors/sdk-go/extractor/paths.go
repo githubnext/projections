@@ -110,7 +110,8 @@ func readBeneath(root, normalized, given string, max int) ([]byte, error) {
 		return nil, fmt.Errorf("Cannot open %s: %w", path, err)
 	}
 	defer within.Close()
-	file, err := within.Open(filepath.FromSlash(normalized))
+	// Never waiting on a FIFO swapped in for the file: it is refused as no regular file below.
+	file, err := within.OpenFile(filepath.FromSlash(normalized), os.O_RDONLY|nonblocking, 0)
 	if err != nil {
 		return nil, fmt.Errorf("Cannot open %s: %w", path, err)
 	}

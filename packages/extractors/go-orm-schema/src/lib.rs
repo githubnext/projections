@@ -100,7 +100,10 @@ const INSTALL_GO: &str =
 pub const PROGRAM: &str = "./cmd/go-orm-schema";
 
 pub fn collect(cx: &Context) -> Result<Value> {
-    let paths = checked_paths(&cx.definition()["inputs"])?;
+    let inputs = &cx.definition()["inputs"];
+    let paths = checked_paths(inputs)?;
+    // Checked here too, as the program checks them, so a revision without Go source refuses what one with it refuses.
+    check_inputs(inputs).map_err(|problems| anyhow::Error::from(problems.invalid()))?;
     if absent_subject(cx, paths.as_deref())? {
         return absent();
     }

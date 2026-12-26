@@ -166,3 +166,24 @@ func TestReadsFromSeveralGoroutinesShareOneListing(t *testing.T) {
 	}
 	group.Wait()
 }
+
+func TestATreeWhosePathsArentUTF8IsRefused(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	repository := t.TempDir()
+	git(t, repository, "init", "-q")
+	command := exec.Command("git", "hash-object", "-w", "--stdin")
+	command.Dir = repository
+	command.Stdin = strings.NewReader("package x\n")
+	blob, err := command.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	git(t, repository, "update-index", "--add", "--cacheinfo", "100644,"+strings.TrimSpace(string(blob))+",x\xff.go")
+	tree := git(t, repository, "write-tree")
+	request := readRequest(t, map[string]any{"mode": "git-objects",
+		"git": map[string]any{"directory": filepath.Join(repository, ".git"), "tree": tree}})
+	_, err = request.Files()
+	refused(t, err, "Git tree paths are not UTF-8")
+}

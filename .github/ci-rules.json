@@ -179,7 +179,7 @@
       }
     },
     "platform-dependent": {
-      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths (their tests included), the .NET SDK's no-follow reads, Swift symbol graph locations (their tests included), packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths (their tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {

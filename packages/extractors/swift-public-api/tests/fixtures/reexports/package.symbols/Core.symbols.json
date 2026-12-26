@@ -1,0 +1,265 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Swift version 6.4.1 (swift-6.4.1-RELEASE)"
+ },
+ "module": {
+  "name": "Core",
+  "platform": {
+   "architecture": "x86_64",
+   "environment": "gnu",
+   "vendor": "unknown",
+   "operatingSystem": {
+    "name": "linux"
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.struct",
+    "displayName": "Structure"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount"
+   ],
+   "names": {
+    "title": "Amount",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Amount"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "struct"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "Amount"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "struct"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "Amount"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 0,
+     "character": 14
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV5centsSivp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount",
+    "cents"
+   ],
+   "names": {
+    "title": "cents",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "cents"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "cents"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 1,
+     "character": 15
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.init",
+    "displayName": "Initializer"
+   },
+   "identifier": {
+    "precise": "s:4Core6AmountV5centsACSi_tcfc",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Amount",
+    "init(cents:)"
+   ],
+   "names": {
+    "title": "init(cents:)",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "init"
+     },
+     {
+      "kind": "text",
+      "spelling": "("
+     },
+     {
+      "kind": "externalParam",
+      "spelling": "cents"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Int",
+      "preciseIdentifier": "s:Si"
+     },
+     {
+      "kind": "text",
+      "spelling": ")"
+     }
+    ]
+   },
+   "functionSignature": {
+    "parameters": [
+     {
+      "name": "cents",
+      "declarationFragments": [
+       {
+        "kind": "identifier",
+        "spelling": "cents"
+       },
+       {
+        "kind": "text",
+        "spelling": ": "
+       },
+       {
+        "kind": "typeIdentifier",
+        "spelling": "Int",
+        "preciseIdentifier": "s:Si"
+       }
+      ]
+     }
+    ]
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "init"
+    },
+    {
+     "kind": "text",
+     "spelling": "("
+    },
+    {
+     "kind": "externalParam",
+     "spelling": "cents"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Int",
+     "preciseIdentifier": "s:Si"
+    },
+    {
+     "kind": "text",
+     "spelling": ")"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Core/Core.swift",
+    "position": {
+     "line": 2,
+     "character": 11
+    }
+   }
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "memberOf",
+   "source": "s:4Core6AmountV5centsSivp",
+   "target": "s:4Core6AmountV"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:4Core6AmountV5centsACSi_tcfc",
+   "target": "s:4Core6AmountV"
+  }
+ ]
+}

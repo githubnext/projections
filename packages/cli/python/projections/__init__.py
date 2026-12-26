@@ -39,6 +39,7 @@ from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
 from ._publish import _over_bound, _publish, _publish_to
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
+from ._streams import _lf_output
 from ._subject import _anchor, _anchor_name, _glob, _matches_any, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 from ._tools import (
@@ -383,8 +384,10 @@ def read_request(stream=None):
     if stream is None:
         stream = sys.stdin
     if stream is sys.stdin:
-        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report.
+        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report,
+        # and what it writes ends each line with `\n` on every platform.
         _report_failures()
+        _lf_output()
     if stream.isatty():
         raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()

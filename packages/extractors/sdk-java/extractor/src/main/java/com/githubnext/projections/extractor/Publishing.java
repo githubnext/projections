@@ -50,8 +50,10 @@ final class Publishing {
             }
             Path file = Path.of(target.file());
             Path temporary = Path.of(target.file() + ".tmp");
+            // Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner,
+            // whose user a container engine may map the extractor's away from (rootless Podman's does).
             if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-                Files.createFile(temporary, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                Files.createFile(temporary, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-r--r--")));
                 Files.write(temporary, document, StandardOpenOption.WRITE);
             } else {
                 Files.write(temporary, document, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);

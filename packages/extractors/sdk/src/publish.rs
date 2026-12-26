@@ -33,8 +33,10 @@ impl Target {
         let temporary = PathBuf::from(temporary);
         let mut options = fs::OpenOptions::new();
         options.write(true).create_new(true);
+        // Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose
+        // user a container engine may map the extractor's away from (rootless Podman's does).
         #[cfg(unix)]
-        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o644);
         let mut file = options.open(&temporary)?;
         file.write_all(document)?;
         drop(file);

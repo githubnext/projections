@@ -27,9 +27,11 @@ internal static class Publishing
 
         var temporary = target.File + ".tmp";
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        // Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose
+        // user a container engine may map the extractor's away from (rootless Podman's does).
         if (!OperatingSystem.IsWindows())
         {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
         }
 
         using (var file = new FileStream(temporary, options))

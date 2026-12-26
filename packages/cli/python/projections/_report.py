@@ -260,7 +260,9 @@ def _publish(encoded):
         return
     file = _result[0]["file"]
     temporary = f"{file}.tmp"
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
+    # Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose
+    # user a container engine may map the extractor's away from (rootless Podman's does).
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
     with os.fdopen(descriptor, "wb") as written:
         written.write(encoded)
     os.replace(temporary, file)

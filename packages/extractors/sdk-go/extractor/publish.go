@@ -14,8 +14,8 @@ import (
 // to the file the request names in `result`, written beside it and renamed to it once, so nothing else the process
 // prints can mix with it; else to stdout, as the runner reads it from an extractor that doesn't publish one.
 
-// resultFileMode is the mode of the result file: read and written by its owner alone.
-const resultFileMode = 0o600
+// resultFileMode is the mode of the result file: readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose user a container engine may map the extractor's away from (rootless Podman's does).
+const resultFileMode = 0o644
 
 // resultTarget is where the runner asked for the document, once [ReadRequest] read a request naming a file. Held by
 // resultOnce, as the document it publishes is.

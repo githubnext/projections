@@ -11,10 +11,11 @@ public sealed partial class Request
 
     /// <summary>
     /// Whether <paramref name="path"/>, an anchor of what the projection describes (its subject: a workflow, a manifest,
-    /// a schema file), is one of the project's <see cref="Files"/> or a folder holding some. One that isn't is recorded
-    /// as a missing input, and <see cref="Finish"/> reports the subject's <c>presence</c>: <c>absent</c> when no anchor
-    /// checked exists (the extraction must then have no items), else <c>present</c>. Don't check inputs whose absence
-    /// leaves the subject in place this way.
+    /// a schema file), is one of the project's <see cref="Files"/> or a folder holding some. <see cref="Finish"/>
+    /// reports the subject's <c>presence</c>: <c>absent</c> when no anchor checked exists (the extraction must then have
+    /// no items, and names those anchors in <c>missingInputs</c>), else <c>present</c>, when anchors checked beside one
+    /// that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in
+    /// place this way.
     /// </summary>
     public bool SubjectExists(string path)
     {
@@ -28,10 +29,10 @@ public sealed partial class Request
     /// <summary>
     /// <see cref="SubjectExists"/> for a glob anchor: whether <paramref name="pattern"/> (<c>*</c> within a folder,
     /// <c>**</c> across folders, <c>?</c> one character) matches one of the project's <see cref="Files"/>. One that
-    /// matches none is recorded as a missing input. A literal outside the declared scope raises the same error as
-    /// <see cref="SubjectExists"/>. A pattern with a wildcard is matched within the listed scope: the runner expands the
-    /// scope's own globs against each revision, so the scope can't tell a pattern whose files the revision lacks from
-    /// one outside it.
+    /// matches none is a missing input when no anchor exists. A literal outside the declared scope raises the same
+    /// error as <see cref="SubjectExists"/>. A pattern with a wildcard is matched within the listed scope: the runner
+    /// expands the scope's own globs against each revision, so the scope can't tell a pattern whose files the revision
+    /// lacks from one outside it.
     /// </summary>
     public bool SubjectMatches(string pattern)
     {

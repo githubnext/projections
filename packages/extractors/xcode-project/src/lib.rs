@@ -252,8 +252,12 @@ fn project_paths(cx: &Context, declared: Option<&[String]>) -> Result<Vec<String
     if let Some(declared) = declared {
         let mut found = Vec::new();
         for path in options::project_paths(declared)? {
-            if cx.subject_exists(&join(&path, "project.pbxproj"))? {
+            let project = join(&path, "project.pbxproj");
+            if cx.subject_exists(&project)? {
                 found.push(path);
+            } else {
+                // A declared one the revision lacks is a missing input even when another is there.
+                cx.missing_input(&project);
             }
         }
         return Ok(found);

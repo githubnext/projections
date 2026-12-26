@@ -137,6 +137,20 @@ class GitObjectsTest(unittest.TestCase):
             )
         self.assertIsNone(request.checkout)
 
+    def test_a_readers_git_process_ends_with_the_reader(self):
+        import gc
+
+        from projections._objects import GitObjects
+
+        reader = GitObjects(os.path.join(self.root, ".git"), self.tree)
+        name = next(name for name, (mode, _) in reader.entries.items() if mode.startswith("100"))
+        reader.read(name, 1 << 20)
+        batch = reader._batch
+        self.assertIsNone(batch.poll())
+        del reader
+        gc.collect()
+        self.assertIsNotNone(batch.poll())
+
     def test_a_tree_that_is_not_an_object_id_is_refused(self):
         with self.assertRaises(ValueError) as raised:
             self.request(tree="HEAD").files()

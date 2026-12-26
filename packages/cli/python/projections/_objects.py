@@ -2,11 +2,11 @@
 listed with `git ls-tree` and its blobs read, on demand, with one `git cat-file --batch`, as the Rust SDK reads them
 (packages/extractors/sdk/src/source.rs)."""
 
-import atexit
 import os
 import subprocess
 import sys
 import threading
+import weakref
 
 # The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink, or any other
 # special entry, isn't one.
@@ -166,7 +166,8 @@ class GitObjects:
                 )
             except OSError as error:
                 raise OSError("Could not start git, which reading the revision needs") from error
-            atexit.register(_stop, self._batch)
+            # Ended when the reader goes, or at exit, so readers of many revisions don't keep their processes.
+            weakref.finalize(self, _stop, self._batch)
         return self._batch
 
 

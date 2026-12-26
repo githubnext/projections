@@ -1,1 +1,1 @@
-inputs.profiles must be an array
+inputs.profiles isn't a list of profiles: set it to the names of the Spring profiles to activate. First: inputs.profiles must be an array

@@ -565,7 +565,7 @@ test("an index's columns change reads as its column list, the gained column mark
   const index = widened => platformIndex({widened}).entities.find(entity => entity.kind === 'index')
   const [line] = keyChanges(change(index(false), index(true)))
   assert.deepEqual(line.list, {before: [{text: 'sort_path'}], after: [{text: 'sort_path'}, {text: 'id', change: 'added'}]})
-  assert.equal(listChangeText(line.list).text, '(sort_path)\u00a0→ (sort_path, +id)')
+  assert.equal(listChangeText(line.list).text, '(sort_path)\u00a0→ (sort_path, \u2003id)')
   // The row shows the new list whole, but not how it changed: the line always draws the list change.
   assert.equal(
     rowShows(line, value => value === 'sort_path, id'),
@@ -573,15 +573,15 @@ test("an index's columns change reads as its column list, the gained column mark
   )
   // Split across lines, each part keeps its item and mark, and a sign stays with its item.
   const {fragments} = listChangeText(line.list)
-  const drawn = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_path, +id)'])
+  const drawn = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_path, \u2003id)'])
   assert.deepEqual(
     drawn.map(parts => parts.map(part => part.text).join('')),
-    ['(sort_path)\u00a0→ ', '(sort_path, +id)'],
+    ['(sort_path)\u00a0→ ', '(sort_path, \u2003id)'],
   )
   assert.deepEqual(
     drawn[1].filter(part => part.change).map(part => [part.role, part.text]),
     [
-      ['sign', '+'],
+      ['sign', '\u2003'],
       ['item', 'id'],
     ],
   ) // Cut short by the layout, the last line keeps its ellipsis after the part it shows.

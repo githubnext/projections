@@ -1,1 +1,1 @@
-Cannot read composer.json: composer.json is not valid JSON: EOF while parsing a value at line 2 column 0
+The package's manifest doesn't parse as a JSON object: fix it. First: composer.json:2: not valid JSON: EOF while parsing a value at line 2 column 0

@@ -125,6 +125,20 @@ pub(super) fn projection(document: &Value) -> String {
     }
 }
 
+/// Whether `document` draws nothing: its extraction, or each side of a comparison, holds no entities or relationships.
+pub(super) fn empty(document: &Value) -> bool {
+    let bare = |extraction: &Value| {
+        ["entities", "relationships"]
+            .iter()
+            .all(|items| extraction[items].as_array().is_none_or(Vec::is_empty))
+    };
+    if document["format"] == "projections.comparison" {
+        bare(&document["before"]["extraction"]) && bare(&document["after"]["extraction"])
+    } else {
+        bare(&document["extraction"])
+    }
+}
+
 /// Whether `--focus changes` opens a document presented in `mode` (the snapshot page's) on something else: a comparison
 /// in any mode but a diff, which opens on its changes anyway when they don't all fit (the renderers' own focus).
 pub(super) fn focusable(mode: &str) -> bool {

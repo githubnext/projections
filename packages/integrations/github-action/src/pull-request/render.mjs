@@ -11,21 +11,23 @@ import {appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileS
 import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
-import {drawThemes, predatesPlainPrArtifact, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
+import {drawThemes, predatesPlainPrArtifact, predatesRendererBundle, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
-import {animateProjection, publishedAnimations} from './animations.mjs'
+import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
 import {
   annotation,
   artifactManifest,
   keepNotes,
   changeCounts,
   comparisonIndex,
+  comparisonNotices,
   failureText,
   htmlName,
   imageName,
   maxChangeText,
   maxCliOutput,
   maxDrawn,
+  indexTitles,
   notable,
   planFile,
   projectionPlan,
@@ -33,7 +35,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
-import {rendererChoice, savedExtractions} from './renderers.mjs'
+import {builtInInstead, rendererChoice, savedExtractions} from './renderers.mjs'
 import {cliFailure as failure, runBounded} from './run-cli.mjs'
 import {writePrArtifact} from './pr-artifact-page.mjs'
 
@@ -72,6 +74,9 @@ mkdirSync(path.join(out, 'comparisons'), {recursive: true})
 // The CLI runs outside any repository, so it reads nothing but the files it is given.
 /** The current projection's custom renderer, as `show` takes it: the base's staged bundle, else none. */
 let rendererArguments = []
+// The renderer that draws a projection, given its choice: the choice itself, until a CLI from before --renderer-bundle
+// refuses one (`refuseCustomRenderers`), and the built-in renderer for the rest of the run.
+let drawable = choice => choice
 const work = mkdtempSync(path.join(tmpdir(), 'projections-compare-'))
 
 const load = side => {
@@ -116,6 +121,11 @@ function savedDocument(file) {
   }
 }
 
+/** One side's projection title: its saved document's (`file`, when it was extracted), or else its definition's. */
+function sideTitle(file, side) {
+  return (file && savedDocument(file).document?.projection?.title) ?? side?.title
+}
+
 /**
  * Writes text the CLI printed, which can echo an artifact's contents, to the log with workflow commands off, so no
  * line of it is read as one.
@@ -132,13 +142,40 @@ function printUntrusted(text) {
  * With a `timeout` in milliseconds, the run is stopped once it passes it.
  */
 async function show(document, drawing, {timeout} = {}) {
-  // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
-  // base's, as its push run packaged it (rendererArguments).
-  const args = ['show', '--from', document, ...drawing, ...rendererArguments]
-  console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  const result = await runShow(document, drawing, {timeout})
   if (result.stderr && !refusedOption(result)) printUntrusted(result.stderr)
   return result
+}
+
+/**
+ * Runs the CLI's `show` on `document` with `options` and the current projection's renderer, logging the command: a CLI
+ * that refuses the renderer runs it again with the built-in renderer.
+ */
+async function runShow(document, options, {timeout} = {}) {
+  // Never --trust or --browser-no-sandbox: renderer code draws in the browser's sandbox. The only custom renderer is the
+  // base's, as its push run packaged it (rendererArguments).
+  const args = ['show', '--from', document, ...options, ...rendererArguments]
+  console.log(`projections ${args.join(' ')}`)
+  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}, timeout})
+  if (!predatesRendererBundle(result)) return result
+  refuseCustomRenderers()
+  return runShow(document, options, {timeout})
+}
+
+/**
+ * A CLI from before --renderer-bundle: the built-in renderers draw for the rest of the run, which each projection's
+ * notes say (`builtInInstead`).
+ */
+function refuseCustomRenderers() {
+  drawable = choice => builtInInstead(choice, plan.cli)
+  rendererArguments = []
+  console.log(
+    annotation(
+      'warning',
+      'Projections compare',
+      `Projections ${plan.cli} can't draw a repository's renderer, so the built-in renderers draw`,
+    ),
+  )
 }
 
 /**
@@ -167,6 +204,12 @@ async function draw(id, document) {
   return {images, text, notes}
 }
 
+/** Has `show` draw with `renderer`'s custom renderer, when it has one that is drawable (`rendererArguments`). */
+function useRenderer(renderer) {
+  const {directory} = drawable(renderer)
+  rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
+}
+
 /** A CLI from before --apng: it animates nothing for the rest of the run, which the comment's notes say. */
 function refuseAnimation() {
   animates = false
@@ -180,9 +223,7 @@ function refuseAnimation() {
  */
 async function exportHtml(id, document) {
   const name = htmlName(id)
-  const args = ['show', '--from', document, '--html', path.join(htmlOut, name), ...rendererArguments]
-  console.log(`projections ${args.join(' ')}`)
-  const result = await runBounded(cli, args, {cwd: work, env: {...environment, NO_COLOR: '1'}})
+  const result = await runShow(document, ['--html', path.join(htmlOut, name)])
   if (result.stderr) printUntrusted(result.stderr)
   if (result.status !== 0 || !existsSync(path.join(htmlOut, name))) {
     console.log(annotation('warning', `Projection ${id}`, `Couldn't export its viewer: ${failure(result)}`))
@@ -192,7 +233,7 @@ async function exportHtml(id, document) {
 }
 
 /**
- * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself.
+ * Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`).
  * Without pr-artifact-art, a CLI from before `--no-pr-artifact-art` writes the page without it: its pages have no mark.
  */
 function exportPrArtifact(id, document) {
@@ -209,12 +250,19 @@ function exportPrArtifact(id, document) {
 }
 
 /**
+ * The first line of the CLI's account of a comparison's changes: its count (`3 changes in 1 step: …`), or, for a
+ * comparison that adds or removes what its projection describes, the summary that stands in for it.
+ */
+const changeListStart = /^(?:\d+ changes? in \d+ steps?|(?:Added|Removed) in this change: |Not in either revision\.)/u
+
+/**
  * The CLI's account of a comparison from its count of changes on (`3 changes in 1 step: …` and each step), without
- * the lines before it, which name the projection, the commits and the definition the comment already shows.
+ * the lines before it, which name the projection, the commits and the definition the comment already shows, and say
+ * its notices, which the comment shows from the comparison itself (`comparisonNotices`).
  */
 function changeList(text) {
   const lines = text.split(/\r?\n/u)
-  const start = lines.findIndex(line => /^\d+ changes? in \d+ steps?/u.test(line))
+  const start = lines.findIndex(line => changeListStart.test(line))
   return lines.slice(Math.max(start, 0)).join('\n').trim()
 }
 
@@ -222,7 +270,8 @@ const projections = []
 const withheld = new Set(plan.base.withheld ?? [])
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
-let animationSeconds = 0
+// The changed projections to record once every projection is drawn, with what each needs to record (see below).
+const recordings = []
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
@@ -240,12 +289,14 @@ for (const id of ids) {
     revision: plan.base.revision,
     extractions,
   })
-  rendererArguments = renderer.directory ? ['--renderer-bundle', path.join(inputs, renderer.directory)] : []
+  useRenderer(renderer)
   const titled = headDocument ?? baseDocument
   const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
   const title = saved.document?.projection?.title ?? (head ?? base)?.title
-  if (typeof title === 'string' && title) projection.title = title.slice(0, 200)
+  // The base's own title too, for a projection the pull request renames: its artifact was named after it.
+  const baseTitle = sideTitle(baseDocument, base)
+  Object.assign(projection, indexTitles(title, baseTitle))
   if (decision.status === 'failed') projection.message = failureText(head.diagnostics)
   let drawing = decision.draw === 'head' ? headDocument : undefined
   const sides = decision.status === 'compare' ? [documentFile('base', base), headDocument].map(file => savedDocument(file).document) : []
@@ -278,9 +329,12 @@ for (const id of ids) {
       Object.assign(projection, redefined(message) ? {status: 'redefined', notable: true} : {status: 'error', notable: true, message})
       if (redefined(message)) drawing = headDocument
     } else {
-      const counts = changeCounts(JSON.parse(readFileSync(comparison, 'utf8')))
+      const compared = JSON.parse(readFileSync(comparison, 'utf8'))
+      const counts = changeCounts(compared)
       const changed = counts.added + counts.removed + counts.modified > 0
       Object.assign(projection, changed ? {status: 'changed', notable: true, counts} : {status: 'unchanged'})
+      // What qualifies the changes, such as a changed extractor configuration, leads them, as the CLI's text does.
+      projection.notices = comparisonNotices(compared)
       if (changed) drawing = comparison
       else rmSync(comparison)
     }
@@ -290,18 +344,9 @@ for (const id of ids) {
     const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
-    if (animates) {
-      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, [...options, ...testFps], limits), {
-        maxWidth,
-        notes,
-        failure,
-        spent: animationSeconds,
-      })
-      if (recorded.refused) refuseAnimation()
-      animationSeconds += recorded.seconds
-    }
-    notes.unshift(...renderer.notes)
+    notes.unshift(...drawable(renderer).notes)
     if (notes.length) projection.notes = notes
+    if (animates && animatesProjection(projection)) recordings.push({projection, drawing, renderer, notes})
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
       if (viewer) projection.html = viewer
@@ -314,6 +359,17 @@ for (const id of ids) {
   }
   projections.push(projection)
 }
+
+// Recorded once every projection is drawn, so the run's recording time is shared fairly (animateProjections).
+const animationSeconds = await animateProjections(out, recordings, {
+  maxWidth,
+  failure,
+  refuse: refuseAnimation,
+  show: ({drawing, renderer}) => {
+    useRenderer(renderer)
+    return (options, limits) => show(drawing, [...options, ...testFps], limits)
+  },
+})
 
 const animated = publishedAnimations(out, projections, animationSeconds)
 

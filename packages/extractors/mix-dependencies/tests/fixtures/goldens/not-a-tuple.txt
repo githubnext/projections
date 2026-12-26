@@ -1,1 +1,1 @@
-Cannot read mix.lock: line 2: jason is locked as something other than a tuple
+The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it. First: mix.lock:2: jason is locked as something other than a tuple

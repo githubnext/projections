@@ -42,6 +42,15 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("symbolGraphPath").is_none()
 }
 
+/// What its tools reach over the network with `inputs`: building the package resolves its dependencies from their
+/// remotes, unless it reads saved symbol graphs.
+pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    inputs.get("symbolGraphPath").is_none().then_some(
+        projections_extractor_sdk::Network::registry("package dependencies' remotes (swift package dump-symbol-graph)")
+            .without_offline_mode(Some("read saved symbol graphs with symbolGraphPath")),
+    )
+}
+
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
 /// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {

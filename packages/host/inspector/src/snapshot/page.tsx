@@ -32,6 +32,7 @@ import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
 import {useSnapshotTheme} from './theme.js'
+import {useSnapshotPlayback} from './playback.js'
 import {sleep} from '../sleep.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
@@ -59,7 +60,17 @@ export function SnapshotPage({
 }: SnapshotPageProps) {
   // The query's theme, until a capture switches it in place (`snapshotThemeEvent`).
   const theme = useSnapshotTheme(requestedSettings.theme)
-  const settings = useMemo(() => ({...requestedSettings, theme}), [requestedSettings, theme])
+  // The query's progress and direction, until a recording steps them in place (`snapshotPlaybackEvent`).
+  const playback = useSnapshotPlayback(requestedSettings)
+  const settings = useMemo((): SnapshotSettings => {
+    const {progress: _progress, direction: _direction, ...rest} = requestedSettings
+    return {
+      ...rest,
+      theme,
+      ...(playback.progress === undefined ? {} : {progress: playback.progress}),
+      ...(playback.direction === undefined ? {} : {direction: playback.direction}),
+    }
+  }, [requestedSettings, theme, playback.progress, playback.direction])
   // GitHub's look: its tokens for the renderers, and the page's chrome in its colors, as an artifact's page has them.
   const themeTokens = useMemo(() => (settings.look === 'github' ? githubThemeTokens(theme) : undefined), [settings.look, theme])
   useEffect(() => {
@@ -191,7 +202,7 @@ export function SnapshotPage({
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes), theme)
+        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes), theme, playback.step)
       })
     return () => {
       abort.abort()
@@ -209,6 +220,7 @@ export function SnapshotPage({
     settings.mode,
     settings.progress,
     settings.direction,
+    playback.step,
     settings.turnFrameMs,
     settings.withheld,
   ])

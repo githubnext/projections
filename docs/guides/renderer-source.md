@@ -65,6 +65,15 @@ The build writes to `build.output` (or a directory `output`), with a
 hosts read the same manifest as before. Pass `{source: 'path/renderer.json'}`
 when the file isn't in the current directory.
 
+Keep the manifest's fields (`name`, `title`, `handles`, `comparisonModes`,
+`accepts`, `nouns`, `nests`) in `renderer.json`. If you give `rendererConfig`
+one as well, the two join field by field: a field only one of them sets is taken
+from it, and a field both set must be the same, or the build fails naming the
+field and both values. A field never silently replaces the other's, so
+`rendererConfig({view, name, title})` keeps the file's `comparisonModes`. Only
+`outDir` overrides the file: given, it replaces `build.output` as the output
+directory.
+
 ## Name the package in the definition
 
 A definition names the package, and the CLI reads its `renderer.json`:
@@ -89,7 +98,7 @@ builds, or after its build failed, the viewer says so rather than drawing what
 an earlier build left, and images draw with the built-in renderer for the
 schema, saying why. Only the working tree is built, so another revision's
 renderer that its package builds draws with the built-in renderer, with a note;
-`--ci` draws with its CI artifact's renderer instead. A definition's
+`--remote` draws with its CI artifact's renderer instead. A definition's
 `{"bundle": "<dir>"}` keeps working as before, and `projections migrate` names a
 bundle committed in its package's `dist/` by its package instead, writing the
 package's `renderer.json` (with `build` when the package has a build script).

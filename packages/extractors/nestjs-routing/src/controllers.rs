@@ -14,6 +14,13 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The package whose exports NestJS's decorators are.
 pub const NEST_COMMON: &str = "@nestjs/common";
 
+/// The packages whose exports are NestJS's decorators, as the built-in reads them: [`NEST_COMMON`]. A team whose own
+/// package re-exports them adds it, and makes the controllers and applications stages with the list
+/// ([`crate::controllers_stage`], [`crate::applications`]).
+pub fn nest_packages() -> Vec<String> {
+    vec![NEST_COMMON.to_owned()]
+}
+
 /// The package whose exports `NestFactory` and `RouterModule` are.
 pub const NEST_CORE: &str = "@nestjs/core";
 

@@ -1,1 +1,1 @@
-Cannot read unversioned/Gemfile.lock: line 4: the locked gem rack has no version
+The lockfile isn't one Bundler writes: fix it, or run bundle install to rewrite it. First: unversioned/Gemfile.lock:4: the locked gem rack has no version

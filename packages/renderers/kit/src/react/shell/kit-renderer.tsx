@@ -7,6 +7,7 @@ import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
+import {SentenceSplitterProvider} from '../sentence-splitter.js'
 import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {DefinedFieldPhrases, DefinedKindNouns, KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
@@ -172,8 +173,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const filter = useHostFilter(renderer.filter)
   const {scope, document} = useScopeView(resolved, filter, model, options.scope, init?.projection.renderer, nouns)
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
-  // A switch between Changes and All moves the page from the old scope's view to the new one's.
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init)
+  // A switch between Changes and All moves the page from the old scope's view to the new one's, once the page draws a
+  // view (`content`): not the placeholder it shows until the host's first document is modeled.
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, Boolean(model))
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -194,7 +196,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
     [resolved, focus],
   )
-  useOpeningReveal(root, focused, resolved, containers, client)
+  useOpeningReveal(root, focused, resolved, containers, client, subscribeSwitch)
   const reportDrawn = useDrawnReport(client, init, useFocusProbe(root, focus?.id, containers))
 
   const presence = useMemo(
@@ -339,7 +341,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                     <DrawnContext value={reportDrawn}>
                       <ScopeKeptContext value={reportKept}>
                         <ScopeLandingContext value={reportLanding}>
-                          <ScopeSwitchContext value={subscribeSwitch}>{content()}</ScopeSwitchContext>
+                          <ScopeSwitchContext value={subscribeSwitch}>
+                            <SentenceSplitterProvider splitter={options.sentenceSplitter}>{content()}</SentenceSplitterProvider>
+                          </ScopeSwitchContext>
                         </ScopeLandingContext>
                       </ScopeKeptContext>
                     </DrawnContext>

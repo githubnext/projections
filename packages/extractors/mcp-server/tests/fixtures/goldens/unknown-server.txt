@@ -1,1 +1,1 @@
-.vscode/mcp.json: it names no server "tasks"; it names notes
+The MCP configuration doesn't list inputs.configuration.server as a server this extractor can start: fix the entry, or name another. First: .vscode/mcp.json: it names no server "tasks"; it names notes

@@ -1,1 +1,1 @@
-SCIP document path "../outside.ts": Path must stay within the repository: ../outside.ts
+The SCIP index names a file outside the repository: generate it again from the project's directory. First: index.scip: SCIP document path "../outside.ts": Path must stay within the repository: ../outside.ts

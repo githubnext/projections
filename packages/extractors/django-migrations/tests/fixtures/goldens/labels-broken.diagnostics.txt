@@ -1,0 +1,1 @@
+error: A migration doesn't parse as the Python this extractor reads: fix it, or leave its app out with inputs.exclude. First: blog/core/migrations/0002_broken.py:3: unclosed bracket at the end of the file

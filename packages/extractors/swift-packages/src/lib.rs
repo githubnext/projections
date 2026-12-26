@@ -10,7 +10,7 @@
 //! targets and products, what each target depends on and the external packages they come from, and
 //! [`limitations_stage`] ([`STAGE_LIMITATIONS`]) says which version-specific manifests a static read left out. A team's conventions are stages of its own: one before [`STAGE_GRAPH`] can change the manifests it draws
 //! (leave out its test targets, say); one after it can draw what its conventions mean (which team owns a target, a
-//! layer its directories encode) with IDs of its own. [`main`] runs a composition as an extractor.
+//! layer its directories encode) with IDs of its own. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_swift_packages::{STAGE_GRAPH, Stage, defaults};
@@ -23,7 +23,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_swift_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
@@ -112,7 +112,7 @@ impl<'c> Dependencies<'c> {
         };
         self.present = self.cx.subject_exists(&declared)?;
         if self.present {
-            self.packages = read(self.cx, &self.root, &self.mode)?;
+            self.packages = read(self.cx, root, &self.mode)?;
         }
         Ok(())
     }
@@ -122,7 +122,7 @@ impl<'c> Dependencies<'c> {
     pub fn read_pins(&mut self, root: &str) -> Result<()> {
         let resolved = join(&options::package_root(root)?, RESOLVED);
         if self.present && self.cx.exists(&resolved)? {
-            self.pins = projections_extractor_swift_support::resolved::read(&self.cx.read_json(&resolved)?)?;
+            self.pins = projections_extractor_swift_support::resolved::read_file(self.cx, &resolved)?;
             self.resolved = Some(resolved);
         }
         Ok(())
@@ -201,9 +201,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

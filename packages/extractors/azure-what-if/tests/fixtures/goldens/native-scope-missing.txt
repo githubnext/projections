@@ -1,1 +1,1 @@
-inputs.managementGroupId is required for scope mg
+inputs.managementGroupId is required for the mg scope: set it, or choose another inputs.scope

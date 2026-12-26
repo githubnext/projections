@@ -16,23 +16,21 @@
 //! [`read`] ([`STAGE_READ`]) reads each one's routes with the team's [`Macros`] and [`entities_stage`]
 //! ([`STAGE_ENTITIES`]) draws them. The definition's inputs are read once, into [`Options`], and a stage gets its part
 //! when it's made.
-//! A team's `Route::macro`s are macros of its own ([`Macros::define`]), each the PHP a call to it stands for, defined
-//! by a stage before [`STAGE_READ`]; a stage after it can change the routes read. [`main`] runs a composition as an
-//! extractor.
+//! A team's `Route::macro`s are macros of its own ([`Macros::define`]), each the PHP a call to it stands for, given to
+//! the read stage it makes in place of the built-in's ([`STAGE_READ`]); a stage after it can change the routes read.
+//! [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
-//! use projections_extractor_laravel_routing::{Macro, STAGE_READ, Stage, defaults};
+//! use projections_extractor_laravel_routing::{Macro, Macros, STAGE_READ, defaults, read};
 //!
 //! fn main() -> std::process::ExitCode {
 //!     // `Route::healthCheck()` is the team's macro for the route every service has.
-//!     let macros = Stage::new("macros", |routing| {
-//!         routing.macros.define(
-//!             "healthCheck",
-//!             Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
-//!         );
-//!         Ok(())
-//!     });
-//!     projections_extractor_laravel_routing::main(|options| defaults(options).before(STAGE_READ, [macros]))
+//!     let mut macros = Macros::default();
+//!     macros.define(
+//!         "healthCheck",
+//!         Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
+//!     );
+//!     projections_extractor_laravel_routing::run(|options| defaults(options).replace(STAGE_READ, read(macros)))
 //! }
 //! ```
 
@@ -65,7 +63,7 @@ pub const EXTRACTOR: &str = "laravel-routes";
 
 /// What the extraction says it doesn't show, in its metadata.
 pub const LIMITATIONS: [&str; 5] = [
-    "The routes the application's route files declare, read statically: routes a package registers (Auth::routes(), Fortify, Folio pages, broadcasting) and routes built from computed values are listed as unresolved, not expanded; a foreach over a literal list is expanded.",
+    "The routes the application's route files declare, read statically: routes a package registers (Auth::routes(), Fortify, Folio pages, broadcasting) and routes built from computed values are listed as unresolved, not expanded (a route's computed modifier is marked on it); a foreach over a literal list and a class constant declared as a literal are read.",
     "The route files read are those bootstrap/app.php's withRouting or a RouteServiceProvider registers, under their middleware group and prefix (Laravel's web and api defaults when neither is found); other files in routes/ (but console.php and channels.php) are read without a group's attributes and listed in metadata.applications as unregistered.",
     "Conditions such as `if (app()->environment('local'))` are recorded as written, not evaluated: a route under one is listed with it.",
     "Middleware is listed as declared (group names, aliases and classes), not expanded into the members of Laravel's default web and api groups; the changes bootstrap/app.php's withMiddleware or app/Http/Kernel.php makes to them are their own entities.",
@@ -105,10 +103,12 @@ pub fn read_application(root: &str, files: &[String], read: &dyn Fn(&str) -> Opt
 
 /// `routes` (in the order they were registered) as Laravel's route collection keeps them: a route registered again with
 /// the same verbs, domain and path replaces the earlier one. Only unconditional routes from registered files replace
-/// each other; a route under a condition, or in a file the registration doesn't reach, is an alternative of its own.
+/// each other; a route under a condition, in a file the registration doesn't reach, or whose prefix or domain is computed
+/// is an alternative of its own.
 fn registered_last(routes: Vec<Route>, files: &[(String, bool)]) -> Vec<Route> {
-    let replaceable =
-        |route: &Route| route.conditions.is_empty() && files.iter().any(|(file, registered)| *registered && *file == route.source);
+    let replaceable = |route: &Route| {
+        route.conditions.is_empty() && !route.unplaced && files.iter().any(|(file, registered)| *registered && *file == route.source)
+    };
     let mut last = std::collections::HashMap::new();
     for (index, route) in routes.iter().enumerate().filter(|(_, route)| replaceable(route)) {
         last.insert((&route.verbs, &route.domain, &route.path), index);
@@ -143,13 +143,11 @@ fn has_routes(files: &[String], root: &str) -> bool {
     })
 }
 
-/// What stages share: the revision they read, the team's macros, the applications found and read, and the entities and
-/// metadata they draw.
+/// What stages share: the revision they read, the applications found and read, and the entities and metadata they
+/// draw.
 pub struct Routing<'c> {
     /// The extractor's context: the revision's files and the definition's inputs.
     pub cx: &'c Context,
-    /// The team's `Route::macro`s, by name: none until a stage defines them.
-    pub macros: Macros,
     /// Each application's directory (`""` or ending in `/`) with route files, by [`STAGE_APPLICATIONS`].
     pub roots: Vec<String>,
     /// Each application's routes, middleware and unresolved declarations, by [`STAGE_READ`].
@@ -165,7 +163,6 @@ impl<'c> Routing<'c> {
     pub fn new(cx: &'c Context) -> Self {
         Routing {
             cx,
-            macros: Macros::default(),
             roots: vec![],
             applications: vec![],
             entities: vec![],
@@ -214,15 +211,15 @@ impl<'c> Routing<'c> {
         Ok(())
     }
 
-    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's macros.
-    pub fn read(&mut self) -> Result<()> {
+    /// The read stage: each application's routes, middleware and unresolved declarations, with the team's `macros`.
+    pub fn read(&mut self, macros: &Macros) -> Result<()> {
         let (cx, files) = (self.cx, self.cx.files()?);
         let read = |path: &str| -> Option<String> {
             files.binary_search_by(|f| f.as_str().cmp(path)).ok()?;
             cx.read_source(path).ok()
         };
         for root in &self.roots {
-            self.applications.push(read_application(root, files, &read, &self.macros));
+            self.applications.push(read_application(root, files, &read, macros));
         }
         Ok(())
     }
@@ -310,7 +307,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

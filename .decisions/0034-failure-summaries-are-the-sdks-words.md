@@ -79,9 +79,12 @@ whole error is, and `fail` shares a reason.
   (`[N more lines of output omitted; the whole error is in the run's log]`) and
   writes all the tool said to stderr.
 - Each SDK's guide shows `fail` as the way to share why an extractor failed.
-- The built-ins (Rust, the Go helpers and the C# .NET built-ins) opt into
-  sharing their messages, which are Projections' own; turning their user-facing
-  errors into `fail` summaries is gradual work per built-in.
+- The built-ins (Rust, the Go helpers and the C# .NET built-ins) don't opt in:
+  each reports its user-facing failures with `fail`, a summary in its own words
+  of what went wrong and what to do (which input to set, which step to run
+  first), with the tool's, library's or file's text as the first error's
+  message, located where it knows where. Any other error of theirs is said in
+  the SDK's words, as a custom extractor's is.
 - A `purpose` is authored text too: every SDK's tool runner takes an optional
   one, what the extractor was doing, in its author's words, and the summary
   leads with it in either mode, once

@@ -1,1 +1,1 @@
-inputs.apps must be a nonempty list of app labels
+inputs.apps isn't a list of app labels: set it to the labels of the installed apps to keep. First: inputs.apps must be a nonempty list of app labels

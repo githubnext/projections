@@ -64,7 +64,16 @@ fn clone(origin: &Path, options: &[&str]) -> (tempfile::TempDir, std::path::Path
     let mut args = vec!["clone", "--quiet", "--no-local"];
     args.extend(options);
     args.extend([origin.to_str().unwrap(), "clone"]);
-    git(parent.path(), &args);
+    // Setting the clone up is the test's own Git, not the runner's: a clone reaches a remote, which only the network
+    // gate may start.
+    let cloned = std::process::Command::new("git")
+        .args(&args)
+        .current_dir(parent.path())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .unwrap();
+    assert!(cloned.status.success(), "{}", String::from_utf8_lossy(&cloned.stderr));
     let root = parent.path().join("clone");
     (parent, root)
 }
@@ -239,6 +248,25 @@ fn an_extractor_whose_fetch_failed_in_a_partial_clone_is_told_why() {
     assert_eq!(runner.lazy_fetch_failure(&failed("error: something else")), None);
     // A complete clone's failure is never put down to fetching.
     assert_eq!(Runner::new(origin.path().into(), false).lazy_fetch_failure(&failed(fetch)), None);
+}
+
+#[test]
+fn offline_a_partial_clone_fetches_nothing_and_says_why_a_file_is_missing() {
+    let origin = origin();
+    let (_parent, root) = clone(origin.path(), &["--filter=blob:none"]);
+    let offline = Runner::new(root.clone(), false).with_network(crate::network::Policy {
+        remote: false,
+        offline: true,
+    });
+    let tree = git(&root, &["rev-parse", "HEAD~1^{tree}"]);
+    let schema = git(&root, &["rev-parse", "HEAD~1:db/schema.rb"]);
+    // Neither the batch nor Git's own lazy fetch reaches the remote.
+    offline.prefetch(&tree, &BTreeSet::from([schema.as_str()]));
+    assert!(missing(&root, &tree).contains(&schema));
+    let error = offline.git(&root, &["cat-file", "-p", &schema], None, 1024 * 1024).unwrap_err();
+    assert!(missing(&root, &tree).contains(&schema));
+    let advice = offline.lazy_fetch_failure(&error).unwrap();
+    assert!(advice.contains("--offline turns off fetching the files it lacks"), "{advice}");
 }
 
 #[test]

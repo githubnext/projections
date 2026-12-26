@@ -1,5 +1,5 @@
-import {useLayoutEffect, useState} from 'react'
-import {resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
+import {useLayoutEffect, useMemo, useState} from 'react'
+import {isVariantIconName, resolveIconVariant, type IconName, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 import {resolvedLayersLimit} from '../constants/react.js'
 
 /**
@@ -74,6 +74,37 @@ function iconLayers(name: IconName, variant: IconVariant | undefined): string[] 
   return layers
 }
 
+const svgImage = 'data:image/svg+xml,'
+const nonScalingStroke = /vector-effect="non-scaling-stroke" stroke-width="([\d.]+)"/gu
+
+/**
+ * A glyph image drawn `size` units square in SVG: a stroke that keeps its width at any size (a bare glyph's straight
+ * strokes, `bareIconValues`) given that width in the image's own units, as an SVG mask, which scales its content to the
+ * box it masks, would otherwise draw it across the whole box.
+ */
+function strokesAt(href: string, size: number): string {
+  if (!href.startsWith(svgImage)) return href
+  const svg = decodeURIComponent(href.slice(svgImage.length))
+  const box = /viewBox="([^"]+)"/u
+    .exec(svg)?.[1]
+    ?.trim()
+    .split(/[\s,]+/u)[2]
+  if (!box || !svg.includes('non-scaling-stroke')) return href
+  const drawn = svg.replaceAll(nonScalingStroke, (_, width: string) => `stroke-width="${(Number(width) * Number(box)) / size}"`)
+  return `${svgImage}${encodeURIComponent(drawn)}`
+}
+
+/**
+ * A bare icon's square, as icons.css sets a bare icon's image in its box: the largest odd number of whole units that
+ * fits, centered and set on whole units, so its glyph's center is a pixel's and its straight strokes (one CSS pixel wide in
+ * `bareIconValues`) cover whole rows and columns where a unit is a pixel.
+ */
+function bareSquare(x: number, y: number, size: number) {
+  const odd = Math.floor((size - 1) / 2) * 2 + 1
+  const inset = Math.floor((size - odd) / 2)
+  return {x: Math.round(x) + inset, y: Math.round(y) + inset, width: odd, height: odd}
+}
+
 /**
  * An icon inside SVG: a `size` square whose top-left corner is at `x`, `y`,
  * drawn in the SVG's `color`. It is SVG throughout (a rect in `currentColor`
@@ -105,11 +136,17 @@ export function SvgIcon({
     const resolved = iconLayers(name, variant)
     setLayers(current => (current.join('\n') === resolved.join('\n') ? current : resolved))
   }, [name, variant, environment])
-  const [glyph = '', frame = ''] = layers
+  const [layer = '', frame = ''] = layers
   const drawn = resolveIconVariant(name, variant)
   const cut = drawn === 'filled' && frame !== ''
-  // Definitions in the icon's own box units, so every icon of a name and variant shares one id and frames stay deterministic.
-  const id = `pk-icon-${name}-${drawn}`
+  // Definitions in the icon's own box units, so every icon of a name and variant (and a bare one's size) shares one id and
+  // frames stay deterministic.
+  // A drawn icon's bare glyph, as icons.css draws one; an icon of one form keeps its box, its glyph centered in it.
+  const bare = isVariantIconName(name) && drawn === 'bare'
+  const square = bare ? bareSquare(x, y, size) : {x, y, width: size, height: size}
+  // A bare glyph's straight strokes are drawn for its size (`strokesAt`), so its mask is one per size.
+  const id = bare ? `pk-icon-${name}-${drawn}-${square.width}` : `pk-icon-${name}-${drawn}`
+  const glyph = useMemo(() => strokesAt(layer, square.width), [layer, square.width])
   // Every layer is the icon's size, an outline glyph drawn smaller in its own image (the SDK's `outlineIconValues`).
   const image = (href: string, white: boolean) => (
     <image
@@ -137,7 +174,7 @@ export function SvgIcon({
               {glyph && image(glyph, !cut)}
             </mask>
           </defs>
-          <rect x={x} y={y} width={size} height={size} fill="currentColor" stroke="none" mask={`url(#${id})`} />
+          <rect {...square} fill="currentColor" stroke="none" mask={`url(#${id})`} />
         </>
       )}
     </g>

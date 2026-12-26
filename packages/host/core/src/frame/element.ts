@@ -1,6 +1,6 @@
 import {rendererFragment, rendererSandbox} from '@githubnext/projections-renderer-sdk/protocol'
 import type {RendererFrameOptions} from './types.js'
-import {nonceBytes} from '../constants.js'
+import {channelPattern, nonceBytes} from '../constants.js'
 
 /** A fresh channel nonce: 24 random bytes, base64url without padding. */
 export function nonce(view: Window): string {
@@ -9,6 +9,13 @@ export function nonce(view: Window): string {
   let binary = ''
   for (const byte of bytes) binary += String.fromCharCode(byte)
   return view.btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '')
+}
+
+/** The channel a frame is given (`RendererFrameOptions.channel`), checked as a renderer reads it, or a fresh nonce. */
+export function frameChannel(given: string | undefined, view: Window): string {
+  if (given === undefined) return nonce(view)
+  if (!channelPattern.test(given)) throw new TypeError("A renderer frame's channel is 16 to 128 letters, digits, '_' or '-'")
+  return given
 }
 
 /** The size styles of a frame that fills its container's height, or follows the renderer's requested `height`. */

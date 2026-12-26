@@ -1,7 +1,7 @@
 name: Projections
 description: >-
   Project the commit the job checked out in CI, and only that commit, report each projection in the job summary and
-  upload them as an artifact, for viewers, projections compare --ci and the compare command to compare
+  upload them as an artifact, for viewers, projections compare --remote and the compare command to compare
 author: GitHub Next
 branding:
   icon: layers
@@ -50,7 +50,7 @@ inputs:
     default: ''
   attest:
     description: >-
-      Attest the artifact's manifest (GitHub artifact attestations), so `projections --ci --artifact DIR` can
+      Attest the artifact's manifest (GitHub artifact attestations), so `projections --remote --artifact DIR` can
       authenticate a downloaded copy as this repository's official CI output. Needs id-token: write and
       attestations: write, and attestations available to the repository (public, or GitHub Enterprise Cloud). Skipped
       on pull requests from forks, which can't attest.

@@ -25,7 +25,7 @@ use custom::custom_renderer;
 #[cfg(test)]
 use custom::declared_nests;
 pub use custom::{carries_custom, oversize_notice};
-pub use pr_artifact::{PrArtifact, STILL_SCALE, STILL_WIDTH, still_height};
+pub use pr_artifact::PrArtifact;
 
 use crate::{artifact, assets, document_renderer, runtime::DefinitionSource};
 
@@ -329,6 +329,10 @@ pub fn export(request: &Request) -> Result<Exported> {
         "renderers": {"catalog": catalog, "documents": documents},
     });
     if let Some(custom) = custom {
+        // A pull request artifact's supplied bundle is the base branch's renderer, which the page's About says.
+        if artifact.is_some() && request.renderer_bundle.is_some() {
+            data["origin"] = json!(custom.merged_origin(&request.document));
+        }
         data["custom"] = json!(packed(custom.html.as_bytes())?);
     } else if let Some(reason) = &withheld
         && document_renderer::bundle(&request.document).is_some()

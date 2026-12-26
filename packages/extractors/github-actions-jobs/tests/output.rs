@@ -2,7 +2,7 @@
 //! input, byte for byte, so a change to how it is built can prove its output unchanged.
 
 use projections_extractor_github_actions_jobs::collect;
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -130,4 +130,22 @@ fn every_fixture_and_input_writes_its_golden_output() {
         check(name, &root, json!({"workflowPath": WORKFLOW}));
         fs::remove_dir_all(&root).unwrap();
     }
+}
+
+#[test]
+fn a_failure_is_summarized_in_the_built_ins_own_words() {
+    let root = scratch("summary");
+    let path = root.join(WORKFLOW);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(&path, "on: push\njobs:\n  test:\n    needs: [build]\n    runs-on: ubuntu-latest\n").unwrap();
+    let definition = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": {"workflowPath": WORKFLOW}});
+    let error = testing::extract(&testing::context(&root, definition), collect).unwrap_err();
+    fs::remove_dir_all(&root).unwrap();
+    // What the job names stays in the first error, which the shared summary doesn't repeat.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(failed.summary, "A job needs a job the workflow doesn't declare: fix its needs");
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("jobs.test.needs names build, which the workflow does not declare").at(WORKFLOW, None))
+    );
 }

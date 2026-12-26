@@ -30,7 +30,7 @@ const slowCpu = 6
 
 declare global {
   /** The cards drawn before a scope switch, in each frame it is laid out, and once it lands. */
-  var cardsAcrossSwitch: Promise<{before: string[]; busy: string[][]; after: string[]}> | undefined
+  var cardsAcrossSwitch: Promise<{before: string[]; busy: string[][]}> | undefined
 }
 
 async function open(page: Page) {
@@ -183,7 +183,7 @@ test("while a new scope is laid out, the old scope's cards stay drawn", async ({
       const sample = () => {
         if (scroller.getAttribute('aria-busy') === 'true') busy.push(drawn())
         else if (busy.length) {
-          resolve({before, busy, after: drawn()})
+          resolve({before, busy})
           return
         }
         requestAnimationFrame(sample)
@@ -197,7 +197,14 @@ test("while a new scope is laid out, the old scope's cards stay drawn", async ({
   await stage.filter(changes)
   const sampled = await scroll(page).evaluate(() => globalThis.cardsAcrossSwitch)
   if (!sampled) throw new Error('No cards were sampled')
-  const {before, busy, after} = sampled
+  const {before, busy} = sampled
+  // The cards drawn once the move has landed: those only All drew fade out as it goes.
+  await rested(page)
+  const after = await scroll(page).evaluate(scroller =>
+    [...scroller.querySelectorAll<HTMLElement>('[data-gha-node]')]
+      .filter(node => getComputedStyle(node).visibility !== 'hidden')
+      .map(node => node.dataset.ghaNode ?? ''),
+  )
   expect(busy.length, 'the Changes scope took frames to lay out').toBeGreaterThan(0)
   expect(before.filter(id => !after.includes(id)).length, 'All draws cards the Changes scope does not').toBeGreaterThan(0)
   for (const shown of busy) expect(shown, 'every card All drew, until the Changes scope is laid out').toEqual(before)

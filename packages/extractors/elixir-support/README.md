@@ -33,7 +33,7 @@ that they don't stop the reader.
 It doesn't expand macros or evaluate anything. Each expression keeps its line
 and source text, so each reader can quote what it didn't interpret rather than
 guess. Only source that isn't valid Elixir (an unterminated string or heredoc, a
-block never closed) is an error, naming the file and line.
+block never closed) is an error, a `SyntaxError` naming the file and line.
 
 ## Tests
 

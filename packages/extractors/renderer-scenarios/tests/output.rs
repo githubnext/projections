@@ -88,7 +88,7 @@ fn failure(error: &anyhow::Error, root: &Path) -> String {
         .map(|cause| match cause.downcast_ref::<std::io::Error>() {
             Some(io) => format!("{:?}", io.kind()),
             None => {
-                let text = cause.to_string();
+                let text = os_errors(&cause.to_string());
                 let rooted = text.contains(&canonical) || text.contains(&plain);
                 match rooted {
                     true => text.replace(&canonical, "<root>").replace(&plain, "<root>").replace('\\', "/"),
@@ -98,6 +98,21 @@ fn failure(error: &anyhow::Error, root: &Path) -> String {
         })
         .collect();
     format!("{}\n", causes.join(": "))
+}
+
+/// `text` with each OS error's message, which differs between platforms (`No such file or directory (os error 2)`), as
+/// its kind (`NotFound`), as an I/O error in the chain is: one a failure's first error quotes.
+fn os_errors(text: &str) -> String {
+    let mut text = text.to_owned();
+    while let Some(at) = text.find("(os error ") {
+        let digits = &text[at + "(os error ".len()..];
+        let end = digits.find(')').unwrap();
+        let code: i32 = digits[..end].parse().unwrap();
+        let start = text[..at].rfind(": ").map_or(0, |colon| colon + 2);
+        let kind = format!("{:?}", std::io::Error::from_raw_os_error(code).kind());
+        text.replace_range(start..at + "(os error ".len() + end + 1, &kind);
+    }
+    text
 }
 
 /// The prefix of a Windows extended-length path, which canonical paths there carry.

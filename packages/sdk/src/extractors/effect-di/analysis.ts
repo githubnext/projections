@@ -6,7 +6,6 @@ import {
   declaredTag,
   detectReleases,
   initialized,
-  inputs,
   layerBindings,
   layerTypes,
   loadTypeScript,
@@ -24,18 +23,7 @@ import {
   type Unresolved,
 } from '@githubnext/projections-typescript-support/effect'
 import {inTurn} from '../turns.ts'
-
-/** The definition's inputs that effect-di reads. */
-export interface Options {
-  /** The TypeScript configuration to read, relative to the project; the project's `tsconfig.json` by default. */
-  readonly tsconfig?: string | undefined
-}
-
-/** The options a definition's inputs give. */
-export function effectOptions(context: ExtractorContext): Options {
-  const {tsconfig} = inputs(context)
-  return typeof tsconfig === 'string' ? {tsconfig} : {}
-}
+import {checkOptions, options as optionsOf, withOptions, type Options} from './options.ts'
 
 /** A tag the project declares: a service whether or not any Layer provides it. */
 export interface Tag {
@@ -88,24 +76,15 @@ interface Found {
   local: boolean
 }
 
-/** `context` reading the configuration `options` names, which its definition's inputs otherwise give. */
-function configured(context: ExtractorContext, options: Options): ExtractorContext {
-  if (effectOptions(context).tsconfig === options.tsconfig) return context
-  const {tsconfig: _replaced, ...rest} = inputs(context)
-  const definition = {
-    ...context.input.projection.definition,
-    inputs: options.tsconfig === undefined ? rest : {...rest, tsconfig: options.tsconfig},
-  }
-  return {...context, input: {...context.input, projection: {...context.input.projection, definition}}}
-}
-
 /**
  * Read the project's Layer types and recognizable composition sites without loading its application, with the
- * configuration `options` names. Analyses and runs take turns, each with its project's own compiler (`compiler`): use
- * the facts in a stage, and don't start another analysis from one.
+ * configuration `options` names (by default, the definition's), checked as their inputs are before anything is read.
+ * Analyses and runs take turns, each with its project's own compiler (`compiler`): use the facts in a stage, and don't
+ * start another analysis from one.
  */
-export function analyze(context: ExtractorContext, options: Options = effectOptions(context)): Promise<Analysis> {
-  return inTurn(() => analyzeNow(configured(context, options), options))
+export function analyze(context: ExtractorContext, options?: Options): Promise<Analysis> {
+  const chosen = options === undefined ? optionsOf(context.input.projection.definition) : checkOptions(options)
+  return inTurn(() => analyzeNow(withOptions(context, chosen), chosen))
 }
 
 async function analyzeNow(context: ExtractorContext, options: Options): Promise<Analysis> {

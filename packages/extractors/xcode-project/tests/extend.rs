@@ -3,7 +3,7 @@
 //! example the README's "Extending" section shows.
 
 use projections_extractor_sdk::{key, repository_files, testing};
-use projections_extractor_xcode_project::{Pipeline, STAGE_GRAPH, STAGE_TARGETS, Stage, defaults, extract};
+use projections_extractor_xcode_project::{Options, Pipeline, STAGE_GRAPH, STAGE_TARGETS, Stage, defaults, extract};
 use serde_json::{Map, Value, json};
 use std::path::Path;
 
@@ -52,21 +52,21 @@ fn ours() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults()
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
         .after(STAGE_TARGETS, [without_tests(), features()])
         .after(STAGE_GRAPH, [ours()])
 }
 
 /// The extraction `pipeline` make of the Harbor app, the built-in's fixture.
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../xcode-modules/tests/fixtures/harbor-app")
         .canonicalize()
         .unwrap();
     let definition = json!({"id": "xcode", "extractor": "xcode-modules", "inputs": {}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 fn by_id(extraction: &Value, field: &str) -> Map<String, Value> {
@@ -84,8 +84,8 @@ fn target(name: &str) -> String {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     let (entities, relationships) = (by_id(&extended, "entities"), by_id(&extended, "relationships"));
 
     // The test bundle, and what it depends on and imports, are left out.
@@ -127,7 +127,7 @@ fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
         xcode.targets.retain(|target| target.name != "HarborKit");
         Ok(())
     });
-    let extended = collect(defaults().after(STAGE_TARGETS, [without_kit])).unwrap();
+    let extended = collect(|options| defaults(options).after(STAGE_TARGETS, [without_kit])).unwrap();
     let kit = target("HarborKit");
     assert!(!by_id(&extended, "entities").contains_key(&kit));
     for relationship in by_id(&extended, "relationships").values() {
@@ -146,7 +146,9 @@ fn leaving_out_a_target_another_depends_on_leaves_out_what_points_to_it() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().after("schemes", [ours()])).unwrap_err().to_string();
+    let error = collect(|options| defaults(options).after("schemes", [ours()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `schemes`")
             && error.contains(
@@ -158,14 +160,14 @@ fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
 
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
-    let error = collect(
-        defaults()
+    let error = collect(|options| {
+        defaults(options)
             .before(
                 "xcode-modules/projects",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("schemes", [ours()]),
-    )
+            .after("schemes", [ours()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `schemes`, which it doesn't have"), "{error}");
@@ -174,13 +176,13 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = collect(composition()).unwrap_err().to_string();
+    let error = collect(|_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

@@ -2,7 +2,9 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_openrewrite::{Pipeline, STAGE_USES, Stage, comments, defaults, extract, parse, project_source, source_id};
+use projections_extractor_openrewrite::{
+    Options, Pipeline, STAGE_USES, Stage, comments, defaults, drawing, extract, parse, project_source, source_id,
+};
 use projections_extractor_sdk::{key, relationship, repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -13,8 +15,10 @@ const FLAG_CHECKS: &str = "com.example.table.FeatureFlagChecks";
 
 /// The team's convention: its `FindFeatureFlags` recipe exports which feature flags each source file checks, a table
 /// the built-in ignores. Each flag a drawn source checks is drawn, and the source checks it.
-fn flags() -> Stage {
-    Stage::new("feature-flags", |database| {
+fn flags(root: Option<String>) -> Stage {
+    Stage::new("feature-flags", move |database| {
+        // Its source files are placed as the built-in's are, from the root the definition gives.
+        let drawing = drawing(database.cx, root.as_deref())?;
         for path in &database.beside {
             let text = database.cx.read_source(path)?;
             if !comments(&text).0.iter().any(|comment| comment == &format!("@name {FLAG_CHECKS}")) {
@@ -26,7 +30,7 @@ fn flags() -> Stage {
                 anyhow::bail!("{path} has no sourceFile and flag columns");
             };
             for row in &table.rows {
-                let Some(source) = project_source(&database.options, &row[file]) else {
+                let Some(source) = project_source(&drawing, &row[file]) else {
                     continue;
                 };
                 let source = source_id(&source);
@@ -47,8 +51,8 @@ fn flags() -> Stage {
 }
 
 /// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_USES, [flags()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).after(STAGE_USES, [flags(options.root.clone())])
 }
 
 const CACHE: &str = "larkspur-core/src/test/java/com/example/larkspur/forecast/ForecastCacheTest.java";
@@ -67,7 +71,7 @@ fn copy(from: &Path, to: &Path) {
 }
 
 /// The extraction `pipeline` make of the fixture's head with `inputs`, with the team's table beside OpenRewrite's.
-fn extraction(pipeline: Pipeline, inputs: &Value) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline, inputs: &Value) -> Value {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../openrewrite-data-tables/tests/fixtures/junit5-migration/after");
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().canonicalize().unwrap();
@@ -79,7 +83,7 @@ fn extraction(pipeline: Pipeline, inputs: &Value) -> Value {
     .unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 #[test]
@@ -89,8 +93,8 @@ fn a_teams_own_data_table_composes_on_the_default() {
         (json!({"tables": "rewrite"}), json!([format!("rewrite/{FLAG_CHECKS}.csv")])),
         (json!({}), json!([])),
     ] {
-        let built_in = extraction(defaults(), &inputs);
-        let extended = extraction(compose(), &inputs);
+        let built_in = extraction(defaults, &inputs);
+        let extended = extraction(compose, &inputs);
 
         // The built-in doesn't read the team's table.
         assert_eq!(built_in["metadata"]["ignoredFiles"], ignored, "{inputs}");
@@ -153,7 +157,7 @@ fn a_nested_project_reads_the_teams_table_beside_a_table_outside_it() {
     let cx = projections_extractor_sdk::Context::new("openrewrite-data-tables", request)
         .unwrap()
         .with_files(repository_files(&root).unwrap());
-    let extraction = testing::extract(&cx, |cx| extract(cx, compose())).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, compose)).unwrap();
     let edge = extraction["relationships"]
         .as_array()
         .unwrap()
@@ -171,7 +175,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("graph", [flags()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("graph", [flags(None)]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `graph`")
             && error.contains("openrewrite-data-tables/tables, openrewrite-data-tables/uses, openrewrite-data-tables/dependencies"),
@@ -184,15 +190,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "openrewrite-data-tables/tables",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("graph", [flags()]),
-    )
+            .after("graph", [flags(None)])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
@@ -201,7 +206,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -210,7 +215,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let scratch = tempfile::tempdir().unwrap();
     let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
     let cx = testing::context(scratch.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -218,14 +223,17 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 }
 
 #[test]
-fn a_missing_stage_fails_before_the_inputs_are_read() {
+fn the_inputs_are_read_before_the_composition_is_checked() {
     let scratch = tempfile::tempdir().unwrap();
     let definition =
         json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite", "detail": "nope"}});
     let cx = || testing::context(scratch.path(), definition.clone()).with_files(vec![]);
-    // `inputs.detail` isn't one it knows, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    // `inputs.detail` isn't one it knows: that fails first, as the options a composition is made from.
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(read.contains("inputs.detail"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().after("graph", [flags()])).unwrap_err());
-    assert!(error.contains("a stage after `graph`, which it doesn't have"), "{error}");
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).after("graph", [flags(None)])).unwrap_err()
+    );
+    assert!(error.contains("inputs.detail"), "{error}");
 }

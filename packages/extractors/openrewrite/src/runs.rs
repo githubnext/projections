@@ -9,10 +9,10 @@
 
 use crate::{
     basename,
-    graph::{Options, module_of, project_source},
+    graph::{Drawing, module_of, project_source},
     tables,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_sdk::Context;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -55,10 +55,17 @@ fn run_timestamp(name: &str) -> bool {
 /// the tables covers nothing. The newest run (`strict`) is the one read, so a
 /// table of it that doesn't parse fails with its own error; an older run's is
 /// skipped, since it isn't read.
-fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) -> Result<BTreeSet<String>> {
+fn coverage(cx: &Context, files: &[&String], options: &Drawing, strict: bool) -> Result<BTreeSet<String>> {
     let mut covered = BTreeSet::new();
     for file in files {
-        let table = match cx.read_source(file).and_then(|text| tables::read(file, &text)) {
+        let unreadable = |error| {
+            crate::failure::failing(
+                "A data table can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.tables",
+                Some(file),
+                error,
+            )
+        };
+        let table = match cx.read_source(file).map_err(unreadable).and_then(|text| tables::read(file, &text)) {
             Ok(Some(table)) => table,
             Ok(None) => continue,
             Err(error) if strict => return Err(error),
@@ -85,7 +92,7 @@ fn coverage(cx: &Context, files: &[&String], options: &Options, strict: bool) ->
 /// that covers the whole build, or, when they really are separate runs of the
 /// whole build (whose newest no longer finds anything in a module), to clean
 /// them.
-pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Options) -> Result<()> {
+pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options: &Drawing) -> Result<()> {
     let mut by_run: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
     for file in found {
         by_run.entry(parent(file)).or_default().push(file);
@@ -102,14 +109,18 @@ pub fn one_run_per_build(cx: &Context, found: &[&String], newest: &str, options:
         return Ok(());
     }
     let runs = parent(newest);
-    bail!(
-        "The OpenRewrite runs in {} cover different build modules: the newest, {}, has no tables for {}, \
+    Err(crate::failure::failing(
+        "The OpenRewrite runs cover different build modules, and only one run can be read: run the recipe once for the whole build, without runPerSubmodule",
+        None,
+        anyhow::anyhow!(
+            "The OpenRewrite runs in {} cover different build modules: the newest, {}, has no tables for {}, \
          which older runs there cover. rewrite-maven-plugin's runPerSubmodule writes one run per module there, \
          and only one run can be read, so run the recipe once for the whole build instead (without \
          runPerSubmodule, its default). If they are separate runs of the whole build, delete the older ones \
          (or clean the build directory) and run the recipe again",
-        if runs.is_empty() { "." } else { runs },
-        basename(newest),
-        elsewhere.into_iter().collect::<Vec<_>>().join(", ")
-    );
+            if runs.is_empty() { "." } else { runs },
+            basename(newest),
+            elsewhere.into_iter().collect::<Vec<_>>().join(", ")
+        ),
+    ))
 }

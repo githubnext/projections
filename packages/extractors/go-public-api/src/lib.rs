@@ -3,12 +3,12 @@
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's public
 //! `publicapi` package, and the program it runs, `cmd/go-public-api` in the Go SDK module, is that package's default
-//! composition, `publicapi.Main(publicapi.Default)`. This crate only describes it and starts that program with the
+//! composition, `publicapi.Run(publicapi.Default)`. This crate only describes it and starts that program with the
 //! project's own Go toolchain, passing it the extractor request, as the runner passes one to a custom extractor that
 //! composes its own stages on top. The program uses only the Go standard library.
 
 use anyhow::Result;
-use projections_extractor_go_support::{module, patterns, run_program};
+use projections_extractor_go_support::{invalid_module, module, patterns, run_program};
 use projections_extractor_sdk::{Context, Descriptor, Trust, exported, extraction, path};
 use serde_json::{Value, json};
 
@@ -42,6 +42,11 @@ pub fn descriptor() -> Descriptor {
 
 pub fn requires_trust(_inputs: &Value) -> bool {
     true
+}
+
+/// What its tools reach over the network: the Go module proxy, for modules no module cache holds.
+pub fn network(_inputs: &Value) -> Option<projections_extractor_sdk::Network> {
+    Some(projections_extractor_sdk::Network::registry("the Go module proxy (go)"))
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -94,7 +99,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     patterns(d)?;
     // The module must stay inside the repository, without symlinks on the way; the program reads it from the request.
     if let Some(module) = &module {
-        path(cx.root(), module, false, false)?;
+        path(cx.root(), module, false, false).map_err(invalid_module)?;
     }
     let request = serde_json::to_string(cx.request())?;
     exported(run_program(cx, PROGRAM, vec![], Some(&request))?, "api/v0")
@@ -103,7 +108,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use projections_extractor_sdk::{Output, testing};
+    use projections_extractor_sdk::{Failed, Output, Summaries, testing};
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
@@ -179,7 +184,9 @@ mod tests {
             inputs["goHelperPath"] = json!("/opt/go-public-api");
             let definition = json!({"id": ID, "extractor": ID, "inputs": inputs});
             let cx = testing::trusted(&root, definition).with_tools(|_| unreachable!("the program never runs"));
-            assert!(collect(&cx).is_err(), "{inputs}");
+            let failed = Failed::summarized(&collect(&cx).unwrap_err(), Summaries::Sdk);
+            let input = if inputs.get("module").is_some() { "module" } else { "patterns" };
+            assert!(failed.summary.starts_with(&format!("inputs.{input} isn't ")), "{inputs}: {failed}");
         }
         fs::remove_dir_all(&root).unwrap();
     }

@@ -1,1 +1,1 @@
-Cannot read conflict/Gemfile.lock: line 4: unresolved merge conflict
+The lockfile isn't one Bundler writes: fix it, or run bundle install to rewrite it. First: conflict/Gemfile.lock:4: unresolved merge conflict

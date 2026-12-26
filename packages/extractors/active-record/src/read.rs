@@ -8,7 +8,7 @@ mod values;
 pub use dsl::{Declaration, Dsl, Invocation};
 pub use table::{add_check_constraint, add_foreign_key, add_index, create_table, foreign_key};
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use projections_extractor_ruby_support::{Call, Expr, Kind, Stmt, inflect::Inflections};
 use serde_json::{Map, Value, json};
 
@@ -127,7 +127,10 @@ fn definition(statements: &[Stmt]) -> Option<(Option<String>, &Call)> {
 /// name: a statement it has none for is skipped.
 pub fn read(statements: &[Stmt], path: &str, inflections: &Inflections, dsl: &Dsl) -> Result<Schema> {
     let Some((format, define)) = definition(statements) else {
-        bail!("{path} has no ActiveRecord::Schema.define block; it isn't a Rails schema file");
+        return Err(projections_extractor_sdk::fail(
+            "A schema file has no ActiveRecord::Schema.define block: name the schema files to read with inputs.schemas",
+            Some(projections_extractor_sdk::Diagnostic::new("it isn't a Rails schema file").at(path, None)),
+        ));
     };
     let mut schema = Schema {
         format,

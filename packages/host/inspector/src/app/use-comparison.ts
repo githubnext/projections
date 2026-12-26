@@ -35,8 +35,7 @@ export function useComparison({
   rules,
   renderers,
   rendererFailure,
-  customRendererBase,
-  customRendererWithheld,
+  custom: {base: customRendererBase, withheld: customRendererWithheld, origin: customRendererOrigin},
   rows,
   definitionRevision,
   overrides,
@@ -53,8 +52,11 @@ export function useComparison({
   rules: RulesRuntime | undefined
   renderers: readonly RendererEntry[] | undefined
   rendererFailure: string | undefined
-  customRendererBase: string | undefined
-  customRendererWithheld?: string | undefined
+  /**
+   * What the host says of the document's custom renderer (`InspectorAppProps`): where its bundles are served
+   * (`customRendererBase`), why it isn't (`customRendererWithheld`) and where it comes from (`customRendererOrigin`).
+   */
+  custom: {base?: string | undefined; withheld?: string | undefined; origin?: string | undefined}
   rows: Rows
   definitionRevision: string
   overrides: Record<string, PartOverrides>
@@ -153,9 +155,20 @@ export function useComparison({
         {...customManifest, title},
         development ??
           `${customRendererBase}${encodeURIComponent(revision)}/${encodeURIComponent(source)}/index.html${version ? `?v=${version}` : ''}`,
+        customRendererOrigin,
       )
     },
-    [customRendererBase, customRendererWithheld, definitionOf, lists, authorized, trusted, rendererVersions, overrides],
+    [
+      customRendererBase,
+      customRendererWithheld,
+      customRendererOrigin,
+      definitionOf,
+      lists,
+      authorized,
+      trusted,
+      rendererVersions,
+      overrides,
+    ],
   )
   const builtins = useMemo(() => renderers ?? [], [renderers])
   const onComparison = useCallback((result: InspectorComparison | undefined) => setComputed(result), [])

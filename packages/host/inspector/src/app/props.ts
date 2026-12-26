@@ -32,6 +32,8 @@ export interface InspectorAppProps {
    * renderer for its schema draws instead, with this notice.
    */
   customRendererWithheld?: string
+  /** Where the document's custom renderer comes from, in the host's words, which About this projection shows. */
+  customRendererOrigin?: string
   /** Opens a repository file; the embedding host's `openFile` by default. */
   onOpen?: (path: string, line?: number) => void
   /** Receives the handle a host drives this Inspector with (`null` when it unmounts). */

@@ -9,7 +9,7 @@
 
 use projections_extractor_mix_dependencies::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Context, repository_files};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -156,13 +156,18 @@ fn a_path_dependency_wins_over_a_stale_lock_entry_of_its_name() {
 
 /// Extracts a project from `mix.exs` and `mix.lock` written in a scratch directory.
 fn scratch(manifest: &str, lockfile: &str) -> Value {
+    try_scratch(manifest, lockfile).unwrap()
+}
+
+/// [`scratch`], failing as the extractor does.
+fn try_scratch(manifest: &str, lockfile: &str) -> anyhow::Result<Value> {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     std::fs::write(root.join("mix.exs"), manifest).unwrap();
     std::fs::write(root.join("mix.lock"), lockfile).unwrap();
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "mix", "extractor": "mix-dependencies", "inputs": {}});
-    testing::extract(&testing::context(root, definition).with_files(files), collect).unwrap()
+    testing::extract(&testing::context(root, definition).with_files(files), collect)
 }
 
 const BCRYPT_ONLY: &str = "defmodule App.MixProject do\n  def project do\n    [app: :app, deps: deps()]\n  end\n\n  defp deps do\n    [{:bcrypt_elixir, \"~> 3.0\"}]\n  end\nend\n";
@@ -230,5 +235,20 @@ fn without_every_declaration_read_unreached_lock_entries_are_kept_unreferenced()
             .unwrap()
             .iter()
             .all(|r| r["from"] != "project-root")
+    );
+}
+
+#[test]
+fn a_lockfile_mix_cant_have_written_fails_at_its_line() {
+    let error = try_scratch(BCRYPT_ONLY, "%{\n  \"bcrypt_elixir\": {:hex, :bcrypt_elixir},\n}\n").unwrap_err();
+    // Its summary is the built-in's own words; what's wrong with the lockfile is its first error, at its line.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("bcrypt_elixir has no version").at("mix.lock", Some(2)))
     );
 }

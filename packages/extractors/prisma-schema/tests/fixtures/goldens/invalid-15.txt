@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:4: a Prisma schema may define only one datasource
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:4: a Prisma schema may define only one datasource

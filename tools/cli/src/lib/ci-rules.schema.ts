@@ -41,6 +41,10 @@ export const When = Type.Cyclic(
       Type.Literal('always', {description: 'Every pull request, whatever changed: for jobs that check the whole repository cheaply'}),
       Type.Literal('never', {description: 'Only in full runs'}),
       Type.Literal('docsOnly', {description: 'Every changed file is documentation'}),
+      Type.Literal('osGuarded', {
+        description:
+          "A changed code file's edited lines fall inside code guarded for one OS: a `#![cfg(…)]` or `//go:build` file, or a Rust item under an OS `#[cfg(…)]` (the whole file is read to find the guard)",
+      }),
       Type.Object({if: Name}, {...Strict, description: 'A named condition holds'}),
       Type.Object(
         {changes: Type.Union([Globs, Type.Object({facts: Type.Union([Type.Literal('mutants'), Type.Literal('coverage')])}, Strict)])},
@@ -62,6 +66,14 @@ export const When = Type.Cyclic(
           ...Strict,
           description:
             'A workspace or crate in the group is reached: touched, or depending on one that contains or builds in a changed file (a crate whose tests alone read a file is touched, but its dependants are not reached through it)',
+        },
+      ),
+      Type.Object(
+        {contains: Type.Array(Type.String({minLength: 1}), {minItems: 1})},
+        {
+          ...Strict,
+          description:
+            "A changed code file's changed lines, three lines of context around each, before or after the change (a new or deleted file whole), match one of these regular expressions",
         },
       ),
       Type.Object({any: Type.Array(Type.Ref('When'), {minItems: 1})}, {...Strict, description: 'Any of these holds'}),
@@ -101,6 +113,13 @@ const Suite = Type.Object(
     description: Description,
     when: Type.Optional(When),
     shards: Type.Optional(Shards),
+    chromiumShards: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        description:
+          'Shards when the suite runs in Chromium alone (a plan without `platforms`), instead of `shards`: each shard builds for about 14 minutes, so fewer projects need fewer',
+      }),
+    ),
     macos: Type.Optional(
       Type.Record(Type.String({minLength: 1}), Type.Integer({minimum: 1}), {description: 'Shards per project on macOS'}),
     ),
@@ -180,6 +199,10 @@ const Job = Type.Union([
   ),
 ])
 
+const Selection = Type.Record(Name, Type.Union([Type.Literal(true), Type.Array(Type.String({minLength: 1}), {minItems: 1})]), {
+  description: "Jobs by ID: `true` for a job, or the names of a matrix job's entries",
+})
+
 export const CiRules = Type.Object(
   {
     $schema: Type.Optional(Type.String()),
@@ -191,6 +214,53 @@ export const CiRules = Type.Object(
         labels: Type.Array(Type.String({minLength: 1}), {description: 'Pull request labels that run everything'}),
       },
       Strict,
+    ),
+    smoke: Type.Object(
+      {
+        description: Description,
+        events: Type.Array(Type.String({minLength: 1}), {minItems: 1, description: 'GitHub Actions events that run the smoke set'}),
+        full: Type.Object(
+          {description: Description, when: When},
+          {...Strict, description: "When it holds for the event's change (the pushed commit's), everything runs instead"},
+        ),
+        jobs: Selection,
+        suites: Type.Array(Type.String({minLength: 1}), {
+          minItems: 1,
+          description: 'Browser suites the smoke set runs, in Chromium, together in `browser (rest)`',
+        }),
+      },
+      {
+        ...Strict,
+        description:
+          "The smoke set: for its events, these jobs and suites run whatever their `when` says, on Linux, and nothing else does; a change of documentation alone runs what a pull request's would",
+      },
+    ),
+    platforms: Type.Object(
+      {
+        description: Description,
+        labels: Type.Array(Type.String({minLength: 1}), {description: 'Pull request labels that run the platforms'}),
+        when: When,
+        jobs: Selection,
+        projects: Type.Array(Type.String({minLength: 1}), {
+          description: 'Browser projects that run only with the platforms: WebKit. Without them every other suite runs in Chromium alone',
+        }),
+      },
+      {
+        ...Strict,
+        description:
+          'macOS, Windows and WebKit: the jobs and entries listed, browser-macos and the WebKit projects run only in a full run, with one of `labels`, or when `when` holds; then each still needs its own `when`',
+      },
+    ),
+    draft: Type.Object(
+      {
+        description: Description,
+        jobs: Type.Array(Name, {minItems: 1, description: 'The jobs a draft pull request runs, each when its own `when` holds'}),
+        only: Type.Array(Name, {description: 'Of those, the jobs that run for drafts alone, in no other plan'}),
+      },
+      {
+        ...Strict,
+        description: 'A draft pull request without a `full` label runs only its cheap jobs; marking it ready for review runs its plan',
+      },
     ),
     files: Type.Array(FileRule, {
       minItems: 1,

@@ -1,1 +1,1 @@
-`cargo rustdoc` wrote 2 JSON documents; select one library with `inputs.package`
+cargo rustdoc documented more than one library: select one with inputs.package. First: `cargo rustdoc` wrote 2 JSON documents; select one library with `inputs.package`

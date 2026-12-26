@@ -8,6 +8,7 @@
 //! the graph renderer's Terraform modules scenario.
 
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Failed, Summaries};
 use projections_extractor_terraform_modules::collect;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -272,6 +273,12 @@ fn inputs_choose_the_modules_and_invalid_files_are_named() {
     );
     let flow_log = try_extract("network/after", json!({"include":["modules/flow-log/*.tf"]})).unwrap();
     assert_eq!(flow_log["metadata"]["modules"], 1);
-    let error = try_extract("invalid", json!({})).unwrap_err();
-    assert!(format!("{error:#}").contains("main.tf"), "{error:#}");
+    // A file that doesn't parse fails in the built-in's own words, located where the parser stopped.
+    let failed = Failed::summarized(&try_extract("invalid", json!({})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A .tf file doesn't parse as Terraform's configuration language: fix it, or leave it out with inputs.exclude"
+    );
+    let first = failed.first.unwrap();
+    assert_eq!(first.location().as_deref(), Some("main.tf:2:16"));
 }

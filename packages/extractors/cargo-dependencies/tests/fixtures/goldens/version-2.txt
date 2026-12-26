@@ -1,1 +1,1 @@
-Unsupported Cargo metadata version; expected version 1
+The cargo metadata isn't format version 1: export it with cargo metadata --format-version 1. First: Unsupported Cargo metadata version; expected version 1

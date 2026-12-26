@@ -203,7 +203,7 @@ impl Runner {
         if let Some(build) = &source.build {
             ensure!(
                 reference == "working-tree",
-                "The renderer {package} is built by `{}`, and this revision's build isn't here: only the working tree's is built locally. View it with --ci to draw with its CI artifact's renderer, or check it out and build it",
+                "The renderer {package} is built by `{}`, and this revision's build isn't here: only the working tree's is built locally. View it with --remote to draw with its CI artifact's renderer, or check it out and build it",
                 build.display()
             );
             return Ok(RendererOutput::Directory {

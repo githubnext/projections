@@ -7,7 +7,7 @@
 
 use projections_extractor_bundler_dependencies::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Context, repository_files};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -258,7 +258,33 @@ fn a_named_gemspec_reads_its_own_directory_and_several_need_a_name() {
     let named = testing::extract(&context(root, json!({"gemspec": "examples/ext/ext.gemspec"})), collect).unwrap();
     assert_eq!(entity(&named, "project-root")["data"]["path"], "examples/ext");
     assert_eq!(edge(&named, "project-root", "package:rack").unwrap()["label"], ">= 3");
-    let error = format!("{:#}", testing::extract(&context(root, json!({})), collect).unwrap_err());
-    assert!(error.contains("a.gemspec, b.gemspec"), "{error}");
-    assert!(error.contains("inputs.gemspec"), "{error}");
+    let failed = Failed::summarized(&testing::extract(&context(root, json!({})), collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The lockfile isn't tracked and several gemspecs are beside it: name one with inputs.gemspec"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new(
+            "Gemfile.lock isn't tracked and 2 gemspecs are beside it (a.gemspec, b.gemspec)"
+        ))
+    );
+}
+
+#[test]
+fn a_lockfile_that_isnt_utf8_says_what_to_do() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\n").unwrap();
+    fs::write(
+        root.join("Gemfile.lock"),
+        b"GEM\n  remote: https://rubygems.org/\n  specs:\n    caf\xe9 (1.0)\n",
+    )
+    .unwrap();
+    let failed = Failed::summarized(&testing::extract(&context(root, json!({})), collect).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The lockfile can't be read: save it as UTF-8, at most 32 MiB, or run bundle install to rewrite it"
+    );
+    assert_eq!(failed.first.and_then(|first| first.path).as_deref(), Some("Gemfile.lock"));
 }

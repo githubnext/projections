@@ -10,9 +10,9 @@ pub const NAMING: &str = "naming";
 
 /// A `fields` entry's list of the kinds of item it is drawn on.
 pub const ON: &str = "on";
-/// A `fields` entry's documentation tag: tier 1.
+/// A `fields` entry's documentation tag.
 pub const TAG: &str = "tag";
-/// A `fields` entry's CEL hook: tier 2.
+/// A `fields` entry's CEL hook, which was removed: a definition that still gives one is told to use a stage instead.
 pub const VALUE: &str = "value";
 
 /// `naming`'s rule for table names.
@@ -25,7 +25,7 @@ pub const PREFIX: &str = "prefix";
 pub const SUFFIX: &str = "suffix";
 /// A naming rule's case.
 pub const CASE: &str = "case";
-/// A naming rule's CEL hook: tier 2.
+/// A naming rule's CEL hook, which was removed: a definition that still gives one is told to use a stage instead.
 pub const NAME: &str = "name";
 
 /// `case`'s values.
@@ -33,13 +33,7 @@ pub const SNAKE: &str = "snake";
 pub const CAMEL: &str = "camel";
 pub const PASCAL: &str = "pascal";
 
-/// What a naming hook sees: the name in code, and the name the ORM gives it.
-pub const LOGICAL_VARIABLE: &str = "logical";
-pub const NAME_VARIABLE: &str = "name";
-
 /// The longest data key, tag, prefix or suffix a convention may name, in characters, as the schema counts them.
 pub const MAX_NAME_LENGTH: usize = 128;
-/// The longest hook a convention may hold, in characters, as the schema counts them.
-pub const MAX_HOOK_LENGTH: usize = 4096;
 /// The most entries a `fields` section may hold.
 pub const MAX_FIELDS: usize = 256;

@@ -389,7 +389,7 @@ test('a batch splits into one verified document per projection, error items keep
   // How to compare it: CI's extractions of the merge commit and of the base branch commit it merged.
   assert.match(
     body,
-    new RegExp(`\x60git fetch origin ${repeatedSha('e')}\x60 and \x60projections compare --ci --all e{12}\\^1\\.\\.e{12}\x60`, 'u'),
+    new RegExp(`\x60git fetch origin ${repeatedSha('e')}\x60 and \x60projections compare --remote --all e{12}\\^1\\.\\.e{12}\x60`, 'u'),
   )
   // A hosted view is linked only when one is configured.
   assert.doesNotMatch(body, /https?:\/\//u)
@@ -406,7 +406,7 @@ test('a batch splits into one verified document per projection, error items keep
   assert.equal(validateManifest(shown.manifest), true, JSON.stringify(validateManifest.errors))
   const summary = summaryMarkdown(shown.manifest, new Map())
   assert.match(summary, /Projected \x60ddddddd\x60 \(\x60refs\/heads\/main\x60\): 1 extracted\./u)
-  assert.match(summary, /\x60projections compare --ci --all d{12}\^\.\.d{12}\x60/u)
+  assert.match(summary, /\x60projections compare --remote --all d{12}\^\.\.d{12}\x60/u)
 })
 
 /** A show batch of `ids`, each extracted with a verification (its rules' findings), as the CLI writes one. */
@@ -663,7 +663,7 @@ test('the summary lists each extraction, escapes repository text and fits the li
   // A repository that defines no projections is pointed at explore and init.
   const none = summaryMarkdown({...manifest, projections: []}, new Map())
   assert.match(none, /of pull request #7\): no projections defined\./u)
-  assert.doesNotMatch(none, /projections compare --ci/u)
+  assert.doesNotMatch(none, /projections compare --remote/u)
   assert.match(none, /with \x60projections explore\x60, or make one with \x60projections init <id>\x60\./u)
 })
 

@@ -4,7 +4,9 @@
 // extraction from stdout: the entities and relationships that matter in this
 // codebase, as data. `projections help authoring` explains the whole loop.
 //
-// The starter describes each top-level directory and how many files it holds.
+// The starter describes each top-level directory and the kinds of file it holds
+// (their extensions): facts about the directory itself, so adding a file of a
+// kind it already holds leaves it unchanged.
 // Replace it with the facts this projection is about.
 //
 // Rules: read the examined revision only through request.repository.root, never
@@ -48,7 +50,7 @@ struct Entity: Encodable {
     let id: String
     let kind: String
     let label: String
-    let data: [String: Int]
+    let data: [String: [String]]
     let evidence: [Evidence]
 }
 
@@ -158,19 +160,24 @@ func files(_ repository: Request.Repository) throws -> Set<String> {
 
 do {
     let request = try JSONDecoder().decode(Request.self, from: FileHandle.standardInput.readDataToEndOfFile())
-    var counts: [String: Int] = [:]
+    var kinds: [String: Set<String>] = [:]
     for file in try files(request.repository) {
         let parts = file.split(separator: "/", maxSplits: 1)
-        if parts.count == 2, !parts[0].hasPrefix(".") {
-            counts[String(parts[0]), default: 0] += 1
+        guard parts.count == 2, !parts[0].hasPrefix(".") else { continue }
+        let directory = String(parts[0])
+        let name = parts[1].split(separator: "/").last.map(String.init) ?? ""
+        var held = kinds[directory] ?? []
+        if let dot = name.lastIndex(of: "."), dot > name.startIndex {
+            held.insert(String(name[dot...]))
         }
+        kinds[directory] = held
     }
-    let entities = counts.keys.sorted().map { name in
+    let entities = kinds.keys.sorted().map { name in
         Entity(
             id: "directory:\(name)",
             kind: "directory",
             label: name,
-            data: ["files": counts[name] ?? 0],
+            data: ["extensions": (kinds[name] ?? []).sorted()],
             evidence: [Evidence(kind: "file", source: name)]
         )
     }

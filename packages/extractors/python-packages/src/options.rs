@@ -2,8 +2,8 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use crate::Manager;
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{input, repository_path, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, input, repository_path, strings, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs, the part [`crate::projects_stage`] takes. The default reads the project at the repository's root,
@@ -33,17 +33,22 @@ impl Default for Options {
 /// then `inputs.requirements`, then `inputs.manager`.
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
-    let root = input(definition, "root", Some("."))?.to_owned();
+    let root = input(definition, "root", Some("."))
+        .map_err(|error| invalid_root(&error))?
+        .to_owned();
     project_root(&root)?;
     let requirements = inputs
         .get("requirements")
         .map(|value| strings(value, "inputs.requirements"))
-        .transpose()?;
+        .transpose()
+        .map_err(|error| invalid_requirements(&error))?;
     if let Some(requirements) = &requirements {
         check_requirements(requirements)?;
     }
     let manager = match inputs.get("manager") {
-        Some(_) => Some(manager_named(input(definition, "manager", None)?)?),
+        Some(_) => Some(manager_named(
+            input(definition, "manager", None).map_err(|error| invalid_manager(&error))?,
+        )?),
         None => None,
     };
     Ok(Options {
@@ -56,25 +61,53 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The project's directory `root` as a repository path (`""` for the repository's root), checked as `inputs.root` is.
 /// The projects stage reads it so.
 pub(crate) fn project_root(root: &str) -> Result<String> {
-    repository_path(text(&json!(root), "inputs.root")?)
+    text(&json!(root), "inputs.root")
+        .and_then(repository_path)
+        .map_err(|error| invalid_root(&error))
+}
+
+/// The failure of an `inputs.root` that doesn't name a directory in the repository, for `error`.
+fn invalid_root(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.root isn't a directory in the repository: set it to the project's directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// That each of `requirements` is what an entry of `inputs.requirements` must be: a nonempty string without NULs, then
 /// a path in the repository. The projects stage checks them so too.
 pub(crate) fn check_requirements(requirements: &[String]) -> Result<()> {
     for requirement in requirements {
-        text(&json!(requirement), "inputs.requirements")?;
+        text(&json!(requirement), "inputs.requirements").map_err(|error| invalid_requirements(&error))?;
     }
     for requirement in requirements {
-        repository_path(requirement)?;
+        repository_path(requirement).map_err(|error| invalid_requirements(&error))?;
     }
     Ok(())
+}
+
+/// The failure of an `inputs.requirements` that doesn't name requirements files, for `error`.
+pub(crate) fn invalid_requirements(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.requirements isn't a list of requirements files: set it to paths or globs relative to inputs.root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The failure of an `inputs.manager` that isn't a manager this extractor reads, for `error`.
+fn invalid_manager(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.manager isn't a package manager this extractor reads: set it to uv, poetry, pdm or requirements",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// The manager `name` names, as `inputs.manager` does.
 fn manager_named(name: &str) -> Result<Manager> {
     match Manager::ALL.into_iter().find(|manager| manager.name() == name) {
         Some(manager) => Ok(manager),
-        None => bail!("inputs.manager must be uv, poetry, pdm or requirements, not {name}"),
+        None => Err(invalid_manager(&anyhow::anyhow!(
+            "inputs.manager must be uv, poetry, pdm or requirements, not {name}"
+        ))),
     }
 }

@@ -4,8 +4,8 @@
 //! directory replaced by `/fixtures`. Regenerate the golden extraction with
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-swift-package-dependencies`.
 
-use projections_extractor_sdk::repository_files;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files};
 use projections_extractor_swift_package_dependencies::collect;
 use projections_extractor_swift_support::manifest::{dump, statics};
 use serde_json::{Value, json};
@@ -96,9 +96,16 @@ fn imported_dump_package_output_gives_the_same_graph() {
 
 #[test]
 fn a_manifest_that_computes_its_targets_needs_swiftpm() {
-    let error = format!("{:#}", extract(json!({"root": "computed"})).unwrap_err());
-    assert!(error.contains("computed/Package.swift line 9: code changes `targets`"), "{error}");
-    assert!(error.contains("\"dump-package\""), "{error}");
+    // Its summary is the built-in's own words; what it can't follow is its first error, at the manifest's line.
+    let failed = Failed::summarized(&extract(json!({"root": "computed"})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A Package.swift can't be read without running it: set inputs.manifest to dump-package to have SwiftPM evaluate it (requires --trust), or import swift package dump-package output with inputs.manifestJsonPath"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("code changes `targets`").at("computed/Package.swift", Some(9)))
+    );
     let imported = extract(json!({"root": "computed", "manifestJsonPath": "computed.dump.json"})).unwrap();
     let labels: Vec<&str> = imported["entities"]
         .as_array()

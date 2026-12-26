@@ -1,1 +1,1 @@
-inputs.command and inputs.configuration both name a server; name one
+inputs.command and inputs.configuration both name a server: keep one. First: inputs.command and inputs.configuration both name a server; name one

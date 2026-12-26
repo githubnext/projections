@@ -1,1 +1,1 @@
-Cannot read composer.json: composer.json is not a JSON object
+The package's manifest doesn't parse as a JSON object: fix it. First: composer.json: not a JSON object

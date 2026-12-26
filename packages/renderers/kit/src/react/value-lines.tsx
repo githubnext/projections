@@ -2,7 +2,7 @@
 import {statusLabels} from '../emphasis.js'
 import {ProseDiff} from './prose-diff.js'
 import {useHeldPane} from './shell/frame.js'
-import {signs} from './value-mark.js'
+import {ChangeSign} from './change-sign.js'
 import type {ValueListLayout} from './value-separator.js'
 
 /** What `reworded` reads of a `ValueList` item. */
@@ -18,7 +18,7 @@ export function reworded<T extends LineItem>(layout: ValueListLayout, item: T): 
 }
 
 /**
- * A reworded line: its change said in words and, with `sign`, a `~` in the modified hue (the sign alone takes the hue,
+ * A reworded line: its change said in words and, with `sign`, the modified icon in the modified hue (the sign alone takes the hue,
  * so the line around the word diff stays neutral), then a word diff of its two wordings (`ProseDiff`). A held pane
  * draws its own side's wording, with no sign.
  */
@@ -41,9 +41,11 @@ export function RewordedLine({
     <>
       <span className="sr-only">{statusLabels.modified}: </span>
       {sign && !pane && (
-        <span className="pk-value-sign" {...(paint ? {'data-change-hue': 'modified'} : {'data-paint': 'false'})} aria-hidden="true">
-          {signs.modified}
-        </span>
+        <ChangeSign
+          change="modified"
+          className="pk-value-sign"
+          attributes={paint ? {'data-change-hue': 'modified'} : {'data-paint': 'false'}}
+        />
       )}
       <ProseDiff before={was} after={label} paint={paint} {...(emphasis !== undefined ? {emphasis} : {})} />
     </>

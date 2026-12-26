@@ -14,11 +14,11 @@ projections_extractor_mcp::extract(cx, projections_extractor_mcp::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [offered()]))
+    projections_extractor_mcp::run(|options| defaults(options).after(STAGE_LIST, [offered()]))
 }
 ```
 
@@ -37,15 +37,16 @@ serde_json = "1"
 - `read_launch(cx, server)` resolves how a `Server` starts, a `Launch`:
   `inputs.command` (an argv, run in `inputs.directory`, the project's root by
   default) or `inputs.configuration` (`{file, server}`), a stdio server an MCP
-  client configuration in the project names (`from_configuration`):
-  `.vscode/mcp.json`'s `servers`, or `.mcp.json`'s and `.cursor/mcp.json`'s
-  `mcpServers` (`CONFIGURATION_FILES`), read as JSON with comments
-  (`parse_jsonc`). A configuration's `${workspaceFolder}` is the project's
-  directory, and `${env:NAME}`, `${NAME}` and `${NAME:-default}` a variable the
-  definition grants in `execution.environment`; `${input:…}`, which asks a
-  person, and `envFile` are errors. A revision without the configuration file or
-  `inputs.directory` is the subject's absence: `read_launch` returns `None`,
-  nothing starts and the extraction is absent.
+  client configuration in the project names (`from_configuration`, which checks
+  its file and server as `inputs.configuration`'s are, before it reads
+  anything): `.vscode/mcp.json`'s `servers`, or `.mcp.json`'s and
+  `.cursor/mcp.json`'s `mcpServers` (`CONFIGURATION_FILES`), read as JSON with
+  comments (`parse_jsonc`). A configuration's `${workspaceFolder}` is the
+  project's directory, and `${env:NAME}`, `${NAME}` and `${NAME:-default}` a
+  variable the definition grants in `execution.environment`; `${input:…}`, which
+  asks a person, and `envFile` are errors. A revision without the configuration
+  file or `inputs.directory` is the subject's absence: `read_launch` returns
+  `None`, nothing starts and the extraction is absent.
 - `Stdio::start` starts the server without a shell, in the extractor's own
   process group (which the runner stops whole when the extractor finishes, times
   out or is cancelled, so what the server starts stops too), with exactly the
@@ -81,7 +82,10 @@ serde_json = "1"
   (`server.json`); `detect::entry_points(files, read)` the stdio servers that
   run the repository's own code, which `projections explore` proposes: those its
   client configurations start from the repository, else a Node package's
-  committed `bin` and a uv-managed Python package's script.
+  committed `bin` and a uv-managed Python package's script. Each names the
+  `scripts` it runs with `node` (the modules it preloads, then its entry
+  script), whose imports explore follows to report build output that isn't
+  committed as a `build` need.
 
 ## Stages
 
@@ -141,7 +145,7 @@ fn budget() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()]))
+    projections_extractor_mcp::run(|options| defaults(options).after(STAGE_LIST, [offered()]).after(STAGE_ENTITIES, [budget()]))
 }
 ```
 

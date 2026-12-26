@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stage is the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_aspire::{Options, Pipeline, STAGE_EVALUATE, Stage, defaults, extract};
+use projections_extractor_aspire::{Kinds, Options, Pipeline, STAGE_EVALUATE, Stage, defaults, evaluate, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -29,19 +29,15 @@ builder.Build().Run();
 "#;
 
 /// The team's own integration package adds its message bus and its ledger database with methods Aspire doesn't name.
-fn integrations() -> Stage {
-    Stage::new("integrations", |model| {
-        model
-            .kinds
-            .define("AddAcmeBus", "broker")
-            .define("AddAcmeLedger", "database-server");
-        Ok(())
-    })
+fn integrations() -> Kinds {
+    let mut kinds = Kinds::aspire();
+    kinds.define("AddAcmeBus", "broker").define("AddAcmeLedger", "database-server");
+    kinds
 }
 
-/// The convention on top of the built-in.
+/// The convention on top of the built-in: its evaluate stage made with the team's kinds.
 fn compose() -> Pipeline {
-    defaults(&Options::default()).before(STAGE_EVALUATE, [integrations()])
+    defaults(&Options::default()).replace(STAGE_EVALUATE, evaluate(integrations()))
 }
 
 fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
@@ -96,7 +92,7 @@ fn a_teams_integrations_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults(&Options::default()).before("parse", [integrations()])).unwrap_err();
+    let error = collect(defaults(&Options::default()).before("parse", [Stage::new("mine", |_| Ok(()))])).unwrap_err();
     assert!(
         format!("{error:#}").contains("a stage before `parse`, which it doesn't have; its stages are aspire-app-model/hosts, aspire-app-model/evaluate, aspire-app-model/graph"),
         "{error:#}"
@@ -111,7 +107,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
                 "aspire-app-model/hosts",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .before("parse", [integrations()]),
+            .before("parse", [Stage::new("mine", |_| Ok(()))]),
     )
     .unwrap_err();
     assert!(
@@ -169,12 +165,10 @@ fn a_defined_kind_keeps_how_the_methods_arguments_are_read() {
         })
         .unwrap()
     };
-    let redefine = Stage::new("redefine", |model| {
-        model.kinds.define("AddParameter", "credential").define("AddProject", "service");
-        Ok(())
-    });
+    let mut redefine = Kinds::aspire();
+    redefine.define("AddParameter", "credential").define("AddProject", "service");
     let built_in = collect(defaults(&Options::default()));
-    let redefined = collect(defaults(&Options::default()).before(STAGE_EVALUATE, [redefine]));
+    let redefined = collect(defaults(&Options::default()).replace(STAGE_EVALUATE, evaluate(redefine)));
     for (id, kind) in [("AppHost:token", "credential"), ("AppHost:orders", "service")] {
         assert_eq!(entity(&redefined, id)["kind"], kind);
         assert_eq!(entity(&redefined, id)["data"], entity(&built_in, id)["data"], "{id}");

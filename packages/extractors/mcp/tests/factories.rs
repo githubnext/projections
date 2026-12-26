@@ -1,8 +1,8 @@
 //! The factories work as their inputs do: a stage made by hand keeps the invariants the definition's inputs have, and
 //! starts the server where they would.
 
-use projections_extractor_mcp::{Pipeline, Server, entities, extract, launch, list_stage, options, read_launch};
-use projections_extractor_sdk::testing;
+use projections_extractor_mcp::{Pipeline, Server, entities, extract, from_configuration, launch, list_stage, options, read_launch};
+use projections_extractor_sdk::{Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 
@@ -66,4 +66,65 @@ fn a_command_runs_in_its_directory_as_inputs_directory_says() {
     for directory in ["./servers/notes", "servers/notes/", "servers/./notes"] {
         assert_eq!(named(&command(&["node", "server.mjs"], Some(directory))), built_in, "{directory}");
     }
+}
+
+#[test]
+fn from_configuration_rejects_what_the_inputs_reject_before_it_reads_anything() {
+    // An empty revision: reading the configuration would fail otherwise.
+    let root = tempfile::tempdir().unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "notes", "extractor": "mcp-server", "inputs": {}}));
+    for (file, server) in [
+        ("", "notes"),
+        (" ", "notes"),
+        ("a\0b", "notes"),
+        ("../mcp.json", "notes"),
+        (".vscode/mcp.json", ""),
+        (".vscode/mcp.json", " "),
+        (".vscode/mcp.json", "a\0b"),
+    ] {
+        let inputs = json!({"configuration": {"file": file, "server": server}});
+        let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
+        assert_eq!(
+            format!("{:#}", from_configuration(&cx, file, server).unwrap_err()),
+            input,
+            "{inputs}"
+        );
+    }
+}
+
+#[test]
+fn from_configuration_reads_the_file_as_inputs_configuration_names_it() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join(".vscode")).unwrap();
+    let configuration = r#"{"servers": {"notes": {"type": "stdio", "command": "node", "args": ["server.mjs"]}}}"#;
+    fs::write(root.path().join(".vscode/mcp.json"), configuration).unwrap();
+    let cx = testing::trusted(root.path(), json!({"id": "notes", "extractor": "mcp-server", "inputs": {}}));
+    let named = from_configuration(&cx, ".vscode/mcp.json", "notes").unwrap().named;
+    for file in ["./.vscode/mcp.json", ".vscode//mcp.json", ".vscode/./mcp.json"] {
+        assert_eq!(from_configuration(&cx, file, "notes").unwrap().named, named, "{file}");
+    }
+    // What a valid configuration then can't read is summarized as the built-in summarizes it.
+    let missing = Failed::summarized(&from_configuration(&cx, ".mcp.json", "notes").unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        missing.summary,
+        "The MCP configuration can't be read: make inputs.configuration.file a regular text file"
+    );
+    let unknown = Failed::summarized(&from_configuration(&cx, ".vscode/mcp.json", "tasks").unwrap_err(), Summaries::Sdk);
+    assert!(
+        unknown
+            .summary
+            .starts_with("The MCP configuration doesn't list inputs.configuration.server"),
+        "{}",
+        unknown.summary
+    );
+}
+
+#[test]
+fn a_definition_naming_no_server_is_summarized_in_the_built_ins_own_words() {
+    let failed = Failed::summarized(&options(&json!({"inputs": {}})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "No MCP server is named: set inputs.command to the server's program and arguments, or inputs.configuration to a server an MCP configuration lists"
+    );
+    assert!(failed.first.unwrap().message.contains("inputs.command (the server's argv)"));
 }

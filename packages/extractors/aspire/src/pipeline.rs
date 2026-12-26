@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's AppHosts into the extraction. [`defaults`] is the `aspire-app-model`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::{AppModel, Options};
+use crate::{AppModel, Kinds, Options};
 use projections_extractor_sdk::pipeline;
 
 /// Finds the AppHosts among the files [`Options`] select: their files, projects, constants and helper files.
@@ -30,9 +30,10 @@ pub fn hosts(include: Vec<String>, exclude: Vec<String>, include_tests: bool) ->
     Stage::new(STAGE_HOSTS, move |model| model.find_hosts(&include, &exclude, include_tests))
 }
 
-/// The evaluate stage ([`STAGE_EVALUATE`]): the AppHosts' source, with [`AppModel::kinds`].
-pub fn evaluate() -> Stage {
-    Stage::new(STAGE_EVALUATE, |model| model.evaluate())
+/// The evaluate stage ([`STAGE_EVALUATE`]): the AppHosts' source, each `Add*` method's resource named by `kinds`:
+/// Aspire's ([`Kinds::aspire`]), or those with a team's integration methods defined.
+pub fn evaluate(kinds: Kinds) -> Stage {
+    Stage::new(STAGE_EVALUATE, move |model| model.evaluate(&kinds))
 }
 
 /// The graph stage ([`STAGE_GRAPH`]): the AppHosts, their resources and how they depend on each other.
@@ -40,11 +41,12 @@ pub fn graph() -> Stage {
     Stage::new(STAGE_GRAPH, |model| model.draw())
 }
 
-/// The `aspire-app-model` built-in: its stages, in order, the hosts stage given [`Options`].
+/// The `aspire-app-model` built-in: its stages, in order, the hosts stage given [`Options`] and the evaluate stage
+/// Aspire's kinds.
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         hosts(options.include.clone(), options.exclude.clone(), options.include_tests),
-        evaluate(),
+        evaluate(Kinds::aspire()),
         graph(),
     ])
 }

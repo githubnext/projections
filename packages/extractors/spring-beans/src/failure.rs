@@ -15,7 +15,22 @@
 //! build's can stand in for it.
 
 use crate::constants::{FAILURE_MARKER, HELPER_FAILED};
-use projections_extractor_sdk::{Diagnostic, Failure, fail};
+use projections_extractor_sdk::{Diagnostic, Failed, Failure, fail};
+
+/// `error` reported as failing for `summary`, its own text the first error's message, at `path` when it names one. An
+/// error that already reports a failure is kept, so the more precise summary wins
+/// (.decisions/0034-failure-summaries-are-the-sdks-words.md).
+pub(crate) fn failing(summary: &str, path: Option<&str>, error: anyhow::Error) -> anyhow::Error {
+    // A failure added as context is found by the error, not by its chain.
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        return error;
+    }
+    let mut first = Diagnostic::new(format!("{error:#}"));
+    if let Some(path) = path {
+        first = first.at(path, None);
+    }
+    fail(summary, Some(first))
+}
 
 /// `error`, or the diagnosis its failed helper wrote ([`diagnosis`]) when it
 /// wrote one.

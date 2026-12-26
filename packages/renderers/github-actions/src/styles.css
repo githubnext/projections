@@ -17,7 +17,8 @@
   color: var(--text);
 }
 /* The diff's cards, measured and gone before the frame paints (`DiffMeasure`): never seen, never in the way. */
-.gha-measure {
+.gha-measure,
+.gha-scope-measure {
   position: absolute;
   top: 0;
   left: 0;
@@ -131,7 +132,22 @@
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
 }
-/* A job's needs the Changes scope leaves out, counted under its facts, in line with them. */
+/* A job's needs the Changes scope leaves out, counted under its facts, in line with them. Its room grows and shrinks
+   with a scope switch's move (an inline `grid-template-rows` fraction), its words clipped to it; over runs, the gap
+   the facts keep from them (`.gha-facts + .gha-matrix`) shrinks and grows the other way. */
+.gha-needs-room {
+  display: grid;
+}
+.gha-needs-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.gha-needs-gap {
+  height: calc(var(--projections-space-3) * var(--gha-needs-absence, 0));
+}
+.gha-needs-room + .gha-matrix {
+  margin-top: 0;
+}
 .gha-hidden-needs {
   margin: var(--projections-space-2) 0 0;
   padding-inline: var(--projections-space-3);

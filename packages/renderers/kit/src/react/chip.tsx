@@ -13,6 +13,7 @@ import {useGrowSlack} from './grow-slack.js'
 import {signGrowth} from './step-sign.js'
 import {surfaceMark} from '../surfaces.js'
 import {breakable} from './breakable.js'
+import {ChangeSign, signIcons} from './change-sign.js'
 
 /**
  * A chip's label as drawn: a plain string is data text (an identifier, a name, a version) that wraps only between its
@@ -23,8 +24,6 @@ import {breakable} from './breakable.js'
 function chipLabel(label: ReactNode): ReactNode {
   return breakable(label)
 }
-
-const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
 
 /** Props of `Chip`. */
 export interface ChipProps {
@@ -40,7 +39,7 @@ export interface ChipProps {
    */
   paint?: boolean | undefined
   /**
-   * Puts the change's sign (`+`, `−`, `~`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static
+   * Puts the change's sign (its icon, `signIcons`) before the label, as a diff does; never in a held pane. `true` draws it whole, for a static
    * comparison. A number from 0 to 1 grows it in place on the progress clock: pass `props.sign(row)` (`stepSigns`), 0
    * at both endpoints, where the chip is drawn exactly as an unchanged one, with no sign and no room for it. A growing
    * chip changes width; the lines, rows and cards around it keep the size of its widest state (see `Chips`).
@@ -123,7 +122,7 @@ export function Chip({
   const shownStatus = status && pane && !paneShows(status, pane) ? undefined : status
   // A sign that grows: its share, 0 to 1 (`signGrowth`, see chips.css), as `--projections-grow`, which the stable-layout
   // check sets to 1.
-  const signed = sign !== false && changed && signs[change] !== undefined
+  const signed = sign !== false && changed && signIcons[change] !== undefined
   const growth = signed && typeof sign === 'number' ? signGrowth(sign) : undefined
   const listed = use(ChipsContext)
   const declared = use(DeclaredChipFontContext)
@@ -169,11 +168,7 @@ export function Chip({
         {dot !== undefined && (
           <span className="pk-chip-dot" data-projections-category={category ?? dot} style={{background: dot}} aria-hidden="true" />
         )}
-        {signed && (
-          <span className="pk-chip-sign pk-label" aria-hidden="true">
-            {signs[change]}
-          </span>
-        )}
+        {signed && <ChangeSign change={change} className="pk-chip-sign" joined={false} />}
         {said && <span className="sr-only">{said}: </span>}
         <span
           className="pk-chip-label pk-label"

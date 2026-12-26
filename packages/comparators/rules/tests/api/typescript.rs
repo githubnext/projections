@@ -201,3 +201,78 @@ fn aliases_widen_additively_and_narrow_breakingly() {
     assert_eq!(verdict(&comparison, "Level").1, ["alias-narrowed"]);
     assert_eq!(verdict(&comparison, "Shape").0, "unknown");
 }
+
+#[test]
+fn static_companion_members_on_interfaces_do_not_trigger_implementer_rules() {
+    let interface = |id: &str| entity(id, "export", id, json!({"declaration": "interface", "term": "interface"}));
+    let method = |id: &str, parent: &str, is_static: bool| {
+        member(
+            id,
+            parent,
+            "member",
+            id,
+            json!({
+                "declaration": "method",
+                "term": "method",
+                "static": is_static,
+                "signatures": [{"parameters": [], "returns": ty("Companion")}]
+            }),
+        )
+    };
+    let property = |id: &str, parent: &str, text: &str, is_static: bool, optional: bool, readonly: bool| {
+        member(
+            id,
+            parent,
+            "member",
+            id,
+            json!({
+                "declaration": "property",
+                "term": "property",
+                "static": is_static,
+                "type": ty(text),
+                "optional": optional,
+                "readonly": readonly
+            }),
+        )
+    };
+    let ctor = |id: &str, parent: &str| {
+        member(
+            id,
+            parent,
+            "member",
+            id,
+            json!({
+                "declaration": "constructor",
+                "term": "constructor",
+                "signatures": [{"parameters": [], "returns": ty("Companion")}]
+            }),
+        )
+    };
+    let comparison = pair(
+        vec![
+            interface("Companion"),
+            property("Companion.id", "Companion", "string", false, false, true),
+            property("Companion.tag", "Companion", "string | number", true, false, true),
+            property("Companion.mode", "Companion", "string", true, true, false),
+        ],
+        vec![
+            interface("Companion"),
+            property("Companion.id", "Companion", "string", false, false, true),
+            property("Companion.tag", "Companion", "string", true, false, true),
+            property("Companion.mode", "Companion", "string", true, false, false),
+            method("Companion.create", "Companion", true),
+            ctor("Companion.constructor", "Companion"),
+            property("Companion.extra", "Companion", "number", false, false, false),
+        ],
+    );
+    // Adding static companion method or constructor to an interface is additive, never breaking.
+    assert_eq!(verdict(&comparison, "Companion.create").0, "additive");
+    assert_eq!(verdict(&comparison, "Companion.constructor").0, "additive");
+    // Adding a required instance property to the same interface remains breaking.
+    assert_eq!(verdict(&comparison, "Companion.extra").0, "breaking");
+    assert_eq!(verdict(&comparison, "Companion.extra").1, ["member-added"]);
+    // Narrowing a static readonly companion property is compatible (consumers only read it).
+    assert_eq!(verdict(&comparison, "Companion.tag").0, "compatible");
+    // A static optional companion property becoming required is compatible (not an implementer obligation).
+    assert_eq!(verdict(&comparison, "Companion.mode").0, "compatible");
+}

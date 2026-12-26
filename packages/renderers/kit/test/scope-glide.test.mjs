@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {arrivalPresence, glideFrames, planGlide} from '../dist/scope-glide.js'
+import {arrivalPresence, departureFrames, departurePresence, glideFrames, planGlide} from '../dist/scope-glide.js'
+import {glideMixes, waitingFrames, waitingPresence} from '../dist/glide-reveal.js'
 import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
 import {glideKeyframes} from '../dist/constants.js'
 
@@ -56,6 +57,54 @@ test("a glide's frames start where the block was, ease to where it is and fade a
   assert.equal(arriving.at(-1).opacity, 0.8)
   assert.equal(arrivalPresence(0.3, false), 0, 'an arrival without a fold waits until the rest has moved')
   assert.ok(arrivalPresence(0.3, true) > 0, 'one opening out of a fold fades in as it leaves it')
+})
+
+test('an arrival made to wait (`waitingFrames`) stays hidden through that frame, then fades in fully by the end', () => {
+  const mixes = glideMixes(500)
+  const shows = mixes[18]
+  const step = {key: 'row', offset: {x: 0, y: 0}, arrives: true, opens: false}
+  const frames = waitingFrames(glideFrames(step, 500), 500, shows, 1)
+  assert.ok(
+    frames.slice(0, 19).every(frame => frame.opacity === 0),
+    'hidden until the frame it may show at',
+  )
+  assert.ok(frames[19].opacity > 0 && frames[19].opacity < 1, 'then fading in')
+  assert.equal(frames.at(-1).opacity, 1)
+  assert.equal(waitingPresence(0.99, 1), 0, 'one that may show only at the end waits for it')
+  assert.equal(waitingPresence(1, 1), 1)
+})
+
+test('an arrival that may show only at the end stays hidden between the last two frames, as a player interpolates them', () => {
+  const step = {key: 'row', offset: {x: 0, y: 0}, arrives: true, opens: false}
+  const frames = waitingFrames(glideFrames(step, 500), 500, 1, 1)
+  // Linear interpolation between the frames around `offset`, as the Web Animations API plays them: at a frame written
+  // twice, the first until it is reached.
+  const opacityAt = offset => {
+    const after = frames.findIndex(frame => frame.offset >= offset)
+    const [from, to] = [frames[after - 1], frames[after]]
+    if (!from || to.offset === from.offset) return to.opacity
+    return from.opacity + ((to.opacity - from.opacity) * (offset - from.offset)) / (to.offset - from.offset)
+  }
+  const last = (glideKeyframes - 1) / glideKeyframes
+  for (const offset of [last, (last + 1) / 2, 0.999]) assert.equal(opacityAt(offset), 0, `hidden at ${offset}`)
+  assert.equal(frames.at(-1).opacity, 1, 'whole as it lands')
+})
+
+test("a departure's frames fade it out where it was, early, as an arrival fades in late; one closing into a fold goes in", () => {
+  const frames = departureFrames(box(40), undefined, 500)
+  assert.equal(frames.length, glideKeyframes + 1)
+  assert.deepEqual(frames[0], {offset: 0, x: 0, y: 0, opacity: 1, mix: 0})
+  assert.deepEqual(frames.at(-1), {offset: 1, x: 0, y: 0, opacity: 0, mix: 1})
+  for (let index = 1; index < frames.length; index += 1) assert.ok(frames[index].opacity <= frames[index - 1].opacity, 'never comes back')
+  assert.equal(departurePresence(0.7, false), 0, 'gone before the rest lands')
+  assert.equal(departurePresence(0.3, false), arrivalPresence(0.7, false), 'an arrival played backwards')
+  const closing = departureFrames(box(40), box(0, 0), 500)
+  assert.ok(Math.abs(closing.at(-1).y + 40) < 1e-9, 'it goes into its fold')
+  assert.equal(closing.at(-1).opacity, 0, 'gone into it')
+  assert.ok(
+    closing.some(frame => frame.opacity > 0 && frame.opacity < 1),
+    'fading on the way',
+  )
 })
 
 test('a block that moves itself is carried by the block it sits in, and no further', () => {

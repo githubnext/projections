@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: the comparator failed: "no rule for services"
+a/scenarios.json: scenario a: A scenario's before and after can't be compared: fix the comparator or the extraction the first error names. First: a/x.comparator.yaml: the comparator failed: "no rule for services"

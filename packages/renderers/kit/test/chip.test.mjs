@@ -28,7 +28,8 @@ test('a changed chip is painted in its hue, or only signed and said when it leav
   const unpainted = chip({label: 'x', change: 'removed', paint: false, sign: true})
   assert.doesNotMatch(unpainted, /data-change=/u)
   assert.match(unpainted, /data-chip-change="removed"/u)
-  assert.equal(plain(unpainted), '−Removed: x')
+  assert.equal(plain(unpainted), 'Removed: x')
+  assert.match(unpainted, /<span class="pk-icon pk-chip-sign" data-icon="removed" data-icon-variant="bare" aria-hidden="true"><\/span>/u)
 })
 
 test('a selectable chip is a part, or a unit of its own', () => {
@@ -80,9 +81,9 @@ test('chips are a list, with room for status tabs when asked', () => {
 test('a growing sign takes its growth in 64ths; a chip list, not the chip, keeps the room it has yet to take', () => {
   const growing = chip({label: 'x', change: 'added', sign: 0.3, emphasis: 0.5})
   assert.match(growing, /data-projections-grows="" data-chip-alone="" style="--emphasis:0.5;--projections-grow:0.296875"/u)
-  assert.match(growing, /<span class="pk-chip-sign pk-label" aria-hidden="true">\+<\/span>/u)
+  assert.match(growing, /<span class="pk-icon pk-chip-sign" data-icon="added" data-icon-variant="bare" aria-hidden="true"><\/span>/u)
   // At an endpoint the sign is there, grown to nothing: the chip is drawn as an unchanged one (chips.css).
-  assert.match(chip({label: 'x', change: 'removed', sign: 0}), /--projections-grow:0".*>−<\/span>/u)
+  assert.match(chip({label: 'x', change: 'removed', sign: 0}), /--projections-grow:0".*data-icon="removed"/u)
   // A whole sign, for a static comparison, doesn't grow; an unchanged chip has none to grow.
   assert.doesNotMatch(chip({label: 'x', change: 'added', sign: true}), /data-projections-grows/u)
   assert.doesNotMatch(chip({label: 'x', sign: 0.5}), /data-projections-grows|pk-chip-sign/u)

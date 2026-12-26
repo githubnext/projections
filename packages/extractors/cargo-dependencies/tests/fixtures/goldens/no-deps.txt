@@ -1,1 +1,1 @@
-Cargo resolve (a resolved metadata graph is required) must be an object
+The cargo metadata has no resolve graph: export it without --no-deps. First: Cargo resolve (a resolved metadata graph is required) must be an object

@@ -1,8 +1,11 @@
 // An index's columns change drawn as the list it is (the kit's `listChange`): `(sort_path) → (sort_path, +id)`.
-import {listChange, listSigns, type ListChange} from '@githubnext/projections-renderer-kit'
-import {wrapCut} from './wrap.js'
+import {listChange, type ListChange} from '@githubnext/projections-renderer-kit'
+import {signRoom, wrapCut} from './wrap.js'
 
-/** What a part of a drawn list change is: punctuation, an item's sign, or an item (marked when the list gained or lost it). */
+/**
+ * What a part of a drawn list change is: punctuation, the room for an item's sign (its change's icon, which the item's
+ * mark draws), or an item (marked when the list gained or lost it).
+ */
 export interface ListFragment {
   text: string
   role: 'punctuation' | 'sign' | 'item'
@@ -19,7 +22,7 @@ const arrow = '\u00a0→ '
 
 /**
  * A list change as the text it is drawn as, and its fragments in order: each list in parentheses, the items comma
- * separated, a marked item led by its sign, and an arrow between the lists. The text is what the layout measures and
+ * separated, a marked item led by the room for its sign, and an arrow between the lists. The text is what the layout measures and
  * wraps (text.ts breaks it between items before it breaks inside one); the view slices the fragments by its lines.
  */
 export function listChangeText(change: ListChange): {text: string; fragments: ListFragment[]} {
@@ -29,7 +32,7 @@ export function listChangeText(change: ListChange): {text: string; fragments: Li
     fragments.push({text: '(', role: 'punctuation'})
     items.forEach((entry, index) => {
       if (index) fragments.push({text: ', ', role: 'punctuation'})
-      if (entry.change) fragments.push({text: listSigns[entry.change], role: 'sign', change: entry.change, item})
+      if (entry.change) fragments.push({text: signRoom, role: 'sign', change: entry.change, item})
       // An item's own spaces don't break (`created_at DESC`): a line breaks between items first.
       fragments.push({text: entry.text.replaceAll(' ', '\u00a0'), role: 'item', change: entry.change, item})
       item++

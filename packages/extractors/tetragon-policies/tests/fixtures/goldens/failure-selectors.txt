@@ -1,1 +1,1 @@
-In policy.yaml: TracingPolicy p spec.kprobes[0] has 6 selectors; Tetragon allows at most 5
+A policy isn't one Tetragon loads: fix it as the first error says. First: policy.yaml:1: TracingPolicy p spec.kprobes[0] has 6 selectors; Tetragon allows at most 5

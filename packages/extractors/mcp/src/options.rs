@@ -1,8 +1,9 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Context as _, Result, bail, ensure};
-use projections_extractor_sdk::{array, object, repository_path, text};
+use crate::failure::failing;
+use anyhow::{Context as _, Result, anyhow};
+use projections_extractor_sdk::{Diagnostic, array, fail, object, repository_path, text};
 use serde_json::{Value, json};
 
 /// How the definition starts the server.
@@ -28,33 +29,98 @@ pub fn options(definition: &Value) -> Result<Options> {
     let named = |name: &str| inputs.get(name).is_some_and(|value| !value.is_null());
     let server = match (named("command"), named("configuration")) {
         (true, false) => {
-            let argv = arguments(&inputs["command"], "inputs.command")?;
-            ensure!(!argv.is_empty(), "inputs.command must be a nonempty argv array without NULs");
+            let argv = command(&inputs["command"])?;
             let directory = match inputs.get("directory") {
                 None | Some(Value::Null) => None,
-                Some(value) => Some(text(value, "inputs.directory")?.to_owned()),
+                Some(value) => Some(text(value, "inputs.directory").map_err(invalid_directory)?.to_owned()),
             };
             Server::Command { argv, directory }
         }
         (false, true) => {
-            ensure!(
-                !named("directory"),
-                "inputs.directory applies only to inputs.command; a configuration says where its server runs"
-            );
-            let configuration = object(&inputs["configuration"], "inputs.configuration")?;
-            let file = text(configuration.get("file").unwrap_or(&Value::Null), "inputs.configuration.file")?.to_owned();
-            let server = text(configuration.get("server").unwrap_or(&Value::Null), "inputs.configuration.server")?.to_owned();
-            Server::Configuration { file, server }
+            if named("directory") {
+                return Err(fail(
+                    "inputs.directory applies only to inputs.command: remove it, since a configuration says where its server runs",
+                    Some(Diagnostic::new(
+                        "inputs.directory applies only to inputs.command; a configuration says where its server runs",
+                    )),
+                ));
+            }
+            let configuration = object(&inputs["configuration"], "inputs.configuration").map_err(invalid_configuration)?;
+            let field = |name: &str| {
+                text(
+                    configuration.get(name).unwrap_or(&Value::Null),
+                    &format!("inputs.configuration.{name}"),
+                )
+                .map(str::to_owned)
+                .map_err(invalid_configuration)
+            };
+            Server::Configuration {
+                file: field("file")?,
+                server: field("server")?,
+            }
         }
-        (true, true) => bail!("inputs.command and inputs.configuration both name a server; name one"),
-        (false, false) => bail!(NO_SERVER),
+        (true, true) => {
+            return Err(fail(
+                "inputs.command and inputs.configuration both name a server: keep one",
+                Some(Diagnostic::new(
+                    "inputs.command and inputs.configuration both name a server; name one",
+                )),
+            ));
+        }
+        (false, false) => return Err(no_server()),
     };
     checked(&server)?;
     Ok(Options { server: Some(server) })
 }
 
 /// What a definition that names no server fails with.
-pub(crate) const NO_SERVER: &str = "mcp-server needs inputs.command (the server's argv) or inputs.configuration ({\"file\": \".vscode/mcp.json\", \"server\": \"<name>\"})";
+const NO_SERVER: &str = "mcp-server needs inputs.command (the server's argv) or inputs.configuration ({\"file\": \".vscode/mcp.json\", \"server\": \"<name>\"})";
+
+/// The failure of a definition, or a launch stage, that names no server.
+pub(crate) fn no_server() -> anyhow::Error {
+    fail(
+        "No MCP server is named: set inputs.command to the server's program and arguments, or inputs.configuration to a server an MCP configuration lists",
+        Some(Diagnostic::new(NO_SERVER)),
+    )
+}
+
+/// `inputs.command`, the server's argv: a nonempty array of nonempty strings without NULs.
+fn command(value: &Value) -> Result<Vec<String>> {
+    let argv = arguments(value, "inputs.command").map_err(invalid_command)?;
+    if argv.is_empty() {
+        return Err(invalid_command(anyhow!(
+            "inputs.command must be a nonempty argv array without NULs"
+        )));
+    }
+    Ok(argv)
+}
+
+/// The failure of an `inputs.command` that isn't an argv, for `error`.
+fn invalid_command(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.command isn't the server's program and arguments: set it to an array of them, such as [\"node\", \"server.js\"]",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.directory` that isn't a directory in the repository, for `error`.
+fn invalid_directory(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.directory isn't a directory in the repository: set it to where the server runs, relative to the project",
+        None,
+        error,
+    )
+}
+
+/// The failure of an `inputs.configuration` that doesn't name a server in a configuration file, for `error`.
+fn invalid_configuration(error: anyhow::Error) -> anyhow::Error {
+    failing(
+        "inputs.configuration doesn't name a server in an MCP configuration: set it to {\"file\": \".vscode/mcp.json\", \"server\": \"<name>\"}",
+        None,
+        error,
+    )
+}
 
 /// An argv: nonempty strings without NULs.
 fn arguments(value: &Value, label: &str) -> Result<Vec<String>> {
@@ -76,20 +142,18 @@ pub(crate) fn checked(server: &Server) -> Result<String> {
     let nonempty = |value: &str, label: &str| text(&json!(value), label).map(|_| ());
     match server {
         Server::Command { argv, directory } => {
-            arguments(&json!(argv), "inputs.command")?;
-            ensure!(!argv.is_empty(), "inputs.command must be a nonempty argv array without NULs");
+            command(&json!(argv))?;
             match directory {
-                Some(directory) => {
-                    nonempty(directory, "inputs.directory")?;
-                    repository_path(directory)
-                }
+                Some(directory) => nonempty(directory, "inputs.directory")
+                    .and_then(|()| repository_path(directory))
+                    .map_err(invalid_directory),
                 None => Ok(String::new()),
             }
         }
         Server::Configuration { file, server } => {
-            nonempty(file, "inputs.configuration.file")?;
-            nonempty(server, "inputs.configuration.server")?;
-            repository_path(file)
+            nonempty(file, "inputs.configuration.file").map_err(invalid_configuration)?;
+            nonempty(server, "inputs.configuration.server").map_err(invalid_configuration)?;
+            repository_path(file).map_err(invalid_configuration)
         }
     }
 }

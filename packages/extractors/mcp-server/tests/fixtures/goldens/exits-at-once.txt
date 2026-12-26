@@ -1,1 +1,1 @@
-Could not list the MCP server's surface (node): The server exited before answering initialize
+The MCP server didn't list its tools, prompts and resources: fix the server, or the command that starts it. First: Could not list the MCP server's surface (node): The server exited before answering initialize

@@ -1,0 +1,312 @@
+"""The pipeline an extractor library runs (.decisions/0019): named stages over one shared context, which a team composes
+with stages of its own (`before`, `after`, `replace`, `without`), and the graph the stages add items to. The TypeScript,
+Rust, Go and C# SDKs have the same pipeline, with the same names and messages."""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+import weakref
+from collections import namedtuple
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Any, Generic, TypeVar
+
+from ._canonical import canonical_json
+from ._extraction import _sort_key
+from ._messages import _say
+
+Analysis = TypeVar("Analysis")
+Step = TypeVar("Step")
+
+#: A namespace or a stage's own name: lowercase words joined by hyphens, starting with a letter (`soft-delete`).
+_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
+# The fields an item may have besides the ones its kind needs, as the extraction's schema names them.
+_ENTITY_FIELDS = ("id", "kind", "label", "data", "evidence", "confidence", "previousIds")
+_RELATIONSHIP_FIELDS = ("id", "kind", "from", "to", "label", "data", "evidence", "confidence", "previousIds")
+
+
+def stage_names(namespace: str, **keys: str) -> Any:
+    """An extractor's stage names, to export as constants: each of `keys` under `namespace`, so
+    `stage_names("prisma", TABLES="tables").TABLES` is `"prisma/tables"`. A name is the extractor's namespace, a slash
+    and the stage's own name; names are public API, and the namespace keeps two extractors' stages apart when a
+    pipeline composes both. Fails on a namespace or key that isn't lowercase words joined by hyphens."""
+    if not isinstance(namespace, str) or not _NAME.match(namespace):
+        raise ValueError(f"Invalid stage namespace {json.dumps(namespace)}")
+    for constant, key in keys.items():
+        if not isinstance(key, str) or not _NAME.match(key):
+            raise ValueError(f"Invalid stage name {json.dumps(key)} for {constant}")
+    names = namedtuple("StageNames", list(keys))  # noqa: PYI024 - its fields are the caller's constants
+    return names(**{constant: f"{namespace}/{key}" for constant, key in keys.items()})
+
+
+class Namespace:
+    """An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes."""
+
+    def __init__(self, name: str, reserved: Iterable[str] = ()) -> None:
+        """The namespace `name`; fails when it isn't lowercase words joined by hyphens, or is one of `reserved`."""
+        if not isinstance(name, str) or not _NAME.match(name):
+            raise ValueError(f"Invalid namespace {json.dumps(name)}")
+        if name in tuple(reserved):
+            raise ValueError(f"Namespace {json.dumps(name)} is reserved by the built-in")
+        self.name = name
+
+    def id(self, key: str) -> str:
+        """The ID `<namespace>:<key>`; fails on an empty key."""
+        if not isinstance(key, str) or not key:
+            raise ValueError(f"Namespace {self.name} needs a nonempty key")
+        return f"{self.name}:{key}"
+
+
+def relationship_id(kind: str, from_: str, to: str) -> str:
+    """A relationship's ID unless it gives one: `kind:from->to`, as every SDK derives it."""
+    return f"{kind}:{from_}->{to}"
+
+
+def _nonempty(value: object) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _checked_data(data: object) -> None:
+    if not isinstance(data, Mapping):
+        raise TypeError("Item data must be a JSON object")
+    canonical_json(data)
+
+
+def _checked_node(node: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(node, Mapping):
+        raise TypeError("A node is a dict with an id, kind and label")
+    if not _nonempty(node.get("id")) or not _nonempty(node.get("kind")) or not isinstance(node.get("label"), str):
+        raise TypeError("A node needs an id, kind and label")
+    if node.get("data") is not None:
+        _checked_data(node["data"])
+    return copy.deepcopy({field: node[field] for field in _ENTITY_FIELDS if node.get(field) is not None})
+
+
+class Graph:
+    """An extraction's items, kept once by ID and returned in ID order. A node is a dict with an `id` (`<namespace>:<key>`,
+    stable across revisions), `kind`, `label` and optionally `data` (a JSON object of facts about the item itself),
+    `evidence`, `confidence` and `previousIds`; an edge has a `kind`, `from`, `to` and optionally an `id` (else
+    `kind:from->to`) and the rest."""
+
+    def __init__(self, reserved: Iterable[str] = ()) -> None:
+        """An empty graph whose `reserved` namespaces are the extractor's own."""
+        #: The namespaces only the extractor's own stages add items in: `draw` rejects them.
+        self.reserved: tuple[str, ...] = tuple(reserved)
+        self._nodes: dict[str, dict[str, Any]] = {}
+        self._edges: dict[str, dict[str, Any]] = {}
+
+    def draw(self, node: Mapping[str, Any]) -> None:
+        """Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; fails on a reserved
+        one."""
+        identifier = node.get("id") if isinstance(node, Mapping) else None
+        if not isinstance(identifier, str) or ":" not in identifier:
+            raise ValueError(f"Node {json.dumps(identifier)} needs a namespace")
+        namespace, key = identifier.split(":", 1)
+        Namespace(namespace, self.reserved).id(key)
+        self.entity(node)
+
+    def entity(self, node: Mapping[str, Any]) -> None:
+        """Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. An entity
+        added again keeps the first."""
+        checked = _checked_node(node)
+        if checked["id"] in self._edges:
+            raise ValueError(f"Entity and relationship share ID {json.dumps(checked['id'])}")
+        self._nodes.setdefault(checked["id"], checked)
+
+    def connect(self, edge: Mapping[str, Any]) -> None:
+        """Adds a relationship; its ID is `kind:from->to` unless the edge gives one."""
+        if not isinstance(edge, Mapping) or not all(_nonempty(edge.get(field)) for field in ("kind", "from", "to")):
+            raise TypeError("An edge needs a kind and both endpoints")
+        identifier = edge.get("id")
+        if identifier is None:
+            identifier = relationship_id(edge["kind"], edge["from"], edge["to"])
+        if not _nonempty(identifier):
+            raise TypeError("A relationship needs a nonempty ID")
+        if edge.get("data") is not None:
+            _checked_data(edge["data"])
+        if identifier in self._nodes:
+            raise ValueError(f"Entity and relationship share ID {json.dumps(identifier)}")
+        existing = self._edges.get(identifier)
+        if existing is not None:
+            if any(existing[field] != edge[field] for field in ("kind", "from", "to")):
+                raise ValueError(f"Relationship ID {json.dumps(identifier)} identifies different endpoints or kinds")
+            return
+        fields = {field: edge[field] for field in _RELATIONSHIP_FIELDS[1:] if edge.get(field) is not None}
+        self._edges[identifier] = copy.deepcopy({"id": identifier, **fields})
+
+    def entities(self) -> list[dict[str, Any]]:
+        """Its entities, in ID order."""
+        return [copy.deepcopy(node) for node in sorted(self._nodes.values(), key=lambda item: _sort_key(item["id"]))]
+
+    def relationships(self) -> list[dict[str, Any]]:
+        """Its relationships, in ID order."""
+        return [copy.deepcopy(edge) for edge in sorted(self._edges.values(), key=lambda item: _sort_key(item["id"]))]
+
+
+class Entry(Generic[Step]):
+    """A starting point and the steps a reach stage follows from it: a node's fields, and its `steps`."""
+
+    def __init__(self, node: dict[str, Any], sealed: Callable[[], bool]) -> None:
+        self.node = node
+        self._steps: list[Step] = []
+        self._sealed = sealed
+
+    @property
+    def id(self) -> str:
+        """Its ID."""
+        return self.node["id"]
+
+    @property
+    def steps(self) -> list[Step]:
+        """The steps it runs, in the order they were added."""
+        return list(self._steps)
+
+    def run(self, step: Step) -> None:
+        """Adds a step it runs; fails once the entries are sealed."""
+        if self._sealed():
+            raise RuntimeError("Entry steps cannot be added after reach")
+        if step not in self._steps:
+            self._steps.append(step)
+
+
+class Context(Generic[Analysis, Step]):
+    """The state the stages of one run share: the library's analysis, the graph and the entries. It carries only the
+    data being processed, never settings: a stage's options are captured by the factory that makes it."""
+
+    def __init__(self, analysis: Analysis, reserved: Iterable[str] = ()) -> None:
+        """A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own."""
+        #: The model the extractor read the revision into, which its stages read.
+        self.analysis = analysis
+        #: The items the stages add: the extraction's entities and relationships.
+        self.graph = Graph(reserved)
+        #: The extraction's metadata, which stages may add to.
+        self.metadata: dict[str, Any] = {}
+        self._entries: dict[str, Entry[Step]] = {}
+        self._sealed = False
+
+    def add_entry(self, namespace: str, key: str, label: str, data: Mapping[str, Any], steps: Iterable[Step] = ()) -> Entry[Step]:
+        """Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor
+        doesn't reserve. An entry added again keeps its first label and data and gains the new steps."""
+        identifier = Namespace(namespace, self.graph.reserved).id(key)
+        return self.entry({"id": identifier, "kind": namespace, "label": label, "data": data}, steps)
+
+    def entry(self, node: Mapping[str, Any], steps: Iterable[Step] = ()) -> Entry[Step]:
+        """Adds an entry point in any namespace, reserved ones included: what the extractor's own stages use."""
+        if self._sealed:
+            raise RuntimeError("Entries cannot be added after reach; put the stage before reach")
+        checked = _checked_node(node)
+        entry = self._entries.get(checked["id"])
+        if entry is None:
+            entry = Entry(checked, lambda: self._sealed)
+            self._entries[checked["id"]] = entry
+        for step in steps:
+            entry.run(step)
+        return entry
+
+    def entries(self) -> list[Entry[Step]]:
+        """The entries added so far."""
+        return list(self._entries.values())
+
+    def seal_entries(self) -> None:
+        """Called by a reach stage before it consumes the entries."""
+        self._sealed = True
+
+    def finish(self) -> None:
+        """Draws the entries, even when the pipeline has no reach stage."""
+        self.seal_entries()
+        for entry in self._entries.values():
+            self.graph.entity(entry.node)
+
+
+@dataclass(frozen=True)
+class Stage(Generic[Analysis, Step]):
+    """A named stage of a pipeline: an operation over the shared context, run in the pipeline's order."""
+
+    #: Its name: the extractor's namespace and its own (`turbo/tasks`), as `stage_names` makes it.
+    name: str
+    #: What it does over the shared context; what it raises fails the run, naming the stage.
+    run: Callable[[Context[Analysis, Step]], None]
+
+
+class StageFailedError(Exception):
+    """A pipeline's stage failed: `Stage "<name>" failed`, raised from the stage's error. A failure's summary says these
+    words, the SDK's own, for a stage the pipeline ran, never what its cause says."""
+
+    def __init__(self, stage: str) -> None:
+        super().__init__(f"Stage {json.dumps(stage, ensure_ascii=False)} failed")
+        #: The stage that failed.
+        self.stage = stage
+
+
+# The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever it
+# says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed.
+_raised: weakref.WeakKeyDictionary[StageFailedError, str] = weakref.WeakKeyDictionary()
+
+
+def _stage_words(error: object) -> str | None:
+    """The words a pipeline raised `error` with, for a stage that failed; `None` for any other value."""
+    # Its type, never its own `__class__`, which could run anything: the registry holds only `StageFailedError`s.
+    if type(error) is not StageFailedError:
+        return None
+    return _raised.get(error)
+
+
+class Pipeline(Generic[Analysis, Step]):
+    """Immutable, ordered named stages."""
+
+    def __init__(self, stages: Iterable[Stage[Analysis, Step]] = ()) -> None:
+        """A pipeline of `stages`, in order; fails when two have one name, before any runs."""
+        stages = tuple(stages)
+        names: set[str] = set()
+        for stage in stages:
+            name = getattr(stage, "name", None)
+            if not isinstance(name, str) or not name:
+                raise ValueError("A stage needs a name")
+            if not callable(getattr(stage, "run", None)):
+                raise TypeError(f"The stage `{name}` needs a run(context)")
+            if name in names:
+                raise ValueError(_say("stage_duplicate", name=name, stages=", ".join(each.name for each in stages)))
+            names.add(name)
+        #: Its stages, in the order they run.
+        self.stages: tuple[Stage[Analysis, Step], ...] = stages
+
+    def _index(self, name: str, place: str) -> int:
+        for index, stage in enumerate(self.stages):
+            if stage.name == name:
+                return index
+        stages = ", ".join(stage.name for stage in self.stages)
+        raise ValueError(_say("stage_missing", place=place, name=name, stages=stages))
+
+    def before(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]:
+        """A new pipeline with `add` before the stage named `name`; fails when it has no such stage, or a name twice."""
+        index = self._index(name, "before")
+        return Pipeline((*self.stages[:index], *add, *self.stages[index:]))
+
+    def after(self, name: str, *add: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]:
+        """A new pipeline with `add` after the stage named `name`; fails when it has no such stage, or a name twice."""
+        index = self._index(name, "after") + 1
+        return Pipeline((*self.stages[:index], *add, *self.stages[index:]))
+
+    def replace(self, name: str, stage: Stage[Analysis, Step]) -> Pipeline[Analysis, Step]:
+        """A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage."""
+        index = self._index(name, "in place of")
+        return Pipeline((*self.stages[:index], stage, *self.stages[index + 1 :]))
+
+    def without(self, name: str) -> Pipeline[Analysis, Step]:
+        """A new pipeline without the stage named `name`; fails when it has no such stage."""
+        index = self._index(name, "without")
+        return Pipeline((*self.stages[:index], *self.stages[index + 1 :]))
+
+    def run(self, context: Context[Analysis, Step]) -> None:
+        """Runs each stage over `context`, in order, then draws the context's entries. A stage's failure raises
+        `StageFailedError` (`Stage "<name>" failed`) from the stage's error."""
+        for stage in self.stages:
+            try:
+                stage.run(context)
+            except Exception as error:
+                failure = StageFailedError(stage.name)
+                _raised[failure] = str(failure)
+                raise failure from error
+        context.finish()

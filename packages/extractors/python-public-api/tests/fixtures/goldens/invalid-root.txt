@@ -1,1 +1,1 @@
-inputs.root must be a directory relative to the project: Path must stay within the repository: ../elsewhere
+inputs.root isn't a directory in the repository: set it to the project's directory, relative to the repository's root. First: inputs.root must be a directory relative to the project: Path must stay within the repository: ../elsewhere

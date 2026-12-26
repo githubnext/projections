@@ -9,7 +9,7 @@
 //! ([`model`]), and [`graph`] ([`STAGE_GRAPH`]) draws them. A team's conventions are stages of its own: one
 //! before [`STAGE_GRAPH`] can leave packages out (its internal tooling crates, say), with every dependency on them; one
 //! after it can draw what its conventions mean (which team owns a crate, a registry of its own) with IDs of its own.
-//! [`main`] runs a composition as an extractor.
+//! [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_cargo_packages::{STAGE_GRAPH, Stage, defaults};
@@ -20,11 +20,12 @@
 //!         dependencies.packages.retain(|package| package.name != "xtask");
 //!         Ok(())
 //!     });
-//!     projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
+//!     projections_extractor_cargo_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped]))
 //! }
 //! ```
 
 mod constants;
+mod failure;
 mod model;
 mod options;
 mod pipeline;
@@ -98,9 +99,17 @@ impl<'c> Dependencies<'c> {
         }
         self.limitations.push(RESOLVE.to_owned());
         match metadata {
-            Metadata::Imported(path) => self.metadata = read_json(cx.root(), path)?,
+            Metadata::Imported(path) => {
+                self.metadata = read_json(cx.root(), path).map_err(|error| {
+                    failure::failing(
+                        "The cargo metadata file doesn't read as JSON: export it again with cargo metadata --format-version 1",
+                        Some(path),
+                        error,
+                    )
+                })?;
+            }
             Metadata::Resolved { manifest, cargo } => {
-                let manifest = path(cx.root(), manifest, false, false)?;
+                let manifest = path(cx.root(), manifest, false, false).map_err(|error| options::invalid("manifestPath", &error))?;
                 let (metadata, limitation) = resolve(cx, &manifest, cargo)?;
                 self.metadata = metadata;
                 self.limitations.extend(limitation);
@@ -112,7 +121,13 @@ impl<'c> Dependencies<'c> {
     /// The packages stage: the metadata's packages and dependencies ([`model`]).
     pub fn read_packages(&mut self) -> Result<()> {
         if self.present {
-            let Model { packages, dependencies } = model(&self.metadata)?;
+            let Model { packages, dependencies } = model(&self.metadata).map_err(|error| {
+                failure::failing(
+                    "The cargo metadata isn't cargo metadata's output as this extractor reads it: export it again with cargo metadata --format-version 1",
+                    None,
+                    error,
+                )
+            })?;
             (self.packages, self.dependencies) = (packages, dependencies);
         }
         Ok(())
@@ -182,9 +197,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

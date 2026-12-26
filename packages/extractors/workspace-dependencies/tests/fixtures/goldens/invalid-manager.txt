@@ -1,1 +1,1 @@
-Unsupported package manager deno; expected npm, pnpm, yarn or bun
+The package manager isn't one this extractor reads: it reads npm, pnpm, yarn and bun. First: Unsupported package manager deno; expected npm, pnpm, yarn or bun

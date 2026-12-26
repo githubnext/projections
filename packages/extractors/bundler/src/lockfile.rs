@@ -5,6 +5,29 @@
 use anyhow::{Result, bail};
 use std::collections::BTreeMap;
 
+/// A line of a lockfile Bundler can't have written: its number and what's wrong with it (`line 4: …`).
+#[derive(Debug)]
+pub(crate) struct Unreadable {
+    pub(crate) line: usize,
+    pub(crate) problem: String,
+}
+
+impl std::fmt::Display for Unreadable {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "line {}: {}", self.line, self.problem)
+    }
+}
+
+impl std::error::Error for Unreadable {}
+
+fn unreadable(line: usize, problem: impl Into<String>) -> anyhow::Error {
+    Unreadable {
+        line,
+        problem: problem.into(),
+    }
+    .into()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SourceKind {
     /// A gem server (`GEM`), rubygems.org or a private one.
@@ -110,7 +133,7 @@ pub fn parse(text: &str) -> Result<Lockfile> {
         let line = index + 1;
         let raw = raw.trim_end_matches('\r');
         if raw.starts_with("<<<<<<<") || raw.starts_with(">>>>>>>") || raw.starts_with("=======") {
-            bail!("line {line}: unresolved merge conflict");
+            return Err(unreadable(line, "unresolved merge conflict"));
         }
         if raw.trim().is_empty() {
             continue;
@@ -147,7 +170,7 @@ pub fn parse(text: &str) -> Result<Lockfile> {
                 2 if content == "specs:" => in_specs = true,
                 2 => {
                     let Some((key, value)) = content.split_once(':') else {
-                        bail!("line {line}: expected `key: value` in a source, found `{content}`");
+                        return Err(unreadable(line, format!("expected `key: value` in a source, found `{content}`")));
                     };
                     let value = value.trim().to_owned();
                     if key == "remote" {
@@ -157,9 +180,9 @@ pub fn parse(text: &str) -> Result<Lockfile> {
                     }
                 }
                 4 if in_specs => {
-                    let (name, version) = name_and_parenthesized(content).map_err(|e| anyhow::anyhow!("line {line}: {e}"))?;
+                    let (name, version) = name_and_parenthesized(content).map_err(|e| unreadable(line, e.to_string()))?;
                     let Some(version) = version else {
-                        bail!("line {line}: the locked gem {name} has no version");
+                        return Err(unreadable(line, format!("the locked gem {name} has no version")));
                     };
                     // Bundler's own split: the version runs to the first `-`, the platform follows it.
                     let (version, platform) = match version.split_once('-') {
@@ -177,21 +200,21 @@ pub fn parse(text: &str) -> Result<Lockfile> {
                 }
                 6 if in_specs => {
                     let Some(spec) = lockfile.specs.last_mut().filter(|spec| spec.source == source) else {
-                        bail!("line {line}: a dependency outside a locked gem");
+                        return Err(unreadable(line, "a dependency outside a locked gem"));
                     };
-                    let (name, constraint) = name_and_parenthesized(content).map_err(|e| anyhow::anyhow!("line {line}: {e}"))?;
+                    let (name, constraint) = name_and_parenthesized(content).map_err(|e| unreadable(line, e.to_string()))?;
                     spec.dependencies.push(Requirement { name, constraint, line });
                 }
-                _ => bail!("line {line}: unexpected indentation in a source"),
+                _ => return Err(unreadable(line, "unexpected indentation in a source")),
             },
             Section::Platforms => lockfile.platforms.push(content.to_owned()),
             Section::Dependencies => {
-                let (name, constraint) = name_and_parenthesized(content).map_err(|e| anyhow::anyhow!("line {line}: {e}"))?;
+                let (name, constraint) = name_and_parenthesized(content).map_err(|e| unreadable(line, e.to_string()))?;
                 lockfile.dependencies.push(Requirement { name, constraint, line });
             }
             Section::Ruby => lockfile.ruby = Some(content.strip_prefix("ruby ").unwrap_or(content).to_owned()),
             Section::Bundled => lockfile.bundler = Some(content.to_owned()),
-            Section::None => bail!("line {line}: expected a section such as GEM or DEPENDENCIES"),
+            Section::None => return Err(unreadable(line, "expected a section such as GEM or DEPENDENCIES")),
             Section::Other => {}
         }
     }

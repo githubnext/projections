@@ -1,1 +1,1 @@
-db/schema.rb has no ActiveRecord::Schema.define block; it isn't a Rails schema file
+A schema file has no ActiveRecord::Schema.define block: name the schema files to read with inputs.schemas. First: db/schema.rb: it isn't a Rails schema file

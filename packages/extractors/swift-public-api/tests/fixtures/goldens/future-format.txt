@@ -1,1 +1,1 @@
-Unsupported symbol graph format {"major":1,"minor":0,"patch":0}; expected 0.x
+The symbol graphs are in a format this extractor doesn't read: generate them with a Swift compiler that writes format 0.x. First: Unsupported symbol graph format {"major":1,"minor":0,"patch":0}; expected 0.x

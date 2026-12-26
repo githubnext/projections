@@ -2,7 +2,7 @@
 //! parenthesized blocks, with quoted or bare tokens and `//` comments, of
 //! which `// indirect` marks a requirement the main module doesn't import itself.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 /// `require path version`, with whether its comment marks it `// indirect`, and its line.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,6 +37,36 @@ pub struct GoMod {
     pub tools: Vec<String>,
 }
 
+/// A directive [`parse`] can't read: its message, and its line (for a block never closed, the line it opens on). It says
+/// `line N: …`, except of a block never closed.
+#[derive(Debug)]
+pub(crate) struct Malformed {
+    pub(crate) line: usize,
+    pub(crate) message: String,
+    numbered: bool,
+}
+
+impl std::fmt::Display for Malformed {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.numbered {
+            write!(formatter, "line {}: ", self.line)?;
+        }
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for Malformed {}
+
+/// The error of a directive at `line` that [`parse`] can't read, for `message`.
+fn malformed(line: usize, message: impl Into<String>) -> anyhow::Error {
+    Malformed {
+        line,
+        message: message.into(),
+        numbered: true,
+    }
+    .into()
+}
+
 /// A line's tokens (quoted strings unquoted) and its trailing comment, trimmed.
 fn tokens(text: &str, line: usize) -> Result<(Vec<String>, Option<String>)> {
     let mut tokens = vec![];
@@ -54,10 +84,10 @@ fn tokens(text: &str, line: usize) -> Result<(Vec<String>, Option<String>)> {
                     Some((_, '"')) => break,
                     Some((_, '\\')) => match chars.next() {
                         Some((_, escaped)) => token.push(escaped),
-                        None => bail!("line {line}: unterminated string"),
+                        None => return Err(malformed(line, "unterminated string")),
                     },
                     Some((_, c)) => token.push(c),
-                    None => bail!("line {line}: unterminated string"),
+                    None => return Err(malformed(line, "unterminated string")),
                 }
             }
             tokens.push(token);
@@ -68,7 +98,7 @@ fn tokens(text: &str, line: usize) -> Result<(Vec<String>, Option<String>)> {
                 match chars.next() {
                     Some((_, '`')) => break,
                     Some((_, c)) => token.push(c),
-                    None => bail!("line {line}: unterminated string"),
+                    None => return Err(malformed(line, "unterminated string")),
                 }
             }
             tokens.push(token);
@@ -98,7 +128,8 @@ fn indirect(comment: Option<&str>) -> bool {
 /// Reads a `go.mod`: an error names the line of a directive it can't read, or a block never closed.
 pub fn parse(text: &str) -> Result<GoMod> {
     let mut gomod = GoMod::default();
-    let mut block: Option<String> = None;
+    // The block's verb and the line it opens on.
+    let mut block: Option<(String, usize)> = None;
     for (index, raw) in text.lines().enumerate() {
         let line = index + 1;
         let (mut tokens, comment) = tokens(raw.trim_end_matches('\r'), line)?;
@@ -110,11 +141,11 @@ pub fn parse(text: &str) -> Result<GoMod> {
                 block = None;
                 continue;
             }
-            Some(verb) => verb.clone(),
+            Some((verb, _)) => verb.clone(),
             None => {
                 let verb = tokens.remove(0);
                 if tokens == ["("] {
-                    block = Some(verb);
+                    block = Some((verb, line));
                     continue;
                 }
                 verb
@@ -135,18 +166,18 @@ pub fn parse(text: &str) -> Result<GoMod> {
             ("tool", [package]) => gomod.tools.push((*package).to_owned()),
             ("replace", arguments) => {
                 let Some(arrow) = arguments.iter().position(|token| *token == "=>") else {
-                    bail!("line {line}: a replace without =>");
+                    return Err(malformed(line, "a replace without =>"));
                 };
                 let (old, new) = (&arguments[..arrow], &arguments[arrow + 1..]);
                 let (old, old_version) = match old {
                     [path] => (path, None),
                     [path, version] => (path, Some((*version).to_owned())),
-                    _ => bail!("line {line}: expected `replace module [version] => …`"),
+                    _ => return Err(malformed(line, "expected `replace module [version] => …`")),
                 };
                 let (new, new_version) = match new {
                     [path] => (path, None),
                     [path, version] => (path, Some((*version).to_owned())),
-                    _ => bail!("line {line}: expected `replace … => module version` or `=> directory`"),
+                    _ => return Err(malformed(line, "expected `replace … => module version` or `=> directory`")),
                 };
                 gomod.replaces.push(Replace {
                     old: (*old).to_owned(),
@@ -159,14 +190,19 @@ pub fn parse(text: &str) -> Result<GoMod> {
             // Retractions, godebug settings and ignored directories describe the module to others, not what it uses.
             ("retract" | "godebug" | "ignore", _) => {}
             ("module" | "go" | "toolchain" | "require" | "exclude" | "tool", _) => {
-                bail!("line {line}: malformed {verb} directive")
+                return Err(malformed(line, format!("malformed {verb} directive")));
             }
             // A directive a newer go command adds: not part of the graph.
             _ => {}
         }
     }
-    if let Some(verb) = block {
-        bail!("{verb} block is never closed");
+    if let Some((verb, line)) = block {
+        return Err(Malformed {
+            line,
+            message: format!("{verb} block is never closed"),
+            numbered: false,
+        }
+        .into());
     }
     Ok(gomod)
 }

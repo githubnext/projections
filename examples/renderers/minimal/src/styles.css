@@ -127,10 +127,13 @@ ol {
   background: none;
   border: 0;
   padding: 0;
-  cursor: pointer;
   text-align: start;
 }
-.item-label:hover {
+/* Only the button can be pressed: a still image's label is its text. */
+button.item-label {
+  cursor: pointer;
+}
+button.item-label:hover {
   text-decoration: underline;
 }
 .kind,

@@ -4,7 +4,9 @@ Projections runs this program and reads one extraction from it: the entities
 and relationships that matter in this codebase, as data.
 `projections help authoring` explains the whole loop.
 
-The starter describes each top-level directory and how many files it holds.
+The starter describes each top-level directory and the kinds of file it holds
+(their extensions): facts about the directory itself, so adding a file of a
+kind it already holds leaves it unchanged.
 Replace it with the facts this projection is about.
 
 Rules: read the examined revision only through request.root, never the
@@ -23,18 +25,23 @@ from projections import request, result
 
 # request.files() lists the revision's files, in place as Git does (leaving out
 # ignored files such as installed dependencies) and in a copy of another commit.
-counts = {}
+kinds = {}
 for file in request.files():
     directory, _, rest = file.partition("/")
-    if rest and not directory.startswith("."):
-        counts[directory] = counts.get(directory, 0) + 1
+    if not rest or directory.startswith("."):
+        continue
+    held = kinds.setdefault(directory, set())
+    name = rest.rpartition("/")[2]
+    dot = name.rfind(".")
+    if dot > 0:
+        held.add(name[dot:])
 
 entities = {}
-for name, files in counts.items():
+for name, held in kinds.items():
     entities[f"directory:{name}"] = {
         "kind": "directory",
         "label": name,
-        "data": {"files": files},
+        "data": {"extensions": sorted(held)},
         "evidence": [{"kind": "file", "source": name}],
     }
 

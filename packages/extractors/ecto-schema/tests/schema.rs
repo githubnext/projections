@@ -7,7 +7,7 @@
 
 use projections_extractor_ecto_schema::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{normalize_extraction, repository_files};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -284,7 +284,15 @@ end
     let files = repository_files(root.path()).unwrap();
     let definition = json!({"id": "database", "extractor": "ecto-schema", "inputs": {"paths": []}});
     let error = testing::extract(&testing::context(root.path(), definition).with_files(files), collect).unwrap_err();
-    assert!(error.to_string().contains("at least one"), "{error}");
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.paths doesn't name directories or files: name those to read schemas from, or leave it out to read every lib directory"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("inputs.paths must name at least one directory or file"))
+    );
 }
 
 #[test]

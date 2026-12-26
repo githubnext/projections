@@ -58,11 +58,15 @@ for name, flag in flags.items():
 result(entities=entities, relationships=relationships)
 ```
 
-When Projections runs a Python extractor, it puts the `projections` helper
-module on `PYTHONPATH` automatically, so there's nothing to install. The
-`request` object wraps the JSON request (it's still a `dict`) and exposes
-convenient attributes: `request.root` points to the examined revision (or the
-project subdirectory for a
+The `projections` module is the Python extractor SDK. When the project has none
+installed, Projections provides its own copy for Python extractors, so there's
+nothing to install to start. Install `githubnext-projections` in the environment
+the extractor runs in to pin the version it runs with (see
+[the SDK's README](../../packages/cli/python/README.md#pin-it)): an installed
+SDK always comes first, and an extraction made with Projections' copy says so
+among its limitations. The `request` object wraps the JSON request (it's still a
+`dict`) and exposes convenient attributes: `request.root` points to the examined
+revision (or the project subdirectory for a
 [nested project](../runner/execution.md#nested-projects)), `request.checkout`
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
@@ -75,8 +79,9 @@ accepts optional `metadata`, `volatile`, and `missing_inputs`. Before writing
 output, it sorts items by ID, checks required fields, and fails with a clear
 error if anything is missing.
 
-If you want to run the script directly from your shell while debugging, put the
-helper module on `PYTHONPATH` and pipe in a request:
+If you want to run the script directly from your shell while debugging, pipe in
+a request, with Projections' copy of the module on `PYTHONPATH` unless the
+environment installs the SDK:
 `PYTHONPATH="$(projections __python-path)" python3 tools/extract-flags.py < request.json`
 (or in PowerShell,
 `$env:PYTHONPATH = projections __python-path; Get-Content request.json | python tools/extract-flags.py`).
@@ -120,7 +125,7 @@ Under the hood, the request and extraction are plain JSON over stdin and stdout
 extractor in any language. In Go, the
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md) gives you the
 same helpers as a Go module (`go get` it, since Projections doesn't inject it):
-`extractor.Main` reads the request and writes what your function returns, with
+`extractor.Run` reads the request and writes what your function returns, with
 `request.Root()`, `request.Files()` and `request.Inputs()` to read the revision.
 
 ## 2. Define the projection
@@ -245,11 +250,12 @@ else:
 
 In JavaScript the check is `request.subjectExists('flags.json')`, and
 `request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
-glob. Each call records the anchor in `missingInputs` when it's missing, and
-`result()` writes `presence`. The extraction is `absent` when none of the
-anchors you checked exists, and `present` otherwise. If an absent extraction
-returns items, the helper raises an error. Hosts can then tell "the revision has
-no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+glob. `result()` writes `presence`: the extraction is `absent` when none of the
+anchors you checked exists, with those anchors in `missingInputs`, and `present`
+otherwise. An anchor checked beside one that exists, such as a fallback
+location, isn't missing, so it isn't listed. If an absent extraction returns
+items, the helper raises an error. Hosts can then tell "the revision has no
+`flags.yaml`" from "`flags.yaml` declares no flags" (see
 [presence](../contracts/extractions.md#presence)). Use these checks only for the
 files that make up the subject. A missing file whose absence leaves the subject
 in place belongs in `missingInputs` on its own.
@@ -382,8 +388,8 @@ Projections never runs prepare steps in your working tree automatically; run
 provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
 An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
-`--trust`, a commit whose JavaScript lockfile differs installs its own packages
-in its workspace, with scripts disabled. See
+`--trust` and `--remote`, a commit whose JavaScript lockfile differs installs
+its own packages in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
@@ -419,7 +425,7 @@ use projections_extractor_sdk::{Context, extraction, key, read_source, relations
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_sdk::main("flags", |cx: &Context| {
+    projections_extractor_sdk::run("flags", |cx: &Context| {
         let mut entities = vec![];
         let mut relationships = vec![];
         for file in cx.files()?.iter().filter(|file| file.ends_with("flags.txt")) {
@@ -440,7 +446,7 @@ If `collect` returns an error, the failure's summary is only the SDK's words
 (`The extractor failed`), never the error's message, which can hold a tool's
 output or a secret; the whole error goes to stderr, the run's log the summary
 points to. To share why it failed, return `projections_extractor_sdk::fail` with
-a reason in your own words. `main_with(Summaries::Messages, …)` designates your
+a reason in your own words. `run_with(Summaries::Messages, …)` designates your
 errors' messages for output instead: keeping tool output and secrets out of them
 is then yours.
 

@@ -7,7 +7,7 @@
 //! ([`STAGE_ENTITIES`]) draws an entity for each output. The definition's inputs are read once, into [`Options`]
 //! ([`options`]), and a stage gets its part when it's made. A team's conventions are stages of
 //! its own: one after [`STAGE_COMMANDS`] can add, leave out or change commands, and one after [`STAGE_RUN`] can change
-//! what an output's text is ([`Captured::text`]) or add to what its entity shows ([`Captured::data`]). [`main`] runs a
+//! what an output's text is ([`Captured::text`]) or add to what its entity shows ([`Captured::data`]). [`run`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
@@ -21,18 +21,19 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_command_results::main(|options| defaults(options).after(STAGE_RUN, [trimmed]))
+//!     projections_extractor_command_results::run(|options| defaults(options).after(STAGE_RUN, [trimmed]))
 //! }
 //! ```
 
+mod failure;
 mod options;
 mod pipeline;
 
 pub use options::{Options, options, read_commands};
 pub use pipeline::{Pipeline, ResultsFamily, STAGE_COMMANDS, STAGE_ENTITIES, STAGE_RUN, Stage, commands, defaults, entities, run_stage};
 
-use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{Context, LabelFormat, extraction, label_format, object};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, LabelFormat, extraction, fail, label_format};
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
@@ -110,7 +111,7 @@ pub struct Command {
 impl Command {
     /// The ID of `value`, the command at `index`: [`Command::read`]'s first check.
     pub fn read_id(value: &Value, index: usize) -> Result<&str> {
-        object(value, &format!("inputs.commands[{index}]"))?;
+        options::command_object(value, index)?;
         options::command_id(&value["id"], index)
     }
 
@@ -118,15 +119,12 @@ impl Command {
     /// that isn't valid is the error.
     pub fn read(value: &Value, index: usize) -> Result<Self> {
         let id = Command::read_id(value, index)?.to_owned();
-        let label = options::command_label(&value["label"])?.to_owned();
+        let label = options::command_label(&value["label"], index)?.to_owned();
         let presentation = match value.get("presentation") {
             None => Presentation::default(),
-            Some(name) => {
-                let name = name.as_str().context("command.presentation must be prose or formatted")?;
-                Presentation::parse(name).with_context(|| format!("inputs.commands[{index}].presentation must be prose or formatted"))?
-            }
+            Some(name) => options::command_presentation(name, index)?,
         };
-        let argv = options::command_argv(&value["command"])?;
+        let argv = options::command_argv(&value["command"], index)?;
         Ok(Command {
             id,
             label,
@@ -151,23 +149,36 @@ pub fn is_control(c: char) -> bool {
 
 /// Fails unless `output`, what the command `id` printed, is at most [`MAX_OUTPUT_BYTES`] of text ([`is_control`]).
 pub fn check_output(id: &str, output: &str) -> Result<()> {
-    ensure!(output.len() <= MAX_OUTPUT_BYTES, "Output for \"{id}\" exceeds 256 KiB");
-    ensure!(
-        !output.chars().any(is_control),
-        "Output for \"{id}\" contains non-text control characters"
-    );
+    if output.len() > MAX_OUTPUT_BYTES {
+        return Err(fail(
+            "A command printed more than 256 KiB: have it print less, or split its output between commands",
+            Some(Diagnostic::new(format!("Output for \"{id}\" exceeds 256 KiB"))),
+        ));
+    }
+    if output.chars().any(is_control) {
+        return Err(fail(
+            "A command printed control characters, which an extraction can't hold: have it print plain text, without terminal formatting",
+            Some(Diagnostic::new(format!("Output for \"{id}\" contains non-text control characters"))),
+        ));
+    }
     Ok(())
 }
 
 /// Runs `command` in the revision's checkout without a shell, with the extractor's standard environment, the variables
 /// the definition grants and [`ENVIRONMENT`], and returns what it printed, checked ([`check_output`]). It needs trust:
 /// a command that exits nonzero or can't start is an error, and its stderr is a diagnostic.
-pub fn run(cx: &Context, command: &Command) -> Result<String> {
+pub fn run_command(cx: &Context, command: &Command) -> Result<String> {
     let (program, args) = command
         .argv
         .split_first()
         .map_or(("", &[][..]), |(program, args)| (program.as_str(), args));
-    let output = cx.tool(program).args(args.iter().cloned()).envs(ENVIRONMENT).run()?.stdout;
+    let output = cx
+        .tool(program)
+        .args(args.iter().cloned())
+        .envs(ENVIRONMENT)
+        .purpose("Running a command in inputs.commands")
+        .run()?
+        .stdout;
     check_output(&command.id, &output)?;
     Ok(output)
 }
@@ -225,7 +236,7 @@ impl<'c> Results<'c> {
     pub fn run_commands(&mut self) -> Result<()> {
         self.cx.require_trust()?;
         for command in &self.commands {
-            let text = run(self.cx, command)?;
+            let text = run_command(self.cx, command)?;
             self.captured.push(Captured {
                 command: command.clone(),
                 text,
@@ -278,7 +289,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

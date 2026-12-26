@@ -1,1 +1,1 @@
-inputs.manager must be uv, poetry, pdm or requirements, not pip
+inputs.manager isn't a package manager this extractor reads: set it to uv, poetry, pdm or requirements. First: inputs.manager must be uv, poetry, pdm or requirements, not pip

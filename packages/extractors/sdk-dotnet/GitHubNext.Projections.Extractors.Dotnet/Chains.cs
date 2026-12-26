@@ -18,6 +18,12 @@ internal sealed class ContextException : InvalidOperationException
 
     /// <summary>What was being done.</summary>
     internal string Context { get; }
+
+    /// <summary>
+    /// The failure summary of the requirement of .NET extraction's it says this machine doesn't meet (a <c>dotnet</c> that
+    /// can't be run, or without the SDK the repository selects), when it says one: <see cref="Chains.Requirement" />.
+    /// </summary>
+    internal string? Summary { get; init; }
 }
 
 /// <summary>The failed tool in an error's chain, found and rewritten through the contexts around it.</summary>
@@ -31,6 +37,26 @@ internal static class Chains
             if (cause is ToolFailedException failure)
             {
                 return failure;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The summary of the requirement of .NET extraction's that <paramref name="error" />'s chain says this machine doesn't
+    /// meet (<see cref="ContextException.Summary" />), unless a failure the extractor reported comes before it.
+    /// </summary>
+    internal static string? Requirement(Exception error)
+    {
+        for (Exception? cause = error; cause is not null; cause = cause.InnerException)
+        {
+            switch (cause)
+            {
+                case ExtractorFailedException:
+                    return null;
+                case ContextException { Summary: { } summary }:
+                    return summary;
             }
         }
 
@@ -65,7 +91,9 @@ internal static class Chains
                 return rewrite(failure) ?? failure;
             case ContextException { InnerException: { } inner } context:
                 var rewritten = Rewritten(inner, rewrite);
-                return ReferenceEquals(rewritten, inner) ? context : new ContextException(context.Context, rewritten);
+                return ReferenceEquals(rewritten, inner)
+                    ? context
+                    : new ContextException(context.Context, rewritten) { Summary = context.Summary };
             default:
                 return error;
         }

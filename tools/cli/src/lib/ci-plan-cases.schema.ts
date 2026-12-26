@@ -11,12 +11,19 @@ export const CiPlanCase = Type.Object(
     files: Type.Array(Type.String({minLength: 1}), {description: 'The changed files'}),
     each: Type.Optional(Type.Boolean({description: 'Plan each file as a change of its own, rather than all as one change'})),
     labels: Type.Optional(Type.Array(Type.String({minLength: 1}), {description: "The pull request's labels"})),
+    draft: Type.Optional(Type.Boolean({description: 'A draft pull request'})),
     events: Type.Optional(
       Type.Array(Type.String({minLength: 1}), {description: 'Plan for each of these GitHub Actions events (default pull_request)'}),
     ),
     expect: Type.Object(
       {
         full: Type.Optional(Type.Boolean({description: 'Whether everything runs'})),
+        mode: Type.Optional(
+          Type.Union([Type.Literal('draft'), Type.Literal('smoke'), Type.Literal('change')], {
+            description: "How the plan is made: a draft's cheap jobs, the smoke set, or following the change",
+          }),
+        ),
+        platforms: Type.Optional(Type.Boolean({description: 'Whether macOS, Windows and WebKit run'})),
         docsOnly: Type.Optional(Type.Boolean()),
         jobs: Type.Optional(
           Type.Record(Type.String({minLength: 1}), Type.Union([Type.Boolean(), Paths]), {

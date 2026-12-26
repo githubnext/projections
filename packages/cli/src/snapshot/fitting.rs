@@ -100,9 +100,12 @@ pub(super) fn fitting(options: &mut Capture, laid: &Layout, needs: Needs) -> Str
 /// renderer fitting it to the box.
 fn measure(browser: &mut Browser, session: &str, options: &Capture, filled: bool, deadline: Instant) -> Result<(Needs, Option<u32>)> {
     let limits = options.size.limits(options.scale);
-    // Its renderers' own width, which the image is drawn at unless it opens on part of the content.
+    // Its renderers' own width, which the image is drawn at unless it opens on part of the content. An empty state is
+    // drawn at its size whatever width its renderer reports (a graph's placeholder bounds, say): there is nothing to shrink.
     let reported = marked(browser, session, "naturalWidth", deadline)?;
-    let natural = reported.filter(|_| options.whole && !options.framed);
+    let natural = reported
+        .filter(|_| options.whole && !options.framed)
+        .map(|own| if options.empty { own.min(f64::from(limits[0])) } else { own });
     // What a renderer whose content fills any width scrolls sideways (a table wider than its frame) is content the
     // image needs room for too. One that reports its own width (a graph) draws what its viewport scrolls to at that.
     let scrolling = match reported {

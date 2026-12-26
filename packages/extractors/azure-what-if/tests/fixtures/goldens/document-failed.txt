@@ -1,1 +1,1 @@
-What-if failed: Deployment template validation failed
+Azure's what-if failed: fix what the first error says, then run it again. First: What-if failed: Deployment template validation failed

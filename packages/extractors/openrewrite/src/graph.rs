@@ -16,9 +16,10 @@ pub enum Detail {
     Type,
 }
 
-/// How the tables are drawn: the definition's inputs, and where its project and the tables' source paths are.
+/// How the tables are drawn: the detail, packages and projects ([`crate::Options`]), and where the definition's project
+/// and the tables' source paths are, which the stages resolve from the revision they read.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Options {
+pub struct Drawing {
     /// `inputs.detail`.
     pub detail: Detail,
     /// Package prefixes to keep; empty keeps every package.
@@ -105,7 +106,7 @@ pub(crate) fn relative_to(project: &str, path: &str) -> String {
 /// `Path.toString()`, so a table exported on Windows separates with `\`; it's
 /// read from `options.root`, then made relative to the project. `None` for a
 /// path that leaves the repository, or names the project itself.
-pub fn project_source(options: &Options, recorded: &str) -> Option<String> {
+pub fn project_source(options: &Drawing, recorded: &str) -> Option<String> {
     let source = project_path(&options.root, &exported_path(recorded)).ok()?;
     let source = relative_to(&options.project, &source);
     (!source.is_empty()).then_some(source)
@@ -157,7 +158,7 @@ fn one_or_many(data: &mut Map<String, Value>, one: &str, many: &str, values: &BT
 }
 
 /// The graph `tables` describe, as [`uses`] and then [`dependencies`] draw it.
-pub fn build(tables: &[Read], options: &Options) -> Graph {
+pub fn build(tables: &[Read], options: &Drawing) -> Graph {
     let mut graph = Graph::default();
     uses(&mut graph, tables, options);
     dependencies(&mut graph, tables, options);
@@ -166,7 +167,7 @@ pub fn build(tables: &[Read], options: &Options) -> Graph {
 
 /// Draws each source file's uses that `TypeUses` and `MethodCalls` rows report: the source inside its build module,
 /// using the packages (or types, inside their packages) it names, with the types and members it uses.
-pub fn uses(graph: &mut Graph, tables: &[Read], options: &Options) {
+pub fn uses(graph: &mut Graph, tables: &[Read], options: &Drawing) {
     // Each source file's uses: the types it names, with the members it calls on each.
     let mut uses: BTreeMap<String, BTreeMap<String, BTreeSet<String>>> = BTreeMap::new();
     for read in tables {
@@ -262,7 +263,7 @@ pub fn uses(graph: &mut Graph, tables: &[Read], options: &Options) {
 /// Draws each build project's dependencies that `DependenciesInUse` rows report: the project inside the module
 /// `options.projects` maps it to (else the one module directory named after it), depending on each artifact, with the
 /// versions and scopes it resolves.
-pub fn dependencies(graph: &mut Graph, tables: &[Read], options: &Options) {
+pub fn dependencies(graph: &mut Graph, tables: &[Read], options: &Drawing) {
     let dependency_rows: Vec<&Vec<String>> = tables
         .iter()
         .filter(|read| read.table == Table::DependenciesInUse)
@@ -391,7 +392,7 @@ mod tests {
                 &[&["app", "main", "org.slf4j", "slf4j-api", "2.0.17", "compile"]],
             ),
         ];
-        let options = Options {
+        let options = Drawing {
             detail: Detail::Package,
             packages: vec!["org.junit".into()],
             projects: BTreeMap::new(),
@@ -425,7 +426,7 @@ mod tests {
                 &[&["core", "main", "org.slf4j", "slf4j-api", "2.0.17", "compile"]],
             ),
         ];
-        let mut options = Options {
+        let mut options = Drawing {
             detail: Detail::Package,
             packages: vec![],
             projects: BTreeMap::new(),
@@ -459,7 +460,7 @@ mod tests {
                 &[&["core", "main", "org.example", "bom-managed", "", "test"]],
             ),
         ];
-        let options = Options {
+        let options = Drawing {
             detail: Detail::Package,
             packages: vec![],
             projects: BTreeMap::new(),

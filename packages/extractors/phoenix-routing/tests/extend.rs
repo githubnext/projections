@@ -2,7 +2,9 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its macros
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_phoenix_routing::{Macro, Options, STAGE_EVALUATE, Stage, arguments, defaults, extract, pipeline::Pipeline};
+use projections_extractor_phoenix_routing::{
+    Dsl, Macro, Options, STAGE_EVALUATE, Stage, arguments, defaults, evaluate, extract, pipeline::Pipeline,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -32,40 +34,39 @@ end
 
 /// The team's macros: `health_check` draws the health route every service has (its scope's `HealthController`), and `admin_scope path do … end` is a
 /// scope of the admin area's controllers that goes through the browser and admin pipelines.
-fn macros() -> Stage {
-    Stage::new("macros", |routing| {
-        routing.dsl.define(
-            "health_check",
-            Macro::new(|evaluator, call, scope| {
-                if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
-                    evaluator.unresolved(call.statement, error.to_string(), scope);
-                }
-            }),
-        );
-        routing.dsl.define(
-            "admin_scope",
-            Macro::new(|evaluator, call, scope| {
-                let path = call.args.first().cloned();
-                let (Some(path), Ok(mut args)) = (path, arguments("ShopWeb.Admin, as: :admin")) else {
-                    evaluator.unresolved(call.statement, "admin_scope takes a path and a block", scope);
-                    return;
-                };
-                args.insert(0, path);
-                let mut admin = scope.clone();
-                if let Err(error) = evaluator.expand(call.statement, "pipe_through [:browser, :admin]", &mut admin) {
-                    evaluator.unresolved(call.statement, error.to_string(), scope);
-                    return;
-                }
-                evaluator.scope(call.statement, &args, call.block, &admin);
-            }),
-        );
-        Ok(())
-    })
+fn macros() -> Dsl {
+    let mut dsl = Dsl::phoenix();
+    dsl.define(
+        "health_check",
+        Macro::new(|evaluator, call, scope| {
+            if let Err(error) = evaluator.expand(call.statement, r#"get "/up", HealthController, :show"#, scope) {
+                evaluator.unresolved(call.statement, error.to_string(), scope);
+            }
+        }),
+    );
+    dsl.define(
+        "admin_scope",
+        Macro::new(|evaluator, call, scope| {
+            let path = call.args.first().cloned();
+            let (Some(path), Ok(mut args)) = (path, arguments("ShopWeb.Admin, as: :admin")) else {
+                evaluator.unresolved(call.statement, "admin_scope takes a path and a block", scope);
+                return;
+            };
+            args.insert(0, path);
+            let mut admin = scope.clone();
+            if let Err(error) = evaluator.expand(call.statement, "pipe_through [:browser, :admin]", &mut admin) {
+                evaluator.unresolved(call.statement, error.to_string(), scope);
+                return;
+            }
+            evaluator.scope(call.statement, &args, call.block, &admin);
+        }),
+    );
+    dsl
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its evaluate stage made with the team's macros.
 fn compose(options: &Options) -> Pipeline {
-    defaults(options).before(STAGE_EVALUATE, [macros()])
+    defaults(options).replace(STAGE_EVALUATE, evaluate(macros()))
 }
 
 /// The entities `pipeline` draw of an application whose router is `ROUTER`, by ID.
@@ -125,7 +126,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "routes", "extractor": "phoenix-routes", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, |options| defaults(options).after("routes", [macros()]))
+    let error = extract(&cx, |options| defaults(options).after("routes", [Stage::new("mine", |_| Ok(()))]))
         .unwrap_err()
         .to_string();
     assert!(
@@ -146,7 +147,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
                 "phoenix-routes/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("routes", [macros()])
+            .after("routes", [Stage::new("mine", |_| Ok(()))])
     })
     .unwrap_err()
     .to_string();

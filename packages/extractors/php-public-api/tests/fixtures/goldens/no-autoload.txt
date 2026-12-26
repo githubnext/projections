@@ -1,1 +1,1 @@
-composer.json has no autoload (psr-4, psr-0, classmap or files) naming the package's sources, so there is no API to read
+The package's manifest names no autoloaded sources, so there is no API to read: add an autoload section, or set inputs.root to the package's directory. First: composer.json: no autoload (psr-4, psr-0, classmap or files) names the package's sources

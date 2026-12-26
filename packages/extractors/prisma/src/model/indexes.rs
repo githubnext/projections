@@ -26,7 +26,7 @@ fn length(context: &Context, span: Span, value: Option<&&Expr>) -> Result<Option
 
 fn indexed_field(context: &Context, model: &Model, span: Span, name: &str) -> Result<()> {
     if name.contains('.') {
-        return context.fail(
+        return context.unsupported(
             span,
             format!("index path {name} into a composite type is not supported; supply inputs.snapshot"),
         );
@@ -113,6 +113,11 @@ fn field_index(context: &Context, field: &Field, attribute: &Attribute, kind: In
         algorithm: None,
         clustered: flag(context, attribute.span, "clustered", args.get("clustered"))?,
         span: attribute.span,
+        prefix: None,
+        method: None,
+        predicate: None,
+        expression: None,
+        options: None,
     })
 }
 
@@ -149,6 +154,11 @@ fn block_index(context: &Context, model: &Model, attribute: &Attribute, kind: In
         algorithm,
         clustered: flag(context, attribute.span, "clustered", args.get("clustered"))?,
         span: attribute.span,
+        prefix: None,
+        method: None,
+        predicate: None,
+        expression: None,
+        options: None,
     })
 }
 

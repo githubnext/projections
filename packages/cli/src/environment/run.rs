@@ -315,7 +315,8 @@ pub fn prepare(
         );
         let mut names: Vec<String> = PREPARE_VARIABLES.iter().map(|name| (*name).to_owned()).collect();
         names.extend(step.environment.iter().cloned());
-        let variables = runner.environment(&names)?;
+        let mut variables = runner.environment(&names)?;
+        crate::network::declared::add_offline_variables(runner, &mut variables);
         let log = records.log(&step.id);
         crate::cache::private_directory(&records.directory)?;
         crate::cache::private_directory(log.parent().context("log directory")?)?;

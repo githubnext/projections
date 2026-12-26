@@ -15,8 +15,15 @@ export function ciCommands(root: string) {
     args: z.object({files: z.array(z.string()).default([]).describe('Changed files; without them, the change since the merge base')}),
     options: z.object({
       base: z.string().default('origin/main').describe('Compare with the merge base with this ref'),
-      event: z.string().default('pull_request').describe('The GitHub Actions event: push, schedule and workflow_dispatch run everything'),
-      labels: z.string().default('').describe('Pull request labels, comma-separated: ci:full runs everything'),
+      event: z
+        .string()
+        .default('pull_request')
+        .describe('The GitHub Actions event: schedule and workflow_dispatch run everything, push the smoke set'),
+      labels: z
+        .string()
+        .default('')
+        .describe('Pull request labels, comma-separated: ci:full runs everything, ci:platforms macOS, Windows and WebKit'),
+      draft: z.boolean().default(false).describe('A draft pull request: only its cheap jobs run'),
     }),
     examples: [
       {description: 'The current branch, as a pull request'},
@@ -24,6 +31,8 @@ export function ciCommands(root: string) {
     ],
     output: z.object({
       base: z.string(),
+      mode: z.enum(['draft', 'smoke', 'change']).describe("A draft's cheap jobs, a push's smoke set, or following the change"),
+      platforms: z.array(z.string()).describe("Why macOS, Windows and WebKit run; empty when they don't"),
       full: z.array(z.string()),
       files: z.array(z.object({path: z.string(), class: z.string(), rule: z.string()})),
       touched: z.array(z.string()),
@@ -39,6 +48,7 @@ export function ciCommands(root: string) {
           project: z.string().optional(),
           shard: z.string().optional(),
           grepInvert: z.string().optional(),
+          browsers: z.string().optional(),
         }),
       ),
       next,
@@ -50,6 +60,7 @@ export function ciCommands(root: string) {
           base: c.options.base,
           event: c.options.event,
           labels: c.options.labels.split(',').filter(Boolean),
+          draft: c.options.draft,
         }),
       ),
   })

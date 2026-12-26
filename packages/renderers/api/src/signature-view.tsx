@@ -1,13 +1,14 @@
 import {useMemo, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {classifyChange, type ChangeClassification} from '@githubnext/projections-renderer-kit'
-import {BreakableText} from '@githubnext/projections-renderer-kit/react'
+import {classifyChange, statusIcons, type ChangeClassification} from '@githubnext/projections-renderer-kit'
+import {BreakableText, Icon} from '@githubnext/projections-renderer-kit/react'
 import {Marked, Plain, Segments} from './runs.js'
 import {signatureLayout, signatureOf, signatureSegments, signatureTokens, type Side} from './signature.js'
 
 type Tone = Exclude<ChangeClassification, 'unchanged'>
-const toneMarks: Partial<Record<Tone, string>> = {added: '+', removed: '−'}
+/** The icon in an added or removed line's gutter: its change's (decision 0044: never a text `+` or `−`). */
+const toneMarks: Partial<Record<Tone, 'added' | 'removed'>> = {added: 'added', removed: 'removed'}
 /** A line's change hue; a removed or added line is the old or new signature, what changed in the item. */
 const toneAttributes: Record<Tone, Record<string, string>> = {
   added: {'data-change-hue': 'added', ...changedValue},
@@ -17,18 +18,14 @@ const toneAttributes: Record<Tone, Record<string, string>> = {
 }
 
 /**
- * One signature line; a diff's added or removed line carries a `+` or `−` marker in its gutter. It wraps only between
+ * One signature line; a diff's added or removed line carries its change's icon in its gutter. It wraps only between
  * words and separators (the kit's `BreakableText`), never inside a name.
  */
 function Line({tone, signed = true, children}: {tone?: Tone | undefined; signed?: boolean; children: ReactNode}) {
   const mark = signed && tone ? toneMarks[tone] : undefined
   return (
     <pre className={`api-signature pk-label${tone ? ` ${tone}` : ''}`} {...(tone ? toneAttributes[tone] : {})} {...identifier}>
-      {mark && (
-        <span className="api-line-mark pk-label" aria-hidden="true">
-          {mark}
-        </span>
-      )}
+      {mark && <Icon name={statusIcons[mark]} variant="bare" className="api-line-mark" />}
       {typeof children === 'string' ? <BreakableText text={children} /> : children}
     </pre>
   )

@@ -1,1 +1,1 @@
-template.resources must be an array or an object
+The compiled template isn't as az bicep build writes it: build it again. First: template.resources must be an array or an object

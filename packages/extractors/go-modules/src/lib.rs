@@ -8,7 +8,7 @@
 //! ([`Requirement`]), and [`graph`] ([`STAGE_GRAPH`]) draws the module and what it requires. The definition's inputs are
 //! read once, into [`Options`], and a stage gets its part when it's made. A team's conventions are stages of
 //! its own: one after [`STAGE_REQUIREMENTS`] can leave requirements out or add to what each one's package shows
-//! ([`Requirement::data`]). [`main`] runs a composition as an extractor.
+//! ([`Requirement::data`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_go_modules::{STAGE_REQUIREMENTS, Stage, defaults};
@@ -23,10 +23,11 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_modules::main(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
+//!     projections_extractor_go_modules::run(|options| defaults(options).after(STAGE_REQUIREMENTS, [ours]))
 //! }
 //! ```
 
+mod failure;
 mod gomod;
 mod options;
 mod pipeline;
@@ -37,8 +38,8 @@ pub use pipeline::{
     ModulesFamily, Pipeline, STAGE_GRAPH, STAGE_MANIFEST, STAGE_REQUIREMENTS, Stage, defaults, graph, manifest, requirements,
 };
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, extraction, key};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail, key};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -114,7 +115,23 @@ impl<'c> Modules<'c> {
             self.absent = true;
             return Ok(());
         }
-        self.gomod = parse(&cx.read_source(&self.manifest)?).with_context(|| format!("Cannot read {}", self.manifest))?;
+        let source = cx.read_source(&self.manifest).map_err(|error| {
+            failure::failing(
+                "go.mod can't be read as text: fix the problem the first error names",
+                Some(&self.manifest),
+                error,
+            )
+        })?;
+        self.gomod = parse(&source).map_err(|error| {
+            const SUMMARY: &str = "go.mod doesn't parse as the go command reads it: fix the directive the first error names";
+            match error.downcast_ref::<gomod::Malformed>() {
+                Some(malformed) => fail(
+                    SUMMARY,
+                    Some(Diagnostic::new(&malformed.message).at(&self.manifest, u64::try_from(malformed.line).ok())),
+                ),
+                None => failure::failing(SUMMARY, Some(&self.manifest), error),
+            }
+        })?;
         Ok(())
     }
 
@@ -254,9 +271,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

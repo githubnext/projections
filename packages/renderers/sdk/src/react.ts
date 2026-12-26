@@ -20,7 +20,7 @@ import {
 } from './protocol.js'
 
 export {Interactive, Medium, useMedium} from './medium.js'
-export {ChangeMark, changeMarkDrawing, type ChangeMarkBar, type ChangeMarkDrawing} from './change-mark.js'
+export {ChangeMark} from './change-mark.js'
 
 /** The host state `useRenderer` keeps, each field as the host last sent it. */
 export interface RendererState<X extends Extraction = Extraction> {

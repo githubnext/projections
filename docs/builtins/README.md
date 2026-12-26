@@ -36,7 +36,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`terraform-infrastructure`](extractors/terraform-infrastructure.md) | Terraform resources, modules and references, with each resource's planned action. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`terraform-modules`](extractors/terraform-modules.md) | Resources, data sources, module calls, variables, outputs and locals that a repository's Terraform modules declare, and the references between them, read from .tf files without a plan. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`azure-what-if`](extractors/azure-what-if.md) | Azure resources, containment and references, with each resource's what-if change. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
-| [`kubernetes-resources`](extractors/kubernetes-resources.md) | The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain or committed rendered YAML. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
+| [`kubernetes-resources`](extractors/kubernetes-resources.md) | The objects a repository's Kubernetes manifests declare, by namespace, and the references between them (Ingresses, Services, workloads, configuration, autoscalers and role bindings), read from plain manifests, rendered ones or a Helm chart. | `architecture/v0` | [`infrastructure`](renderers/graph.md) |
 | [`aspire-app-model`](extractors/aspire-app-model.md) | The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. | `architecture/v0` | [`architecture`](renderers/graph.md) |
 | [`github-actions-jobs`](extractors/github-actions-jobs.md) | Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. | `dag/v0` | [`github-actions`](renderers/github-actions.md) |
 | [`github-agentic-workflows`](extractors/github-agentic-workflows.md) | GitHub Agentic Workflows: what starts each one, its engine, tools and their scope, network, permissions, safe outputs, budgets and imports, and whether its lock file is current. | `architecture/v0` | [`agentic-workflows`](renderers/agentic-workflows.md) |
@@ -136,6 +136,15 @@ doesn't apply:
 
 Use sentence case for prose, keep data verbatim, and wrap identifiers, paths,
 IDs, and commands in code spans.
+
+A page that reaches the 500-code-line limit is split, never condensed
+([decision 0031](../../.decisions/0031-split-long-docs.md)): move whole sections
+into topic pages in a directory named after the page (`renderers/graph/` for
+`renderers/graph.md`), keep the page as their index with its generated blocks
+and every section heading, and link each moved section from where it was. Split
+a page early enough that its generated `extractors` table can grow with the
+catalog: the graph renderer's [presentations](renderers/graph/presentations.md)
+and [options](renderers/graph/options.md) pages are an example.
 
 To propose a new built-in extractor, see
 [contribute a built-in extractor](../guides/contribute-a-built-in-extractor.md).

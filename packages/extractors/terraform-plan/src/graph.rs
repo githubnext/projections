@@ -4,24 +4,29 @@ use crate::entity::resource_entity;
 use crate::modules::{ensure_module, module_sources};
 use crate::plan;
 use crate::references::references;
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{extraction, relationship};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, extraction, fail, relationship};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 /// The graph of a plan (`planned_values`) or of a state (`values`).
 pub fn infrastructure(document: &Value) -> Result<Value> {
-    ensure!(
-        document["format_version"].as_str().is_some_and(|v| v
-            .strip_prefix("1.")
-            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))),
-        "Unsupported Terraform JSON format_version; expected 1.x"
-    );
+    if !document["format_version"].as_str().is_some_and(|v| {
+        v.strip_prefix("1.")
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    }) {
+        return Err(fail(
+            "The document's format_version isn't 1.x, the JSON format this extractor reads: export it again with terraform show -json",
+            Some(Diagnostic::new("Unsupported Terraform JSON format_version; expected 1.x")),
+        ));
+    }
     let plan = document.get("planned_values").is_some();
-    ensure!(
-        plan || document.get("resource_changes").is_none(),
-        "Terraform plan JSON must include planned_values"
-    );
+    if !plan && document.get("resource_changes").is_some() {
+        return Err(fail(
+            "The plan JSON has no planned_values: export it with terraform show -json, which writes them",
+            Some(Diagnostic::new("Terraform plan JSON must include planned_values")),
+        ));
+    }
     let (resources, removed) = plan::resources(document, plan)?;
     let mut entities: BTreeMap<String, Value> = BTreeMap::new();
     let mut edges: Vec<Value> = vec![];

@@ -83,9 +83,14 @@ fn platform() -> Stage {
     })
 }
 
+/// The built-in's composition, for a definition without inputs.
+fn built_in() -> Pipeline {
+    defaults(&Options::default())
+}
+
 /// The conventions on top of the built-in.
-fn conventions() -> Pipeline {
-    defaults()
+fn conventions(options: &Options) -> Pipeline {
+    defaults(options)
         .before(STAGE_SELECT, [platform()])
         .after(STAGE_REGISTRATIONS, [contexts()])
         .after(STAGE_DEPENDENCIES, [remote_clients()])
@@ -165,7 +170,7 @@ fn model() -> Model {
 
 /// The items `pipeline` draw of [`model`], by ID.
 fn items(pipeline: &Pipeline) -> Map<String, Value> {
-    let extraction = compose(model(), Options::default(), pipeline).unwrap();
+    let extraction = compose(model(), pipeline).unwrap();
     let mut items = Map::new();
     for group in ["entities", "relationships"] {
         for item in extraction[group].as_array().unwrap() {
@@ -177,8 +182,8 @@ fn items(pipeline: &Pipeline) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_default() {
-    let built_in = items(&defaults());
-    let extended = items(&conventions());
+    let built_in = items(&built_in());
+    let extended = items(&conventions(&Options::default()));
 
     // The stereotype's bounded context.
     for id in [service_id("refundPolicy"), registration_id("refundPolicy")] {
@@ -211,20 +216,18 @@ fn a_teams_conventions_compose_on_the_default() {
         assert_eq!(&drawn, item, "{id}");
     }
     // The composition is deterministic.
-    assert_eq!(items(&conventions()), extended);
+    assert_eq!(items(&conventions(&Options::default())), extended);
 }
 
 #[test]
 fn a_composition_naming_a_stage_it_lacks_fails() {
-    let error = compose(model(), Options::default(), &defaults().after("beans", [contexts()]))
-        .unwrap_err()
-        .to_string();
+    let error = compose(model(), &built_in().after("beans", [contexts()])).unwrap_err().to_string();
     assert!(
         error.contains("a stage after `beans`")
             && error.contains("spring-di/select, spring-di/registrations, spring-di/dependencies, spring-di/metadata"),
         "{error}"
     );
-    let without = items(&defaults().without(STAGE_DEPENDENCIES));
+    let without = items(&built_in().without(STAGE_DEPENDENCIES));
     assert!(!without.values().any(|item| item["kind"] == "dependsOn"));
 }
 
@@ -232,8 +235,7 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let error = compose(
         model(),
-        Options::default(),
-        &defaults()
+        &built_in()
             .before(
                 "spring-di/select",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
@@ -248,13 +250,13 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        built_in()
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = compose(model(), Options::default(), &composition()).unwrap_err().to_string();
+    let error = compose(model(), &composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -263,7 +265,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 
 #[test]
 fn a_stage_may_reorder_and_remove_beans() {
-    let reordered = defaults().before(
+    let reordered = built_in().before(
         STAGE_SELECT,
         [Stage::new("reorder", |container: &mut Container| {
             container.model.beans.reverse();
@@ -271,7 +273,7 @@ fn a_stage_may_reorder_and_remove_beans() {
             Ok(())
         })],
     );
-    let mut expected = items(&defaults());
+    let mut expected = items(&built_in());
     expected.retain(|id, _| !id.contains("ordersService"));
     assert_eq!(items(&reordered), expected);
 }
@@ -309,7 +311,7 @@ fn native_conventions_read_the_applications_own_annotations() {
     copy(&manifest.join("tests/fixtures/house"), &root);
     let definition = json!({"id": "beans", "extractor": "spring-di", "inputs": {}});
     let cx = Context::new("spring-di", testing::request(&root.canonicalize().unwrap(), definition, true)).unwrap();
-    let extraction = extract(&cx, conventions()).unwrap();
+    let extraction = extract(&cx, conventions).unwrap();
     let _ = fs::remove_dir_all(&root);
     let item = |group: &str, id: &str| -> Value {
         (extraction[group].as_array().unwrap().iter())
@@ -336,8 +338,11 @@ fn a_missing_stage_fails_before_the_build_runs() {
     let project = project.canonicalize().unwrap();
     let definition = json!({"id": "beans", "extractor": "spring-di", "inputs": {}});
     let cx = || testing::trusted(&project, definition.clone());
-    let built = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    let built = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(built.contains("The project's Gradle build failed"), "{built}");
-    let error = format!("{:#}", extract(&cx(), defaults().after("beans", [contexts()])).unwrap_err());
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).after("beans", [contexts()])).unwrap_err()
+    );
     assert!(error.contains("a stage after `beans`, which it doesn't have"), "{error}");
 }

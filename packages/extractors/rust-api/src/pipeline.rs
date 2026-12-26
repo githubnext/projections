@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a crate's rustdoc JSON into the extraction. [`defaults`] is the `rust-public-api`
-//! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
+//! built-in, made from the factories here; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::Api;
+use crate::{Api, Build, Options};
 use projections_extractor_sdk::pipeline;
 
 /// Imports the rustdoc JSON, or documents the crate with `cargo rustdoc`, with the crates its re-exports expand.
@@ -22,10 +22,21 @@ pub type Stage = pipeline::Stage<Apis>;
 /// An ordered composition: one naming a stage it lacks, or with two stages of one name, fails before any stage runs.
 pub type Pipeline = pipeline::Pipeline<Apis>;
 
-/// The `rust-public-api` built-in: its stages, in order.
-pub fn defaults() -> Pipeline {
+/// The rustdoc stage ([`STAGE_RUSTDOC`]): the rustdoc JSON file `rustdoc_json` names imported, or the crate documented
+/// with `cargo rustdoc` as `build` says ([`Options::rustdoc_json`], [`Options::build`]).
+pub fn rustdoc_stage(rustdoc_json: Option<String>, build: Build) -> Stage {
+    Stage::new(STAGE_RUSTDOC, move |api| api.read_rustdoc(rustdoc_json.as_deref(), &build))
+}
+
+/// The declarations stage ([`STAGE_DECLARATIONS`]): the rustdoc JSON converted into the crate's declarations.
+pub fn declarations() -> Stage {
+    Stage::new(STAGE_DECLARATIONS, |api| api.convert())
+}
+
+/// The `rust-public-api` built-in: its stages, in order, the rustdoc stage given [`Options`].
+pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
-        Stage::new(STAGE_RUSTDOC, |api| api.read_rustdoc()),
-        Stage::new(STAGE_DECLARATIONS, |api| api.convert()),
+        rustdoc_stage(options.rustdoc_json.clone(), options.build.clone()),
+        declarations(),
     ])
 }

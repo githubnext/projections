@@ -23,8 +23,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
-    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
-    ("dotnet-public-api", "2"),
+    // V3 extends v2's function-pointer method IDs to wrapped parameters, indexers and conversion returns.
+    ("dotnet-public-api", "3"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -43,6 +43,13 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
+    // `@=<version>`, its `%` and `#` percent-encoded.
+    ("workspace-dependencies", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -124,7 +131,7 @@ registry!(
     projections_extractor_terraform_infrastructure => 300_000,
     projections_extractor_terraform_modules => STATIC_TIMEOUT_MS,
     projections_extractor_azure_what_if => 180_000,
-    projections_extractor_kubernetes_resources => STATIC_TIMEOUT_MS,
+    projections_extractor_kubernetes_resources => 180_000,
     projections_extractor_aspire_app_model => STATIC_TIMEOUT_MS,
     projections_extractor_github_actions_jobs => STATIC_TIMEOUT_MS,
     projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
@@ -189,11 +196,13 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
     // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
-    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    // a version. python-public-api records a module's `__version__` there too. swift-public-api isn't listed: Swift's
+    // symbol graphs don't carry a constant's value.
     ("go-public-api", &["value"]),
     ("rust-public-api", &["value"]),
     ("dotnet-public-api", &["value"]),
     ("typescript-public-api", &["value"]),
+    ("python-public-api", &["value"]),
 ];
 
 /// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
@@ -395,9 +404,10 @@ pub enum Packages {
     Of(&'static [Ecosystem]),
 }
 
-/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and `swift-package-dependencies`
-/// when it runs `swift package dump-package`), and whose packages their runs may read. Every other built-in reads only
-/// files, so no installed package. A test keeps every `checkout` built-in listed.
+/// The built-ins that may run a tool on a revision in a workspace (access `checkout`, and those whose inputs can make
+/// them run one: `swift-package-dependencies` its `swift package dump-package`, `kubernetes-resources` its `helm
+/// template`), and whose packages their runs may read. Every other built-in reads only files, so no installed package. A
+/// test keeps every `checkout` built-in listed.
 const PACKAGES: &[(&str, Packages)] = &[
     ("azure-what-if", Packages::Of(&[])),
     ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
@@ -408,6 +418,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
+    ("kubernetes-resources", Packages::Of(&[])),
     // A server in any language, which runs with its installed packages.
     ("mcp-server", Packages::Any),
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
@@ -463,9 +474,8 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     };
     match id {
         "github-actions-jobs" => paths(&inputs["workflowPath"]),
-        "prisma-schema" => ["snapshot", "schemas", "schema"]
-            .iter()
-            .find_map(|name| inputs.get(*name).and_then(paths)),
+        // A selected Prisma 8 schema may read a sibling JSON file or the only contract.json anywhere in the revision.
+        "prisma-schema" => inputs.get("snapshot").and_then(paths),
         // Globs select files anywhere, so only named files and folders scope the sources.
         "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
             inputs
@@ -479,35 +489,6 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
-}
-
-/// The programs the built-in extractor a `definition` names runs with its inputs, which Projections never installs:
-/// none for one that runs nothing, or that isn't built in. The .NET extractors' `dotnet`, and the SDK it needs, are
-/// checked by `projections doctor` itself.
-pub fn programs(definition: &Value) -> Vec<projections_extractor_sdk::Program> {
-    let inputs = &definition["inputs"];
-    let programs: fn(&Value) -> Vec<projections_extractor_sdk::Program> = match definition["extractor"].as_str() {
-        Some(projections_extractor_terraform_infrastructure::ID) => projections_extractor_terraform_infrastructure::programs,
-        Some(projections_extractor_azure_what_if::ID) => projections_extractor_azure_what_if::programs,
-        Some(projections_extractor_cargo_dependencies::ID) => projections_extractor_cargo_dependencies::programs,
-        Some(projections_extractor_rust_public_api::ID) => projections_extractor_rust_public_api::programs,
-        Some(projections_extractor_go_public_api::ID) => projections_extractor_go_public_api::programs,
-        Some(projections_extractor_go_request_flows::ID) => projections_extractor_go_request_flows::programs,
-        Some(projections_extractor_swift_package_dependencies::ID) => projections_extractor_swift_package_dependencies::programs,
-        Some(projections_extractor_swift_public_api::ID) => projections_extractor_swift_public_api::programs,
-        Some(projections_extractor_python_public_api::ID) => projections_extractor_python_public_api::programs,
-        Some(projections_extractor_django_schema::ID) => projections_extractor_django_schema::programs,
-        Some(projections_extractor_scip_file_references::ID) => projections_extractor_scip_file_references::programs,
-        Some(projections_extractor_tetragon_policies::ID) => projections_extractor_tetragon_policies::programs,
-        Some(projections_extractor_typescript_public_api::ID) => projections_extractor_typescript_public_api::programs,
-        Some(projections_extractor_effect_di::ID) => projections_extractor_effect_di::programs,
-        Some(projections_extractor_nestjs_di::ID) => projections_extractor_nestjs_di::programs,
-        Some(projections_extractor_spring_di::ID) => projections_extractor_spring_di::programs,
-        Some(projections_extractor_command_output::ID) => projections_extractor_command_output::programs,
-        Some(projections_extractor_mcp_server::ID) => projections_extractor_mcp_server::programs,
-        _ => return Vec::new(),
-    };
-    programs(inputs)
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no
@@ -547,6 +528,13 @@ pub fn configures_terraform_root(source: &str) -> bool {
     projections_extractor_terraform_modules::configures_root(source)
 }
 
+/// Whether a markdown file, named by `path`, is an agentic workflow `github-agentic-workflows` reads as one (not a
+/// README, a file without front matter or a shared component): explore proposes that extractor only where one is,
+/// though its detection pattern matches every markdown file beside the workflows.
+pub fn reads_agentic_workflow(path: &str, source: &str) -> bool {
+    projections_extractor_github_agentic_workflows::is_workflow(path, source)
+}
+
 /// Whether a Java or Kotlin source, named by `path`, is one `jpa-schema` discovers (outside test source sets) and
 /// declares a JPA `@Entity` class, read as `jpa-schema` reads it: explore proposes `jpa-schema` only where one does,
 /// though its detection patterns match every Java and Kotlin file.
@@ -558,7 +546,7 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 /// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
 /// settings.
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    projections_extractor_django_migrations::app_labels(files, read)
+    projections_extractor_django::app_labels(files, read)
 }
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
@@ -572,8 +560,8 @@ pub fn dotnet_di_host_setting(key: &str) -> bool {
     projections_extractor_dotnet_di::host_setting(key)
 }
 
-/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
-/// proposes that extractor only where a file does.
+/// Whether Go source may register a model with xorm or GORM, a cheap check: explore proposes `go-orm-schema` only
+/// where a file may, and the extraction decides which calls are made on the ORM.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
 }
@@ -624,6 +612,11 @@ pub fn exists(id: &str) -> bool {
 pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
+
+mod tools;
+#[cfg(test)]
+use tools::TOOLS;
+pub use tools::{network, programs};
 
 #[cfg(test)]
 mod tests;

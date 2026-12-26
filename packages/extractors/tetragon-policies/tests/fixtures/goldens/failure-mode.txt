@@ -1,1 +1,1 @@
-In policy.yaml: TracingPolicy p policy-mode "audit" is not enforce or monitor
+A policy isn't one Tetragon loads: fix it as the first error says. First: policy.yaml:1: TracingPolicy p policy-mode "audit" is not enforce or monitor

@@ -1,8 +1,8 @@
 //! The `database/v0` extraction of read schemas.
 
 use crate::read::{Column, Constraint, ForeignKey, Schema, Table};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{percent, stable};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, percent, stable};
 use projections_extractor_sql_ddl::model::namespace;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -28,7 +28,10 @@ struct Builder {
 impl Builder {
     fn claim(&mut self, identity: &str, path: &str, line: usize) -> Result<()> {
         if !self.ids.insert(identity.to_owned()) {
-            bail!("{path}:{line} declares {identity} more than once");
+            return Err(fail(
+                "A schema file declares the same table, column, index or constraint twice: fix the schema, or dump it again",
+                Some(Diagnostic::new(format!("declares {identity} more than once")).at(path, Some(line as u64))),
+            ));
         }
         Ok(())
     }
@@ -159,12 +162,13 @@ fn constraint(builder: &mut Builder, source: &Source, table: &Table, table_id: &
 fn foreign_key(builder: &mut Builder, source: &Source, key: &ForeignKey) -> Result<()> {
     let tables = &source.schema.tables;
     let (Some(from), target) = (tables.iter().find(|t| t.name == key.from), tables.iter().find(|t| t.name == key.to)) else {
-        bail!(
-            "{}:{} adds a foreign key to {}, which the schema doesn't create",
-            source.path,
-            key.line,
-            key.from
-        );
+        return Err(fail(
+            "A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again",
+            Some(
+                Diagnostic::new(format!("adds a foreign key to {}, which the schema doesn't create", key.from))
+                    .at(source.path, Some(key.line as u64)),
+            ),
+        ));
     };
     let (from_id, to_id) = (
         table_id(source.database, &from.name, from.view),

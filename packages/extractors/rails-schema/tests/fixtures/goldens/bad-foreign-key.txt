@@ -1,1 +1,1 @@
-db/schema.rb:2 adds a foreign key to a, which the schema doesn't create
+A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again. First: db/schema.rb:2: adds a foreign key to a, which the schema doesn't create

@@ -10,8 +10,9 @@
 //! the group and the compiler is the group's.
 
 use crate::is_out_of_memory;
-use anyhow::{Result, anyhow, bail};
+use anyhow::Result;
 use projections_extractor_sdk::apart::{announce_part, retry_apart};
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -41,11 +42,17 @@ pub fn collect_grouped(request: &Value, apart: bool, mut run: impl FnMut(Option<
         announce_part(tsconfig, index + 1, count);
         let extraction = run(Some(tsconfig)).map_err(|error| {
             if is_out_of_memory(&error) {
-                anyhow!(
-                    "The TypeScript program ran out of memory: its {count} packages read together, and {tsconfig}'s read alone. \
-                     Name that package's entry points (inputs.entrypoints) so its program holds only what they import, \
-                     or give Node more memory: set NODE_OPTIONS to --max-old-space-size=<MiB> and list NODE_OPTIONS in \
-                     the definition's execution.environment"
+                fail(
+                    "The TypeScript program ran out of memory reading one package alone: name its entry points, or give Node more memory",
+                    Some(
+                        Diagnostic::new(format!(
+                            "The TypeScript program ran out of memory: its {count} packages read together, and this one read alone. \
+                             Name that package's entry points (inputs.entrypoints) so its program holds only what they import, \
+                             or give Node more memory: set NODE_OPTIONS to --max-old-space-size=<MiB> and list NODE_OPTIONS in \
+                             the definition's execution.environment"
+                        ))
+                        .at(tsconfig, None),
+                    ),
                 )
             } else {
                 error.context(format!(
@@ -81,10 +88,15 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
         {
             let id = item["id"].as_str().unwrap_or_default().to_owned();
             match items.get(&id) {
-                Some(known) if *known != item => bail!(
-                    "The TypeScript program ran out of memory read together, and its packages read alone disagree about {id}: \
-                     read together, their exports would conflict. Give each package its own definition"
-                ),
+                Some(known) if *known != item => {
+                    return Err(fail(
+                        "The packages, read alone after they ran out of memory together, disagree about an export: give each package its own definition",
+                        Some(Diagnostic::new(format!(
+                            "The TypeScript program ran out of memory read together, and its packages read alone disagree about {id}: \
+                             read together, their exports would conflict. Give each package its own definition"
+                        ))),
+                    ));
+                }
                 Some(_) => {}
                 None => {
                     items.insert(id, item);
@@ -101,10 +113,15 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
     {
         let name = package["name"].as_str().unwrap_or_default().to_owned();
         match directories.get(&name) {
-            Some(directory) if *directory != package["directory"] => bail!(
-                "The TypeScript program ran out of memory read together, and its packages read alone include two named {name}: \
-                 read together, package names must be unique. Give each package its own definition"
-            ),
+            Some(directory) if *directory != package["directory"] => {
+                return Err(fail(
+                    "The packages, read alone after they ran out of memory together, include two of one name: give each package its own definition",
+                    Some(Diagnostic::new(format!(
+                        "The TypeScript program ran out of memory read together, and its packages read alone include two named {name}: \
+                         read together, package names must be unique. Give each package its own definition"
+                    ))),
+                ));
+            }
             Some(_) => {}
             None => {
                 directories.insert(name, package["directory"].clone());
@@ -148,8 +165,9 @@ fn merge(extractions: Vec<Value>) -> Result<Value> {
 mod tests {
     use super::*;
     use crate::OutOfMemory;
-    use projections_extractor_sdk::Failed;
+    use anyhow::anyhow;
     use projections_extractor_sdk::apart::asks_to_read_apart;
+    use projections_extractor_sdk::{Failed, Summaries};
     use std::cell::RefCell;
 
     /// What the runner does: runs it, and runs it again reading apart when it asks to.
@@ -301,10 +319,17 @@ mod tests {
             _ => Err(anyhow::Error::new(OutOfMemory)),
         })
         .unwrap_err();
-        let message = format!("{error:#}");
+        // Its summary is the built-in's own words; the package that ran out of memory alone is its first error's location.
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(
+            failed.summary,
+            "The TypeScript program ran out of memory reading one package alone: name its entry points, or give Node more memory"
+        );
+        let first = failed.first.unwrap();
+        assert_eq!(first.path.as_deref(), Some("packages/big/tsconfig.json"));
         assert!(
-            message.contains("its 2 packages read together, and packages/big/tsconfig.json's read alone"),
-            "{message}"
+            first.message.contains("its 2 packages read together, and this one read alone"),
+            "{first}"
         );
     }
 

@@ -1,11 +1,11 @@
 ---
 id: '0030'
 title: "Bundled extractors: language-neutral formats and lockfile readers, each with its own version"
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0048']
 keywords:
   - bundled
   - bundle

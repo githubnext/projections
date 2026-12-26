@@ -1,7 +1,7 @@
 //! The factories work as their inputs do: a stage made by hand reads what the definition's inputs would have it read.
 
 use projections_extractor_drizzle::{Options, Pipeline, defaults, entities, extract, files, options, rows, schema};
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, repository_files, testing};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -26,6 +26,16 @@ fn the_files_stage_rejects_what_inputs_out_rejects() {
     let failure = run(directory.path(), by_hand(Some("../elsewhere"), None)).unwrap_err();
     let input = options(&json!({"inputs": {"out": "../elsewhere"}})).unwrap_err();
     assert_eq!(format!("{failure:#}"), format!("{input:#}"));
+    // Its summary is the built-in's own words; the folder it names is its first error.
+    let failed = Failed::summarized(&failure, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.out names a folder outside the project: name the migrations folder, relative to the project"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("inputs.out names ../elsewhere, outside the project"))
+    );
 }
 
 #[test]

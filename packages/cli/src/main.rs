@@ -62,6 +62,9 @@ struct Cli {
     /// The project: the directory whose .github/projections (or .projections) holds the definitions; outside the -C directory's repository, its own repository [default: the nearest one from the -C directory up to the repository's root]
     #[arg(long, value_name = "DIR", global = true)]
     root: Option<PathBuf>,
+    /// Refuse every network access Projections would start: CI's extractions, pull requests, a commit's package installs and a partial clone's fetches; PROJECTIONS_OFFLINE=1 does the same
+    #[arg(long, global = true)]
+    offline: bool,
     #[command(subcommand)]
     command: Commands,
 }
@@ -237,6 +240,7 @@ fn main() -> std::process::ExitCode {
             },
         );
     }
+    projections_cli::network::set_offline(cli.offline);
     let json = wants_json(&cli.command);
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));

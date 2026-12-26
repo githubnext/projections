@@ -9,7 +9,7 @@
 //! draws a declaration for each tool, prompt, resource and resource template, with
 //! the estimated tokens of the definition a client lists and the contract facts the `api-compatibility` comparator's
 //! `mcp` rules read. A team's conventions are stages of its own: one after [`STAGE_LIST`] can leave out or change what
-//! the server listed, and one after [`STAGE_ENTITIES`] can add to what each declaration shows. [`main`] runs a
+//! the server listed, and one after [`STAGE_ENTITIES`] can add to what each declaration shows. [`run`] runs a
 //! composition as an extractor.
 //!
 //! ```no_run
@@ -21,12 +21,13 @@
 //!         results.surface.tools.retain(|tool| !tool["name"].as_str().unwrap_or_default().starts_with("debug_"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_mcp::main(|options| defaults(options).after(STAGE_LIST, [shipped]))
+//!     projections_extractor_mcp::run(|options| defaults(options).after(STAGE_LIST, [shipped]))
 //! }
 //! ```
 
 pub mod detect;
 mod draw;
+mod failure;
 mod launch;
 mod options;
 mod pipeline;
@@ -130,7 +131,14 @@ impl<'c> Results<'c> {
         environment.extend(launch.environment.clone());
         let argv = launch.argv();
         let mut stdio = Stdio::start(&argv, &launch.directory, &environment, self.cx.max_tool_output(), self.timeouts)
-            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))?;
+            .with_context(|| format!("Could not start the MCP server ({})", argv[0]))
+            .map_err(|error| {
+                failure::failing(
+                    "The MCP server didn't start: install its program, or fix the command that starts it",
+                    None,
+                    error,
+                )
+            })?;
         let listed = list(&mut stdio, env!("CARGO_PKG_VERSION"));
         for line in std::mem::take(&mut stdio.logs) {
             self.cx.diagnose(&line);
@@ -138,7 +146,17 @@ impl<'c> Results<'c> {
         let strays = std::mem::take(&mut stdio.strays);
         let finished = stdio.finish();
         self.cx.diagnose(&finished.stderr);
-        let surface = listed.with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))?;
+        let surface = listed
+            .with_context(|| format!("Could not list the MCP server's surface ({})", argv[0]))
+            .map_err(|error| {
+                // Why it stopped, as its stderr says, without credentials or the host's directories.
+                let said = failure::server_said(&finished.stderr, &self.host_directories());
+                failure::failing_said(
+                    "The MCP server didn't list its tools, prompts and resources: fix the server, or the command that starts it",
+                    error,
+                    said.as_deref(),
+                )
+            })?;
         if let Some(first) = strays.first() {
             self.cx.warn(Diagnostic::new(format!(
                 "The server wrote {} line(s) to stdout that aren't MCP messages, such as {first:?}; a stdio server writes only messages there",
@@ -269,8 +287,8 @@ fn relative_value(value: &mut Value, directories: &[(String, String)]) {
     }
 }
 
-/// `text` with each directory replaced by its project-relative path: `<dir>/x` by `x` (or `<relative>/x`), and `<dir>`
-/// alone by `.` (or `<relative>`).
+/// `text` with each directory replaced by its project-relative path: `<dir>/x` (or `<dir>\x`) by `x` (or
+/// `<relative>/x`), and `<dir>` alone by `.` (or `<relative>`).
 fn relative_text(text: &str, directories: &[(String, String)]) -> String {
     let mut text = text.to_owned();
     for (directory, relative) in directories {
@@ -283,7 +301,9 @@ fn relative_text(text: &str, directories: &[(String, String)]) -> String {
             format!("{relative}/")
         };
         let itself = if relative.is_empty() { ".".to_owned() } else { relative.clone() };
+        // Windows names what is inside it after a backslash.
         text = text.replace(&format!("{directory}/"), &inside);
+        text = text.replace(&format!("{directory}\\"), &inside);
         text = replace_whole(&text, directory, &itself);
     }
     text
@@ -320,9 +340,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

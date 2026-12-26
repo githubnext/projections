@@ -43,6 +43,28 @@ export const maxCliOutput = 4 * 1024 * 1024
 export const maxChangeText = 4000
 /** The most characters of why a projection failed the comment shows: its first diagnostic, `shortened`. */
 export const maxFailureText = 500
+/** The most characters of a projection's title the comparison's index keeps. */
+export const maxTitle = 200
+
+/**
+ * The titles the comparison's index lists for a projection, each cut to maxTitle: its `title`, and its base's as
+ * `baseTitle` when the pull request renames it, which its pull request artifact was named after until then.
+ */
+export function indexTitles(title, baseTitle) {
+  const capped = value => (typeof value === 'string' ? value.slice(0, maxTitle) : '')
+  const titles = {}
+  if (capped(title)) titles.title = capped(title)
+  if (capped(baseTitle) && capped(baseTitle) !== titles.title) titles.baseTitle = capped(baseTitle)
+  return titles
+}
+/** The most characters GitHub allows in a pull request artifact's name. */
+export const maxArtifactName = 231
+/** The most characters of the artifact command's `suffix`, so a long title still shows in an artifact's name. */
+export const maxArtifactSuffix = 50
+/** The word each artifact's name ends with, after the projection's title: `Code breakdown projection`. */
+export const artifactNoun = 'projection'
+/** What comes between an artifact's name and its projection's ID when two projections' titles give the same name. */
+export const artifactIdSeparator = ' - '
 
 /**
  * Why a projection failed, as the comment says it: its first diagnostic's message, cut to `maxFailureText` keeping its
@@ -228,8 +250,28 @@ export function sameDefinition(a, b) {
 
 /** The most characters of one note, or of the reason the base is missing, the comment shows. */
 export const maxNoteText = 1000
-/** The most notes about the whole comparison the comment shows. */
+/** The most notes about the whole comparison, or about one projection, the comment shows. */
 export const maxNotes = 10
+
+/**
+ * The most notices a comparison carries, and the most characters of each: the CLI's limits, as the comparison
+ * document's schema states them (`notices` in `@githubnext/projections-schemas/schemas/comparison-document/v0.json`).
+ * The comment keeps every notice whole: a cut lead would drop what it says the changes may come from.
+ */
+export const maxNotices = 20
+export const maxNoticeText = 4096
+
+/**
+ * A saved comparison's notices, in the CLI's words and order: what qualifies its changes, such as a changed extractor
+ * configuration, which the CLI's attribution leads with (docs/contracts/comparisons.md), and anything else the
+ * comparison says besides its changes, with an unrecorded side's note last. Within the CLI's limits (`maxNotices`,
+ * `maxNoticeText`), so each is whole. Undefined when it has none, so the index leaves them out. The CLI that wrote the
+ * comparison holds each to a nonempty string; the comment escapes them.
+ */
+export function comparisonNotices(comparison) {
+  const notices = Array.isArray(comparison?.notices) ? comparison.notices.slice(0, maxNotices) : []
+  return notices.length ? notices.map(notice => String(notice).slice(0, maxNoticeText)) : undefined
+}
 
 /** Whether a comparison failed because the two sides were extracted with different definitions. */
 export const redefined = message => /different projection definitions/u.test(message ?? '')

@@ -1,8 +1,9 @@
-import {useRef, type CSSProperties} from 'react'
+import {useRef, type CSSProperties, type ReactNode} from 'react'
 import {
   ChangeStatus,
   Fold,
   Group,
+  Icon,
   Prose,
   SlantedHeading,
   useSlantedHeadings,
@@ -12,7 +13,7 @@ import {
   useDrawnItem,
   type ValueItem,
 } from '@githubnext/projections-renderer-kit/react'
-import {changeMark, classifyChange, isChanged, isDrawn, plainProse} from '@githubnext/projections-renderer-kit'
+import {changeMark, classifyChange, isChanged, isDrawn, plainProse, statusIcons} from '@githubnext/projections-renderer-kit'
 import {changedValue, changedValueOf} from '@githubnext/projections-renderer-sdk/presentation'
 import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
@@ -46,7 +47,13 @@ function cell(item: WorkflowItem, category: MatrixCategory, column: Column, fram
   return 'present'
 }
 
-const glyphs: Record<Cell, string> = {present: '●', added: '+', removed: '−', absent: ''}
+/** A cell's mark: a dot for a capability it has, its change's icon for one it gained or lost (never a text `+` or `−`). */
+const marks: Record<Cell, ReactNode> = {
+  present: <span className="pk-label">●</span>,
+  added: <Icon name={statusIcons.added} variant="bare" />,
+  removed: <Icon name={statusIcons.removed} variant="bare" />,
+  absent: <span className="pk-label" />,
+}
 const words: Record<Cell, string> = {present: 'yes', added: 'added', removed: 'removed', absent: 'no'}
 
 /**
@@ -126,7 +133,7 @@ function Row({item, view, frame, group}: {item: WorkflowItem; view: AgenticModel
               {...(value === 'added' || value === 'removed' ? {'data-change-hue': value, ...changedValue} : {})}
             >
               <span className="aw-matrix-glyph" aria-hidden="true">
-                <span className="pk-label">{glyphs[value]}</span>
+                {marks[value]}
               </span>
               <span className="sr-only">{words[value]}</span>
             </td>

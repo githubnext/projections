@@ -85,7 +85,7 @@ An extraction sourced from a CI artifact carries
 the run published by the repository's own CI serves as the commit's official
 extraction even if a local rerun might differ. It is marked `official: true`
 only when the run was authenticated—either via `authentication` set to
-`download` (when `--ci` fetched it from a run GitHub's API confirmed as the
+`download` (when `--remote` fetched it from a run GitHub's API confirmed as the
 repository's own Projections workflow, never a fork's) or `attestation` (when an
 imported artifact's attestation named such a run; see
 [CI artifacts as a source](../runner/caches.md#ci-artifacts-as-a-source)). An
@@ -262,8 +262,8 @@ part of its identity:
   fork's own workflow files and could upload arbitrary content).
 - The run executed the Projections workflow—a workflow file in the repository
   whose content on the default branch uses `githubnext/projections` (matching
-  [`--ci`](../runner/caches.md#ci-artifacts-as-a-source), without its per-user
-  `ciWorkflows`).
+  [`--remote`](../runner/caches.md#ci-artifacts-as-a-source), without its
+  per-user `ciWorkflows`).
 - The manifest matches that repository, run, pull request number, and head (or
   pushed) commit. For a pull request, `revision` is a merge commit whose second
   parent is `head`.

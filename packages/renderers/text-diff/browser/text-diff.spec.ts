@@ -44,8 +44,9 @@ function decoration(frame: FrameLocator) {
     tinted: [...root.querySelectorAll('.td-delete, .td-insert')].filter(
       line => !/^(?:transparent|rgba\(0, 0, 0, 0\)|color\(srgb [\d. ]+ \/ 0\))$/u.test(getComputedStyle(line).backgroundColor),
     ).length,
-    markers: [...root.querySelectorAll('.td-mark')].filter(mark => mark.getBoundingClientRect().width > 0.5 && mark.textContent !== '')
-      .length,
+    markers: [...root.querySelectorAll('.td-mark')].filter(
+      mark => mark.getBoundingClientRect().width > 0.5 && mark.querySelector('[data-icon]') !== null,
+    ).length,
     cells: root.querySelectorAll('header .pk-group-status').length,
     status: [...root.querySelectorAll<HTMLElement>('header .pk-group-status')].filter(cell =>
       /^(?:Added|Removed|Modified|Renamed)/u.test(cell.innerText.replaceAll(/\s/gu, '')),

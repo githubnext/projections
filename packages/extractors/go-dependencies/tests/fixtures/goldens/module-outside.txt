@@ -1,1 +1,1 @@
-Path must stay within the repository: ../elsewhere
+inputs.module isn't a directory in the repository: set it to the Go module's directory, relative to the repository's root. First: Path must stay within the repository: ../elsewhere

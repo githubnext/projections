@@ -1,1 +1,1 @@
-inputs.languages..inc must name a tokei language, not "Made Up"
+inputs.languages names a language tokei doesn't know: use one of tokei's language names, such as C++. First: inputs.languages..inc must name a tokei language, not "Made Up"

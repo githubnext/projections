@@ -70,7 +70,13 @@ impl Lexer<'_> {
     }
 
     fn error(&self, line: usize, message: &str) -> anyhow::Error {
-        anyhow::anyhow!("Cannot read {} at line {line}: {message}", self.path)
+        crate::failure::Unreadable {
+            step: "read",
+            path: self.path.to_owned(),
+            line,
+            message: message.to_owned(),
+        }
+        .into()
     }
 
     /// Advances over `count` characters, counting the line breaks among them.

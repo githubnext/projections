@@ -1,1 +1,1 @@
-Cannot read mix.lock: expected a map of locked dependencies
+The lockfile isn't one Mix writes: fix it, or run mix deps.get to rewrite it. First: mix.lock: expected a map of locked dependencies

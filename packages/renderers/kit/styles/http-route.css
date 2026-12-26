@@ -1,6 +1,6 @@
 /*
  * `HttpMethod` and `HttpRoute`: a request's method in a pill, and a route as the method then its path in the code font
- * on one line, cut short with an ellipsis. The pill is as tall as the line it sits on (a whole pixel, centred in a route
+ * on one line, cut short with an ellipsis (a density cut, `densityCut`, its whole route in its title). The pill is as tall as the line it sits on (a whole pixel, centred in a route
  * a whole pixel tall), so a list of routes keeps its line height. Its method never takes its item's change hue: an
  * added item leaves it as it is, and a removed one turns it muted and struck through like the text around it. Its fill
  * and edge are a chip's (surface-chips.css): the hue of the surface it stands on at a low strength, and a hairline of
@@ -67,10 +67,11 @@
   flex: none;
 }
 /*
- * A card's name that is a route holds its pill on its line's own box, as a name holding a value change does
- * (status.css): trimmed to the capitals, the pill would stand out of the name by the trim.
+ * A card's name or relationship holding a route keeps its line's own box, as a name holding a value change does
+ * (status.css): trimming the label to its capitals can leave the route outside it, clipping its descenders in WebKit.
  */
-.pk .pk-entity-card-label.pk-label:has(.pk-http-route) {
+.pk .pk-entity-card-label.pk-label:has(.pk-http-route),
+.pk .pk-relationship > button > .pk-label.pk-label:has(.pk-http-route) {
   text-box: none;
   padding-block: 0;
 }

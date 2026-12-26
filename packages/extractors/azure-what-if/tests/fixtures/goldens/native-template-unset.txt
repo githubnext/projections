@@ -1,1 +1,1 @@
-azure-what-if needs whatIfJsonPath, or templateFile to run what-if: inputs.templateFile must be a nonempty string
+Set inputs.whatIfJsonPath to a saved what-if result, or inputs.templateFile to the template to run what-if for. First: inputs.templateFile must be a nonempty string

@@ -1,1 +1,1 @@
-inputs.indexer must be a nonempty argv
+inputs.indexer isn't a command: set it to the indexer's program and its arguments, one string each. First: inputs.indexer must be a nonempty argv

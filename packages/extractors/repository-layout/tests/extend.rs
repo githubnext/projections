@@ -2,8 +2,8 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_repository_layout::{Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, extract};
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_repository_layout::{Options, Pipeline, STAGE_FILES, STAGE_LINES, STAGE_TREE, Stage, defaults, extract};
+use projections_extractor_sdk::{Failed, Summaries, repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 use std::fs;
@@ -59,12 +59,14 @@ fn owners() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().after(STAGE_FILES, [without_generated()]).before(STAGE_TREE, [owners()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
+        .after(STAGE_FILES, [without_generated()])
+        .before(STAGE_TREE, [owners()])
 }
 
 /// The extraction `pipeline` make of the team's repository.
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let full = root.path().join(path);
@@ -73,7 +75,7 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     }
     let definition = json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 fn by_id(extraction: &Value, items: &str) -> Map<String, Value> {
@@ -87,8 +89,8 @@ fn by_id(extraction: &Value, items: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     let (before, after) = (by_id(&built_in, "entities"), by_id(&extended, "entities"));
 
     // Each file shows its owner, by the longest prefix that names one.
@@ -138,24 +140,25 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().before("owners", [without_generated()])).unwrap_err().to_string();
+    let error = collect(|options| defaults(options).before("owners", [without_generated()]))
+        .unwrap_err()
+        .to_string();
     assert!(
-        error.contains("a stage before `owners`")
-            && error.contains("repository-map/options, repository-map/files, repository-map/lines, repository-map/tree"),
+        error.contains("a stage before `owners`") && error.contains("repository-map/files, repository-map/lines, repository-map/tree"),
         "{error}"
     );
 }
 
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
-    let error = collect(
-        defaults()
+    let error = collect(|options| {
+        defaults(options)
             .before(
-                "repository-map/options",
+                "repository-map/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .before("owners", [without_generated()]),
-    )
+            .before("owners", [without_generated()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage before `owners`, which it doesn't have"), "{error}");
@@ -164,13 +167,13 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = collect(composition()).unwrap_err().to_string();
+    let error = collect(|_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -182,17 +185,26 @@ fn a_stage_can_check_the_entity_limit_before_any_file_is_read() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a\n").unwrap();
     fs::write(root.path().join("b.txt"), "b\n").unwrap();
-    let early = || Stage::new("early-limit", |layout| layout.check_file_limit());
     let collect = |limit: usize| {
         let definition =
             json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": limit}});
         let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-        testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_FILES, [early()]))).map_err(|error| error.to_string())
+        testing::extract(&cx, |cx| {
+            extract(cx, |options| {
+                let limit = options.limit;
+                let early = Stage::new("early-limit", move |layout| layout.check_file_limit(limit));
+                defaults(options).after(STAGE_FILES, [early])
+            })
+        })
+        .map_err(|error| Failed::summarized(&error, Summaries::Sdk).summary)
     };
     // Three entities, the root and two files, are within a limit of three.
     assert!(collect(3).is_ok());
-    let error = collect(2).unwrap_err();
-    assert!(error.contains("more than 2 files and folders"), "{error}");
+    // Its summary is the built-in's own words.
+    assert_eq!(
+        collect(2).unwrap_err(),
+        "The repository has more than 2 files and folders, the projection's entity limit: narrow it with inputs.include or inputs.exclude globs, or raise execution.maxEntities (up to 250000)"
+    );
 }
 
 #[test]
@@ -216,7 +228,7 @@ fn lines_are_read_only_up_to_the_file_that_passes_the_entity_limit() {
     });
     let definition = json!({"id": "map", "extractor": "repository-map", "inputs": {"lines": true}, "execution": {"maxEntities": 3}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    let error = testing::extract(&cx, |cx| extract(cx, defaults().after(STAGE_LINES, [probe]))).unwrap_err();
+    let error = testing::extract(&cx, |cx| extract(cx, |options| defaults(options).after(STAGE_LINES, [probe]))).unwrap_err();
     assert!(error.to_string().contains("more than 3 files and folders"), "{error}");
     // The root and a.txt and b.txt are within the limit; c.txt passes it and is read; d.txt never is.
     assert_eq!(*read.lock().unwrap(), ["a.txt", "b.txt", "c.txt"]);

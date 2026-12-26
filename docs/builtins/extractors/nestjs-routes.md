@@ -55,7 +55,11 @@ By default, the extractor reads every `.ts`, `.mts` and `.cts` file outside
 `node_modules/`, build output (`dist/`, `build/`, `out/`), tests (`test/`,
 `*.spec.ts`, `*.e2e-spec.ts`) and the like. You can point it at specific files,
 folders or globs with `sources`. A controller in a `.tsx` or JavaScript file
-(`orders.controller.js`) isn't read; the extraction warns about each one.
+(`orders.controller.js`) isn't read; the extraction warns about each one. A
+`.ts` file that isn't UTF-8 text isn't TypeScript source (an MPEG transport
+stream video segment such as `public/videos/seg_000.ts`, say): it isn't read,
+and `metadata.skipped` lists it with why. One that isn't a video is a warning
+too, in case it is a controller saved in another encoding.
 
 A **controller** is a class decorated with `@Controller` imported from
 `@nestjs/common` (by name, under another name, or through a namespace import).
@@ -86,9 +90,11 @@ Each handler's routes are built the way NestJS's router builds them, joining:
 An application is a file that calls `NestFactory.create`; the `setGlobalPrefix`
 and `enableVersioning` calls in its directory (its `src` folder's parent)
 configure its controllers, including calls in a helper such as `configure(app)`.
-`NestFactory` and `RouterModule` are found through each file's imports, under
-any name. In a monorepo with several applications, each route's ID names its
-application's directory.
+NestJS's own implementation of `setGlobalPrefix`, which forwards it with
+`this.config.setGlobalPrefix(prefix)`, configures no application. `NestFactory`
+and `RouterModule` are found through each file's imports, under any name. In a
+monorepo with several applications, each route's ID names its application's
+directory.
 
 Each route becomes a `route` entity labeled with its method and path
 (`GET /api/orders/:id`). Its signature names the controller and handler, then

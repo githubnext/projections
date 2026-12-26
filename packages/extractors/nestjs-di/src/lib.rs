@@ -5,7 +5,8 @@
 //! which loads the application with the repository's own TypeScript compiler.
 
 use anyhow::Result;
-use projections_extractor_sdk::{Context, Descriptor, Trust, exported, input, read_json};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, exported, fail, input, read_json};
+use projections_extractor_typescript_support::failure::failing;
 use serde_json::{Value, json};
 
 pub const ID: &str = "nestjs-di";
@@ -122,17 +123,43 @@ pub fn collect(cx: &Context) -> Result<Value> {
 
 fn extract(cx: &Context) -> Result<Value> {
     let (root, definition) = (cx.root(), cx.definition());
+    let unreadable = |error| {
+        failing(
+            "A path the definition's inputs name can't be read: name files within the project and the definition's scope",
+            None,
+            error,
+        )
+    };
     if definition["inputs"].get("snapshot").is_some() {
-        let snapshot = input(definition, "snapshot", None)?;
+        let snapshot = input(definition, "snapshot", None).map_err(|error| {
+            fail(
+                "inputs.snapshot isn't a file: set it to the pre-exported dependency-injection state's path",
+                Some(Diagnostic::new(format!("{error:#}"))),
+            )
+        })?;
         // A revision without the snapshot (before it was added) has no services.
-        if !cx.subject_exists(snapshot)? {
+        if !cx.subject_exists(snapshot).map_err(unreadable)? {
             return Ok(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None));
         }
-        return exported(read_json(root, snapshot)?, SCHEMA);
+        return read_json(root, snapshot)
+            .and_then(|state| exported(state, SCHEMA))
+            .map_err(|error| {
+                failing(
+                    "The snapshot inputs.snapshot names isn't an exported dependency-injection state: export it again",
+                    Some(snapshot),
+                    error,
+                )
+            });
     }
     // Loading the root module runs the application's decorators, module factories
     // and import-time code.
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Reading the NestJS application runs its code: review it and pass --trust, or read a pre-exported inputs.snapshot",
+            None,
+            error,
+        )
+    })?;
     // A revision without the declared bootstrap file, root module or configuration
     // (before the application was added) has no services: it is absent, whichever
     // of them is missing.
@@ -144,7 +171,7 @@ fn extract(cx: &Context) -> Result<Value> {
         .into_iter()
         .flatten()
     {
-        if !cx.subject_exists(declared)? {
+        if !cx.subject_exists(declared).map_err(unreadable)? {
             let mut absent = projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None);
             absent["presence"] = json!("absent");
             return Ok(absent);
@@ -196,8 +223,14 @@ mod tests {
     #[test]
     fn loading_the_application_requires_trust() {
         let definition = json!({"id":"services","extractor":ID,"inputs":{}});
-        let error = format!("{:#}", collect(&testing::context(&fixtures(), definition.clone())).unwrap_err());
-        assert!(error.contains("pass --trust"), "{error}");
+        let error = collect(&testing::context(&fixtures(), definition.clone())).unwrap_err();
+        assert!(format!("{error:#}").contains("pass --trust"), "{error:#}");
+        // Its summary is the built-in's own words.
+        let failed = projections_extractor_sdk::Failed::summarized(&error, projections_extractor_sdk::Summaries::Sdk);
+        assert_eq!(
+            failed.summary,
+            "Reading the NestJS application runs its code: review it and pass --trust, or read a pre-exported inputs.snapshot"
+        );
         assert!(requires_trust(&definition["inputs"]));
     }
 

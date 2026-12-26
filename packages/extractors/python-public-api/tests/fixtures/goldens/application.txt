@@ -1,1 +1,1 @@
-pyproject.toml publishes no package this extractor finds (none named after the project in src/ or beside it, and no build backend lists one); name the import packages in inputs.packages
+The project publishes no package this extractor finds: name the import packages in inputs.packages. First: pyproject.toml: No package is named after the project in src/ or beside it, and no build backend lists one

@@ -1,9 +1,11 @@
 //! The repository's Kubernetes workloads, and which policies' scopes cover them.
 
+use crate::failure::failing;
+use crate::options::{invalid, nonempty, workload_paths};
 use crate::policy::Model;
 use crate::scope::{Workloads, matches};
-use anyhow::{Result, ensure};
-use projections_extractor_sdk::{globs, key, parse_yaml_documents, read_source, text};
+use anyhow::{Result, anyhow};
+use projections_extractor_sdk::{Diagnostic, fail, globs, key, parse_yaml_documents, read_source, text};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -45,6 +47,8 @@ pub fn workload_kinds() -> Vec<WorkloadKind> {
 }
 
 /// The repository's Kubernetes workloads of `kinds`, in the files `patterns` select, and which policies cover them.
+/// `namespace` and `patterns` are checked as `inputs.namespace` and `inputs.workloadPaths` are, in that order, before
+/// anything is read.
 pub fn workloads(
     model: &mut Model,
     root: &Path,
@@ -53,17 +57,36 @@ pub fn workloads(
     namespace: Option<&str>,
     kinds: &[WorkloadKind],
 ) -> Result<()> {
-    let include = globs(Some(patterns), "inputs.workloadPaths")?;
+    if let Some(namespace) = namespace {
+        nonempty(namespace, "inputs.namespace")?;
+    }
+    workload_paths(patterns)?;
+    let include = globs(Some(patterns), "inputs.workloadPaths").map_err(|error| invalid("inputs.workloadPaths", &error))?;
     let mut matched: Vec<&String> = files.iter().filter(|file| include.iter().any(|glob| glob.is_match(file))).collect();
     matched.sort();
-    ensure!(!matched.is_empty(), "inputs.workloadPaths matches no files");
+    if matched.is_empty() {
+        return Err(invalid("inputs.workloadPaths", &anyhow!("inputs.workloadPaths matches no files")));
+    }
     let mut seen = BTreeSet::new();
     for file in matched {
-        let source = read_source(root, file)?;
+        let unreadable = |error| {
+            failing(
+                "A workload manifest isn't valid YAML: fix it, or leave it out of inputs.workloadPaths",
+                Some(file),
+                error,
+            )
+        };
+        let source = read_source(root, file).map_err(|error| {
+            failing(
+                "A workload manifest can't be read: save it as UTF-8, at most 32 MiB, or leave it out of inputs.workloadPaths",
+                Some(file),
+                error,
+            )
+        })?;
         if !kinds.iter().any(|kind| source.contains(kind.kind.as_str())) {
             continue;
         }
-        for document in parse_yaml_documents(&source, file)? {
+        for document in parse_yaml_documents(&source, file).map_err(unreadable)? {
             let items: Vec<&Value> = if document["kind"].as_str().is_some_and(|kind| kind.ends_with("List")) {
                 document["items"].as_array().map(|items| items.iter().collect()).unwrap_or_default()
             } else {
@@ -74,7 +97,13 @@ pub fn workloads(
                 let Some(kind) = kinds.iter().find(|known| known.kind == kind) else {
                     continue;
                 };
-                workload(model, item, kind, file, namespace, &mut seen)?;
+                workload(model, item, kind, file, namespace, &mut seen).map_err(|error| {
+                    failing(
+                        "A workload manifest isn't as Kubernetes reads it: fix it, or leave it out of inputs.workloadPaths",
+                        Some(file),
+                        error,
+                    )
+                })?;
             }
         }
     }
@@ -161,10 +190,17 @@ fn workload(
         })
         .collect();
     let id = key(&["workload", kind, workload_namespace, name]);
-    ensure!(
-        seen.insert(id.clone()),
-        "{kind} {name} in namespace {workload_namespace} is declared more than once (again in {file})"
-    );
+    if !seen.insert(id.clone()) {
+        return Err(fail(
+            "A workload is declared more than once: remove one, or leave its file out of inputs.workloadPaths",
+            Some(
+                Diagnostic::new(format!(
+                    "{kind} {name} in namespace {workload_namespace} is declared more than once"
+                ))
+                .at(file, None),
+            ),
+        ));
+    }
     model.entities.push(json!({
         "id":id,"kind":"workload","label":name,"confidence":"authoritative",
         "data":{"resource":kind,"name":name,"namespace":workload_namespace,"labels":pod_labels,

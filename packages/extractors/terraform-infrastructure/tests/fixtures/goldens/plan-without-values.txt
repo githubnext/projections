@@ -1,1 +1,1 @@
-Terraform plan JSON must include planned_values
+The plan JSON has no planned_values: export it with terraform show -json, which writes them. First: Terraform plan JSON must include planned_values

@@ -532,7 +532,8 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     assert!(ok && stderr.contains(&shown), "{stderr}");
     assert_eq!(first_document(&stdout)["provenance"]["revision"]["commit"], json!(a), "{stdout}");
 
-    // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic.
+    // A bare clone has no working tree to fall back to, so it keeps the usual diagnostic, which doesn't claim to have
+    // read one.
     let clones = tempfile::tempdir().unwrap();
     git(
         clones.path(),
@@ -540,7 +541,9 @@ fn bookmarks_saved_before_their_projection_was_written_compare_with_the_working_
     );
     let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["compare", &range, "-p", "late"]);
     assert!(
-        !ok && stderr.contains("not defined at the base or the head revision") && !stderr.contains("Bare repository"),
+        !ok && stderr.contains("not defined at the base or the head revision, or HEAD")
+            && !stderr.contains("working tree")
+            && !stderr.contains("Bare repository"),
         "{stderr}"
     );
     let (ok, _, stderr) = run(&clones.path().join("bare.git"), path.path(), &["show", &a, "-p", "late"]);
@@ -699,6 +702,123 @@ fn acquires_pull_request(format: &str) {
     let before = commit(root.path());
     fs::write(root.path().join("new.txt"), "actual PR change").unwrap();
     let after = commit(root.path());
+    let (output, args) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files", "--id", "custom"]);
+    assert!(!output.status.success(), "Per-item trust failure must set unsuccessful exit");
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    assert_eq!(review["execution"], "untrusted");
+    assert_eq!(review["mergeBase"], before);
+    assert_eq!(review["head"], after);
+    assert_eq!(review["fork"], true);
+    assert_eq!(review["comparisons"]["failed"], 1);
+    assert!(!marker.exists());
+    assert!(
+        review["comparisons"]["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["id"] == "files" && item["status"] == "changed")
+    );
+    assert!(args.contains("protocol.file.allow=never\0"));
+    assert!(args.contains("protocol.ext.allow=never\0"));
+    assert!(args.contains("https://github.com/example/tiny.git\0"));
+    assert!(args.contains("credential.helper=!gh auth git-credential\0"));
+}
+
+#[test]
+#[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
+fn pr_reads_only_the_pull_request_s_committed_definitions_and_says_so() {
+    let root = fixture();
+    let before = git(root.path(), &["rev-parse", "HEAD"]);
+    fs::write(root.path().join("new.txt"), "actual PR change").unwrap();
+    let after = commit(root.path());
+    // Adopted in the checkout but never committed, so neither of the pull request's revisions defines it.
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+
+    // Nothing to compare is a failure that says where pr looked, not "0 of 0 projections succeeded".
+    let (output, _) = review_pull_request(root.path(), &before, &after, &[]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stdout}\n{stderr}");
+    assert!(!stdout.contains("0 of 0"), "{stdout}");
+    assert!(
+        stderr.contains(&format!("Neither the merge base ({before}) nor the head ({after})"))
+            && stderr.contains("defines any projections")
+            && stderr.contains("never a local checkout's working tree"),
+        "{stderr}"
+    );
+
+    // A named projection neither revision defines says pr didn't read the working tree, rather than that it did.
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files"]);
+    assert!(!output.status.success());
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let message = review["comparisons"]["results"][0]["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.starts_with(
+            "Projection files is not defined at the base or the head revision. projections pr reads only the definitions committed at the pull request's merge base and head, never a local checkout's working tree"
+        ) && message.contains(&format!("not defined in \"{before}\"")),
+        "{message}"
+    );
+
+    // A built-in the comparison finds by ID keeps its own failure, though the revisions define only other projections.
+    fs::write(root.path().join("package.json"), "{ not json").unwrap();
+    let before = commit(root.path());
+    fs::write(root.path().join("new.txt"), "another PR change").unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "workspace-dependencies"]);
+    assert!(!output.status.success());
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(item["status"] == "error" && !message.contains("is not defined"), "{item}");
+
+    // A head whose definitions can't be read doesn't stop a named projection the merge base defines.
+    let before = after;
+    fs::remove_dir_all(root.path().join(".projections")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("elsewhere", root.path().join(".projections")).unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    assert!(output.status.success() && item["status"] != "error", "{item}");
+
+    // A projection both revisions define keeps its own failure, even when the comparison can't read its definition.
+    fs::remove_file(root.path().join(".projections")).unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    fs::write(root.path().join(".github"), "a file where a definition directory goes").unwrap();
+    let before = commit(root.path());
+    fs::write(root.path().join("new.txt"), "a last PR change").unwrap();
+    let after = commit(root.path());
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "files"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
+    assert!(
+        message.contains("Definition path must be a regular directory") && !message.contains("projections pr reads only"),
+        "{item}"
+    );
+    // And so does a built-in that one of them would supply.
+    let (output, _) = review_pull_request(root.path(), &before, &after, &["--json", "--id", "workspace-dependencies"]);
+    let review = first_document(&String::from_utf8_lossy(&output.stdout));
+    let item = &review["comparisons"]["results"][0];
+    let message = item["diagnostics"][0]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Definition path must be a regular directory"), "{item}");
+}
+
+/// Runs `projections pr 11 -R example/tiny` with `arguments` in `root`, through `gh` and `git` stand-ins: `gh` answers
+/// with the metadata of a pull request from `before` to `after`, and `git fetch` fetches those commits from `root`.
+/// Its output, and the arguments `git fetch` was given, each followed by a NUL.
+fn review_pull_request(root: &Path, before: &str, after: &str, arguments: &[&str]) -> (Output, String) {
     let tools = tempfile::tempdir().unwrap();
     let actual_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
         .map(|root| root.join("git"))
@@ -717,7 +837,7 @@ fn acquires_pull_request(format: &str) {
         "#!/bin/sh\nfor argument in \"$@\"; do\nif [ \"$argument\" = fetch ]; then\nprintf '%s\\0' \"$@\" > '{}'\nexec '{}' --git-dir \"$PWD\" -c protocol.file.allow=always fetch --quiet --no-auto-maintenance '{}' '{}:refs/projections/base' '{}:refs/projections/head'\nfi\ndone\nexec '{}' \"$@\"\n",
         receipt.display(),
         actual_git.display(),
-        root.path().display(),
+        root.display(),
         before,
         after,
         actual_git.display()
@@ -729,33 +849,109 @@ fn acquires_pull_request(format: &str) {
         fs::write(file, script).unwrap();
     }
     let output = crate::support::projections()
-        .args(["pr", "11", "-R", "example/tiny", "--json", "--id", "files", "--id", "custom"])
+        .args(["pr", "11", "-R", "example/tiny"])
+        .args(arguments)
+        .current_dir(root)
+        .env_clear()
+        .env("PATH", std::env::join_paths([tools.path(), Path::new(git_core.trim())]).unwrap())
+        .env("GH_TOKEN", "offline-native-pr-proof-not-a-credential")
+        .output()
+        .unwrap();
+    let args = String::from_utf8(fs::read(receipt).unwrap()).unwrap();
+    (output, args)
+}
+
+/// A pull request whose fetch outgrows the cache `projections pr` bounds it to: the CLI stops the fetch itself, and
+/// says so, never that an extractor failed or that the cancellation came from elsewhere.
+#[test]
+#[cfg_attr(windows, ignore = "Uses /bin/sh gh and git stand-ins")]
+fn a_pull_request_too_large_for_its_cache_is_reported_as_such() {
+    let root = fixture();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/files.json"),
+        serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
+    )
+    .unwrap();
+    let base = commit(root.path());
+    fs::write(root.path().join("new.txt"), "a large pull request's change").unwrap();
+    let head = commit(root.path());
+    // The pull request's remote: a bare repository holding the head as GitHub does, under refs/pull/11/head.
+    let remote = tempfile::tempdir().unwrap();
+    let served = remote.path().join("tiny.git");
+    git(
+        remote.path(),
+        &[
+            "clone",
+            "--bare",
+            "--quiet",
+            root.path().to_str().unwrap(),
+            served.to_str().unwrap(),
+        ],
+    );
+    git(
+        remote.path(),
+        &["--git-dir", served.to_str().unwrap(), "update-ref", "refs/pull/11/head", &head],
+    );
+    let tools = tempfile::tempdir().unwrap();
+    let actual_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|root| root.join("git"))
+        .find(|file| file.is_file())
+        .unwrap()
+        .canonicalize()
+        .unwrap();
+    let git_core = String::from_utf8(Command::new(&actual_git).arg("--exec-path").output().unwrap().stdout).unwrap();
+    let metadata = json!({"html_url":"https://github.com/example/tiny/pull/11","base":{"sha":base,"repo":{"id":1,"full_name":"example/tiny"}},"head":{"sha":head,"repo":{"id":1,"full_name":"example/tiny"}}});
+    let gh_script = format!("#!/bin/sh\n[ \"$1\" = api ] || exit 2\nprintf '%s' '{metadata}'\n");
+    // A slow transfer whose incoming pack is already past the cache's bound (a sparse file: no disk is used), then
+    // the fetch from the served remote.
+    let git_script = format!(
+        "#!/bin/sh\nfor argument in \"$@\"; do\nif [ \"$argument\" = fetch ]; then\n/bin/dd if=/dev/zero of=\"$PWD/objects/pack/tmp_pack_incoming\" bs=1 count=0 seek=314572800 2>/dev/null\n/bin/sleep 20\nexec '{git}' --git-dir \"$PWD\" -c protocol.file.allow=always fetch --quiet --no-auto-maintenance '{served}' 'refs/pull/11/head:refs/projections/head' '{base}:refs/projections/base'\nfi\ndone\nexec '{git}' \"$@\"\n",
+        git = actual_git.display(),
+        served = served.display(),
+    );
+    for (file, script) in [(tools.path().join("gh"), &gh_script), (tools.path().join("git"), &git_script)] {
+        #[cfg(unix)]
+        test_support::write_executable(&file, script);
+        #[cfg(not(unix))]
+        fs::write(file, script).unwrap();
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let start = Instant::now();
+    let output = crate::support::projections()
+        .args(["pr", "11", "-R", "example/tiny", "--json", "--id", "files"])
+        .arg("--cache")
+        .arg(cache.path())
         .current_dir(root.path())
         .env_clear()
         .env("PATH", std::env::join_paths([tools.path(), Path::new(git_core.trim())]).unwrap())
         .env("GH_TOKEN", "offline-native-pr-proof-not-a-credential")
         .output()
         .unwrap();
-    assert!(!output.status.success(), "Per-item trust failure must set unsuccessful exit");
-    let review = first_document(&String::from_utf8_lossy(&output.stdout));
-    assert_eq!(review["execution"], "untrusted");
-    assert_eq!(review["mergeBase"], before);
-    assert_eq!(review["head"], after);
-    assert_eq!(review["fork"], true);
-    assert_eq!(review["comparisons"]["failed"], 1);
-    assert!(!marker.exists());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(start.elapsed() < Duration::from_secs(15), "The fetch wasn't stopped: {stderr}");
+    let error = &first_document(&String::from_utf8_lossy(&output.stdout))["error"];
+    assert_eq!(error["code"], "ERROR", "{error}");
+    let message = error["message"].as_str().unwrap();
     assert!(
-        review["comparisons"]["results"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|item| item["id"] == "files" && item["status"] == "changed")
+        message.contains("pull request #11") && message.contains("256 MiB") && !message.contains("cancelled"),
+        "{message}"
     );
-    let args = String::from_utf8(fs::read(receipt).unwrap()).unwrap();
-    assert!(args.contains("protocol.file.allow=never\0"));
-    assert!(args.contains("protocol.ext.allow=never\0"));
-    assert!(args.contains("https://github.com/example/tiny.git\0"));
-    assert!(args.contains("credential.helper=!gh auth git-credential\0"));
+    assert!(error.get("stderr").is_none(), "{error}");
+    let hint = error["hint"].as_str().unwrap();
+    assert!(!hint.contains("extractor"), "{error}");
+    // The comparison it suggests instead is of the projections the pull request's was.
+    assert!(
+        hint.contains(&format!("projections compare {base}...origin/pr/11 -p files")),
+        "{hint}"
+    );
+    assert!(!stderr.contains("extractor"), "{stderr}");
+    assert_eq!(
+        fs::read_dir(cache.path()).unwrap().count(),
+        0,
+        "The pull request's cache was left behind"
+    );
 }
 
 #[cfg(unix)]
@@ -806,10 +1002,12 @@ fn sigterm_cancels_the_native_cli_and_reaps_its_collector() {
         unsafe { libc::kill(collector, libc::SIGKILL) };
     }
     assert!(!remaining, "Collector survived native CLI SIGTERM");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("cancelled"), "{stderr}");
+    // The CLI stopped the extractor; the extractor didn't fail.
     assert!(
-        String::from_utf8_lossy(&output.stderr).contains("cancelled"),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+        stderr.contains("A shutdown request") && !stderr.contains("The extractor failed"),
+        "{stderr}"
     );
     assert!(!output.status.success());
 }

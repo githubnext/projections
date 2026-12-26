@@ -1,7 +1,8 @@
 //! Running the user's Azure CLI for a template's what-if and compiled dependencies.
 
 use crate::Native;
-use crate::options::{check_native, parameter_file};
+use crate::failure::{failing, not_started};
+use crate::options::{check_native, invalid, parameter_file};
 use anyhow::Result;
 use projections_extractor_sdk::{Context, path, read_json};
 use serde_json::Value;
@@ -12,12 +13,18 @@ use std::path::Path;
 /// The what-if result and the compiled template; `None` when the revision lacks the template.
 pub fn native(root: &Path, native: &Native, cx: &Context) -> Result<Option<(Value, Option<Value>)>> {
     check_native(native)?;
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Running the Azure CLI's what-if needs trust: review the projection, then pass --trust",
+            None,
+            error,
+        )
+    })?;
     let relative = native.template_file.as_deref().unwrap_or_default();
     if !cx.subject_exists(relative)? {
         return Ok(None);
     }
-    let template = path(root, relative, false, false)?;
+    let template = path(root, relative, false, false).map_err(|error| invalid("inputs.templateFile", &error))?;
     let mut argv = vec![
         "deployment".into(),
         native.scope.clone(),
@@ -36,7 +43,15 @@ pub fn native(root: &Path, native: &Native, cx: &Context) -> Result<Option<(Valu
         .args(argv)
         .dir(root)
         .purpose("Previewing the deployment's changes")
-        .run_json()?;
+        .run_json()
+        .map_err(|error| {
+            let summary = if not_started(&error) {
+                MISSING
+            } else {
+                "The Azure CLI's what-if failed: sign in with az login, or fix what the first error says"
+            };
+            failing(summary, None, error)
+        })?;
     let compiled = if relative.ends_with(".bicep") {
         cx.tool(&native.az)
             .args(["bicep", "build", "--file"])
@@ -44,12 +59,23 @@ pub fn native(root: &Path, native: &Native, cx: &Context) -> Result<Option<(Valu
             .arg("--stdout")
             .dir(root)
             .purpose("Compiling the Bicep template")
-            .run_json()?
+            .run_json()
+            .map_err(|error| {
+                let summary = if not_started(&error) {
+                    MISSING
+                } else {
+                    "The Azure CLI couldn't compile the Bicep template: fix what the first error says"
+                };
+                failing(summary, None, error)
+            })?
     } else {
-        read_json(root, relative)?
+        read_json(root, relative).map_err(|error| failing("The ARM template doesn't parse as JSON: fix it", Some(relative), error))?
     };
     Ok(Some((result, Some(compiled))))
 }
+
+/// What an Azure CLI that couldn't start fails with.
+const MISSING: &str = "The Azure CLI couldn't start: install it, or set inputs.azPath to its executable";
 
 /// The deployment-scope flags (`--resource-group`, `--location`, …) the scope requires or allows, as [`check_native`]
 /// checked them; a value the scope doesn't take is left out.
@@ -78,7 +104,8 @@ fn parameters(root: &Path, parameters: &[String], argv: &mut Vec<String>) -> Res
     for parameter in parameters {
         argv.push("--parameters".into());
         if parameter_file(parameter) {
-            argv.push(path(root, parameter, false, false)?.to_string_lossy().into_owned());
+            let file = path(root, parameter, false, false).map_err(|error| invalid("inputs.parameters", &error))?;
+            argv.push(file.to_string_lossy().into_owned());
         } else {
             argv.push(parameter.clone());
         }

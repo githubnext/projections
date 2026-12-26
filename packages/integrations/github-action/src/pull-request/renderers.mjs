@@ -148,8 +148,21 @@ export function rendererChoice({base, head, states = {}, heads = {}, revision, e
   }
   return withChange({
     directory: state.directory,
+    title: named,
     notes: [`Drawn by this repository's renderer, ${named}, as merged at ${revision.slice(0, 7)}.`],
   })
+}
+
+/**
+ * The choice that draws when the comparison's CLI, Projections `cli`, refused the base's renderer (`--renderer-bundle`),
+ * as one from before custom renderers in pull requests does: a choice of the base's renderer becomes the built-in
+ * renderer, which its note says, with the pull request's change to the renderer noted all the same; any other choice
+ * stays as it is.
+ */
+export function builtInInstead(choice, cli) {
+  if (!choice.directory) return choice
+  const note = `The built-in renderer draws in place of the repository's renderer ${choice.title}: Projections ${cli}, which this comparison used, can't draw a repository's renderer.`
+  return {notes: [note, ...(choice.change ? [choice.change] : [])], change: choice.change}
 }
 /**
  * The base's custom renderers that may draw (`rendererStates`), staged as bundle directories (index.html, renderer.json

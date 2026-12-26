@@ -5,6 +5,7 @@ import {
   type ComparisonMade,
   type ComparisonPair,
   type LoadingStatusProps,
+  networkSources,
   type ViewSubject,
 } from '@githubnext/projections-host'
 import type {ProjectionView} from '@githubnext/projections-host/ui'
@@ -24,6 +25,22 @@ import {useEmbedderAnnotations} from './use-embedder-annotations.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
+
+/**
+ * Where each shown side came from when the CLI downloaded it from the network, labeled as the pair labels it ("Base:
+ * CI run 4242 of owner/repo, downloaded just now"), for About this projection.
+ */
+export function sidesFromNetwork(pair: Pick<ComparisonPair, 'outcome'>, labels: {before?: string; after?: string}): string[] {
+  const {outcome} = pair
+  if (outcome.status === 'compared') {
+    return networkSources([
+      {label: labels.before ?? 'Before', document: outcome.before},
+      {label: labels.after ?? 'After', document: outcome.after},
+    ])
+  }
+  if (outcome.status === 'single') return networkSources([{label: 'Shown', document: outcome.document}])
+  return []
+}
 
 /**
  * Whether a message names a file or directory: an absolute or relative path, or a file name with an extension. The
@@ -285,6 +302,7 @@ export function PresentedView({
         {...(banner !== undefined ? {banner} : {})}
         {...(pair.outcome.status === 'compared' ? {comparator: pair.outcome.result.comparator} : {})}
         {...(comparisonMade && showing === 'artifact' ? {comparisonMade} : {})}
+        networkSources={sidesFromNetwork(pair, subject.mode === 'comparison' ? pair.subjectLabels : {})}
         {...(onOpen ? {onOpen} : {})}
         {...(verification ? {verification} : {})}
         details={details}

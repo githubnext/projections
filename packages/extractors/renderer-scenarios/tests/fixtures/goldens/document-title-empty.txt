@@ -1,1 +1,1 @@
-a/scenarios.json.title must be a nonempty string
+A scenarios document doesn't follow the projections.scenarios format: fix what the first error names. First: a/scenarios.json: document.title must be a nonempty string

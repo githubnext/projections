@@ -1,1 +1,1 @@
-Extractor input may not traverse symlinks: a/scenarios.json
+A scenarios document can't be read: make it a regular file of at most 32 MiB, or leave it out with inputs.exclude. First: a/scenarios.json: Extractor input may not traverse symlinks: a/scenarios.json

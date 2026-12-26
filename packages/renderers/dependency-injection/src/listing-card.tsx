@@ -6,7 +6,7 @@ import type {ChangeStatus} from '@githubnext/projections-schemas'
 import {activate} from './card.js'
 import {listingUnionForm, markVisible} from './constants.js'
 import {DependencyLine} from './diff-lines.js'
-import type {DiDiff, DiDiffUnit, DiListing} from './diff-model.js'
+import type {DiDiff, DiDiffUnit, DiListing, ScopeSplit} from './diff-model.js'
 import {diMetrics, halfWidth, rightX, textX} from './geometry.js'
 import {lifetimePattern} from './lifetime-mark.js'
 import type {DiUnit} from './model.js'
@@ -66,6 +66,7 @@ export function serviceLabel(unit: DiUnit, speech: string): string {
 function ServicePart({
   unit,
   layout,
+  collectionPresence,
   show,
   top,
   clipId,
@@ -77,6 +78,8 @@ function ServicePart({
 }: {
   unit: DiUnit
   layout: RegistrationsText
+  /** How present the collection line is, fading in or out with a scope switch's move; whole by default. */
+  collectionPresence?: number | undefined
   show: 'both' | 'before' | 'after'
   top: number
   clipId: string
@@ -120,14 +123,25 @@ function ServicePart({
               </text>
             )),
           )}
-        {layout.collection &&
-          shownRevisions(layout.collection, show).flatMap(({lines, tone}) =>
-            lines.map(line => (
-              <text key={`${tone ?? ''}:${line.y}`} className="node-detail di-collection" x={textX} y={top + line.y}>
-                <tspan {...toneAttributes(tone, [id])}>{line.text}</tspan>
-              </text>
-            )),
-          )}
+        {layout.collection && (
+          // Partway through a scope switch, clipped to the service part as drawn: a line shows only as room opens for it.
+          <g {...(collectionPresence === undefined ? {} : {opacity: collectionPresence, clipPath: `url(#${clipId}-service)`})}>
+            {collectionPresence !== undefined && (
+              <defs>
+                <clipPath id={`${clipId}-service`}>
+                  <rect {...box} />
+                </clipPath>
+              </defs>
+            )}
+            {shownRevisions(layout.collection, show).flatMap(({lines, tone}) =>
+              lines.map(line => (
+                <text key={`${tone ?? ''}:${line.y}`} className="node-detail di-collection" x={textX} y={top + line.y}>
+                  <tspan {...toneAttributes(tone, [id])}>{line.text}</tspan>
+                </text>
+              )),
+            )}
+          </g>
+        )}
       </g>
       <rect
         className="di-zone di-zone-contract"
@@ -148,6 +162,15 @@ function ServicePart({
       </rect>
     </g>
   )
+}
+
+/**
+ * A listing card's service-part layout as a scope switch's move draws it (`DiDiffUnit.scopeSplit`): ending where the
+ * move has it end, with the collection line either layout draws; `layout` itself at rest.
+ */
+function scopeLayout(layout: RegistrationsText, split: ScopeSplit | undefined): RegistrationsText {
+  if (!split) return layout
+  return {...layout, split: split.split, ...(split.collection ? {collection: split.collection.lines} : {})}
 }
 
 /**
@@ -233,6 +256,9 @@ export function ListingDiffCard({
     card.dependencies.length > 0 ||
     serviceTextChanged(listing.layout)
   const tone = classification === 'unchanged' && card.dependencies.length ? 'modified' : classification
+  // Partway through a scope switch whose layouts split the card differently, the rows sit under the service part as
+  // drawn (`DiDiffUnit.scopeSplit`).
+  const shift = card.scopeSplit ? card.scopeSplit.split - listing.layout.split : 0
   const rows = useMemo(
     () =>
       listing.rows.map(({row, implementation, lifetime, text}): DrawnRow => {
@@ -241,7 +267,7 @@ export function ListingDiffCard({
         const named = marked ? implementation : undefined
         return {
           text,
-          dy: 0,
+          dy: shift,
           names: shownRevisions(text.names, 'both'),
           struck: rowStatus === 'removed',
           entry,
@@ -251,14 +277,14 @@ export function ListingDiffCard({
           emphasis: rowEmphasis(rowStatus, entry, emphasis, named),
           // A row below the card as it is drawn (a scope switch growing it) is clipped away: not focused or announced
           // until the card has grown down to it.
-          opacity: text.top < card.height ? 1 : 0,
+          opacity: text.top + shift < card.height ? 1 : 0,
           lifetime,
           resolved: (card.after ? row.after : row.before)?.resolved ? 1 : 0,
           lifetimeKind: entry.lifetime,
           pattern: lifetimePattern(entry.lifetime, text.mark.bottom - text.mark.top),
         }
       }),
-    [listing, card, marked, emphasis],
+    [listing, card, marked, emphasis, shift],
   )
   const serviceRow = unit.serviceId ? diff.row(unit.serviceId) : undefined
   return (
@@ -280,7 +306,8 @@ export function ListingDiffCard({
       />
       <ServicePart
         unit={unit}
-        layout={listing.layout}
+        layout={scopeLayout(listing.layout, card.scopeSplit)}
+        collectionPresence={card.scopeSplit?.collection?.presence}
         show="both"
         top={top}
         clipId={clipId}
@@ -319,7 +346,7 @@ export function ListingDiffCard({
             key={line.y}
             dependencies={card.dependencies}
             pieces={line.pieces}
-            y={top + line.y}
+            y={top + line.y + shift}
             emphasis={linkEmphasis}
             wrap={listing.layout.dependencies.length > 1}
             owners={unit.implementationId ? [unit.implementationId] : []}

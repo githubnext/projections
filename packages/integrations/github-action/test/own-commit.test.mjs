@@ -42,7 +42,7 @@ const rules = [
   {
     id: 'other-runs',
     what: "looks up another run or downloads its artifact, so the outcome would depend on more than this job's commit",
-    pattern: /download-artifact|\brun\W+download\b|\/actions\/(?:runs|artifacts)\b|--ci\b|--artifact\b/u,
+    pattern: /download-artifact|\brun\W+download\b|\/actions\/(?:runs|artifacts)\b|--remote\b|--artifact\b/u,
   },
   {
     id: 'revision',
@@ -356,7 +356,7 @@ test('the guard catches what would extract, fetch or compare another commit, and
   assert.deepEqual(caught('action.yml', 'runs:\n    - run: gh run download "$RUN" -n projections'), ['other-runs'])
   assert.deepEqual(caught('action.yml', 'runs:\n    - uses: actions/download-artifact@v5'), ['other-runs'])
   assert.deepEqual(caught('a.mjs', "['show', '--all', subject.revision, '--json', '--in-place', ...extra]"), [])
-  assert.deepEqual(caught('a.mjs', '// Comparing is for consumers: projections compare --ci HEAD^..HEAD'), [])
+  assert.deepEqual(caught('a.mjs', '// Comparing is for consumers: projections compare --remote HEAD^..HEAD'), [])
   // A comment never hides the code beside it, and code is still found in a line that ends in a comment.
   assert.deepEqual(caught('a.mjs', "/* fetch revision */ spawnSync('git', ['fetch', 'origin', base])"), ['git'])
   assert.deepEqual(caught('a.mjs', "spawnSync('git', ['fetch']) // the base"), ['git'])

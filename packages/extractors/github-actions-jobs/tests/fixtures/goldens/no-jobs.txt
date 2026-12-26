@@ -1,1 +1,1 @@
-Workflow .github/workflows/ci.yml declares no jobs
+The workflow declares no jobs: add one, or set inputs.workflowPath to another workflow. First: .github/workflows/ci.yml: workflow.jobs is empty

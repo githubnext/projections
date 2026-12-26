@@ -17,6 +17,8 @@ const same = (a: ReadonlyMap<string, Size> | undefined, b: ReadonlyMap<string, S
 /**
  * Each card's size as drawn, by row ID (`data-gha-node`), of the cards `ids` names (the scope asked for, not the old
  * scope's cards still drawn while it is laid out), read again whenever a card resizes (fonts, content) or `ids` changes.
+ * A card whose note on the needs left out moves with a scope switch is read from its copy drawn as the scope asked for
+ * draws it (`data-gha-measure-for`, `ScopeMeasure`), so the layout never follows the note's room.
  */
 export function useCardSizes(container: RefObject<HTMLElement | null>, ids: ReadonlySet<string>): Map<string, Size> | undefined {
   const [sizes, setSizes] = useState<Map<string, Size>>()
@@ -25,15 +27,32 @@ export function useCardSizes(container: RefObject<HTMLElement | null>, ids: Read
     if (!element) return undefined
     const read = () => {
       const next = new Map<string, Size>()
+      // A card whose note moves with a scope switch is read from its copy as the scope asked for draws it (`ScopeMeasure`).
+      const copies = element.closest('.gha-view')?.querySelector('[data-gha-scope-measure]')
+      const unread = new Set<string>()
       for (const node of element.querySelectorAll<HTMLElement>('[data-gha-node]')) {
         const id = node.dataset.ghaNode
-        if (id !== undefined && ids.has(id)) next.set(id, {width: Math.ceil(node.offsetWidth), height: Math.ceil(node.offsetHeight)})
+        if (id === undefined || !ids.has(id)) continue
+        const copy = node.querySelector('[data-gha-needs-room]')
+          ? copies?.querySelector<HTMLElement>(`[data-gha-measure-for="${CSS.escape(id)}"]`)
+          : node
+        if (copy) next.set(id, {width: Math.ceil(copy.offsetWidth), height: Math.ceil(copy.offsetHeight)})
+        else unread.add(id)
       }
-      setSizes(previous => (same(previous, next) ? previous : next))
+      // One whose copy isn't drawn yet keeps the size read before.
+      setSizes(previous => {
+        for (const id of unread) {
+          const kept = previous?.get(id)
+          if (kept) next.set(id, kept)
+        }
+        return same(previous, next) ? previous : next
+      })
     }
     read()
     const observer = new ResizeObserver(read)
     for (const node of element.querySelectorAll('[data-gha-node]')) observer.observe(node)
+    const copies = element.closest('.gha-view')?.querySelector('[data-gha-scope-measure]')
+    if (copies) observer.observe(copies)
     return () => {
       observer.disconnect()
     }

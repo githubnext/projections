@@ -172,6 +172,11 @@ export interface InspectorRendererList {
    * large with it): the built-in renderer for its schema draws, with this notice.
    */
   customRendererWithheld?: string
+  /**
+   * Where the document's custom renderer comes from, in the host's words (a pull request artifact page's: the
+   * repository's renderer as merged on the base branch, at which commit), which About this projection shows.
+   */
+  customRendererOrigin?: string
 }
 
 /** A scenarios file the Inspector's fixtures mode loaded. */

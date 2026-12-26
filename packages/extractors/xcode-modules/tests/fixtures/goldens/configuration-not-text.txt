@@ -1,1 +1,1 @@
-inputs.configuration must be a nonempty string
+inputs.configuration isn't a build configuration's name: set it to one, such as Debug, or leave it out. First: inputs.configuration must be a nonempty string

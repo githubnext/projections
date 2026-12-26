@@ -3,8 +3,8 @@
 
 use super::{ATLAS_SUM, Layout, Migration, Ordered, file_name};
 use crate::constants::{REYLO_LOCK_VERSION, REYLO_TIMESTAMP_DIGITS};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::parse_yaml;
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, parse_yaml};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -119,7 +119,14 @@ fn reylo_version(name: &str) -> Option<&str> {
 /// The migrations a Reylo lock lists, in order: each its `name` (with its `checksum`), or, as locks were written up to
 /// Reylo 0.8.2, one string of the two.
 fn reylo_lock(text: &str, path: &str) -> Result<Vec<String>> {
-    let lock = parse_yaml(text, path)?;
+    // Its own errors name the lock.
+    let unreadable = |first: Diagnostic| {
+        fail(
+            "Reylo Migrate's lock can't be read: fix it, or set inputs.schema to read the schema file instead",
+            Some(first),
+        )
+    };
+    let lock = parse_yaml(text, path).map_err(|error| unreadable(Diagnostic::new(format!("{error:#}"))))?;
     let version = match &lock["version"] {
         Value::Null => "1".to_owned(),
         Value::String(text) => text.clone(),
@@ -129,14 +136,20 @@ fn reylo_lock(text: &str, path: &str) -> Result<Vec<String>> {
         .parse::<u64>()
         .is_ok_and(|version| (1..=REYLO_LOCK_VERSION).contains(&version))
     {
-        bail!(
-            "{path} is a lock of a version Projections doesn't read (it reads 1 to {REYLO_LOCK_VERSION}); set inputs.schema to read the schema file instead"
-        );
+        return Err(fail(
+            "This extractor doesn't read this version of Reylo Migrate's lock: set inputs.schema to read the schema file instead",
+            Some(
+                Diagnostic::new(format!(
+                    "a lock of a version Projections doesn't read (it reads 1 to {REYLO_LOCK_VERSION})"
+                ))
+                .at(path, None),
+            ),
+        ));
     }
     let entries = match &lock["migrations"] {
         Value::Null => return Ok(vec![]),
         Value::Array(entries) => entries,
-        _ => bail!("{path}'s migrations aren't a list"),
+        _ => return Err(unreadable(Diagnostic::new("its migrations aren't a list").at(path, None))),
     };
     entries
         .iter()
@@ -148,7 +161,7 @@ fn reylo_lock(text: &str, path: &str) -> Result<Vec<String>> {
                 _ => None,
             };
             name.map(str::to_owned)
-                .ok_or_else(|| anyhow::anyhow!("entry {} of {path}'s migrations has no name", at + 1))
+                .ok_or_else(|| unreadable(Diagnostic::new(format!("entry {} of its migrations has no name", at + 1)).at(path, None)))
         })
         .collect()
 }

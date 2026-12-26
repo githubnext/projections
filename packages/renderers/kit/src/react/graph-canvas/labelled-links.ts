@@ -8,13 +8,15 @@ import {
   placeEdgeLabels,
   type LabelBox,
   type PlacedEdgeLabel,
+  type PillAlong,
 } from '../../graph-canvas/edge-label-placement.js'
 import {cardBox, drawnEdge, edgeEnd} from '../../graph-canvas/edges.js'
+import {shareAlong} from '../../graph-canvas/route-share.js'
 import {crossedCards} from '../../surfaces.js'
 import {obstacleOpacity} from '../../constants/react.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
-import type {GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
+import type {GraphFrame, GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import type {ComparisonModel} from '../../model.js'
 import {drawnLinks, type DrawnLink} from './graph-link.js'
 import type {Drawing} from './drawing.js'
@@ -46,10 +48,16 @@ export interface LabelContext {
   blocks: readonly TransitionBlock[]
   blockOf: ReadonlyMap<string, TransitionBlock>
   borders: BorderWidths
-  /** Labels left out throughout the transition (`endpointHidden`). */
+  /** Labels left out throughout the transition (`endpointHidden`), or the move between views (`moveLabels`). */
   hidden?: ReadonlySet<string> | undefined
+  /** Labels shown throughout the move between views (`moveLabels`): drawn on one arrow with room or not. */
+  kept?: ReadonlySet<string> | undefined
+  /** How far along its arrow each kept label's pill is drawn, and how far it hangs off it (`MoveLabels.along`). */
+  pinned?: ReadonlyMap<string, PillAlong> | undefined
   /** The drawing's bounds, which a pill lies wholly inside (`EdgeLabelObstacles.frame`). */
   frame?: LabelBox | undefined
+  /** Labels hung at either end of the transition (`transitionHung`), which hang wherever they can between. */
+  hung?: ReadonlySet<string> | undefined
 }
 
 /**
@@ -96,7 +104,8 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
   const crossed = new Set(members.flatMap(member => member.crosses))
   const obstacles = context.nodes.filter(node => !node.group && node.opacity > obstacleOpacity)
   const crosses = crossedCards(points, obstacles, [from.id, to.id])
-  if (crosses.some(card => !crossed.has(card))) return []
+  // A label a move keeps stays on one arrow, which may pass over a card for a frame as the cards move.
+  if (!context.kept?.has(label.key) && crosses.some(card => !crossed.has(card))) return []
   const ends = [edgeEnd(from, blockOf.get(from.id)), edgeEnd(to, blockOf.get(to.id))] as const
   const arrow = drawnEdge({points}, ...ends, cardBorderOutset(context.borders))
   // The arrow is as present as its most present relationship, so one leaving never fades one that stays, and as
@@ -171,6 +180,9 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
     measure: canvasTextMeasure(),
     scale: canvasTextScale(),
     ...(context.hidden ? {hidden: context.hidden} : {}),
+    ...(context.kept ? {kept: context.kept} : {}),
+    ...(context.pinned ? {pinned: context.pinned} : {}),
+    ...(context.hung ? {hung: context.hung} : {}),
     ...(context.frame ? {frame: context.frame} : {}),
   }
   // Placed against the routes drawn; each round leaves out the labels that found no room, whose relationships then keep
@@ -206,40 +218,120 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
   }
 }
 
-/** `transitionHidden`'s answer for each transition, with the inputs it was placed for. */
-const endpointCache = new WeakMap<GraphTransition, {inputs: readonly unknown[]; hidden: Set<string>}>()
+/** What a transition's endpoint layouts settle for its frames (`transitionHidden`, `transitionHung`). */
+interface TransitionEnds {
+  hidden: Set<string>
+  hung: Set<string>
+}
+
+/** Each transition's ends as placed (`TransitionEnds`), with the inputs they were placed for. */
+const endpointCache = new WeakMap<GraphTransition, {inputs: readonly unknown[]; ends: TransitionEnds}>()
 
 /**
  * The labels left out throughout an animated transition: those with no room at either endpoint layout
  * (`endpointHidden`), so a label never appears and vanishes while cards reflow between them.
  */
-export function transitionHidden(
+export function transitionHidden(transition: GraphTransition, context: EndContext): Set<string> {
+  return transitionEnds(transition, context).hidden
+}
+
+/**
+ * The labels hung from their arrows (`PlacedEdgeLabel.hang`) at either end of an animated transition that can hang,
+ * with room, at both: in every frame of it each hangs (`EdgeLabelObstacles.hung`), so it never hops between centered
+ * and hung while cards reflow.
+ */
+export function transitionHung(transition: GraphTransition, context: EndContext): Set<string> {
+  return transitionEnds(transition, context).hung
+}
+
+/** A transition's endpoint layouts, placed once for it and the inputs that place them (`TransitionEnds`). */
+function transitionEnds(
   transition: GraphTransition,
   context: Omit<LabelContext, 'nodes' | 'nodeById' | 'blocks' | 'blockOf' | 'hidden'> & {
     drawing: Drawing
     labelsIn: Parameters<typeof drawnLinks>[3]
   },
-): Set<string> {
+): TransitionEnds {
   // The ends don't change as the transition plays: placed once for it and the inputs that place them, not every frame.
   const {model, labelsIn, borders, frame} = context
   const inputs = [model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height]
   const cached = endpointCache.get(transition)
-  if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.hidden
-  const hidden = placedEndpointsHidden(transition, context)
-  endpointCache.set(transition, {inputs, hidden})
-  return hidden
+  if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.ends
+  const placed = [0, 1].map(progress => labelledAt(transition(progress), context))
+  // Hung at either end, then kept only if hanging there leaves it room at both (never crowded at rest).
+  const tried = new Set(placed.flatMap(end => end.placed.filter(pill => pill.hang > 0).map(pill => pill.label.key)))
+  const hanging = tried.size ? [0, 1].map(progress => labelledAt(transition(progress), {...context, hung: tried})) : []
+  const crowded = new Set(hanging.flatMap(end => end.placed.filter(pill => pill.crowded).map(pill => pill.label.key)))
+  const ends = {hidden: endpointHidden(placed), hung: new Set([...tried].filter(key => !crowded.has(key)))}
+  endpointCache.set(transition, {inputs, ends})
+  return ends
 }
 
-/** The labels left out at either end of `transition` (`endpointHidden`), each end placed as it is drawn. */
-function placedEndpointsHidden(transition: GraphTransition, context: Parameters<typeof transitionHidden>[1]): Set<string> {
-  return endpointHidden(
-    [0, 1].map(progress => {
-      const frame = transition(progress)
-      const nodeById = new Map(frame.nodes.map(node => [node.id, node]))
-      const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
-      const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
-      const links = drawnLinks(edges, nodeById, context.drawing, context.labelsIn, context.borders, blockOf)
-      return labelLinks(links, {...context, nodes: frame.nodes, nodeById, blocks: frame.blocks, blockOf})
-    }),
-  )
+/** What `transitionHidden` and `moveLabels` read of the canvas. */
+type EndContext = Omit<LabelContext, 'nodes' | 'nodeById' | 'blocks' | 'blockOf' | 'hidden'> & {
+  drawing: Drawing
+  labelsIn: Parameters<typeof drawnLinks>[3]
+}
+
+/** A frame's labels, placed as it is drawn. */
+function labelledAt(frame: GraphFrame, context: EndContext): LabelledLinks {
+  const nodeById = new Map(frame.nodes.map(node => [node.id, node]))
+  const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
+  const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
+  const links = drawnLinks(edges, nodeById, context.drawing, context.labelsIn, context.borders, blockOf)
+  return labelLinks(links, {...context, nodes: frame.nodes, nodeById, blocks: frame.blocks, blockOf})
+}
+
+/**
+ * The labels a move between views settles (`moveLabels`): those left out throughout (`hidden`), those drawn throughout
+ * (`kept`), and where along its arrow each kept pill sits as the move starts, where it was placed (`from`), and as it
+ * lands (`to`): as shares of the arrow's length (`shareAlong`), and how far it hangs off it (`PillAlong`).
+ */
+export interface MoveLabels {
+  hidden: Set<string>
+  kept: Set<string>
+  /** The labels placed where the move lands, which it keeps whatever the view it leaves drew. */
+  landed: Set<string>
+  along: Map<string, {from: PillAlong | undefined; to: PillAlong | undefined}>
+}
+
+/**
+ * Where along its arrow each placed pill sits, by its label's key: its anchor's share of the arrow's length, and how far
+ * it hangs off it (`PillAlong`).
+ */
+export function pillShares(labelled: LabelledLinks): Map<string, PillAlong> {
+  const routes = new Map(labelled.links.map(link => [link.edge.key, link.arrow.shaft]))
+  const shares = new Map<string, PillAlong>()
+  for (const {label, anchor, hang} of labelled.placed) {
+    const route = routes.get(label.key)
+    if (route) shares.set(label.key, {share: shareAlong(route, anchor), hang})
+  }
+  return shares
+}
+
+/** `moveLabels`' answer for each move's first frame, with the frame it ends on and the inputs it was placed for. */
+const moveCache = new WeakMap<GraphFrame, {inputs: readonly unknown[]; labels: MoveLabels}>()
+
+/**
+ * The labels a move between two views (`from`, the view it leaves, and `to`, the one it lands on) settles once for its
+ * frames, so none blinks out and back as room opens and closes while the cards move. Where it lands decides: a label
+ * left out there is left out throughout (`hidden`), and one placed there is drawn throughout (`kept`), on one arrow,
+ * with room or not; so is one only the view it leaves draws, until it fades with its relationships. Each label then
+ * changes at most once in the move, as it starts.
+ */
+export function moveLabels(from: GraphFrame, to: GraphFrame, context: EndContext): MoveLabels {
+  const {model, labelsIn, borders, frame, hung} = context
+  const inputs = [to, model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height, hung]
+  const cached = moveCache.get(from)
+  if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.labels
+  const [leaving, landing] = [labelledAt(from, context), labelledAt(to, context)]
+  const hidden = endpointHidden([landing])
+  const landed = new Set(landing.placed.map(({label}) => label.key))
+  const left = leaving.placed.map(({label}) => label.key).filter(key => !hidden.has(key))
+  const kept = new Set([...landed, ...left])
+  const [starts, lands] = [pillShares(leaving), pillShares(landing)]
+  const along = new Map([...kept].map(key => [key, {from: starts.get(key), to: lands.get(key)}]))
+  const labels = {hidden, kept, landed, along}
+  moveCache.set(from, {inputs, labels})
+  return labels
 }

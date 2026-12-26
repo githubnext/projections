@@ -19,6 +19,11 @@ pub struct Classes(Vec<(String, Vec<Regex>)>);
 impl Classes {
     /// The classes `input` (`inputs.classes`) declares, each name to a glob or a list of globs; none without it.
     pub fn read(input: Option<&Value>) -> Result<Self> {
+        Self::declared(input).map_err(|error| crate::options::invalid_classes(&error))
+    }
+
+    /// [`Classes::read`], failing with the error itself.
+    fn declared(input: Option<&Value>) -> Result<Self> {
         let Some(input) = input.filter(|input| !input.is_null()) else {
             return Ok(Classes(vec![]));
         };

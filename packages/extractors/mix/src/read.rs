@@ -2,8 +2,8 @@
 //! and the dependencies Hex records for it, and the dependencies a project's
 //! `deps` list declares. Nothing is evaluated.
 
-use crate::term::{Parser, Term, parse};
-use anyhow::{Context as _, Result, bail};
+use crate::term::{Parser, Term, parse, unreadable};
+use anyhow::{Result, bail};
 use projections_extractor_sdk::redaction::url_without_credentials;
 
 /// One dependency a locked package or a project declares.
@@ -115,12 +115,12 @@ pub fn lockfile(text: &str) -> Result<Vec<Locked>> {
             })
             .map_or(1, |index| index + 1);
         let Term::Tuple(items) = value else {
-            bail!("line {line}: {name} is locked as something other than a tuple");
+            return Err(unreadable(line, format!("{name} is locked as something other than a tuple")));
         };
         let scm = items
             .first()
             .and_then(Term::atom)
-            .with_context(|| format!("line {line}: {name} names no SCM"))?;
+            .ok_or_else(|| unreadable(line, format!("{name} names no SCM")))?;
         let mut entry = Locked {
             name: name.clone(),
             scm: scm.to_owned(),
@@ -140,13 +140,13 @@ pub fn lockfile(text: &str) -> Result<Vec<Locked>> {
                 let package = items
                     .get(1)
                     .and_then(Term::atom)
-                    .with_context(|| format!("line {line}: {name} names no Hex package"))?;
+                    .ok_or_else(|| unreadable(line, format!("{name} names no Hex package")))?;
                 entry.package = (package != name).then(|| package.to_owned());
                 entry.version = Some(
                     items
                         .get(2)
                         .and_then(Term::string)
-                        .with_context(|| format!("line {line}: {name} has no version"))?
+                        .ok_or_else(|| unreadable(line, format!("{name} has no version")))?
                         .to_owned(),
                 );
                 entry.managers = atoms(items.get(4));

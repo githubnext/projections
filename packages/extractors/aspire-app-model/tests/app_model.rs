@@ -10,6 +10,7 @@
 
 use projections_extractor_aspire_app_model::collect;
 use projections_extractor_sdk::testing::{self, Process, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -310,7 +311,11 @@ fn names_from_referenced_constants_and_test_fixtures() {
             "{resource}"
         );
     }
-    assert!(try_extract("shared-names", json!({"includeTests": "yes"})).is_err());
+    let error = try_extract("shared-names", json!({"includeTests": "yes"})).unwrap_err();
+    // The shared summary is the built-in's own words, what to set it to.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(failed.summary, "inputs.includeTests isn't a boolean: set it to true or false");
+    assert_eq!(failed.first, Some(Diagnostic::new("inputs.includeTests must be a boolean")));
 }
 
 /// `resource-helpers` adds every resource through helpers in other files of its project (`AppHost/Resources/*.cs`),

@@ -1,1 +1,1 @@
-graphs/Broken.symbols.json isn't a symbol graph: Engine rejected input: [{"code":"invalid-json","message":"EOF while parsing a value at line 1 column 11","path":"/module","severity":"error"}]
+An imported symbol graph doesn't parse: generate the symbol graphs again. First: graphs/Broken.symbols.json: Not a symbol graph: Engine rejected input: [{"code":"invalid-json","message":"EOF while parsing a value at line 1 column 11","path":"/module","severity":"error"}]

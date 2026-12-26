@@ -554,6 +554,33 @@ fn frames_record_the_playback_loop_back_and_forth() {
         rgba(shown, apng_channels) == rgba(expected, channels),
         "the animated PNG opens on the first frame"
     );
+    // Both themes from one recording, each beside FILE with its theme before the extension, the first as recorded alone.
+    let themed = output.path().join("themed.png");
+    succeeded(&cli(
+        repo.path(),
+        &browser,
+        &[
+            "compare",
+            &range,
+            "-p",
+            "files",
+            "--width",
+            "320",
+            "--height",
+            "240",
+            "--fps",
+            "4",
+            "--theme",
+            "light,dark",
+            "--apng",
+            &themed.to_string_lossy(),
+        ],
+    ));
+    assert!(!themed.exists());
+    let light = fs::read(output.path().join("themed.light.png")).unwrap();
+    let dark = fs::read(output.path().join("themed.dark.png")).unwrap();
+    assert!(light == animated, "the light recording is the one recorded alone");
+    assert!(dark != light, "the dark recording is drawn in its theme");
     // Only an animated comparison has playback.
     let still = cli(
         repo.path(),
@@ -569,6 +596,53 @@ fn frames_record_the_playback_loop_back_and_forth() {
     );
     assert!(!still.status.success());
     assert!(String::from_utf8_lossy(&still.stderr).contains("--frames"));
+}
+
+/// An empty picture has nothing to shrink: at a phone's width its renderer's empty state is drawn at its own size,
+/// the image that wide, with no warning that it is too small to read, one revision and a comparison alike.
+#[test]
+fn an_empty_picture_is_drawn_at_its_size() {
+    let Some(browser) = prerequisites("an empty snapshot") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    fs::write(
+        definition_file(repo.path().join(".projections/layout/projection.json")),
+        serde_json::to_vec(&json!({"id": "layout", "title": "Layout", "renderer": "graph", "extractor": {"command": ["node", "-e", "0"]}}))
+            .unwrap(),
+    )
+    .unwrap();
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    fs::write(
+        file("empty.json"),
+        serde_json::to_vec(&json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []})).unwrap(),
+    )
+    .unwrap();
+    let size = ["--width", "390", "--height", "700"];
+    let empty = file("empty.json");
+    for (name, command) in [
+        ("show", vec!["show", "--from", &empty, "-p", "layout"]),
+        (
+            "compare",
+            vec![
+                "compare",
+                "--before-extraction",
+                &empty,
+                "--after-extraction",
+                &empty,
+                "-p",
+                "layout",
+            ],
+        ),
+    ] {
+        let png = file(&format!("{name}.png"));
+        let drawn = cli(repo.path(), &browser, &[&command[..], &size, &["--png", &png]].concat());
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        assert!(!notes.contains("% of its size"), "{name}: {notes}");
+        assert_eq!(dimensions(&fs::read(&png).unwrap()).0, 390, "{name}: {notes}");
+    }
 }
 
 /// An animation sized to its content is one size for every frame, covering the largest of them, so its card never
@@ -1435,10 +1509,9 @@ fn a_workflow_taller_than_its_frame_widens_to_its_own_width() {
 }
 
 /// A playback long enough to have run the renderer frame out of memory records whole: the release pipeline's three steps
-/// at the default 12 frames a second, drawn by the graph renderer. Each frame is a navigation, and the browser keeps the
-/// renderer frame's process across them; without the recorder's memory pressure between frames, the garbage of the
-/// earlier frames' documents piled up there faster than it was collected, until the frame ran out of memory partway
-/// through and never painted.
+/// at the default 12 frames a second, drawn by the graph renderer. When each frame was a navigation, the garbage of the
+/// earlier frames' documents piled up in the renderer frame's process faster than it was collected, until the frame ran
+/// out of memory partway through and never painted; frames are now steps of one page, which must hold up as long.
 #[test]
 fn a_long_playback_records_every_frame_at_the_default_rate() {
     let Some(browser) = prerequisites("snapshot of a long playback") else {
@@ -1707,6 +1780,65 @@ fn a_diff_drawn_taller_than_its_renderer_asks_grows_to_show_its_top_and_bottom()
             cards.len() > 12 && cards.iter().all(|(_, whole)| *whole),
             "{size:?}: {width}x{height} px: every card whole from top to bottom expected, found {cards:?}"
         );
+    }
+}
+
+/// Custom renderers whose card runs nearly the frame's whole width, closer to its sides than the band the cut check
+/// leaves out there, so its rows read as a band right across the frame (a renderer's toolbar): a faint fill a few levels
+/// off the frame's background, bordered, with a strip of the background's own colour inside it (a bar's empty track, or
+/// the anti-aliased edge of its title's text). Whole, with a status footer fixed across the frame's foot, the fill gives
+/// way to its border and then the background above and below the strip, so the image says nothing of cutting it off;
+/// fixed past the frame's top or bottom, the fill runs to that edge, and the image says it cuts it off.
+#[test]
+fn a_wide_card_is_cut_off_only_where_its_fill_runs_to_the_edge() {
+    let Some(browser) = prerequisites("snapshot of a wide card") else {
+        return;
+    };
+    let (repo, _, _) = repository();
+    let path = repo.path();
+    let (ground, fill, border) = ("rgb(239, 238, 233)", "rgb(243, 242, 239)", "rgb(176, 116, 21)");
+    let card = |place: &str, strip: &str, position: &str| {
+        format!(
+            "body::before {{ content: ''; position: {position}; z-index: 10; {place}; left: 12px; right: 12px; height: 160px; \
+               box-sizing: border-box; border: 1px solid {border}; border-radius: 4px; background: {fill}; }} \
+             body::after {{ content: ''; position: {position}; z-index: 11; {strip}; left: 200px; width: 40px; height: 2px; \
+               background: {ground}; }}"
+        )
+    };
+    let footer = format!(
+        "html::after {{ content: ''; position: fixed; z-index: 12; left: 0; right: 0; bottom: 0; height: 32px; \
+           border-top: 1px solid {border}; background: {fill}; }}"
+    );
+    let variants = [
+        ("whole", format!("{} {footer}", card("top: 12px", "top: 60px", "absolute")), false),
+        ("top", card("top: -40px", "top: 20px", "fixed"), true),
+        ("bottom", card("bottom: -40px", "bottom: 20px", "fixed"), true),
+    ];
+    let html = fs::read_to_string(assets().join("renderers/file-packing/index.html")).unwrap();
+    for (id, css, _) in &variants {
+        let bundle = path.join(format!(".projections/{id}/ui"));
+        fs::create_dir_all(&bundle).unwrap();
+        let style = format!(
+            "<style>html, body {{ background: {ground} !important; }} body > * {{ visibility: hidden !important; }} {css}</style></head>"
+        );
+        fs::write(bundle.join("index.html"), html.replacen("</head>", &style, 1)).unwrap();
+        fs::copy(assets().join("renderers/file-packing/renderer.json"), bundle.join("renderer.json")).unwrap();
+        fs::write(
+            definition_file(path.join(format!(".projections/{id}/projection.json"))),
+            serde_json::to_vec(&json!({"id": id, "extractor": "repository-map", "renderer": {"bundle": format!(".projections/{id}/ui")}}))
+                .unwrap(),
+        )
+        .unwrap();
+    }
+    git(path, &["add", "--all"]);
+    git(path, &["commit", "--quiet", "-m", "wide card renderers"]);
+    let output = tempfile::tempdir().unwrap();
+    for (id, _, cut) in variants {
+        let png = output.path().join(format!("{id}.png")).to_string_lossy().into_owned();
+        let drawn = cli(path, &browser, &["show", "-p", id, "--trust", "--png", &png]);
+        succeeded(&drawn);
+        let notes = String::from_utf8_lossy(&drawn.stderr);
+        assert_eq!(notes.contains("cuts off"), cut, "{id}: {notes}");
     }
 }
 
@@ -2338,14 +2470,14 @@ fn html_pages_hold_custom_renderers_under_the_trust_rule() {
     assert!(marked(&custom, "changed"), "the renderer of the definition that applied");
 }
 
-/// `--pr-artifact` leaves a custom renderer out and draws the page's stills with the built-in renderer for the
-/// extraction's schema, as the page's own view draws it, from the document as saved: the stills are there for a
-/// projection with a custom renderer too, with --trust or without.
+/// `--pr-artifact` writes a page that draws in the reader's browser and holds no picture of its own: it opens on its
+/// loading indicator, for a projection with a custom renderer too, with --trust or without, and it runs no browser to
+/// make it.
 #[test]
-fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
-    let Some(browser) = prerequisites("pull request artifact of a custom renderer") else {
+fn a_pr_artifact_of_a_custom_renderer_opens_on_its_loading_indicator_without_a_browser() {
+    if prerequisites("pull request artifact of a custom renderer").is_none() {
         return;
-    };
+    }
     let (repo, _, _) = repository();
     let path = repo.path();
     fs::create_dir_all(path.join("ui")).unwrap();
@@ -2363,6 +2495,7 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
     git(path, &["add", "--all"]);
     git(path, &["commit", "--quiet", "-m", "a file"]);
     let output = tempfile::tempdir().unwrap();
+    let browser = output.path().join("no-browser");
     for (name, trust) in [("untrusted.html", &[][..]), ("trusted.html", &["--trust"][..])] {
         let page = output.path().join(name);
         let result = cli(
@@ -2376,13 +2509,10 @@ fn a_pr_artifact_of_a_custom_renderer_has_its_stills() {
         );
         succeeded(&result);
         let stderr = String::from_utf8_lossy(&result.stderr);
-        assert!(!stderr.contains("no still images"), "{stderr}");
+        assert!(!stderr.contains("warning"), "{stderr}");
         let html = fs::read_to_string(&page).unwrap();
-        assert_eq!(
-            html.matches("data:image/png;base64,").count(),
-            2,
-            "{name} has its light and dark stills"
-        );
+        assert_eq!(html.matches("data:image/png;base64,").count(), 0, "{name} holds no still");
+        assert!(html.contains("Loading projection…"), "{name} opens on its loading indicator");
     }
 }
 
@@ -2630,7 +2760,7 @@ fn arguments_are_checked_before_any_work() {
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--matte", "white"]).contains("#rgb or #rrggbb"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--frame", "none", "--matte", "#fff"]).contains("--frame card"));
     assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,light"]).contains("both once each"));
-    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,dark"]).contains("one --theme"));
+    assert!(run(&["compare", "HEAD~1..HEAD", "-p", "files", "--frames", "x", "--theme", "light,light"]).contains("both once each"));
     assert!(
         run(&[
             "show",

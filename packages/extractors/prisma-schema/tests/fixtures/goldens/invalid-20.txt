@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:3: relation field A.b needs the same number of fields and references
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:3: relation field A.b needs the same number of fields and references

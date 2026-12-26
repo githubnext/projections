@@ -2,7 +2,7 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! example the README's "Extending" section shows.
 
-use projections_extractor_code_counts::{Pipeline, STAGE_FILES, STAGE_LANGUAGES, Stage, defaults, extract};
+use projections_extractor_code_counts::{Options, Pipeline, STAGE_FILES, STAGE_LANGUAGES, Stage, defaults, extract};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -71,14 +71,14 @@ fn generated_code() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults()
+fn compose(options: &Options) -> Pipeline {
+    defaults(options)
         .after(STAGE_FILES, [without_third_party()])
         .after(STAGE_LANGUAGES, [generated_code()])
 }
 
-/// The extraction `pipeline` make of the team's repository.
-fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
+/// The extraction `compose` makes of the team's repository.
+fn collect(compose: impl FnOnce(&Options) -> Pipeline) -> anyhow::Result<Value> {
     let root = tempfile::tempdir().unwrap();
     for (path, text) in FILES {
         let full = root.path().join(path);
@@ -87,7 +87,7 @@ fn collect(pipeline: Pipeline) -> anyhow::Result<Value> {
     }
     let definition = json!({"id": "statistics", "extractor": "code-statistics", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline))
+    testing::extract(&cx, |cx| extract(cx, compose))
 }
 
 fn by_id(extraction: &Value) -> Map<String, Value> {
@@ -101,8 +101,8 @@ fn by_id(extraction: &Value) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_the_built_in() {
-    let built_in = collect(defaults()).unwrap();
-    let extended = collect(compose()).unwrap();
+    let built_in = collect(defaults).unwrap();
+    let extended = collect(compose).unwrap();
     let (before, after) = (by_id(&built_in), by_id(&extended));
 
     // Generated code is counted separately, within each language's totals.
@@ -142,23 +142,26 @@ fn a_teams_conventions_compose_on_the_built_in() {
 
 #[test]
 fn a_composition_naming_a_missing_stage_fails_naming_its_stages() {
-    let error = collect(defaults().after("generated", [generated_code()])).unwrap_err().to_string();
+    let error = collect(|options| defaults(options).after("generated", [generated_code()]))
+        .unwrap_err()
+        .to_string();
     assert!(
-        error.contains("a stage after `generated`") && error.contains("code-statistics/options, code-statistics/files, code-statistics/counts, code-statistics/languages, code-statistics/entities"),
+        error.contains("a stage after `generated`")
+            && error.contains("code-statistics/files, code-statistics/counts, code-statistics/languages, code-statistics/entities"),
         "{error}"
     );
 }
 
 #[test]
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
-    let error = collect(
-        defaults()
+    let error = collect(|options| {
+        defaults(options)
             .before(
-                "code-statistics/options",
+                "code-statistics/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("generated", [generated_code()]),
-    )
+            .after("generated", [generated_code()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `generated`, which it doesn't have"), "{error}");
@@ -167,13 +170,13 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
     };
     let checked = format!("{:#}", composition().check().unwrap_err());
-    let error = collect(composition()).unwrap_err().to_string();
+    let error = collect(|_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

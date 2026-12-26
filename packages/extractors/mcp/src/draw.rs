@@ -3,8 +3,8 @@
 
 use crate::schema::{input_residue, inputs, parameter, residue, shape, type_ref};
 use crate::session::Surface;
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{TokenEstimate, stable};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, TokenEstimate, fail, stable};
 use serde_json::{Map, Value, json};
 
 /// The kind of a tool's entity, and its ID's prefix (`tool:<name>`).
@@ -49,6 +49,15 @@ pub fn tokens_value(estimate: &TokenEstimate) -> Value {
 pub type Estimator<'a> = dyn Fn(&str) -> Result<TokenEstimate> + 'a;
 
 /// The string `field` of `definition`, when it has a nonempty one.
+/// The failure of a tool, prompt, resource or resource template the server lists without what names it, as `message`
+/// says.
+fn unnamed(message: &str) -> anyhow::Error {
+    fail(
+        "The MCP server lists a tool, prompt or resource without its name: fix the server",
+        Some(Diagnostic::new(message)),
+    )
+}
+
 fn string<'a>(definition: &'a Value, field: &str) -> Option<&'a str> {
     definition.get(field).and_then(Value::as_str).filter(|text| !text.is_empty())
 }
@@ -104,7 +113,7 @@ fn annotations(definition: &Value) -> Vec<String> {
 /// estimated tokens, and its contract: a function whose parameters are its inputs, returning its output schema's type
 /// (or `content`), with its annotations as attributes and the shape of its schemas, which only the `mcp` rules read.
 pub fn tool(definition: &Value, estimate: &Estimator) -> Result<Value> {
-    let name = string(definition, "name").context("A tool has no name")?;
+    let name = string(definition, "name").ok_or_else(|| unnamed("A tool has no name"))?;
     let input_schema = definition.get("inputSchema").cloned().unwrap_or_else(|| json!({"type": "object"}));
     let parameters: Vec<Value> = inputs(&input_schema).iter().map(parameter).collect();
     let returns = match definition.get("outputSchema") {
@@ -141,7 +150,7 @@ pub fn tool(definition: &Value, estimate: &Estimator) -> Result<Value> {
 /// A prompt: `prompt:<name>`, its signature, title, description and arguments as listed, its estimated tokens, and its
 /// contract: a function whose parameters are its arguments, each a string, returning messages.
 pub fn prompt(definition: &Value, estimate: &Estimator) -> Result<Value> {
-    let name = string(definition, "name").context("A prompt has no name")?;
+    let name = string(definition, "name").ok_or_else(|| unnamed("A prompt has no name"))?;
     let mut arguments: Vec<&Value> = definition
         .get("arguments")
         .and_then(Value::as_array)
@@ -178,7 +187,7 @@ pub fn prompt(definition: &Value, estimate: &Estimator) -> Result<Value> {
 /// A resource: `resource:<uri>`, labelled by its name, with its URI as its signature, its title, description, MIME
 /// type, size and annotations as listed, its estimated tokens, and its contract: a constant of its MIME type.
 pub fn resource(definition: &Value, estimate: &Estimator) -> Result<Value> {
-    let uri = string(definition, "uri").context("A resource has no uri")?;
+    let uri = string(definition, "uri").ok_or_else(|| unnamed("A resource has no uri"))?;
     let label = string(definition, "name").unwrap_or(uri);
     let contract = json!({
         "declaration": "constant",
@@ -201,7 +210,7 @@ pub fn resource(definition: &Value, estimate: &Estimator) -> Result<Value> {
 /// function whose parameters are the template's variables (strings; those of a query expansion, `{?q}`, optional),
 /// returning its MIME type.
 pub fn resource_template(definition: &Value, estimate: &Estimator) -> Result<Value> {
-    let template = string(definition, "uriTemplate").context("A resource template has no uriTemplate")?;
+    let template = string(definition, "uriTemplate").ok_or_else(|| unnamed("A resource template has no uriTemplate"))?;
     let label = string(definition, "name").unwrap_or(template);
     let parameters: Vec<Value> = template_variables(template)
         .into_iter()
@@ -273,11 +282,14 @@ pub fn declarations(surface: &Surface, estimate: &Estimator) -> Result<Vec<Value
     }
     entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     if let Some(pair) = entities.windows(2).find(|pair| pair[0]["id"] == pair[1]["id"]) {
-        anyhow::bail!(
-            "The server lists {} {} more than once",
-            pair[0]["kind"].as_str().unwrap_or_default(),
-            pair[0]["label"]
-        );
+        return Err(fail(
+            "The MCP server lists a tool, prompt or resource more than once: fix the server",
+            Some(Diagnostic::new(format!(
+                "The server lists {} {} more than once",
+                pair[0]["kind"].as_str().unwrap_or_default(),
+                pair[0]["label"]
+            ))),
+        ));
     }
     Ok(entities)
 }

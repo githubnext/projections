@@ -1,1 +1,1 @@
-inputs.assetsPaths must name at least one assets file
+inputs.assetsPaths isn't a list of assets files: set it to the project.assets.json files to read. First: inputs.assetsPaths must name at least one assets file

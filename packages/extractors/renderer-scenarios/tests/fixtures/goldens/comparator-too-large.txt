@@ -1,1 +1,1 @@
-a/scenarios.json: scenario a: <root>/a/huge.comparator.yaml exceeds 16777216 bytes
+a/scenarios.json: scenario a: A scenario's comparator file can't be read: fix the file, or the path to it. First: a/huge.comparator.yaml: <root>/a/huge.comparator.yaml exceeds 16777216 bytes

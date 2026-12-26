@@ -1,7 +1,7 @@
 //! Stages: the steps that turn a revision's what-if result into the extraction. [`defaults`] is the `azure-what-if`
 //! built-in; an extension is the defaults with stages of its own put before or after a named one, or one replaced.
 
-use crate::{Database, Options, WhatIf};
+use crate::{Database, Options, Secrets, WhatIf, back_references};
 use projections_extractor_sdk::pipeline;
 
 /// Reads the what-if result and the compiled template (`inputs.whatIfJsonPath`, or `az` with trust).
@@ -34,9 +34,10 @@ pub fn what_if(what_if: WhatIf) -> Stage {
     Stage::new(STAGE_WHAT_IF, move |database| database.read_what_if(&what_if))
 }
 
-/// The resources stage ([`STAGE_RESOURCES`]): each resource the changes leave, and those they delete.
-pub fn resources() -> Stage {
-    Stage::new(STAGE_RESOURCES, |database| database.list_resources())
+/// The resources stage ([`STAGE_RESOURCES`]): each resource the changes leave, and those they delete, its values with
+/// the properties `secrets` names replaced and the `back_references` ([`back_references`], with a team's own) left out.
+pub fn resources(secrets: Secrets, back_references: Vec<String>) -> Stage {
+    Stage::new(STAGE_RESOURCES, move |database| database.list_resources(&secrets, &back_references))
 }
 
 /// The containment stage ([`STAGE_CONTAINMENT`]): each resource inside its container.
@@ -44,9 +45,10 @@ pub fn containment() -> Stage {
     Stage::new(STAGE_CONTAINMENT, |database| database.contain())
 }
 
-/// The references stage ([`STAGE_REFERENCES`]): the resources joined by the resource IDs in their payloads.
-pub fn references_stage() -> Stage {
-    Stage::new(STAGE_REFERENCES, |database| database.find_references())
+/// The references stage ([`STAGE_REFERENCES`]): the resources joined by the resource IDs in their payloads, except
+/// those in `back_references` ([`back_references`], with a team's own).
+pub fn references_stage(back_references: Vec<String>) -> Stage {
+    Stage::new(STAGE_REFERENCES, move |database| database.find_references(&back_references))
 }
 
 /// The dependencies stage ([`STAGE_DEPENDENCIES`]): the template's `dependsOn`.
@@ -54,13 +56,14 @@ pub fn dependencies() -> Stage {
     Stage::new(STAGE_DEPENDENCIES, |database| database.add_dependencies())
 }
 
-/// The `azure-what-if` built-in: its stages, in order, the what-if stage given [`Options`].
+/// The `azure-what-if` built-in: its stages, in order, the what-if stage given [`Options`], and the resources and
+/// references stages the built-in's rules: [`Secrets::default`] and [`back_references`].
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         what_if(options.what_if.clone()),
-        resources(),
+        resources(Secrets::default(), back_references()),
         containment(),
-        references_stage(),
+        references_stage(back_references()),
         dependencies(),
     ])
 }

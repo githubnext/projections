@@ -14,11 +14,11 @@ projections_extractor_cargo_packages::extract(cx, projections_extractor_cargo_pa
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_cargo_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -35,12 +35,14 @@ serde_json = "1"
 ## The core
 
 - `resolve(cx, manifest, program)` runs `cargo metadata` for a workspace (with
-  trust), against the `Cargo.lock` the revision holds and never one Git ignores
-  (`revision_lockfile`), without installing a toolchain. From Cargo 1.97
-  (`LOCKFILE_PATH_SINCE`) it resolves against a scratch copy, so the checkout is
-  never written. It returns the metadata and, when the registry chose versions
-  at extraction time, a limitation that says so. `requires_trust(inputs)` is the
-  built-in's trust rule.
+  trust; the manifest and program checked as `inputs.manifestPath` and
+  `inputs.cargoPath` are, before Cargo runs), against the `Cargo.lock` the
+  revision holds and never one Git ignores (`revision_lockfile`), without
+  installing a toolchain. From Cargo 1.97 (`LOCKFILE_PATH_SINCE`) it resolves
+  against a scratch copy, so the checkout is never written. It returns the
+  metadata and, when the registry chose versions at extraction time, a
+  limitation that says so. `requires_trust(inputs)` is the built-in's trust
+  rule.
 - `model(metadata)` reads `cargo metadata --format-version 1` output with its
   resolve graph into a `Model`: each `Package` (its stable `id`, Cargo's
   `cargo_id`, `name`, `version`, `source`, a local package's workspace-relative
@@ -125,7 +127,7 @@ fn house() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_cargo_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()]))
+    projections_extractor_cargo_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [house()]))
 }
 ```
 

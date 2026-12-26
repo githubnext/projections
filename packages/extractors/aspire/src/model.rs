@@ -42,7 +42,7 @@ pub struct AppHost {
     pub(crate) constants: Constants,
     /// The conditional compilation symbols its project defines (`<DefineConstants>`).
     pub(crate) symbols: crate::lexer::Symbols,
-    /// What kind of resource each `Add*` method adds: [`crate::Kinds::aspire`], unless a stage defines more.
+    /// What kind of resource each `Add*` method adds: the kinds the evaluate stage was made with ([`crate::evaluate`]).
     pub kinds: crate::Kinds,
     /// Its resources, by key: each one's entity's ID and label within the AppHost.
     pub resources: BTreeMap<String, Resource>,

@@ -2,11 +2,11 @@
 //! parser doesn't know is a statement without a tree rather than the end of the file.
 
 use crate::batches::{Separators, block, fold, leading_words, masked, separators, tsql_start};
-use crate::constants::MAX_PREVIEW_CHARS;
+use crate::constants::{BYTE_ORDER_MARK, MAX_PREVIEW_CHARS};
 use crate::dialect::Dialect;
 use crate::normalize::normalize;
 use crate::text::{Source, Tokens};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use sqlparser::ast;
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
@@ -56,9 +56,20 @@ impl<'s, 'a> Statement<'s, 'a> {
         self.tokens.words()
     }
 
-    /// Its kind, as a note names it: `CREATE FUNCTION`, `ALTER TABLE`.
+    /// Its kind, as a note names it: `CREATE FUNCTION`, `ALTER TABLE`, from its first word on, past anything before it
+    /// (a stray character such as a byte order mark), so a statement that isn't read is still named for what it is.
     pub fn kind(&self) -> String {
-        kind(&self.words())
+        let words: Vec<String> = self
+            .tokens
+            .tokens
+            .iter()
+            .skip_while(|token| !matches!(token.token, Token::Word(_)))
+            .map_while(|token| match &token.token {
+                Token::Word(word) => Some(word.value.to_ascii_uppercase()),
+                _ => None,
+            })
+            .collect();
+        kind(&words)
     }
 
     /// The start of its text, as a list of statements not read shows it: to the end of its first line or of the
@@ -110,6 +121,30 @@ pub fn kind(words: &[String]) -> String {
     }
 }
 
+/// `tokens` without a byte order mark that starts a line, as files concatenated into one leave one before a statement:
+/// the tokenizer reads it as a character of its own, or as the start of the word after it. One in a string, a quoted
+/// name or a comment is part of its token's text, and stays.
+fn unmarked(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
+    tokens
+        .into_iter()
+        .filter_map(|mut token| {
+            if token.span.start.column != 1 {
+                return Some(token);
+            }
+            match &token.token {
+                Token::Char(BYTE_ORDER_MARK) => None,
+                Token::Word(word) if word.quote_style.is_none() && word.value.starts_with(BYTE_ORDER_MARK) => {
+                    let value = &word.value[BYTE_ORDER_MARK.len_utf8()..];
+                    token.token = Token::make_word(value, None);
+                    token.span.start.column += 1;
+                    Some(token)
+                }
+                _ => Some(token),
+            }
+        })
+        .collect()
+}
+
 fn comment(token: &TokenWithSpan) -> Option<Comment> {
     let text = match &token.token {
         Token::Whitespace(Whitespace::SingleLineComment { comment, .. }) => comment.trim(),
@@ -122,6 +157,24 @@ fn comment(token: &TokenWithSpan) -> Option<Comment> {
         text: text.to_owned(),
     })
 }
+
+/// Text of a SQL file the tokenizer can't read (an unclosed string or comment), and where: what [`Script::parse`]
+/// fails with, read as `path:line: message`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyntaxError {
+    /// The path [`Script::parse`] was given.
+    pub path: String,
+    pub line: usize,
+    pub message: String,
+}
+
+impl std::fmt::Display for SyntaxError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{}:{}: {}", self.path, self.line, self.message)
+    }
+}
+
+impl std::error::Error for SyntaxError {}
 
 impl<'a> Script<'a> {
     /// The statements of `source`, from the file `path`, tokenized in `dialect`, its unquoted identifiers folded to the
@@ -147,7 +200,12 @@ impl<'a> Script<'a> {
         let text = masked(source, &separators.ranges);
         let tokens = Tokenizer::new(&*parser, &text)
             .tokenize_with_location()
-            .map_err(|error| anyhow!("{path}:{}: {}", error.location.line, error.message))?;
+            .map(unmarked)
+            .map_err(|error| SyntaxError {
+                path: path.to_owned(),
+                line: usize::try_from(error.location.line).unwrap_or_default(),
+                message: error.message,
+            })?;
         let lines = Source::new(source);
         let mut boundaries = separators.ranges.iter().map(|(start, _)| *start).peekable();
         let line_of = |offset: usize| source[..offset].matches('\n').count() + 1;

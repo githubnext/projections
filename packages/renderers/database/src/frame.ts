@@ -74,4 +74,10 @@ export interface SchemaFrame {
   tags: FrameTag[]
   /** The two layout stages this frame interpolates between, and how far. */
   stage: {from: number; to: number; mix: number}
+  /**
+   * While the schema moves between two frames (`morphSchemaFrame`): the frame it moves from (as drawn), the tags the new
+   * one draws, by ID, and how far the move is, so each tag's slot moves from where it was drawn to where the new frame's
+   * tags wrap it.
+   */
+  tagMove?: {origin: SchemaFrame; to: string[]; mix: number}
 }

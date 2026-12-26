@@ -227,10 +227,13 @@ pub(crate) fn read(migrations: &[Migration], mut diagnose: impl FnMut(&str)) -> 
     if leaves.len() > 1 {
         if dialect != Dialect::Postgresql {
             let paths = leaves.iter().map(|id| by_id[id].path).collect::<Vec<_>>().join(", ");
-            bail!(
-                "Cannot combine unmerged {} snapshots ({paths}). Merge the migrations into a single full snapshot",
-                dialect.name()
-            );
+            return Err(projections_extractor_sdk::fail(
+                "The migrations have unmerged branches: merge them into a single full snapshot",
+                Some(projections_extractor_sdk::Diagnostic::new(format!(
+                    "Cannot combine unmerged {} snapshots ({paths}). Merge the migrations into a single full snapshot",
+                    dialect.name()
+                ))),
+            ));
         }
         branches::check(migrations, &by_id, &leaves)?;
     }

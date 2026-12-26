@@ -125,7 +125,7 @@ pub struct Check {
     /// Also report comparator tests' rule coverage: which of the comparator file's functions, expressions and branches the cases run, and where the rest are
     #[arg(long)]
     pub coverage: bool,
-    /// Also extract this commit here and compare it with CI's artifact for it (with --ci or --artifact), to find environment drift
+    /// Also extract this commit here and compare it with CI's artifact for it (with --remote or --artifact), to find environment drift
     #[arg(long, value_name = "REVISION")]
     pub parity: Option<String>,
     /// Fail, rather than warn, when a rerun of the working tree gives a different extraction (CI uses it for built-in extractors)
@@ -376,9 +376,9 @@ pub fn extractor(command: Extractor) -> Result<()> {
                     descriptor["id"].as_str().unwrap_or_default(),
                     descriptor["title"].as_str().unwrap_or_default(),
                     if descriptor["trust"] == "none" {
-                        ""
+                        String::new()
                     } else {
-                        " (runs repository code: --trust)"
+                        format!(" (needs --trust {})", crate::extractors::trust_requirement(descriptor))
                     },
                 ));
             }
@@ -400,16 +400,15 @@ pub fn extractor(command: Extractor) -> Result<()> {
                 return output(&document, None, 1024 * 1024);
             }
             let mut text = format!(
-                "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nRuns repository code: {}\nNeeds: {}\n",
+                "{} [{id}]\n{}\n\nSchema: {}\nRenderer: {}\nNeeds --trust: {}{}\nNeeds: {}\n",
                 descriptor["title"].as_str().unwrap_or_default(),
                 descriptor["description"].as_str().unwrap_or_default(),
                 descriptor["schema"].as_str().unwrap_or_default(),
                 descriptor["renderer"].as_str().unwrap_or_default(),
-                if descriptor["trust"] == "none" {
-                    "no"
-                } else {
-                    "yes, so it needs --trust"
-                },
+                crate::extractors::trust_requirement(descriptor),
+                crate::extractors::template_trust(descriptor)
+                    .map(|does| format!(" (the definition below {does})"))
+                    .unwrap_or_default(),
                 if descriptor["access"] == "files" {
                     "file reads only (served from Git objects for commits, so nothing is copied)"
                 } else {

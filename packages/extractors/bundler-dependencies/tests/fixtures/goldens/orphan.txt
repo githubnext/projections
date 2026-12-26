@@ -1,1 +1,1 @@
-Cannot read orphan/Gemfile.lock: line 1: expected a section such as GEM or DEPENDENCIES
+The lockfile isn't one Bundler writes: fix it, or run bundle install to rewrite it. First: orphan/Gemfile.lock:1: expected a section such as GEM or DEPENDENCIES

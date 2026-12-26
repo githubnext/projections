@@ -2,6 +2,7 @@
 //! JDK, which compiles and runs the helper.
 
 use crate::constants::{QUIET_JAVAC, QUIET_JAVAC_PLACEHOLDER};
+use crate::failure::failing;
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::Context;
 use std::collections::BTreeMap;
@@ -113,19 +114,26 @@ pub fn argument_file(arguments: &[String]) -> String {
         .collect()
 }
 
-/// Replaces a failure to start a tool with the explicit toolchain requirement.
-pub(crate) fn unavailable(error: anyhow::Error, executable: &str, requirement: &str) -> anyhow::Error {
-    let missing = error.chain().any(|cause| {
+/// Whether `error` is a failure to start a tool: it isn't there, or can't be run.
+pub(crate) fn missing(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
         cause
             .downcast_ref::<std::io::Error>()
             .is_some_and(|e| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::PermissionDenied))
-    });
-    if missing {
+    })
+}
+
+/// Replaces a failure to start a tool with the explicit toolchain requirement.
+pub(crate) fn unavailable(error: anyhow::Error, executable: &str, requirement: &str) -> anyhow::Error {
+    if missing(&error) {
         error.context(format!("{requirement}; `{executable}` could not be run"))
     } else {
         error
     }
 }
+
+/// The summary of a build that ran and failed.
+const BUILD_FAILED: &str = "The project's build failed: make it build where extraction runs, with the JDK and anything else it needs";
 
 /// [`GRADLE_INIT`] with [`QUIET_JAVAC`] as the Groovy list it adds to each compilation's arguments.
 fn gradle_init() -> String {
@@ -178,11 +186,22 @@ pub(crate) fn gradle(
             )
         })
         .map_err(|error| {
+            let wrapped = missing(&error);
             // The task exists only in a project that applies the java plugin; any other failure is the build's own.
             if format!("{error:#}").contains("'projectionsClasspath' not found") {
-                error.context("The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin")
+                failing(
+                    "inputs.project isn't a Java project: set it to the Spring Boot application's project, which applies the java plugin",
+                    None,
+                    error.context("The project's Gradle build failed. inputs.project must be the Spring Boot application's project, which applies the java plugin"),
+                )
+            } else if wrapped {
+                failing(
+                    "Gradle can't be run: commit the Gradle wrapper (gradlew), or put gradle on PATH where extraction runs",
+                    None,
+                    error.context("The project's Gradle build failed"),
+                )
             } else {
-                error.context("The project's Gradle build failed")
+                failing(BUILD_FAILED, None, error.context("The project's Gradle build failed"))
             }
         })?;
     let text = fs::read_to_string(&report).context("Gradle did not report the runtime classpath")?;
@@ -223,7 +242,14 @@ pub(crate) fn maven(
                 "spring-di runs the project's Maven build: commit the Maven wrapper (mvnw) or put mvn on PATH",
             )
         })
-        .context("The project's Maven build failed")?;
+        .map_err(|error| {
+            let summary = if missing(&error) {
+                "Maven can't be run: commit the Maven wrapper (mvnw), or put mvn on PATH where extraction runs"
+            } else {
+                BUILD_FAILED
+            };
+            failing(summary, None, error.context("The project's Maven build failed"))
+        })?;
     let text = fs::read_to_string(&report).context("Maven did not report the runtime classpath")?;
     // The project's own classes come first, as Spring Boot's launcher orders them.
     let classes = project.join("target").join("classes");

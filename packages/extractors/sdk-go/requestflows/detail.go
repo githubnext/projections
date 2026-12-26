@@ -3,7 +3,6 @@ package requestflows
 // How much of each package is drawn: its entry functions, or the package alone.
 
 import (
-	"fmt"
 	"reflect"
 	"sort"
 	"strings"
@@ -35,7 +34,11 @@ func ParseDetail(text string) (DetailLevel, error) {
 	return "", detailError()
 }
 
-func detailError() error { return fmt.Errorf("inputs.detail must be functions or packages") }
+// detailError is the failure of an inputs.detail that isn't a detail level.
+func detailError() error {
+	return extractor.Fail("inputs.detail isn't a detail level: set it to functions or packages",
+		&extractor.Diagnostic{Message: "inputs.detail must be functions or packages"})
+}
 
 // Detail draws each package as one component when level is DetailPackages: the functions it contains go, their
 // relationships join the package, those within one package are dropped, and a relationship's data stays only where

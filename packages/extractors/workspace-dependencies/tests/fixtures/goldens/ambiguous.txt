@@ -1,1 +1,1 @@
-Lockfiles for several package managers are present (package-lock.json, yarn.lock); set package.json packageManager or inputs.packageManager
+Lockfiles for several package managers are present: set packageManager in package.json, or inputs.packageManager. First: The lockfiles present are package-lock.json, yarn.lock

@@ -1,1 +1,1 @@
-inputs.exclude must be a nonempty string
+inputs.exclude isn't a list of globs: set it to globs of the C# files to leave out. First: inputs.exclude must be a nonempty string

@@ -3,7 +3,7 @@
 
 use crate::MANIFEST;
 use anyhow::Result;
-use projections_extractor_sdk::{input, text};
+use projections_extractor_sdk::{Diagnostic, fail, input, text};
 use serde_json::{Value, json};
 
 /// Where the metadata comes from: the file `inputs.metadataPath` names, or Cargo's resolve of `inputs.manifestPath`, run
@@ -38,10 +38,18 @@ impl Default for Options {
 /// is read only without `inputs.metadataPath`, which runs no Cargo.
 pub fn options(definition: &Value) -> Result<Options> {
     let metadata = match definition["inputs"].get("metadataPath") {
-        Some(value) => Metadata::Imported(text(value, "inputs.metadataPath")?.to_owned()),
+        Some(value) => Metadata::Imported(
+            text(value, "inputs.metadataPath")
+                .map_err(|error| invalid("metadataPath", &error))?
+                .to_owned(),
+        ),
         None => Metadata::Resolved {
-            manifest: input(definition, "manifestPath", Some(MANIFEST))?.to_owned(),
-            cargo: input(definition, "cargoPath", Some("cargo"))?.to_owned(),
+            manifest: input(definition, "manifestPath", Some(MANIFEST))
+                .map_err(|error| invalid("manifestPath", &error))?
+                .to_owned(),
+            cargo: input(definition, "cargoPath", Some("cargo"))
+                .map_err(|error| invalid("cargoPath", &error))?
+                .to_owned(),
         },
     };
     check(&metadata)?;
@@ -51,14 +59,38 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// That `metadata`'s paths and program are what their inputs must be: nonempty strings without NULs. The metadata stage
 /// checks them so too.
 pub(crate) fn check(metadata: &Metadata) -> Result<()> {
-    let nonempty = |value: &str, label: &str| text(&json!(value), label).map(|_| ());
+    let nonempty = |value: &str, name: &str| {
+        text(&json!(value), &format!("inputs.{name}"))
+            .map(|_| ())
+            .map_err(|error| invalid(name, &error))
+    };
     match metadata {
-        Metadata::Imported(path) => nonempty(path, "inputs.metadataPath"),
+        Metadata::Imported(path) => nonempty(path, "metadataPath"),
         Metadata::Resolved { manifest, cargo } => {
-            nonempty(manifest, "inputs.manifestPath")?;
-            nonempty(cargo, "inputs.cargoPath")
+            nonempty(manifest, "manifestPath")?;
+            nonempty(cargo, "cargoPath")
         }
     }
+}
+
+/// The failure of `inputs.{name}`, one of the built-in's inputs, that isn't what it must be, for `error`.
+pub(crate) fn invalid(name: &str, error: &anyhow::Error) -> anyhow::Error {
+    let (what, instead) = match name {
+        "metadataPath" => (
+            "a file in the repository",
+            "set it to the cargo metadata JSON file's path, relative to the project",
+        ),
+        "manifestPath" => (
+            "a file in the repository",
+            "set it to the workspace's Cargo.toml, relative to the project",
+        ),
+        "cargoPath" => ("a program", "set it to the Cargo executable's name or path"),
+        _ => ("what this extractor reads", "fix it"),
+    };
+    fail(
+        format!("inputs.{name} isn't {what}: {instead}"),
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// Whether a definition with `inputs` requires `--trust`: importing metadata reads a file; resolving runs Cargo, which

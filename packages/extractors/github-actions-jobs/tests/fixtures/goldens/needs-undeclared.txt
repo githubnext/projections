@@ -1,1 +1,1 @@
-jobs.test.needs names build, which the workflow does not declare
+A job needs a job the workflow doesn't declare: fix its needs. First: .github/workflows/ci.yml: jobs.test.needs names build, which the workflow does not declare

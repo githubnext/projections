@@ -4,6 +4,7 @@
 import {existsSync, readdirSync} from 'node:fs'
 import {join, posix} from 'node:path'
 import {withBuildDependencies} from './ci-builds.ts'
+import {guardedModules} from './ci-guards.ts'
 import {generators, type Generator} from './generated.ts'
 import {findUnit, hasScripts, loadUnits, ownerOf, type Unit} from './packages.ts'
 import {git, readJson, readText} from './repo.ts'
@@ -37,6 +38,8 @@ export interface RepoFacts {
    * besides their sources, and the extractions and comparators renderers' scenarios.json files name.
    */
   fileInputs: FileInput[]
+  /** Globs of the Rust module files an OS guard covers from outside them (`#[cfg(unix)] mod unix;`): ci-guards.ts. */
+  osModules: string[]
 }
 
 export interface FileInput {
@@ -133,6 +136,23 @@ export function readersOf(facts: Pick<RepoFacts, 'fileInputs'>, path: string): {
   return {build, test}
 }
 
+/** The Rust module files OS guards cover from the files that declare them (ci-guards.ts's guardedModules). */
+function osModules(root: string): string[] {
+  const declaring =
+    git(root, [
+      'grep',
+      '-lE',
+      String.raw`^[[:space:]]*(pub(\([^)]*\))?[[:space:]]+)?mod[[:space:]]+[A-Za-z0-9_]+[[:space:]]*;`,
+      '--',
+      '*.rs',
+    ]) ?? ''
+  return declaring
+    .split('\n')
+    .filter(Boolean)
+    .flatMap(path => guardedModules(path, readText(root, path) ?? ''))
+    .toSorted()
+}
+
 export function repoFacts(root: string): RepoFacts {
   const units = withBuildDependencies(root, loadUnits(root))
   const script = (path: string, name: string) => readJson(root, `${path}/package.json`, hasScripts)?.scripts?.[name] ?? ''
@@ -164,5 +184,6 @@ export function repoFacts(root: string): RepoFacts {
     coverageWatch: gates.flatMap(gate => gate.watch ?? []),
     generators,
     fileInputs: [...crateFileInputs(root, units), ...scenarioInputs(root, harnessRenderers)],
+    osModules: osModules(root),
   }
 }

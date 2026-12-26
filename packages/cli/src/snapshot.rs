@@ -184,12 +184,9 @@ pub fn side(comparison: &Value, after: bool, source: DefinitionSource) -> Result
         comparison["format"] == "projections.comparison",
         "--side selects one side of a comparison: <BASE>..<HEAD>, or a saved projections.comparison"
     );
-    let part = comparison[if after { "after" } else { "before" }].clone();
-    ensure!(
-        part.is_object(),
-        "The comparison has no {} extraction",
-        if after { "after" } else { "before" }
-    );
+    let name = if after { "after" } else { "before" };
+    let part = comparison[name].clone();
+    ensure!(part.is_object(), "The comparison has no {name} extraction");
     Ok((part, definition_revision(comparison, source)))
 }
 
@@ -332,10 +329,12 @@ async fn prepare(request: Request) -> Result<Prepared> {
         grow_limit: None,
         focusable: hugging::unfocused(&request.focus),
         whole: size::whole(&request.focus),
+        empty: hugging::empty(&request.document),
         entity: request.focus.entity.clone(),
         framed: false,
         missed: false,
         snapshot: true,
+        step: None,
         also: Vec::new(),
         themed: Vec::new(),
         lent: Duration::ZERO,
@@ -394,6 +393,9 @@ struct Capture {
     /// Whether the request opens the image on all of the content (no `--focus` or `--fit`, or `--focus all`), whose own
     /// width a hugging image then takes (`size::measure`).
     whole: bool,
+    /// Whether the document draws nothing: no entities or relationships, on either side of a comparison. Its renderers'
+    /// empty state is never drawn smaller to fit (`fitting::measure`): there is nothing to shrink.
+    empty: bool,
     /// The item the request opens the image on (`--entity`), when it names one.
     entity: Option<String>,
     /// Whether the renderer opened on that item, as it reported once the page was ready (`hugging::open`, the
@@ -408,6 +410,9 @@ struct Capture {
     /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
     /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
     snapshot: bool,
+    /// The sample of the playback a recording last asked the page to draw in place (`recording::step`), which only a
+    /// mark for it is ready at (`readiness::readiness`); none for a page opened at the progress its URL names.
+    step: Option<readiness::Step>,
     /// The other themes each capture is drawn in too, from the same layout (see `themes`).
     also: Vec<Theme>,
     /// The captures drawn in their other themes so far (`themes::captured`).
@@ -428,21 +433,21 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport it was ready at), `failed` (with its
+/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport, theme and recording step it was ready at), `failed` (with its
 /// message) or empty (with what it waits for, when it says), which it also is while the page can't say yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
     let text = page::probe(
         browser,
         session,
         "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting, \
-         projectionsSnapshotTheme}) => JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', \
-         projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', projectionsSnapshotTheme ?? '']))\
-         (document.documentElement.dataset)",
+         projectionsSnapshotTheme, projectionsSnapshotStep}) => JSON.stringify([projectionsSnapshot ?? '', \
+         projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', \
+         projectionsSnapshotTheme ?? '', projectionsSnapshotStep ?? '']))(document.documentElement.dataset)",
         deadline,
     )?;
     let value: Value = text
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(json!(["", "", "", "", ""]));
+        .unwrap_or(json!(["", "", "", "", "", ""]));
     let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
     Ok(readiness::Mark {
         state: field(0),
@@ -450,6 +455,7 @@ fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result
         viewport: field(2),
         waiting: field(3),
         theme: field(4),
+        step: field(5),
     })
 }
 
@@ -512,30 +518,6 @@ fn navigate(browser: &mut Browser, session: &str, url: &str, deadline: Instant) 
     Ok(())
 }
 
-/// Has every process of the browser collect its garbage now (a critical memory-pressure notification), as a recording
-/// does before each frame's navigation. The browser keeps the renderer frame's process across those navigations, and
-/// the earlier frames' documents are garbage there that V8 doesn't collect as fast as a playback makes it: a three-step
-/// comparison at 12 frames a second ran the frame out of memory partway through, so it never painted.
-fn release_memory(browser: &mut Browser, session: &str, deadline: Instant) -> Result<()> {
-    browser.call(
-        "Memory.simulatePressureNotification",
-        json!({"level": "critical"}),
-        Some(session),
-        deadline,
-    )?;
-    Ok(())
-}
-
-/// Opens `url` and captures it once it has painted; returns the PNG and whether two consecutive captures matched. Each
-/// frame of a recording is one such navigation, so the previous frame's documents are released first (`release_memory`).
-fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> Result<(Vec<u8>, bool)> {
-    let deadline = Instant::now() + options.timeout;
-    release_memory(browser, session, deadline)?;
-    navigate(browser, session, url, deadline)?;
-    wait_ready(browser, session, options, deadline)?;
-    stable_capture(browser, session, options, deadline)
-}
-
 /// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom
 /// (`height::capture`).
 #[allow(clippy::type_complexity)]
@@ -580,7 +562,16 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
 /// `readiness::readiness`), failing when it reports a failure, or with `readiness::Unready` when the deadline passes.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     let mut last = readiness::Mark::default();
-    let unready = |last: &readiness::Mark| readiness::unready(last, options.width, options.height, options.theme, options.timeout);
+    let unready = |last: &readiness::Mark| {
+        readiness::unready(
+            last,
+            options.width,
+            options.height,
+            options.theme,
+            options.step.as_ref(),
+            options.timeout,
+        )
+    };
     loop {
         if Instant::now() >= deadline {
             return Err(unready(&last).into());
@@ -591,7 +582,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
             Err(_) if Instant::now() >= deadline => return Err(unready(&last).into()),
             Err(error) => return Err(error),
         };
-        match readiness::readiness(&last, options.width, options.height, options.theme) {
+        match readiness::readiness(&last, options.width, options.height, options.theme, options.step.as_ref()) {
             readiness::Readiness::Ready => return Ok(()),
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
@@ -631,6 +622,7 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             options.width,
             options.height,
             options.theme,
+            options.step.as_ref(),
         ) {
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting if options.snapshot => {

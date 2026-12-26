@@ -1,4 +1,5 @@
 import ts from 'typescript'
+import {native} from './model.js'
 
 /** What `symbol` is, through re-exports and import aliases. */
 export function resolve(checker: ts.TypeChecker, symbol: ts.Symbol | undefined): ts.Symbol | undefined {
@@ -27,9 +28,34 @@ export function hasModifier(symbol: ts.Symbol, kind: ts.SyntaxKind): boolean {
   return (symbol.declarations ?? []).some(declaration => declares(declaration, kind))
 }
 
+/** A member written on a value or its literal type, not inherited from a callable interface. */
+export function writtenValueMember(declaration: ts.Declaration): boolean {
+  return (
+    ts.isTypeLiteralNode(declaration.parent) ||
+    ts.isObjectLiteralExpression(declaration.parent) ||
+    ts.isPropertyAccessExpression(declaration) ||
+    ts.isElementAccessExpression(declaration)
+  )
+}
+
+/** A written value member belongs to the project's sources rather than an installed library. */
+export function authoredValueMember(declaration: ts.Declaration | undefined, sources: ReadonlySet<string>): boolean {
+  return declaration !== undefined && writtenValueMember(declaration) && sources.has(native(declaration.getSourceFile().fileName))
+}
+
 /** A member with a getter and no setter is read-only. */
 export function getterOnly(symbol: ts.Symbol): boolean | undefined {
   return symbol.declarations?.some(ts.isGetAccessorDeclaration) && !symbol.declarations.some(ts.isSetAccessorDeclaration)
+}
+
+/** A `const` variable declaration (such as a namespace's `export const`) is read-only. */
+export function constVariable(symbol: ts.Symbol): boolean {
+  return (symbol.declarations ?? []).some(
+    declaration =>
+      ts.isVariableDeclaration(declaration) &&
+      ts.isVariableDeclarationList(declaration.parent) &&
+      Boolean(declaration.parent.flags & ts.NodeFlags.Const),
+  )
 }
 
 export function modifiers(symbol: ts.Symbol): string {

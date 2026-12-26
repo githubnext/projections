@@ -15,7 +15,7 @@
 //! [`Options`], and a stage gets its part when it's made. A team's conventions are stages of its own: each
 //! [`Declaration`] keeps the object of the document it was read from, so a stage reads what the convention keeps there
 //! (an `x-internal` flag, an `x-audience`), and adds an attribute ([`Declaration::attribute`]) or removes the
-//! declaration ([`Api::remove`]). [`main`] runs a composition as an extractor.
+//! declaration ([`Api::remove`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_openapi::{STAGE_SECURITY, Stage, defaults};
@@ -34,13 +34,14 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_openapi::main(|options| defaults(options).after(STAGE_SECURITY, [internal]))
+//!     projections_extractor_openapi::run(|options| defaults(options).after(STAGE_SECURITY, [internal]))
 //! }
 //! ```
 
 mod api;
 mod attributes;
 mod document;
+mod failure;
 mod headers;
 mod inline;
 mod json;
@@ -65,12 +66,12 @@ pub use options::{Options, options};
 pub use schemas::{own_properties, schema_id};
 pub use types::{member, type_of};
 
-use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, KeyLines, extraction, parse_yaml, without_bom};
+use anyhow::Result;
+use projections_extractor_sdk::{Context, Diagnostic, KeyLines, extraction, fail, parse_yaml, without_bom};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "openapi-spec";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
@@ -82,13 +83,23 @@ pub const LIMITATIONS: [&str; 4] = [
 ];
 
 /// The document's text as JSON: `.json` files are JSON, `.yaml` and `.yml`
+/// The summary of a document that doesn't parse.
+const UNPARSED: &str = "The API document doesn't parse as JSON or YAML: fix its syntax";
+
 /// YAML, and anything else whichever its first character says.
 pub fn parse(path: &str, source: &str) -> Result<Value> {
     let source = without_bom(source);
     if is_json(path, source) {
-        json::parse(source).with_context(|| format!("{path} isn't valid JSON"))
+        json::parse(source).map_err(|error| {
+            let mut first = Diagnostic::new(format!("Not valid JSON: {error}"));
+            first = match error.line() {
+                0 => first.at(path, None),
+                line => first.at(path, Some(line as u64)).column(error.column() as u64),
+            };
+            fail(UNPARSED, Some(first))
+        })
     } else {
-        parse_yaml(source, path)
+        parse_yaml(source, path).map_err(|error| failure::failing(UNPARSED, Some(path), error))
     }
 }
 
@@ -101,7 +112,7 @@ fn is_json(path: &str, source: &str) -> bool {
 /// reading it left out, keeping the `x-` extensions `extensions` names (see `extensions`).
 /// Its evidence has no lines: [`extract_source`] reads them from the document's text.
 pub fn extract(root: &Value, path: &str, extensions: &[String]) -> Result<(Value, Vec<String>)> {
-    run(root, path, KeyLines::default(), defaults(&keeping(path, extensions)))
+    draw(root, path, KeyLines::default(), defaults(&keeping(path, extensions)))
 }
 
 /// The `api/v0` extraction of the document whose text is `source`, read from `path`, as [`extract`] gives it, with
@@ -130,11 +141,11 @@ pub fn extract_with(path: &str, source: &str, pipeline: Pipeline) -> Result<(Val
     } else {
         KeyLines::yaml(source)
     };
-    run(&root, path, lines, pipeline)
+    draw(&root, path, lines, pipeline)
 }
 
 /// The extraction `pipeline` make of the document `root`, read from `path`, whose text writes its keys at `lines`.
-fn run(root: &Value, path: &str, lines: KeyLines, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
+fn draw(root: &Value, path: &str, lines: KeyLines, pipeline: Pipeline) -> Result<(Value, Vec<String>)> {
     let mut api = Api {
         document: Document::new(root, path)?.with_lines(lines),
         source: path.to_owned(),
@@ -173,11 +184,25 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
     pipeline.check()?;
     let path = options.document.as_str();
     // A revision before the document was added (or after it was removed) has no API.
-    if !cx.subject_exists(path)? {
+    let exists = cx.subject_exists(path).map_err(|error| {
+        failure::failing(
+            "inputs.document is outside the projection: name a file in its project and scope",
+            None,
+            error,
+        )
+    })?;
+    if !exists {
         let metadata = json!({"document": path, "limitations": LIMITATIONS});
         return Ok(extraction("api/v0", vec![], vec![], Some(metadata)));
     }
-    let (extraction, notes) = extract_with(path, &cx.read_source(path)?, pipeline)?;
+    let source = cx.read_source(path).map_err(|error| {
+        failure::failing(
+            "The API document can't be read: make it a regular text file, or set inputs.document to another",
+            Some(path),
+            error,
+        )
+    })?;
+    let (extraction, notes) = extract_with(path, &source, pipeline)?;
     for note in notes {
         cx.diagnose(&note);
     }
@@ -185,9 +210,9 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| collect(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| collect(cx, compose))
 }
 
 /// An ID segment for a name: `%` and spaces percent-encoded, since a space

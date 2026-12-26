@@ -3,7 +3,9 @@
 //! Anything else (a function call, an operator: `Mix.env() == :dev`) is read
 //! past as [`Term::Expression`], so one dynamic option doesn't hide the rest.
 
-use anyhow::{Result, bail};
+use anyhow::Result;
+
+pub(crate) use crate::unreadable::{Unreadable, unreadable};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Term {
@@ -106,7 +108,7 @@ impl<'a> Parser<'a> {
 
     fn expect(&mut self, token: &str) -> Result<()> {
         if !self.eat(token) {
-            bail!("line {}: expected `{token}`", self.line());
+            return Err(unreadable(self.line(), format!("expected `{token}`")));
         }
         Ok(())
     }
@@ -131,7 +133,7 @@ impl<'a> Parser<'a> {
                 c => value.push(c),
             }
         }
-        bail!("line {line}: unterminated string")
+        Err(unreadable(line, "unterminated string"))
     }
 
     /// A keyword key (`only:`, `"bandit":`) at the cursor, consumed; else nothing is consumed.
@@ -173,7 +175,7 @@ impl<'a> Parser<'a> {
             } else if keywords.is_empty() || !tuple {
                 items.push(self.term()?);
             } else {
-                bail!("line {}: a value after keyword pairs", self.line());
+                return Err(unreadable(self.line(), "a value after keyword pairs"));
             }
             if !tuple {
                 items.append(&mut keywords);
@@ -204,7 +206,7 @@ impl<'a> Parser<'a> {
     /// One value, without looking at what follows it.
     pub fn value(&mut self) -> Result<Term> {
         let Some(c) = self.peek() else {
-            bail!("line {}: expected a value, found the end", self.line());
+            return Err(unreadable(self.line(), "expected a value, found the end"));
         };
         let term = match c {
             '%' if self.rest().starts_with("%{") => {
@@ -303,7 +305,7 @@ impl<'a> Parser<'a> {
             self.at += c.len_utf8();
         }
         if self.at == start {
-            bail!("line {line}: expected a value");
+            return Err(unreadable(line, "expected a value"));
         }
         Ok(Term::Expression(self.text[start..self.at].trim().to_owned()))
     }
@@ -315,7 +317,7 @@ pub(crate) fn parse(text: &str) -> Result<Term> {
     let term = parser.term()?;
     parser.space();
     if parser.at < text.len() {
-        bail!("line {}: unexpected text after the value", parser.line());
+        return Err(unreadable(parser.line(), "unexpected text after the value"));
     }
     Ok(term)
 }

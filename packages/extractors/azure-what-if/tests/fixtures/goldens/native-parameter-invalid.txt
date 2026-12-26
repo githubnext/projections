@@ -1,1 +1,1 @@
-inputs.parameters entries are repository-relative .json/.bicepparam files or name=value pairs
+inputs.parameters isn't a list of parameter files and name=value pairs: fix the entry the first error names. First: inputs.parameters entries are repository-relative .json/.bicepparam files or name=value pairs

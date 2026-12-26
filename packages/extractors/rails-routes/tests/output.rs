@@ -2,7 +2,7 @@
 //! byte for byte, so a change to how it is built can prove its output unchanged.
 
 use projections_extractor_rails_routes::collect;
-use projections_extractor_sdk::testing;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -203,4 +203,26 @@ fn rails_routes_output_is_pinned() {
         "Rails.application.routes.draw do\n  resources :people\nend\n",
     );
     check("unread-inflection", &broken, json!({}));
+}
+
+#[test]
+fn a_routes_file_that_doesnt_parse_fails_at_its_line() {
+    let directory = tempfile::tempdir().unwrap();
+    write(
+        directory.path(),
+        "config/routes.rb",
+        "Rails.application.routes.draw do\n  get \"up\", to: \"health#show\"\n",
+    );
+    let cx = testing::trusted(directory.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
+    let error = testing::extract(&cx, collect).unwrap_err();
+    // Its summary is the built-in's own words; the syntax error is its first error, at the block that isn't closed.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A routes file doesn't parse as Ruby: fix it, or report it if Ruby runs it"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("this block is never closed").at("config/routes.rb", Some(1)))
+    );
 }

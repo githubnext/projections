@@ -1,1 +1,1 @@
-Output for "big" exceeds 256 KiB
+A command printed more than 256 KiB: have it print less, or split its output between commands. First: Output for "big" exceeds 256 KiB

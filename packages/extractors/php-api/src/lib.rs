@@ -11,7 +11,7 @@
 //! writes the public ones in [`Options::namespaces`]. The definition's inputs are read once, into [`Options`], and a
 //! stage gets its part when it's made. A team's conventions are stages of its own between them: a
 //! declaration's doc comment tags and attributes are in its [`Declared`], and [`Api::retain`] leaves out the ones a
-//! team's markers say aren't API. [`main`] runs a composition as an extractor.
+//! team's markers say aren't API. [`run`] runs a composition as an extractor.
 
 pub mod composer;
 pub mod constants;
@@ -29,13 +29,13 @@ pub use parse::{
 };
 pub use pipeline::{Apis, Pipeline, STAGE_DECLARATIONS, STAGE_MANIFEST, STAGE_PARSE, Stage, declarations, defaults, manifest, parse};
 
-use anyhow::{Context as _, Result, ensure};
+use anyhow::Result;
 use constants::*;
-use projections_extractor_sdk::{Context, Diagnostic, extraction};
+use projections_extractor_sdk::{Context, Diagnostic, extraction, fail};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "php-public-api";
 
 /// One source file's declarations, as [`STAGE_PARSE`] reads them.
@@ -99,13 +99,31 @@ impl<'c> Api<'c> {
             self.absent = true;
             return Ok(());
         }
-        self.manifest = composer::manifest(&cx.read_source(&manifest_path)?).with_context(|| format!("Cannot read {manifest_path}"))?;
+        let source = cx.read_source(&manifest_path).map_err(|error| {
+            fail(
+                "The package's manifest can't be read: save it as UTF-8, at most 32 MiB",
+                Some(Diagnostic::new(format!("{error:#}")).at(&manifest_path, None)),
+            )
+        })?;
+        self.manifest = composer::manifest(&source).map_err(|error| {
+            let line = error
+                .chain()
+                .find_map(|cause| cause.downcast_ref::<serde_json::Error>())
+                .map(|error| error.line() as u64)
+                .filter(|line| *line > 0);
+            fail(
+                "The package's manifest doesn't parse as a JSON object: fix it",
+                Some(Diagnostic::new(format!("{error:#}")).at(&manifest_path, line)),
+            )
+        })?;
         let files = cx.files()?;
         self.sources = composer::sources(&self.manifest, &self.root, files);
-        ensure!(
-            !composer::autoload(&self.manifest, "autoload").is_empty(),
-            "{manifest_path} has no autoload (psr-4, psr-0, classmap or files) naming the package's sources, so there is no API to read"
-        );
+        if composer::autoload(&self.manifest, "autoload").is_empty() {
+            return Err(fail(
+                "The package's manifest names no autoloaded sources, so there is no API to read: add an autoload section, or set inputs.root to the package's directory",
+                Some(Diagnostic::new("no autoload (psr-4, psr-0, classmap or files) names the package's sources").at(&manifest_path, None)),
+            ));
+        }
         Ok(())
     }
 
@@ -236,9 +254,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Whether `name` is a PHP identifier: a letter or underscore, then letters, digits and underscores.

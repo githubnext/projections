@@ -5,10 +5,11 @@
 //! `xcodebuild` or `swift-symbolgraph-extract`).
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
-//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), and [`declarations`]
+//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), [`reexports`]
+//! ([`STAGE_REEXPORTS`]) leaves out what they re-export from outside the package, and [`declarations`]
 //! ([`STAGE_DECLARATIONS`]) converts their public symbols into `api/v0` declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
-//! [`main`] runs a composition as an extractor.
+//! [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_swift_api::{STAGE_DECLARATIONS, Stage, declared_name, defaults, retain_symbols};
@@ -19,20 +20,32 @@
 //!         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
 //!         Ok(())
 //!     });
-//!     projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
+//!     projections_extractor_swift_api::run(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
 //! }
 //! ```
 
+mod build;
+mod locations;
+mod mangled;
 mod model;
 mod options;
 mod pipeline;
+mod punycode;
+mod reexported;
 
+pub use mangled::declaring_module;
 pub use model::{Sources, api};
 pub use options::{Graphs, Options, options};
-pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, declarations, defaults, graphs_stage};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, STAGE_REEXPORTS, Stage, declarations, defaults, graphs_stage, reexports,
+};
+pub use reexported::leave_out_reexported;
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Failure, Scratch, ToolCommand, canonical, parse_json, path, read_file, slashed};
+use projections_extractor_sdk::{
+    Context, Diagnostic, Failure, Scratch, ToolCommand, canonical, fail, parse_json, path, read_file, slashed,
+};
+use projections_extractor_swift_support::failure::{UNREAD_DUMP, failing};
 use projections_extractor_swift_support::manifest::dump;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -41,7 +54,7 @@ use std::path::{Path, PathBuf};
 
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "swift-public-api";
 
 /// The largest symbol graph read.
@@ -58,6 +71,9 @@ pub struct Database<'c> {
     pub modules: BTreeSet<String>,
     /// Where the package's source files are, for evidence, by [`STAGE_GRAPHS`].
     pub sources: Sources,
+    /// The package's directory, relative to the repository (`inputs.packagePath`; `"."` for its root), by
+    /// [`STAGE_GRAPHS`]: the project's files outside it are none of the package's.
+    pub package: String,
     /// The extraction's entities and relationships, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -73,6 +89,7 @@ impl<'c> Database<'c> {
             graphs: vec![],
             modules: BTreeSet::new(),
             sources: Sources::default(),
+            package: ".".to_owned(),
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
@@ -85,6 +102,9 @@ impl<'c> Database<'c> {
     /// or the graphs has none.
     pub fn read_graphs(&mut self, package: &str, graphs: &Graphs, modules: Option<&[String]>) -> Result<()> {
         options::check(package, graphs, modules)?;
+        // As the project's files are written (`./package/` is `package`), so it is compared with them.
+        let package = normalized_package(package);
+        let package = package.as_str();
         let (cx, root) = (self.cx, self.cx.root());
         let (imported, declared) = match graphs {
             Graphs::Imported(path) => (true, path.as_str()),
@@ -110,11 +130,13 @@ impl<'c> Database<'c> {
             });
             (graphs, modules, None)
         } else {
-            let directory = canonical(&path(root, package, false, false)?)?;
+            let directory = path(root, package, false, false)
+                .and_then(|directory| Ok(canonical(&directory)?))
+                .map_err(|error| failing(options::PACKAGE_PATH, None, error))?;
             let Graphs::Dumped { swift, scratch } = graphs else {
                 unreachable!("imported graphs are read above")
             };
-            let (graphs, libraries) = dumped(cx, swift, scratch.as_deref(), &directory, requested.as_ref())?;
+            let (graphs, libraries) = dumped(cx, swift, scratch.as_deref(), &directory, &manifest, requested.as_ref())?;
             (graphs, requested.unwrap_or(libraries), Some(slashed(&directory)))
         };
         let base = if imported { "." } else { package };
@@ -123,6 +145,77 @@ impl<'c> Database<'c> {
             absolute,
             base: base.to_owned(),
         };
+        self.package = package.to_owned();
+        Ok(())
+    }
+
+    /// The re-exports stage: leaves out of the graphs the declarations the package's modules re-export from outside the
+    /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
+    /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
+    /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
+    /// the modules read and those that declare something in the package's files (the project's under its directory,
+    /// never another package's beside it). Graphs imported without the package's sources (no Swift file but manifests
+    /// under its directory) can't tell, so every graph's module is the package's
+    /// and every location is in it; with its sources, a module that declares nothing there (a facade of re-exports
+    /// alone) is still the package's only when it was read.
+    pub fn separate_reexports(&mut self) -> Result<()> {
+        if self.graphs.is_empty() {
+            return Ok(());
+        }
+        // The package's own files: another package of the repository (a dependency beside it) is none of its.
+        let directory = self.package.trim_end_matches('/');
+        let files: BTreeSet<&str> = self
+            .cx
+            .files()?
+            .iter()
+            .map(String::as_str)
+            .filter(|file| matches!(directory, "" | ".") || file.strip_prefix(directory).is_some_and(|rest| rest.starts_with('/')))
+            .collect();
+        let sources = &self.sources;
+        let in_files = |uri: &str| project_file(uri, sources, &files);
+        let graphed: BTreeSet<String> = self
+            .graphs
+            .iter()
+            .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
+            .collect();
+        // The modules that declare something the compiler located in the project's files, whichever graph holds it (a
+        // module whose own graph wasn't imported included).
+        let mut sourced = BTreeSet::new();
+        for symbol in self
+            .graphs
+            .iter()
+            .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
+        {
+            if symbol["location"]["uri"].as_str().is_some_and(in_files) {
+                sourced.extend(declaring_module(symbol));
+            }
+        }
+        let without_sources = !files.iter().any(|file| swift_source(file));
+        let (package, anywhere) = if sources.absolute.is_some() {
+            (graphed, false)
+        } else if without_sources {
+            (graphed, true)
+        } else {
+            (self.modules.union(&sourced).cloned().collect(), false)
+        };
+        let reexported = leave_out_reexported(&mut self.graphs, &package, |uri| anywhere || in_files(uri));
+        for (module, sources) in reexported.iter().filter(|(module, _)| self.modules.contains(*module)) {
+            for source in sources {
+                let id = format!("swift:{module}/import {source}");
+                self.entities.push(json!({
+                    "id": id,
+                    "kind": "re-export",
+                    "label": source,
+                    "data": {
+                        "signature": format!("@_exported import {source}"),
+                        "contract": {"declaration": "re-export", "term": "re-export", "visibility": "public", "source": source},
+                    },
+                    "confidence": "authoritative",
+                }));
+                self.relationships
+                    .push(projections_extractor_sdk::relationship("contains", &format!("swift:{module}"), &id));
+            }
+        }
         Ok(())
     }
 
@@ -220,14 +313,14 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main_with(projections_extractor_sdk::Summaries::Messages, EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs `swift package dump-symbol-graph` for the package in `directory` and
 /// reads every graph it wrote, with the targets of the package's library
-/// products (from `swift package dump-package`). A run that fails after writing
+/// products (from `swift package dump-package` of its project-relative `manifest_path`). A run that fails after writing
 /// the graphs of every module the extraction reads (`requested`, else the library
 /// targets) still counts, with the failure as a warning: on Linux SwiftPM can't
 /// emit graphs for the test modules it synthesizes, and exits 1 for that alone.
@@ -236,12 +329,19 @@ fn dumped(
     swift: &str,
     scratch: Option<&str>,
     directory: &Path,
+    manifest_path: &str,
     requested: Option<&BTreeSet<String>>,
 ) -> Result<(Vec<Value>, BTreeSet<String>)> {
-    cx.require_trust()?;
+    cx.require_trust().map_err(|error| {
+        failing(
+            "Building the package's symbol graphs runs the project's code, so it needs trust: review the projection, then pass --trust",
+            None,
+            error,
+        )
+    })?;
     let mut private = None;
     let scratch = match scratch {
-        Some(scratch) => path(directory, scratch, false, true)?,
+        Some(scratch) => path(directory, scratch, false, true).map_err(|error| failing(options::SCRATCH_PATH, None, error))?,
         None => private.insert(Scratch::temporary("symbolgraph")?).0.clone(),
     };
     let package = |command: &[&str]| -> ToolCommand<'_> {
@@ -259,7 +359,9 @@ fn dumped(
         &package(&["dump-package"])
             .purpose("Evaluating the Swift package's manifest")
             .run_json()?,
-    )?;
+    )
+    .context("Not the `swift package dump-package` output this extractor reads")
+    .map_err(|error| failing(UNREAD_DUMP, Some(manifest_path), error))?;
     let libraries: BTreeSet<String> = manifest
         .products
         .iter()
@@ -276,6 +378,8 @@ fn dumped(
     .purpose("Building the package's symbol graphs")
     .run()
     .map(|output| output.stdout);
+    // A failed build is reported by its compiler errors, which the end of what SwiftPM said can leave out.
+    let root = slashed(cx.root());
     // Only a private build directory is fresh, so only its graphs are this run's.
     let (output, failure) = match dumped {
         Ok(output) => (output, None),
@@ -283,7 +387,7 @@ fn dumped(
             Some(failure) => (String::from_utf8_lossy(&failure.stdout).into_owned(), Some(error)),
             None => return Err(error),
         },
-        Err(error) => return Err(error),
+        Err(error) => return Err(build::failed(cx, &root, error)),
     };
     let written = output
         .lines()
@@ -294,21 +398,60 @@ fn dumped(
         .ok_or_else(|| anyhow!("`swift package dump-symbol-graph` wrote no symbol graphs"))
         .and_then(|folder| graphs(&folder));
     let Some(failure) = failure else {
-        return Ok((read?, libraries));
+        let graphs = read.map_err(|error| {
+            failing(
+                "swift package dump-symbol-graph wrote no symbol graphs this extractor reads: check that swift build builds the package, or import symbol graphs with inputs.symbolGraphPath",
+                None,
+                error,
+            )
+        })?;
+        return Ok((graphs, libraries));
     };
     let Ok(graphs) = read else {
-        return Err(failure);
+        return Err(build::failed(cx, &root, failure));
     };
     let written: BTreeSet<&str> = graphs.iter().filter_map(|graph| graph["module"]["name"].as_str()).collect();
     let wanted = requested.unwrap_or(&libraries);
     if wanted.is_empty() || !wanted.iter().all(|module| written.contains(module.as_str())) {
-        return Err(failure);
+        return Err(build::failed(cx, &root, failure));
     }
     cx.diagnose(&format!(
         "warning: `swift package dump-symbol-graph` failed but wrote the symbol graphs of {}: {failure:#}",
         wanted.iter().cloned().collect::<Vec<_>>().join(", ")
     ));
     Ok((graphs, libraries))
+}
+
+/// `package` (`inputs.packagePath`) as the project's files are written: no `.` or empty segment, and `"."` for the root.
+fn normalized_package(package: &str) -> String {
+    let segments: Vec<&str> = package.split('/').filter(|segment| !matches!(*segment, "" | ".")).collect();
+    if segments.is_empty() { ".".to_owned() } else { segments.join("/") }
+}
+
+/// Whether a project file is Swift source: a `.swift` file other than a package manifest (`Package.swift`, or a
+/// version-specific `Package@swift-5.9.swift`).
+fn swift_source(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.ends_with(".swift") && name != "Package.swift" && !name.starts_with("Package@swift")
+}
+
+/// Whether a symbol graph location's `uri` is one of the project's `files`: the package's directory as the compiler saw
+/// it, when it was dumped here, else any directory, for graphs generated elsewhere.
+fn project_file(uri: &str, sources: &Sources, files: &BTreeSet<&str>) -> bool {
+    let Some(path) = locations::uri_path(uri) else {
+        return false;
+    };
+    let Some(absolute) = sources.absolute.as_deref() else {
+        return path.match_indices('/').any(|(at, _)| files.contains(&path[at + 1..]));
+    };
+    let Some(relative) = path.strip_prefix(absolute).and_then(|relative| relative.strip_prefix('/')) else {
+        return false;
+    };
+    if sources.base.is_empty() || sources.base == "." {
+        files.contains(relative)
+    } else {
+        files.contains(format!("{}/{relative}", sources.base.trim_end_matches('/')).as_str())
+    }
 }
 
 /// The `symbolgraph` folder under a build directory.
@@ -331,13 +474,27 @@ fn revision_graphs(cx: &Context, folder: &str) -> Result<Vec<Value>> {
         .filter(|file| file.ends_with(".symbols.json") && file.strip_prefix(&prefix).is_some_and(|name| !name.contains('/')))
         .collect();
     if files.is_empty() {
-        bail!("{folder} holds no *.symbols.json symbol graphs in the revision");
+        return Err(fail(
+            "inputs.symbolGraphPath holds no symbol graphs: generate the *.symbols.json files there, or set it to the directory that holds them",
+            Some(Diagnostic::new(format!(
+                "{folder} holds no *.symbols.json symbol graphs in the revision"
+            ))),
+        ));
     }
     files
         .into_iter()
         .map(|file| {
-            let text = String::from_utf8(cx.read_bytes(file, MAX_GRAPH_BYTES)?).context("A symbol graph isn't UTF-8")?;
-            parse_json(&text).with_context(|| format!("{file} isn't a symbol graph"))
+            let bytes = cx.read_bytes(file, MAX_GRAPH_BYTES)?;
+            String::from_utf8(bytes)
+                .context("Not UTF-8")
+                .and_then(|text| parse_json(&text).context("Not a symbol graph"))
+                .map_err(|error| {
+                    failing(
+                        "An imported symbol graph doesn't parse: generate the symbol graphs again",
+                        Some(file),
+                        error,
+                    )
+                })
         })
         .collect()
 }

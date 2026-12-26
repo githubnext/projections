@@ -1,1 +1,1 @@
-inputs.projects must name at least one project file
+inputs.projects isn't a list of project files: set it to the .NET projects to restore. First: inputs.projects must name at least one project file

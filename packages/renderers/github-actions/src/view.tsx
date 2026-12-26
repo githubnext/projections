@@ -23,18 +23,18 @@ import type {Entity, Relationship} from '@githubnext/projections-schemas'
 import {ownViewChange, sideAbsent, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {revision, type Side} from './model.js'
-import type {Frame} from './values.js'
+import type {Frame, NeedsNote} from './values.js'
 import {TriggerCard} from './trigger.js'
 import {JobCard} from './job.js'
 import {Arrows, changedLinkEnds} from './arrows.js'
 import {useCardSizes, useStagePadding, useStageWidth, type Style} from './stage.js'
 import {direction} from './direction.js'
 import {useGraph} from './graph.js'
-import {useChooser, useLayouts} from './layouts.js'
+import {ScopeMeasure, useChooser, useLayouts} from './layouts.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {centredAcross, openingMargin} from './constants.js'
-import {hiddenNeeds} from './scope.js'
-import {layoutTravel, morphLayout, restingLayout} from './scope-morph.js'
+import {hiddenNeedsIn} from './scope.js'
+import {layoutTravel, morphLayout, restingLayout, type MovingNote} from './scope-morph.js'
 
 /** What the projection describes, for a revision without it (`AbsentDomain`). */
 export const subjectNoun = 'workflow'
@@ -58,9 +58,10 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const strength = (row: EntityChange<Entity> | EntityChange<Relationship>) =>
     !comparing || !isChanged(row) ? 0 : props.emphasis(row, row.id)
   const joined = useMemo(() => changedLinkEnds(graph.links, comparing), [graph, comparing])
-  const scope = props.scope
-  const hidden = useMemo(() => hiddenNeeds(scope, new Set(model.entities.map(row => row.id)), side), [scope, model, side])
-  const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: hidden}
+  // The whole workflow, which every scope's cards are drawn from: a layout's notes on the needs it leaves out are read
+  // from it and the jobs that layout draws, whichever scope it was laid out for.
+  const whole = props.scope?.all ?? model
+  const hidden = useMemo(() => hiddenNeedsIn(whole, new Set(model.entities.map(row => row.id)), side), [whole, model, side])
   const canvas = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const sizes = useCardSizes(
@@ -69,7 +70,9 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   )
   // The cards' text is the same whichever way they run, so its floor is known once they are measured.
   const floor = useOpeningFloor(scroller, sizes)
-  const chosen = useChooser(graph, diffGraph, sizes, floor, frame)
+  // Its cards are measured as the scope asked for draws them, with their notes whole.
+  const measuring: Frame = {props, side, comparing, strength, joined, hiddenNeeds: drawnNotes(undefined, hidden, 1)}
+  const chosen = useChooser(graph, diffGraph, sizes, floor, measuring)
   const laid = useLayouts(graph, sizes, side, chosen.chooser)
   const stagePadding = useStagePadding()
   const stageWidth = useStageWidth(scroller, graph.nodes.length > 0)
@@ -134,14 +137,15 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
     {switching, laidScope, morphing, reducedMotion: props.reducedMotion, cards: 'data-gha-node'},
     keep,
   )
-  const resting = useMemo(() => ready && restingLayout(ready.layout), [ready])
+  const resting = useMemo(
+    () =>
+      ready &&
+      restingLayout(ready.layout, ready.sizes, hiddenNeedsIn(whole, new Set(ready.graph.nodes.map(row => row.id)), side), ready.graph),
+    [ready, whole, side],
+  )
   // The graph the drawn layout was laid out for: while a new scope is laid out, the old one's cards and arrows stay drawn
   // with it, and the new scope's cards are drawn too, unplaced, so they can be measured for its layout.
   const drawnGraph = ready?.graph ?? graph
-  const nodes = useMemo(() => {
-    const asked = new Set(graph.nodes.map(row => row.id))
-    return [...graph.nodes, ...drawnGraph.nodes.filter(row => !asked.has(row.id))]
-  }, [graph, drawnGraph])
   // The cards each arrow joins, so one only the new layout draws stays on its cards while they move.
   const ends = useMemo(() => new Map(drawnGraph.links.map(link => [link.key, {from: link.from, to: link.to}])), [drawnGraph])
   const morph = useViewMorph(resting, laidScope, (from, to, mix) => (from && to ? morphLayout(from, to, mix, ends) : to), {
@@ -153,6 +157,13 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   const nowMovingTo = morph.moving ? laidScope : undefined
   if (movingTo !== nowMovingTo) setMovingTo(nowMovingTo)
   const moving = morph.frame
+  // What the move draws: the new layout's cards and arrows, and while they fade out, those only the old one drew.
+  const drawing = moving?.drawing ?? drawnGraph
+  const nodes = useMemo(() => {
+    const asked = new Set(graph.nodes.map(row => row.id))
+    return [...graph.nodes, ...drawing.nodes.filter(row => !asked.has(row.id))]
+  }, [graph, drawing])
+  const frame: Frame = {props, side, comparing, strength, joined, hiddenNeeds: drawnNotes(moving?.needs, hidden)}
   // Where the kept card stays: the drawing's offset, gone by the end of the cards' move, on its clock.
   const cameraStyle = keptViewStyle(camera.offset, morph)
   if (!graph.nodes.length) {
@@ -165,7 +176,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
   }
   const place = (id: string): CSSProperties => {
     const point = moving?.layout.points.get(id)
-    const size = sizes?.get(id) ?? ready?.sizes.get(id)
+    // As drawn: the old layout's size until the cards move, then between the two with them.
+    const size = moving?.sizes?.get(id) ?? sizes?.get(id) ?? ready?.sizes.get(id)
     if (!point || !size) return {left: 0, top: 0, visibility: 'hidden'}
     const arriving = moving?.arriving.get(id)
     return {left: point.x - size.width / 2, top: point.y - size.height / 2, ...(arriving === undefined ? {} : {opacity: arriving})}
@@ -206,8 +218,8 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
             {ready && moving && (
               <Arrows
                 layout={moving.layout}
-                sizes={ready.sizes}
-                links={drawnGraph.links}
+                sizes={moving.sizes ?? ready.sizes}
+                links={drawing.links}
                 side={side}
                 strength={strength}
                 presence={moving.arriving}
@@ -221,6 +233,27 @@ export function WorkflowView(props: RendererProps<typeof accepts>) {
           </div>
         </div>
       </div>
+      {/* After the cards, so a copy is never counted before the card it copies. */}
+      <ScopeMeasure nodes={graph.nodes} drawn={frame} frame={measuring} />
     </div>
   )
+}
+
+/**
+ * Each card's note on the needs left out, as drawn (`Frame.hiddenNeeds`): the drawn layout's (`drawn`, growing in or
+ * shrinking away while the cards move), marked with whether the scope asked for draws it (`asked`). One only the scope
+ * asked for draws, before its layout is drawn, has no room yet (`whole`: 0) and the card is measured with it all the
+ * same; measuring cards for a layout (`whole`: 1), each is drawn whole.
+ */
+function drawnNotes(
+  drawn: ReadonlyMap<string, MovingNote> | undefined,
+  asked: ReadonlyMap<string, number>,
+  whole = 0,
+): Map<string, NeedsNote> {
+  const notes = new Map<string, NeedsNote>()
+  for (const id of new Set([...(drawn?.keys() ?? []), ...asked.keys()])) {
+    const note = drawn?.get(id)
+    notes.set(id, {count: note?.count ?? asked.get(id) ?? 0, presence: note?.presence ?? whole, shown: (asked.get(id) ?? 0) > 0})
+  }
+  return notes
 }

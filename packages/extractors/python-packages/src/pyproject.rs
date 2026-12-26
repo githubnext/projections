@@ -271,8 +271,22 @@ impl Manifest {
     }
 }
 
+/// Whether `document`, a `pyproject.toml`, has a table or array that declares dependencies, empty or not.
+pub(crate) fn declares(document: &Value) -> bool {
+    let (project, tool) = (&document["project"], &document["tool"]);
+    ["dependencies", "optional-dependencies"]
+        .iter()
+        .any(|key| project.get(key).is_some())
+        || document.get("dependency-groups").is_some()
+        || ["dependencies", "group", "dev-dependencies"]
+            .iter()
+            .any(|key| tool["poetry"].get(key).is_some())
+        || tool["pdm"].get("dev-dependencies").is_some()
+        || tool["uv"].get("dev-dependencies").is_some()
+}
+
 /// One requirement string's dependency.
-fn dependency(text: &str) -> Option<Dependency> {
+pub(crate) fn dependency(text: &str) -> Option<Dependency> {
     let requirement = requirement::parse(text).filter(|_| !text.trim_start().starts_with('-'))?;
     Some(Dependency {
         name: requirement.name,

@@ -170,14 +170,14 @@ pub(super) fn copy_into(from: &Path, to: &Path, outputs: &[Value]) -> Result<()>
 /// What gives a revision extracted away from its build its build outputs:
 /// extracting the checkout in place after the step that produces them, prepare
 /// steps that produce them, or, when no CI artifact source is in use
-/// (`using_ci`), CI's extraction of it. With `--ci` or `--artifact` CI had
+/// (`using_ci`), CI's extraction of it. With `--remote` or `--artifact` CI had
 /// none, and the error leads with why (a run its `paths` filter skipped, say),
 /// so suggesting it again would send the reader in a circle.
 fn remedies(using_ci: bool) -> &'static str {
     if using_ci {
         "Extract the checkout in place after the step that produces them, or declare prepare steps in .github/projections/environment.json that produce them"
     } else {
-        "Extract the checkout in place after the step that produces them, reuse its CI extraction (--ci), or declare prepare steps in .github/projections/environment.json that produce them"
+        "Extract the checkout in place after the step that produces them, reuse its CI extraction (--remote), or declare prepare steps in .github/projections/environment.json that produce them"
     }
 }
 

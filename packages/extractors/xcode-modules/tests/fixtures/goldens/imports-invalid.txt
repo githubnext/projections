@@ -1,1 +1,1 @@
-`inputs.imports` must be a boolean
+inputs.imports isn't true or false: set it to true or false. First: `inputs.imports` must be a boolean

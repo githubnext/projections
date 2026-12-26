@@ -3,7 +3,7 @@
 
 use crate::constants::{ALIASED_VERSION, ASSETS_VERSIONS, PROJECT_TYPE};
 use anyhow::{Context as _, Result, ensure};
-use projections_extractor_sdk::{array, object, text};
+use projections_extractor_sdk::{Diagnostic, array, fail, object, text};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
@@ -72,17 +72,25 @@ impl Project {
     /// (`project.restore.projectName`).
     pub fn name(&self) -> Result<&str> {
         let assets = &self.assets;
-        ensure!(
-            ASSETS_VERSIONS.iter().any(|version| assets["version"] == *version),
-            "Unsupported NuGet assets version {}; expected version 3 or 4",
-            assets["version"]
-        );
+        if !ASSETS_VERSIONS.iter().any(|version| assets["version"] == *version) {
+            return Err(fail(
+                "This extractor doesn't read this version of NuGet's assets file: it reads versions 3 and 4",
+                Some(
+                    Diagnostic::new(format!(
+                        "Unsupported NuGet assets version {}; expected version 3 or 4",
+                        assets["version"]
+                    ))
+                    .at(&self.source, None),
+                ),
+            ));
+        }
         for log in array(assets.get("logs").unwrap_or(&json!([])), "assets.logs")? {
-            ensure!(
-                object(log, "restore log")?.get("level") != Some(&json!("Error")),
-                "NuGet assets contain restore errors: {}",
-                self.source
-            );
+            if object(log, "restore log")?.get("level") == Some(&json!("Error")) {
+                return Err(fail(
+                    "A NuGet assets file records a failed restore: restore the project again so it succeeds",
+                    Some(Diagnostic::new("NuGet assets contain restore errors").at(&self.source, None)),
+                ));
+            }
         }
         object(&assets["project"], "assets.project")?;
         object(&assets["project"]["restore"], "assets.project.restore")?;

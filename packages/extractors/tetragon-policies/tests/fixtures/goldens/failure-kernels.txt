@@ -1,1 +1,1 @@
-kernels.yaml: profiles[0].kernel "latest" is not a version
+The kernel profiles aren't as this extractor reads them: fix the profile the first error names. First: kernels.yaml: profiles[0].kernel "latest" is not a version

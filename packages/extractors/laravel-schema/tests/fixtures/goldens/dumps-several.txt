@@ -1,1 +1,1 @@
-database/schema holds dumps of several connections (database/schema/mysql-schema.sql, database/schema/sqlite-schema.sql); select one with inputs.dump
+An application's database/schema holds dumps of several connections: select one with inputs.dump. First: The dumps are database/schema/mysql-schema.sql, database/schema/sqlite-schema.sql

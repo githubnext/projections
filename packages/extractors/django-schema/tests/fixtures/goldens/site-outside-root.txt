@@ -1,1 +1,1 @@
-inputs.root must be a directory relative to the project: Path must stay within the repository: ../site
+inputs.root isn't a directory in the project: set it to the directory the Django project's packages are imported from. First: inputs.root must be a directory relative to the project: Path must stay within the repository: ../site

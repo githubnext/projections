@@ -1,4 +1,4 @@
-// The checks of what a renderer draws in its frame: legend, summary, layout, insets, opening and identifiers.
+// The checks of what a renderer draws in its frame: legend, summary, layout, insets, opening, identifiers and status icons.
 import type {Checks} from './support.js'
 import {contentChecks} from './frame/content.js'
 import {drawnChecks} from './frame/drawn.js'
@@ -13,6 +13,7 @@ import {footClearChecks} from './frame/foot-clear.js'
 import {headerCountChecks} from './frame/header-counts.js'
 import {scopeHiddenChecks} from './frame/scope-hidden.js'
 import {scopeSwitchChecks} from './frame/scope-switch.js'
+import {statusGlyphChecks} from './frame/status-glyphs.js'
 
 export const frameChecks: Pick<
   Checks,
@@ -36,6 +37,7 @@ export const frameChecks: Pick<
   | 'drawn-reported'
   | 'link-craft'
   | 'link-shape'
+  | 'status-glyphs'
 > = {
   ...contentChecks,
   ...drawnChecks,
@@ -50,4 +52,5 @@ export const frameChecks: Pick<
   ...headerCountChecks,
   ...scopeHiddenChecks,
   ...scopeSwitchChecks,
+  ...statusGlyphChecks,
 }

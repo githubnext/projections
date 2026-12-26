@@ -1,11 +1,12 @@
-import {expect, test, type Frame} from '@playwright/test'
+import {expect, test, type Frame, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {defaultThemeTokens} from '@githubnext/projections-renderer-sdk/protocol'
 
 /**
  * A graph canvas whose new scope is laid out again while a switch moves to it (its cards measured again, say) moves on
- * from the frame it drew: no card jumps, and the card kept in place stays where it was on screen.
+ * from the frame it drew: no card jumps, and the card kept in place stays where it was on screen. So does one whose new
+ * layout lands only after the move has, as on a busy machine (githubnext/projections#1528).
  */
 const kit = fileURLToPath(new URL('../', import.meta.url))
 const channel = 'graph-relayout-page-channel-0001'
@@ -99,8 +100,15 @@ function relayoutPage() {
   return built
 }
 
+/** What one frame drew: when, whether the cards' detail was widened yet, and where each card was on screen. */
+interface Sample {
+  t: number
+  suffixed: boolean
+  cards: Record<string, {x: number; y: number}>
+}
+
 declare global {
-  var samples: {t: number; suffixed: boolean; cards: Record<string, {x: number; y: number}>}[]
+  var samples: Sample[]
   var sampling: boolean
 }
 
@@ -124,10 +132,13 @@ const startSampling = (frame: Frame) =>
     requestAnimationFrame(step)
   })
 
-/** Lays the scope out again (wider cards) as soon as any card has started to move. */
-const relayOutMidMove = (frame: Frame) =>
+/**
+ * Lays the scope out again (wider cards) as soon as any card has started to move; `hold` keeps that layout back until
+ * `pk-test-release` (see graph-relayout-hold.ts).
+ */
+const relayOutMidMove = (frame: Frame, hold: boolean) =>
   frame.evaluate(
-    () =>
+    held =>
       new Promise<void>(resolve => {
         const check = () => {
           const [first, last] = [globalThis.samples[0], globalThis.samples.at(-1)]
@@ -139,12 +150,14 @@ const relayOutMidMove = (frame: Frame) =>
               return was && Math.hypot(at.x - was.x, at.y - was.y) > 2
             })
           if (moving) {
+            if (held) dispatchEvent(new Event('pk-test-hold'))
             dispatchEvent(new CustomEvent('pk-test-suffix', {detail: '-relaid-with-a-longer-prerelease-tag'}))
             resolve()
           } else requestAnimationFrame(check)
         }
         requestAnimationFrame(check)
       }),
+    hold,
   )
 
 declare global {
@@ -177,12 +190,16 @@ const still = (frame: Frame) =>
     stillFrames,
   )
 
-/** The most any card moves on screen between two frames, px, in a move this small: a jump is many times it. */
-const stepLimit = 24
-/** How far the card a switch keeps in place may drift on screen, px: rounding. */
-const keptDrift = 2
+/** The graph's scroller, busy while a layout of newer props is laid out. */
+const graph = (frame: Frame) => frame.locator('[data-projections-scroll="graph"]')
 
-test('a scope laid out again mid-move moves on from the frame drawn, the kept card where it was', async ({page}) => {
+/**
+ * Switches to Changes, lays that scope out again as soon as the cards start to move, and records every frame until the
+ * new layout has landed and the drawing is still. With `late`, the new layout lands only once the move has: on a busy
+ * machine, laying it out can take longer than the rest of the move does. The index of the last frame drawn before
+ * that layout was let land, then (`released`).
+ */
+async function switchRelaidMidMove(page: Page, late: boolean) {
   await page.setContent(await relayoutPage())
   await expect(page.frameLocator('#renderer').locator('[data-entity-id="lib"]')).toBeVisible()
   const frame = page.frames().find(found => found !== page.mainFrame())
@@ -191,21 +208,45 @@ test('a scope laid out again mid-move moves on from the frame drawn, the kept ca
   await still(frame)
   await startSampling(frame)
   await page.evaluate(() => globalThis.scopeTo(true))
-  await relayOutMidMove(frame)
+  await relayOutMidMove(frame, late)
+  let released: number | undefined
+  if (late) {
+    // The move lands while the new layout is held back.
+    await still(frame)
+    await expect(graph(frame), 'the new layout is still being laid out as the move lands').toHaveAttribute('aria-busy', 'true')
+    released = await frame.evaluate(() => {
+      dispatchEvent(new Event('pk-test-release'))
+      return globalThis.samples.length - 1
+    })
+  }
+  // The new layout has landed, and the drawing has come to rest on it.
+  await expect(graph(frame)).not.toHaveAttribute('aria-busy')
   await still(frame)
   const samples = await frame.evaluate(() => {
     globalThis.sampling = false
     return globalThis.samples
   })
+  return {samples, released}
+}
+
+/** The most any card moves on screen between two frames, px, in a move this small: a jump is many times it. */
+const stepLimit = 24
+/** How far the card a switch keeps in place may drift on screen, px: rounding. */
+const keptDrift = 2
+
+/**
+ * Checks a recording of a switch whose scope was laid out again mid-move: a card moved after `from` (the first frame
+ * drawn with the new layout's text, or the last before that layout was let land), no card jumped, and the card kept
+ * stayed.
+ */
+function movedOnWithoutJumps(samples: Sample[], from: number) {
   // The cards drawn in every frame: those both scopes draw.
   const ids = Object.keys(samples[0]?.cards ?? {}).filter(id => samples.every(sample => sample.cards[id]))
   const at = (index: number, id: string) => samples[index]?.cards[id] ?? {x: 0, y: 0}
   const apart = (a: {x: number; y: number}, b: {x: number; y: number}) => Math.hypot(a.x - b.x, a.y - b.y)
-  const relaid = samples.findIndex(sample => sample.suffixed)
   const final = samples.length - 1
-  expect(relaid, 'the scope was laid out again during the recording').toBeGreaterThan(0)
   expect(
-    Math.max(...ids.map(id => apart(at(final, id), at(relaid, id)))),
+    Math.max(...ids.map(id => apart(at(final, id), at(from, id)))),
     'a card still moved after the scope was laid out again',
   ).toBeGreaterThan(keptDrift)
   const jumps = ids.flatMap(id =>
@@ -217,4 +258,20 @@ test('a scope laid out again mid-move moves on from the frame drawn, the kept ca
   expect(jumps).toEqual([])
   const drift = (id: string) => Math.max(...samples.map((_, index) => apart(at(index, id), at(0, id))))
   expect(Math.min(...ids.map(drift)), 'the card kept in place stays where it was').toBeLessThanOrEqual(keptDrift)
+}
+
+test('a scope laid out again mid-move moves on from the frame drawn, the kept card where it was', async ({page}) => {
+  const {samples} = await switchRelaidMidMove(page, false)
+  const relaid = samples.findIndex(sample => sample.suffixed)
+  expect(relaid, 'the scope was laid out again during the recording').toBeGreaterThan(0)
+  movedOnWithoutJumps(samples, relaid)
+})
+
+test('a scope laid out again mid-move whose layout lands after the move moves on from where it landed', async ({page}) => {
+  const {samples, released} = await switchRelaidMidMove(page, true)
+  expect(
+    samples.findIndex(sample => sample.suffixed),
+    'the scope was laid out again during the move',
+  ).toBeGreaterThan(0)
+  movedOnWithoutJumps(samples, released ?? 0)
 })

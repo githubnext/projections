@@ -2,14 +2,15 @@
 //! `nestjs-routes` built-in; an extension is the defaults with stages of its own put before or after a named one, or
 //! one replaced.
 
-use crate::{Options, Routing};
+use crate::{Options, Routing, nest_packages};
 use projections_extractor_sdk::pipeline;
 
 /// Finds each TypeScript file to read and reads it.
 pub const STAGE_FILES: &str = "nestjs-routes/files";
 /// Scans each file for its imports, classes and the calls that configure an application.
 pub const STAGE_SCAN: &str = "nestjs-routes/scan";
-/// Reads the controllers and modules NestJS's decorators declare ([`Routing::packages`] names where they come from).
+/// Reads the controllers and modules NestJS's decorators declare (the packages its stage is made with name where they
+/// come from).
 pub const STAGE_CONTROLLERS: &str = "nestjs-routes/controllers";
 /// Finds each application, its global prefix and versioning, and the paths `RouterModule.register` gives modules.
 pub const STAGE_APPLICATIONS: &str = "nestjs-routes/applications";
@@ -41,15 +42,19 @@ pub fn scan_stage() -> Stage {
     Stage::new(STAGE_SCAN, |routing| routing.scan())
 }
 
-/// The controllers stage ([`STAGE_CONTROLLERS`]): each file's controllers and modules.
-pub fn controllers_stage() -> Stage {
-    Stage::new(STAGE_CONTROLLERS, |routing| routing.read_controllers())
+/// The controllers stage ([`STAGE_CONTROLLERS`]): each file's controllers and modules, NestJS's decorators those
+/// imported from `packages` ([`nest_packages`], with a team's own package that re-exports them).
+pub fn controllers_stage(packages: Vec<String>) -> Stage {
+    Stage::new(STAGE_CONTROLLERS, move |routing| routing.read_controllers(&packages))
 }
 
 /// The applications stage ([`STAGE_APPLICATIONS`]): each application's configuration, with the global prefix
-/// `global_prefix` sets in place of the code's ([`Options::global_prefix`]).
-pub fn applications(global_prefix: Option<String>) -> Stage {
-    Stage::new(STAGE_APPLICATIONS, move |routing| routing.configure(global_prefix.as_deref()))
+/// `global_prefix` sets in place of the code's ([`Options::global_prefix`]), NestJS's calls those imported from
+/// `packages` ([`nest_packages`], with a team's own) or `@nestjs/core`.
+pub fn applications(global_prefix: Option<String>, packages: Vec<String>) -> Stage {
+    Stage::new(STAGE_APPLICATIONS, move |routing| {
+        routing.configure(global_prefix.as_deref(), &packages)
+    })
 }
 
 /// The routes stage ([`STAGE_ROUTES`]): each route, resolved.
@@ -62,13 +67,14 @@ pub fn entities_stage() -> Stage {
     Stage::new(STAGE_ENTITIES, |routing| routing.draw())
 }
 
-/// The `nestjs-routes` built-in: its stages, in order, the files and applications stages given [`Options`].
+/// The `nestjs-routes` built-in: its stages, in order, the files and applications stages given [`Options`], and the
+/// controllers and applications stages [`nest_packages`].
 pub fn defaults(options: &Options) -> Pipeline {
     Pipeline::from(vec![
         files(options.sources.clone()),
         scan_stage(),
-        controllers_stage(),
-        applications(options.global_prefix.clone()),
+        controllers_stage(nest_packages()),
+        applications(options.global_prefix.clone(), nest_packages()),
         routes_stage(),
         entities_stage(),
     ])

@@ -13,7 +13,7 @@
 
 use projections_extractor_composer_dependencies::collect;
 use projections_extractor_sdk::testing::{self, golden};
-use projections_extractor_sdk::{Context, repository_files};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, repository_files};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -384,4 +384,29 @@ fn a_revision_without_composer_json_is_absent() {
     let extraction = extract_at(empty.path(), json!({}));
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["**/composer.json"]));
+}
+
+#[test]
+fn a_lockfile_composer_cant_have_written_fails_at_the_entry() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::write(root.join("composer.json"), r#"{"name": "acme/app"}"#).unwrap();
+    fs::write(
+        root.join("composer.lock"),
+        "{\n  \"packages\": [\n    {\"name\": \"psr/log\"}\n  ]\n}\n",
+    )
+    .unwrap();
+    let files = repository_files(root).unwrap();
+    let definition = json!({"id": "composer", "extractor": "composer-dependencies", "inputs": {}});
+    let error = testing::extract(&testing::context(root, definition).with_files(files), collect).unwrap_err();
+    // Its summary is the built-in's own words; what's wrong with the lockfile is its first error, at the entry.
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "The lockfile isn't one Composer writes: fix it, or run composer update to rewrite it"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("an entry of packages has no name or version").at("composer.lock", Some(3)))
+    );
 }

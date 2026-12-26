@@ -10,7 +10,10 @@ use std::path::Path;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
-use crate::{pull_request, runtime::Runner};
+use crate::{network, pull_request, runtime::Runner};
+
+/// What the Pull request… choice's accesses are part of: a command that is remote by name.
+const PULL_REQUEST_CHOICE: network::Basis = network::Basis::Command("the Pull request… choice");
 
 /// How many open pull requests are listed.
 const LIMIT: usize = 50;
@@ -71,8 +74,10 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
     }
     let environment = environment(runner)?;
     let limit = LIMIT.to_string();
-    let argv = ["gh", "pr", "list", "--state", "open", "--limit", &limit, "--json", FIELDS];
-    let listed = match pull_request::invoke(runner, &argv, &root, &environment, None) {
+    let arguments = ["pr", "list", "--state", "open", "--limit", &limit, "--json", FIELDS];
+    let listed = match network::allow(runner, PULL_REQUEST_CHOICE, "listing this repository's open pull requests with gh")
+        .and_then(|permit| pull_request::gh(runner, &permit, &arguments, &root, &environment))
+    {
         Ok(listed) => listed,
         Err(error) => {
             let message = format!("{error:#}");
@@ -91,14 +96,47 @@ pub fn pulls(runner: &Runner) -> Result<Value> {
         .map(|branch| branch.trim().to_owned());
     let current = branch.and_then(|branch| {
         branch_pull(&pulls, &branch, || {
-            let argv = [
-                "gh", "pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", FIELDS,
-            ];
-            let found = pull_request::invoke(runner, &argv, &root, &environment, None).ok()?;
+            let arguments = ["pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", FIELDS];
+            let permit = network::allow(runner, PULL_REQUEST_CHOICE, format!("asking gh for {branch}'s open pull request")).ok()?;
+            let found = pull_request::gh(runner, &permit, &arguments, &root, &environment).ok()?;
             parse(&found).first()?["number"].as_u64()
         })
     });
     Ok(json!({"available": true, "pulls": pulls, "branch": current}))
+}
+
+/// `GET /api/pulls?for=branch`: the open pull request whose head is the current branch, alone, for a view that shows it
+/// without being asked (VS Code's Viewing view). Not the Pull request… choice, so it needs remote use on, and asks
+/// nothing without it ([`crate::network`]).
+pub fn branch(runner: &Runner) -> Result<Value> {
+    let root = runner.repository_root()?;
+    let none = |reason: String| json!({"available": false, "reason": reason, "pulls": [], "branch": null});
+    if let Some(reason) = unavailable(runner, &root) {
+        return Ok(none(reason));
+    }
+    if let Some(refusal) = network::refusal(runner, network::Basis::Remote) {
+        return Ok(none(format!("asking for the current branch's pull request: {}", refusal.reason())));
+    }
+    let Ok(branch) = runner.git_text(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"]) else {
+        return Ok(none("no branch is checked out".to_owned()));
+    };
+    let branch = branch.trim().to_owned();
+    let environment = environment(runner)?;
+    let arguments = ["pr", "list", "--state", "open", "--head", &branch, "--limit", "1", "--json", FIELDS];
+    let found = network::allow(
+        runner,
+        network::Basis::Remote,
+        format!("asking gh for {branch}'s open pull request"),
+    )
+    .and_then(|permit| pull_request::gh(runner, &permit, &arguments, &root, &environment));
+    Ok(match found {
+        Ok(listed) => {
+            let pulls = parse(&listed);
+            let number = pulls.first().and_then(|pull| pull["number"].as_u64());
+            json!({"available": true, "pulls": pulls, "branch": number})
+        }
+        Err(error) => none(format!("{error:#}").lines().next().unwrap_or_default().to_owned()),
+    })
 }
 
 /// The open pull request whose head is `branch`: from the list, or, when the list is full (a repository with more open
@@ -136,19 +174,21 @@ pub fn pair(runner: &Runner, request: &Value) -> Result<Value> {
     if !present(runner) {
         let environment = environment(runner)?;
         let pull = format!("refs/pull/{number}/head");
-        let argv: Vec<String> = ["git", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "origin", &pull]
-            .iter()
-            .map(|part| (*part).to_owned())
-            .collect();
-        runner
-            .run_argv(
-                &argv,
-                &root,
-                None,
-                u64::try_from(FETCH_TIMEOUT.as_millis()).unwrap_or(u64::MAX),
-                &environment,
-            )
-            .with_context(|| format!("Couldn't fetch the head of pull request #{number}"))?;
+        let permit = network::allow(
+            runner,
+            PULL_REQUEST_CHOICE,
+            format!("fetching the head of pull request #{number} from origin"),
+        )?;
+        network::git_fetch(
+            runner,
+            &permit,
+            &[],
+            &["--quiet", "--no-tags", "--no-write-fetch-head", "origin", &pull],
+            &root,
+            &environment,
+            u64::try_from(FETCH_TIMEOUT.as_millis()).unwrap_or(u64::MAX),
+        )
+        .with_context(|| format!("Couldn't fetch the head of pull request #{number}"))?;
         ensure!(present(runner), "Couldn't fetch the head of pull request #{number}");
     }
     for reference in [format!("refs/remotes/origin/{base}"), format!("refs/heads/{base}")] {

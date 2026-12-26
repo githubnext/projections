@@ -1,1 +1,1 @@
-In policy.yaml: TracingPolicy p spec.kprobes[0].syscall must be true or false, not "false"
+A policy isn't one Tetragon loads: fix it as the first error says. First: policy.yaml:1: TracingPolicy p spec.kprobes[0].syscall must be true or false, not "false"

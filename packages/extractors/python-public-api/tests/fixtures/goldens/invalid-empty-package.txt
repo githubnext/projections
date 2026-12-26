@@ -1,1 +1,1 @@
-inputs.packages must be a nonempty string without NULs
+inputs.packages isn't a list of Python import names: set it to the packages to read, such as acme or acme.client. First: inputs.packages must be a nonempty string without NULs

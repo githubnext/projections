@@ -119,6 +119,7 @@ export function ViewToolbar({
       projection={p}
       comparator={props.comparator}
       comparisonMade={props.comparisonMade}
+      networkSources={props.networkSources}
       diagnostics={props.diagnostics}
       notices={notices}
     />

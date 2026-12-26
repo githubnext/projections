@@ -1,1 +1,1 @@
-inputs.namespace must be a nonempty string
+inputs.namespace isn't a namespace: set it to the namespace of the policies and workloads that name none. First: inputs.namespace must be a nonempty string

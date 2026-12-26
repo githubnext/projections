@@ -93,7 +93,8 @@ fn xcconfig(cx: &Context, path: &str, depth: usize) -> Result<Vec<(String, Strin
     if depth > 16 || !cx.exists(path)? {
         return Ok(values);
     }
-    for line in logical_lines(&cx.read_source(path)?) {
+    let summary = "An .xcconfig file can't be read: save it as UTF-8, at most 32 MiB";
+    for line in logical_lines(&crate::read(cx, path, summary)?) {
         let line = line.trim();
         if let Some(include) = line.strip_prefix("#include?").or_else(|| line.strip_prefix("#include")) {
             let included = include.trim().trim_matches('"');

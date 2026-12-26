@@ -2,7 +2,8 @@
 //! the built-in's default composition, through the public library alone, without changing the built-in. Its helpers
 //! are the example the README's "Extending" section shows.
 
-use projections_extractor_rails_routing::{Method, Options, Pipeline, STAGE_EVALUATE, Stage, defaults, extract};
+use projections_extractor_rails_routing::options::Options as Inputs;
+use projections_extractor_rails_routing::{Dsl, Method, Options, Pipeline, STAGE_EVALUATE, Stage, defaults, evaluate_stage, extract};
 use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
@@ -21,37 +22,41 @@ end
 
 /// The team's helpers: `api_version N do … end` scopes its routes under `vN` (path, controller module and name), and
 /// `health_check` draws the health route every service has.
-fn helpers() -> Stage {
-    Stage::new("helpers", |routing| {
-        routing.dsl.define(
-            "api_version",
-            Method::new(|mapper, expr, call, _| {
-                let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
-                let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
-                let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
-                mapper.scope_block(expr, &options, None, body)
-            }),
-        );
-        routing.dsl.define(
-            "health_check",
-            Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
-        );
-        Ok(())
-    })
+fn helpers() -> Dsl {
+    let mut dsl = Dsl::rails();
+    dsl.define(
+        "api_version",
+        Method::new(|mapper, expr, call, _| {
+            let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+            let body = call.block.as_ref().map_or(&[][..], |block| &block.body[..]);
+            let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
+            mapper.scope_block(expr, &options, None, body)
+        }),
+    );
+    dsl.define(
+        "health_check",
+        Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
+    );
+    dsl
 }
 
-/// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_EVALUATE, [helpers()])
+/// The convention on top of the built-in: its evaluate stage made with the team's helpers.
+fn compose(options: &Inputs) -> Pipeline {
+    defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers()))
 }
 
-/// The entities `pipeline` draw of an application whose routes file is `ROUTES`, by ID.
-fn entities(pipeline: Pipeline) -> serde_json::Map<String, Value> {
+/// A stage of the team's own, for compositions.
+fn mine() -> Stage {
+    Stage::new("mine", |_| Ok(()))
+}
+
+/// The entities `compose` draws of an application whose routes file is `ROUTES`, by ID.
+fn entities(compose: impl FnOnce(&Inputs) -> Pipeline) -> serde_json::Map<String, Value> {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("config")).unwrap();
     fs::write(root.path().join("config/routes.rb"), ROUTES).unwrap();
     let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
-    let extraction = testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap();
+    let extraction = testing::extract(&cx, |cx| extract(cx, compose)).unwrap();
     extraction["entities"]
         .as_array()
         .unwrap()
@@ -62,8 +67,8 @@ fn entities(pipeline: Pipeline) -> serde_json::Map<String, Value> {
 
 #[test]
 fn a_teams_routing_helpers_compose_on_the_default() {
-    let built_in = entities(defaults());
-    let extended = entities(compose());
+    let built_in = entities(defaults);
+    let extended = entities(compose);
 
     // The built-in can't know the helpers, so it lists them as unresolved.
     let unresolved: Vec<&String> = built_in.keys().filter(|id| id.starts_with("unresolved:")).collect();
@@ -90,7 +95,9 @@ fn a_teams_routing_helpers_compose_on_the_default() {
 fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
-    let error = extract(&cx, defaults().after("routes", [helpers()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("routes", [mine()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `routes`") && error.contains("rails-routes/files, rails-routes/evaluate, rails-routes/entities"),
         "{error}"
@@ -101,15 +108,14 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
 fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "rails-routes/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("routes", [helpers()]),
-    )
+            .after("routes", [mine()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `routes`, which it doesn't have"), "{error}");
@@ -118,7 +124,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Inputs::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -126,7 +132,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let checked = format!("{:#}", composition().check().unwrap_err());
     let root = tempfile::tempdir().unwrap();
     let cx = testing::trusted(root.path(), json!({"id": "routes", "extractor": "rails-routes", "inputs": {}}));
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -135,19 +141,17 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
 
 #[test]
 fn an_expansion_over_several_lines_is_at_the_helpers_line() {
-    let expansion = Stage::new("helpers", |routing| {
-        routing.dsl.define(
-            "health_check",
-            Method::new(|mapper, expr, _, _| {
-                mapper.expand(
-                    expr,
-                    "namespace :health do\n  get \"live\", to: \"probes#live\"\n  get \"ready\", to: \"probes#ready\"\nend\n",
-                )
-            }),
-        );
-        Ok(())
-    });
-    let extended = entities(defaults().before(STAGE_EVALUATE, [expansion]));
+    let mut expansion = Dsl::rails();
+    expansion.define(
+        "health_check",
+        Method::new(|mapper, expr, _, _| {
+            mapper.expand(
+                expr,
+                "namespace :health do\n  get \"live\", to: \"probes#live\"\n  get \"ready\", to: \"probes#ready\"\nend\n",
+            )
+        }),
+    );
+    let extended = entities(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(expansion)));
     for id in ["route:/health/live GET", "route:/health/ready GET"] {
         assert_eq!(extended[id]["evidence"][0]["location"]["line"], 6, "{id}");
     }

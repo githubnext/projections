@@ -1,1 +1,1 @@
-a/scenarios.json is not valid JSON: Engine rejected input: [{"code":"invalid-json","message":"expected value at line 1 column 1","path":"","severity":"error"}]
+A scenarios document doesn't parse as JSON: fix it, or leave it out with inputs.exclude. First: a/scenarios.json: The document is not valid JSON: Engine rejected input: [{"code":"invalid-json","message":"expected value at line 1 column 1","path":"","severity":"error"}]

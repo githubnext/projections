@@ -1,1 +1,1 @@
-width/TypeUses.csv: data row 1 has 3 fields, but its header has 2 columns
+A data table's row doesn't match its header: export it from OpenRewrite unchanged. First: width/TypeUses.csv: Data row 1 has 3 fields, but its header has 2 columns

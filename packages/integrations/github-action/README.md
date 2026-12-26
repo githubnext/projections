@@ -30,8 +30,8 @@ The Action only produces: every run, push or pull request, projects the commit
 the job checked out (`GITHUB_SHA`: on a pull request, GitHub's merge commit), in
 place, uploads its extractions and summarizes them. It runs no Git command and
 looks up no other run, so its outcome depends only on that commit. Comparing is
-for consumers of the artifacts: `projections compare --ci`, the viewer, VS Code
-and hosted views. This is one of the repository's
+for consumers of the artifacts: `projections compare --remote`, the viewer, VS
+Code and hosted views. This is one of the repository's
 [invariants](../../../AGENTS.md#invariants), which `test/own-commit.test.mjs`
 guards.
 
@@ -140,13 +140,13 @@ guards.
   each failed or wasn't produced, the configuration files each extraction
   recorded (such as an OpenRewrite recipe, whose changes a comparison
   attributes), and how to compare the run's extractions
-  (`projections compare --ci`) or open one (**Projections: Open Artifact…** in
-  VS Code). Repository text is escaped and can't mention anyone; details that
+  (`projections compare --remote`) or open one (**Projections: Open Artifact…**
+  in VS Code). Repository text is escaped and can't mention anyone; details that
   don't fit GitHub's limit are left out with a note. A hosted view is linked
   only when `hosted-url` is set.
 
 With `attest: true`, `actions/attest` attests the manifest (on pushes and pull
-requests from this repository), so `projections --ci --artifact DIR` can
+requests from this repository), so `projections --remote --artifact DIR` can
 authenticate a downloaded copy.
 
 `actions/upload-artifact` uploads the directory as the `projections` artifact,

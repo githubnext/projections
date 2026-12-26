@@ -55,7 +55,8 @@ pub struct Show {
     /// With --from and --png, --apng, --frames or --html, a folder laid out as .github/projections that holds the saved document's custom renderer as a built bundle (index.html and renderer.json) [default: the repository's renderer at the document's revision, else in the working tree, else a projections folder beside the document's documents/ folder]
     #[arg(long, value_name = "DIR", requires = "from")]
     pub projections: Option<PathBuf>,
-    /// With --from, draw the saved document with the custom renderer bundle in DIR (index.html, renderer.json and optional THIRD_PARTY_NOTICES.txt) when its definition names a custom renderer, whichever it names: as a pull request's comparison draws with the base branch's renderer from its push run's artifact. Only its files are served, into the sandboxed renderer frame
+    /// With --from, draw the saved document with the custom renderer bundle in DIR (index.html, renderer.json and optional THIRD_PARTY_NOTICES.txt) when its definition names a custom renderer, whichever it names: as a pull request's comparison draws with the base branch's renderer from its push run's artifact. Only its files are served, into the sandboxed renderer frame.
+    /// With --pr-artifact, the page's About this projection says it is the repository's renderer as merged on the base branch, at the comparison's base commit
     #[arg(long, value_name = "DIR", requires = "from", conflicts_with = "projections")]
     pub renderer_bundle: Option<PathBuf>,
     #[command(flatten)]

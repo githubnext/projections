@@ -5,7 +5,8 @@ import type {ComparisonMode, FilterPayload} from '@githubnext/projections-render
 import {Skip, primaryMode, until} from '../support.js'
 import type {CheckDriver} from '../catalog.js'
 import type {MotionFrame, StageSubject} from '../../types.js'
-import {motionFrame, motionRestTimeoutMs, motionWatchMs, scopeLandingTimeoutMs} from '../../constants.js'
+import {motionFrame, motionQuietMs, motionRestTimeoutMs, motionStillFrames, scopeLandingTimeoutMs} from '../../constants.js'
+import type {MotionQuiet} from '../../measure/motion.js'
 
 const changesOnly: FilterPayload = {query: '', changesOnly: true, ids: null, scope: null}
 const everything: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
@@ -65,8 +66,13 @@ export async function recordSwitch(driver: FilterDriver, filter: FilterPayload, 
     await driver.measure('motionRead')
     return undefined
   }
-  await driver.sleep(motionWatchMs)
-  // Then until it rests: on a machine that draws few frames a view change steps on for longer than it would take.
-  await until(() => driver.measure<boolean>('motionStill'), driver, motionRestTimeoutMs)
+  await driver.measure('motionLanded')
+  // Then until it has drawn nothing new for a while: a renderer that starts its move a little after the scope lands, or
+  // pauses in it, is still moving within `motionQuietMs`; on a machine that draws few frames, a move steps on for more.
+  const quiet = async () => {
+    const {quietMs, stillFrames} = await driver.measure<MotionQuiet>('motionQuiet')
+    return quietMs >= motionQuietMs && stillFrames >= motionStillFrames
+  }
+  await until(quiet, driver, motionRestTimeoutMs)
   return driver.measure<Recording>('motionRead')
 }

@@ -9,7 +9,7 @@ mod expr;
 
 use crate::ast::{Expr, Kind, Stmt};
 use crate::lex::{Lexed, Token, lex};
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 /// Keywords that open a block closed by `end`, wherever they appear.
 const OPENERS: [&str; 7] = ["do", "def", "class", "module", "begin", "case", "for"];
@@ -87,7 +87,7 @@ impl Parser<'_> {
     }
 
     fn error<T>(&self, message: &str) -> Result<T> {
-        bail!("{}:{}: {message}", self.path, self.line())
+        Err(crate::SyntaxError::at(self.path, self.line(), message))
     }
 
     fn describe(&self) -> String {
@@ -261,13 +261,13 @@ impl Parser<'_> {
             Token::Op("[") => Some("]"),
             Token::Op("{") => Some("}"),
             _ if opens => Some("end"),
-            Token::End => bail!("{}:{line}: unexpected end of file", self.path),
+            Token::End => return Err(crate::SyntaxError::at(self.path, line, "unexpected end of file")),
             _ => None,
         };
         if let Some(close) = close {
             loop {
                 match self.token() {
-                    Token::End => bail!("{}:{line}: this block is never closed", self.path),
+                    Token::End => return Err(crate::SyntaxError::at(self.path, line, "this block is never closed")),
                     Token::Op(op) if *op == close => break,
                     Token::Ident(name) if name == close => break,
                     _ => self.skip_one()?,

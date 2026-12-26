@@ -2,6 +2,7 @@
 //! manifest read without running it or from `swift package dump-package`,
 //! `Package.resolved`, and a file's imports. It registers no extractor itself.
 
+pub mod failure;
 pub mod imports;
 pub mod lexer;
 pub mod manifest;

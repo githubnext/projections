@@ -12,9 +12,15 @@ const needKind = 'precedes'
  * an alls-green job that needs ten others reads `+ 9 more needs, jobs not shown` beside the one change that touches it.
  */
 export function hiddenNeeds(scope: ScopeView | undefined, shown: ReadonlySet<string>, side: Side): Map<string, number> {
+  return scope ? hiddenNeedsIn(scope.all, shown, side) : new Map<string, number>()
+}
+
+/**
+ * How many of each shown job's needs a view of the whole document `all` leaves out (see `hiddenNeeds`), whichever scope
+ * drew it: none where it draws every job.
+ */
+export function hiddenNeedsIn(all: ScopeView['all'], shown: ReadonlySet<string>, side: Side): Map<string, number> {
   const counts = new Map<string, number>()
-  if (!scope) return counts
-  const {all} = scope
   const sides = side === 'diff' ? (['before', 'after'] as const) : [side]
   for (const row of all.relationships) {
     const ends = sides.flatMap(which => {

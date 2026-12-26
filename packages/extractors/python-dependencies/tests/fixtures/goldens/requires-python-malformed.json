@@ -19,6 +19,7 @@
   ],
   "metadata": {
     "limitations": [
+      "No dependency source was found: no lockfile or requirements files, no dependencies in pyproject.toml, and no install_requires or extras_require in setup.cfg or setup.py. The graph has only the project, which doesn't mean it has no dependencies.",
       "No lockfile was read, so dependencies show their declared ranges without resolved versions or the packages they pull in.",
       "Environment markers are recorded on relationships as `marker` but not evaluated: the graph covers every platform and Python version at once."
     ],

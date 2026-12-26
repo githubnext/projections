@@ -1,1 +1,1 @@
-command.presentation must be prose or formatted
+inputs.commands[0].presentation isn't prose or formatted: set it to one of them, or leave it out. First: command.presentation must be prose or formatted

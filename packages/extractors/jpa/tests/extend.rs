@@ -2,7 +2,7 @@
 //! on top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! stage is the example the README's "Extending" section shows.
 
-use projections_extractor_jpa::{Pipeline, STAGE_SCHEMA, Stage, defaults, extract};
+use projections_extractor_jpa::{Naming, Options, Pipeline, STAGE_SCHEMA, Stage, defaults, extract, schema_stage};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -43,25 +43,25 @@ public class Coupon {
 }
 "#;
 
-/// The team's `PhysicalNamingStrategy`: Spring Boot's names, every table prefixed with `shop_`.
-fn shop_naming() -> Stage {
-    Stage::new("shop-naming", |database| {
-        let base = database.naming.clone();
-        database.naming = base
-            .clone()
-            .tables(move |logical| format!("shop_{}", base.table(logical)))
-            .named("shop");
-        Ok(())
-    })
+/// The team's `PhysicalNamingStrategy`: the naming `base` (Spring Boot's, here), every table prefixed with `shop_`.
+fn shop_naming(base: Naming) -> Naming {
+    base.clone()
+        .tables(move |logical| format!("shop_{}", base.table(logical)))
+        .named("shop")
 }
 
-/// The convention on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_SCHEMA, [shop_naming()])
+/// The convention on top of the built-in: its schema stage made with the team's naming.
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).replace(STAGE_SCHEMA, schema_stage(shop_naming(options.naming.clone())))
 }
 
-/// The extraction `pipeline` make of the shop, with Spring Boot's naming.
-fn extraction(pipeline: Pipeline) -> Value {
+/// A stage of the team's own, for compositions.
+fn mine() -> Stage {
+    Stage::new("mine", |_| Ok(()))
+}
+
+/// The extraction `compose` makes of the shop, with Spring Boot's naming.
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     for (name, text) in [("PurchaseOrder", ORDER), ("Customer", CUSTOMER), ("Coupon", COUPON)] {
@@ -71,7 +71,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     }
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {"naming": "spring-boot"}});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 fn of_kind<'a>(extraction: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a Value> {
@@ -121,8 +121,8 @@ fn set(names: &[&str]) -> BTreeSet<String> {
 
 #[test]
 fn a_teams_naming_strategy_composes_on_the_default() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
 
     assert_eq!(
         tables(&built_in),
@@ -166,7 +166,9 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, defaults().after("tables", [shop_naming()])).unwrap_err().to_string();
+    let error = extract(&cx, |options| defaults(options).after("tables", [mine()]))
+        .unwrap_err()
+        .to_string();
     assert!(
         error.contains("a stage after `tables`") && error.contains("jpa-schema/files, jpa-schema/schema, jpa-schema/entities"),
         "{error}"
@@ -178,15 +180,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(
-        &cx,
-        defaults()
+    let error = extract(&cx, |options| {
+        defaults(options)
             .before(
                 "jpa-schema/files",
                 [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
             )
-            .after("tables", [shop_naming()]),
-    )
+            .after("tables", [mine()])
+    })
     .unwrap_err()
     .to_string();
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
@@ -195,7 +196,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -204,7 +205,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = extract(&cx, composition()).unwrap_err().to_string();
+    let error = extract(&cx, |_| composition()).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");
@@ -218,8 +219,11 @@ fn a_missing_stage_fails_before_a_snapshot_is_read() {
     let definition = json!({"id": "schema", "extractor": "jpa-schema", "inputs": {"snapshot": "snapshot.json"}});
     let cx = || testing::context(root.path(), definition.clone()).with_files(repository_files(root.path()).unwrap());
     // The snapshot isn't JSON, so reading it fails, but the composition's failure comes first.
-    let read = format!("{:#}", extract(&cx(), defaults()).unwrap_err());
+    let read = format!("{:#}", extract(&cx(), defaults).unwrap_err());
     assert!(!read.contains("which it doesn't have"), "{read}");
-    let error = format!("{:#}", extract(&cx(), defaults().after("tables", [shop_naming()])).unwrap_err());
+    let error = format!(
+        "{:#}",
+        extract(&cx(), |options| defaults(options).after("tables", [mine()])).unwrap_err()
+    );
     assert!(error.contains("a stage after `tables`, which it doesn't have"), "{error}");
 }

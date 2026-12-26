@@ -1,1 +1,1 @@
-Gemfile.lock isn't tracked and 2 gemspecs are beside it (ledger.gemspec, other.gemspec); name one with inputs.gemspec
+The lockfile isn't tracked and several gemspecs are beside it: name one with inputs.gemspec. First: Gemfile.lock isn't tracked and 2 gemspecs are beside it (ledger.gemspec, other.gemspec)

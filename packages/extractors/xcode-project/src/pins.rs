@@ -22,7 +22,7 @@ pub fn pins(cx: &Context, project: &Project, files: &[String]) -> Result<Option<
     let path = if cx.exists(&own)? { Some(own) } else { beside.cloned() };
     match path {
         Some(path) => {
-            let pins = resolved::read(&cx.read_json(&path)?)?;
+            let pins = resolved::read_file(cx, &path)?;
             Ok(Some((path, pins)))
         }
         None => Ok(None),

@@ -276,6 +276,9 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const controls = panes[paneKeys[0] ?? 'main'].controls
     const controlValues = valuesOf(controls, options.controlValues, settings.controlValues)
     const status = rendererState(renderer, panes, paneKeys)
+    // A renderer may declare controls more than once while it loads (static ones as it connects, then the document's),
+    // so what it doesn't offer is known only once it has drawn: until then its notices would come and go.
+    const seededNotices = status.status === 'ready' ? state.seeded.notices : []
 
     const selection = selectionFor(selectedId, rows, subject, interaction.pinned)
     const selectedPath = pathsOf(selection)
@@ -310,7 +313,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       rows,
       visibleRows,
       selectedRow: selectedId === null ? undefined : rows.find(row => row.id === selectedId),
-      notices: [...(options.rendererNotice ? [options.rendererNotice] : []), ...(options.notices ?? []), ...state.seeded.notices],
+      notices: [...(options.rendererNotice ? [options.rendererNotice] : []), ...(options.notices ?? []), ...seededNotices],
       rendererErrors: status.errors,
       theme,
       colorMode,

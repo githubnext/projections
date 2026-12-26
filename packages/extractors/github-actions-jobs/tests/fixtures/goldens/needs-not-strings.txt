@@ -1,1 +1,1 @@
-jobs.test.needs must be an array
+A job's needs isn't a job ID or a list of them: fix the workflow. First: .github/workflows/ci.yml: jobs.test.needs must be an array

@@ -3,6 +3,7 @@
 // The document, the engine's Worker and Wasm modules and the renderer documents are gzipped, in base64 (`Packed`), which
 // `unpackExport` inflates in the browser.
 import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projections-schemas'
+import {bytesFromBase64} from '../base64.js'
 
 /** Bytes gzipped, in base64. */
 type Packed = string
@@ -29,6 +30,11 @@ export interface ExportFile {
    */
   withheld?: string
   /**
+   * Where the custom renderer comes from, in the CLI's words, which About this projection shows: on a pull request
+   * artifact page, the repository's renderer as merged on the base branch, at the comparison's base commit.
+   */
+  origin?: string
+  /**
    * The look the page takes instead of Projections' own, for a surface it is shown in: `github`, GitHub's (a pull
    * request artifact on GitHub).
    */
@@ -50,6 +56,7 @@ export interface ExportData {
   renderers: {catalog: unknown; documents: Record<string, string>}
   custom?: string
   withheld?: string
+  origin?: string
   theme?: ExportTheme
   frames?: 'srcdoc'
   details?: 'panel'
@@ -79,6 +86,7 @@ function isExport(value: unknown): value is ExportFile {
     strings(value.renderers.documents) &&
     (value.custom === undefined || typeof value.custom === 'string') &&
     (value.withheld === undefined || typeof value.withheld === 'string') &&
+    (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || (exportThemes as readonly unknown[]).includes(value.theme)) &&
     (value.frames === undefined || value.frames === 'srcdoc') &&
     (value.details === undefined || value.details === 'panel')
@@ -110,8 +118,7 @@ export function readExport(document: Document): ExportFile {
 
 /** The bytes `packed` holds, inflated. */
 async function inflate(packed: Packed): Promise<Uint8Array<ArrayBuffer>> {
-  const bytes = Uint8Array.from(atob(packed), character => character.charCodeAt(0))
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const stream = new Blob([bytesFromBase64(packed)]).stream().pipeThrough(new DecompressionStream('gzip'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
@@ -142,6 +149,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     renderers: {catalog: file.renderers.catalog, documents: Object.fromEntries(documents)},
     ...(custom === undefined ? {} : {custom}),
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
+    ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),

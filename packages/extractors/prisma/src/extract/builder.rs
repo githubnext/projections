@@ -2,12 +2,15 @@
 
 use super::id;
 use crate::parse::Span;
-use anyhow::{Result, bail};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 pub(super) struct Builder<'a> {
     paths: &'a [String],
+    /// Whether the items come from a Prisma 8 contract, which records no source lines.
+    pub(super) contract: bool,
     pub(super) entities: Vec<Value>,
     pub(super) relationships: Vec<Value>,
     pub(super) ids: BTreeSet<String>,
@@ -15,15 +18,20 @@ pub(super) struct Builder<'a> {
 
 impl Builder<'_> {
     fn evidence(&self, span: Span) -> Value {
+        if self.contract {
+            return json!([{"kind":"prisma-contract","source":self.paths[span.file]}]);
+        }
         json!([{"kind":"prisma-schema","source":self.paths[span.file],"location":{"line":span.line}}])
     }
     fn claim(&mut self, identity: &str, span: Span) -> Result<()> {
         if !self.ids.insert(identity.to_owned()) {
-            bail!(
-                "Prisma schema at {}:{} declares {identity} more than once",
-                self.paths[span.file],
-                span.line
-            );
+            return Err(fail(
+                "The Prisma schema declares one table, column, key, index or enum twice: rename or remove one",
+                Some(
+                    Diagnostic::new(format!("The schema declares {identity} more than once"))
+                        .at(&self.paths[span.file], Some(span.line as u64)),
+                ),
+            ));
         }
         Ok(())
     }
@@ -57,6 +65,7 @@ impl<'a> Builder<'a> {
     pub(super) fn new(paths: &'a [String]) -> Self {
         Builder {
             paths,
+            contract: false,
             entities: vec![],
             relationships: vec![],
             ids: BTreeSet::new(),

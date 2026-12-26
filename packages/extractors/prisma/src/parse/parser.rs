@@ -2,7 +2,7 @@
 
 use super::ast::*;
 use super::lex::{Lexed, Token, describe};
-use anyhow::{Result, bail};
+use anyhow::Result;
 
 pub(super) struct Parser<'a> {
     pub(super) tokens: Vec<Lexed>,
@@ -36,7 +36,7 @@ impl Parser<'_> {
         token
     }
     pub(super) fn fail<T>(&self, message: impl std::fmt::Display) -> Result<T> {
-        bail!("Invalid Prisma schema at {}:{}: {message}", self.path, self.line())
+        Err(super::unparsed(self.path, self.line(), message))
     }
     pub(super) fn unexpected<T>(&self, expected: &str) -> Result<T> {
         self.fail(format!("expected {expected}, found {}", describe(self.peek())))

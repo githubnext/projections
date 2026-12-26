@@ -1,1 +1,1 @@
-mcp-server needs inputs.command (the server's argv) or inputs.configuration ({"file": ".vscode/mcp.json", "server": "<name>"})
+No MCP server is named: set inputs.command to the server's program and arguments, or inputs.configuration to a server an MCP configuration lists. First: mcp-server needs inputs.command (the server's argv) or inputs.configuration ({"file": ".vscode/mcp.json", "server": "<name>"})

@@ -12,14 +12,15 @@ documents it produces.
 Everything the CLI needs is embedded in the binary itself: the Inspector client
 and built-in renderer bundles, the default comparator and rules interpreter, the
 extractor helpers, its license, and full third-party notices. Nothing extra is
-installed alongside it. The CLI never checks for updates and only makes network
-requests when a command explicitly needs them (such as `pr` acquisition).
-Commands like `init`, `list`, `doctor`, and `extractor` never run extractors at
-all, and data-only extraction, Git capture, comparisons, batches, and Inspector
-startup require only Git. Optional language toolchains stay explicit extractor
-dependencies rather than CLI or server fallbacks. See
-[Install the CLI](setup/install.md) for platform release assets, verification
-steps, and instructions for running it as `gh projections`.
+installed alongside it. The CLI never checks for updates, and goes online only
+as the purpose of a command that is remote by name (such as `pr`) or behind a
+switch you turned on (`--remote`), saying so first; `--offline` turns it all off
+([network use](runner/network.md)). Commands like `init`, `list`, `doctor`, and
+`extractor` never run extractors at all, and data-only extraction, Git capture,
+comparisons, batches, and Inspector startup require only Git. Optional language
+toolchains stay explicit extractor dependencies rather than CLI or server
+fallbacks. See [Install the CLI](setup/install.md) for platform release assets,
+verification steps, and instructions for running it as `gh projections`.
 
 ## Pages
 
@@ -39,6 +40,8 @@ Each page below covers one part of the runner:
   scenarios, and saved extraction and comparison documents.
 - [Untrusted pull request review](runner/pull-requests.md) explains how to
   review a pull request with `pr` without executing its code.
+- [Network use](runner/network.md) lists what goes online and when, and covers
+  `--remote` and `--offline`.
 - [Caches and stores](runner/caches.md) documents the helper cache, extraction
   cache, generation store, and CI artifacts.
 - [Building the CLI](runner/building.md) walks through building from source,

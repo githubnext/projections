@@ -1,1 +1,1 @@
-NuGet assets contain restore errors: Web/obj/failed.assets.json
+A NuGet assets file records a failed restore: restore the project again so it succeeds. First: Web/obj/failed.assets.json: NuGet assets contain restore errors

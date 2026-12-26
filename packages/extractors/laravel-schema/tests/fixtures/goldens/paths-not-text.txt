@@ -1,1 +1,1 @@
-inputs.paths must be a nonempty string
+inputs.paths doesn't name directories: name the directories of more migrations, relative to the repository's root. First: inputs.paths must be a nonempty string

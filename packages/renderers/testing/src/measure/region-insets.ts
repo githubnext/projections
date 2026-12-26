@@ -6,6 +6,7 @@ import {acrossBand, bandsIn, paints, transparent} from './bands.js'
 import {ownText} from './own-text.js'
 import {clippedAway} from './clipped.js'
 import {insetSlop, offsetSlop, rectSlop, regionInset, roughPxQuoteScale} from '../constants.js'
+import {offSystem} from './off-system.js'
 export {regionInset} from '../constants.js'
 
 /** The color a shadow is drawn in: its color function or keyword, `currentColor` when it names none. */
@@ -114,15 +115,18 @@ function lineBoxes(node: Text, region: Element): LineBox[] {
  * above and below (`bandOf`: a table's header and rows) are measured the same way at their top and bottom, so a heading
  * wrapped onto three lines can't touch the header's lines. Text on one line, a row's label centred in its height, is
  * not checked; nor is the end of a line, which an ellipsis may cut, nor an inline-level region (a chip or pill wrapping
- * in its line).
+ * in its line), nor a region in a subtree marked off the design system (`offSystem`), nor text in one inside a region.
  */
 export function flushText(root: Element = document.body): FlushText[] {
   const regions = new Map<Element, {top: number; bottom: number; left?: number; band?: true}>()
+  const exempt = offSystem(root)
   for (const element of root.querySelectorAll('[data-change]')) {
     const edges = regionOf(element)
-    if (edges && visible(element)) regions.set(element, edges)
+    if (edges && !exempt(element) && visible(element)) regions.set(element, edges)
   }
-  for (const [element, edges] of bandsIn(root)) if (!regions.has(element)) regions.set(element, {...edges, band: true})
+  for (const [element, edges] of bandsIn(root)) {
+    if (!regions.has(element) && !exempt(element)) regions.set(element, {...edges, band: true})
+  }
   const found: FlushText[] = []
   for (const [region, edges] of regions) {
     const box = region.getBoundingClientRect()
@@ -133,6 +137,7 @@ export function flushText(root: Element = document.body): FlushText[] {
         ? acrossBand(line, box)
         : line.top >= box.top - rectSlop && line.bottom <= box.bottom + rectSlop && line.left >= box.left - rectSlop
     const lines = ownText(region, edges.band === true)
+      .filter(node => !exempt(node))
       .flatMap(node => lineBoxes(node, region))
       .filter(inside)
     const scale = drawnScale(region)

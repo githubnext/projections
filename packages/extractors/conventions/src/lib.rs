@@ -1,22 +1,19 @@
 //! The one `inputs.conventions` shape every built-in reads (`docs/contracts/conventions.md`): a team's conventions as
-//! data, tier 1, or as CEL hooks, tier 2, with no code and no `--trust`. Sections mean the same in every built-in that
-//! reads them: [`fields`] (data a built-in draws on its items) is shared by all of them, [`naming`] by the database
-//! built-ins whose ORM derives table and column names, and [`tags`] are the documentation tags (`/// @pii`) the
-//! database built-ins read as a field's source.
+//! data, with no code and no `--trust`. Sections mean the same in every built-in that reads them: [`fields`] (data a
+//! built-in draws on its items) is shared by all of them, [`naming`] by the database built-ins whose ORM derives table
+//! and column names, and [`tags`] are the documentation tags (`/// @pii`) the database built-ins read as a field's
+//! source. Anything data can't say is a stage in the team's own extractor, in its own language.
 //!
-//! Each built-in reads its conventions twice: when its definition loads, so an unknown convention or an ill-typed hook
-//! fails, naming it, and when it extracts, where each convention builds a stage of its library's. The hooks run on the
-//! rules interpreter ([`projections_extractor_sdk::hooks`]), linked natively: the same interpreter, checker and cost
-//! meter as comparator files, with nothing that reads files, runs programs or reaches the network.
+//! Each built-in reads its conventions twice: when its definition loads, so an unknown convention fails, naming it, and
+//! when it extracts, where each convention builds a stage of its library's.
 
 pub mod constants;
 pub mod fields;
 pub mod naming;
 pub mod tags;
 
-pub use projections_extractor_sdk::hooks::{DEFAULT_BUDGET, Environment, Hook, Meter, Scope, Ty, list, map};
-
 use constants::INPUT;
+use projections_extractor_sdk::{Diagnostic, Failed};
 use serde_json::{Map, Value};
 use std::fmt;
 
@@ -39,13 +36,6 @@ impl Problems {
         });
     }
 
-    /// The rules interpreter's diagnostics about a hook, each at its own pointer.
-    pub fn diagnostics(&mut self, failure: projections_extractor_sdk::hooks::Failure) {
-        for diagnostic in failure {
-            self.push(&diagnostic.path, diagnostic.message);
-        }
-    }
-
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -54,7 +44,20 @@ impl Problems {
     pub fn or<T>(self, value: T) -> Result<T, Problems> {
         if self.is_empty() { Ok(value) } else { Err(self) }
     }
+
+    /// The failure a built-in reports for conventions with these problems, the definition's or those given to its
+    /// stages by hand: a summary in the built-in's words ([`INVALID`]), the problems the first error's message, which
+    /// stays in the run's log.
+    pub fn invalid(&self) -> Failed {
+        Failed {
+            summary: INVALID.to_owned(),
+            first: Some(Diagnostic::new(self.to_string())),
+        }
+    }
 }
+
+/// The summary of a definition whose conventions aren't valid ([`Problems::invalid`]).
+pub const INVALID: &str = "inputs.conventions isn't valid: fix the convention the first error names";
 
 impl fmt::Display for Problems {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -133,21 +136,10 @@ pub(crate) fn identifier(name: &str) -> bool {
         && name.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
 }
 
-/// A hook's source at `at`: a string of at most [`constants::MAX_HOOK_LENGTH`] characters.
-pub(crate) fn hook_source<'a>(value: &'a Value, at: &str, problems: &mut Problems) -> Option<&'a str> {
-    match value.as_str() {
-        Some(source) if source.chars().count() <= constants::MAX_HOOK_LENGTH && !source.trim().is_empty() => Some(source),
-        Some(source) if source.trim().is_empty() => {
-            problems.push(at, "Expected a CEL expression, not an empty string");
-            None
-        }
-        Some(_) => {
-            problems.push(at, format!("A hook is at most {} characters", constants::MAX_HOOK_LENGTH));
-            None
-        }
-        None => {
-            problems.push(at, "Expected a CEL expression, as a string");
-            None
-        }
-    }
+/// What's wrong with a definition that still gives a CEL hook, `key` (`value` or `name`): hooks were removed, and a
+/// stage in the team's own extractor does what they did.
+pub(crate) fn removed(key: &str) -> String {
+    format!(
+        "Conventions no longer take CEL hooks, so `{key}` was removed: use a stage in your own extractor, in your own language, instead"
+    )
 }

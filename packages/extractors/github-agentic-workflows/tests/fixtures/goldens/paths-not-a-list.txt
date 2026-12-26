@@ -1,1 +1,1 @@
-inputs.paths must be an array
+inputs.paths isn't a list of globs: set it to the globs of the workflow files, such as .github/workflows/*.md. First: inputs.paths must be an array

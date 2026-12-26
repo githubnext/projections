@@ -1,1 +1,1 @@
-Invalid SCIP index: Unexpected EOF
+The SCIP index doesn't parse: generate it again with the project's SCIP indexer. First: index.scip: Invalid SCIP index: Unexpected EOF

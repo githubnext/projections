@@ -4,6 +4,7 @@
 
 use projections_extractor_github_agentic_workflows::collect;
 use projections_extractor_sdk::testing::{self, golden};
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -208,11 +209,34 @@ fn a_revision_without_workflows_is_absent_and_names_the_globs_that_select_none()
     assert_eq!(absent["entities"], json!([]));
     assert_eq!(absent["missingInputs"], json!([".github/workflows/*.md"]));
     normalize(&absent);
+    // Markdown beside the Actions workflows that isn't an agentic workflow (documentation without front matter, a
+    // README, a shared component) leaves them absent too, so a change adding the first workflow adds the subject.
+    let documented = tempfile::tempdir().unwrap();
+    let workflows = documented.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(
+        workflows.join("labeler.md"),
+        "# Issue-Labeler Workflows\n\nWhat each labeler does.\n",
+    )
+    .unwrap();
+    fs::write(workflows.join("README.md"), "---\non: issues\n---\nDocuments the workflows.\n").unwrap();
+    fs::write(workflows.join("shared.md"), "---\ntools:\n  github:\n---\nShared instructions.\n").unwrap();
+    let documentation = extract(documented.path(), json!({})).unwrap();
+    assert_eq!(documentation["presence"], "absent", "{documentation}");
+    assert_eq!(documentation["missingInputs"], json!([".github/workflows/*.md"]));
+    fs::write(workflows.join("triage.md"), "---\non: issues\n---\nTriage the issue.\n").unwrap();
+    assert_eq!(extract(documented.path(), json!({})).unwrap()["presence"], "present");
     // With some workflows, a glob that selects none is named but the workflows are present.
     let root = fixtures().join("docs-bot/after");
     let partial = extract(&root, json!({"paths": [".github/workflows/*.md", "agents/*.md"]})).unwrap();
     assert_eq!(partial["presence"], "present");
     assert_eq!(partial["missingInputs"], json!(["agents/*.md"]));
     assert!(!partial["entities"].as_array().unwrap().is_empty());
-    assert!(extract(&root, json!({"paths": []})).is_err());
+    // An invalid input fails in the built-in's own words.
+    let failed = Failed::summarized(&extract(&root, json!({"paths": []})).unwrap_err(), Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "inputs.paths isn't a list of globs: set it to the globs of the workflow files, such as .github/workflows/*.md"
+    );
+    assert_eq!(failed.first, Some(Diagnostic::new("inputs.paths must name at least one glob")));
 }

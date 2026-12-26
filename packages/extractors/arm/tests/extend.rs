@@ -2,7 +2,9 @@
 //! built-in's default composition, through the public library alone, without changing the built-in. Its stages are the
 //! examples the README's "Extending" section shows.
 
-use projections_extractor_arm::{Options, Pipeline, SENSITIVE, STAGE_REFERENCES, STAGE_RESOURCES, Stage, defaults, extract, lookup};
+use projections_extractor_arm::{
+    Options, Pipeline, SENSITIVE, STAGE_REFERENCES, STAGE_RESOURCES, Secrets, Stage, back_references, defaults, extract, lookup, resources,
+};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -14,11 +16,10 @@ const VAULT: &str =
     "/subscriptions/4f6c2b1e-9a3d-4c57-8e21-6b0d9f3a7c45/resourcegroups/rg-shop-prod/providers/microsoft.keyvault/vaults/kv-shop-prod";
 
 /// The team's secret naming: a property whose name has `pepper` in it holds the pepper its passwords are hashed with.
-fn peppers() -> Stage {
-    Stage::new("peppers", |database| {
-        database.secrets.words.push("pepper".into());
-        Ok(())
-    })
+fn peppers() -> Secrets {
+    let mut secrets = Secrets::default();
+    secrets.words.push("pepper".into());
+    secrets
 }
 
 /// The team's convention: a resource's `keyVault` tag names the vault it reads its secrets from, which its properties
@@ -38,10 +39,11 @@ fn vaults() -> Stage {
     })
 }
 
-/// The conventions on top of the built-in.
+/// The conventions on top of the built-in: its resources stage made with the team's secret naming, and a stage after
+/// the references stage.
 fn compose(options: &Options) -> Pipeline {
     defaults(options)
-        .before(STAGE_RESOURCES, [peppers()])
+        .replace(STAGE_RESOURCES, resources(peppers(), back_references()))
         .after(STAGE_REFERENCES, [vaults()])
 }
 

@@ -5,7 +5,7 @@
 // request, GitHub's merge commit), in place, so extractors read what the job
 // installed and built. It runs no Git command and looks up no other run: what
 // it produces depends only on that commit. Comparing is for consumers of the
-// artifact, such as `projections compare --ci`.
+// artifact, such as `projections compare --remote`.
 import {spawnSync} from 'node:child_process'
 import {appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import path from 'node:path'

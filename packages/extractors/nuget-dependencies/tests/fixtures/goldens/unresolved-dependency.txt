@@ -1,1 +1,1 @@
-Unresolved NuGet dependency Example.Missing in net9.0
+A NuGet assets file isn't one this extractor reads: restore the project again to write it. First: Web/obj/unresolved.assets.json: Unresolved NuGet dependency Example.Missing in net9.0

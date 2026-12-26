@@ -1,1 +1,1 @@
-inputs.layout is sqitch; it can be flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, reylo, numbered
+inputs.layout isn't a layout this extractor reads: set it to flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, reylo or numbered, or leave it out to detect it. First: inputs.layout is sqitch; it can be flyway, golang-migrate, dbmate, goose, liquibase, atlas, dbup, reylo, numbered

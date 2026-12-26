@@ -1,1 +1,1 @@
-a/scenarios.json: scenarios[0].id must be filename-safe: letters, digits, `.`, `_` and `-`
+A scenarios document doesn't follow the projections.scenarios format: fix what the first error names. First: a/scenarios.json: scenarios[0].id must be filename-safe: letters, digits, `.`, `_` and `-`

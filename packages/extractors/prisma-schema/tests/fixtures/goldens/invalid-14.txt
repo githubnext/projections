@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:6: @default requires a value of enum E
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:6: @default requires a value of enum E

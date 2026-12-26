@@ -1,1 +1,1 @@
-Cargo resolved rope 1.0.0 more than once from git+https://example.com/acme/rope?rev=bbbb#bbbb0000
+Cargo resolved one version of a package more than once from one source, which this extractor can't tell apart: depend on one revision of it. First: Cargo resolved rope 1.0.0 more than once from git+https://example.com/acme/rope?rev=bbbb#bbbb0000

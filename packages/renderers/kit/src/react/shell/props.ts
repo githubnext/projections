@@ -17,7 +17,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {EntityChange, SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange, SentenceSplitter, SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts, SummaryNounsOf} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -330,6 +330,12 @@ export interface MountOptions {
         context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>
         groups?: boolean
       }
+  /**
+   * Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of
+   * your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A
+   * `SentenceSplitterProvider`, or a component's own `sentenceSplitter`, still wins where given.
+   */
+  sentenceSplitter?: SentenceSplitter
   /**
    * Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over
    * elements carrying `data-entity-id` (default on). `false` opts out and

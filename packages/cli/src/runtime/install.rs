@@ -107,6 +107,16 @@ impl Install {
         })
     }
 
+    /// Whether any step would run: one whose last run in `records` isn't current for its key in `keys`. A workspace
+    /// that already holds the commit's install runs none, so it needs no network.
+    pub(super) fn due(&self, keys: &std::collections::BTreeMap<String, String>, records: &crate::environment::Records) -> bool {
+        let recorded = records.load();
+        self.environment
+            .prepare
+            .iter()
+            .any(|step| !crate::environment::current(&recorded["steps"][&step.id], &keys[&step.id]))
+    }
+
     /// The first package manager a step runs that isn't on `path` (the search path installs run with): what is
     /// missing and how to get it, said the same way wherever it is missing.
     /// Only a step that will run needs its package manager: the first due one (whose last run in `records` isn't

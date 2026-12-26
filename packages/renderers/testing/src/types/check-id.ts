@@ -45,6 +45,7 @@ export type CheckId =
   | 'link-routes'
   | 'link-craft'
   | 'link-shape'
+  | 'status-glyphs'
   | 'touching'
   | 'repeated-headers'
   | 'status-bands'

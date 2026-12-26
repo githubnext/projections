@@ -1,1 +1,1 @@
-The anchor "../outside" isn't within the project; name it relative to the project
+inputs.helm.chart isn't within the project: set it relative to the project's root. First: The anchor "../outside" isn't within the project; name it relative to the project

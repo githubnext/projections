@@ -14,11 +14,11 @@ projections_extractor_swift_packages::extract(cx, projections_extractor_swift_pa
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_swift_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -42,12 +42,14 @@ serde_json = "1"
   running it), `DumpPackage` (SwiftPM's own evaluation, with trust) or
   `Imported` (dump-package output the revision holds). `requires_trust(inputs)`
   is the built-in's trust rule.
-- `read(cx, root, mode)` reads the package in `root` and, breadth first, every
-  local package it depends on inside the project: a `Package` each, with its
-  directory (`dir`), its directory relative to the root package's (`place`), its
-  `Manifest` and how it was read (`Read`). `statically(cx, dir)` and
-  `dumped(cx, top, dir, swift)` read one manifest; `local_dir(dir, path)` is the
-  directory a local dependency names, and `join(dir, name)` a file in one.
+- `read(cx, root, mode)` reads the package in `root` (checked and normalized as
+  `inputs.root` is, `.` for the project's root, and `mode` as its inputs are,
+  before anything is read) and, breadth first, every local package it depends on
+  inside the project: a `Package` each, with its directory (`dir`), its
+  directory relative to the root package's (`place`), its `Manifest` and how it
+  was read (`Read`). `statically(cx, dir)` and `dumped(cx, top, dir, swift)`
+  read one manifest; `local_dir(dir, path)` is the directory a local dependency
+  names, and `join(dir, name)` a file in one.
 - `limitations(cx, packages)` names the version-specific manifests
   (`Package@swift-6.0.swift`) that reading the manifests statically leaves out.
 - `target_id(package, name)`, `product_id(package, name)` and
@@ -127,7 +129,7 @@ fn layers() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_swift_packages::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()]))
+    projections_extractor_swift_packages::run(|options| defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [layers()]))
 }
 ```
 

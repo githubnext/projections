@@ -11,8 +11,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 impl Routing<'_> {
     /// Adds to each controller the handlers of the classes it extends, the nearest first, those it overrides left out;
-    /// a base class that isn't among the files read, or that several share the name of, is a warning.
-    pub fn inherit(&mut self) {
+    /// a base class that isn't among the files read, or that several share the name of, is a warning. A base class's
+    /// decorators are NestJS's when imported from one of `packages` ([`crate::nest_packages`] and a team's own).
+    pub fn inherit(&mut self, packages: &[String]) {
         // Every class by name, once, so finding a controller's class and each ancestor never searches every file.
         let mut index: BTreeMap<&str, Vec<(&SourceFile, &Class)>> = BTreeMap::new();
         for file in &self.files {
@@ -26,12 +27,12 @@ impl Routing<'_> {
             let Some((_, class)) = own.into_iter().find(|(file, _)| file.path == controller.file) else {
                 continue;
             };
-            self.extend(controller, class, &index);
+            self.extend(controller, class, &index, packages);
         }
         self.controllers = controllers;
     }
 
-    fn extend(&self, controller: &mut Controller, class: &Class, index: &BTreeMap<&str, Vec<(&SourceFile, &Class)>>) {
+    fn extend(&self, controller: &mut Controller, class: &Class, index: &BTreeMap<&str, Vec<(&SourceFile, &Class)>>, packages: &[String]) {
         // Each member name met so far, nearest class first: `None` once a handler decides it, else the undecorated
         // method that overrides whatever an ancestor declares under it, which NestJS reads and finds no route on.
         let mut members: BTreeMap<String, Option<String>> = BTreeMap::new();
@@ -70,7 +71,7 @@ impl Routing<'_> {
                 return;
             }
             seen.push(parent.name.clone());
-            let nest = Nest::of(&file.scanned.imports, &self.packages);
+            let nest = Nest::of(&file.scanned.imports, packages);
             for method in parent.methods.iter().filter(|method| !method.is_static) {
                 let shadow = match members.get(&method.name) {
                     Some(None) => continue,

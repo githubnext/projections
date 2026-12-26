@@ -1,1 +1,1 @@
-Output for "bad" contains non-text control characters
+A command printed control characters, which an extraction can't hold: have it print plain text, without terminal formatting. First: Output for "bad" contains non-text control characters

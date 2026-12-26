@@ -2,9 +2,9 @@
 
 use crate::folders::SNAPSHOT;
 use crate::journal::JOURNAL;
-use anyhow::{Context as _, Result};
+use anyhow::Result;
 pub use projections_extractor_sdk::parent as directory;
-use projections_extractor_sdk::{basename, project_path};
+use projections_extractor_sdk::{Diagnostic, basename, fail, project_path};
 
 pub const CONFIGS: [&str; 7] = [
     "drizzle.config.ts",
@@ -194,12 +194,22 @@ pub fn discovered(files: &[String]) -> Vec<String> {
 /// Resolve a literal `out` relative to the config, defaulting to `./drizzle`.
 pub fn config_folder(config: &str, source: &str) -> Result<String> {
     let out = configured_out(source).unwrap_or_else(|| DEFAULT_OUT.to_owned());
-    output_path(directory(config), &out).with_context(|| format!("{config} writes its migrations to {out}, outside the project"))
+    output_path(directory(config), &out).ok_or_else(|| {
+        fail(
+            "The drizzle-kit config writes its migrations outside the project: set inputs.out to the migrations folder",
+            Some(Diagnostic::new(format!("It writes its migrations to {out}, outside the project")).at(config, None)),
+        )
+    })
 }
 
 /// Resolve an explicit `inputs.out` relative to the project root.
 pub fn named(out: &str) -> Result<String> {
-    output_path(".", out).with_context(|| format!("inputs.out names {out}, outside the project"))
+    output_path(".", out).ok_or_else(|| {
+        fail(
+            "inputs.out names a folder outside the project: name the migrations folder, relative to the project",
+            Some(Diagnostic::new(format!("inputs.out names {out}, outside the project"))),
+        )
+    })
 }
 
 #[cfg(test)]

@@ -1,1 +1,1 @@
-Prisma requires inputs.schema, inputs.schemas, or repository .prisma files
+inputs.schemas names no schema: name a schema file or folder, or leave it out to read every .prisma file. First: inputs.schemas is an empty list

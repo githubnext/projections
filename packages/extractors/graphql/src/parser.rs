@@ -8,10 +8,11 @@ use crate::syntax::{
     Definition, DirectiveDefinition, Document, EnumValue, Field, InputValue, Location, SchemaDefinition, TypeDefinition, TypeKind, TypeRef,
 };
 use anyhow::{Result, bail};
+use projections_extractor_sdk::{Diagnostic, fail};
 
-/// The definitions of the GraphQL document `source`, read from `file`. A syntax error names the file and line.
+/// The definitions of the GraphQL document `source`, read from `file`. A syntax error fails at the file and line.
 pub fn parse(file: &str, source: &str) -> Result<Document> {
-    let tokens = lex(source).map_err(|error| anyhow::anyhow!("{file}: {error}"))?;
+    let tokens = lex(source).map_err(|error| syntax(file, &error))?;
     let mut parser = Parser {
         file,
         tokens,
@@ -20,12 +21,29 @@ pub fn parse(file: &str, source: &str) -> Result<Document> {
     };
     let mut definitions = vec![];
     while parser.peek().is_some() {
-        definitions.push(parser.definition().map_err(|error| anyhow::anyhow!("{file}: {error}"))?);
+        definitions.push(parser.definition().map_err(|error| syntax(file, &error))?);
     }
     Ok(Document {
         file: file.to_owned(),
         definitions,
     })
+}
+
+/// The failure of `file`'s syntax `error`, as the lexer and parser say it (`line 3: expected …`), at its line.
+fn syntax(file: &str, error: &anyhow::Error) -> anyhow::Error {
+    let message = format!("{error:#}");
+    let located = message
+        .strip_prefix("line ")
+        .and_then(|rest| rest.split_once(": "))
+        .and_then(|(line, rest)| Some((line.parse::<u64>().ok()?, rest)));
+    let first = match located {
+        Some((line, rest)) => Diagnostic::new(rest).at(file, Some(line)),
+        None => Diagnostic::new(message.as_str()).at(file, None),
+    };
+    fail(
+        "A GraphQL file doesn't parse: fix its syntax, or leave it out with inputs.exclude",
+        Some(first),
+    )
 }
 
 pub(crate) struct Parser<'a> {

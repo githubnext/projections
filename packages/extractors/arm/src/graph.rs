@@ -12,8 +12,8 @@ pub use references::{references, resolve};
 pub use resources::{KIND_RESOURCE, KIND_RESOURCE_GROUP, action, listed, resource_entity};
 
 use crate::resource_id::ResourceId;
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::relationship;
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -52,13 +52,21 @@ pub fn succeeded(document: &Value) -> Result<&Value> {
     };
     for level in [document, result] {
         if let Some(error) = level.get("error").filter(|e| !e.is_null()) {
-            bail!("What-if failed: {}", error["message"].as_str().unwrap_or("unknown error"));
+            return Err(fail(
+                "Azure's what-if failed: fix what the first error says, then run it again",
+                Some(Diagnostic::new(format!(
+                    "What-if failed: {}",
+                    error["message"].as_str().unwrap_or("unknown error")
+                ))),
+            ));
         }
-        if let Some(status) = level["status"].as_str() {
-            ensure!(
-                status.eq_ignore_ascii_case("Succeeded"),
-                "What-if status is {status}, not Succeeded"
-            );
+        if let Some(status) = level["status"].as_str()
+            && !status.eq_ignore_ascii_case("Succeeded")
+        {
+            return Err(fail(
+                "The what-if didn't succeed: save its result again once it has",
+                Some(Diagnostic::new(format!("What-if status is {status}, not Succeeded"))),
+            ));
         }
     }
     Ok(result)

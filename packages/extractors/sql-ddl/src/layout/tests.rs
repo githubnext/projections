@@ -150,7 +150,7 @@ fn a_reylo_lock_it_can_t_read_fails() {
         ("migrations: init.sql\n", "migrations aren't a list"),
         (
             "migrations:\n  - checksum: 1a2b3c4d\n",
-            "entry 1 of reylo/reylo.lock's migrations has no name",
+            "reylo/reylo.lock: entry 1 of its migrations has no name",
         ),
         ("migrations: [\n", "Invalid YAML"),
     ] {

@@ -1,1 +1,1 @@
-Invalid Prisma schema at schema.prisma:3: @index has no argument `sorting`
+The Prisma schema isn't valid: fix the declaration the first error names. First: schema.prisma:3: @index has no argument `sorting`

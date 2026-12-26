@@ -1,8 +1,8 @@
 //! The built-in's inputs, read once from the definition ([`options`]) into the typed [`Options`] a composition is built
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
-use anyhow::{Result, bail, ensure};
-use projections_extractor_sdk::{input, repository_path, strings, text};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail, input, repository_path, strings, text};
 use serde_json::{Value, json};
 
 /// Where the index comes from: exactly one of `inputs.index` and `inputs.indexer`.
@@ -42,14 +42,20 @@ pub(crate) const NO_SOURCE: &str = "Set inputs.indexer to the project's SCIP ind
 /// then exactly one of `inputs.index` and `inputs.indexer`.
 pub fn options(definition: &Value) -> Result<Options> {
     let inputs = &definition["inputs"];
-    let root = input(definition, "root", Some("."))?.to_owned();
+    let root = input(definition, "root", Some("."))
+        .map_err(|error| invalid_root(&error))?
+        .to_owned();
     index_root(&root)?;
     let has = |name: &str| inputs.get(name).is_some_and(|value| !value.is_null());
     let source = match (has("indexer"), has("index")) {
-        (true, true) => bail!("Set inputs.indexer or inputs.index, not both"),
-        (false, false) => bail!(NO_SOURCE),
-        (false, true) => Source::Index(text(&inputs["index"], "inputs.index")?.to_owned()),
-        (true, false) => Source::Indexer(strings(&inputs["indexer"], "inputs.indexer")?),
+        (true, true) => return Err(fail("Set inputs.indexer or inputs.index, not both", None)),
+        (false, false) => return Err(no_source()),
+        (false, true) => Source::Index(
+            text(&inputs["index"], "inputs.index")
+                .map_err(|error| invalid_index(&error))?
+                .to_owned(),
+        ),
+        (true, false) => Source::Indexer(strings(&inputs["indexer"], "inputs.indexer").map_err(|error| invalid_indexer(&error))?),
     };
     check_source(&source)?;
     Ok(Options {
@@ -61,14 +67,47 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// The directory `root` as a repository path (`""` for the repository's root), checked as `inputs.root` is. The index
 /// and documents stages read it so.
 pub(crate) fn index_root(root: &str) -> Result<String> {
-    repository_path(text(&json!(root), "inputs.root")?)
+    text(&json!(root), "inputs.root")
+        .and_then(repository_path)
+        .map_err(|error| invalid_root(&error))
+}
+
+/// The failure of a definition that names neither an index nor an indexer.
+pub(crate) fn no_source() -> anyhow::Error {
+    fail(NO_SOURCE, None)
+}
+
+/// The failure of an `inputs.root` that doesn't name a directory in the repository, for `error`.
+fn invalid_root(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.root isn't a directory in the repository: set it to the project's directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The failure of an `inputs.index` that isn't a file's path, for `error`.
+fn invalid_index(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.index isn't a file's path: set it to the SCIP index's path, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The failure of an `inputs.indexer` that isn't a command, for `error`.
+fn invalid_indexer(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.indexer isn't a command: set it to the indexer's program and its arguments, one string each",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }
 
 /// That `source` is what its input must be: an index's path a nonempty string without NULs, an indexer's argv nonempty
 /// strings without NULs, at least one. The index stage checks it so too.
 pub(crate) fn check_source(source: &Source) -> Result<()> {
     match source {
-        Source::Index(path) => text(&json!(path), "inputs.index").map(|_| ()),
+        Source::Index(path) => text(&json!(path), "inputs.index")
+            .map(|_| ())
+            .map_err(|error| invalid_index(&error)),
         Source::Indexer(argv) => check_indexer(argv),
     }
 }
@@ -77,8 +116,10 @@ pub(crate) fn check_source(source: &Source) -> Result<()> {
 /// checks it so too.
 pub(crate) fn check_indexer(argv: &[String]) -> Result<()> {
     for argument in argv {
-        text(&json!(argument), "inputs.indexer")?;
+        text(&json!(argument), "inputs.indexer").map_err(|error| invalid_indexer(&error))?;
     }
-    ensure!(!argv.is_empty(), "inputs.indexer must be a nonempty argv");
+    if argv.is_empty() {
+        return Err(invalid_indexer(&anyhow::anyhow!("inputs.indexer must be a nonempty argv")));
+    }
     Ok(())
 }

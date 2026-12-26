@@ -43,11 +43,22 @@ internal static class DotnetValues
     {
         if (request.Inputs.TryGetPropertyValue(name, out var value) && value is not null)
         {
-            return Text(value, $"inputs.{name}");
+            try
+            {
+                return Text(value, $"inputs.{name}");
+            }
+            catch (InvalidOperationException error)
+            {
+                throw InvalidInput(name, error.Message);
+            }
         }
 
-        return fallback ?? throw new InvalidOperationException($"inputs.{name} must be a nonempty string");
+        return fallback ?? throw InvalidInput(name, $"inputs.{name} must be a nonempty string");
     }
+
+    /// <summary>The failure of <c>inputs.</c><paramref name="name" /> that isn't a nonempty string, as <paramref name="message" /> says.</summary>
+    internal static ExtractorFailedException InvalidInput(string name, string message) =>
+        Extractor.Extractor.Fail($"inputs.{name} isn't a nonempty string: set it to one", message);
 
     /// <summary>
     /// <paramref name="path" />, a path in the project an input names, as the subject checks

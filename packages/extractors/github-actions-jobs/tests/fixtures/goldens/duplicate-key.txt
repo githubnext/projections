@@ -1,1 +1,1 @@
-Invalid YAML in .github/workflows/ci.yml: Duplicate YAML key "build" at line 5 column 3
+The workflow isn't valid YAML: fix it. First: .github/workflows/ci.yml: Invalid YAML in .github/workflows/ci.yml: Duplicate YAML key "build" at line 5 column 3

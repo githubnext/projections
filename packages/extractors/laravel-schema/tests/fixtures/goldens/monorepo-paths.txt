@@ -1,1 +1,1 @@
-inputs.paths names migrations of one application; select it with inputs.application
+inputs.paths names one application's migrations, but the repository has several: select it with inputs.application. First: The repository's Laravel applications are apps/helpdesk, apps/squashed

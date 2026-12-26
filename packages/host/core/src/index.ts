@@ -120,6 +120,7 @@ export type {
 } from './view-model.js'
 export {useViewChoice} from './view-choice.js'
 export {formatRevisionLabel, parseRevisionLabel, revisionAge, revisionLabelName} from './revision-label.js'
+export {networkSource, networkSources} from './network-source.js'
 export type {RevisionLabelParts} from './revision-label.js'
 export {handlePlaybackShortcut, isPlaybackShortcut, rovingIndex, spaceKeeping} from './keyboard.js'
 export type {KeyEventLike} from './keyboard.js'

@@ -4,7 +4,8 @@
 //! `@Column(displayName)`, which some exports write instead.
 
 use crate::csv;
-use anyhow::{Context as _, Result, bail};
+use anyhow::Result;
+use projections_extractor_sdk::{Diagnostic, fail};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Table {
@@ -86,31 +87,49 @@ pub fn read(path: &str, text: &str) -> Result<Option<Read>> {
     let Some(table) = identify(path, &csv::comments(text).0) else {
         return Ok(None);
     };
-    let csv = csv::parse(text).with_context(|| format!("Cannot read the OpenRewrite data table {path}"))?;
+    let csv = csv::parse(text).map_err(|error| {
+        crate::failure::failing(
+            "A data table doesn't parse as CSV: export it from OpenRewrite again",
+            Some(path),
+            error,
+        )
+    })?;
     let mut indexes = Vec::new();
     for (field, display) in table.columns() {
         let Some(index) = csv.header.iter().position(|name| name == field || name == display) else {
-            bail!(
-                "{path} is OpenRewrite's {} data table but has no `{field}` (or `{display}`) column. Its columns are: {}. Export the table from OpenRewrite unchanged: Projections reads its `Row` field names or their display names",
-                table.name(),
-                if csv.header.is_empty() {
-                    "none".to_owned()
-                } else {
-                    csv.header.join(", ")
-                }
-            );
+            return Err(fail(
+                "A data table lacks a column this extractor reads: export it from OpenRewrite unchanged",
+                Some(
+                    Diagnostic::new(format!(
+                        "This is OpenRewrite's {} data table, but it has no `{field}` (or `{display}`) column. Its columns are: {}. Projections reads its `Row` field names or their display names",
+                        table.name(),
+                        if csv.header.is_empty() {
+                            "none".to_owned()
+                        } else {
+                            csv.header.join(", ")
+                        }
+                    ))
+                    .at(path, None),
+                ),
+            ));
         };
         indexes.push(index);
     }
     let mut rows = Vec::with_capacity(csv.rows.len());
     for (number, row) in csv.rows.into_iter().enumerate() {
         if row.len() != csv.header.len() {
-            bail!(
-                "{path}: data row {} has {} fields, but its header has {} columns",
-                number + 1,
-                row.len(),
-                csv.header.len()
-            );
+            return Err(fail(
+                "A data table's row doesn't match its header: export it from OpenRewrite unchanged",
+                Some(
+                    Diagnostic::new(format!(
+                        "Data row {} has {} fields, but its header has {} columns",
+                        number + 1,
+                        row.len(),
+                        csv.header.len()
+                    ))
+                    .at(path, None),
+                ),
+            ));
         }
         rows.push(indexes.iter().map(|&index| row[index].trim().to_owned()).collect());
     }
@@ -124,6 +143,7 @@ pub fn read(path: &str, text: &str) -> Result<Option<Read>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use projections_extractor_sdk::{Failed, Summaries};
 
     #[test]
     fn identifies_tables_by_their_name_comment_then_their_file_name() {
@@ -153,11 +173,18 @@ mod tests {
         assert_eq!(read.rows, [vec!["a.java", "org.junit.Test"]]);
         let error = super::read("TypeUses.csv", "sourceFile,code,type\na.java,Test,org.junit.Test\n")
             .err()
-            .unwrap()
-            .to_string();
-        assert!(error.contains("no `concreteType` (or `Concrete type`) column"), "{error}");
-        assert!(error.contains("Its columns are: sourceFile, code, type"), "{error}");
-        assert!(read_row_mismatch().contains("data row 1 has 2 fields"));
+            .unwrap();
+        // The shared summary is the built-in's own words; the table's columns are its first error, at the table.
+        let failed = Failed::summarized(&error, Summaries::Sdk);
+        assert_eq!(
+            failed.summary,
+            "A data table lacks a column this extractor reads: export it from OpenRewrite unchanged"
+        );
+        let first = failed.first.unwrap();
+        assert_eq!(first.path.as_deref(), Some("TypeUses.csv"));
+        assert!(first.message.contains("no `concreteType` (or `Concrete type`) column"), "{first}");
+        assert!(first.message.contains("Its columns are: sourceFile, code, type"), "{first}");
+        assert!(read_row_mismatch().contains("Data row 1 has 2 fields"));
     }
 
     #[test]

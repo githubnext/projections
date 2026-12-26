@@ -290,10 +290,11 @@ values. Deleting the store is always safe.
 If CI has already extracted a commit, you don't need to extract it again
 locally: just like test results, CI's run serves as the commit's official
 extraction. Pass `--artifact DIR` to point at a downloaded `projections`
-artifact (a directory containing `projections.artifact.json`), or pass `--ci` to
-let the CLI download the artifact from this repository's newest completed GitHub
-Actions run for that commit that published one, using `gh` (targeting the
-`origin` remote; set `PROJECTIONS_GH` to use a different `gh` binary).
+artifact (a directory containing `projections.artifact.json`), or pass
+`--remote` to let the CLI download the artifact from this repository's newest
+completed GitHub Actions run for that commit that published one, using `gh`
+(targeting the `origin` remote; set `PROJECTIONS_GH` to use a different `gh`
+binary).
 
 The CLI reads a custom comparator from Git at the definition revision when
 available and reports a disagreement with a v2 artifact's copy. To compare
@@ -307,8 +308,8 @@ imported file does not authenticate its run.
 Downloaded artifacts are cached under `artifacts/<repository>/<run>/` in the
 per-user cache, alongside a `<run>.json` record of the run. Downloading
 artifacts and verifying attestations are the only network requests this feature
-adds, and they happen only when `--ci` is passed. A CI extraction is reused only
-when its file's SHA-256 matches the manifest, its own digest verifies, it
+adds, and they happen only when `--remote` is passed. A CI extraction is reused
+only when its file's SHA-256 matches the manifest, its own digest verifies, it
 describes that exact clean commit, and its definition digest matches the active
 definition. Reused extractions record `source: ci` and the run in their
 provenance.
@@ -319,30 +320,30 @@ commit, which no run is listed under: runs are looked up by the commit they ran
 for, the pull request's head. So when a commit asked for is a merge commit, the
 CLI also looks at the `pull_request` runs for its second parent and uses the one
 whose artifact's manifest names that merge commit. Compare a pull request as CI
-built it with `projections compare --ci --all <sha>^1..<sha>`, after
+built it with `projections compare --remote --all <sha>^1..<sha>`, after
 `git fetch origin <sha>` (see
 [Comparing a pull request](../setup/ci.md#comparing-a-pull-request)).
 
-When `--ci` or `--artifact DIR` is given and CI hasn't projected a side, the CLI
-says so instead of silently extracting it locally. Each affected comparison gets
-a notice such as "CI hasn't projected `files` at `abc1234def567`: run 123 is
-in_progress, so it may not be produced yet. It was extracted here instead." The
-reason is one of: a run for that commit is still queued or in progress; the run
-finished without publishing the artifact; its artifact recorded the projection
-as not produced or failed (with its diagnostic); it projected it with another
-definition; no run of the Projections workflow ran for that commit, because its
-triggers (a `paths` filter, say) skipped it; a run of a workflow file that uses
-the Action at that commit ran, but isn't counted as the Projections workflow
-(its file isn't on the default branch, doesn't use the Action there, or
-`ciWorkflows` doesn't name it), named with how to count it; or no run of the
-Projections workflow has published an artifact for that commit. If the side
-can't be extracted locally either, for example because its build outputs exist
-only in CI, the error leads with that reason. Older artifacts whose pull request
-runs stored comparisons still work: both sides of each comparison document are
-reused.
+When `--remote` or `--artifact DIR` is given and CI hasn't projected a side, the
+CLI says so instead of silently extracting it locally. Each affected comparison
+gets a notice such as "CI hasn't projected `files` at `abc1234def567`: run 123
+is in_progress, so it may not be produced yet. It was extracted here instead."
+The reason is one of: a run for that commit is still queued or in progress; the
+run finished without publishing the artifact; its artifact recorded the
+projection as not produced or failed (with its diagnostic); it projected it with
+another definition; no run of the Projections workflow ran for that commit,
+because its triggers (a `paths` filter, say) skipped it; a run of a workflow
+file that uses the Action at that commit ran, but isn't counted as the
+Projections workflow (its file isn't on the default branch, doesn't use the
+Action there, or `ciWorkflows` doesn't name it), named with how to count it; or
+no run of the Projections workflow has published an artifact for that commit. If
+the side can't be extracted locally either, for example because its build
+outputs exist only in CI, the error leads with that reason. Older artifacts
+whose pull request runs stored comparisons still work: both sides of each
+comparison document are reused.
 
-Only authenticated extractions are marked `official: true`. With `--ci`, the CLI
-downloads only from runs that GitHub's API reports as completed in this
+Only authenticated extractions are marked `official: true`. With `--remote`, the
+CLI downloads only from runs that GitHub's API reports as completed in this
 repository for a `push` or for a `pull_request` whose head repository is this
 same repository—never a fork's run, since a fork controls its own workflow files
 and could upload arbitrary content. The run must also come from the Projections
@@ -356,10 +357,11 @@ job for a structural rule or `fail-on-error`, so a run that failed still
 published its commit's extraction, which is verified like any other.
 
 An `--artifact` directory is authenticated only through its attestation: when
-combined with `--ci`, the CLI runs `gh attestation verify` on its manifest (the
-Action attests it when [`attest: true`](../setup/ci.md#attesting-the-artifact)
-is enabled) and requires the attestation to name a run that passes those same
-checks (`authentication: "attestation"`). Any other imported extraction is still
+combined with `--remote`, the CLI runs `gh attestation verify` on its manifest
+(the Action attests it when
+[`attest: true`](../setup/ci.md#attesting-the-artifact) is enabled) and requires
+the attestation to name a run that passes those same checks
+(`authentication: "attestation"`). Any other imported extraction is still
 reused, but marked `official: false` with no `authentication` field because only
 its manifest names the run. If GitHub cannot be reached (for example, `gh` is
 unauthenticated, you are offline, or there is no `origin`), a matching import is
@@ -371,15 +373,15 @@ workflow was accepted (`configured` or `uses-action`). It is reused only while
 it still matches the current `origin` and passes the active policy—either named
 by the current configuration, or accepted because it used the Projections Action
 when no workflow is configured (never merely because an older configuration
-named it). Older downloads without a complete record are ignored so `--ci`
+named it). Older downloads without a complete record are ignored so `--remote`
 re-checks and records the run cleanly. CI extractions are never copied into the
 local extraction cache, ensuring their official status is evaluated fresh on
 every run.
 
 To check whether your local environment matches CI, run
-`projections check --parity REV --ci`. It extracts the commit locally without
-reusing anything and compares the result against CI's artifact for the same
-commit and definition. Differences are reported as measurements rather than
+`projections check --parity REV --remote`. It extracts the commit locally
+without reusing anything and compares the result against CI's artifact for the
+same commit and definition. Differences are reported as measurements rather than
 errors (for example, "varies between this environment and CI run 4242 on 12% of
 items") to surface environment drift. Just like `check`'s rerun comparison,
 differences confined to declared `volatile` fields within their tolerances count

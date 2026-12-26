@@ -9,7 +9,8 @@ import {contextAttribute, identifier, type EntityChange} from '@githubnext/proje
 import {entries, hasExpression, jobData, revision, shortRef, type JobData} from './model.js'
 import {matrixView, type MatrixView} from './grid.js'
 import {runnerKey} from './runs.js'
-import {Row, Single, Values, type Frame} from './values.js'
+import {Row, Single, Values, type Frame, type NeedsNote} from './values.js'
+import type {Style} from './stage.js'
 import {Spelled, Template} from './text.js'
 import {Runs} from './matrix.js'
 import {subtitle} from './header.js'
@@ -174,16 +175,33 @@ function jobKey(id: string): string {
   }
 }
 
+/** Whether a card's note is drawn in a room that moves (`HiddenNeeds`): partway in or out, or about to go either way. */
+export const movingNote = (note: NeedsNote | undefined): boolean =>
+  note !== undefined && (note.shown ? note.presence < 1 : note.presence > 0)
+
 /**
  * The needs of a job the Changes scope draws no card for, counted rather than drawn (`hiddenNeeds`): a note about the
  * view around the card (`contextAttribute`), not the job's change, so it reads the same at either end of a comparison.
  */
-function HiddenNeeds({count}: {count: number | undefined}) {
-  if (count === undefined || count === 0) return null
-  return (
+export function HiddenNeeds({note, beforeRuns}: {note: NeedsNote | undefined; beforeRuns: boolean}) {
+  if (!note || (!note.presence && !note.shown)) return null
+  const words = (
     <p className="gha-note gha-hidden-needs" {...{[contextAttribute]: ''}}>
-      + {plural(count, 'more need', 'more needs')}, jobs not shown
+      + {plural(note.count, 'more need', 'more needs')}, jobs not shown
     </p>
+  )
+  if (!movingNote(note)) return words
+  // Partway in or out with a scope switch (or about to go), its room grows and shrinks with the move, its words fading
+  // with it, and the gap above the runs it stands in for shrinks and grows the other way (`gha-needs-gap`). The card is
+  // measured as the scope asked for draws it, from its copy (`ScopeMeasure`), so the layout doesn't follow the room.
+  const room: Style = {gridTemplateRows: `${note.presence}fr auto`, '--gha-needs-absence': 1 - note.presence}
+  return (
+    <div className="gha-needs-room" data-gha-needs-room="" style={room}>
+      <div className="gha-needs-clip" style={{opacity: note.presence}}>
+        {words}
+      </div>
+      {beforeRuns && <div className="gha-needs-gap" />}
+    </div>
   )
 }
 
@@ -233,7 +251,7 @@ export function JobCard({row, frame}: {row: EntityChange<Entity>; frame: Frame})
       joinsChanges={frame.joined?.has(row.id)}
     >
       <Facts before={before} after={after} view={view} frame={frame} strength={marked} />
-      <HiddenNeeds count={frame.hiddenNeeds?.get(row.id)} />
+      <HiddenNeeds note={frame.hiddenNeeds?.get(row.id)} beforeRuns={view?.kind === 'grid'} />
       {view?.kind === 'grid' && <Runs view={view} frame={frame} job={key} />}
     </EntityCard>
   )

@@ -83,7 +83,7 @@ test("an index's columns change reads as its column list, the gained column mark
   const after: Extraction = platformIndex({widened: true})
   const renderer = await openRenderer(page, {renderer: 'database', before, after, comparisonMode: 'diff', progress: 1})
   const line = renderer.frame.locator('.database-change-line').filter({hasText: 'Columns changed'})
-  await expect(line.locator('.database-list-change')).toHaveText(/^\(sort_path\)\s→ \(sort_path, \+?(added )?\+?id\)$/u)
+  await expect(line.locator('.database-list-change')).toHaveText(/^\(sort_path\)\s→ \(sort_path, (added )?\u2060?id\)$/u)
   await expect(line.locator('ins[data-change="added"]')).toContainText('id')
   // The column it kept is neither struck nor marked.
   await expect(line.locator('del')).toHaveCount(0)

@@ -252,8 +252,101 @@ test('both panes of side by side give the drawing the same room, selectable or n
   expect(readOnly.after.drawing).toBe(selectable.after.drawing)
 })
 
+/**
+ * Ten resources with no relationships, each changing its version; five (in the places of the grid's first two rows)
+ * change many more fields, so their cards are far deeper than the rest's.
+ */
+function unconnectedGrid(): {before: Extraction; after: Extraction} {
+  const many = new Set([0, 1, 4, 5, 9])
+  const fields = (version: string) => Object.fromEntries(Array.from({length: 8}, (_, field) => [`field${field}`, `${version}.${field}`]))
+  const revision = (version: string): Extraction => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['infrastructure/v0'],
+    entities: Array.from({length: 10}, (_, index) => ({
+      id: `crd.r${index}`,
+      kind: 'resource',
+      label: `r${index}`,
+      data: {type: 'CustomResourceDefinition', version, ...(many.has(index) ? fields(version) : {})},
+    })),
+    relationships: [],
+  })
+  return {before: revision('1'), after: revision('2')}
+}
+
+/** The gaps between a drawing's rows of cards, top to bottom, in the drawing's own units. */
+async function rowGaps(renderer: Awaited<ReturnType<typeof openRenderer>>) {
+  await renderer.measure('settle')
+  return renderer.frame.locator('svg.graph').evaluate((svg: SVGSVGElement) => {
+    const scale = svg.getScreenCTM()?.a ?? 1
+    const origin = svg.getBoundingClientRect().top
+    const bottoms = new Map<number, number>()
+    for (const surface of svg.querySelectorAll('.graph-node[data-entity-id] .node-surface')) {
+      const rect = surface.getBoundingClientRect()
+      const top = Math.round((rect.top - origin) / scale)
+      bottoms.set(top, Math.max(bottoms.get(top) ?? 0, (rect.bottom - origin) / scale))
+    }
+    const rows = [...bottoms].toSorted(([a], [b]) => a - b)
+    return rows.slice(1).map(([top], index) => top - (rows[index]?.[1] ?? top))
+  })
+}
+
+test('compare lays an unconnected grid out with the even row gaps one revision has, however deep its rows', async ({page}) => {
+  const {before, after} = unconnectedGrid()
+  const shown = await rowGaps(await openRenderer(page, {renderer: 'infrastructure', extraction: after}))
+  const compared = await rowGaps(await openRenderer(page, {renderer: 'infrastructure', before, after, comparisonMode: 'diff'}))
+  // Four rows of 3, 3, 2 and 2 cards either way: the shallow rows after the deep ones keep the same gap.
+  expect(shown).toHaveLength(3)
+  expect(compared).toHaveLength(3)
+  const [even = Number.NaN] = shown
+  for (const gap of compared) expect(Math.abs(gap - even), `gaps ${compared.join(', ')} against ${even}`).toBeLessThan(1)
+})
+
 test('one revision shows each pending action beside its type', async ({page}) => {
   const renderer = await openRenderer(page, {renderer: 'infrastructure', extraction: terraform.after})
   await expect(renderer.frame.locator(`.graph-node[data-entity-id="${database}"] .node-kind`)).toHaveText('aws_db_instance · Replace')
   await expect(renderer.frame.locator('.pk-svg-status')).toHaveCount(0)
+})
+
+/** Two CustomResourceDefinitions, named as Kubernetes names them (`<plural>.<group>`), each changing its version. */
+function customResourceDefinitions(): {before: Extraction; after: Extraction} {
+  const revision = (version: string): Extraction => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['infrastructure/v0'],
+    entities: ['tracingpolicies.cilium.io', 'tracingpoliciesnamespaced.cilium.io'].map(name => ({
+      id: name,
+      kind: 'resource',
+      label: name,
+      data: {type: 'CustomResourceDefinition', version},
+    })),
+    relationships: [],
+  })
+  return {before: revision('v1alpha1'), after: revision('v1alpha2')}
+}
+
+/** A card's label as drawn, its lines joined, and whether every line stays inside the card. */
+async function drawnLabel(renderer: Awaited<ReturnType<typeof openRenderer>>, id: string) {
+  await renderer.measure('settle')
+  return renderer.frame.locator(`.graph-node[data-entity-id="${id}"]`).evaluate((card: SVGGElement) => {
+    const right = card.querySelector('.node-surface')?.getBoundingClientRect().right ?? Number.NaN
+    const lines = [...card.querySelectorAll<SVGTextElement>('text.node-label')]
+    const inside = lines.every(line => line.getBoundingClientRect().right <= right)
+    return {text: lines.map(line => line.textContent).join(''), inside}
+  })
+}
+
+test('a resource name whose first word is longer than a line wraps whole, keeping its group, in every mode', async ({page}) => {
+  const {before, after} = customResourceDefinitions()
+  const name = 'tracingpoliciesnamespaced.cilium.io'
+  const views = {
+    'one revision': {extraction: after},
+    compare: {before, after, progress: 1},
+    diff: {before, after, comparisonMode: 'diff' as const},
+  }
+  for (const [view, options] of Object.entries(views)) {
+    const renderer = await openRenderer(page, {renderer: 'infrastructure', ...options})
+    expect(await drawnLabel(renderer, name), view).toEqual({text: name, inside: true})
+    expect(await drawnLabel(renderer, 'tracingpolicies.cilium.io'), view).toEqual({text: 'tracingpolicies.cilium.io', inside: true})
+  }
 })

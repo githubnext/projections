@@ -1,1 +1,1 @@
-inputs.out names ../elsewhere, outside the project
+inputs.out names a folder outside the project: name the migrations folder, relative to the project. First: inputs.out names ../elsewhere, outside the project

@@ -2,7 +2,7 @@
 //! from: the only module that reads `inputs`, so each stage gets its part when it's created, never while it runs.
 
 use anyhow::Result;
-use projections_extractor_sdk::{globs, input, repository_path, strings, text};
+use projections_extractor_sdk::{Diagnostic, fail, globs, input, repository_path, strings, text};
 use serde_json::{Value, json};
 
 /// The built-in's inputs, the part [`crate::projects`] takes. The default reads every project in the repository.
@@ -26,13 +26,17 @@ impl Default for Options {
 
 /// The built-in's inputs, read from the definition, failing as the built-in does on an invalid one.
 pub fn options(definition: &Value) -> Result<Options> {
-    let root = input(definition, "root", Some("."))?.to_owned();
+    let root = input(definition, "root", Some("."))
+        .map_err(|error| invalid_root(&error))?
+        .to_owned();
     projects_root(&root)?;
     let exclude = definition["inputs"].get("exclude");
-    globs(exclude, "inputs.exclude")?;
+    globs(exclude, "inputs.exclude").map_err(|error| invalid_exclude(&error))?;
     Ok(Options {
         root,
-        exclude: exclude.map_or(Ok(vec![]), |exclude| strings(exclude, "inputs.exclude"))?,
+        exclude: exclude
+            .map_or(Ok(vec![]), |exclude| strings(exclude, "inputs.exclude"))
+            .map_err(|error| invalid_exclude(&error))?,
     })
 }
 
@@ -40,5 +44,23 @@ pub fn options(definition: &Value) -> Result<Options> {
 /// `inputs.root` is.
 pub(crate) fn projects_root(root: &str) -> Result<String> {
     let value = json!(root);
-    repository_path(text(&value, "inputs.root")?)
+    text(&value, "inputs.root")
+        .and_then(repository_path)
+        .map_err(|error| invalid_root(&error))
+}
+
+/// The failure of an `inputs.root` that doesn't name a directory in the repository, for `error`.
+fn invalid_root(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.root isn't a directory in the repository: set it to the projects' directory, relative to the repository's root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The failure of an `inputs.exclude` that isn't a list of globs, for `error`.
+pub(crate) fn invalid_exclude(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.exclude isn't a list of globs: set it to globs of the composer.json files to leave out, relative to inputs.root",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
 }

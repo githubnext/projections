@@ -1,1 +1,1 @@
-Cannot read go.mod: line 2: malformed require directive
+go.mod doesn't parse as the go command reads it: fix the directive the first error names. First: go.mod:2: malformed require directive

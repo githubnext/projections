@@ -1,1 +1,1 @@
-renderers/graph/scenarios.json: scenario platform: Comparing extractions needs a runner that provides comparisons, such as the projections CLI
+renderers/graph/scenarios.json: scenario platform: A scenario's before and after can't be compared: fix the comparator or the extraction the first error names. First: renderers/graph/scenarios.json: Comparing extractions needs a runner that provides comparisons, such as the projections CLI

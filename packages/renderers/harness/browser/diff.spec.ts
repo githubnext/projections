@@ -32,10 +32,12 @@ const pictured = new Set([
   'api/parser-options',
   'agentic-workflows/docs-bot',
 ])
+/** Comparisons with no changes, which have nothing to mark: they pin how an empty view opens (`checks.spec.ts`). */
+const unchanged = new Set(['graph/empty-comparison'])
 
 // One test per scenario, so each has a scenario's budget and the shards share the renderers with the most scenarios: a
 // test per renderer walked all 34 graph scenarios in both color modes and outgrew `test.slow()` on CI's Linux WebKit.
-for (const {key} of scenarios.filter(item => renderers.has(item.directory))) {
+for (const {key} of scenarios.filter(item => renderers.has(item.directory) && !unchanged.has(item.key))) {
   test(`${key}: diff mode marks every change in its own form`, async ({page}, info) => {
     const inspector = harnessInspector()
     const mobile = info.project.name.endsWith('mobile')

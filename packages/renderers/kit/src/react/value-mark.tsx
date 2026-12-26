@@ -3,8 +3,7 @@ import type {ReactNode} from 'react'
 import {paneChange, statusLabels, type ChangeClassification} from '../emphasis.js'
 import {useHeldPane} from './shell/frame.js'
 import {memberMark} from './changed-value.js'
-
-export const signs: Partial<Record<ChangeClassification, string>> = {added: '+', removed: '−', modified: '~', renamed: '~'}
+import {ChangeSign, signIcons} from './change-sign.js'
 
 /** The element a change is set in outside a held pane: struck through (`del`) when it leaves, `ins` when it arrives. */
 export const markTags: Partial<Record<ChangeClassification, 'del' | 'ins'>> = {removed: 'del', added: 'ins'}
@@ -50,11 +49,7 @@ export function ValueMark({
   return (
     <Tag className="pk-value-mark" {...changePaint(shown, paint)} style={emphasisStyle(emphasis)} {...memberMark(shown, pane)}>
       <span className="sr-only">{statusLabels[shown]}: </span>
-      {sign && !pane && signs[shown] && (
-        <span className="pk-value-sign" aria-hidden="true">
-          {signs[shown]}
-        </span>
-      )}
+      {sign && !pane && signIcons[shown] && <ChangeSign change={shown} className="pk-value-sign" />}
       {children}
     </Tag>
   )

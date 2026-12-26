@@ -28,9 +28,12 @@
   font-size: var(--projections-font-size-xs);
   line-height: 1;
   text-align: start;
+}
+/* Only the button can be pressed: a still image's fold (`data-still`) is its count as text, with no pointer or hover. */
+button.pk-fold-button {
   cursor: pointer;
 }
-.pk-fold-button:hover {
+button.pk-fold-button:hover {
   color: var(--text);
   background: var(--hover);
 }

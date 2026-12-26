@@ -1,7 +1,7 @@
 //! The names, kinds and prefixes the built-in writes, which an extension's own items stay apart from, and the Cargo
 //! facts its resolution reads.
 
-/// The built-in's name, which [`crate::main`] reports its failures under.
+/// The built-in's name, which [`crate::run`] reports its failures under.
 pub const EXTRACTOR: &str = "cargo-dependencies";
 
 /// The schema of its extraction.
@@ -55,4 +55,4 @@ pub const UNLOCKED: &str = "This revision has no Cargo.lock, so Cargo chose each
 pub const APPROXIMATE: &str = "Approximate: this revision has no Cargo.lock, but Cargo older than 1.97 read the one Git ignores in the working tree, so versions follow it rather than the revision; Cargo 1.97 or later resolves without it.";
 
 /// What a failed `cargo metadata` says when the toolchain the project pins isn't installed.
-pub const TOOLCHAIN_ADVICE: &str = "cargo-dependencies uses an installed rustup toolchain and never installs one: install the toolchain the project pins with `rustup toolchain install`, and grant `RUSTUP_HOME` and `CARGO_HOME` in `execution.environment` when rustup isn't in your home directory";
+pub const TOOLCHAIN_ADVICE: &str = "The rustup toolchain the project pins isn't installed, and this extractor never installs one: install it with rustup toolchain install, and grant RUSTUP_HOME and CARGO_HOME in execution.environment when rustup isn't in your home directory";

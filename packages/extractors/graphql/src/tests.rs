@@ -1,4 +1,5 @@
 use super::*;
+use projections_extractor_sdk::{Diagnostic, Failed, Summaries};
 use serde_json::json;
 
 fn source(file: &str, text: &str) -> Source {
@@ -211,9 +212,16 @@ fn a_syntax_error_names_its_file_and_line() {
         &[source("schema.graphql", "type User {\n  id: ID!\n  name String\n}")],
         defaults(&Options::default()),
     )
-    .unwrap_err()
-    .to_string();
-    assert_eq!(error, "schema.graphql: line 3: expected `:`, found `String`");
+    .unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(
+        failed.summary,
+        "A GraphQL file doesn't parse: fix its syntax, or leave it out with inputs.exclude"
+    );
+    assert_eq!(
+        failed.first,
+        Some(Diagnostic::new("expected `:`, found `String`").at("schema.graphql", Some(3)))
+    );
 }
 
 #[test]

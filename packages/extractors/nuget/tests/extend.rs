@@ -2,7 +2,7 @@
 //! top of the built-in's default composition, through the public library alone, without changing the built-in. Its
 //! stages are the example the README's "Extending" section shows.
 
-use projections_extractor_nuget::{PACKAGE, Pipeline, STAGE_GRAPH, Stage, defaults, extract, project_id};
+use projections_extractor_nuget::{Options, PACKAGE, Pipeline, STAGE_GRAPH, Stage, defaults, extract, project_id};
 use projections_extractor_sdk::{repository_files, testing};
 use serde_json::{Map, Value, json};
 use std::fs;
@@ -52,8 +52,8 @@ fn owners() -> Stage {
 }
 
 /// The conventions on top of the built-in.
-fn compose() -> Pipeline {
-    defaults().before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [owners()])
+fn compose(options: &Options) -> Pipeline {
+    defaults(options).before(STAGE_GRAPH, [shipped()]).after(STAGE_GRAPH, [owners()])
 }
 
 /// The fixture's assets, recorded for the project at `path` named `name`.
@@ -66,7 +66,7 @@ fn assets(path: &str, name: &str) -> String {
 }
 
 /// The extraction `pipeline` make of a revision with the `Web` project and its `Web.Tests`, imported.
-fn extraction(pipeline: Pipeline) -> Value {
+fn extraction(compose: impl FnOnce(&Options) -> Pipeline) -> Value {
     let root = tempfile::tempdir().unwrap();
     let root = root.path().canonicalize().unwrap();
     for (path, name) in [("Web/Web.csproj", "Web"), ("Web.Tests/Web.Tests.csproj", "Web.Tests")] {
@@ -78,7 +78,7 @@ fn extraction(pipeline: Pipeline) -> Value {
     let inputs = json!({"assetsPaths": ["Web/obj/project.assets.json", "Web.Tests/obj/project.assets.json"]});
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(repository_files(&root).unwrap());
-    testing::extract(&cx, |cx| extract(cx, pipeline)).unwrap()
+    testing::extract(&cx, |cx| extract(cx, compose)).unwrap()
 }
 
 /// The items of `kind` by ID.
@@ -93,8 +93,8 @@ fn items(extraction: &Value, kind: &str) -> Map<String, Value> {
 
 #[test]
 fn a_teams_conventions_compose_on_top_of_the_built_in() {
-    let built_in = extraction(defaults());
-    let extended = extraction(compose());
+    let built_in = extraction(defaults);
+    let extended = extraction(compose);
     let tests = project_id("Web.Tests/Web.Tests.csproj");
     assert!(items(&built_in, "entities").contains_key(&tests), "{built_in}");
     // The test project and what it resolves are left out; everything else the built-in draws is there, unchanged.
@@ -129,7 +129,7 @@ fn a_composition_that_names_a_missing_stage_fails_naming_the_stages_it_has() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = testing::extract(&cx, |cx| extract(cx, defaults().after("packages", [shipped()])))
+    let error = testing::extract(&cx, |cx| extract(cx, |options| defaults(options).after("packages", [shipped()])))
         .unwrap_err()
         .to_string();
     assert!(error.contains("`packages`"), "{error}");
@@ -145,15 +145,14 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
     let error = testing::extract(&cx, |cx| {
-        extract(
-            cx,
-            defaults()
+        extract(cx, |options| {
+            defaults(options)
                 .before(
                     "nuget-dependencies/assets",
                     [Stage::new("fails", |_| anyhow::bail!("an earlier stage failed"))],
                 )
-                .after("packages", [shipped()]),
-        )
+                .after("packages", [shipped()])
+        })
     })
     .unwrap_err()
     .to_string();
@@ -163,7 +162,7 @@ fn a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails() {
 #[test]
 fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let composition = || {
-        defaults()
+        defaults(&Options::default())
             .replace("nope", Stage::new("mine", |_| Ok(())))
             .without("missing nope")
             .before("also-nope", vec![])
@@ -172,7 +171,7 @@ fn the_first_missing_stage_is_reported_and_cannot_be_left_out() {
     let root = tempfile::tempdir().unwrap();
     let definition = json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"assetsPaths": ["obj/project.assets.json"]}});
     let cx = testing::context(root.path(), definition).with_files(vec![]);
-    let error = testing::extract(&cx, |cx| extract(cx, composition())).unwrap_err().to_string();
+    let error = testing::extract(&cx, |cx| extract(cx, |_| composition())).unwrap_err().to_string();
     for error in [checked, error] {
         assert!(error.contains("a stage in place of `nope`, which it doesn't have"), "{error}");
         assert!(!error.contains("missing nope"), "{error}");

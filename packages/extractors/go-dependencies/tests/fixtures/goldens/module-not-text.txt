@@ -1,1 +1,1 @@
-inputs.module must be a nonempty string
+inputs.module isn't a directory in the repository: set it to the Go module's directory, relative to the repository's root. First: inputs.module must be a nonempty string

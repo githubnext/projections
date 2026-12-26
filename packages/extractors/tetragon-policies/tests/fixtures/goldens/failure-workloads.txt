@@ -1,1 +1,1 @@
-Deployment api in namespace default is declared more than once (again in apps/api.yaml)
+A workload is declared more than once: remove one, or leave its file out of inputs.workloadPaths. First: apps/api.yaml: Deployment api in namespace default is declared more than once

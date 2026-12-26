@@ -23,6 +23,12 @@ pub const BACK_REFERENCES: &[&str] = &[
     "virtualMachine",
 ];
 
+/// [`BACK_REFERENCES`], owned: the back-references the built-in's resources and references stages leave out
+/// ([`crate::resources`], [`crate::references_stage`]). A team adds its own and makes both stages with the list.
+pub fn back_references() -> Vec<String> {
+    BACK_REFERENCES.iter().map(|name| (*name).to_owned()).collect()
+}
+
 /// Words that, anywhere in a property's name (case-insensitively), say it holds a secret.
 pub const SECRET_WORDS: &[&str] = &["password", "secret", "token", "connectionstring", "sas", "credential", "key"];
 

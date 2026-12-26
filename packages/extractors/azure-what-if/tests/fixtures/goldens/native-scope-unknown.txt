@@ -1,1 +1,1 @@
-inputs.scope must be group, sub, mg or tenant, not galaxy
+inputs.scope isn't a deployment scope: set it to group, sub, mg or tenant. First: inputs.scope must be group, sub, mg or tenant, not galaxy

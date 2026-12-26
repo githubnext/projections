@@ -1,1 +1,1 @@
-`inputs.manifest` must be "static" or "dump-package", not "evaluate"
+inputs.manifest isn't a way this extractor reads manifests: set it to static or dump-package. First: `inputs.manifest` must be "static" or "dump-package", not "evaluate"

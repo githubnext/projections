@@ -1,1 +1,1 @@
-inputs.include must be a nonempty string
+inputs.include isn't a list of path patterns: set it to an array of globs, such as "src/**". First: inputs.include must be a nonempty string

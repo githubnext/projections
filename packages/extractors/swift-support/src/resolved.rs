@@ -2,9 +2,10 @@
 //! package to, in the formats SwiftPM 5.5 and earlier (version 1), 5.6 to 5.9
 //! (version 2) and 5.10 onward (version 3) write.
 
+use crate::failure::failing;
 use crate::manifest::{identity, supplied_identity};
-use anyhow::{Result, bail};
-use projections_extractor_sdk::{array, object, text};
+use anyhow::{Context as _, Result, bail};
+use projections_extractor_sdk::{Context, Diagnostic, array, fail, object, parse_json, text, without_bom};
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,6 +18,36 @@ pub struct Pin {
     pub version: Option<String>,
     pub revision: Option<String>,
     pub branch: Option<String>,
+}
+
+/// The pins the revision's `Package.resolved` at `path` records, sorted by identity, failing as the Swift built-ins
+/// report it: one that doesn't parse, or of a version it doesn't read, says what to do.
+pub fn read_file(cx: &Context, path: &str) -> Result<Vec<Pin>> {
+    let source = cx.read_source(path).map_err(|error| {
+        failing(
+            "Package.resolved can't be read: save it as UTF-8, at most 32 MiB, or resolve the packages again to rewrite it",
+            Some(path),
+            error,
+        )
+    })?;
+    let document = parse_json(without_bom(&source))
+        .context("Cannot read JSON input")
+        .map_err(|error| failing(UNREADABLE, Some(path), error))?;
+    if !matches!(document["version"].as_u64(), Some(1..=3)) && document.is_object() {
+        return Err(fail(
+            "This extractor doesn't read this version of Package.resolved: upgrade Projections, or report it if the newest release can't read it either",
+            Some(Diagnostic::new(unsupported(&document)).at(path, None)),
+        ));
+    }
+    read(&document).map_err(|error| failing(UNREADABLE, Some(path), error))
+}
+
+/// The failure of a `Package.resolved` that doesn't parse.
+const UNREADABLE: &str = "Package.resolved doesn't parse: fix it, or resolve the packages again to rewrite it";
+
+/// Why `document`'s version isn't read.
+fn unsupported(document: &Value) -> String {
+    format!("Unsupported Package.resolved version {}; expected 1, 2 or 3", document["version"])
 }
 
 /// The pins `document` records, sorted by identity.
@@ -47,7 +78,7 @@ pub fn read(document: &Value) -> Result<Vec<Pin>> {
                 })
             })
             .collect::<Result<Vec<_>>>()?,
-        _ => bail!("Unsupported Package.resolved version {}; expected 1, 2 or 3", document["version"]),
+        _ => bail!(unsupported(document)),
     };
     pins.sort_by(|a, b| a.identity.cmp(&b.identity));
     Ok(pins)

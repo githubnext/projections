@@ -509,8 +509,8 @@ substituting another judges differently. A built-in renderer draws the same
 comparison, so falling back is safe and only needs saying. It never falls back
 to the head's renderer.
 
-Locally, `projections compare --ci --trust` draws with the renderer the checkout
-builds, as any local comparison does. Given only artifact directories
+Locally, `projections compare --remote --trust` draws with the renderer the
+checkout builds, as any local comparison does. Given only artifact directories
 (`--before-extraction`, `--after-extraction`), it draws with the base artifact's
 renderer under `--trust`.
 
@@ -1035,8 +1035,8 @@ The project's owner settled these on 2026-12-16 unless marked.
    messy would look like.
 8. **Projections doesn't download things onto a user's machine** (a standing
    rule, 2026-12-17). Users and their CI jobs install what their projects need;
-   the only things Projections downloads are its own CI artifacts (`--ci`). Any
-   exception needs a very high bar. A renderer's build uses what the team
+   the only things Projections downloads are its own CI artifacts (`--remote`).
+   Any exception needs a very high bar. A renderer's build uses what the team
    installed.
 9. **Size limits** (2026-12-17): see [Limits](#limits-decided).
 10. **`nests`** ([#1316](https://github.com/githubnext/projections/pull/1316)):
@@ -1049,11 +1049,12 @@ The project's owner settled these on 2026-12-16 unless marked.
    place, with the checkout's install. Drawing an older revision's renderer, or
    both sides' in a local comparison, needs that revision built with its own
    dependencies installed, which a checkout of one revision doesn't have. Until
-   then such a side draws with its CI artifact's renderer (`--ci`) when there is
-   one, else with the built-in renderer and a note. It's the same problem as
-   extensions' per-revision installs, the "Local comparisons across installs"
-   question in [#1309](https://github.com/githubnext/projections/pull/1309), and
-   should get one answer for both.
+   then such a side draws with its CI artifact's renderer (`--remote`) when
+   there is one, else with the built-in renderer and a note. It's the same
+   problem as extensions' per-revision installs, the "Local comparisons across
+   installs" question in
+   [#1309](https://github.com/githubnext/projections/pull/1309), and should get
+   one answer for both.
 2. **The other-bundler contract's details:** the global each runtime module is
    read from, and whether the SDK also ships plugins for esbuild and Rollup or
    only documents the contract.

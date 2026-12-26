@@ -1,1 +1,1 @@
-api executes ecosystem tools or repository code; review it and pass --trust.
+Building the package's symbol graphs runs the project's code, so it needs trust: review the projection, then pass --trust. First: api executes ecosystem tools or repository code; review it and pass --trust.

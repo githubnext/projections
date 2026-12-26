@@ -13,7 +13,7 @@ mod types;
 
 use crate::lex::{Tok, Token, lex};
 use crate::syntax::{Import, Unit};
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, bail};
 
 pub(crate) struct Parser<'a> {
     t: Vec<Token>,
@@ -83,7 +83,18 @@ impl<'a> Parser<'a> {
     }
 
     fn error(&self, message: impl std::fmt::Display) -> anyhow::Error {
-        anyhow!("Cannot parse {} at line {}: {message}", self.path, self.line())
+        self.error_at(self.line(), message)
+    }
+
+    /// A failure to parse at `line`.
+    fn error_at(&self, line: usize, message: impl std::fmt::Display) -> anyhow::Error {
+        crate::failure::Unreadable {
+            step: "parse",
+            path: self.path.to_owned(),
+            line,
+            message: message.to_string(),
+        }
+        .into()
     }
 
     fn expect(&mut self, c: char) -> Result<()> {
@@ -115,7 +126,7 @@ impl<'a> Parser<'a> {
         let mut stack = Vec::new();
         loop {
             let Some(token) = self.tok() else {
-                bail!(anyhow!("Cannot parse {} at line {line}: unclosed bracket", self.path));
+                bail!(self.error_at(line, "unclosed bracket"));
             };
             match token {
                 Tok::Punct(open @ ('(' | '[' | '{')) => stack.push(match open {

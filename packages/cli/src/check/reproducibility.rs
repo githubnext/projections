@@ -247,7 +247,7 @@ pub(super) fn parity_step(runner: &Runner, id: &str, reference: &str) -> Value {
             TITLE,
             "skip",
             format!(
-                "No CI artifact holds {} with this definition; pass --ci or --artifact DIR",
+                "No CI artifact holds {} with this definition; pass --remote or --artifact DIR",
                 crate::runtime::short(reference)
             ),
         ),

@@ -173,7 +173,7 @@ test('an MCP surface is a table per kind, each row its status in its heading and
   assert.doesNotMatch(markup, />Change</u)
   assert.match(markup, /data-entity-id="tool:get_note"[^>]*data-change="modified"[^>]*><div role="rowheader"[^>]*data-status="heading"/u)
   // Changes inline: an added input, and a word diff of the description.
-  assert.match(markup, /<ins [^>]*data-change="added"[^>]*>(?:<[^>]+>|Added: |\+)*<span class="pk-breakable">format: /u)
+  assert.match(markup, /<ins [^>]*data-change="added"[^>]*>(?:<[^>]+>|Added: |\u2060)*<span class="pk-breakable">format: /u)
   assert.match(markup, /newest first/u)
   // One revision lists without change marks.
   const one = renderToStaticMarkup(

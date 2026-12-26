@@ -1,7 +1,8 @@
 //! Expressions (checks, defaults, generated columns, index predicates and expressions) as both sides compare them:
 //! parsed, then printed with every operation in parentheses, so grouping that changes the meaning stays and grouping
-//! that doesn't (PostgreSQL's parentheses around each operation it deparses) goes. PostgreSQL's casts to a type without
-//! modifiers are dropped ([`coercion`]), PostgreSQL's `x = ANY (ARRAY[...])` is `x IN (...)` and its `x >= a AND x <= b`
+//! that doesn't (PostgreSQL's parentheses around each operation it deparses) goes. The casts PostgreSQL adds are
+//! dropped where they keep the value, judged by the column's type ([`coercion`]); arithmetic is written in the kind of
+//! number it's done in ([`as_kind`]). PostgreSQL's `x = ANY (ARRAY[...])` is `x IN (...)` and its `x >= a AND x <= b`
 //! stands for `BETWEEN`, a quoted number is the number, and names are lower-cased; a string (`'renamed'`) stays apart
 //! from a name (`"renamed"`). Text that doesn't parse falls back to [`loose`].
 
@@ -13,9 +14,10 @@ use projections_extractor_sql_ddl::sqlparser::ast::{
 use projections_extractor_sql_ddl::sqlparser::dialect::{Dialect, PostgreSqlDialect, SQLiteDialect};
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
 use projections_extractor_sql_ddl::sqlparser::tokenizer::Token;
+use std::collections::BTreeMap;
 
-/// One expression, compared.
-pub fn canonical(text: &str, engine: Engine) -> String {
+/// One expression on a table with columns of `types`, compared.
+pub fn canonical(text: &str, engine: Engine, types: &Types) -> String {
     let dialect: Box<dyn Dialect> = match engine {
         Engine::Postgres => Box::new(PostgreSqlDialect {}),
         Engine::Sqlite => Box::new(SQLiteDialect {}),
@@ -28,18 +30,25 @@ pub fn canonical(text: &str, engine: Engine) -> String {
         }
     });
     match parsed {
-        Ok(Some(expression)) => print(&expression, engine),
+        Ok(Some(expression)) => print(
+            &expression,
+            Scope {
+                engine,
+                types,
+                arithmetic: false,
+            },
+        ),
         _ => loose(text, engine),
     }
 }
 
 /// An index's column list (`lower(email), id`), each item compared.
-pub fn canonical_list(text: &str, engine: Engine) -> String {
+pub fn canonical_list(text: &str, engine: Engine, types: &Types) -> String {
     split_top_level(text)
         .iter()
         .map(|item| {
             let (expression, order) = ordering(item);
-            format!("{}{order}", canonical(expression, engine))
+            format!("{}{order}", canonical(expression, engine, types))
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -120,12 +129,78 @@ fn name(ident: &Ident) -> String {
     format!("\"{}\"", ident.value.to_lowercase().replace('"', "\"\""))
 }
 
+/// Each column's type, by its lower-cased name: the table an expression is on, so a cast of a column can be told apart
+/// from the one PostgreSQL adds ([`coercion`]).
+pub type Types = BTreeMap<String, String>;
+
+/// Where an expression is printed: its engine, its table's columns, and whether it's an operand of arithmetic, where a
+/// cast changes the result (`a::numeric / b` divides fractionally, `a / b` doesn't).
+#[derive(Clone, Copy)]
+struct Scope<'a> {
+    engine: Engine,
+    types: &'a Types,
+    arithmetic: bool,
+}
+
+impl Scope<'_> {
+    fn within(self, arithmetic: bool) -> Self {
+        Scope { arithmetic, ..self }
+    }
+}
+
+/// A type without its modifiers: `character varying(20)` is `character varying`, `timestamp(3) with time zone` is
+/// `timestamp with time zone`.
+fn plain(data_type: &str) -> String {
+    let canonical = postgres_type(data_type);
+    let unmodified = match (canonical.find('('), canonical.find(')')) {
+        (Some(open), Some(close)) if open < close => format!("{} {}", &canonical[..open], &canonical[close + 1..]),
+        _ => canonical,
+    };
+    unmodified.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Whether a value of type `from` keeps its value as a `to` (PostgreSQL's own coercions, to compare or call with it):
+/// a string as `text`, an integer as `numeric`, a date as a timestamp. Arrays only as arrays, element by element.
+fn widens(from: &str, to: &str, array: bool) -> bool {
+    const STRINGS: [&str; 5] = ["text", "character varying", "character", "bpchar", "name"];
+    const EXACT: [&str; 4] = ["smallint", "integer", "bigint", "numeric"];
+    const FLOATING: [&str; 5] = ["smallint", "integer", "bigint", "real", "double precision"];
+    const TIMES: [&str; 2] = ["date", "timestamp without time zone"];
+    if from.ends_with("[]") != array {
+        return false;
+    }
+    let from = plain(from.trim_end_matches("[]"));
+    let from = from.as_str();
+    match to {
+        "text" | "character varying" | "bpchar" | "name" => STRINGS.contains(&from),
+        "numeric" => EXACT.contains(&from),
+        "double precision" => FLOATING.contains(&from),
+        "timestamp without time zone" => TIMES.contains(&from),
+        "timestamp with time zone" => TIMES.contains(&from) || from == to,
+        _ => false,
+    }
+}
+
+/// The type of the column `expression` names, when it names one of its table's.
+fn column_type(expression: &Expr, scope: Scope) -> Option<String> {
+    let ident = match expression {
+        Expr::Identifier(ident) => ident,
+        Expr::CompoundIdentifier(parts) => parts.last()?,
+        _ => return None,
+    };
+    scope
+        .types
+        .get(&ident.value.to_lowercase())
+        .map(|data_type| postgres_type(data_type))
+}
+
 /// Whether a PostgreSQL cast of `operand` is a coercion PostgreSQL adds as it deparses, which is dropped: a cast of a
-/// string (`'a'::text`, `'2020-01-01'::date`, how it writes a constant of a type), or to one of the types it coerces
-/// to on its own (`(status)::text`, `(amount)::numeric`, `ARRAY[...]::text[]`). Either way, a cast with modifiers
-/// (`::char(1)`, `::numeric(5,2)`) can change the value, so it stays and is compared, as does an explicit cast to
-/// another type (`value::integer`) and every cast in SQLite (`CAST('1' AS INTEGER)` is an integer, `'1'` text).
-fn coercion(operand: &Expr, data_type: &DataType, engine: Engine) -> bool {
+/// string (`'a'::text`, `'2020-01-01'::date`, how it writes a constant of a type), and, outside arithmetic, a cast of a
+/// number, of an array of constants, or of a column whose own type keeps its value as the target ([`widens`]):
+/// `(status)::text` on a `varchar`, `(amount)::numeric` on an `integer`. A cast with modifiers (`::char(1)`,
+/// `::numeric(5,2)`) can change the value, so it stays and is compared, as does any other cast (`value::integer`,
+/// `(a)::numeric / b`, which [`arithmetic`] reads) and every cast in SQLite (`CAST('1' AS INTEGER)` is an integer).
+fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
     // `char` and `bit` alone are one long: a cast to one truncates.
     const SIZED: [&str; 3] = ["char", "character", "bit"];
     // The types PostgreSQL casts an operand to on its own, to compare or combine it.
@@ -141,12 +216,107 @@ fn coercion(operand: &Expr, data_type: &DataType, engine: Engine) -> bool {
         "regclass",
     ];
     let written = data_type.to_string().to_lowercase();
-    if engine != Engine::Postgres || written.contains('(') || SIZED.contains(&written.as_str()) {
+    if scope.engine != Engine::Postgres || written.contains('(') || SIZED.contains(&written.as_str()) {
         return false;
     }
-    let string = matches!(operand, Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)));
+    let array = written.ends_with("[]");
     let element = written.trim_end_matches("[]");
-    string || IMPLICIT.contains(&postgres_type(element).as_str()) || IMPLICIT.contains(&element)
+    let target = if IMPLICIT.contains(&element) {
+        element.to_owned()
+    } else {
+        postgres_type(element)
+    };
+    match operand {
+        Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => true,
+        _ if scope.arithmetic || !IMPLICIT.contains(&target.as_str()) => false,
+        Expr::Value(value) => !array && matches!(value.value, Value::Number(..)),
+        Expr::Array(items) => array && items.elem.iter().all(|item| matches!(bare(item, scope), Expr::Value(_))),
+        _ => column_type(operand, scope).is_some_and(|from| widens(&from, &target, array)),
+    }
+}
+
+/// A number's kind, in the order PostgreSQL widens one to combine two (`integer + numeric` is `numeric`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Integer,
+    Numeric,
+    Floating,
+}
+
+impl Kind {
+    fn of(data_type: &str) -> Option<Kind> {
+        match plain(data_type).as_str() {
+            "smallint" | "integer" | "bigint" => Some(Kind::Integer),
+            "numeric" => Some(Kind::Numeric),
+            "real" | "double precision" => Some(Kind::Floating),
+            _ => None,
+        }
+    }
+
+    /// A number constant's: `1` is an integer, `1.5` and `1e3` numeric.
+    fn written(number: &str) -> Kind {
+        match number.contains(['.', 'e', 'E']) {
+            true => Kind::Numeric,
+            false => Kind::Integer,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Kind::Integer => "integer",
+            Kind::Numeric => "numeric",
+            Kind::Floating => "double precision",
+        }
+    }
+}
+
+/// The kind of number `expression` is, when its type is known: a number, a column of a number's type, a cast to one,
+/// or arithmetic on two such.
+fn kind(expression: &Expr, scope: Scope) -> Option<Kind> {
+    match expression {
+        Expr::Nested(inner) => kind(inner, scope),
+        Expr::Cast { data_type, .. } => Kind::of(&data_type.to_string()),
+        Expr::Value(value) => match &value.value {
+            Value::Number(number, _) => Some(Kind::written(number)),
+            _ => None,
+        },
+        Expr::UnaryOp {
+            op: UnaryOperator::Minus | UnaryOperator::Plus,
+            expr,
+        } => kind(expr, scope),
+        Expr::BinaryOp { left, op, right } if arithmetic(op) => Some(kind(left, scope)?.max(kind(right, scope)?)),
+        _ => column_type(expression, scope).and_then(|data_type| Kind::of(&data_type)),
+    }
+}
+
+fn arithmetic(op: &BinaryOperator) -> bool {
+    use BinaryOperator::{Divide, Minus, Modulo, Multiply, Plus};
+    matches!(op, Plus | Minus | Multiply | Divide | Modulo)
+}
+
+/// An operand of arithmetic done in `kind` (`numeric`, say), written as that kind: a cast that only widens it to
+/// `kind` and one PostgreSQL adds read alike, so `a::numeric / b` and its `(a)::numeric / (b)::numeric` are both
+/// `cast(a as numeric) / cast(b as numeric)`, and still not `a / b`.
+fn as_kind(operand: &Expr, kind: Kind, scope: Scope) -> String {
+    let mut core = operand;
+    loop {
+        match core {
+            Expr::Nested(inner) => core = inner,
+            Expr::Cast { expr, data_type, .. }
+                if !data_type.to_string().contains('(')
+                    && Kind::of(&data_type.to_string()) == Some(kind)
+                    && self::kind(expr, scope).is_some_and(|inner| inner < kind) =>
+            {
+                core = expr
+            }
+            _ => break,
+        }
+    }
+    let printed = print(core, scope.within(true));
+    match self::kind(core, scope) {
+        Some(own) if own == kind => printed,
+        _ => format!("cast({printed} as {})", kind.name()),
+    }
 }
 
 /// Whether a PostgreSQL type is a number's, so a quoted number cast to it (`'-1'::integer`, which is how PostgreSQL
@@ -169,10 +339,10 @@ fn number(text: &str) -> Option<String> {
 }
 
 /// `expression` without the parentheses around it, or the coercions ([`coercion`]).
-fn bare(expression: &Expr, engine: Engine) -> &Expr {
+fn bare<'e>(expression: &'e Expr, scope: Scope) -> &'e Expr {
     match expression {
-        Expr::Nested(inner) => bare(inner, engine),
-        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, engine), data_type, engine) => bare(expr, engine),
+        Expr::Nested(inner) => bare(inner, scope),
+        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, scope), data_type, scope) => bare(expr, scope),
         other => other,
     }
 }
@@ -181,66 +351,81 @@ fn binary(left: &str, op: &str, right: &str) -> String {
     format!("({left} {op} {right})")
 }
 
-fn print(expression: &Expr, engine: Engine) -> String {
+fn print(expression: &Expr, scope: Scope) -> String {
+    // Its parts are operands of arithmetic only where it says so.
+    let outside = scope.within(false);
     match expression {
-        Expr::Nested(_) => print(bare(expression, engine), engine),
+        Expr::Nested(_) => print(bare(expression, scope), scope),
         // A quoted number cast to a number's type is the number.
         Expr::Cast { expr, data_type, .. }
-            if engine == Engine::Postgres && numeric(&data_type.to_string()) && quoted_number(bare(expr, engine)).is_some() =>
+            if scope.engine == Engine::Postgres && numeric(&data_type.to_string()) && quoted_number(bare(expr, scope)).is_some() =>
         {
-            quoted_number(bare(expr, engine)).unwrap_or_default()
+            let number = quoted_number(bare(expr, scope)).unwrap_or_default();
+            let target = postgres_type(&data_type.to_string());
+            // Its modifiers can change it (`numeric(5,2)` rounds), and in arithmetic so can its kind (`'1'::numeric / 3`).
+            match target.contains('(') || (scope.arithmetic && Kind::of(&target) != Some(Kind::written(&number))) {
+                true => format!("cast({number} as {target})"),
+                false => number,
+            }
         }
-        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, engine), data_type, engine) => print(bare(expression, engine), engine),
+        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, scope), data_type, scope) => print(bare(expression, scope), scope),
         Expr::Cast { expr, data_type, .. } => {
-            let data_type = match engine {
+            let data_type = match scope.engine {
                 Engine::Postgres => postgres_type(&data_type.to_string()),
                 Engine::Sqlite => data_type.to_string().to_lowercase(),
             };
-            format!("cast({} as {data_type})", print(expr, engine))
+            format!("cast({} as {data_type})", print(expr, outside))
         }
         Expr::Array(array) => {
-            let items: Vec<String> = array.elem.iter().map(|item| print(item, engine)).collect();
+            let items: Vec<String> = array.elem.iter().map(|item| print(item, outside)).collect();
             format!("array[{}]", items.join(", "))
         }
         Expr::Identifier(ident) => name(ident),
         Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
         Expr::Value(value) => literal(&value.value),
-        Expr::BinaryOp { left, op, right } => binary(&print(left, engine), &op.to_string().to_lowercase(), &print(right, engine)),
+        Expr::BinaryOp { left, op, right } if arithmetic(op) => {
+            let side = |operand: &Expr| match kind(expression, scope) {
+                Some(kind) if kind > Kind::Integer => as_kind(operand, kind, scope),
+                _ => print(operand, scope.within(true)),
+            };
+            binary(&side(left), &op.to_string().to_lowercase(), &side(right))
+        }
+        Expr::BinaryOp { left, op, right } => binary(&print(left, outside), &op.to_string().to_lowercase(), &print(right, outside)),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
             expr,
-        } if matches!(bare(expr, engine), Expr::Value(_)) => {
-            format!("-{}", print(expr, engine))
+        } if matches!(bare(expr, scope), Expr::Value(_)) => {
+            format!("-{}", print(expr, scope.within(true)))
         }
-        Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr, engine)),
-        Expr::IsNull(inner) => format!("({} is null)", print(inner, engine)),
-        Expr::IsNotNull(inner) => format!("({} is not null)", print(inner, engine)),
+        Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr, scope.within(true))),
+        Expr::IsNull(inner) => format!("({} is null)", print(inner, outside)),
+        Expr::IsNotNull(inner) => format!("({} is not null)", print(inner, outside)),
         Expr::In {
             expr,
             target: InTarget::List(list),
             negated,
             ..
-        } => in_list(expr, list, *negated, engine),
+        } => in_list(expr, list, *negated, outside),
         Expr::AnyOp {
             left,
             compare_op: BinaryOperator::Eq,
             right,
             ..
-        } => match bare(right, engine) {
-            Expr::Array(array) => in_list(left, &array.elem, false, engine),
+        } => match bare(right, scope) {
+            Expr::Array(array) => in_list(left, &array.elem, false, outside),
             _ => fallback(expression),
         },
         Expr::AllOp {
             left,
             compare_op: BinaryOperator::NotEq,
             right,
-        } => match bare(right, engine) {
-            Expr::Array(array) => in_list(left, &array.elem, true, engine),
+        } => match bare(right, scope) {
+            Expr::Array(array) => in_list(left, &array.elem, true, outside),
             _ => fallback(expression),
         },
         // As PostgreSQL stores it.
         Expr::Between { expr, negated, low, high } => {
-            let (value, low, high) = (print(expr, engine), print(low, engine), print(high, engine));
+            let (value, low, high) = (print(expr, outside), print(low, outside), print(high, outside));
             match negated {
                 false => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
                 true => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
@@ -255,8 +440,8 @@ fn print(expression: &Expr, engine: Engine) -> String {
                         .args
                         .iter()
                         .map(|argument| match argument {
-                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner, engine),
-                            other => loose(&other.to_string(), engine),
+                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner, outside),
+                            other => loose(&other.to_string(), scope.engine),
                         })
                         .collect();
                     format!("{function_name}({})", arguments.join(", "))
@@ -268,10 +453,10 @@ fn print(expression: &Expr, engine: Engine) -> String {
     }
 }
 
-fn in_list(expression: &Expr, list: &[Expr], negated: bool, engine: Engine) -> String {
-    let items: Vec<String> = list.iter().map(|item| print(item, engine)).collect();
+fn in_list(expression: &Expr, list: &[Expr], negated: bool, scope: Scope) -> String {
+    let items: Vec<String> = list.iter().map(|item| print(item, scope)).collect();
     let not = if negated { "not " } else { "" };
-    format!("({} {not}in ({}))", print(expression, engine), items.join(", "))
+    format!("({} {not}in ({}))", print(expression, scope), items.join(", "))
 }
 
 /// The number a quoted number stands for, when `expression` is one.
@@ -291,7 +476,7 @@ pub fn canonical_default(text: &str, engine: Engine, data_type: &str) -> String 
     let unquoted = text.trim().strip_prefix('\'').and_then(|rest| rest.strip_suffix('\''));
     match unquoted.and_then(number) {
         Some(number) if engine == Engine::Postgres && numeric(data_type) => number,
-        _ => canonical(text, engine),
+        _ => canonical(text, engine, &Types::new()),
     }
 }
 
@@ -328,8 +513,28 @@ fn fallback(expression: &Expr) -> String {
 mod tests {
     use super::*;
 
+    /// The columns the expressions below are on.
+    fn types() -> Types {
+        [
+            ("status", "character varying(20)"),
+            ("code", "character(1)"),
+            ("email", "character varying"),
+            ("a", "integer"),
+            ("b", "integer"),
+            ("n", "integer"),
+            ("price", "numeric(10,2)"),
+        ]
+        .into_iter()
+        .map(|(name, data_type)| (name.to_owned(), data_type.to_owned()))
+        .collect()
+    }
+
+    fn postgres(text: &str) -> String {
+        canonical(text, Engine::Postgres, &types())
+    }
+
     fn same(a: &str, b: &str) {
-        assert_eq!(canonical(a, Engine::Postgres), canonical(b, Engine::Postgres), "{a} and {b}");
+        assert_eq!(postgres(a), postgres(b), "{a} and {b}");
     }
 
     #[test]
@@ -347,14 +552,13 @@ mod tests {
         same("CURRENT_TIMESTAMP", "current_timestamp");
         same("length((code)::character(1))", "length(code::char(1))");
         assert_eq!(
-            canonical_list("ARRAY[a, b]", Engine::Postgres),
-            canonical_list("(ARRAY[a, b])", Engine::Postgres)
+            canonical_list("ARRAY[a, b]", Engine::Postgres, &types()),
+            canonical_list("(ARRAY[a, b])", Engine::Postgres, &types())
         );
     }
 
     #[test]
     fn grouping_and_strings_still_count() {
-        let postgres = |text| canonical(text, Engine::Postgres);
         assert_ne!(postgres("(a OR b) AND c"), postgres("a OR (b AND c)"));
         assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
         assert_ne!(postgres("length(code::char(1))"), postgres("length(code::text)"));
@@ -363,14 +567,8 @@ mod tests {
         same("((value)::integer > 0)", "value::integer > 0");
         same("((code)::text = 'a'::text)", "code = 'a'");
         assert_ne!(postgres("'1'::text"), postgres("1"));
-        assert_eq!(
-            canonical_default("'001'", Engine::Postgres, "integer"),
-            canonical("1", Engine::Postgres)
-        );
-        assert_ne!(
-            canonical_default("'001'", Engine::Postgres, "text"),
-            canonical("1", Engine::Postgres)
-        );
+        assert_eq!(canonical_default("'001'", Engine::Postgres, "integer"), postgres("1"));
+        assert_ne!(canonical_default("'001'", Engine::Postgres, "text"), postgres("1"));
         assert_ne!(
             postgres("CASE WHEN (a OR b) AND c THEN 1 ELSE 0 END"),
             postgres("CASE WHEN a OR (b AND c) THEN 1 ELSE 0 END")
@@ -379,7 +577,7 @@ mod tests {
             postgres("CASE WHEN x > 0 THEN 'a  b' ELSE '' END"),
             postgres("CASE WHEN x > 0 THEN 'a b' ELSE '' END")
         );
-        let sqlite = |text| canonical(text, Engine::Sqlite);
+        let sqlite = |text| canonical(text, Engine::Sqlite, &types());
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
         assert_ne!(sqlite("typeof('1')"), sqlite("typeof(1)"));
         assert_ne!(sqlite("\"null\" > 0"), sqlite("NULL > 0"));
@@ -390,7 +588,7 @@ mod tests {
 
     #[test]
     fn an_index_s_items_compare_one_by_one_with_their_order() {
-        let list = |text| canonical_list(text, Engine::Postgres);
+        let list = |text| canonical_list(text, Engine::Postgres, &types());
         assert_ne!(list("(a - (b - c)) DESC"), list("(a - b - c) DESC"));
         assert_eq!(list("lower(email) DESC"), list("lower((email)::text) DESC NULLS FIRST"));
         assert_ne!(list("lower(email) DESC"), list("lower(email) DESC NULLS LAST"));
@@ -400,8 +598,31 @@ mod tests {
     #[test]
     fn an_index_s_items_compare_one_by_one() {
         assert_eq!(
-            canonical_list("lower((email)::text), id", Engine::Postgres),
-            canonical_list("lower(email), id", Engine::Postgres)
+            canonical_list("lower((email)::text), id", Engine::Postgres, &types()),
+            canonical_list("lower(email), id", Engine::Postgres, &types())
         );
+    }
+
+    #[test]
+    fn a_cast_that_changes_arithmetic_counts() {
+        assert_ne!(postgres("a::numeric / b > 0"), postgres("a / b > 0"));
+        same("(((a)::numeric / (b)::numeric) > (0)::numeric)", "a::numeric / b > 0");
+        same("((a / b) > 0)", "a / b > 0");
+        same("((price * 1.5) > (a)::numeric)", "price * 1.5 > a");
+        same("((a)::numeric * 1.5)", "a * 1.5");
+        assert_ne!(postgres("a / 2::numeric"), postgres("a / 2"));
+        assert_ne!(postgres("'1'::numeric / 3"), postgres("1 / 3"));
+        same("'1'::numeric / 3", "1::numeric / 3");
+        assert_ne!(postgres("(n)::text = '1'"), postgres("n = '1'"));
+        assert_ne!(postgres("(price)::text = '1'"), postgres("price = '1'"));
+    }
+
+    #[test]
+    fn a_number_cast_with_modifiers_keeps_them() {
+        assert_ne!(postgres("'1.234'::numeric(5,2)"), postgres("'1.234'::numeric(5,3)"));
+        assert_ne!(postgres("1.234::numeric(5,2)"), postgres("1.234::numeric(5,3)"));
+        same("'1.234'::numeric(5,2)", "1.234::numeric(5,2)");
+        assert_ne!(postgres("'1.234'::numeric(5,2)"), postgres("1.234"));
+        same("'1.234'::numeric", "1.234");
     }
 }

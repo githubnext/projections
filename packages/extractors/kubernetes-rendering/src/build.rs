@@ -37,6 +37,21 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         return Ok(Built::in_place(cx));
     }
     let name = chart.chart;
+    // Helm reads a local dependency where its `file://` URL says, so one outside the repository is never built.
+    if let Some(outside) = needs
+        .listed
+        .iter()
+        .find(|dependency| dependency.local() && !in_repository(cx, relative, dependency))
+    {
+        return Err(failing(
+            &format!(
+                "{name} lists the local dependency {} at {}, outside the repository, which projections doesn't read: vendor it in charts/, or move it into the repository",
+                outside.described(),
+                outside.repository
+            ),
+            anyhow!("A local dependency of the chart is outside the repository"),
+        ));
+    }
     let unfetchable: Vec<&Dependency> = needs.absent.iter().filter(|dependency| !dependency.fetchable()).collect();
     if !unfetchable.is_empty() {
         return Err(failing(
@@ -101,6 +116,29 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         )));
     }
     Ok(built)
+}
+
+/// Whether the local dependency `dependency` of the chart at `relative` (`file://../common`) is in the repository: a
+/// relative path that stays within it, and, where it exists, really is there through any links on the way. An absolute
+/// one (`file:///srv/common`, `file://C:/common`) never is.
+fn in_repository(cx: &Context, relative: &str, dependency: &Dependency) -> bool {
+    let path = dependency.repository.trim_start_matches(dependencies::LOCAL_SCHEME);
+    let drive = path.as_bytes().get(1) == Some(&b':');
+    if path.starts_with(['/', '\\']) || drive {
+        return false;
+    }
+    let (root, project) = match cx.repository_root() {
+        Some(root) => (root, cx.project()),
+        None => (cx.root(), ""),
+    };
+    let Some(local) = joined(&within_chart(project, relative), path) else {
+        return false;
+    };
+    match (root.join(&local).canonicalize(), root.canonicalize()) {
+        (Ok(place), Ok(root)) => place.starts_with(root),
+        // One that isn't there is no read outside it: Helm says it is missing.
+        _ => true,
+    }
 }
 
 /// `program` as a run in `built` starts it: a path relative to the revision's root (`tools/helm`) stays one in a copy
@@ -315,6 +353,27 @@ mod tests {
         }
         assert_eq!(joined("charts/app", "../common").as_deref(), Some("charts/common"));
         assert_eq!(joined("charts/app", "../../../outside"), None);
+    }
+
+    #[test]
+    fn a_local_dependency_is_built_only_from_inside_the_repository() {
+        let root = Scratch::temporary("local-dependencies").unwrap();
+        fs::create_dir_all(root.0.join("charts/common")).unwrap();
+        let cx = testing::context(&root.0, json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {}}));
+        let local = |repository: &str| Dependency {
+            name: "common".into(),
+            version: "1.0.0".into(),
+            repository: repository.into(),
+        };
+        assert!(super::in_repository(&cx, "charts/app", &local("file://../common")));
+        for outside in ["file:///etc", "file://C:/common", "file://../../../outside"] {
+            assert!(!super::in_repository(&cx, "charts/app", &local(outside)), "{outside}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/etc", root.0.join("charts/linked")).unwrap();
+            assert!(!super::in_repository(&cx, "charts/app", &local("file://../linked")));
+        }
     }
 
     #[test]

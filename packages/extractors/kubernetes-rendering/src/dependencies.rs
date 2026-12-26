@@ -203,7 +203,11 @@ fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
             }
             continue;
         }
-        let Some(stem) = file.strip_suffix(".tgz") else { continue };
+        // Only a regular file is an archive of the chart's: Helm would follow a link out of `charts/`.
+        let regular = entry.file_type().is_ok_and(|kind| kind.is_file());
+        let Some(stem) = file.strip_suffix(".tgz").filter(|_| regular) else {
+            continue;
+        };
         // A name may have dashes, and a version starts with a digit: `kube-state-metrics-6.4.1`. Of names that both
         // match (`foo` and `foo-2` for `foo-2-1.0.0.tgz`), the longer is the archive's.
         let named = names
@@ -336,6 +340,20 @@ mod tests {
         let inside = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK), ("charts/.keep", "")]);
         std::os::unix::fs::symlink(elsewhere.0.join("charts/vendored"), inside.0.join("charts/vendored")).unwrap();
         assert!(needs(&inside.0).absent.iter().any(|dependency| dependency.name == "vendored"));
+        // Nor is an archive that is a link: Helm would read wherever it leads.
+        let archive = chart_of(&[("vendored-2.0.0.tgz", "")]);
+        let linked_archive = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK), ("charts/.keep", "")]);
+        std::os::unix::fs::symlink(
+            archive.0.join("vendored-2.0.0.tgz"),
+            linked_archive.0.join("charts/vendored-2.0.0.tgz"),
+        )
+        .unwrap();
+        assert!(
+            needs(&linked_archive.0)
+                .absent
+                .iter()
+                .any(|dependency| dependency.name == "vendored")
+        );
     }
 
     #[test]

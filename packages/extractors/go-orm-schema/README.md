@@ -29,8 +29,8 @@ source, or without the `paths` the definition names, is absent without running
 Go.
 
 The built-in is composable: it is the default composition of the Go SDK's public
-[`goorm`](../sdk-go/goorm/README.md) package, `goorm.Run(goorm.Default)`, run
-as the program `cmd/go-orm-schema` of the [Go SDK module](../sdk-go/README.md).
+[`goorm`](../sdk-go/goorm/README.md) package, `goorm.Run(goorm.Default)`, run as
+the program `cmd/go-orm-schema` of the [Go SDK module](../sdk-go/README.md).
 This crate only describes it, checks its conventions when the definition loads,
 and starts that program with the machine's Go, passing it the extractor request
 as the runner passes one to a custom extractor. The program uses only Go's

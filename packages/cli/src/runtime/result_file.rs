@@ -109,7 +109,7 @@ pub(super) fn settle(
     };
     match result.take() {
         Ok(Some(document)) => {
-            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES);
+            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES, log);
             if let Some(log) = log {
                 super::output::append_to_log(log, &whole);
             }
@@ -124,7 +124,7 @@ pub(super) fn settle(
         Ok(None) => (Vec::new(), None),
         Err(error) => {
             // It meant to publish, so stdout was only log: its length is no failure, and it is never the document.
-            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES);
+            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES, log);
             if let Some(log) = log {
                 super::output::append_to_log(log, &whole);
             }

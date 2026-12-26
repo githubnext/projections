@@ -168,8 +168,14 @@ export function floorJdk(env = process.env) {
   return env.JAVA_HOME_17_X64 ?? env.JAVA_HOME_17_AARCH64 ?? env.JAVA_HOME_17_ARM64
 }
 
-/** Compiles and runs the proof against the repository's jars: what's wrong, if anything. */
-function runProblems(repository, version, scratch) {
+/** This JDK's java, and the floor's too where CI installed it beside a newer one. */
+function proofJavas() {
+  const floor = floorJdk()
+  return ['java', ...(floor ? [join(floor, 'bin', 'java')] : [])]
+}
+
+/** Compiles and runs the proof against the repository's jars on each of `javas`: what's wrong, if anything. */
+function runProblems(repository, version, scratch, javas) {
   const jars = artifacts.map(artifact =>
     join(repository, ...groupId.split('.'), artifact.artifactId, version, `${artifact.artifactId}-${version}.jar`),
   )
@@ -188,9 +194,6 @@ function runProblems(repository, version, scratch) {
   const revision = join(scratch, 'revision')
   mkdirSync(revision, {recursive: true})
   writeFileSync(join(revision, 'README.md'), '# Proof\n')
-  // This JDK's java, and the floor's too where CI installed it beside a newer one.
-  const floor = floorJdk()
-  const javas = ['java', ...(floor ? [join(floor, 'bin', 'java')] : [])]
   return javas.flatMap(java => {
     const output = execFileSync(java, ['-cp', [classes, classpath].join(delimiter), 'Proof'], {
       input: request(revision),
@@ -217,13 +220,14 @@ function main() {
     const repository = join(scratch, 'repository')
     mkdirSync(repository)
     execFileSync('jar', ['--extract', '--file', zip], {cwd: repository})
+    const javas = proofJavas()
     const problems = [
       ...artifacts.flatMap(artifact => artifactProblems(repository, artifact, version)),
-      ...runProblems(repository, version, scratch),
+      ...runProblems(repository, version, scratch, javas),
     ]
     for (const problem of problems) console.error(problem)
     if (problems.length) process.exitCode = 1
-    else console.log(`${zip}: ${artifacts.length} artifacts at ${version}, and an extractor built on them runs`)
+    else console.log(`${zip}: ${artifacts.length} artifacts at ${version}, and an extractor built on them runs on ${javas.join(' and ')}`)
   } finally {
     rmSync(scratch, {recursive: true, force: true})
   }

@@ -159,6 +159,15 @@ function artifactProblems(repository, artifact, version) {
   return problems
 }
 
+/**
+ * The JDK of the SDK's floor (Java 17) where CI installed it beside a newer one, as setup-java names it on x64 and on
+ * Arm (AARCH64; ARM64 as well, in case a runner names it so); undefined elsewhere. tools/cli's floorJdk reads the same
+ * names for `tools test`, but a package script can't import tools/.
+ */
+export function floorJdk(env = process.env) {
+  return env.JAVA_HOME_17_X64 ?? env.JAVA_HOME_17_AARCH64 ?? env.JAVA_HOME_17_ARM64
+}
+
 /** Compiles and runs the proof against the repository's jars: what's wrong, if anything. */
 function runProblems(repository, version, scratch) {
   const jars = artifacts.map(artifact =>
@@ -179,8 +188,8 @@ function runProblems(repository, version, scratch) {
   const revision = join(scratch, 'revision')
   mkdirSync(revision, {recursive: true})
   writeFileSync(join(revision, 'README.md'), '# Proof\n')
-  // This JDK's java, and the floor's too where CI installed it beside a newer one, as setup-java names it.
-  const floor = process.env.JAVA_HOME_17_X64 ?? process.env.JAVA_HOME_17_ARM64
+  // This JDK's java, and the floor's too where CI installed it beside a newer one.
+  const floor = floorJdk()
   const javas = ['java', ...(floor ? [join(floor, 'bin', 'java')] : [])]
   return javas.flatMap(java => {
     const output = execFileSync(java, ['-cp', [classes, classpath].join(delimiter), 'Proof'], {

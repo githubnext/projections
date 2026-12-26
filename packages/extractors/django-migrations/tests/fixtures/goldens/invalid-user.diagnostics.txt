@@ -1,0 +1,1 @@
+error: inputs.userModel doesn't name a model: set it to app_label.ModelName, such as accounts.User. First: inputs.userModel must name a model as app_label.ModelName, not User

@@ -221,8 +221,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         }
         // python-public-api reads every source through the Context, then parses them with the host's Python, a helper
         // that ships with Projections and imports only the standard library, run isolated (`-I -S -B`) outside the
-        // repository with the sources on stdin. That one tool run is its exception, in the isolation check too.
-        if extractor.id == "python-public-api" {
+        // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
+        // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
+        // exception, in the isolation check too.
+        if matches!(extractor.id, "python-public-api" | "django-migrations") {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);
@@ -402,6 +404,22 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
 }
 
 #[test]
+fn offline_hints_for_a_snapshot_name_the_input_rather_than_a_command() {
+    for id in ["dotnet-di", "dotnet-public-api", "efcore-schema", "spring-di"] {
+        let need = network(&json!({"extractor": id, "inputs": {"project": "App"}})).unwrap();
+        let projections_extractor_sdk::Offline::Unavailable(Some(instead)) = need.offline else {
+            panic!("{id} has no offline hint");
+        };
+        assert_eq!(instead, projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT, "{id}");
+        assert!(instead.starts_with("set inputs.snapshot to "), "{id}: {instead}");
+        assert!(
+            network(&json!({"extractor": id, "inputs": {"snapshot": "s.json"}})).is_none(),
+            "{id}"
+        );
+    }
+}
+
+#[test]
 fn identity_versions_name_registered_extractors() {
     for (id, version) in IDENTITY_VERSIONS {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
@@ -413,7 +431,7 @@ fn identity_versions_name_registered_extractors() {
     assert_eq!(identity_version("dotnet-public-api"), "3");
     assert_eq!(identity_version("dotnet-di"), "3");
     assert_eq!(identity_version("aspire-app-model"), "2");
-    assert_eq!(identity_version("workspace-dependencies"), "1");
+    assert_eq!(identity_version("workspace-dependencies"), "2");
 }
 
 #[test]

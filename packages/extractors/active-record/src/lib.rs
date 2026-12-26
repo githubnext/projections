@@ -223,6 +223,9 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
         // A revision before the schema existed has no tables.
         if cx.subject_exists(&file)? {
             present.push(file);
+        } else {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(&file);
         }
     }
     Ok(present)

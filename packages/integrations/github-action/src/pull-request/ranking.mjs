@@ -151,8 +151,8 @@ export function shownRank(body, {compared, run} = {}) {
  * @param {{headRuns: {id: number, artifacts: number[]}[], baseRuns: {id: number, artifacts: number[]}[]}} facts
  */
 export function newerInput(index, {headRuns, baseRuns}) {
-  // Not one whose artifact compare refused (`head.refused`): its own comparison is refused too.
-  const newerRun = headRuns.find(run => run.id > index.head.run && run.id !== index.head.refused && run.artifacts.length)
+  // Not for the artifact compare refused (`head.refused`): its own comparison is refused too.
+  const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.some(id => id !== index.head.refused))
   if (newerRun) return `run ${newerRun.id} is newer, and its comparison decides`
   const own = headRuns.find(run => run.id === index.head.run)
   if (index.head.artifact && own?.artifacts.some(id => uploadedAfter(id, index.head.artifact))) {

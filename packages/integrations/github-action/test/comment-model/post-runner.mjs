@@ -6,6 +6,8 @@ import {MessageChannel, Worker, receiveMessageOnPort} from 'node:worker_threads'
 
 /** The most requests one worker answers: each imports post.mjs afresh, and a module is never freed. */
 const requestsPerWorker = 2000
+/** How long to wait for an answer the worker signalled, which it has posted already: a minute is room to spare. */
+const answerWaitMs = 60_000
 
 /**
  * A runner of the post.mjs at `post` (a path): `run({index, event, runId, api})` gives `{comments, log, error}`, the
@@ -29,6 +31,19 @@ export function postRunner(post) {
     port = channel.port1
     answered = 0
   }
+  /**
+   * The worker's answer to the request it signalled it has answered: a message can reach the port a moment after the
+   * signal, so it waits for it, up to answerWaitMs.
+   */
+  const answer = () => {
+    const pause = new Int32Array(new SharedArrayBuffer(4))
+    for (let waited = 0; waited < answerWaitMs; waited++) {
+      const received = receiveMessageOnPort(port)
+      if (received) return received.message
+      Atomics.wait(pause, 0, 0, 1)
+    }
+    throw new Error(`post.mjs gave no answer within ${answerWaitMs} ms`)
+  }
   const answers = new Map()
   return {
     run(request) {
@@ -39,7 +54,7 @@ export function postRunner(post) {
         Atomics.store(flag, 0, 0)
         worker.postMessage(request)
         Atomics.wait(flag, 0, 0)
-        const {comments, log, error} = receiveMessageOnPort(port).message
+        const {comments, log, error} = answer()
         answers.set(key, {comments: comments.map(comment => ({body: comment.body})), log: log.slice(0, 5).join('\n'), error})
       }
       const {comments, log, error} = answers.get(key)

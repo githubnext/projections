@@ -1080,9 +1080,9 @@ test(
       // The comparison is run 100's; its artifact keeps run 99's name, which the images step downloads it by.
       assert.equal(plan.head.run, 100)
       assert.equal(plan.requestedRun, 99)
-      // A newer run (105) uploaded an artifact compare refuses: it says an attempt the run never had. Run 100's is
-      // compared, and the comparison names the refused run, so the comment command waits on no comparison of it.
-      const [forged] = stack.artifact(105, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk})
+      // A newer run (105) uploaded an artifact (106) compare refuses: it says an attempt the run never had. Run 100's is
+      // compared, and the comparison names the refused artifact, so the comment command waits on no comparison of it.
+      const [forged] = stack.artifact(106, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk})
       const forgedManifest = path.join(forged.directory, 'projections.artifact.json')
       writeFileSync(forgedManifest, JSON.stringify({...JSON.parse(readFileSync(forgedManifest, 'utf8')), run: {id: 105, attempt: 9}}))
       api.state.runs.push({...stack.runs.lower, id: 105, run_attempt: 1, artifacts: [forged]})
@@ -1098,7 +1098,7 @@ test(
       assert.match(fallback.stdout, /run 105's projections artifact can't be compared: it says attempt 9 .*: comparing run 100 instead/u)
       const fallbackPlan = JSON.parse(readFileSync(path.join(fallback.outputs.directory, planFile), 'utf8'))
       assert.equal(fallbackPlan.head.run, 100)
-      assert.equal(fallbackPlan.head.refused, 105)
+      assert.equal(fallbackPlan.head.refused, 106)
       assert.equal(fallbackPlan.requestedRun, undefined)
     } finally {
       api.close()

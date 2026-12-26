@@ -159,7 +159,9 @@ const chosen = await chooseHead({
 })
 if (!chosen.head) skip(chosen.problem, chosen.level)
 console.log(chosen.log)
-const {manifest: headManifest, refused} = chosen
+const {manifest: headManifest} = chosen
+// The refused artifact, by its ID: a later attempt of that run may upload one that can be compared.
+const refused = chosen.refused && downloaded.get(chosen.refused)
 run = chosen.head
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 const {revision} = headManifest.subject
@@ -345,7 +347,7 @@ const plan = {
     attempt: headManifest.run.attempt,
     artifact: downloaded.get(run.id),
     cli: producerTag(headManifest),
-    // A newer run at the head whose artifact compare refused, which the comment command waits on no comparison of.
+    // The artifact of a newer run at the head that compare refused, which the comment command waits on no comparison of.
     ...(refused ? {refused} : {}),
   },
   artifactName,

@@ -29,7 +29,7 @@ export function headRefusal(manifest, head, {repository, artifactName, number}) 
 /**
  * The head pull request `number`'s comparison compares: its newest run with an artifact (`newest`); or, when that one
  * can't be compared (`check`) and the run it was asked for (`requested`) has an artifact it can (`triggered`, its
- * manifest), that one, naming the refused run (`refused`) so the comment command waits on no comparison of it.
+ * manifest), that one, naming the refused run (`refused`) so the comment command waits on no comparison of its artifact.
  * `download` downloads a run's artifact as the head, and `warning` makes a warning annotation. `{head, manifest,
  * refused?, log}` (`log` says which it compares), or `{problem, level}` when there is none.
  */

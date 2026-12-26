@@ -86,9 +86,10 @@ test("a comparison defers to a newer artifact it didn't look at, whose own compa
   // A newer run, or a newer attempt of its run, that uploaded an artifact (#1476's third bug: a late attempt).
   assert.match(newerInput(index, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [31]}]}), /run 11 is newer/u)
   assert.equal(newerInput(index, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: []}]}), undefined)
-  // Not one whose artifact compare refused: its own comparison is refused too.
-  const refused = {...index, head: {...index.head, refused: 11}}
+  // Not for an artifact compare refused, whose own comparison is refused too; a later attempt's of that run does count.
+  const refused = {...index, head: {...index.head, refused: 31}}
   assert.equal(newerInput(refused, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [31]}]}), undefined)
+  assert.match(newerInput(refused, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [35]}]}), /run 11 is newer/u)
   assert.match(newerInput(index, {...none, headRuns: [{id: 10, artifacts: [30, 32]}]}), /newer attempt of run 10/u)
   // A base artifact newer than the one it compared, from a re-run that keeps its run's ID; a cancelled attempt, which
   // uploads none, changes nothing a comparison shows.

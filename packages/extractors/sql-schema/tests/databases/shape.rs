@@ -97,18 +97,18 @@ pub struct Enum {
 /// `yes` for a flag that holds.
 const YES: &str = "yes";
 
-fn names(names: &[String]) -> String {
-    names.iter().map(|name| identifier(name)).collect::<Vec<_>>().join(", ")
+fn names(names: &[String], engine: Engine) -> String {
+    names.iter().map(|name| identifier(name, engine)).collect::<Vec<_>>().join(", ")
 }
 
 impl Shape {
     /// The column types of `table`, which its expressions are read against ([`canonical`]).
-    fn types(&self, table: &str) -> Types {
+    fn types(&self, table: &str, engine: Engine) -> Types {
         self.tables
             .iter()
             .filter(|candidate| candidate.name == table)
             .flat_map(|candidate| &candidate.columns)
-            .map(|column| (column.name.to_lowercase(), column.data_type.clone()))
+            .map(|column| (identifier(&column.name, engine), column.data_type.clone()))
             .collect()
     }
 
@@ -128,14 +128,14 @@ impl Shape {
                 continue;
             }
             let columns: Vec<String> = table.columns.iter().map(|column| column.name.clone()).collect();
-            facts.set(format!("{name} / columns"), names(&columns));
-            let types = self.types(&table.name);
+            facts.set(format!("{name} / columns"), names(&columns, engine));
+            let types = self.types(&table.name, engine);
             for column in &table.columns {
                 let data_type = match engine {
                     Engine::Postgres => postgres_type(&column.data_type),
                     Engine::Sqlite => spelled(&column.data_type),
                 };
-                let at = facts.set(format!("{name} / column {}", identifier(&column.name)), data_type);
+                let at = facts.set(format!("{name} / column {}", identifier(&column.name, engine)), data_type);
                 facts.set(format!("{at} / nullable"), if column.nullable { YES } else { "no" });
                 if let Some(default) = &column.default {
                     facts.set(format!("{at} / default"), canonical_default(default, engine, &column.data_type));
@@ -154,12 +154,12 @@ impl Shape {
         }
         let mut items = self.items(engine);
         if let Some(reference) = reference {
-            items = align(items, &reference.items(engine));
+            items = align(items, &reference.items(engine), engine);
         }
         for item in items {
             let path = facts.set(item.path, item.value);
             if let Some(name) = &item.name {
-                facts.set(format!("{path}{NAME}"), identifier(name));
+                facts.set(format!("{path}{NAME}"), identifier(name, engine));
             }
             for (part, value) in item.parts {
                 facts.set(format!("{path} / {part}"), value);
@@ -172,13 +172,13 @@ impl Shape {
     fn items(&self, engine: Engine) -> Vec<Item> {
         let mut items = Vec::new();
         for index in &self.indexes {
-            let types = self.types(&index.table);
+            let types = self.types(&index.table, engine);
             let covers = match &index.expression {
                 Some(text) => format!("({})", canonical_list(text, engine, &types)),
                 None => index
                     .columns
                     .iter()
-                    .map(|(column, order)| format!("{}{order}", identifier(column)))
+                    .map(|(column, order)| format!("{}{order}", identifier(column, engine)))
                     .collect::<Vec<_>>()
                     .join(", "),
             };
@@ -192,7 +192,7 @@ impl Shape {
             }
             // A primary key is its columns; their order is its index's, which a rowid key has none of.
             let value = match index.kind {
-                "primary-key" => names(&index.columns.iter().map(|(column, _)| column.clone()).collect::<Vec<_>>()),
+                "primary-key" => names(&index.columns.iter().map(|(column, _)| column.clone()).collect::<Vec<_>>(), engine),
                 kind => kind.to_owned(),
             };
             let mut parts = Vec::new();
@@ -214,7 +214,7 @@ impl Shape {
                 path: format!(
                     "{} / check {}",
                     qualified(&check.table, engine),
-                    canonical(&check.expression, engine, &self.types(&check.table))
+                    canonical(&check.expression, engine, &self.types(&check.table, engine))
                 ),
                 value: "check".to_owned(),
                 name: check.name.clone(),
@@ -237,9 +237,9 @@ impl Shape {
                 path: format!(
                     "{} / foreign key ({}) references {} ({})",
                     qualified(&key.table, engine),
-                    names(&key.columns),
+                    names(&key.columns, engine),
                     qualified(&key.target, engine),
-                    names(&key.references)
+                    names(&key.references, engine)
                 ),
                 value: "foreign key".to_owned(),
                 name: key.name.clone(),
@@ -262,7 +262,7 @@ struct Item {
 /// `UNIQUE` and a unique index on the same column), and the second takes `<path>#2`, so each side's must be in the
 /// same order. An item the reference names goes where the reference has it, then one alike in its value and parts
 /// where the reference has that; the others fill the remaining places in their own order.
-fn align(items: Vec<Item>, reference: &[Item]) -> Vec<Item> {
+fn align(items: Vec<Item>, reference: &[Item], engine: Engine) -> Vec<Item> {
     let mut groups: Vec<(String, Vec<Item>)> = Vec::new();
     for item in items {
         match groups.iter_mut().find(|(path, _)| *path == item.path) {
@@ -281,8 +281,8 @@ fn align(items: Vec<Item>, reference: &[Item]) -> Vec<Item> {
         let mut placed: Vec<Option<Item>> = references
             .iter()
             .map(|reference| {
-                let name = reference.name.as_deref().map(identifier);
-                take(&|item| name.is_some() && item.name.as_deref().map(identifier) == name)
+                let name = reference.name.as_deref().map(|name| identifier(name, engine));
+                take(&|item| name.is_some() && item.name.as_deref().map(|name| identifier(name, engine)) == name)
             })
             .collect();
         // Then one alike in its value and parts (`on delete cascade`, say), so two unnamed items in a different

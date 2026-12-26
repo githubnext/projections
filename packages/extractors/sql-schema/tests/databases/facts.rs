@@ -80,10 +80,15 @@ pub fn diff(model: &Facts, database: &Facts) -> Vec<Divergence> {
         .collect()
 }
 
-/// An identifier as both sides compare it: unquoted and lower-cased. Case and quoting aren't compared: the model keeps
-/// a name as it was written, not whether it was quoted.
-pub fn identifier(name: &str) -> String {
-    name.trim().trim_matches(['"', '`']).replace("\"\"", "\"").to_lowercase()
+/// An identifier as both sides compare it, unquoted: in PostgreSQL with its case, which both sides keep as PostgreSQL
+/// does (an unquoted name folded to lower case, `"Users"` as written), so `"Users"` and `users` are two; in SQLite,
+/// whose names are alike whatever their case, lower-cased.
+pub fn identifier(name: &str, engine: Engine) -> String {
+    let unquoted = name.trim().trim_matches(['"', '`']).replace("\"\"", "\"");
+    match engine {
+        Engine::Postgres => unquoted,
+        Engine::Sqlite => unquoted.to_lowercase(),
+    }
 }
 
 /// A possibly qualified name as both sides compare it, without `engine`'s default schema (PostgreSQL's `public`,
@@ -93,7 +98,7 @@ pub fn qualified(name: &str, engine: Engine) -> String {
         Engine::Postgres => "public",
         Engine::Sqlite => "main",
     };
-    let parts: Vec<String> = split_name(name).iter().map(|part| identifier(part)).collect();
+    let parts: Vec<String> = split_name(name).iter().map(|part| identifier(part, engine)).collect();
     let parts = match parts.as_slice() {
         [schema, rest @ ..] if !rest.is_empty() && schema == default => rest,
         all => all,

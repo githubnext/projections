@@ -42,6 +42,7 @@
 //! }
 //! ```
 
+mod expand;
 mod image;
 mod model;
 mod options;
@@ -50,6 +51,7 @@ mod pipeline;
 pub mod recognizers;
 mod shell;
 
+pub use expand::MAX_EXPANDED;
 pub use image::{At, Download, Fact, Image, Package, image_id, pin, stage_id};
 pub use model::{BuildStage, Containerfile, Flag, FromInstruction, ImageReference, Instruction, ShellCommand, ShellPipeline, Variable};
 pub use options::{Options, options};

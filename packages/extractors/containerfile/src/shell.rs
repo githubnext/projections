@@ -9,9 +9,15 @@ use brush_parser::{ParserOptions, parse_tokens, tokenize_str};
 /// deeper one could exhaust the stack.
 pub const MAX_NESTING: usize = 64;
 
+/// How long a `RUN`'s script may be, in bytes, before it is skipped unread, so the shell parser is never given more.
+pub const MAX_SCRIPT: usize = 64 * 1024;
+
 /// The pipelines `script` runs, in order, with each word unquoted and expanded by `expand`; or why it couldn't be read,
 /// which never quotes it.
 pub(crate) fn pipelines(script: &str, expand: &dyn Fn(&str) -> String) -> Result<Vec<ShellPipeline>, &'static str> {
+    if script.len() > MAX_SCRIPT {
+        return Err("whose script is longer than the shell parser is given");
+    }
     if nesting(script) > MAX_NESTING {
         return Err("whose brackets nest deeper than the shell parser reads");
     }

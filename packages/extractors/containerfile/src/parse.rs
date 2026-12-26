@@ -2,10 +2,10 @@
 //! Nothing runs: variables are expanded only from the defaults the file itself declares (`ARG`, `ENV`), and one it
 //! declares none for stays as written.
 
+use crate::expand::{Expander, MAX_EXPANDED, Scope, expand_within};
 use crate::model::{BuildStage, Containerfile, Flag, FromInstruction, ImageReference, Instruction, Variable};
 use crate::shell;
 use anyhow::{Result, anyhow};
-use std::collections::BTreeMap;
 use tree_sitter::{Node, Parser};
 
 /// A line of a file the grammar rejects.
@@ -22,9 +22,6 @@ impl std::fmt::Display for SyntaxError {
 }
 
 impl std::error::Error for SyntaxError {}
-
-/// What the variables in scope expand to: `None` for one declared without a default.
-type Scope = BTreeMap<String, Option<String>>;
 
 /// `text`, the file at `path`, read into the model; failing, naming the first line the grammar rejects, when it isn't
 /// a Containerfile.
@@ -52,7 +49,10 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
             "comment" => {}
             "from_instruction" => {
                 scope = Scope::new();
-                let from = from(node, text, &globals);
+                let (from, spent) = from(node, text, &globals);
+                if spent {
+                    file.skipped.push(too_long("FROM", from.line));
+                }
                 let name = node.child_by_field_name("as").map(|alias| source(alias, text).to_owned());
                 let index = file.stages.len();
                 file.stages.push(BuildStage {
@@ -66,20 +66,22 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
                 let Some(stage) = file.stages.last_mut() else {
                     // Before the first FROM, only ARG may come: what it declares is in scope for FROM.
                     if kind == "arg_instruction" {
-                        let instruction = instruction(node, text, escape, &globals);
+                        let instruction = instruction(node, text, escape, &globals, &mut file.skipped);
                         declare(&mut globals, &instruction.variables, None);
                         file.global_args.extend(instruction.variables);
                     }
                     continue;
                 };
-                let mut instruction = instruction(node, text, escape, &scope);
+                let mut instruction = instruction(node, text, escape, &scope, &mut file.skipped);
                 match instruction.keyword.as_str() {
                     "ARG" => declare(&mut scope, &instruction.variables, Some(&globals)),
                     "ENV" => declare(&mut scope, &instruction.variables, None),
                     "RUN" => {
                         let script = run_script(node, text, escape);
-                        let expand = |word: &str| expand(word, &scope).0;
+                        let expander = Expander::new(&scope);
+                        let expand = |word: &str| expander.expand(word).0;
                         match shell::pipelines(&script, &expand) {
+                            Ok(_) if expander.spent() => file.skipped.push(too_long("RUN", instruction.line)),
                             Ok(pipelines) => instruction.run = pipelines,
                             Err(why) => file.skipped.push(format!("the RUN on line {}, {why}", instruction.line)),
                         }
@@ -122,18 +124,28 @@ fn source<'t>(node: Node<'_>, text: &'t str) -> &'t str {
     &text[node.byte_range()]
 }
 
-/// A `FROM`: its image, with the global `ARG`s expanded, its platform and line.
-fn from(node: Node<'_>, text: &str, globals: &Scope) -> FromInstruction {
+/// The skipped note of the instruction `keyword` on `line`, whose variables expand past [`MAX_EXPANDED`] bytes.
+fn too_long(keyword: &str, line: usize) -> String {
+    format!("the {keyword} on line {line}, whose variables expand past {MAX_EXPANDED} bytes")
+}
+
+/// A `FROM`: its image, with the global `ARG`s expanded, its platform and line; and whether its expansion went past
+/// [`MAX_EXPANDED`] bytes, when its image is read with none of them expanded.
+fn from(node: Node<'_>, text: &str, globals: &Scope) -> (FromInstruction, bool) {
     let mut cursor = node.walk();
     let mut from = FromInstruction {
         line: node.start_position().row + 1,
         ..FromInstruction::default()
     };
+    let mut spent = false;
     for child in node.named_children(&mut cursor) {
         match child.kind() {
             "image_spec" => {
                 from.written = source(child, text).to_owned();
-                let (expanded, unresolved) = expand(&from.written, globals);
+                let (expanded, unresolved) = expand_within(&from.written, globals, MAX_EXPANDED).unwrap_or_else(|| {
+                    spent = true;
+                    expand_within(&from.written, &Scope::new(), usize::MAX).unwrap_or_default()
+                });
                 from.image = ImageReference::parse(&expanded, unresolved);
             }
             "param" => {
@@ -145,7 +157,7 @@ fn from(node: Node<'_>, text: &str, globals: &Scope) -> FromInstruction {
             _ => {}
         }
     }
-    from
+    (from, spent)
 }
 
 /// A flag as written (`--checksum=sha256:…`), split into its name and value.
@@ -164,7 +176,11 @@ fn flag(written: &str) -> Flag {
 }
 
 /// An instruction after `FROM`, with its flags, arguments and declared variables; a `RUN`'s commands are read apart.
-fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instruction {
+/// One whose expansions go past [`MAX_EXPANDED`] bytes is noted in `skipped` and kept without arguments, its variables
+/// declared without values.
+fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope, skipped: &mut Vec<String>) -> Instruction {
+    let expander = Expander::new(scope);
+    let expand = |text: &str| expander.expand(text).0;
     let keyword = node.kind().trim_end_matches("_instruction").to_ascii_uppercase();
     let whole = joined(source(node, text), escape);
     let mut instruction = Instruction {
@@ -177,13 +193,13 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instr
     for child in node.named_children(&mut cursor) {
         match child.kind() {
             "param" | "mount_param" => instruction.flags.push(flag(source(child, text))),
-            "path" => instruction.arguments.push(expand(&joined(source(child, text), escape), scope).0),
+            "path" => instruction.arguments.push(expand(&joined(source(child, text), escape))),
             "json_string_array" => {
                 let mut strings = child.walk();
                 instruction.arguments.extend(
                     child
                         .named_children(&mut strings)
-                        .map(|string| expand(&shell::unquote(source(string, text)), scope).0),
+                        .map(|string| expand(&shell::unquote(source(string, text)))),
                 );
             }
             "arg_pair" | "env_pair" => {
@@ -191,12 +207,19 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope) -> Instr
                 let value = child
                     .child_by_field_name("default")
                     .or_else(|| child.child_by_field_name("value"))
-                    .map(|value| shell::value(&joined(source(value, text), escape), &|text| expand(text, scope).0));
+                    .map(|value| shell::value(&joined(source(value, text), escape), &expand));
                 if let Some(name) = name {
                     instruction.variables.push(Variable { name, value });
                 }
             }
             _ => {}
+        }
+    }
+    if expander.spent() {
+        skipped.push(too_long(&instruction.keyword, instruction.line));
+        instruction.arguments.clear();
+        for variable in &mut instruction.variables {
+            variable.value = None;
         }
     }
     instruction
@@ -259,70 +282,9 @@ fn declare(scope: &mut Scope, variables: &[Variable], globals: Option<&Scope>) {
     }
 }
 
-/// `text` with `$NAME`, `${NAME}` and `${NAME:-default}` expanded from `scope`, and the variables it couldn't expand,
-/// left as written. `$(…)` and anything else after a `$` stays as written.
-pub(crate) fn expand(text: &str, scope: &Scope) -> (String, Vec<String>) {
-    let mut out = String::with_capacity(text.len());
-    let mut unresolved = vec![];
-    let mut rest = text;
-    while let Some(at) = rest.find('$') {
-        out.push_str(&rest[..at]);
-        let after = &rest[at + 1..];
-        let (written, name, fallback, length) = if let Some(braced) = after.strip_prefix('{') {
-            let Some(end) = braced.find('}') else {
-                // An unclosed `${` is text, as written.
-                out.push_str(&rest[at..]);
-                rest = "";
-                break;
-            };
-            let inner = &braced[..end];
-            let (name, fallback) = match inner.split_once(":-").or_else(|| inner.split_once('-')) {
-                Some((name, fallback)) => (name, Some(fallback)),
-                None => (inner, None),
-            };
-            (&rest[at..at + end + 3], name, fallback, end + 3)
-        } else {
-            let end = after
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                .unwrap_or(after.len());
-            (&rest[at..at + end + 1], &after[..end], None, end + 1)
-        };
-        let valid = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-        match (valid, scope.get(name).cloned().flatten(), fallback) {
-            (true, Some(value), _) => out.push_str(&value),
-            (true, None, Some(fallback)) => out.push_str(fallback),
-            (true, None, _) => {
-                out.push_str(written);
-                unresolved.push(written.to_owned());
-            }
-            (false, ..) => out.push_str(written),
-        }
-        rest = &rest[at + length..];
-    }
-    out.push_str(rest);
-    (out, unresolved)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn variables_expand_from_declared_defaults_only() {
-        let scope = Scope::from([("V".to_owned(), Some("1.2.3".to_owned())), ("NONE".to_owned(), None)]);
-        assert_eq!(expand("node-v${V}-$V.tgz", &scope), ("node-v1.2.3-1.2.3.tgz".to_owned(), vec![]));
-        assert_eq!(
-            expand("${NONE:-9}/${MISSING}", &scope),
-            ("9/${MISSING}".to_owned(), vec!["${MISSING}".to_owned()])
-        );
-        assert_eq!(expand("$(uname -m) cost $5", &scope).0, "$(uname -m) cost $5");
-    }
-
-    #[test]
-    fn an_unclosed_brace_stays_as_written_once() {
-        let scope = Scope::from([("V".to_owned(), Some("1".to_owned()))]);
-        assert_eq!(expand("a-$V-${V", &scope), ("a-1-${V".to_owned(), vec![]));
-    }
 
     #[test]
     fn continuations_join_and_drop_comment_lines() {

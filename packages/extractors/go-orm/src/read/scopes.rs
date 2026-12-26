@@ -1,7 +1,7 @@
 //! Which block a file's tokens are in, as the reader visits them one by one: the package's, a function's (from its
-//! `func` keyword, so its receiver, parameters and results are its body's), a control statement's (from its `if`,
-//! `for`, `switch` or `select` keyword, so its initializer's names are its body's), a `case` or `default` clause's, or a
-//! block within one.
+//! `func` keyword, so its receiver, parameters and results are its body's), a control statement's implicit block (from
+//! its `if`, `for`, `switch` or `select` keyword, holding its initializer's names) and its body's within it, a `case` or
+//! `default` clause's, or a block within one.
 
 use super::{Scope, closing};
 use crate::lex::{Kind, Token};
@@ -23,8 +23,12 @@ pub(super) struct Scopes {
     /// Each block's enclosing block, by its index: `None` for the package.
     pub(super) parents: Vec<Option<usize>>,
     open: Vec<usize>,
-    /// The blocks opened at a `func` or statement keyword, by the index of the brace that opens their bodies, until it.
+    /// The blocks opened at a `func` keyword, by the index of the brace that opens their bodies, until it.
     bodies: BTreeMap<usize, usize>,
+    /// The braces that open the bodies of `for`, `switch` and `select` statements whose implicit blocks are open, and
+    /// whether each is a `switch` or `select`; and those bodies' blocks, which end their statements.
+    statement_braces: BTreeMap<usize, bool>,
+    statement_bodies: BTreeSet<usize>,
     /// The blocks of `switch` and `select` bodies, and of their clauses.
     switches: BTreeSet<usize>,
     clauses: BTreeSet<usize>,
@@ -40,10 +44,16 @@ impl Scopes {
     /// Visits the token at `at`.
     pub(super) fn visit(&mut self, tokens: &[Token], at: usize) {
         match &tokens[at].kind {
-            // A function's or statement's body: its block is open since its keyword.
+            // A function's body: its block is open since its keyword.
             Kind::Punct('{') if self.bodies.remove(&at).is_some() => {}
             Kind::Punct('{') => {
                 let block = self.block();
+                if let Some(switch) = self.statement_braces.remove(&at) {
+                    self.statement_bodies.insert(block);
+                    if switch {
+                        self.switches.insert(block);
+                    }
+                }
                 let after_else = at > 0 && tokens[at - 1].is_ident(ELSE);
                 if self.branch_braces.remove(&at) || after_else {
                     self.branches.insert(block);
@@ -55,6 +65,10 @@ impl Scopes {
                     self.leave();
                 }
                 let ended = self.leave();
+                // A `for`, `switch` or `select` body ends its statement's implicit block.
+                if ended.is_some_and(|block| self.statement_bodies.contains(&block)) {
+                    self.leave();
+                }
                 // A branch ends its `if` statement, and an `if` that is an `else` branch the one around it, unless an
                 // `else` follows. Any other block (a composite literal in the header, say) ends nothing more.
                 let branch = ended.is_some_and(|block| self.branches.contains(&block));
@@ -73,10 +87,10 @@ impl Scopes {
             }
             Kind::Ident(keyword) if keyword == "func" => self.opens(body(tokens, at)),
             Kind::Ident(keyword) if STATEMENTS.contains(&keyword.as_str()) => {
-                let brace = statement_body(tokens, at);
-                self.opens(brace);
-                if let (Some(block), true) = (self.current, SWITCHES.contains(&keyword.as_str())) {
-                    self.switches.insert(block);
+                if let Some(brace) = statement_body(tokens, at) {
+                    let block = self.block();
+                    self.statement_braces.insert(brace, SWITCHES.contains(&keyword.as_str()));
+                    self.enter(block);
                 }
             }
             Kind::Ident(keyword) if CLAUSES.contains(&keyword.as_str()) => self.clause(),
@@ -84,8 +98,8 @@ impl Scopes {
         }
     }
 
-    /// Opens a block now, for the body whose brace is at `brace`: a brace in the header before it (`interface{}` among
-    /// a function's parameters) opens a block within it.
+    /// Opens a function's block now, for the body whose brace is at `brace`: a brace in the header before it
+    /// (`interface{}` among its parameters) opens a block within it.
     fn opens(&mut self, brace: Option<usize>) {
         if let Some(brace) = brace {
             let block = self.block();
@@ -228,12 +242,13 @@ mod tests {
             }
         }
         let scope = |name: &str| found.iter().find(|(found, _)| found == name).unwrap().1;
-        // The function's block, the range statement's, the switch's and each clause's.
+        // The function's block, the range statement's, the switch's, its body's and each clause's.
+        let parent = |block: Scope| scopes.parents[block.unwrap()];
         assert_eq!(scope("c"), Some(0));
-        assert_eq!(scopes.parents[scope("db").unwrap()], Some(0));
-        assert_eq!(scopes.parents[scope("x").unwrap()], Some(0));
-        assert_eq!(scopes.parents[scope("a").unwrap()], scope("x"));
-        assert_eq!(scopes.parents[scope("b").unwrap()], scope("x"));
+        assert_eq!(parent(scope("db")), Some(0));
+        assert_eq!(parent(scope("x")), Some(0));
+        assert_eq!(parent(parent(scope("a"))), scope("x"));
+        assert_eq!(parent(scope("a")), parent(scope("b")));
         assert_ne!(scope("a"), scope("b"));
     }
 

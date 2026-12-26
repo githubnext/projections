@@ -6,7 +6,7 @@ use super::receivers::{Assigned, Step, assignment, previous};
 use super::types::{KEYWORDS, Type, field_type, literal_type, result, starts_type, type_at};
 use super::{File, GORM_SCHEMA, NAMING_STRATEGY, REGISTRY, SINGULAR_TABLE, closing, is_call};
 use crate::lex::{Kind, Token};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Where a name is bound: the package (`None`), or one of the file's blocks, by its index in [`File::blocks`]: a
 /// function's (with its receiver, parameters and results) or a block within one.
@@ -127,8 +127,8 @@ fn receiver(tokens: &[Token]) -> Option<(Option<String>, String)> {
 /// Reads the types of `file`'s struct fields into its `fields`, an embedded field by its type's name, and the ORM types
 /// a struct embeds into its `embeds`: those of the package's structs, not of the `local` ones (by their index) a
 /// function declares, which may share a package type's name.
-pub(super) fn struct_fields(file: &mut File, local: &BTreeSet<usize>) {
-    for (_, declared) in file.structs.iter().enumerate().filter(|(index, _)| !local.contains(index)) {
+pub(super) fn struct_fields(file: &mut File, local: &BTreeMap<usize, usize>) {
+    for (_, declared) in file.structs.iter().enumerate().filter(|(index, _)| !local.contains_key(index)) {
         for field in &declared.fields {
             let Some((type_name, written)) = field_type(&field.r#type, &file.imports) else {
                 continue;
@@ -145,6 +145,34 @@ pub(super) fn struct_fields(file: &mut File, local: &BTreeSet<usize>) {
             }
         }
     }
+}
+
+/// Makes each name bound in `file` with a struct type a function declares (the `local` ones, by their index, and the
+/// block each is in) opaque within that block: the package's fields are another type's, which it may share a name with.
+pub(super) fn hide_local_types(file: &mut File, local: &BTreeMap<usize, usize>) {
+    let local: Vec<(&str, usize)> = local
+        .iter()
+        .map(|(index, block)| (file.structs[*index].name.as_str(), *block))
+        .collect();
+    for binding in &mut file.bindings {
+        let hidden = matches!(&binding.bound, Bound::Typed(Type::Named { path: None, name })
+            if local.iter().any(|(local, block)| local == name && within(&file.blocks, binding.scope, *block)));
+        if hidden {
+            binding.bound = Bound::Opaque;
+        }
+    }
+}
+
+/// Whether `scope` is the block `block` or one within it.
+fn within(blocks: &[Option<usize>], scope: Scope, block: usize) -> bool {
+    let mut current = scope;
+    while let Some(index) = current {
+        if index == block {
+            return true;
+        }
+        current = blocks.get(index).copied().flatten();
+    }
+    false
 }
 
 /// Whether GORM's schema package, named at `at`, starts a `NamingStrategy` literal that sets `SingularTable: true`.

@@ -8,9 +8,7 @@ use cel::{Context, Value as Cel};
 use projections_comparator_default::matching::{self, Answer, Pairs, Side};
 use projections_engine::volatility::Varied;
 use projections_engine::{Collection, Correspondence, Failure, ItemRef, Status, canonical};
-use serde_json::Value;
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone)]
 pub struct Change {
@@ -232,45 +230,4 @@ impl matching::Pass for RulesPass<'_, '_, '_> {
             }
         }
     }
-}
-
-/// Per side: entities and relationships by ID, and relationships by endpoint.
-pub fn lookup(before: &Value, after: &Value) -> Cel {
-    let side = |extraction: &Value| {
-        let index = |collection: &str| {
-            object(
-                extraction[collection]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|item| (item["id"].as_str().unwrap().to_owned(), item_to_cel(item))),
-            )
-        };
-        let mut incoming: BTreeMap<String, Vec<Cel>> = BTreeMap::new();
-        let mut outgoing: BTreeMap<String, Vec<Cel>> = BTreeMap::new();
-        for relationship in extraction["relationships"].as_array().unwrap() {
-            let cel = item_to_cel(relationship);
-            incoming
-                .entry(relationship["to"].as_str().unwrap().to_owned())
-                .or_default()
-                .push(cel.clone());
-            outgoing
-                .entry(relationship["from"].as_str().unwrap().to_owned())
-                .or_default()
-                .push(cel);
-        }
-        object([
-            ("entities".to_owned(), index("entities")),
-            ("relationships".to_owned(), index("relationships")),
-            (
-                "incoming".to_owned(),
-                object(incoming.into_iter().map(|(id, items)| (id, list(items)))),
-            ),
-            (
-                "outgoing".to_owned(),
-                object(outgoing.into_iter().map(|(id, items)| (id, list(items)))),
-            ),
-        ])
-    };
-    object([("before".to_owned(), side(before)), ("after".to_owned(), side(after))])
 }

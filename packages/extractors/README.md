@@ -19,6 +19,7 @@ first.
 | `<library>/` | A composable built-in's public library, its core and stages: each one is named under `library:` in `.built-ins/extractors/<id>.yaml` and linked from the built-in's README |
 | `sdk/` | The public Rust [extractor SDK](sdk/README.md), the only Projections library extractors depend on |
 | `sdk-go/` | The public [Go extractor SDK](sdk-go/README.md), a Go module for custom extractors written in Go |
+| `sdk-java/` | The public [Java extractor SDK](sdk-java/README.md), for custom extractors written in Java, built with the JDK alone |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
@@ -63,6 +64,18 @@ Every built-in extractor needs only the Projections executable and the toolchain
 the examined project already uses. Helpers ship with the executable and never
 download dependencies while extracting; a missing or unsupported toolchain fails
 with an explicit error, never a fallback.
+
+Built-ins for a code ecosystem are moving, one at a time, to extractors in that
+ecosystem's language, on its SDK, including those that read source statically
+and need nothing today. From the release that moves one, it needs that
+ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
+1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema` and
+Node.js for `prisma-schema`. Projections assumes the runtime is already there,
+on CI machines and dev boxes, and never installs it. A moved built-in that still
+only reads files still needs no `--trust`. It's a deliberate trade: a team
+customizes the extractor in the language it already writes
+([decision 0067](../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md)).
+The table below says what each needs in this release.
 
 <!-- prettier-ignore -->
 | Extractors | Requires |

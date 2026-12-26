@@ -3,6 +3,7 @@ use projections_extractor_sdk::{Output, testing};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(unix)]
 use std::sync::{Arc, Mutex};
 
 fn scratch(files: &[(&str, &str)]) -> PathBuf {
@@ -28,6 +29,7 @@ fn context(root: &Path, inputs: Value) -> Context {
 }
 
 /// A directory, outside every repository, holding a `go` that may run, for a `PATH` that finds it.
+#[cfg(unix)]
 fn machine_go() -> PathBuf {
     let tools = scratch(&[]);
     let go = tools.join("go");
@@ -39,6 +41,10 @@ fn machine_go() -> PathBuf {
     }
     tools
 }
+
+/// A tool the built-in ran: its argv, its environment and the request it read.
+#[cfg(unix)]
+type Call = (Vec<String>, BTreeMap<String, String>, Option<Value>);
 
 /// The built-in is the Go SDK's program, run untrusted with the machine's Go in the module's directory, isolated from
 /// the user's Go settings: it gets the extractor request on stdin, with the revision's files listed, as an extension
@@ -52,7 +58,7 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
         "entities": [{"id": "table:users", "kind": "table", "label": "users", "data": {"name": "users"}}], "relationships": [],
         "metadata": {"framework": "gorm"}});
     let returned = extraction.clone();
-    let calls: Arc<Mutex<Vec<(Vec<String>, BTreeMap<String, String>, Option<Value>)>>> = Arc::default();
+    let calls: Arc<Mutex<Vec<Call>>> = Arc::default();
     let recorded = calls.clone();
     let environment = BTreeMap::from([
         ("PATH".to_owned(), tools.to_string_lossy().into_owned()),

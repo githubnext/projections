@@ -43,5 +43,9 @@ export const MEBIBYTE = KIBIBYTE * KIBIBYTE
  */
 export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 
-/** The mode of the result file an extractor publishes ([publish.ts](./publish.ts)): read and written by its owner alone. */
-export const RESULT_FILE_MODE = 0o600
+/**
+ * The mode of the result file an extractor publishes ([publish.ts](./publish.ts)): readable by anyone who reaches it,
+ * which the private directory the runner puts it in limits to the runner, whose user a container engine may map the
+ * extractor's away from (rootless Podman's does).
+ */
+export const RESULT_FILE_MODE = 0o644

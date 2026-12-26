@@ -144,9 +144,11 @@ pub fn logged(error: &anyhow::Error) -> String {
         .unwrap_or_default();
     // What it printed beside a result it published, which is log as stderr is, follows it.
     let printed = failure.map(super::ProcessFailure::printed).unwrap_or_default();
-    let printed = (!printed.trim().is_empty())
-        .then(|| format!("[stdout]\n{printed}"))
-        .unwrap_or_default();
+    let printed = if printed.trim().is_empty() {
+        printed
+    } else {
+        format!("[stdout]\n{printed}")
+    };
     for line in [stderr, printed]
         .iter()
         .flat_map(|said| said.trim_end().lines().skip_while(|line| line.trim().is_empty()))

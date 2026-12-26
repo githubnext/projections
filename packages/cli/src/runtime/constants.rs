@@ -97,6 +97,7 @@ pub(super) const PATH_ARGUMENT_OVERHEAD: usize = 16;
 /// match tens of thousands of files, and the note is one line of the extraction's limitations.
 pub(super) const NOTED_PATHS: usize = 20;
 
-/// The most bytes a failure report an extractor publishes may hold, however little its extraction may: a report saying
-/// the extraction was too large is larger than the smallest `execution.maxOutputBytes`.
-pub(super) const MAX_FAILURE_REPORT_BYTES: u64 = 1024 * 1024;
+/// The most bytes a failure report an extractor publishes may hold, whatever its extraction may: a report saying the
+/// extraction was too large is larger than the smallest `execution.maxOutputBytes`. The bound
+/// `projections_extractor_sdk::read_failure_report` reads a report within, so none the runner accepts loses its reason.
+pub(super) const MAX_FAILURE_REPORT_BYTES: u64 = 256 * 1024;

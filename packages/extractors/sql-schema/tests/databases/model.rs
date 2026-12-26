@@ -180,13 +180,19 @@ fn constraint(shape: &mut Shape, data: &Value, label: &dyn Fn(&str) -> String) {
         }
         _ => return,
     };
+    // Each column's order, by its name as the columns spell it; a column listed twice (`a ASC, a DESC`) has one per
+    // occurrence, `[null, "desc"]`.
     let order = data.get("order").and_then(Value::as_object).cloned().unwrap_or_else(Map::new);
-    let ordered = |column: &str| {
-        order
-            .iter()
-            .find(|(name, _)| name.eq_ignore_ascii_case(column))
-            .and_then(|(_, order)| order.as_str())
-            .map_or_else(String::new, written_order)
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut ordered = |column: &str| {
+        let occurrence = seen.entry(column.to_owned()).or_default();
+        let written = match order.get(column) {
+            Some(Value::Array(orders)) => orders.get(*occurrence).and_then(Value::as_str),
+            Some(other) => other.as_str(),
+            None => None,
+        };
+        *occurrence += 1;
+        written.map_or_else(String::new, written_order)
     };
     shape.indexes.push(Index {
         table,

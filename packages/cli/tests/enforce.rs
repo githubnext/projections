@@ -294,7 +294,7 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
     git(root, &["add", "."]);
     git(root, &["commit", "--quiet", "-m", "Recorded with version 0"]);
 
-    // The extractor is at identity version 1: the exception still accepts its violation, but isn't current.
+    // The extractor is at identity version 2: the exception still accepts its violation, but isn't current.
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
     let verification = &report["projections"][0];
@@ -302,7 +302,7 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
     assert_eq!(verification["exceptions"]["current"], false);
     assert_eq!(
         verification["exceptions"]["extractor"],
-        json!({"extractor": "workspace-dependencies", "version": "1"})
+        json!({"extractor": "workspace-dependencies", "version": "2"})
     );
     let message = verification["exceptions"]["message"].as_str().unwrap();
     assert!(message.contains("re-record them with `projections enforce --record`"), "{message}");
@@ -315,7 +315,7 @@ fn record_brings_exceptions_recorded_with_another_identity_version_up_to_date() 
         stderr.contains("Recorded .github/projections/deps.rules.yaml: 0 removed, 0 moved, 0 lowered, 0 added.\n"),
         "{stderr}"
     );
-    assert_eq!(rules_text(root), recorded_with("1"));
+    assert_eq!(rules_text(root), recorded_with("2"));
     let (report, output) = enforce(root, &[]);
     assert!(output.status.success(), "{report:#}");
     let verification = &report["projections"][0];

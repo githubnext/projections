@@ -1,0 +1,4 @@
+people/migrations/0003_nomigration.py has no Migration class
+store/migrations/0003_squashed.py:4: replaces lists "bad", not an (app, migration) pair; it is passed over
+store/migrations/0003_squashed.py depends on shop.0009_missing, which the app doesn't have
+store/migrations/0002_changes.py:41: AddField names shop.ghost, which no earlier migration creates

@@ -22,11 +22,12 @@ pub(super) struct Subject {
 impl Context {
     /// Whether `relative`, an anchor of what the projection describes (its
     /// subject: a workflow, a manifest, a schema file), exists at the examined
-    /// revision. One that doesn't is recorded as a missing input, as
-    /// [`Context::input_exists`] records it; when every anchor checked is
-    /// missing, [`Context::finish`] marks the extraction absent, and present
-    /// when any exists. Check auxiliary inputs, whose absence leaves the
-    /// subject in place, with [`Context::input_exists`].
+    /// revision. When every anchor checked is missing, [`Context::finish`]
+    /// marks the extraction absent and records them as its missing inputs;
+    /// when any exists, it marks the extraction present, and those checked
+    /// beside it (a fallback location, say) aren't missing. Check auxiliary
+    /// inputs, whose absence leaves the subject in place, with
+    /// [`Context::input_exists`].
     pub fn subject_exists(&self, relative: &str) -> Result<bool> {
         let name = anchor_name(relative, false)?;
         // An anchor may leave the project (`..`) but not the repository.
@@ -49,19 +50,17 @@ impl Context {
     /// Records `anchor`, an anchor of the subject the extractor checked itself
     /// (with matching rules neither [`Context::subject_exists`] nor
     /// [`Context::subject_matches`] has, such as Node's subpath patterns), as
-    /// they record theirs: as a missing input when it doesn't `exist`, and toward
-    /// the extraction's `presence` ([`Context::finish`]). Check that `anchor` is
-    /// one the extractor may read first, as they do.
+    /// they record theirs: toward the extraction's `presence`, and as a missing
+    /// input when it doesn't `exist` and no anchor does ([`Context::finish`]).
+    /// Check that `anchor` is one the extractor may read first, as they do.
     pub fn subject_found(&self, anchor: &str, exists: bool) {
-        if !exists {
-            self.missing_input(anchor);
-        }
         self.anchor(anchor, exists);
     }
 
     /// [`Context::subject_exists`] for a glob anchor (in the grammar of
     /// [`crate::glob`]): whether it matches one of `files`, as the extractor
-    /// lists them. One that matches none is recorded as a missing input. Like a
+    /// lists them. One that matches none is a missing input when no anchor
+    /// exists, as [`Context::subject_exists`] records it. Like a
     /// path anchor, a pattern without a wildcard outside a declared scope is an
     /// error; one with a wildcard is matched within the scope.
     pub fn subject_matches(&self, pattern: &str, files: &[String]) -> Result<bool> {
@@ -165,6 +164,18 @@ impl Context {
                 .missing
                 .insert(input.trim_start_matches("./").trim_end_matches('/').to_owned());
         }
+    }
+
+    /// The anchors checked that don't exist, when the subject is absent: when
+    /// none exists, or the extractor reports it absent itself
+    /// (`reported_absent`). Once one exists, those checked beside it aren't
+    /// missing.
+    pub(super) fn lacking_anchors(&self, reported_absent: bool) -> Vec<String> {
+        let subject = self.subject.lock().expect("subject lock");
+        if subject.found && !reported_absent {
+            return vec![];
+        }
+        subject.missing.iter().cloned().collect()
     }
 
     /// Writes `presence` into `object` when the extractor checked its subject's

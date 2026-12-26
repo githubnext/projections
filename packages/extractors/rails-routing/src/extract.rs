@@ -137,6 +137,9 @@ impl<'c> Routing<'c> {
             // A revision before the routes file existed has no routes.
             if cx.subject_exists(&path)? {
                 present.push(path);
+            } else {
+                // A declared one the revision lacks is a missing input even when another is there.
+                cx.missing_input(&path);
             }
         }
         Ok(present)

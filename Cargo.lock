@@ -1642,6 +1642,7 @@ dependencies = [
  "projections-extractor-command-output",
  "projections-extractor-composer-dependencies",
  "projections-extractor-conventions",
+ "projections-extractor-django",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
@@ -1780,7 +1781,6 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -1788,20 +1788,9 @@ name = "projections-extractor-django-migrations"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-engine",
- "projections-extractor-django",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-django-models"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde",
+ "regex",
  "serde_json",
  "tempfile",
 ]
@@ -1811,7 +1800,7 @@ name = "projections-extractor-django-schema"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-django-models",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -2359,6 +2348,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-conventions",
  "projections-extractor-sdk",
+ "ryu-js",
  "serde_json",
  "tempfile",
 ]
@@ -2416,6 +2406,16 @@ dependencies = [
  "projections-extractor-python-api",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-python-support"
+version = "0.12.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2561,7 +2561,6 @@ dependencies = [
  "globset",
  "granit-parser",
  "libc",
- "projections-comparator-rules",
  "projections-engine",
  "projections-tokens",
  "regex",

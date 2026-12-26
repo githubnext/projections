@@ -1,11 +1,12 @@
 ---
 id: '0029'
 title: CEL is each extractor's own choice, not a central tier
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by:
+  - '0068'
 keywords:
   - CEL
   - Common Expression Language

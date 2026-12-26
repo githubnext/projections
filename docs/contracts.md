@@ -302,8 +302,10 @@ Both the native and browser Engines implement the same request/response contract
   without the canonical bytes. `loadArtifact` checks each saved extraction's
   digest with it (`engine.digest`). It's optional in `ProjectionEngine`, so an
   engine from before it still implements the interface, and `loadArtifact` calls
-  `normalize` and then `canonicalize` when an engine lacks it or answers
-  `unsupported-operation`.
+  `normalize` and then `canonicalize` when an engine lacks it, answers
+  `unsupported-operation`, or can't return its slightly longer response within a
+  byte limit (`response-size-limit`, or an `EngineTransportError` with code
+  `response-size`).
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)
   summarizes what a comparison asks of a reviewer:

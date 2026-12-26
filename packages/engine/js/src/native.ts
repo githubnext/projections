@@ -105,7 +105,8 @@ export function createNativeEngine(options: NativeEngineOptions = {}): Projectio
       })
       child.stdout.on('data', (chunk: Buffer) => {
         outputBytes += chunk.length
-        if (outputBytes > maxResponseBytes) stop(new EngineTransportError('Native engine stdout exceeded its byte limit'))
+        if (outputBytes > maxResponseBytes)
+          stop(new EngineTransportError('Native engine stdout exceeded its byte limit', {code: 'response-size'}))
         else chunks.push(chunk)
       })
       child.stderr.on('data', (chunk: Buffer) => {

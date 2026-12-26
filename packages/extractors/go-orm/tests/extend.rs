@@ -217,29 +217,6 @@ fn the_naming_convention_gives_the_extraction_of_the_stage_it_stands_for() {
 }
 
 #[test]
-fn a_naming_hook_gives_the_extraction_of_the_stage_it_stands_for() {
-    // Hand-written: the tables of types whose name ends in `Order` get a `sales_` prefix; the rest keep the ORM's name.
-    let sales = Stage::new("sales", |database| {
-        for model in database
-            .models
-            .iter_mut()
-            .filter(|model| !model.named && model.key.1.ends_with("Order"))
-        {
-            model.table = format!("sales_{}", model.table);
-        }
-        Ok(())
-    });
-    let hand_written = drawn(|_| defaults(&Options::default()).after(STAGE_MODELS, [sales]), json!({}));
-    let hook = "logical.endsWith('Order') ? 'sales_' + name : null";
-    let convention = json!({"conventions": {"naming": {"tables": {"name": hook}}}});
-    let by_convention = drawn(defaults, convention);
-    assert_eq!(by_convention, hand_written);
-    assert!(by_convention.to_string().contains("sales_orders"), "{by_convention}");
-    let exported = defaults(&Options::default()).after(STAGE_MODELS, [conventions::table_hook(hook).unwrap()]);
-    assert_eq!(drawn(|_| exported, json!({})), hand_written);
-}
-
-#[test]
 fn without_conventions_the_extraction_is_the_built_ins() {
     let built_in = extraction(defaults(&Options::default()).without(projections_extractor_go_orm::STAGE_CONVENTIONS));
     assert_eq!(extraction(defaults(&Options::default())), built_in);
@@ -271,11 +248,12 @@ fn a_naming_convention_that_isnt_one_fails_to_load_naming_it() {
             .any(|p| p.starts_with("/inputs/conventions/fields: ") && p.contains("its conventions are `naming`")),
         "{found:?}"
     );
-    let found = problems(json!({"naming": {"tables": {"name": "logical.size()"}}}));
+    // A CEL hook is refused, pointing at a stage of the team's own.
+    let found = problems(json!({"naming": {"tables": {"name": "'sales_' + name"}}}));
     assert!(
         found
             .iter()
-            .any(|p| p.starts_with("/inputs/conventions/naming/tables/name: ") && p.contains("returns int")),
+            .any(|p| p.starts_with("/inputs/conventions/naming/tables/name: ") && p.contains("use a stage")),
         "{found:?}"
     );
 }
@@ -308,13 +286,18 @@ fn a_renamed_table_doesnt_take_another_tables_inferred_foreign_keys() {
 
 #[test]
 fn a_renamed_table_doesnt_take_another_tables_plural_name() {
-    // A hook renames `User` to `shop_user`, the singular of the name `ShopUser` was given: `shop_user_id` is still
-    // `ShopUser`'s, whose given name is its plural.
+    // A stage of the team's own renames `User` to `shop_user`, the singular of the name `ShopUser` was given:
+    // `shop_user_id` is still `ShopUser`'s, whose given name is its plural.
     let main = "package main\n\nimport (\n\t\"example.com/shop/models\"\n\t\"gorm.io/gorm\"\n)\n\nfunc migrate(db *gorm.DB) error {\n\treturn db.AutoMigrate(&models.User{}, &models.ShopUser{}, &models.Post{})\n}\n";
     let models = "package models\n\ntype User struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\ntype ShopUser struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n\ntype Post struct {\n\tID         uint `gorm:\"primaryKey\"`\n\tShopUserID uint\n}\n";
     let files = [("go.mod", GO_MOD), ("cmd/server/main.go", main), ("models/models.go", models)];
-    let inputs = json!({"conventions": {"naming": {"tables": {"name": "logical == 'User' ? 'shop_user' : null"}}}});
-    let extraction = extraction_with(&files, defaults, inputs);
+    let rename = Stage::new("rename", |database| {
+        for model in database.models.iter_mut().filter(|model| !model.named && model.key.1 == "User") {
+            model.table = "shop_user".to_owned();
+        }
+        Ok(())
+    });
+    let extraction = extraction_with(&files, |options| defaults(options).after(STAGE_MODELS, [rename]), json!({}));
     let entities = extraction["entities"].as_array().unwrap();
     let table = |label: &str| {
         entities

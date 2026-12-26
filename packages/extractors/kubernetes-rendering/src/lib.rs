@@ -268,6 +268,10 @@ fn render(cx: &Context, chart: &Chart<'_>, fetching: Fetching) -> Result<Option<
     let present = cx
         .subject_exists(chart.chart)
         .map_err(|error| outside("inputs.helm.chart", error))?;
+    // A declared chart the revision lacks is a missing input even when `paths` selects other manifests.
+    if !present {
+        cx.missing_input(chart.chart);
+    }
     // Every values file the revision lacks, and every glob that matches none of its files, is recorded as missing,
     // whether or not it has the chart.
     let (mut values, mut files) = (vec![], vec![]);
@@ -360,6 +364,8 @@ pub fn render_kustomization(cx: &Context, directory: &str, program: Option<&str>
         .subject_exists(directory)
         .map_err(|error| outside("inputs.kustomize.path", error))?
     {
+        // A missing input even when `paths` selects other manifests.
+        cx.missing_input(directory);
         return Ok(None);
     }
     let argv = vec![

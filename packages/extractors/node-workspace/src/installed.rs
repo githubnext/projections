@@ -34,13 +34,46 @@ pub(crate) fn reached(installed: &[Installed], declarations: &[Declaration]) -> 
     reached
 }
 
-/// The semver-compatible line a package manager unifies versions within: `2`,
-/// `0.4` or `0.0.3`.
-fn compatible_line(version: &str) -> String {
-    let core = version.split(['-', '+']).next().unwrap_or(version);
+/// Whether `version` is a full semantic version: `MAJOR.MINOR.PATCH`, each part
+/// digits, then optionally a prerelease (`-…`) and build (`+…`) of SemVer's
+/// identifier characters.
+fn full_semver(version: &str) -> bool {
+    let (core, rest) = version.find(['-', '+']).map_or((version, ""), |at| version.split_at(at));
     let parts: Vec<&str> = core.split('.').collect();
-    match parts.as_slice() {
-        ["0", "0", patch, ..] => format!("0.0.{patch}"),
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+        && rest
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'+' | b'.'))
+}
+
+/// What an ID writes after `@` for `version`: a full semantic version as it is,
+/// and any other (a Git or tarball URL, a bare `4`) as `=` and its text with `%`
+/// and `#` percent-encoded. So a version that isn't semantic never reads as a
+/// line or a semantic version (which start with a digit), as the `unresolved`
+/// placeholder, or as a numbered copy's `#<n>`, the only `#` an ID has.
+fn version_suffix(version: &str) -> String {
+    if full_semver(version) {
+        version.to_owned()
+    } else {
+        format!("={}", version.replace('%', "%25").replace('#', "%23"))
+    }
+}
+
+/// What an ID writes after `@` for the semver-compatible line a package manager
+/// unifies `version` within: `2`, `0.4`, or a `0.0.x` version whole (`^0.0.3`
+/// takes 0.0.3 alone, not its prereleases). Only a full semantic version has a
+/// line: any other is its own ([`version_suffix`]), so a line never reads as
+/// another copy's version.
+fn compatible_line(version: &str) -> String {
+    if !full_semver(version) {
+        return version_suffix(version);
+    }
+    let core = version.split(['-', '+']).next().unwrap_or(version);
+    match core.split('.').collect::<Vec<_>>().as_slice() {
+        ["0", "0", ..] => version.to_owned(),
         ["0", minor, ..] => format!("0.{minor}"),
         [major, ..] => (*major).to_owned(),
         [] => version.to_owned(),
@@ -84,88 +117,65 @@ pub(crate) fn compare_versions(a: &str, b: &str) -> Ordering {
     precedence.then_with(|| a.cmp(b))
 }
 
-/// Stable IDs for the reached installed packages that leave the version out, so
-/// an upgrade is one modified package: `package:<name>`. When a name is
-/// installed at several versions at once, the copy hoisted to the root of the
-/// install tree (`hoisted`, see [`Lockfile::hoisted`](crate::lockfile::Lockfile::hoisted))
-/// keeps `package:<name>`, so adding or removing other entries never moves it to
-/// another copy. Without a hoisted copy (pnpm and Yarn lockfiles record none),
-/// the copy the root or a workspace package depends on directly (`declared`,
-/// which leaves out peer dependencies) keeps it, so removing an installed
-/// package that depends on one copy never moves the ID either. When several
-/// copies are declared directly, the one of those most packages depend on
-/// (declared by the workspace or from other installed packages; the lowest
-/// version of those tied) keeps it, so the copy already there keeps its ID when
-/// another version appears beside it. When none is, the lowest version keeps
-/// it: only installed packages depend on those copies, and which of them depend
-/// on which copy changes with any unrelated update, so the ID depends only on
-/// which versions are installed and never moves while they stay the same.
-/// Each other copy is `package:<name>@<line>` by semver-compatible line, or by
-/// full version if two share a line.
-pub(crate) fn identities(
-    installed: &[Installed],
-    reached: &BTreeSet<usize>,
-    declared: &[usize],
-    hoisted: &BTreeSet<usize>,
-) -> BTreeMap<usize, String> {
-    let mut dependents: BTreeMap<usize, usize> = BTreeMap::new();
-    let targets = reached
-        .iter()
-        .flat_map(|index| &installed[*index].dependencies)
-        .filter_map(|dependency| match dependency.target {
-            Some(Target::Package(target)) => Some(target),
-            _ => None,
-        });
-    for target in declared.iter().copied().chain(targets) {
-        *dependents.entry(target).or_default() += 1;
-    }
-    let direct: BTreeSet<usize> = declared.iter().copied().collect();
+/// The reached installed packages' IDs, and the IDs each also claims.
+pub(crate) struct Identities {
+    pub ids: BTreeMap<usize, String>,
+    /// The IDs a copy would have beside other copies than it has: `previousIds`, so a copy that gains or loses
+    /// siblings is still the same package.
+    pub claims: BTreeMap<usize, Vec<String>>,
+    /// The names installed at several versions at once.
+    pub several: BTreeSet<String>,
+}
+
+/// Stable IDs for the reached installed packages that leave the version out, so an upgrade is one modified package: a
+/// name installed at one version is `package:<name>`. A name installed at several versions at once names every copy
+/// `package:<name>@<line>` by semver-compatible line, or by full version where several share a line, and none keeps
+/// `package:<name>`. One revision's lockfile can't say which copy it would stay with: the copy the workspace stops
+/// declaring, or one a lower or higher version appears beside, would hand it to another copy and draw a false upgrade
+/// or downgrade where nothing but that copy's dependents changed. So `package:<name>` only ever names the one installed
+/// version. Each copy claims the IDs it would have beside other copies: the one copy of a name its line and version
+/// IDs, and a copy named by its line its version ID. A line and a version are written as [`compatible_line`] and
+/// [`version_suffix`] write them, so no two kinds of ID can spell the same one, and copies that would share an ID are
+/// numbered `#<n>`.
+pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> Identities {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for index in reached {
         by_name.entry(&installed[*index].name).or_default().push(*index);
     }
-    // Bun can record an authenticated Git or tarball URL as a version: IDs, and which copy keeps `package:<name>`, use
-    // it without its credentials. Copies whose versions read the same are taken in the lockfile's order, by where each
-    // was first installed (see `Builder::finish`), so rotating a credential never swaps them.
+    // Bun can record an authenticated Git or tarball URL as a version: IDs use it without its credentials. Copies whose
+    // versions read the same are taken in the lockfile's order, by where each was first installed (see
+    // `Builder::finish`), so rotating a credential never swaps them.
     let shown = |index: usize| url_without_credentials(&installed[index].version).into_owned();
-    let mut ids = BTreeMap::new();
+    let (mut ids, mut claims, mut several) = (BTreeMap::new(), BTreeMap::new(), BTreeSet::new());
     for (name, indexes) in by_name {
-        let without_hoisting = || {
-            let lowest = |a: &usize, b: &usize| compare_versions(&shown(*a), &shown(*b));
-            let declared_directly: Vec<usize> = indexes.iter().copied().filter(|index| direct.contains(index)).collect();
-            if declared_directly.is_empty() {
-                return indexes.iter().copied().min_by(lowest);
+        if let [only] = indexes.as_slice() {
+            let version = shown(*only);
+            let beside: BTreeSet<String> = [compatible_line(&version), version_suffix(&version)]
+                .into_iter()
+                .map(|suffix| format!("package:{name}@{suffix}"))
+                .collect();
+            ids.insert(*only, format!("package:{name}"));
+            claims.insert(*only, beside.into_iter().collect());
+            continue;
+        }
+        several.insert(name.to_owned());
+        let mut on_line: BTreeMap<String, usize> = BTreeMap::new();
+        for index in &indexes {
+            *on_line.entry(compatible_line(&shown(*index))).or_default() += 1;
+        }
+        let mut bases: Vec<(usize, String)> = Vec::new();
+        for index in indexes {
+            let version = version_suffix(&shown(index));
+            let line = compatible_line(&shown(index));
+            // Alone on its line, a copy is named by it, and claims the ID its version gives it beside another on its line.
+            let alone = on_line[&line] == 1;
+            if alone && line != version {
+                claims.insert(index, vec![format!("package:{name}@{version}")]);
             }
-            declared_directly.iter().copied().min_by(|a, b| {
-                let count = |index: &usize| dependents.get(index).copied().unwrap_or(0);
-                count(b).cmp(&count(a)).then_with(|| lowest(a, b))
-            })
-        };
-        let primary = indexes
-            .iter()
-            .copied()
-            .find(|index| hoisted.contains(index))
-            .or_else(without_hoisting)
-            .expect("a name has an installed package");
-        ids.insert(primary, format!("package:{name}"));
-        let lines: BTreeSet<String> = indexes.iter().map(|i| compatible_line(&shown(*i))).collect();
-        let bases: Vec<(usize, String)> = indexes
-            .iter()
-            .copied()
-            .filter(|index| *index != primary)
-            .map(|index| {
-                let version = shown(index);
-                let suffix = if lines.len() == indexes.len() {
-                    compatible_line(&version)
-                } else {
-                    version
-                };
-                (index, format!("package:{name}@{suffix}"))
-            })
-            .collect();
+            bases.push((index, format!("package:{name}@{}", if alone { &line } else { &version })));
+        }
         // Every unnumbered ID is reserved first, so a numbered copy never takes one a version spells out (`…#2`).
         let mut taken: BTreeSet<String> = bases.iter().map(|(_, base)| base.clone()).collect();
-        taken.insert(format!("package:{name}"));
         let mut kept = BTreeSet::new();
         for (index, base) in bases {
             // Versions that differ only in their credentials are numbered, in the lockfile's order.
@@ -181,7 +191,7 @@ pub(crate) fn identities(
             ids.insert(index, id);
         }
     }
-    ids
+    Identities { ids, claims, several }
 }
 
 /// The reached installed packages as entities, with the dependencies the
@@ -189,7 +199,7 @@ pub(crate) fn identities(
 pub(crate) struct Transitive<'a> {
     pub installed: &'a [Installed],
     pub reached: &'a BTreeSet<usize>,
-    pub ids: &'a BTreeMap<usize, String>,
+    pub identities: &'a Identities,
     pub workspace: &'a Workspace,
     pub lockfile_path: Option<&'a str>,
 }
@@ -199,7 +209,8 @@ impl Transitive<'_> {
         let evidence = json!([{"kind":"lockfile","source":self.lockfile_path}]);
         for index in self.reached {
             let package = &self.installed[*index];
-            let from = &self.ids[index];
+            let from = &self.identities.ids[index];
+            let claims = self.identities.claims.get(index);
             let mut data = json!({"name":package.name,"version":url_without_credentials(&package.version)});
             if let Some(source) = package.sources.first() {
                 data["source"] = source.to_json();
@@ -211,11 +222,12 @@ impl Transitive<'_> {
             if let Some(integrity) = &package.integrity {
                 data["integrity"] = integrity.to_json();
             }
-            graph.external.insert(
-                from.clone(),
-                json!({"id":from,"kind":"external-package","label":package.name,
-                    "data":data,"confidence":"authoritative","evidence":evidence}),
-            );
+            let mut entity = json!({"id":from,"kind":"external-package","label":package.name,
+                "data":data,"confidence":"authoritative","evidence":evidence});
+            if let Some(claims) = claims {
+                entity["previousIds"] = json!(claims);
+            }
+            graph.external.insert(from.clone(), entity);
             for dependency in &package.dependencies {
                 // The target's version is its own data, so a transitive relationship
                 // changes only when the requested range does.
@@ -233,11 +245,20 @@ impl Transitive<'_> {
                 if dependency.key != name {
                     data["alias"] = json!(dependency.key);
                 }
+                let id = |from: &str| -> Result<String> {
+                    Ok(format!(
+                        "dependency:{}",
+                        serde_json::to_string(&json!([from, dependency.kind, dependency.key]))?
+                    ))
+                };
                 let mut relationship = json!({
-                    "id":format!("dependency:{}",serde_json::to_string(&json!([from,dependency.kind,dependency.key]))?),
-                    "from":from,"to":to,"kind":dependency.kind,"data":data,
+                    "id":id(from)?,"from":from,"to":to,"kind":dependency.kind,"data":data,
                     "confidence":"authoritative","evidence":evidence
                 });
+                // The same dependency of the copy under each ID it claims.
+                if let Some(claims) = claims {
+                    relationship["previousIds"] = json!(claims.iter().map(|claim| id(claim)).collect::<Result<Vec<_>>>()?);
+                }
                 // A relationship's label is optional but never null: a lockfile entry without a range has none.
                 if let Some(range) = &dependency.range {
                     relationship["label"] = json!(url_without_credentials(range));
@@ -253,7 +274,7 @@ impl Transitive<'_> {
     fn target<'a>(&'a self, target: Option<&Target>, key: &'a str) -> Option<(String, &'a str)> {
         let workspace = self.workspace;
         match target? {
-            Target::Package(target) => Some((self.ids[target].clone(), self.installed[*target].name.as_str())),
+            Target::Package(target) => Some((self.identities.ids[target].clone(), self.installed[*target].name.as_str())),
             Target::Workspace(directory) => workspace
                 .by_directory
                 .get(directory.as_str())
@@ -288,6 +309,20 @@ mod tests {
         }
     }
 
+    /// Each installed package's ID and claims, by name and version.
+    fn ids(installed: &[Installed]) -> Vec<(String, String, Vec<String>)> {
+        let reached: BTreeSet<usize> = (0..installed.len()).collect();
+        let identities = identities(installed, &reached);
+        identities
+            .ids
+            .into_iter()
+            .map(|(index, id)| {
+                let claims = identities.claims.get(&index).cloned().unwrap_or_default();
+                (format!("{}@{}", installed[index].name, installed[index].version), id, claims)
+            })
+            .collect()
+    }
+
     #[test]
     fn a_numbered_copy_never_takes_an_id_a_version_spells_out() {
         let installed = [
@@ -297,129 +332,137 @@ mod tests {
             package("tool", "https://example.test/tool.tgz#2", &[]),
         ];
         let reached: BTreeSet<usize> = (0..installed.len()).collect();
-        let ids = identities(&installed, &reached, &[0], &BTreeSet::new());
-        assert_eq!(ids[&0], "package:tool");
-        assert_eq!(ids[&1], "package:tool@https://example.test/tool.tgz");
-        assert_eq!(ids[&2], "package:tool@https://example.test/tool.tgz#3");
-        assert_eq!(ids[&3], "package:tool@https://example.test/tool.tgz#2");
-    }
-
-    /// Each installed package's ID, by name and version.
-    fn ids(installed: &[Installed], declared: &[usize]) -> Vec<(String, String)> {
-        let reached: BTreeSet<usize> = (0..installed.len()).collect();
-        identities(installed, &reached, declared, &BTreeSet::new())
-            .into_iter()
-            .map(|(index, id)| (format!("{}@{}", installed[index].name, installed[index].version), id))
-            .collect()
+        let ids = identities(&installed, &reached).ids;
+        assert_eq!(ids[&0], "package:tool@1");
+        assert_eq!(ids[&1], "package:tool@=https://example.test/tool.tgz");
+        assert_eq!(ids[&2], "package:tool@=https://example.test/tool.tgz#2");
+        // The URL's own `#` is escaped, so it never reads as a numbered copy.
+        assert_eq!(ids[&3], "package:tool@=https://example.test/tool.tgz%232");
     }
 
     #[test]
-    fn the_copy_already_installed_keeps_its_id_when_another_version_appears_beside_it() {
-        // Three workspaces use monaco-editor 0.32.1; then a new workspace uses 0.52.2 beside it.
-        let before = [package("monaco-editor", "0.32.1", &[])];
+    fn a_version_that_is_not_semantic_never_spells_a_line_a_version_or_the_placeholder() {
+        // A bare `4` isn't 4.1.2's line, and a version `unresolved` isn't the placeholder for a peer the lockfile
+        // doesn't resolve (`package:<name>@unresolved`).
+        let installed = [
+            package("lib", "4", &[]),
+            package("lib", "4.1.2", &[]),
+            package("lib", "unresolved", &[]),
+            package("lib", "6.0.1", &[]),
+        ];
         assert_eq!(
-            ids(&before, &[0, 0, 0]),
-            [("monaco-editor@0.32.1".to_owned(), "package:monaco-editor".to_owned())]
-        );
-        let after = [package("monaco-editor", "0.52.2", &[]), package("monaco-editor", "0.32.1", &[])];
-        assert_eq!(
-            ids(&after, &[1, 1, 1, 0]),
+            ids(&installed),
             [
-                ("monaco-editor@0.52.2".to_owned(), "package:monaco-editor@0.52".to_owned()),
-                ("monaco-editor@0.32.1".to_owned(), "package:monaco-editor".to_owned()),
+                ("lib@4".to_owned(), "package:lib@=4".to_owned(), vec![]),
+                (
+                    "lib@4.1.2".to_owned(),
+                    "package:lib@4".to_owned(),
+                    vec!["package:lib@4.1.2".to_owned()]
+                ),
+                ("lib@unresolved".to_owned(), "package:lib@=unresolved".to_owned(), vec![]),
+                (
+                    "lib@6.0.1".to_owned(),
+                    "package:lib@6".to_owned(),
+                    vec!["package:lib@6.0.1".to_owned()]
+                ),
             ]
         );
-        // Between copies the workspace declares, installed packages' dependencies count too; with as many dependents
-        // each, the lower version keeps it.
-        let pulled = [
-            package("monaco-editor", "0.32.1", &[]),
-            package("monaco-editor", "0.52.2", &[]),
-            package("editor-kit", "1.0.0", &[1]),
-            package("other-kit", "1.0.0", &[1]),
-        ];
-        assert_eq!(ids(&pulled, &[0, 1])[0].1, "package:monaco-editor@0.32");
-        let tied = [package("monaco-editor", "0.52.2", &[]), package("monaco-editor", "0.32.1", &[])];
-        assert_eq!(ids(&tied, &[0, 1])[1].1, "package:monaco-editor");
+        // Alone, a copy whose version isn't semantic claims only its version's ID, which is its line.
+        assert_eq!(
+            ids(&[package("lib", "4", &[])]),
+            [("lib@4".to_owned(), "package:lib".to_owned(), vec!["package:lib@=4".to_owned()])]
+        );
     }
 
     #[test]
-    fn the_hoisted_copy_keeps_the_plain_id_whatever_depends_on_the_others() {
-        // 8.1.0 is hoisted; two packages depend on the nested 7.29.7 and none on 8.1.0.
-        let installed = [
-            package("@babel/core", "7.29.7", &[]),
-            package("@babel/core", "8.1.0", &[]),
-            package("tool-a", "1.0.0", &[0]),
-            package("tool-b", "1.0.0", &[0]),
-        ];
-        let reached: BTreeSet<usize> = (0..installed.len()).collect();
-        let ids = identities(&installed, &reached, &[], &BTreeSet::from([1, 2, 3]));
-        assert_eq!(ids[&1], "package:@babel/core");
-        assert_eq!(ids[&0], "package:@babel/core@7");
+    fn a_name_installed_at_one_version_is_its_plain_id_and_claims_the_ids_it_has_beside_others() {
+        let claims = |line: &str, version: &str| vec![format!("package:lib@{line}"), format!("package:lib@{version}")];
+        for (version, line) in [("4.1.2", "4"), ("0.52.2", "0.52"), ("0.0.3", "0.0.3")] {
+            let mut expected = claims(line, version);
+            expected.dedup();
+            assert_eq!(
+                ids(&[package("lib", version, &[])]),
+                [(format!("lib@{version}"), "package:lib".to_owned(), expected)]
+            );
+        }
     }
 
     #[test]
-    fn without_a_hoisted_copy_the_one_the_workspace_declares_keeps_the_plain_id_whatever_depends_on_the_others() {
-        // The workspace declares 8.1.0; three installed packages depend on 7.29.7 and none on 8.1.0.
-        let installed = [
-            package("@babel/core", "7.29.7", &[]),
-            package("@babel/core", "8.1.0", &[]),
-            package("tool-a", "1.0.0", &[0]),
-            package("tool-b", "1.0.0", &[0]),
-            package("tool-c", "1.0.0", &[0]),
-        ];
-        let ids = ids(&installed, &[1, 2, 3, 4]);
-        assert_eq!(ids[0], ("@babel/core@7.29.7".to_owned(), "package:@babel/core@7".to_owned()));
-        assert_eq!(ids[1], ("@babel/core@8.1.0".to_owned(), "package:@babel/core".to_owned()));
-    }
-
-    #[test]
-    fn a_copy_the_workspace_doesn_t_declare_keeps_its_id_while_the_installed_versions_stay_the_same() {
-        // Neither copy of lightningcss is declared: tools depend on 1.33.0 or 1.32.0, and which do changes, but the
-        // two versions stay installed, so neither changes its ID.
-        for uses in [[1, 1, 0], [1, 0, 0], [0, 0, 1]] {
+    fn no_copy_of_a_name_installed_at_several_versions_keeps_the_plain_id_whatever_depends_on_which() {
+        // Whichever copies the workspace or other packages depend on, each copy is named by its own version alone.
+        for uses in [[0, 0, 0], [1, 1, 0], [1, 1, 1]] {
             let installed = [
-                package("lightningcss", "1.32.0", &[]),
-                package("lightningcss", "1.33.0", &[]),
+                package("@babel/core", "7.29.7", &[]),
+                package("@babel/core", "8.1.0", &[]),
                 package("tool-a", "1.0.0", &[uses[0]]),
                 package("tool-b", "1.0.0", &[uses[1]]),
                 package("tool-c", "1.0.0", &[uses[2]]),
             ];
-            let ids = ids(&installed, &[2, 3, 4]);
+            let ids = ids(&installed);
             assert_eq!(
-                ids[0],
-                ("lightningcss@1.32.0".to_owned(), "package:lightningcss".to_owned()),
-                "{uses:?}"
-            );
-            assert_eq!(
-                ids[1],
-                ("lightningcss@1.33.0".to_owned(), "package:lightningcss@1.33.0".to_owned()),
+                ids[..2],
+                [
+                    (
+                        "@babel/core@7.29.7".to_owned(),
+                        "package:@babel/core@7".to_owned(),
+                        vec!["package:@babel/core@7.29.7".to_owned()]
+                    ),
+                    (
+                        "@babel/core@8.1.0".to_owned(),
+                        "package:@babel/core@8".to_owned(),
+                        vec!["package:@babel/core@8.1.0".to_owned()]
+                    ),
+                ],
                 "{uses:?}"
             );
         }
     }
 
     #[test]
-    fn a_hoisted_copy_keeps_the_plain_id_over_one_the_workspace_declares() {
-        let installed = [package("@babel/core", "7.29.7", &[]), package("@babel/core", "8.1.0", &[])];
-        let reached: BTreeSet<usize> = (0..installed.len()).collect();
-        let ids = identities(&installed, &reached, &[1, 1], &BTreeSet::from([0]));
-        assert_eq!(ids[&0], "package:@babel/core");
+    fn only_copies_that_share_a_line_are_named_by_their_full_version() {
+        // A third copy on 4's line names 4's copies by version; 6.0.1, alone on its line, keeps its ID.
+        let installed = [
+            package("lib", "4.1.2", &[]),
+            package("lib", "4.2.0", &[]),
+            package("lib", "6.0.1", &[]),
+        ];
+        assert_eq!(
+            ids(&installed),
+            [
+                ("lib@4.1.2".to_owned(), "package:lib@4.1.2".to_owned(), Vec::new()),
+                ("lib@4.2.0".to_owned(), "package:lib@4.2.0".to_owned(), Vec::new()),
+                (
+                    "lib@6.0.1".to_owned(),
+                    "package:lib@6".to_owned(),
+                    vec!["package:lib@6.0.1".to_owned()]
+                ),
+            ]
+        );
+        // Each 0.0.x version is its own line, as `^0.0.3` takes 0.0.3 alone, so no copy's line is another's version.
+        let zero = [package("lib", "0.0.3-beta.1", &[]), package("lib", "0.0.3", &[])];
+        assert_eq!(
+            ids(&zero),
+            [
+                ("lib@0.0.3-beta.1".to_owned(), "package:lib@0.0.3-beta.1".to_owned(), Vec::new()),
+                ("lib@0.0.3".to_owned(), "package:lib@0.0.3".to_owned(), Vec::new()),
+            ]
+        );
+        assert_eq!(ids(&zero[..1])[0].2, ["package:lib@0.0.3-beta.1"]);
     }
 
     #[test]
-    fn a_credential_never_decides_which_copy_without_a_hoisted_one_keeps_the_plain_id() {
-        // One token sorts before the host and one after, so comparing the versions as written would swap the copies.
-        for token in ["0-canary", "z-canary"] {
-            let installed = [
-                package("tool", "git+https://git.example.test/tool.git#aaa", &[]),
-                package("tool", &format!("git+https://{token}@git.example.test/tool.git#bbb"), &[]),
-            ];
-            assert_eq!(ids(&installed, &[0, 1])[0].1, "package:tool", "{token}");
-        }
+    fn a_version_that_isn_t_semantic_is_its_own_line_and_never_claims_another_copy_s_id() {
+        // Cut at its first `-` as a semantic version would be, `pkg-next.tgz` would share `pkg.tgz`'s line, and once
+        // it's the only copy it would claim the other copy's ID too.
+        let (old, next) = ("https://artifacts.test/pkg.tgz", "https://artifacts.test/pkg-next.tgz");
+        let both = [package("pkg", old, &[]), package("pkg", next, &[])];
+        assert_eq!(ids(&both)[0].1, format!("package:pkg@={old}"));
+        assert_eq!(ids(&both)[1].1, format!("package:pkg@={next}"));
+        assert_eq!(ids(&[package("pkg", next, &[])])[0].2, [format!("package:pkg@={next}")]);
     }
 
     #[test]
-    fn ties_go_to_the_lowest_version_in_semantic_version_precedence() {
+    fn versions_compare_in_semantic_version_precedence() {
         for (lower, higher) in [
             ("1.0.0-rc.1", "1.0.0"),
             ("1.0.0-rc.2", "1.0.0-rc.10"),
@@ -428,7 +471,5 @@ mod tests {
         ] {
             assert_eq!(compare_versions(lower, higher), Ordering::Less, "{lower} < {higher}");
         }
-        let tied = [package("lib", "1.0.0", &[]), package("lib", "1.0.0-rc.1", &[])];
-        assert_eq!(ids(&tied, &[0, 1])[1].1, "package:lib");
     }
 }

@@ -41,6 +41,16 @@
       }
     },
     {
+      "name": "A change to what the .NET packages hold, or to their pack check, runs the .NET job, which packs them",
+      "each": true,
+      "files": ["packages/extractors/sdk-dotnet/packages.json", "packages/extractors/sdk-dotnet/scripts/packages.mjs"],
+      "expect": {
+        "jobs": {
+          "dotnet": ["ubuntu-24.04"]
+        }
+      }
+    },
+    {
       "name": "With the platforms, a change to the .NET extractor SDK also runs the .NET job on Windows",
       "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
       "labels": ["ci:platforms"],

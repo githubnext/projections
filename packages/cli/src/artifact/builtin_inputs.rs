@@ -4,8 +4,8 @@ use super::FieldError;
 use anyhow::Result;
 use serde_json::Value;
 
-/// Checks a built-in extractor's inputs beyond their shape, as it reads them: its conventions, so an unknown one or an
-/// ill-typed hook fails when the definition loads, naming where. `at` is where the extractor is in the definition.
+/// Checks a built-in extractor's inputs beyond their shape, as it reads them: its conventions, so an unknown one or a
+/// removed CEL hook fails when the definition loads, naming where. `at` is where the extractor is in the definition.
 pub(super) fn check(id: &str, inputs: &Value, at: &str) -> Result<()> {
     let Err(mut problems) = projections_extractor_catalog::check_inputs(id, inputs) else {
         return Ok(());

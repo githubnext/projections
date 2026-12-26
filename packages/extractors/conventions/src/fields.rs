@@ -242,13 +242,23 @@ mod tests {
     #[test]
     fn a_field_cant_replace_data_its_kind_already_draws() {
         let mut problems = Problems::default();
-        let read = read(&json!({"type": {"on": ["column"], "tag": "type"}}), "/fields", &spec(), &mut problems);
+        let read = read(
+            &json!({"type": {"on": ["column"], "tag": "type"}}),
+            "/fields",
+            &spec(),
+            &mut problems,
+        );
         assert!(read.is_empty());
         assert_eq!(problems.0[0].pointer, "/fields/type/on/0");
         assert!(problems.0[0].message.contains("already has data `type`"), "{problems}");
         // A kind that doesn't draw it takes it.
         let mut problems = Problems::default();
-        let read = super::read(&json!({"type": {"on": ["table"], "tag": "type"}}), "/fields", &spec(), &mut problems);
+        let read = super::read(
+            &json!({"type": {"on": ["table"], "tag": "type"}}),
+            "/fields",
+            &spec(),
+            &mut problems,
+        );
         assert!(problems.is_empty(), "{problems}");
         assert_eq!(read.len(), 1);
     }

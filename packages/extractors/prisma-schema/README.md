@@ -36,8 +36,7 @@ The built-in is composable: it is the default composition of the public
 [`prisma`](../prisma/README.md) library's stages, and this crate only describes
 it. A team's conventions, written in documentation comments such as `/// @pii`,
 are data in its definition ([Conventions](#conventions)) or, beyond what data
-can say, stages it adds in a small custom extractor
-([Extending](#extending)).
+can say, stages it adds in a small custom extractor ([Extending](#extending)).
 
 ## How schemas are read
 
@@ -210,8 +209,8 @@ names tables and columns only with `@@map` and `@map`, so the shared `naming`
 convention doesn't apply.
 
 Each convention is a stage the library exports, `conventions::tag`, run by the
-default composition's `conventions` stage. A
-team that outgrows one moves it into its own extractor with the same result.
+default composition's `conventions` stage. A team that outgrows one moves it
+into its own extractor with the same result.
 
 ## Extending
 

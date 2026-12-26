@@ -91,11 +91,11 @@ ORMs (`framework`), the registering files (`sources`), what wasn't resolved
 
 Tables named by the ORM's naming follow its defaults: a GORM
 `NamingStrategy{TablePrefix: "shop_"}` isn't applied, since the reader can't run
-the Go that configures it. State it instead in `inputs.conventions`, with no code and no `--trust`
-([Conventions](../../../docs/contracts/conventions.md)). The shared database
-`naming` convention names the tables the ORM derives; a table a `TableName()`
-names keeps its name, and foreign keys, declared or inferred, follow the renamed
-tables.
+the Go that configures it. State it instead in `inputs.conventions`, with no
+code and no `--trust` ([Conventions](../../../docs/contracts/conventions.md)).
+The shared database `naming` convention names the tables the ORM derives; a
+table a `TableName()` names keeps its name, and foreign keys, declared or
+inferred, follow the renamed tables.
 
 **Data: a prefix, a suffix and a case.** The ORM's name, in `case` (`snake`,
 `camel` or `pascal`) if given, between `prefix` and `suffix`:

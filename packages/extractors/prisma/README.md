@@ -109,8 +109,8 @@ conventions stage the definition's field conventions of `Options`, which
 included; no stage reads the inputs while it runs. The files stage and
 `schema_files` check the schemas as the inputs are checked, and the conventions
 stage and a convention's own stage (`conventions::tag`, `conventions::stage`)
-check their fields as the definition's conventions are
-checked (`conventions::check_fields`).
+check their fields as the definition's conventions are checked
+(`conventions::check_fields`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -124,9 +124,9 @@ The built-in's conventions (`inputs.conventions`; see the
 [`prisma-schema` README](../prisma-schema/README.md#conventions)) are the
 `conventions` module: `conventions::read` checks a definition's, and each one
 builds a stage, `conventions::tag(key, on, tag)` for a documentation tag, which
-a custom extractor composes as it would its own. The `conventions` stage runs a definition's. The
-extension conformance test checks each against the hand-written stage it stands
-for.
+a custom extractor composes as it would its own. The `conventions` stage runs a
+definition's. The extension conformance test checks each against the
+hand-written stage it stands for.
 
 ## Extending
 

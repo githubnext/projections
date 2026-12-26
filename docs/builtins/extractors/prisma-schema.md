@@ -118,7 +118,7 @@ the first; give it another `map:` name, or drop its `map:`.
 
 | Input         | Meaning                                                          |
 | ------------- | ---------------------------------------------------------------- |
-| `conventions` | Data fields from documentation tags or CEL hooks (fields).       |
+| `conventions` | Data fields from documentation tags (fields).                    |
 | `schema`      | Prisma schema file or folder; otherwise discovers .prisma files. |
 | `schemas`     | Multiple schema files or folders.                                |
 | `snapshot`    | Pre-exported effective schema.                                   |
@@ -138,27 +138,23 @@ on the tables, views, columns and enums they document, with no code and no
   "conventions": {
     "fields": {
       "pii": { "on": ["column"], "tag": "pii" },
-      "owner": { "on": ["table", "view"], "tag": "owner" },
-      "retentionDays": {
-        "on": ["column"],
-        "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
-      }
+      "owner": { "on": ["table", "view"], "tag": "owner" }
     }
   }
 }
 ```
 
 A `tag` is the field's value as data: `true` for the tag alone, its text
-otherwise. A `value` is a CEL hook for what a tag alone can't say, checked when
-the definition loads. See
-[Conventions](../../../packages/extractors/prisma-schema/README.md#conventions)
-for what a hook sees, and [the contract](../../contracts/conventions.md) for the
-shape every built-in shares.
+otherwise. See
+[Conventions](../../../packages/extractors/prisma-schema/README.md#conventions),
+and [the contract](../../contracts/conventions.md) for the shape every built-in
+shares.
 
-For what neither can say, the built-in is composable: it is composed from the
-public [`prisma`](../../../packages/extractors/prisma/README.md) library, which
-keeps each model's, field's and enum value's comments, so a small typed program,
-run as a custom extractor, can read them and mark the tables and columns they
+For what a tag can't say, such as `@retention 30` as a number of days, the
+built-in is composable: it is composed from the public
+[`prisma`](../../../packages/extractors/prisma/README.md) library, which keeps
+each model's, field's and enum value's comments, so a small typed program, run
+as a custom extractor, can read them and mark the tables and columns they
 describe. It doesn't fork the built-in and keeps every table, column and key it
 draws, under the same IDs. See
 [Extending](../../../packages/extractors/prisma-schema/README.md#extending).

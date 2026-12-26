@@ -13,8 +13,8 @@ pub use projections_extractor_conventions::naming::Rule;
 use projections_extractor_conventions::naming::{self, Targets};
 use projections_extractor_conventions::{Unread, pointer, root};
 
-pub use projections_extractor_conventions::naming::Case;
 pub use projections_extractor_conventions::Problems;
+pub use projections_extractor_conventions::naming::Case;
 
 /// The extractor whose conventions these are, which messages name.
 const EXTRACTOR: &str = crate::EXTRACTOR;

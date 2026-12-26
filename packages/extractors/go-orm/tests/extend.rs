@@ -297,11 +297,7 @@ fn a_renamed_table_doesnt_take_another_tables_plural_name() {
         }
         Ok(())
     });
-    let extraction = extraction_with(
-        &files,
-        |options| defaults(options).after(STAGE_MODELS, [rename]),
-        json!({}),
-    );
+    let extraction = extraction_with(&files, |options| defaults(options).after(STAGE_MODELS, [rename]), json!({}));
     let entities = extraction["entities"].as_array().unwrap();
     let table = |label: &str| {
         entities

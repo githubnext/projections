@@ -176,11 +176,18 @@ pub(super) fn typescript_loader(command: &str, arguments: &[&str]) -> bool {
             .iter()
             .any(|loader| value == *loader || value.strip_prefix(loader).is_some_and(|rest| rest.starts_with('/')))
     };
+    // Node's own options come before its script: what follows the script (or `--`), or code it evaluates, is the
+    // server's, and another option's value is that option's.
     let mut parts = arguments.iter();
     while let Some(part) = parts.next() {
         let (option, inline) = part.split_once('=').map_or((*part, None), |(option, value)| (option, Some(value)));
-        if NODE_PRELOADS.contains(&option) && inline.or_else(|| parts.next().copied()).is_some_and(loader) {
-            return true;
+        if *part == "--" || NODE_EVALUATES.contains(&option) || !part.starts_with('-') {
+            return false;
+        } else if NODE_VALUED.contains(&option) {
+            let value = inline.or_else(|| parts.next().copied());
+            if NODE_PRELOADS.contains(&option) && value.is_some_and(loader) {
+                return true;
+            }
         }
     }
     false

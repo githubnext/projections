@@ -304,7 +304,7 @@ fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Fo
         for divergence in &new {
             let _ = writeln!(
                 message,
-                "  known-divergences.txt, if it's a known gap: {}{SEPARATOR}{}{SEPARATOR}{}{SEPARATOR}<why>",
+                "  known-divergences.txt, only if main's model already has this gap: {}{SEPARATOR}{}{SEPARATOR}{}{SEPARATOR}<why>",
                 item.case,
                 engine.name(),
                 divergence.path,

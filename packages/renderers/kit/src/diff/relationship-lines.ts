@@ -9,7 +9,8 @@ import {fieldLine, type FieldLine} from './lines.js'
  * strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
  * between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
  * a data field's change (a dependency labelled with its version range) is left to that field. Pass `presentation` (the
- * row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change.
+ * row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change. A line keyed
+ * `data.label` or `data.kind` names the data field it shows (`FieldLine.dataField`).
  */
 export function relationshipLines(
   row: {before?: Relationship | undefined; after?: Relationship | undefined},
@@ -35,9 +36,16 @@ export function relationshipLines(
           .filter(name => !options.presentation?.has(name))
           .map(name => ({key: named(name) ? `data.${name}` : name, read: data(name)})),
       ]
+  // A key that reads like a data field named like the relationship's label or kind (`data.kind`) says which field it is:
+  // that one, or one literally named `data.kind` (as `fields` names it).
+  const ambiguous = (key: string) => key === 'data.label' || key === 'data.kind'
   const lines = fields
     .filter(field => !exclude.has(field.key) && !sameValue(field.read(before), field.read(after)))
-    .map(field => fieldLine(field.key, field.read(before), field.read(after)))
+    .map(field => {
+      const line = fieldLine(field.key, field.read(before), field.read(after))
+      if (!ambiguous(field.key)) return line
+      return {...line, dataField: options.fields ? field.key : field.key.slice('data.'.length)}
+    })
   return lines.filter(
     line => line.key !== 'label' || !lines.some(other => other !== line && other.before === line.before && other.after === line.after),
   )

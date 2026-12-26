@@ -62,7 +62,7 @@ const ofModified: Probe<GraphCanvasProps['changedFields']> = (value, model) =>
 /** Each modified relationship row's field changes, or `false` for none drawn: the canvas asks them of no other row. */
 const ofModifiedRelationships: Probe<GraphCanvasProps['changedRelationshipFields']> = (value, model) => {
   if (value === undefined || value === false) return value
-  return model.relationships.map(row => (row.status === 'modified' ? value(row) : undefined))
+  return model.relationships.map(row => (row.status === 'modified' ? value(row, {}) : undefined))
 }
 
 /** A callback as last kept: the function, the model it answered for, and its key, its answers for every item. */

@@ -42,6 +42,11 @@ export interface FieldLine {
    */
   field?: string
   /**
+   * The relationship `data` field a line keyed `data.label` or `data.kind` shows (`relationshipLines`): `kind`, the data
+   * field named like the relationship's own kind, or `data.kind`, one literally named so.
+   */
+  dataField?: string
+  /**
    * The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the
    * line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`).
    */

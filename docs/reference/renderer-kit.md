@@ -2651,6 +2651,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 |---|---|---|
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
+| `dataField` | `dataField?: string` | The relationship `data` field a line keyed `data.label` or `data.kind` shows (`relationshipLines`): `kind`, the data field named like the relationship's own kind, or `data.kind`, one literally named so. |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
 | `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
@@ -5457,7 +5458,7 @@ entity.
 ### `relationshipFieldLines`
 
 ```ts
-relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships"> & Partial<Pick<ComparisonModel, "after" | "before">>, pick?: (row: EntityChange<Relationship>) => ReadonlyArray<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
+relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships"> & Partial<Pick<ComparisonModel, "after" | "before">>, pick?: (row: EntityChange<Relationship>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
 ```
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
@@ -5483,7 +5484,8 @@ then each `data` field by name (`data.kind` for one named like either of those; 
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
 a data field's change (a dependency labelled with its version range) is left to that field. Pass `presentation` (the
-row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change.
+row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change. A line keyed
+`data.label` or `data.kind` names the data field it shows (`FieldLine.dataField`).
 
 ### `RendererLegend`
 
@@ -8430,7 +8432,7 @@ and lays out again only when that changes.
 | `badges` | `badges?: ((entity: Entity) => ReadonlyArray<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
 | `band` | `band?: CardBand \| undefined` | A recessed section after badges and before the footer. Return full rows for each revision, not just visible items. |
 | `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => ReadonlyArray<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
-| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => ReadonlyArray<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
+| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. It is given the row's presentation fields (`presentationFields`), to pass to `relationshipLines` so a label repeating one gives way to nothing. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `compact` | `compact?: ((row: EntityChange<Entity>) => boolean) \| undefined` | Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its expander, without a kind line or a status footer. For a card that stands for items with no change of their own, such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves. |
 | `comparing` | `comparing: boolean` | Whether this is a comparison (`init.mode === 'comparison'`). |

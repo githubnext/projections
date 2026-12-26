@@ -183,6 +183,23 @@ test("a modified relationship's changes show on the card it points to, a label r
       ?.map(line => line.key),
     ['← checkout data.kind'],
   )
+  // A picker is given the presentation fields, so the label that repeated one is still a change; a summary line is
+  // filtered by the field it names; and a field `fields` names literally `data.kind` isn't the presentation `kind`.
+  assert.deepEqual(
+    relationshipFieldLines(presented, (picked, context) => relationshipLines(picked, context))
+      .get('ledger')
+      ?.map(line => line.key),
+    ['← checkout label'],
+  )
+  assert.equal(relationshipFieldLines(presented, () => [{key: 'changed', field: 'version', summary: true}]).size, 0)
+  assert.deepEqual(
+    relationshipFieldLines({...model, relationships: [literal], before: kinded, after: kinded}, (picked, context) =>
+      relationshipLines(picked, {...context, fields: ['data.kind']}),
+    )
+      .get('ledger')
+      ?.map(line => line.key),
+    ['← checkout data.kind'],
+  )
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {
@@ -374,7 +391,7 @@ test('lists that read alike show as literals, and a relationship data field name
   assert.doesNotMatch(typed, /list of/u)
   const relationship = data => ({id: 'r', kind: 'calls', from: 'a', to: 'b', data})
   const row = {id: 'r', status: 'modified', before: relationship({kind: 'sync'}), after: relationship({kind: 'async'})}
-  assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async'}])
+  assert.deepEqual(relationshipLines(row), [{key: 'data.kind', before: 'sync', after: 'async', dataField: 'kind'}])
 })
 
 test('a cut keeps where two values differ in sight, and list members cut alike are cut apart', () => {

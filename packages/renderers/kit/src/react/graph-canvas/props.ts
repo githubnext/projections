@@ -165,9 +165,13 @@ export interface GraphCanvasProps extends RendererProps {
    * for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by
    * the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two
    * cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new
-   * routes instead. `false` draws none, for a renderer that shows them another way.
+   * routes instead. `false` draws none, for a renderer that shows them another way. It is given the row's presentation
+   * fields (`presentationFields`), to pass to `relationshipLines` so a label repeating one gives way to nothing.
    */
-  changedRelationshipFields?: ((row: EntityChange<Relationship>) => readonly FieldLine[] | undefined) | false | undefined
+  changedRelationshipFields?:
+    | ((row: EntityChange<Relationship>, context: {presentation?: ReadonlySet<string>}) => readonly FieldLine[] | undefined)
+    | false
+    | undefined
   /**
    * Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for
    * each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff,

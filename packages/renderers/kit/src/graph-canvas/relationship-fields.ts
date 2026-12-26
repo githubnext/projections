@@ -57,6 +57,16 @@ function dataField(key: string): string | undefined {
 }
 
 /**
+ * The relationship data field a line shows: the one it names (`FieldLine.dataField`, as `relationshipLines` names it),
+ * else the field a summary line names (`FieldLine.field`), else the one its key names (`dataField`).
+ */
+function lineField(line: FieldLine): string | undefined {
+  if (line.dataField !== undefined) return line.dataField
+  if (line.summary && line.field !== undefined) return line.field
+  return dataField(line.key)
+}
+
+/**
  * Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
  * (`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
  * from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
@@ -71,7 +81,7 @@ function dataField(key: string): string | undefined {
  */
 export function relationshipFieldLines(
   model: Pick<ComparisonModel, 'entities' | 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
-  pick?: (row: EntityChange<Relationship>) => readonly FieldLine[] | undefined,
+  pick?: (row: EntityChange<Relationship>, context: {presentation?: ReadonlySet<string>}) => readonly FieldLine[] | undefined,
   phrase: (kind: string, field: string) => string | undefined = () => undefined,
 ): Map<string, FieldLine[]> {
   const rows = new Map<string, EntityChange<Entity>>(model.entities.map(row => [row.id, row]))
@@ -89,14 +99,15 @@ export function relationshipFieldLines(
     if (model.entityRow.before.get(before.from) !== source || model.entityRow.before.get(before.to) !== target) continue
     if (target === undefined || !rows.has(target)) continue
     const skipped = presentation?.of('relationships', before, after)
-    // The default lines leave presentation out before a label repeating a field's change gives way to it; a custom
-    // picker's lines are filtered after.
+    // Presentation is left out before a label repeating a field's change gives way to it: a picker is given it (to
+    // pass to `relationshipLines`), and its lines are filtered after too, for one that doesn't use it.
+    const context = skipped ? {presentation: skipped} : {}
     const found = pick
-      ? pick(row)?.filter(line => {
-          const field = dataField(line.key)
+      ? pick(row, context)?.filter(line => {
+          const field = lineField(line)
           return field === undefined || !skipped?.has(field)
         })
-      : relationshipLines(row, skipped ? {presentation: skipped} : {})
+      : relationshipLines(row, context)
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)
@@ -104,7 +115,7 @@ export function relationshipFieldLines(
     const lead = named ? `← ${from} ${kind}` : `← ${from}`
     const own = lines.get(target) ?? []
     for (const line of found) {
-      const field = dataField(line.key)
+      const field = lineField(line)
       const declared = field === undefined ? undefined : phrase(after.kind, field)
       if (declared === undefined) {
         own.push({...line, key: `${lead} ${line.key}`, of: [row.id]})

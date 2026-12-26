@@ -13,8 +13,8 @@ use super::{
     too_large::{TooLarge, copied_paths, copy_limit, copy_limit_text, too_large},
 };
 use crate::runtime::{
-    MAX_BYTES, MAX_FILES, Runner, WorkingTreeChanged, read_regular,
-    revision::{Revision, Storage, mode, windows_symlink},
+    MAX_BYTES, MAX_FILES, Runner, WorkingTreeChanged,
+    revision::{Revision, Storage, mode, read_bounded, windows_symlink},
 };
 
 const STATUS: [&str; 4] = ["status", "--porcelain=v1", "-z", "--untracked-files=all"];
@@ -99,11 +99,11 @@ impl Runner {
                 .checked_add(usize::try_from(before.len())?)
                 .context("Working-tree capture size overflow")?;
             too_large(total <= copy_limit(), || TooLarge::Bytes(copy_limit_text()))?;
-            let bytes = read_unchanged(&source, &before, filename)?;
             if windows_symlink(mode(&before)) {
                 listing.skipped.push(filename.to_owned());
                 continue;
             }
+            let bytes = read_unchanged(repository, &before, filename)?;
             listing.write(target, filename, &bytes, mode(&before), None)?;
         }
         Ok(())
@@ -208,18 +208,32 @@ fn parent_missing(repository: &Path, filename: &str) -> Result<bool> {
     Ok(false)
 }
 
-/// A working file's bytes (a symlink's target), checked unchanged since `before`.
-fn read_unchanged(source: &Path, before: &fs::Metadata, filename: &str) -> Result<Vec<u8>> {
+/// A working file's bytes (a symlink's target), checked unchanged since
+/// `before`. Each is read without following a link at any component below
+/// `repository`, so a directory swapped for one after the checks can't
+/// redirect the read; a regular file opened must be the one `before` describes.
+fn read_unchanged(repository: &Path, before: &fs::Metadata, filename: &str) -> Result<Vec<u8>> {
+    let source = repository.join(filename);
     let bytes = if before.is_symlink() {
-        fs::read_link(source)?
+        projections_extractor_sdk::read_link_beneath(repository, filename)?
             .to_str()
             .context("Symlink target is not UTF8")?
             .as_bytes()
             .to_vec()
     } else {
-        read_regular(source, MAX_BYTES)?
+        let file = projections_extractor_sdk::open_beneath(repository, filename)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let opened = file.metadata()?;
+            ensure!(
+                opened.dev() == before.dev() && opened.ino() == before.ino(),
+                WorkingTreeChanged(format!("Working file replaced during capture: {filename}"))
+            );
+        }
+        read_bounded(file, MAX_BYTES)?
     };
-    let after = fs::symlink_metadata(source)?;
+    let after = fs::symlink_metadata(&source)?;
     ensure!(
         before.len() == after.len() && before.modified()? == after.modified()? && bytes.len() as u64 == before.len(),
         WorkingTreeChanged(format!("Working file changed during capture: {filename}"))

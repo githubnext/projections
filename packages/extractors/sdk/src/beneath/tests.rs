@@ -1,0 +1,252 @@
+use std::fs;
+use std::io::{ErrorKind, Read};
+use std::path::Path;
+
+use super::{AFTER_DIRECTORY_CHECKED, open_beneath};
+
+fn read(root: &Path, relative: &str) -> std::io::Result<String> {
+    let mut text = String::new();
+    open_beneath(root, relative)?.read_to_string(&mut text)?;
+    Ok(text)
+}
+
+/// Runs `body` with `hook` called after each directory the walk opens and checks.
+fn with_hook<T>(hook: impl Fn(&Path) + 'static, body: impl FnOnce() -> T) -> T {
+    AFTER_DIRECTORY_CHECKED.with(|slot| *slot.borrow_mut() = Some(Box::new(hook)));
+    let result = body();
+    AFTER_DIRECTORY_CHECKED.with(|slot| *slot.borrow_mut() = None);
+    result
+}
+
+#[test]
+fn opens_regular_files_below_the_root_only() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("a/b")).unwrap();
+    fs::write(root.path().join("a/b/file.txt"), "inside").unwrap();
+    assert_eq!(read(root.path(), "a/b/file.txt").unwrap(), "inside");
+    assert_eq!(read(root.path(), "./a//b/file.txt").unwrap(), "inside");
+    for invalid in ["", ".", "../a/b/file.txt", "a/../a/b/file.txt", "/a/b/file.txt", "a\0b"] {
+        assert_eq!(read(root.path(), invalid).unwrap_err().kind(), ErrorKind::InvalidInput, "{invalid:?}");
+    }
+    assert_eq!(read(root.path(), "a/missing.txt").unwrap_err().kind(), ErrorKind::NotFound);
+    assert_eq!(read(root.path(), "missing/file.txt").unwrap_err().kind(), ErrorKind::NotFound);
+    let directory = read(root.path(), "a/b").unwrap_err();
+    assert!(directory.to_string().starts_with("Not a regular file:"), "{directory}");
+    let through_file = read(root.path(), "a/b/file.txt/more").unwrap_err();
+    assert!(through_file.to_string().contains("file.txt is a symlink or not a directory"), "{through_file}");
+}
+
+#[cfg(unix)]
+mod unix {
+    use super::super::read_link_beneath;
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn refuses_a_symlink_at_any_component() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        fs::write(root.path().join("a/file.txt"), "inside").unwrap();
+        symlink(outside.path(), root.path().join("linked")).unwrap();
+        symlink(outside.path(), root.path().join("a/nested")).unwrap();
+        symlink(root.path().join("a"), root.path().join("alias")).unwrap();
+        symlink(outside.path().join("secret.txt"), root.path().join("secret.txt")).unwrap();
+        for relative in ["linked/secret.txt", "a/nested/secret.txt", "alias/file.txt"] {
+            let error = read(root.path(), relative).unwrap_err();
+            assert!(error.to_string().contains("is a symlink or not a directory"), "{relative}: {error}");
+        }
+        let error = read(root.path(), "secret.txt").unwrap_err();
+        assert!(error.to_string().starts_with("Cannot open"), "{error}");
+        // The root itself is opened as given, following a link it may be.
+        symlink(root.path(), outside.path().join("root")).unwrap();
+        assert_eq!(read(&outside.path().join("root"), "a/file.txt").unwrap(), "inside");
+    }
+
+    #[test]
+    fn a_directory_swapped_for_a_symlink_after_the_check_is_refused() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        fs::write(root.path().join("a/secret.txt"), "inside").unwrap();
+        // The check passes; then, before the read, `a` becomes a link out of the root.
+        crate::path(root.path(), "a/secret.txt", false, false).unwrap();
+        fs::rename(root.path().join("a"), root.path().join("moved")).unwrap();
+        symlink(outside.path(), root.path().join("a")).unwrap();
+        let error = crate::read_beneath(root.path(), "a/secret.txt", 1024).unwrap_err();
+        assert!(format!("{error:#}").contains("is a symlink or not a directory"), "{error:#}");
+    }
+
+    #[test]
+    fn a_directory_swapped_while_the_walk_holds_it_is_still_the_one_read() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("held")).unwrap();
+        fs::write(root.path().join("held/secret.txt"), "inside").unwrap();
+        let (held, moved, target) = (root.path().join("held"), root.path().join("moved"), outside.path().to_path_buf());
+        let swapped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let done = swapped.clone();
+        let text = with_hook(
+            move |directory| {
+                if directory == held && !done.get() {
+                    fs::rename(&held, &moved).unwrap();
+                    symlink(&target, &held).unwrap();
+                    done.set(true);
+                }
+            },
+            || read(root.path(), "held/secret.txt"),
+        );
+        assert!(swapped.get());
+        // Opened by its path from the root, the file would be the outside one; relative to the held handle it is not.
+        assert_eq!(text.unwrap(), "inside");
+    }
+
+    #[test]
+    fn reads_a_link_target_without_following_a_parent_link() {
+        let outside = tempfile::tempdir().unwrap();
+        symlink("target", outside.path().join("link")).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        symlink("../elsewhere/file", root.path().join("a/link")).unwrap();
+        symlink(outside.path(), root.path().join("linked")).unwrap();
+        fs::write(root.path().join("a/file"), "").unwrap();
+        assert_eq!(read_link_beneath(root.path(), "a/link").unwrap(), Path::new("../elsewhere/file"));
+        let long = "x".repeat(1000);
+        symlink(&long, root.path().join("a/long")).unwrap();
+        assert_eq!(read_link_beneath(root.path(), "a/long").unwrap(), Path::new(&long));
+        let error = read_link_beneath(root.path(), "linked/link").unwrap_err();
+        assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
+        assert!(read_link_beneath(root.path(), "a/file").unwrap_err().to_string().starts_with("Cannot read the link"));
+    }
+
+    #[test]
+    fn a_fifo_is_refused_without_blocking() {
+        let root = tempfile::tempdir().unwrap();
+        let fifo = std::ffi::CString::new(root.path().join("pipe").to_str().unwrap()).unwrap();
+        // SAFETY: `fifo` is NUL-terminated and outlives the call.
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        // With no writer, opening the FIFO to read would block unless it is opened without blocking.
+        let error = read(root.path(), "pipe").unwrap_err();
+        assert!(error.to_string().starts_with("Not a regular file:"), "{error}");
+    }
+}
+
+#[cfg(windows)]
+mod windows {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Foundation::{GENERIC_WRITE, HANDLE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
+    use windows_sys::Win32::System::IO::DeviceIoControl;
+
+    /// `FSCTL_SET_REPARSE_POINT`.
+    const SET_REPARSE_POINT: u32 = 0x0009_00A4;
+
+    /// `IO_REPARSE_TAG_MOUNT_POINT`.
+    const MOUNT_POINT_TAG: u32 = 0xA000_0003;
+
+    /// Makes a new junction `directory` leading to `target` with `mklink /J`.
+    fn junction(directory: &Path, target: &Path) {
+        let status = std::process::Command::new("cmd")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(directory)
+            .arg(target)
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    /// Makes the existing, empty directory `directory` a mount point leading to `target` in place, as another process
+    /// could while a reader holds it open; `mklink /J` only makes a new one.
+    fn mount_point(directory: &Path, target: &Path) {
+        let wide = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        let full = target.to_str().unwrap();
+        let (substitute, print) = (wide(&format!(r"\??\{full}")), wide(full));
+        let length = |bytes: usize| u16::try_from(bytes).unwrap().to_le_bytes();
+        let mut buffer = MOUNT_POINT_TAG.to_le_bytes().to_vec();
+        buffer.extend(length(8 + substitute.len() + 2 + print.len() + 2));
+        buffer.extend([0, 0]);
+        buffer.extend(length(0));
+        buffer.extend(length(substitute.len()));
+        buffer.extend(length(substitute.len() + 2));
+        buffer.extend(length(print.len()));
+        buffer.extend(&substitute);
+        buffer.extend([0, 0]);
+        buffer.extend(&print);
+        buffer.extend([0, 0]);
+        let handle = fs::OpenOptions::new()
+            .access_mode(GENERIC_WRITE)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+            .open(directory)
+            .unwrap();
+        let mut returned = 0;
+        // SAFETY: `buffer` holds the bytes given for the call, and the handle is open.
+        let set = unsafe {
+            DeviceIoControl(
+                handle.as_raw_handle() as HANDLE,
+                SET_REPARSE_POINT,
+                buffer.as_ptr().cast(),
+                u32::try_from(buffer.len()).unwrap(),
+                std::ptr::null_mut(),
+                0,
+                &mut returned,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(set, 0, "Cannot make {} a mount point: {}", directory.display(), std::io::Error::last_os_error());
+    }
+
+    #[test]
+    fn refuses_a_junction_at_any_component() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        junction(&root.path().join("linked"), outside.path());
+        junction(&root.path().join("a/nested"), outside.path());
+        for relative in ["linked/secret.txt", "a/nested/secret.txt", "a\\nested\\secret.txt"] {
+            let error = read(root.path(), relative).unwrap_err();
+            assert!(error.to_string().contains("is a symlink or not a directory"), "{relative}: {error}");
+        }
+        fs::remove_dir(root.path().join("linked")).unwrap();
+        fs::remove_dir(root.path().join("a/nested")).unwrap();
+    }
+
+    #[test]
+    fn a_directory_turned_into_a_mount_point_while_the_walk_holds_it_is_never_followed() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let held = root.path().join("held");
+        fs::create_dir(&held).unwrap();
+        fs::write(held.join("secret.txt"), "inside").unwrap();
+        let swapped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let (done, directory, target) = (swapped.clone(), held.clone(), outside.path().to_path_buf());
+        let result = with_hook(
+            move |checked| {
+                if checked == directory && !done.get() {
+                    // The walk holds `held` without delete sharing, so it can't be renamed or removed: another process
+                    // empties it and makes it a mount point in place, after the walk checked it.
+                    fs::remove_file(directory.join("secret.txt")).unwrap();
+                    mount_point(&directory, &target);
+                    done.set(true);
+                }
+            },
+            || read(root.path(), "held/secret.txt"),
+        );
+        assert!(swapped.get());
+        // A walk that opened the file by its path from the root would follow `held` out of the root and read "outside";
+        // opened relative to the handle it holds, `held` is still the empty directory it checked.
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(fs::read_to_string(held.join("secret.txt")).unwrap(), "outside");
+        fs::remove_dir(&held).unwrap();
+    }
+}

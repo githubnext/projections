@@ -13,7 +13,9 @@ use tempfile::TempDir;
 
 use super::MAX_BYTES;
 pub use super::entries::read_regular;
-pub(super) use super::entries::{listed_entry, listed_path, mode, safe_path, windows_symlink, working_entry, write_entry};
+pub(super) use super::entries::{
+    listed_entry, listed_path, mode, read_bounded, read_regular_beneath, safe_path, windows_symlink, working_entry, write_entry,
+};
 pub(super) use super::entries::{unsafe_reason, unwritable_reason};
 
 /// Where a revision's bytes are.

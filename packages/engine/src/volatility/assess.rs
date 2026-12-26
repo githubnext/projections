@@ -274,16 +274,17 @@ fn owned(path: &[&str]) -> Vec<String> {
 /// on the side with the path, holds nothing else and, on the other, is missing,
 /// as a `native` holding only `placed` is beside no `native` at all.
 fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
-    let mut depth = keys.len();
-    while depth > 1 {
-        let parent = &keys[..depth - 1];
-        let only_child = matches!(lookup(present, parent), Some(Datum::Object(fields)) if fields.len() == 1);
-        if !only_child || lookup(absent, parent).is_some() {
-            break;
-        }
-        depth -= 1;
-    }
-    depth
+    (1..keys.len())
+        .rev()
+        .take_while(|&depth| holds_only(present, absent, &keys[..depth]))
+        .last()
+        .unwrap_or(keys.len())
+}
+
+/// Whether the object at `parent` holds a single key on the side that has it,
+/// and is missing on the other.
+fn holds_only(present: &Fields, absent: &Fields, parent: &[String]) -> bool {
+    matches!(lookup(present, parent), Some(Datum::Object(fields)) if fields.len() == 1) && lookup(absent, parent).is_none()
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

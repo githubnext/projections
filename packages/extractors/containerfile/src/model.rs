@@ -201,6 +201,9 @@ pub struct Flag {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ShellPipeline {
     pub commands: Vec<ShellCommand>,
+    /// Which subshell (`( … )`) it runs in: 0 for the `RUN`'s own shell, else the subshell's number, from 1 in the
+    /// order they start. A `cd` in a subshell doesn't move the commands outside it.
+    pub subshell: usize,
 }
 
 /// One simple command: its words, unquoted, with its assignments and redirections left out.

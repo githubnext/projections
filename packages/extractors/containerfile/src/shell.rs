@@ -20,8 +20,9 @@ pub(crate) fn pipelines(script: &str, expand: &dyn Fn(&str) -> String) -> Result
     let tokens = tokenize_str(script).map_err(|_| unreadable)?;
     let program = parse_tokens(&tokens, &ParserOptions::default()).map_err(|_| unreadable)?;
     let mut pipelines = vec![];
+    let mut subshells = 0;
     for list in &program.complete_commands {
-        read_list(list, expand, &mut pipelines);
+        read_list(list, expand, &mut pipelines, (0, &mut subshells));
     }
     Ok(pipelines)
 }
@@ -42,8 +43,10 @@ fn nesting(script: &str) -> usize {
     deepest
 }
 
-/// Adds the pipelines of `list` to `into`.
-fn read_list(list: &CompoundList, expand: &dyn Fn(&str) -> String, into: &mut Vec<ShellPipeline>) {
+/// Adds the pipelines of `list` to `into`, as run in subshell `subshell.0` (0 for the `RUN`'s own shell); `subshell.1`
+/// counts the subshells started so far.
+fn read_list(list: &CompoundList, expand: &dyn Fn(&str) -> String, into: &mut Vec<ShellPipeline>, subshell: (usize, &mut usize)) {
+    let (current, count) = subshell;
     for item in &list.0 {
         for (_, pipeline) in item.0.iter() {
             let mut commands = vec![];
@@ -66,14 +69,23 @@ fn read_list(list: &CompoundList, expand: &dyn Fn(&str) -> String, into: &mut Ve
                             commands.push(ShellCommand { words });
                         }
                     }
-                    Command::Compound(CompoundCommand::BraceGroup(group), _) => read_list(&group.list, expand, into),
-                    Command::Compound(CompoundCommand::Subshell(subshell), _) => read_list(&subshell.list, expand, into),
+                    Command::Compound(CompoundCommand::BraceGroup(group), _) => {
+                        read_list(&group.list, expand, into, (current, &mut *count));
+                    }
+                    Command::Compound(CompoundCommand::Subshell(subshell), _) => {
+                        *count += 1;
+                        let number = *count;
+                        read_list(&subshell.list, expand, into, (number, &mut *count));
+                    }
                     // Branches and loops run their commands conditionally or repeatedly: not read.
                     Command::Compound(..) | Command::Function(_) => {}
                 }
             }
             if !commands.is_empty() {
-                into.push(ShellPipeline { commands });
+                into.push(ShellPipeline {
+                    commands,
+                    subshell: current,
+                });
             }
         }
     }

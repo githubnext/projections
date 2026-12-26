@@ -4,6 +4,7 @@
 
 mod downloads;
 mod packages;
+mod paths;
 mod urls;
 
 pub use downloads::{add_checksums, curl_downloads, download_name, url_version};

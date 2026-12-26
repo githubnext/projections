@@ -1,6 +1,7 @@
 //! Downloads: `curl` and `wget` checked with a checksum tool in the same `RUN`, and `ADD` of a URL.
 
 use super::instructions;
+use super::paths::{Directories, resolve, workdir};
 use super::urls::{file_name, first_url, host, is_url, shown_url};
 use crate::image::{At, Download, Fact};
 use crate::model::{Containerfile, ShellCommand};
@@ -50,8 +51,9 @@ pub fn url_version(url: &str) -> Option<String> {
     VERSION.captures(path).map(|captures| captures[1].to_owned())
 }
 
-/// The URL `command` downloads with `curl` or `wget`, as [`shown_url`] keeps it, and the file it writes, if it is one.
-fn fetch(command: &ShellCommand) -> Option<(String, String)> {
+/// The URL `command` downloads with `curl` or `wget`, as [`shown_url`] keeps it, and the file it writes, as written:
+/// none when it writes to its output (`curl` without `-o` or `-O`, `-o -`).
+fn fetch(command: &ShellCommand) -> Option<(String, Option<String>)> {
     let program = command.program()?;
     if program != "curl" && program != "wget" {
         return None;
@@ -59,9 +61,12 @@ fn fetch(command: &ShellCommand) -> Option<(String, String)> {
     let arguments = command.arguments();
     let url = shown_url(&first_url(program, arguments)?);
     let mut output = None;
+    // `wget` writes the URL's file unless told otherwise; `curl` does with `-O`.
+    let mut remote = program == "wget";
     for (index, word) in arguments.iter().enumerate() {
         let next = || arguments.get(index + 1).cloned();
         let short = word.starts_with('-') && !word.starts_with("--");
+        remote |= program == "curl" && (word == "--remote-name" || (short && word.contains('O')));
         output = match (program, word.as_str()) {
             ("curl", "--output") => next(),
             ("curl", _) if short && word.ends_with('o') => next(),
@@ -71,10 +76,10 @@ fn fetch(command: &ShellCommand) -> Option<(String, String)> {
             _ => output,
         };
     }
-    let written = output
-        .filter(|file| file != "-")
-        .or_else(|| file_name(&url).map(str::to_owned))
-        .unwrap_or_default();
+    let written = match output {
+        Some(file) => (file != "-").then_some(file),
+        None => remote.then(|| file_name(&url).map(str::to_owned)).flatten(),
+    };
     Some((url, written))
 }
 
@@ -134,37 +139,45 @@ fn add_checksum(flag: &str) -> Option<String> {
 }
 
 /// Each file a `RUN` downloads with `curl` or `wget`, and whether a `sha256sum -c` (or `sha512sum`, `shasum`) in the same
-/// `RUN` checks it: a check that names a file checks that one; one that names none checks the only download, if there
-/// is only one.
+/// `RUN` checks it: a check that names a file checks the download written at that path, resolved against the `WORKDIR`
+/// and the `cd`s before each (see [`paths`](super::paths)); one that names none checks the only download, if there is
+/// only one. When the paths can't be told equal, it isn't checked.
 pub fn curl_downloads(file: &Containerfile) -> Vec<Fact> {
     let mut facts = vec![];
     for (stage, instruction) in instructions(file).filter(|(_, instruction)| instruction.keyword == "RUN") {
-        let mut downloads: Vec<(Download, String)> = vec![];
+        // Each download, with the path it writes; each check, with the path of the file it names.
+        let mut downloads: Vec<(Download, Option<String>)> = vec![];
         let mut checks = vec![];
+        let mut directories = Directories::new(workdir(stage, instruction));
         for pipeline in &instruction.run {
+            directories.enter(pipeline);
             for (index, command) in pipeline.commands.iter().enumerate() {
+                if command.program() == Some("cd") {
+                    directories.cd(command.arguments());
+                }
                 if let Some((url, written)) = fetch(command) {
                     let download = Download {
                         at: At::new(file, stage, instruction.line),
-                        name: named(&url, Some(&written)),
+                        name: named(&url, written.as_deref()),
                         version: url_version(&url),
                         via: command.program().unwrap_or_default().to_owned(),
                         url,
                         ..Download::default()
                     };
-                    let written = written.rsplit('/').next().unwrap_or_default().to_owned();
-                    downloads.push((download, written));
+                    let path = written.map(|written| resolve(&written, directories.current()));
+                    downloads.push((download, path));
                 }
                 let before = index.checked_sub(1).map(|before| &pipeline.commands[before]);
-                checks.extend(check(command, before));
+                if let Some((checksum, named_file)) = check(command, before) {
+                    let path = named_file.map(|named_file| resolve(&named_file, directories.current()));
+                    checks.push((checksum, path));
+                }
             }
         }
         let only = downloads.len() == 1;
-        for (checksum, checked_file) in checks {
-            let target = match &checked_file {
-                Some(name) => downloads
-                    .iter_mut()
-                    .find(|(_, written)| !written.is_empty() && written == name.rsplit('/').next().unwrap_or_default()),
+        for (checksum, checked_path) in checks {
+            let target = match &checked_path {
+                Some(path) => downloads.iter_mut().find(|(_, written)| written.as_ref() == Some(path)),
                 None if only => downloads.first_mut(),
                 None => None,
             };

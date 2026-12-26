@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {createNativeEngine} from '../dist/native.js'
+import {createNativeEngine, EngineError} from '../dist/native.js'
 import {ArtifactError, loadArtifact, maxArtifactBytes} from '../dist/artifacts/index.js'
 
 const engine = createNativeEngine()
@@ -63,6 +63,47 @@ test('real native engine verifies a saved extraction without losing evidence or 
     (await loadArtifact(encode(evidenceOnly), {engine})).extraction.entities[0].evidence,
     evidenceOnly.extraction.entities[0].evidence,
   )
+})
+
+/** The engine with `overrides`, recording which of the calls that normalize and digest an extraction it gets. */
+function recorded(overrides = {}) {
+  const calls = []
+  const methods = Object.entries({...engine, ...overrides}).filter(([, method]) => method !== undefined)
+  const wrapped = Object.fromEntries(
+    methods.map(([name, method]) => [
+      name,
+      (...args) => {
+        if (['normalize', 'canonicalize', 'digest'].includes(name)) calls.push(name)
+        return method(...args)
+      },
+    ]),
+  )
+  return {calls, engine: wrapped}
+}
+const engineError = code => new EngineError([{severity: 'error', code, path: '/operation', message: code}])
+
+test('each extraction is normalized and digested in one request, or in two by an engine from before that request', async () => {
+  const saved = await document()
+  const current = recorded()
+  assert.deepEqual(await loadArtifact(encode(saved), {engine: current.engine}), saved)
+  assert.deepEqual(current.calls, ['digest'])
+  // An engine written before `digest`, or an older executable that doesn't know the operation.
+  for (const [overrides, calls] of [
+    [{digest: undefined}, ['normalize', 'canonicalize']],
+    [{digest: () => Promise.reject(engineError('unsupported-operation'))}, ['digest', 'normalize', 'canonicalize']],
+  ]) {
+    const older = recorded(overrides)
+    assert.deepEqual(await loadArtifact(encode(saved), {engine: older.engine}), saved)
+    assert.deepEqual(older.calls, calls)
+    await assert.rejects(
+      loadArtifact(encode({...saved, digest: 'f'.repeat(64)}), {engine: older.engine}),
+      error => error instanceof ArtifactError && error.diagnostics[0].code === 'ARTIFACT_DIGEST',
+    )
+  }
+  // Any other failure is the extraction's, not a missing operation: it isn't retried.
+  const failing = recorded({digest: () => Promise.reject(engineError('invalid-type'))})
+  await assert.rejects(loadArtifact(encode(saved), {engine: failing.engine}), error => error instanceof EngineError)
+  assert.deepEqual(failing.calls, ['digest'])
 })
 
 test('raw parser rejects duplicate keys, unsafe integers, invalid Unicode and excess nesting', async () => {

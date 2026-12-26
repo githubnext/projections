@@ -86,14 +86,26 @@ pub fn identifier(name: &str) -> String {
     name.trim().trim_matches(['"', '`']).replace("\"\"", "\"").to_lowercase()
 }
 
-/// A possibly qualified name as both sides compare it, without the default schema (PostgreSQL's `public`, SQLite's
-/// `main`).
-pub fn qualified(name: &str) -> String {
+/// A possibly qualified name as both sides compare it, without `engine`'s default schema (PostgreSQL's `public`,
+/// SQLite's `main`), and with a part that has a dot quoted, so `"main.users"` stays one name.
+pub fn qualified(name: &str, engine: Engine) -> String {
+    let default = match engine {
+        Engine::Postgres => "public",
+        Engine::Sqlite => "main",
+    };
     let parts: Vec<String> = split_name(name).iter().map(|part| identifier(part)).collect();
-    match parts.as_slice() {
-        [schema, rest @ ..] if !rest.is_empty() && (schema == "public" || schema == "main") => rest.join("."),
-        _ => parts.join("."),
-    }
+    let parts = match parts.as_slice() {
+        [schema, rest @ ..] if !rest.is_empty() && schema == default => rest,
+        all => all,
+    };
+    let shown: Vec<String> = parts
+        .iter()
+        .map(|part| match part.contains('.') {
+            true => format!("\"{part}\""),
+            false => part.clone(),
+        })
+        .collect();
+    shown.join(".")
 }
 
 /// A name's parts, split at the dots outside double quotes.
@@ -239,7 +251,7 @@ pub fn postgres_type(text: &str) -> String {
         }
         _ => (base, None),
     };
-    let name = qualified(&name);
+    let name = qualified(&name, Engine::Postgres);
     let with = |canonical: &str| match &arguments {
         Some(arguments) => format!("{canonical}({arguments})"),
         None => canonical.to_owned(),
@@ -265,7 +277,11 @@ pub fn postgres_type(text: &str) -> String {
         },
         "varchar" | "character varying" | "char varying" => with("character varying"),
         "char" | "character" | "bpchar" => sized("character"),
-        "decimal" | "numeric" => with("numeric"),
+        // A precision alone has a scale of 0: `numeric(10)` is `numeric(10,0)`.
+        "decimal" | "numeric" => match &arguments {
+            Some(precision) if !precision.contains(',') => format!("numeric({precision},0)"),
+            _ => with("numeric"),
+        },
         "timestamptz" | "timestamp with time zone" => timed("timestamp", "with time zone"),
         "timestamp" | "timestamp without time zone" => timed("timestamp", "without time zone"),
         "timetz" | "time with time zone" => timed("time", "with time zone"),
@@ -303,5 +319,6 @@ mod tests {
         assert_eq!(postgres_type("int[][]"), "integer[]");
         assert_eq!(postgres_type("public.mood"), "mood");
         assert_eq!(postgres_type("char"), "character(1)");
+        assert_eq!(postgres_type("decimal(10)"), "numeric(10,0)");
     }
 }

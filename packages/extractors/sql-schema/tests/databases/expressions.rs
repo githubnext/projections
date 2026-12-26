@@ -42,7 +42,7 @@ pub fn canonical_list(text: &str, engine: Engine) -> String {
         .join(", ")
 }
 
-/// `text` split at its commas outside parentheses and quotes.
+/// `text` split at its commas outside parentheses, brackets (`ARRAY[a, b]`) and quotes.
 fn split_top_level(text: &str) -> Vec<&str> {
     let mut items = Vec::new();
     let (mut depth, mut quote, mut start) = (0usize, None::<char>, 0);
@@ -51,8 +51,8 @@ fn split_top_level(text: &str) -> Vec<&str> {
             (Some(open), c) if c == open => quote = None,
             (Some(_), _) => {}
             (None, '\'' | '"') => quote = Some(c),
-            (None, '(') => depth += 1,
-            (None, ')') => depth = depth.saturating_sub(1),
+            (None, '(' | '[') => depth += 1,
+            (None, ')' | ']') => depth = depth.saturating_sub(1),
             (None, ',') if depth == 0 => {
                 items.push(text[start..at].trim());
                 start = at + 1;
@@ -68,11 +68,12 @@ fn name(ident: &Ident) -> String {
     ident.value.to_lowercase()
 }
 
-/// `expression` without the casts and parentheses around it.
-fn bare(expression: &Expr) -> &Expr {
-    match expression {
-        Expr::Nested(inner) | Expr::Cast { expr: inner, .. } => bare(inner),
-        other => other,
+/// `expression` without the parentheses around it, and in PostgreSQL its casts, which it adds as it deparses; a cast
+/// in SQLite stays, since it changes what the expression is (`CAST('1' AS INTEGER)` is an integer, `'1'` text).
+fn bare(expression: &Expr, engine: Engine) -> &Expr {
+    match (expression, engine) {
+        (Expr::Nested(inner), _) | (Expr::Cast { expr: inner, .. }, Engine::Postgres) => bare(inner, engine),
+        (other, _) => other,
     }
 }
 
@@ -82,7 +83,15 @@ fn binary(left: &str, op: &str, right: &str) -> String {
 
 fn print(expression: &Expr, engine: Engine) -> String {
     match expression {
-        Expr::Nested(_) | Expr::Cast { .. } => print(bare(expression), engine),
+        Expr::Nested(_) => print(bare(expression, engine), engine),
+        Expr::Cast { expr, data_type, .. } => match engine {
+            Engine::Postgres => print(bare(expression, engine), engine),
+            Engine::Sqlite => format!("cast({} as {})", print(expr, engine), data_type.to_string().to_lowercase()),
+        },
+        Expr::Array(array) => {
+            let items: Vec<String> = array.elem.iter().map(|item| print(item, engine)).collect();
+            format!("array[{}]", items.join(", "))
+        }
         Expr::Identifier(ident) => name(ident),
         Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
         Expr::Value(value) => literal(&value.value, engine),
@@ -90,7 +99,7 @@ fn print(expression: &Expr, engine: Engine) -> String {
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
             expr,
-        } if matches!(bare(expr), Expr::Value(_)) => {
+        } if matches!(bare(expr, engine), Expr::Value(_)) => {
             format!("-{}", print(expr, engine))
         }
         Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr, engine)),
@@ -107,7 +116,7 @@ fn print(expression: &Expr, engine: Engine) -> String {
             compare_op: BinaryOperator::Eq,
             right,
             ..
-        } => match bare(right) {
+        } => match bare(right, engine) {
             Expr::Array(array) => in_list(left, &array.elem, false, engine),
             _ => fallback(expression),
         },
@@ -115,7 +124,7 @@ fn print(expression: &Expr, engine: Engine) -> String {
             left,
             compare_op: BinaryOperator::NotEq,
             right,
-        } => match bare(right) {
+        } => match bare(right, engine) {
             Expr::Array(array) => in_list(left, &array.elem, true, engine),
             _ => fallback(expression),
         },
@@ -205,6 +214,10 @@ mod tests {
         same("'-1'::integer", "-1");
         same("'It''s'::text", "'It''s'");
         same("CURRENT_TIMESTAMP", "current_timestamp");
+        assert_eq!(
+            canonical_list("ARRAY[a, b]", Engine::Postgres),
+            canonical_list("(ARRAY[a, b])", Engine::Postgres)
+        );
     }
 
     #[test]
@@ -223,6 +236,7 @@ mod tests {
         let sqlite = |text| canonical(text, Engine::Sqlite);
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
         assert_ne!(sqlite("typeof('1')"), sqlite("typeof(1)"));
+        assert_ne!(sqlite("typeof(CAST('1' AS INTEGER))"), sqlite("typeof('1')"));
     }
 
     #[test]

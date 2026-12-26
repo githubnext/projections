@@ -20,3 +20,4 @@ ALTER TABLE people DROP COLUMN legacy;
 ALTER TABLE teams RENAME TO squads;
 CREATE TABLE tags (name TEXT PRIMARY KEY, CONSTRAINT tags_short CHECK (length(name) < 20)) WITHOUT ROWID;
 CREATE VIEW squad_sizes AS SELECT squad_id, count(*) AS size FROM people GROUP BY squad_id;
+CREATE TABLE "main.users" (id INTEGER PRIMARY KEY, team_id INTEGER REFERENCES "main.users" (id));

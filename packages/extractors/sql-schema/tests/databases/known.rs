@@ -1,6 +1,6 @@
-//! The known divergences: where the model and a real database are known to disagree, each with why, in
-//! `known-divergences.txt`. The list only shrinks: a divergence it doesn't list fails, and so does one it lists that no
-//! longer diverges, so fixing one means removing its line.
+//! The known divergences: where the model and a real database are known to disagree, each with what each side has
+//! and why, in `known-divergences.txt`. A divergence it doesn't list fails, a listed path whose sides change fails
+//! too, and so does one it lists that no longer diverges, so fixing one means removing its line.
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,8 @@ pub struct Known {
     pub case: String,
     /// `postgresql`, `sqlite`, or an engine with a major version (`postgresql 16`) for one only it has.
     pub engine: String,
-    pub path: String,
+    /// The divergence as the test shows it: `<path>: model <value>, database <value>`.
+    pub divergence: String,
     pub line: usize,
     /// The line as the file has it.
     pub text: String,
@@ -24,7 +25,7 @@ pub struct Known {
 /// The separator between a line's fields.
 pub const SEPARATOR: &str = " | ";
 
-/// Every listed divergence; a line that isn't `case | engine | path | reason` fails the test.
+/// Every listed divergence; a line that isn't `case | engine | divergence | reason` fails the test.
 pub fn load() -> Vec<Known> {
     let file = path();
     let text = std::fs::read_to_string(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
@@ -33,8 +34,8 @@ pub fn load() -> Vec<Known> {
         .filter(|(_, line)| !line.trim().is_empty() && !line.starts_with('#'))
         .map(|(at, line)| {
             let fields: Vec<&str> = line.splitn(4, SEPARATOR).collect();
-            let [case, engine, path, reason] = fields[..] else {
-                panic!("{}:{}: not `case | engine | path | reason`: {line}", file.display(), at + 1);
+            let [case, engine, divergence, reason] = fields[..] else {
+                panic!("{}:{}: not `case | engine | divergence | reason`: {line}", file.display(), at + 1);
             };
             assert!(
                 !reason.trim().is_empty(),
@@ -45,7 +46,7 @@ pub fn load() -> Vec<Known> {
             Known {
                 case: case.trim().to_owned(),
                 engine: engine.trim().to_owned(),
-                path: path.trim().to_owned(),
+                divergence: divergence.trim().to_owned(),
                 line: at + 1,
                 text: line.to_owned(),
             }

@@ -241,7 +241,8 @@ fn postgresql_agrees_with_the_model() {
 /// What's new and what's fixed against the known divergences, or nothing, saying how many it knows of.
 fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Found]) -> String {
     let known: Vec<known::Known> = known::load().into_iter().filter(|k| k.of(engine.name(), version)).collect();
-    let is_known = |case: &str, divergence: &Divergence| known.iter().any(|k| k.case == case && k.path == divergence.path);
+    // By the whole divergence, what each side has included: a listed path whose sides change is new.
+    let is_known = |case: &str, divergence: &Divergence| known.iter().any(|k| k.case == case && k.divergence == divergence.to_string());
     let mut message = String::new();
     for item in found {
         let new: Vec<&Divergence> = item.divergences.iter().filter(|d| !is_known(&item.case, d)).collect();
@@ -261,7 +262,7 @@ fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Fo
                 "  known-divergences.txt, only if main's model already has this gap: {}{SEPARATOR}{}{SEPARATOR}{}{SEPARATOR}<why>",
                 item.case,
                 engine.name(),
-                divergence.path,
+                divergence,
                 SEPARATOR = known::SEPARATOR
             );
         }
@@ -270,15 +271,15 @@ fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Fo
         .iter()
         .filter(|k| {
             let case = found.iter().find(|item| item.case == k.case);
-            !ran.contains(&k.case) || !case.is_some_and(|item| item.divergences.iter().any(|d| d.path == k.path))
+            !ran.contains(&k.case) || !case.is_some_and(|item| item.divergences.iter().any(|d| d.to_string() == k.divergence))
         })
         .collect();
     for known in &fixed {
         let _ = writeln!(
             message,
-            "\n{} no longer diverges in {shown} at {}: it's fixed, so delete line {} of \
+            "\n{} no longer diverges in {shown} as listed ({}): it's fixed or changed, so delete line {} of \
              packages/extractors/sql-schema/tests/databases/known-divergences.txt:\n\n    {}\n",
-            known.case, known.path, known.line, known.text
+            known.case, known.divergence, known.line, known.text
         );
     }
     let listed = known.len() - fixed.len();

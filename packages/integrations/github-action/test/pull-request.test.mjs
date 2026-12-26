@@ -42,7 +42,7 @@ import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
-import {runArtifacts} from '../src/pull-request/run-artifacts.mjs'
+import {headProblem, runArtifacts} from '../src/pull-request/run-artifacts.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -217,6 +217,14 @@ test("a fork's run triggers the comparison of another run only when it is of the
   // Nor is a run of another event the pull request's.
   const push = async route => (route.startsWith('/pulls?') ? [pull(7)] : {...newer, event: 'push'})
   assert.match((await comparedRun(push, event, 12, repository, 7)).problem, refused)
+  // A token without actions: read can't read the other run: nothing is refused or bound, and that run's own completion
+  // compares it.
+  const forbidden = async () => {
+    throw Object.assign(new Error('Resource not accessible by integration'), {status: 403})
+  }
+  const unread = await comparedRun(forbidden, {workflow_run: {...triggering, head_repository: {full_name: repository}}}, 12, repository, 7)
+  assert.deepEqual(Object.keys(unread), ['unreadable'])
+  assert.match(unread.unreadable, /run 12 can't be read \(the token needs actions: read\)/u)
 })
 
 test("a pull request's runs are those that list it alone, or no pull request: one that lists two is ambiguous", () => {
@@ -257,6 +265,22 @@ test("a pull request's newest run with an artifact is found past the first page 
   }
   const found = await runArtifacts(client, 'projections').newestRun(run(150), sha('b'), 7)
   assert.equal(found?.id, 1)
+})
+
+test("a head artifact's attempt must be one its run has had, an earlier one's while it is re-run", () => {
+  const manifest = attempt => ({
+    format: 'projections.artifact',
+    version: 1,
+    repository: {owner: 'octo-org', name: 'delivery'},
+    run: {id: 5, ...(attempt === undefined ? {} : {attempt})},
+    subject: {kind: 'pull-request', number: 4, head: sha('b'), revision: sha('c'), base: sha('a')},
+    projections: [],
+  })
+  const head = {id: 5, head_sha: sha('b'), run_attempt: 2}
+  const problem = attempt => headProblem(manifest(attempt), head, {repository, artifactName: 'projections'}).problem
+  for (const attempt of [undefined, 1, 2]) assert.equal(problem(attempt), undefined, String(attempt))
+  const impossible = /attempt .* uploaded it, and the run has had 2/u
+  for (const attempt of [3, 999_999_999, 0, 1.5]) assert.match(problem(attempt), impossible, String(attempt))
 })
 
 test('a damaged archive is refused, never read past its end', () => {

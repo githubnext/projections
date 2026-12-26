@@ -10,9 +10,23 @@ import {newestUploadFirst, stackedRuns} from './workflow-runs.mjs'
  */
 export function headProblem(manifest, head, {repository, artifactName}) {
   if (!manifest) return {problem: `run ${head.id} uploaded no ${artifactName} artifact`, level: 'notice'}
-  const problem = manifestProblem(manifest, {kind: 'pull-request', repository, run: head.id, head: head.head_sha})
+  const problem =
+    manifestProblem(manifest, {kind: 'pull-request', repository, run: head.id, head: head.head_sha}) ?? attemptProblem(manifest, head)
   if (problem) return {problem: `run ${head.id}'s ${artifactName} artifact can't be compared: ${problem}`, level: 'warning'}
   return {}
+}
+
+/**
+ * Why the attempt artifact `manifest` says uploaded it can't be run `head`'s: the rank orders comparisons by it, so it
+ * must be one the run has had (an earlier one's artifact is kept while a re-run goes). Undefined when it can, or says
+ * none.
+ */
+function attemptProblem(manifest, head) {
+  const attempt = manifest.run?.attempt
+  if (attempt === undefined) return undefined
+  const attempts = head.run_attempt ?? 1
+  if (Number.isSafeInteger(attempt) && attempt >= 1 && attempt <= attempts) return undefined
+  return `it says attempt ${attempt} uploaded it, and the run has had ${attempts}`
 }
 
 /**

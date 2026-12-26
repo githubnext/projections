@@ -53,7 +53,7 @@ writes it, as ordered fragments, each pointing (a JSON Pointer) at the
 `contract` structure it belongs to and optionally naming its lexical kind.
 Joined, the fragments equal `data.signature`. Renderers read `written` and never
 split `signature` into parameters; without it they diff the text. `written` is
-presentation data ([0052](0052-presentation-data.md)): change detection ignores
+presentation data ([0074](0074-presentation-data.md)): change detection ignores
 it.
 
 ## Why
@@ -75,7 +75,7 @@ putting presentation in `contract`.
 - The Engine rejects `written` whose pointers don't resolve, whose structures'
   runs aren't contiguous, whose parameter list leaves out a parameter, or whose
   text doesn't equal `signature`.
-- `api/v0`'s data rules mark `written` as presentation (0052), so the Engine
+- `api/v0`'s data rules mark `written` as presentation (0074), so the Engine
   ignores it when deciding whether a declaration changed, and readers are
   released before any built-in writes it.
 - `api-compatibility` and `printed` are unchanged.

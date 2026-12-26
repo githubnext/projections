@@ -1,6 +1,6 @@
 //! The built-in's conventions (`inputs.conventions`, `docs/contracts/conventions.md`): the shared database `naming`
-//! convention for the tables the ORM names, as GORM's `NamingStrategy{TablePrefix}` or a naming function of the
-//! team's own does. A table a `TableName()` method names keeps its name.
+//! convention for the tables the ORM names, as GORM's `NamingStrategy{TablePrefix}` does. A naming function of the
+//! team's own is a stage in its own extractor. A table a `TableName()` method names keeps its name.
 //!
 //! The convention builds a stage this library exports ([`tables`]), so a team that outgrows it moves it into a custom
 //! extractor of its own without changing the extraction. [`STAGE_CONVENTIONS`](crate::STAGE_CONVENTIONS), in the
@@ -11,10 +11,10 @@ use anyhow::Result;
 use projections_extractor_conventions::constants::{COLUMNS, NAMING, TABLES};
 pub use projections_extractor_conventions::naming::Rule;
 use projections_extractor_conventions::naming::{self, Targets};
-use projections_extractor_conventions::{Environment, Unread, pointer, root};
+use projections_extractor_conventions::{Unread, pointer, root};
 
+pub use projections_extractor_conventions::Problems;
 pub use projections_extractor_conventions::naming::Case;
-pub use projections_extractor_conventions::{DEFAULT_BUDGET, Meter, Problems};
 
 /// The extractor whose conventions these are, which messages name.
 const EXTRACTOR: &str = crate::EXTRACTOR;
@@ -38,12 +38,11 @@ pub const STAGE_TABLES: &str = "go-orm-schema/conventions.naming.tables";
 /// into the definition.
 pub fn read(inputs: &serde_json::Value) -> Result<Option<Rule>, Problems> {
     let mut problems = Problems::default();
-    let environment = Environment::new();
     let mut rule = None;
     if let Some(sections) = projections_extractor_conventions::sections(inputs, EXTRACTOR, &SECTIONS, &[], &mut problems)
         && let Some(section) = sections.get(NAMING)
     {
-        rule = naming::read(section, &pointer(&root(), NAMING), &TARGETS, &environment, &mut problems).tables;
+        rule = naming::read(section, &pointer(&root(), NAMING), &TARGETS, &mut problems).tables;
     }
     problems.or(rule)
 }
@@ -53,26 +52,20 @@ pub fn check(inputs: &serde_json::Value) -> Result<(), Problems> {
     read(inputs).map(|_| ())
 }
 
-/// The stage the `naming.tables` convention builds: every table the ORM names is named by `rule`, given the model's Go
-/// type name and the ORM's name for it. A table its `TableName()` names keeps its name.
+/// The stage the `naming.tables` convention builds: every table the ORM names is named by `rule`, given the ORM's name
+/// for it. A table its `TableName()` names keeps its name.
 pub fn tables(rule: Rule) -> Stage {
     Stage::new(STAGE_TABLES, move |database| apply(&rule, database))
 }
 
-/// The stage of a tier 1 table naming convention: the ORM's name, in `case` if one is given, between `prefix` and
+/// The stage of a table naming convention: the ORM's name, in `case` if one is given, between `prefix` and
 /// `suffix`. GORM's `NamingStrategy{TablePrefix: "shop_"}` is `table_prefix("shop_", "", None)`.
 pub fn table_prefix(prefix: &str, suffix: &str, case: Option<Case>) -> Stage {
-    tables(Rule::Declared {
+    tables(Rule {
         prefix: prefix.to_owned(),
         suffix: suffix.to_owned(),
         case,
     })
-}
-
-/// The stage of a tier 2 table naming convention: the CEL hook `source`, which sees `logical` (the Go type's name) and
-/// `name` (the ORM's name) and returns the table's name, or null for the ORM's. `Err` names what's wrong with it.
-pub fn table_hook(source: &str) -> Result<Stage, Problems> {
-    Rule::hook(source, &Environment::new()).map(tables)
 }
 
 /// The conventions stage of the default pipeline ([`crate::conventions()`]): the definition's table naming rule `rule`
@@ -88,11 +81,8 @@ pub(crate) fn run(rule: Option<&Rule>, database: &mut Database) -> Result<()> {
 fn apply(rule: &Rule, database: &mut Database) -> Result<()> {
     rule.check(&pointer(&pointer(&root(), NAMING), TABLES))
         .map_err(|problems| anyhow::Error::from(problems.invalid()))?;
-    let meter = database.budget.clone();
     for model in database.models.iter_mut().filter(|model| !model.named) {
-        model.table = rule.apply(&model.key.1, &model.table, &meter).map_err(|problems| {
-            anyhow::Error::from(problems.failed_on(&format!("the table of `{}`", model.go_type()), &model.source, model.line))
-        })?;
+        model.table = rule.apply(&model.table);
     }
     Ok(())
 }

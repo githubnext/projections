@@ -189,8 +189,7 @@ rules shared across all of them.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
-  convention options built-ins share: data and, where a built-in offers them,
-  CEL hooks, with the CEL environment those hooks see.
+  convention options built-ins share, as data.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the

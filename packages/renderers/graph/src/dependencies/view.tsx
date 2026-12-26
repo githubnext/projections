@@ -18,6 +18,7 @@ import {foldedFramework} from './fold.js'
 import {namedGroups} from './groups.js'
 import {drawnNouns} from './drawn-nouns.js'
 import {packageFields} from './package-fields.js'
+import {dependencyFields} from './dependency-fields.js'
 import {sourceChange, sourceHosts, sourceStatus} from './sources.js'
 import {importNote} from './import-names.js'
 import {packageLabelLines, reachNoteNameLimit} from '../constants.js'
@@ -129,7 +130,11 @@ export function DependencyGraph(props: RendererProps) {
   // The definition's word for a kind first, then the graph renderers' (`useKindLabel`).
   // The hosts the base revision's packages came from: a source change to any other is to a new host.
   const baseHosts = useMemo(() => sourceHosts(whole, 'before'), [whole])
-  const changedFields = useMemo(() => (row: Parameters<typeof packageFields>[0]) => packageFields(row, baseHosts), [baseHosts])
+  const changedFields = useMemo(
+    () => (row: Parameters<typeof packageFields>[0], context: {presentation?: ReadonlySet<string>}) =>
+      packageFields(row, baseHosts, context.presentation),
+    [baseHosts],
+  )
   const kindLabel = useKindLabel(graphKindLabel)
   const kindLine = useMemo(
     () => (entity: Entity) => {
@@ -188,6 +193,7 @@ export function DependencyGraph(props: RendererProps) {
         }}
         holdsChanges={id => view.held.has(id)}
         changedFields={changedFields}
+        changedRelationshipFields={dependencyFields}
         labelLines={packageLabelLines}
         prose={entity => entity.kind === 'transitive'}
         compact={isCompactSummary}

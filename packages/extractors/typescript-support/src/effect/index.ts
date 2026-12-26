@@ -1,7 +1,7 @@
 // The TypeScript loader and the Effect facts effect-di reads, which `@githubnext/projections-sdk/extractors/effect-di`
 // (packages/sdk/src/extractors/effect-di) composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
-export {ExtractorFailure, failureOf} from '../report.js'
+export {ExtractorError, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'
 export {extraction} from '../shared.js'
 export type {ExtractorContext} from '../shared.js'
@@ -21,5 +21,5 @@ export type {ProvisionSite} from './provision.js'
 export {detectReleases} from './release.js'
 export {Sites} from './sites.js'
 export type {Provision} from './sites.js'
-export {classKey, declaredTag, effectOperation, layerTypes, symbolAt} from './types.js'
+export {classKey, declaredTag, effectOperation, layerTypes, serviceLabel, symbolAt} from './types.js'
 export type {EffectOperation, LayerTypes} from './types.js'

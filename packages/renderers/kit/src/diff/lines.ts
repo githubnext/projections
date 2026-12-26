@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldChanges, fieldStatus, sameValue} from './fields.js'
+import {fieldChanges, fieldStatus, namedDataField, sameValue} from './fields.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
 
@@ -42,6 +42,12 @@ export interface FieldLine {
    */
   field?: string
   /**
+   * The `data` field a line shows, where its key doesn't say: one named like the item's own field (`fieldLines`' `label`,
+   * `kind` or `confidence`, `relationshipLines`' `data.label` or `data.kind`, which can also be one literally named
+   * `data.kind`), or the object field a leaf's path is within (`fieldLines`' `object`).
+   */
+  dataField?: string
+  /**
    * The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the
    * line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`).
    */
@@ -72,7 +78,8 @@ export interface FieldLine {
  * numbers or booleans it gained or lost whole lists every member as added or removed (`listMembers`); a field both have
  * is modified, its two values written apart (`formatChange`) with the members its list gained and lost. Two values too
  * deep or long to write (`valueLiteral`) are a summary line naming the paths that changed in them (`changedDetails`:
- * `payload details changed: [5].type`), so no change is ever drawn as JSON.
+ * `payload details changed: [5].type`), so no change is ever drawn as JSON; but a list of strings, numbers or booleans
+ * whose members say what changed shows them, however long the list, never the index of an item that changed (`[0]`).
  */
 export function fieldLine(key: string, before: unknown, after: unknown): FieldLine {
   const status = fieldStatus(before, after)
@@ -84,9 +91,9 @@ export function fieldLine(key: string, before: unknown, after: unknown): FieldLi
     const members = listMembers(before, [])
     return {key, before: formatValue(before), ...(members ? {members} : {})}
   }
-  const details = changedDetails(before, after)
-  if (details) return {key, before: '', after: '', summary: true, details}
   const members = listMembers(before, after)
+  const details = members ? undefined : changedDetails(before, after)
+  if (details) return {key, before: '', after: '', summary: true, details}
   return {key, ...formatChange(before, after), ...(members ? {members} : {})}
 }
 
@@ -143,15 +150,23 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
   return {status: 'modified', before, after}
 }
 
+/** A list's members lost and gained in words, as a card draws them (`listMembers`): `ruby removed and jruby added`. */
+function membersWords({added, removed}: ListMembers): string {
+  const parts = [...(removed.length ? [`${removed.join(' and ')} removed`] : []), ...(added.length ? [`${added.join(' and ')} added`] : [])]
+  return parts.join(' and ')
+}
+
 /**
  * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
  * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
- * after the field it names (`payload changed`).
+ * after the field it names (`payload changed`). A modified list whose members the card draws says them
+ * (`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
  */
 export function fieldLineWords(line: FieldLine): string {
   if (line.summary) return line.field === undefined ? summaryText(line) : `${line.field} ${summaryText(line)}`
   const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
   const values = fieldLineValues(line)
+  if (values.status === 'modified' && line.members) return `${key} ${membersWords(line.members)}`
   if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`
   return `${key} ${values.value} ${values.status}`
 }
@@ -187,7 +202,9 @@ export function leafChanges(a: unknown, b: unknown, path: string): {key: string;
  * that changed (see `leafChanges`), so a nested setting reads as its own path
  * (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
  * Pass `presentation` (the row's fields from `presentationFields`) to leave
- * out `data` fields whose differences are never a change.
+ * out `data` fields whose differences are never a change. A line says which
+ * `data` field it shows (`FieldLine.dataField`) where its key doesn't: a leaf's,
+ * and one named like the entity's own label, kind or confidence.
  */
 export function fieldLines(
   row: EntityChange<Entity>,
@@ -196,15 +213,16 @@ export function fieldLines(
   const {before, after} = row
   if (!before || !after) return []
   const exclude = new Set(options.exclude ?? [])
-  if (options.object) {
-    if (options.presentation?.has(options.object)) return []
+  const {object} = options
+  if (object) {
+    if (options.presentation?.has(object)) return []
     const of = (entity: Entity) => {
-      const value = entity.data?.[options.object!]
+      const value = entity.data?.[object]
       return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
     }
     return leafChanges(of(before), of(after), '')
       .filter(change => !exclude.has(change.key.split(/[.[]/u)[0]!))
-      .map(change => fieldLine(change.key, change.before, change.after))
+      .map(change => ({...fieldLine(change.key, change.before, change.after), dataField: object}))
   }
   // Only `data` fields unless `fields` names the entity's own: a `data.label` stays a field, never the entity's label.
   const compared = options.fields
@@ -212,5 +230,5 @@ export function fieldLines(
     : {data: [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()}
   return fieldChanges(before, after, {...compared, ...(options.presentation ? {presentation: options.presentation} : {})})
     .filter(change => !exclude.has(change.key))
-    .map(change => fieldLine(change.key, change.before, change.after))
+    .map(change => ({...fieldLine(change.key, change.before, change.after), ...namedDataField(change)}))
 }

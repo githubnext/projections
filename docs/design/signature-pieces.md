@@ -143,7 +143,7 @@ partial one.
   only `written` shows (an extractor that starts writing it, or tags `self`
   differently) is never a change. `api/v0`'s data rules mark `written` as
   [presentation data](../contracts/extractions.md#presentation-data)
-  ([0052](../../.decisions/0052-presentation-data.md)), which the Engine skips
+  ([0074](../../.decisions/0074-presentation-data.md)), which the Engine skips
   on matched pairs, the omitted-item checks included, and which renderers leave
   out of their changed fields (`presentationFields`).
 - **`api-compatibility`** is unchanged: it reads facts from `contract`, and its

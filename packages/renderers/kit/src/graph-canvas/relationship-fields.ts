@@ -4,6 +4,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from '../model.js'
 import type {FieldLine} from '../diff/lines.js'
 import {relationshipLines} from '../diff/relationship-lines.js'
+import {lineField, picked} from './presented-lines.js'
 import {declaredKindLabels, kindsAmbiguous} from './edge-labels.js'
 
 /**
@@ -47,16 +48,6 @@ export function labelledPairs(
 }
 
 /**
- * A relationship's data field named by a line's key (`relationshipLines`): the key, or `label` and `kind` after `data.`
- * (a data field named like the relationship's own label or kind, `data.kind`); `undefined` for its own label and kind,
- * which aren't data fields. Any other key is a data field's name as written, `data.version` included.
- */
-function dataField(key: string): string | undefined {
-  if (key === 'data.label' || key === 'data.kind') return key.slice('data.'.length)
-  return key === 'label' || key === 'kind' ? undefined : key
-}
-
-/**
  * Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
  * (`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
  * from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
@@ -71,7 +62,7 @@ function dataField(key: string): string | undefined {
  */
 export function relationshipFieldLines(
   model: Pick<ComparisonModel, 'entities' | 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
-  pick?: (row: EntityChange<Relationship>) => readonly FieldLine[] | undefined,
+  pick?: (row: EntityChange<Relationship>, context: {presentation?: ReadonlySet<string>}) => readonly FieldLine[] | undefined,
   phrase: (kind: string, field: string) => string | undefined = () => undefined,
 ): Map<string, FieldLine[]> {
   const rows = new Map<string, EntityChange<Entity>>(model.entities.map(row => [row.id, row]))
@@ -89,14 +80,10 @@ export function relationshipFieldLines(
     if (model.entityRow.before.get(before.from) !== source || model.entityRow.before.get(before.to) !== target) continue
     if (target === undefined || !rows.has(target)) continue
     const skipped = presentation?.of('relationships', before, after)
-    // The default lines leave presentation out before a label repeating a field's change gives way to it; a custom
-    // picker's lines are filtered after.
-    const found = pick
-      ? pick(row)?.filter(line => {
-          const field = dataField(line.key)
-          return field === undefined || !skipped?.has(field)
-        })
-      : relationshipLines(row, skipped ? {presentation: skipped} : {})
+    // Presentation is left out before a label repeating a field's change gives way to it: a picker is given it (to
+    // pass to `relationshipLines`), and its lines are filtered after too, for one that doesn't use it.
+    const context = skipped ? {presentation: skipped} : {}
+    const found = pick ? picked(pick(row, context), skipped) : relationshipLines(row, context)
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)
@@ -104,7 +91,7 @@ export function relationshipFieldLines(
     const lead = named ? `← ${from} ${kind}` : `← ${from}`
     const own = lines.get(target) ?? []
     for (const line of found) {
-      const field = dataField(line.key)
+      const field = lineField(line)
       const declared = field === undefined ? undefined : phrase(after.kind, field)
       if (declared === undefined) {
         own.push({...line, key: `${lead} ${line.key}`, of: [row.id]})

@@ -40,59 +40,16 @@ rules:
     exceptions:
       - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
         field: data.label.hidden
-        value: before
-        reason: >-
-          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
-          the `else` branch's database.
-      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
-        field: data.label.hidden
         value: after
         reason: >-
           Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
           the `else` branch's database.
-      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
-        field: data.label.hidden
-        value: diff
-        reason: >-
-          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
-          the `else` branch's database.
-      - entity: graph/aspire-branches/references:src%2FAppHost%3Aweb:src%2FAppHost%3AAppDb%20%5Belse%5D
-        field: data.label.hidden
-        value: animated
-        reason: >-
-          Main left it out here when this rule was adopted: the canvas finds no place for the pill on web's route to
-          the `else` branch's database.
-      - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Acatalog-migrations:src%2FShop.AppHost%3Acatalogdb:after
-        field: data.label.hidden
-        value: after
-        reason: >-
-          Main left it out of the after pane when this rule was adopted (the diff places it): no place for the pill on
-          catalog-migrations' route to catalogdb.
       - entity: graph/aspire-ordering/references:src%2FShop.AppHost%3Aordering-api:src%2FShop.AppHost%3Aorderingdb:after
         field: data.label.hidden
         value: after
         reason: >-
           Main left it out of the after pane when this rule was adopted (the diff places it): no place for the pill on
           ordering-api's route to orderingdb.
-      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
-        field: data.label.hidden
-        value: after
-        reason: >-
-          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
-          the first.
-      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Abasket-api:src%2FShop.AppHost%3Acache:after
-        field: data.label.hidden
-        value: animated
-        reason: >-
-          Main left it out here when this rule was adopted: basket-api's second label onto cache finds no place beside
-          the first.
-      - entity: graph/aspire-ordering/waits-for:src%2FShop.AppHost%3Acatalog-api:src%2FShop.AppHost%3Acatalogdb:before
-        field: data.label.hidden
-        value: before
-        reason: >-
-          Main left it out of the before pane when this rule was adopted (the diff places it): no place for the pill
-          on catalog-api's route to catalogdb.
-
   - id: edges-continuous
     description: >-
       A relationship an animated comparison draws at both ends stays fully drawn throughout: its opacity never falls

@@ -105,7 +105,11 @@
       ],
       "id": "package:is-buffer",
       "kind": "external-package",
-      "label": "is-buffer"
+      "label": "is-buffer",
+      "previousIds": [
+        "package:is-buffer@1",
+        "package:is-buffer@1.1.6"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -129,31 +133,11 @@
       ],
       "id": "package:is-even",
       "kind": "external-package",
-      "label": "is-even"
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "integrity": {
-          "algorithm": "sha1",
-          "fingerprint": "fe91fa1e1ead8a1d"
-        },
-        "name": "is-number",
-        "source": {
-          "host": "https://registry.npmjs.org",
-          "kind": "registry"
-        },
-        "version": "6.0.0"
-      },
-      "evidence": [
-        {
-          "kind": "lockfile",
-          "source": "bun.lock"
-        }
-      ],
-      "id": "package:is-number",
-      "kind": "external-package",
-      "label": "is-number"
+      "label": "is-even",
+      "previousIds": [
+        "package:is-even@1",
+        "package:is-even@1.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -177,7 +161,37 @@
       ],
       "id": "package:is-number@3",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@3.0.0"
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "integrity": {
+          "algorithm": "sha1",
+          "fingerprint": "fe91fa1e1ead8a1d"
+        },
+        "name": "is-number",
+        "source": {
+          "host": "https://registry.npmjs.org",
+          "kind": "registry"
+        },
+        "version": "6.0.0"
+      },
+      "evidence": [
+        {
+          "kind": "lockfile",
+          "source": "bun.lock"
+        }
+      ],
+      "id": "package:is-number@6",
+      "kind": "external-package",
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@6.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -201,7 +215,10 @@
       ],
       "id": "package:is-number@7",
       "kind": "external-package",
-      "label": "is-number"
+      "label": "is-number",
+      "previousIds": [
+        "package:is-number@7.0.0"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -223,9 +240,12 @@
           "source": "bun.lock"
         }
       ],
-      "id": "package:is-odd",
+      "id": "package:is-odd@0.1",
       "kind": "external-package",
-      "label": "is-odd"
+      "label": "is-odd",
+      "previousIds": [
+        "package:is-odd@0.1.2"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -249,7 +269,10 @@
       ],
       "id": "package:is-odd@3",
       "kind": "external-package",
-      "label": "is-odd"
+      "label": "is-odd",
+      "previousIds": [
+        "package:is-odd@3.0.1"
+      ]
     },
     {
       "confidence": "authoritative",
@@ -273,7 +296,11 @@
       ],
       "id": "package:kind-of",
       "kind": "external-package",
-      "label": "kind-of"
+      "label": "kind-of",
+      "previousIds": [
+        "package:kind-of@3",
+        "package:kind-of@3.2.2"
+      ]
     }
   ],
   "metadata": {
@@ -372,7 +399,7 @@
       "id": "dependency:[\"./packages/api\",\"dependencies\",\"number-check\"]",
       "kind": "dependencies",
       "label": "npm:is-number@^6.0.0",
-      "to": "package:is-number"
+      "to": "package:is-number@6"
     },
     {
       "confidence": "authoritative",
@@ -478,7 +505,11 @@
       "id": "dependency:[\"package:is-even\",\"dependencies\",\"is-odd\"]",
       "kind": "dependencies",
       "label": "^0.1.2",
-      "to": "package:is-odd"
+      "previousIds": [
+        "dependency:[\"package:is-even@1\",\"dependencies\",\"is-odd\"]",
+        "dependency:[\"package:is-even@1.0.0\",\"dependencies\",\"is-odd\"]"
+      ],
+      "to": "package:is-odd@0.1"
     },
     {
       "confidence": "authoritative",
@@ -496,6 +527,9 @@
       "id": "dependency:[\"package:is-number@3\",\"dependencies\",\"kind-of\"]",
       "kind": "dependencies",
       "label": "^3.0.2",
+      "previousIds": [
+        "dependency:[\"package:is-number@3.0.0\",\"dependencies\",\"kind-of\"]"
+      ],
       "to": "package:kind-of"
     },
     {
@@ -510,10 +544,13 @@
           "source": "bun.lock"
         }
       ],
-      "from": "package:is-odd",
-      "id": "dependency:[\"package:is-odd\",\"dependencies\",\"is-number\"]",
+      "from": "package:is-odd@0.1",
+      "id": "dependency:[\"package:is-odd@0.1\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^3.0.0",
+      "previousIds": [
+        "dependency:[\"package:is-odd@0.1.2\",\"dependencies\",\"is-number\"]"
+      ],
       "to": "package:is-number@3"
     },
     {
@@ -532,7 +569,10 @@
       "id": "dependency:[\"package:is-odd@3\",\"dependencies\",\"is-number\"]",
       "kind": "dependencies",
       "label": "^6.0.0",
-      "to": "package:is-number"
+      "previousIds": [
+        "dependency:[\"package:is-odd@3.0.1\",\"dependencies\",\"is-number\"]"
+      ],
+      "to": "package:is-number@6"
     },
     {
       "confidence": "authoritative",
@@ -550,6 +590,10 @@
       "id": "dependency:[\"package:kind-of\",\"dependencies\",\"is-buffer\"]",
       "kind": "dependencies",
       "label": "^1.1.5",
+      "previousIds": [
+        "dependency:[\"package:kind-of@3\",\"dependencies\",\"is-buffer\"]",
+        "dependency:[\"package:kind-of@3.2.2\",\"dependencies\",\"is-buffer\"]"
+      ],
       "to": "package:is-buffer"
     }
   ],

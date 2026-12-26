@@ -14,7 +14,8 @@ mod identity;
 /// A project: the root, or a uv workspace member.
 #[derive(Clone, Debug, Default)]
 pub struct Project {
-    /// The normalized name; `None` for a project without one (requirements files alone, or a virtual workspace root).
+    /// The normalized name (from its manifest, or setuptools' literal `name`); `None` for a project without one
+    /// (requirements files alone, or a virtual workspace root).
     pub name: Option<String>,
     /// The name as written.
     pub label: Option<String>,
@@ -26,7 +27,7 @@ pub struct Project {
     pub document: Option<Value>,
     /// Its `version`.
     pub version: Option<String>,
-    /// `requires-python` (or Poetry's `python` constraint).
+    /// `requires-python` (or Poetry's `python` constraint, or setuptools' `python_requires`).
     pub requires_python: Option<String>,
     /// `[build-system] build-backend`.
     pub build_backend: Option<String>,
@@ -89,6 +90,13 @@ impl Builder<'_> {
         }
     }
 
+    /// What a project's declaration points at, as [`Builder::resolve`] finds it: nothing for one no lockfile resolves.
+    fn declared(&self, declaration: &Declaration) -> Vec<Target> {
+        declaration
+            .resolvable()
+            .map_or_else(Vec::new, |dependency| self.resolve(dependency, declaration.pinned))
+    }
+
     /// A package's dependencies with its activated extras' dependencies, each with the extra adding it.
     fn active<'b>(&'b self, index: usize, extras: &'b BTreeSet<String>) -> impl Iterator<Item = (Option<&'b str>, &'b Dependency)> {
         let package = &self.packages[index];
@@ -109,7 +117,7 @@ impl Builder<'_> {
         let mut reached: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
         let mut queue: Vec<(usize, Vec<String>)> = vec![];
         for declaration in self.projects.iter().flat_map(|p| &p.declarations) {
-            for target in self.resolve(&declaration.dependency, declaration.pinned) {
+            for target in self.declared(declaration) {
                 if let Target::Package(index) = target {
                     queue.push((index, declaration.dependency.extras.clone()));
                 }
@@ -198,7 +206,10 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
         }
         entities.insert(id.clone(), entity);
     }
-    let lockfile_evidence = json!([{"kind":"lockfile","source":lockfile.map(|l| &l.path)}]);
+    let evidence: BTreeMap<usize, Value> = reached
+        .keys()
+        .map(|index| (*index, package_evidence(&packages[*index], lockfile)))
+        .collect();
     for index in reached.keys() {
         let package = &packages[*index];
         let id = &package_ids[index];
@@ -213,7 +224,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
         }
         entities.insert(
             id.clone(),
-            json!({"id":id,"kind":"package","label":package.label,"data":data,"confidence":"authoritative","evidence":lockfile_evidence}),
+            json!({"id":id,"kind":"package","label":package.label,"data":data,"confidence":"authoritative","evidence":evidence[index]}),
         );
     }
 
@@ -239,7 +250,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
             let mut parts = vec![owners[index].clone(), declaration.kind.to_owned()];
             parts.extend(declaration.group.clone().or_else(|| declaration.file.clone()));
             parts.push(dependency.name.clone());
-            let mut targets = builder.resolve(dependency, declaration.pinned);
+            let mut targets = builder.declared(declaration);
             let mut data = data(declaration.kind, dependency);
             match declaration.kind {
                 OPTIONAL => data["extra"] = json!(declaration.group),
@@ -250,7 +261,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
                 data["file"] = json!(file);
             }
             if targets.is_empty() {
-                if lockfile.is_some() {
+                if declaration.unresolved_in(lockfile) {
                     unresolved.push(json!(parts));
                 }
                 let id = format!("package:{}", dependency.name);
@@ -300,7 +311,7 @@ pub fn graph(projects: &[Project], lockfile: Option<&Lockfile>) -> Result<Graph>
                     target_id(target),
                     data.clone(),
                     dependency.specifier.as_ref(),
-                    &lockfile_evidence,
+                    &evidence[index],
                 );
             }
         }
@@ -352,6 +363,15 @@ fn distinct(id: String, mut group: Vec<(Vec<String>, Value)>) -> Vec<(String, Va
         ids.push((id, relationship));
     }
     ids
+}
+
+/// Where a locked package comes from: the requirements files pinning it, else the lockfile.
+fn package_evidence(package: &Locked, lockfile: Option<&Lockfile>) -> Value {
+    if package.files.is_empty() {
+        json!([{"kind":"lockfile","source":lockfile.map(|l| &l.path)}])
+    } else {
+        package.files.iter().map(|file| json!({"kind":"lockfile","source":file})).collect()
+    }
 }
 
 /// A relationship's data: its kind, the requested specifier, the extras it requests and its marker.

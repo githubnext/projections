@@ -155,17 +155,21 @@ const edgeColors: Record<ChangeClassification, string> = {
 }
 
 /** `base` blended toward a change's color by `emphasis` (0 to 1), as a relationship's line and its label are drawn. */
-function towardChange(base: string, change: ChangeClassification, emphasis: number): string {
+function towardChange(base: string, change: ChangeClassification, emphasis: number, color = edgeColors[change]): string {
   const strength = Math.round(emphasis * percentWhole)
-  return `color-mix(in srgb, ${base} ${percentWhole - strength}%, ${edgeColors[change]} ${strength}%)`
+  return `color-mix(in srgb, ${base} ${percentWhole - strength}%, ${color} ${strength}%)`
 }
 
 /**
  * Text paint for a change, blended from `base` (muted text) toward its change color by emphasis, as `edgePaint` blends
  * its relationship's line: an edge label is as highlighted as the arrow it names, and muted without emphasis.
+ * `textShare`, a CSS percentage, first blends that much of the text color into the change color, so words on a ground
+ * tinted with their own hue (an edge label's pill) keep their contrast.
  */
-export function changeTextFill(change: ChangeClassification, emphasis: number, base = 'var(--muted)'): string {
-  return isDrawn(emphasis) ? towardChange(base, change, emphasis) : base
+export function changeTextFill(change: ChangeClassification, emphasis: number, base = 'var(--muted)', textShare?: string): string {
+  if (!isDrawn(emphasis)) return base
+  const color = textShare ? `color-mix(in srgb, var(--text) ${textShare}, ${edgeColors[change]})` : edgeColors[change]
+  return towardChange(base, change, emphasis, color)
 }
 
 /**

@@ -196,3 +196,6 @@ export const settlePasses = 400
 /** The area drawn before the stage is measured, and a label character's width in ems. */
 export const unmeasuredArea = {width: 1000, height: 620, fit: 1}
 export const labelAdvance = 0.62
+
+/** The ID prefix of the arc a leaving folder's name is set along, apart from the document's own (`fp-arc-`). */
+export const leavingArcPrefix = 'fp-arc-leaving-'

@@ -201,7 +201,9 @@ Extractors set `presence` through the SDK helpers: `subject_exists` and
 `request.subjectMatches()` in Node, `request.subject_exists()` and
 `request.subject_matches()` in Python. Each records an anchor of the subject.
 The extraction is `absent` when none of the anchors checked exists, and
-`present` otherwise. Each missing anchor is also added to `missingInputs` (see
+`present` otherwise. When it's absent, the anchors checked are added to
+`missingInputs`. When one exists, those checked beside it, such as a fallback
+location, aren't missing, so they aren't added (see
 [extractors](extractors.md#an-absent-subject)).
 
 A pair of extractions has one presence state, which the engine derives
@@ -373,7 +375,7 @@ paired with the declaration's `path`, it keys the runner's
 Some `data` only shows facts the item holds elsewhere, such as text formatted
 from them. A difference in such a field on a matched pair is never a change,
 whether both versions have it or only one does
-([decision 0052](../../.decisions/0052-presentation-data.md)). It names a whole
+([decision 0074](../../.decisions/0074-presentation-data.md)). It names a whole
 top-level `data` field, never a path inside one, and it is declared by whoever
 owns the field:
 

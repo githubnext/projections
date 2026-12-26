@@ -165,7 +165,7 @@ pub struct Extraction {
     /// Whether its subject exists, as written; `None` when it isn't reported.
     pub(crate) presence: Option<Presence>,
     pub(crate) volatile: Vec<Declaration>,
-    /// Its own presentation fields (decision 0052), normalized and sorted.
+    /// Its own presentation fields (decision 0074), normalized and sorted.
     pub(crate) presentation: Vec<Presentation>,
     pub(crate) entities: Vec<Entity>,
     pub(crate) relationships: Vec<Relationship>,

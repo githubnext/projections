@@ -23,6 +23,10 @@ internal sealed class SourceLocation
     [JsonPropertyName("column")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? Column { get; init; }
+
+    [JsonPropertyName("ordinal")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? Ordinal { get; init; }
 }
 
 /// One registration of the application's service collection, as the container holds it: its service, lifetime and key,
@@ -421,9 +425,9 @@ internal sealed class ApiAssembly
     public required string Name { get; init; }
 }
 
-/// A public or protected symbol of the assembly: a type or a member, with its signature and contract. Its ID is the
-/// drawn symbol's `api/v0` ID: `api:`, the assembly's name and the documentation comment ID, then `|fp`, the position
-/// and the contract type of each function pointer parameter, which a documentation ID leaves out.
+/// A public or protected type or member with its signature and contract. The `api/v0` ID includes the assembly and
+/// documentation ID. Direct or nested function pointers append `|fpN:type` for method or indexer parameter N
+/// (zero-based), or `|fpReturn:type` for conversion returns. The type is normalized for identity and URI-escaped.
 internal sealed class ApiSymbol
 {
     [JsonPropertyName("kind")]

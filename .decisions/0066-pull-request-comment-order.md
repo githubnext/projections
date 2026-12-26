@@ -70,7 +70,10 @@ the whole class: a later comparison can only replace a worse one.
   `comparisonCompleteness`, never a guard in `post.mjs`, and keeps the model
   passing.
 - Deleting the comment leaves no record, so a lower comparison must not recreate
-  it: the comment step defers to newer inputs it can see in GitHub's API.
+  it: the comment step defers to newer inputs it can see in GitHub's API. It
+  defers to a newer base artifact only while the pull request targets the branch
+  it was compared with, since a base run's completion compares only the pull
+  requests into its own branch.
 - Base artifacts have one order, newest upload first (`newestUploadFirst` and
   `uploadedAfter` in `workflow-runs.mjs`), whichever run uploaded them: compare
   tries the base's runs in it, the rank compares by it, and the comment step

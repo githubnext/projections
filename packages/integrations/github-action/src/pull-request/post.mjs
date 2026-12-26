@@ -79,6 +79,17 @@ async function artifactIds(id) {
 }
 
 /**
+ * The events of the base runs whose artifacts a newer comparison of pull request `current` would compare: push runs of
+ * the base branch, and in a stack the pull request below's runs too. None once it targets another branch than the one
+ * compared: a base run's completion compares the pull requests into its own branch, so nothing compares it with those.
+ */
+function baseEvents(current) {
+  if (current.base?.ref !== index.base.ref) return []
+  if (index.base.stacked) return ['push', 'pull_request']
+  return ['push']
+}
+
+/**
  * What GitHub has now that decides whether a newer comparison than this one is coming (ranking.mjs's newerInput): the
  * pull request's runs of the compared run's workflow at its head from the compared run on, and the base
  * branch runs for the compared base commit, as resolve.mjs counts them (in a stack, those of the pull request below
@@ -103,7 +114,7 @@ async function currentInputs(current) {
   for (const value of stackedRuns(ownRuns, own).filter(entry => entry.id >= index.head.run)) {
     headRuns.push({id: value.id, artifacts: await artifactIds(value.id)})
   }
-  const events = index.base.stacked ? ['push', 'pull_request'] : ['push']
+  const events = baseEvents(current)
   const runs = []
   for (const name of events) {
     runs.push(

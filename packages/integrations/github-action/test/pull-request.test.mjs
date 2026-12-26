@@ -1011,6 +1011,12 @@ test("the comment command takes a stacked comparison from the run below's comple
     assert.equal(waiting.status, 0, waiting.stderr)
     assert.match(waiting.stdout, /base branch run 100 has uploaded a newer artifact, and its comparison decides/u)
     assert.equal(api.state.comments.length, 0)
+    // Once the pull request targets another branch, that run's completion won't compare it: it comments.
+    api.state.pulls.set(4, {...stack.pulls[4], base: {...stack.pulls[4].base, ref: 'main'}})
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: []})).status, 0)
+    assert.equal(api.state.comments.length, 1)
+    api.state.pulls.set(4, stack.pulls[4])
+    api.state.comments.splice(0)
     // One that had looked at that artifact (and found it isn't the base's) comments.
     assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100], seen: 100})).status, 0)
     assert.equal(api.state.comments.length, 1)

@@ -26,14 +26,21 @@ fn opens_regular_files_below_the_root_only() {
     assert_eq!(read(root.path(), "a/b/file.txt").unwrap(), "inside");
     assert_eq!(read(root.path(), "./a//b/file.txt").unwrap(), "inside");
     for invalid in ["", ".", "../a/b/file.txt", "a/../a/b/file.txt", "/a/b/file.txt", "a\0b"] {
-        assert_eq!(read(root.path(), invalid).unwrap_err().kind(), ErrorKind::InvalidInput, "{invalid:?}");
+        assert_eq!(
+            read(root.path(), invalid).unwrap_err().kind(),
+            ErrorKind::InvalidInput,
+            "{invalid:?}"
+        );
     }
     assert_eq!(read(root.path(), "a/missing.txt").unwrap_err().kind(), ErrorKind::NotFound);
     assert_eq!(read(root.path(), "missing/file.txt").unwrap_err().kind(), ErrorKind::NotFound);
     let directory = read(root.path(), "a/b").unwrap_err();
     assert!(directory.to_string().starts_with("Not a regular file:"), "{directory}");
     let through_file = read(root.path(), "a/b/file.txt/more").unwrap_err();
-    assert!(through_file.to_string().contains("file.txt is a symlink or not a directory"), "{through_file}");
+    assert!(
+        through_file.to_string().contains("file.txt is a symlink or not a directory"),
+        "{through_file}"
+    );
 }
 
 #[cfg(unix)]
@@ -119,7 +126,12 @@ mod unix {
         assert_eq!(read_link_beneath(root.path(), "a/long").unwrap(), Path::new(&long));
         let error = read_link_beneath(root.path(), "linked/link").unwrap_err();
         assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
-        assert!(read_link_beneath(root.path(), "a/file").unwrap_err().to_string().starts_with("Cannot read the link"));
+        assert!(
+            read_link_beneath(root.path(), "a/file")
+                .unwrap_err()
+                .to_string()
+                .starts_with("Cannot read the link")
+        );
     }
 
     #[test]
@@ -201,7 +213,13 @@ mod windows {
                 std::ptr::null_mut(),
             )
         };
-        assert_ne!(set, 0, "Cannot make {} a mount point: {}", directory.display(), std::io::Error::last_os_error());
+        assert_ne!(
+            set,
+            0,
+            "Cannot make {} a mount point: {}",
+            directory.display(),
+            std::io::Error::last_os_error()
+        );
     }
 
     #[test]

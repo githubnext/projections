@@ -248,3 +248,32 @@ fn read_unchanged(repository: &Path, before: &fs::Metadata, filename: &str) -> R
     }
     Ok(bytes)
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::read_unchanged;
+    use std::{fs, os::unix::fs::symlink};
+
+    #[test]
+    fn a_working_file_whose_parent_is_swapped_for_a_symlink_after_its_checks_is_never_read() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::create_dir(outside.path().join("a")).unwrap();
+        fs::write(outside.path().join("a").join("file.txt"), "inside").unwrap();
+        symlink("target", outside.path().join("a").join("link")).unwrap();
+        let repository = tempfile::tempdir().unwrap();
+        fs::create_dir(repository.path().join("a")).unwrap();
+        fs::write(repository.path().join("a").join("file.txt"), "inside").unwrap();
+        symlink("target", repository.path().join("a").join("link")).unwrap();
+        let file = fs::symlink_metadata(repository.path().join("a").join("file.txt")).unwrap();
+        let link = fs::symlink_metadata(repository.path().join("a").join("link")).unwrap();
+        assert_eq!(read_unchanged(repository.path(), &file, "a/file.txt").unwrap(), b"inside");
+        assert_eq!(read_unchanged(repository.path(), &link, "a/link").unwrap(), b"target");
+        // After the checks, `a` becomes a link to a directory holding the same names.
+        fs::rename(repository.path().join("a"), repository.path().join("moved")).unwrap();
+        symlink(outside.path().join("a"), repository.path().join("a")).unwrap();
+        for (filename, before) in [("a/file.txt", &file), ("a/link", &link)] {
+            let error = read_unchanged(repository.path(), before, filename).unwrap_err();
+            assert!(error.to_string().contains("is a symlink or not a directory"), "{filename}: {error}");
+        }
+    }
+}

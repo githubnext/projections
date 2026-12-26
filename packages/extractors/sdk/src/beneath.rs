@@ -39,7 +39,12 @@ pub fn read_link_beneath(root: &Path, relative: &str) -> io::Result<PathBuf> {
 
 /// The components of `relative`, without empty and `.` ones, and the path they name below `root`, for errors.
 fn names<'a>(root: &Path, relative: &'a str) -> io::Result<(Vec<&'a str>, PathBuf)> {
-    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, format!("Path must stay within the repository: {relative}"));
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("Path must stay within the repository: {relative}"),
+        )
+    };
     if relative.contains('\0') || relative.starts_with(SEPARATORS) || (cfg!(windows) && relative.as_bytes().get(1) == Some(&b':')) {
         return Err(invalid());
     }
@@ -72,7 +77,11 @@ fn cannot_open(path: &Path, error: io::Error) -> io::Error {
 fn not_a_directory(path: &Path, component: &Path, kind: io::ErrorKind) -> io::Error {
     io::Error::new(
         kind,
-        format!("Cannot open {}: {} is a symlink or not a directory", path.display(), component.display()),
+        format!(
+            "Cannot open {}: {} is a symlink or not a directory",
+            path.display(),
+            component.display()
+        ),
     )
 }
 
@@ -206,13 +215,13 @@ mod platform {
         FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
     };
     use windows_sys::Win32::Foundation::{
-        HANDLE, NTSTATUS, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, RtlNtStatusToDosError, STATUS_FILE_IS_A_DIRECTORY, STATUS_NOT_A_DIRECTORY,
-        STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
+        HANDLE, NTSTATUS, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, RtlNtStatusToDosError, STATUS_FILE_IS_A_DIRECTORY,
+        STATUS_NOT_A_DIRECTORY, STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-        FILE_GENERIC_READ, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE,
-        FILE_TRAVERSE, FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
+        FILE_GENERIC_READ, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, FILE_TRAVERSE, FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
     };
     use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
@@ -295,7 +304,9 @@ mod platform {
 
     pub(super) fn directory(parent: &File, name: &str, path: &Path, component: &Path) -> io::Result<File> {
         match relative(parent, name, DIRECTORY_ACCESS, DIRECTORY_SHARE, FILE_DIRECTORY_FILE) {
-            Ok(directory) if attributes(&directory)? & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_DIRECTORY => {
+            Ok(directory)
+                if attributes(&directory)? & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_DIRECTORY =>
+            {
                 Ok(directory)
             }
             Ok(_) => Err(not_a_directory(path, component, io::ErrorKind::InvalidInput)),
@@ -339,7 +350,10 @@ mod platform {
     use std::path::{Path, PathBuf};
 
     fn unsupported() -> io::Error {
-        io::Error::new(io::ErrorKind::Unsupported, "Opening a file without following links needs Unix or Windows")
+        io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Opening a file without following links needs Unix or Windows",
+        )
     }
 
     pub(super) fn root(_: &Path) -> io::Result<File> {

@@ -71,7 +71,9 @@ mod open {
     use std::fs::{File, OpenOptions};
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::path::Path;
-    use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
+    };
 
     pub(super) fn file(path: &Path) -> Option<File> {
         let file = OpenOptions::new()

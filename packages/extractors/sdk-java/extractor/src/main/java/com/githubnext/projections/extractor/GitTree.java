@@ -9,6 +9,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.lang.ref.Cleaner;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -215,13 +218,29 @@ final class GitTree {
                 throw new IllegalStateException(
                         "git --git-dir " + directory + " ls-tree -r -z --full-tree " + tree + " failed in " + here);
             }
-            String text = new String(output, StandardCharsets.UTF_8);
-            return Stream.of(text.split("\0")).filter(line -> !line.isEmpty()).toList();
+            return Stream.of(utf8(output).split("\0")).filter(line -> !line.isEmpty()).toList();
         } catch (IOException unstarted) {
             throw new UncheckedIOException(unstarted);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted listing the revision's files", interrupted);
+        }
+    }
+
+    /**
+     * {@code listing} decoded strictly, as the Rust and Python SDKs decode it: a name that isn't UTF-8 would otherwise
+     * decode as another file's name and read that file's bytes.
+     */
+    private static String utf8(byte[] listing) {
+        try {
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(listing))
+                    .toString();
+        } catch (CharacterCodingException notUtf8) {
+            throw new IllegalStateException("Git tree paths are not UTF-8", notUtf8);
         }
     }
 

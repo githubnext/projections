@@ -210,6 +210,31 @@ final class GitObjectsTest {
     }
 
     @Test
+    void refusesATreeWhosePathsAreNotUtf8() throws Exception {
+        if (ToolPath.windows()) {
+            // Windows' Git writes names as UTF-8 alone.
+            return;
+        }
+        try (Fixture fixture = fixture()) {
+            // "x\xff" decodes leniently as "x\ufffd", another name the tree may hold, so it is refused, never aliased.
+            String blob = git(fixture.root(), "rev-parse", fixture.tree() + ":a.txt");
+            ProcessBuilder builder = new ProcessBuilder("git", "update-index", "--index-info").directory(fixture.root().toFile());
+            builder.environment().put("GIT_CONFIG_NOSYSTEM", "1");
+            builder.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
+            Process index = builder.start();
+            try (var input = index.getOutputStream()) {
+                input.write(bytes("100644 " + blob + "\tx"));
+                input.write(new byte[] {(byte) 0xff, '\n'});
+            }
+            assertEqual(0, index.waitFor());
+            String tree = git(fixture.root(), "write-tree");
+            IllegalStateException refused =
+                    assertThrows(IllegalStateException.class, () -> request(fixture.root(), tree, "", null).files());
+            assertEqual("Git tree paths are not UTF-8", refused.getMessage());
+        }
+    }
+
+    @Test
     void givesEachOfSeveralThreadsItsOwnFilesBytes() throws Exception {
         // Sizes past a pipe's buffer, so interleaved reads would split one file's bytes across another's.
         Map<String, byte[]> expected = new LinkedHashMap<>();
@@ -234,8 +259,8 @@ final class GitObjectsTest {
                             if (!Arrays.equals(expected.get(name), request.readBytes(name))) {
                                 wrong.add(name);
                             }
-                        } catch (IOException failed) {
-                            wrong.add(name + ": " + failed.getMessage());
+                        } catch (IOException | RuntimeException | Error failed) {
+                            wrong.add(name + ": " + failed);
                         }
                     }
                 });

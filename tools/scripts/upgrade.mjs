@@ -21,7 +21,17 @@ import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
 import {coverage, unknownSelectors} from './upgrade/suite.mjs'
 import {hostTarget, latestTag, pinOf, readPin, releasedExecutable, scratch, writePin} from './upgrade/release.mjs'
-import {beforeIds, describe, disagreements, errored, identityDetails, pairPaths, ratchet, verdicts} from './upgrade/verdicts.mjs'
+import {
+  beforeIds,
+  describe,
+  disagreements,
+  errored,
+  identityDetails,
+  pairPaths,
+  ratchet,
+  recordedKnown,
+  verdicts,
+} from './upgrade/verdicts.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const here = join(root, 'tools/scripts/upgrade')
@@ -289,23 +299,26 @@ function select(suite, older, available, tag) {
 
 const key = ({extractor, check}) => `${extractor} ${check}`
 
-/** Rewrites known.json from this run's failures: their reasons kept, a new one's empty to fill in. */
+/** Rewrites known.json from this run's failures (recordedKnown). */
 function record(failures, known, ran, tag) {
-  const reasons = new Map(known.map(entry => [key(entry), entry.reason]))
-  const kept = known.filter(entry => !ran.has(key(entry)))
-  const recorded = failures
-    .filter(failure => failure.error === undefined)
-    .map(({extractor, check}) => ({extractor, check, reason: reasons.get(key({extractor, check})) ?? ''}))
-  const all = [...kept, ...recorded].toSorted((a, b) => key(a).localeCompare(key(b)))
-  writeFileSync(files.known, `${JSON.stringify({from: tag, known: all}, null, 2)}\n`)
+  writeFileSync(files.known, `${JSON.stringify({from: tag, known: recordedKnown(failures, known, ran)}, null, 2)}\n`)
+}
+
+/** Refuses option combinations that would mislabel the results. */
+function refuseConflicts() {
+  // known.json names the pinned release its failures were recorded against; another CLI's would be misattributed.
+  if (options.record && options.from !== undefined) {
+    throw new Error("--record writes known.json against release.json's pin: run it without --from")
+  }
 }
 
 async function main() {
+  refuseConflicts()
   const pin = readPin(files.release)
   if (options['pin-latest']) return pinLatest(pin)
   if (options['check-latest']) return checkLatest(pin)
   const to = options.to === undefined ? defaultTo() : commandPath(options.to)
-  if (!existsSync(to)) throw new Error(`No new CLI at ${to}: build it with \`tools build packages/cli\`, or pass --to`)
+  if (to.includes(sep) && !existsSync(to)) throw new Error(`No new CLI at ${to}: build it with \`tools build packages/cli\`, or pass --to`)
   const from = options.from === undefined ? await releasedExecutable(pin, hostTarget()) : commandPath(options.from)
   const tag = options.from ? 'given' : pin.tag
   const suite = parse(readFileSync(files.cases, 'utf8'))

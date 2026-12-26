@@ -42,15 +42,31 @@ async function fetchBytes(url) {
   return Buffer.from(await response.arrayBuffer())
 }
 
-/** The pinned release's executable for `target`, downloading and unpacking it into the cache when it isn't there. */
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex')
+
+/** Where an unpacked release records what it was checked against: the pinned archive's SHA-256 and its executable's. */
+const MARKER = 'verified.json'
+
+/** Whether `directory` holds the release unpacked from the archive `expected` pins, its executable unchanged since. */
+function verified(directory, executable, expected) {
+  if (!existsSync(join(directory, MARKER)) || !existsSync(executable)) return false
+  const marker = JSON.parse(readFileSync(join(directory, MARKER), 'utf8'))
+  return marker.archive === expected && marker.executable === sha256(readFileSync(executable))
+}
+
+/**
+ * The pinned release's executable for `target`: from the cache when it was unpacked from the pinned archive and is
+ * unchanged since, else downloaded, checked against the pinned SHA-256 and unpacked into the cache.
+ */
 export async function releasedExecutable(pin, target, cache = cacheDirectory()) {
   const expected = pin.assets[target]
   if (expected === undefined) throw new Error(`release.json pins no archive for ${target}`)
   const directory = join(cache, pin.tag, target)
-  const executable = join(directory, `projections-cli-${target}`, 'projections')
-  if (existsSync(executable)) return executable
+  const inner = join(`projections-cli-${target}`, 'projections')
+  const executable = join(directory, inner)
+  if (verified(directory, executable, expected)) return executable
   const bytes = await fetchBytes(download(pin.repository, pin.tag, archive(target)))
-  const actual = createHash('sha256').update(bytes).digest('hex')
+  const actual = sha256(bytes)
   if (actual !== expected) {
     throw new Error(`${archive(target)} of ${pin.tag} has SHA-256 ${actual}, but release.json pins ${expected}`)
   }
@@ -61,6 +77,8 @@ export async function releasedExecutable(pin, target, cache = cacheDirectory()) 
     const unpacked = spawnSync('tar', ['-xJf', archive(target)], {cwd: staging, stdio: 'inherit'})
     if (unpacked.status !== 0) throw new Error(`tar couldn't unpack ${archive(target)}`)
     rmSync(join(staging, archive(target)))
+    const marker = {archive: expected, executable: sha256(readFileSync(join(staging, inner)))}
+    writeFileSync(join(staging, MARKER), `${JSON.stringify(marker)}\n`)
     mkdirSync(join(cache, pin.tag), {recursive: true})
     rmSync(directory, {recursive: true, force: true})
     renameSync(staging, directory)

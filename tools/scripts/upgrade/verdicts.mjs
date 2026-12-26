@@ -161,3 +161,17 @@ export function ratchet(failures, known, ran) {
   }
   return problems
 }
+
+/**
+ * known.json's entries after a `--record` run: each completed failure, its reason kept (a new one's empty, to fill
+ * in), and each listed entry this run didn't disprove: its check was skipped, or couldn't run.
+ */
+export function recordedKnown(failures, known, ran) {
+  const reasons = new Map(known.map(entry => [failureKey(entry), entry.reason]))
+  const unproven = new Set(failures.filter(failure => failure.error !== undefined).map(failureKey))
+  const kept = known.filter(entry => !ran.has(failureKey(entry)) || unproven.has(failureKey(entry)))
+  const recorded = failures
+    .filter(failure => failure.error === undefined)
+    .map(({extractor, check}) => ({extractor, check, reason: reasons.get(failureKey({extractor, check})) ?? ''}))
+  return [...kept, ...recorded].toSorted((a, b) => failureKey(a).localeCompare(failureKey(b)))
+}

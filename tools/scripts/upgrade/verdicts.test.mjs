@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {describe, describeDifferences, differences, disagreements, pairPaths, ratchet, verdicts} from './verdicts.mjs'
+import {describe, describeDifferences, differences, disagreements, pairPaths, ratchet, recordedKnown, verdicts} from './verdicts.mjs'
 
 const change = (id, status, collection = 'entities', correspondence = 'exact') => ({
   id,
@@ -92,5 +92,23 @@ test("a pair disagreement's paths come from either comparison's before IDs, as w
   const reference = new Map([['entities S', ['S']]])
   assert.deepEqual(pairPaths('entities S', [mixed, reference], extraction({}), extraction({refLike: false})), [
     'S: data.refLike: absent → false',
+  ])
+})
+
+test("--record keeps a listed failure whose check couldn't run, and drops one that passed", () => {
+  const known = [
+    {extractor: 'a', check: 'identity', reason: 'IDs changed'},
+    {extractor: 'b', check: 'pair', reason: 'fixed since'},
+    {extractor: 'c', check: 'pair', reason: 'skipped here'},
+  ]
+  const failures = [
+    {extractor: 'a', check: 'identity', error: "the new CLI couldn't compare"},
+    {extractor: 'd', check: 'identity'},
+  ]
+  const ran = new Set(['a identity', 'b pair', 'd identity'])
+  assert.deepEqual(recordedKnown(failures, known, ran), [
+    {extractor: 'a', check: 'identity', reason: 'IDs changed'},
+    {extractor: 'c', check: 'pair', reason: 'skipped here'},
+    {extractor: 'd', check: 'identity', reason: ''},
   ])
 })

@@ -310,7 +310,8 @@ mod windows {
             .status()
             .unwrap();
         assert!(status.success());
-        let attributes = fs::metadata(a.join("file.txt")).unwrap().file_attributes();
+        // The filter hides the reparse point from an ordinary open; opened as itself, the file shows it.
+        let attributes = fs::symlink_metadata(a.join("file.txt")).unwrap().file_attributes();
         assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
         assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
         // Between its two opens, the file is replaced by a link out of the checkout: the reopen never follows it.

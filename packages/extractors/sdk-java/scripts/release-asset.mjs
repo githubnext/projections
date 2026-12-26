@@ -43,6 +43,21 @@ export const artifacts = [
 /** The Java release every artifact is compiled for: the SDK's floor. */
 const release = '17'
 
+/**
+ * The Java release of the classes a jar keeps apart for it (`src/main/java22`, under `META-INF/versions/22`): the first
+ * with the foreign function API, through which the SDK reads without following a link where the JDK offers no
+ * `SecureDirectoryStream`. Packing them needs a JDK of at least this version.
+ */
+export const versionedRelease = 22
+
+/** The feature version of the `javac` on PATH: 17 for `javac 17.0.12`. */
+export function jdkFeature() {
+  const said = execFileSync('javac', ['-version'], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']})
+  const found = /javac (\d+)/u.exec(said)
+  if (!found) throw new Error(`javac -version said ${said.trim()}, which names no version`)
+  return Number(found[1])
+}
+
 /** The checksums Maven verifies for each file it downloads: each file's extension and its algorithm. */
 export const checksums = ['sha1', 'md5', 'sha256', 'sha512']
 
@@ -95,8 +110,31 @@ function build(artifact, version, scratch, classpath, files) {
   // Resources (spring-di's helper sources, compiled at extraction time) ship beside the classes.
   const resources = join(sdk, artifact.directory, 'src/main/resources')
   const bundled = existsSync(resources) ? ['-C', resources, '.'] : []
-  jdk('jar', ['--create', '--file', `${base}.jar`, '--manifest', manifestFile, '-C', classes, '.', ...bundled])
-  jdk('jar', ['--create', '--no-manifest', '--file', `${base}-sources.jar`, '-C', sources, '.'])
+  // A multi-release jar: Java 22 and newer load the versioned classes in place of their Java 17 versions.
+  const versionedSources = join(sdk, artifact.directory, `src/main/java${versionedRelease}`)
+  const versioned = existsSync(versionedSources) ? join(scratch, artifact.artifactId, `classes-${versionedRelease}`) : undefined
+  if (versioned) {
+    if (jdkFeature() < versionedRelease) {
+      throw new Error(`${artifact.artifactId} keeps classes for Java ${versionedRelease}: pack it with JDK ${versionedRelease} or newer`)
+    }
+    const against = ['-cp', [classes, ...classpath].join(delimiter)]
+    jdk('javac', [
+      '-Xlint:all',
+      '-Werror',
+      '--release',
+      `${versionedRelease}`,
+      '-encoding',
+      'utf8',
+      ...against,
+      '-d',
+      versioned,
+      ...sourcesUnder(versionedSources),
+    ])
+  }
+  const versionedClasses = versioned ? ['--release', `${versionedRelease}`, '-C', versioned, '.'] : []
+  const versionedSourceFiles = versioned ? ['--release', `${versionedRelease}`, '-C', versionedSources, '.'] : []
+  jdk('jar', ['--create', '--file', `${base}.jar`, '--manifest', manifestFile, '-C', classes, '.', ...bundled, ...versionedClasses])
+  jdk('jar', ['--create', '--no-manifest', '--file', `${base}-sources.jar`, '-C', sources, '.', ...versionedSourceFiles])
   jdk('javadoc', ['-quiet', '-Xdoclint:all,-missing', '-d', docs, ...compiled])
   jdk('jar', ['--create', '--no-manifest', '--file', `${base}-javadoc.jar`, '-C', docs, '.'])
   cpSync(join(sdk, artifact.directory, 'pom.xml'), `${base}.pom`)

@@ -49,8 +49,9 @@ public static class Extractor
     }
 
     /// <summary>
-    /// Runs <paramref name="extract"/> as <see cref="RunAsync"/> does, on the request <paramref name="read"/> reads,
-    /// writing to <paramref name="stdout"/> and <paramref name="stderr"/>, and returns the exit code.
+    /// Runs <paramref name="extract"/> as <see cref="RunAsync(Func{Request, Task{Extraction}}, bool, Summaries)"/>
+    /// does, on the request <paramref name="read"/> reads, writing to <paramref name="stdout"/> and
+    /// <paramref name="stderr"/>, and returns the exit code.
     /// </summary>
     internal static async Task<int> RunAsync(
         Func<Request, Task<Extraction>> extract,

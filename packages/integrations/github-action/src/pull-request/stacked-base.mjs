@@ -75,11 +75,11 @@ export function withheldProjections(directory, manifest, tree) {
  *
  * `lower` is the pull request below's number, when there is one (no open pull request in `repository` with the base
  * branch as its head leaves everything else out but an empty `finished`), `run` and `manifest` the run whose artifact
- * (downloaded into `directory` by `download`) is the base's (the newest upload that compares every projection, else the
- * newest that compares some), `withheld` the projections whose base extraction from it
+ * (downloaded into `directory` by `download`) is the base's (of every artifact its runs uploaded, each attempt's, the
+ * newest that compares every projection, else the newest that compares some), `withheld` the projections whose base extraction from it
  * isn't compared (withheldProjections), `pending` says one of its runs hasn't finished, `finished` lists those that
  * had, `observed` each with its attempt and whether it had finished, and `reason` says why none is the base.
- * @param {{client: any, download: (id: number, directory: string) => Promise<any>, directory: string, repository: string,
+ * @param {{client: any, download: (id: number, directory: string, artifactId?: number) => Promise<any>, directory: string, repository: string,
  *   artifactName: string, run: any, branch: string, base: string}} context
  * @returns {Promise<{lower?: number, run?: number, manifest?: any, withheld?: string[], pending?: boolean, finished: number[],
  *   observed: {run: number, attempt: number, completed: boolean}[], reason?: string}>}
@@ -117,8 +117,9 @@ export async function stackedBase({client, download, directory, repository, arti
   let outdated
   let expected
   let partial
-  for (const candidate of await runArtifacts(client, artifactName).inUploadOrder(completed)) {
-    const manifest = await download(candidate.id, directory)
+  // Every artifact of theirs, a re-run's and the attempt's before it: an earlier one may compare what a later one doesn't.
+  for (const candidate of await runArtifacts(client, artifactName).everyUpload(completed)) {
+    const manifest = await download(candidate.id, directory, candidate.artifact)
     if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) continue
     if (manifest.subject.number !== lower || (await runPullRequest(client.request, candidate, lower)).problem) continue
     // An unknown tree (GitHub no longer has the merge commit, or the token can't read it) proves nothing either way.
@@ -137,7 +138,7 @@ export async function stackedBase({client, download, directory, repository, arti
   // so a comparison made later, which sees every artifact an earlier one saw, is never less complete (ranking.mjs ranks
   // completeness first, and a comparison defers to a newer artifact's).
   if (partial) {
-    const manifest = await download(partial.id, directory)
+    const manifest = await download(partial.id, directory, partial.artifact)
     return {...result, run: partial.id, manifest, withheld: withheldProjections(directory, manifest, expected)}
   }
   const described = `pull request #${lower} below it, whose head is the base branch (${branch}),`

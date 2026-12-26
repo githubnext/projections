@@ -78,16 +78,19 @@ rmSync(inputs, {recursive: true, force: true})
 mkdirSync(inputs, {recursive: true})
 
 const artifacts = runArtifacts(client, artifactName)
-/** The ID of the artifact download took from each run, by the run's ID. */
+/** The newest ID of the artifacts download took from each run, by the run's ID. */
 const downloaded = new Map()
 /** The pull request runs whose artifacts were downloaded as the head. */
 const headRuns = new Set()
 
-/** Downloads run `id`'s artifact into `directory`: its manifest, or undefined when the run uploaded none. */
-async function download(id, directory) {
-  const artifact = await artifacts.newest(id)
+/**
+ * Downloads run `id`'s newest artifact, or its artifact `artifactId` (an earlier attempt's), into `directory`: its
+ * manifest, or undefined when the run uploaded none (or not that one).
+ */
+async function download(id, directory, artifactId) {
+  const artifact = await artifacts.chosen(id, artifactId)
   if (!artifact) return undefined
-  downloaded.set(id, artifact.id)
+  downloaded.set(id, Math.max(...[downloaded.get(id), artifact.id].filter(Boolean)))
   if (artifact.size_in_bytes > maxArtifactBytes) throw new Error(`Run ${id}'s ${artifactName} artifact exceeds ${maxArtifactBytes} bytes`)
   const archive = await client.download(`/actions/artifacts/${artifact.id}/zip`, maxArtifactBytes)
   rmSync(directory, {recursive: true, force: true})

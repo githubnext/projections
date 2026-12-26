@@ -45,15 +45,18 @@ another's.
 When a pull request's run completes, it compares the pull request's newest run
 that uploaded an artifact: usually that run, but runs finish in any order. When
 a push run of a base branch completes, it compares each open pull request into
-that branch whose newest run at its head merged into that commit, or whose merge
-commit, as GitHub has it now, merges into it. So a pull request synced just
-after a merge, while the base branch's run was still going, is compared as soon
-as that run finishes, even if the branch has moved on again since. A run is
-never compared with a different ancestor than the one it merged into. A first
-`plan` job (`actions: read`, `pull-requests: read`) picks the runs from the
-event and GitHub's API alone, at most 20 for one base branch run, the most
-recently updated first. Each comparison then runs two jobs, each with only the
-permissions it needs:
+that branch with a run at its head that may have merged into that commit (one
+made while the branch was at it), or whose merge commit, as GitHub has it now,
+merges into it. So a pull request synced just after a merge, while the base
+branch's run was still going, is compared as soon as that run finishes, even if
+the branch has moved on again since. A run is never compared with a different
+ancestor than the one it merged into. A first `plan` job (`actions: read`,
+`contents: read`, `pull-requests: read`) picks the runs from the event and
+GitHub's API alone: every pull request that may be waiting on that commit's
+projections (up to 256, GitHub's limit on a matrix), and, of those it would only
+tell are out of date, as many as keep it to 20 in all, the most recently updated
+first. Each comparison then runs two jobs, each with only the permissions it
+needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
    for the workflow's merge-parent checks, stacked trees and legacy comparators)
@@ -132,14 +135,14 @@ records that it couldn't have differed from a push run's: a built-in extractor
 that reads only the revision's files and runs no tool (determinism `pure`), with
 the base commit's tree, and no build outputs, prepare steps or granted
 variables. Any other projection is listed as not compared, because only a push
-run of the base branch can compare it. Of that pull request's runs, compare
-takes the newest whose extraction compares every projection, else the newest
-that compares some. The comment names the pull request whose run supplied the
-base. So projections that read only the repository's files no longer need the
-workflow to run on `push` to every branch. The rest are listed as not compared
-until the stack below merges, unless you keep a `push: branches: ['**']` trigger
-for them, which runs the Projections job a second time on every push to a pull
-request branch.
+run of the base branch can compare it. Of the artifacts that pull request's runs
+uploaded, each attempt's, compare takes the newest that compares every
+projection, else the newest that compares some. The comment names the pull
+request whose run supplied the base. So projections that read only the
+repository's files no longer need the workflow to run on `push` to every branch.
+The rest are listed as not compared until the stack below merges, unless you
+keep a `push: branches: ['**']` trigger for them, which runs the Projections job
+a second time on every push to a pull request branch.
 
 If the trees differ, the comment keeps waiting and names the pull request below:
 rebase the stack (or update that pull request with its base), then push to this

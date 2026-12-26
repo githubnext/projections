@@ -75,10 +75,11 @@ the whole class: a later comparison can only replace a worse one.
   `uploadedAfter` in `workflow-runs.mjs`), whichever run uploaded them: compare
   tries the base's runs in it, the rank compares by it, and the comment step
   defers by it. A comparison that deferred to an artifact compare would never
-  take would wait forever. In a stack, compare takes the pull request below's
-  newest artifact that compares every projection before one that compares some:
-  a later comparison sees every artifact an earlier one saw, so it is never less
-  complete, and a comparison only ever defers to one that outranks it.
+  take would wait forever. In a stack, compare takes the newest artifact of the
+  pull request below's runs (each attempt's) that compares every projection
+  before one that compares some: a later comparison sees every artifact an
+  earlier one saw, so it is never less complete, and a comparison only ever
+  defers to one that outranks it.
 - Every completed run is compared, a cancelled one included (the caller has no
   condition on the run's conclusion): a run can upload its artifact before it is
   cancelled, and a comparison that saw that artifact defers to its comparison.
@@ -89,6 +90,9 @@ the whole class: a later comparison can only replace a worse one.
   checks it (coverage). A pull request run may have merged into a base commit
   when it started after that commit's first run, so plan.mjs dates it against
   that run, not the one whose completion it plans for: a second push run of the
-  same commit can start after the pull request's.
+  same commit can start after the pull request's. Any completed run at the head
+  counts, since compare takes the newest with an artifact, and those pull
+  requests aren't held to the fan-out cap (only those it would tell are out of
+  date are), up to GitHub's limit on a matrix.
 - A head none of whose runs uploaded an artifact can't be compared, so the
   comment stays as the previous head's comparison left it.

@@ -1,6 +1,6 @@
 // A run's artifacts, for the compare command (resolve.mjs): whether a pull request run's can be compared, and, through
 // GitHub's API, a run's newest artifact of the projections' name, a pull request's newest run with one, and the base's
-// candidate runs in the one order they are tried in. No dependencies.
+// candidate runs, or every artifact they uploaded, in the one order they are tried in. No dependencies.
 import {manifestProblem} from './lib.mjs'
 import {newestUploadFirst, stackedRuns} from './workflow-runs.mjs'
 
@@ -21,10 +21,21 @@ export function headProblem(manifest, head, {repository, artifactName}) {
  * @param {string} artifactName
  */
 export function runArtifacts(client, artifactName) {
+  /** Run `id`'s artifacts, each attempt's that uploaded one, newest first. */
+  async function every(id) {
+    const artifacts = await client.list(`/actions/runs/${id}/artifacts?name=${encodeURIComponent(artifactName)}`, {key: 'artifacts'})
+    return artifacts.filter(value => value.name === artifactName && !value.expired).toSorted((a, b) => b.id - a.id)
+  }
+
   /** Run `id`'s newest artifact, or undefined when it uploaded none. */
   async function newest(id) {
-    const artifacts = await client.list(`/actions/runs/${id}/artifacts?name=${encodeURIComponent(artifactName)}`, {key: 'artifacts'})
-    return artifacts.filter(value => value.name === artifactName && !value.expired).toSorted((a, b) => b.id - a.id)[0]
+    return (await every(id))[0]
+  }
+
+  /** Run `id`'s artifact `artifactId`, or its newest when that is undefined; undefined when it uploaded no such one. */
+  async function chosen(id, artifactId) {
+    if (artifactId === undefined) return newest(id)
+    return (await every(id)).find(value => value.id === artifactId)
   }
 
   /**
@@ -59,5 +70,15 @@ export function runArtifacts(client, artifactName) {
     return withArtifacts.toSorted(newestUploadFirst)
   }
 
-  return {newest, newestRun, inUploadOrder}
+  /**
+   * Every artifact of `runs`, each attempt's (`artifact`, its ID, with its run's fields), newest upload first (the one
+   * order): an earlier attempt's may compare what a re-run's doesn't.
+   */
+  async function everyUpload(runs) {
+    const uploads = []
+    for (const value of runs) for (const artifact of await every(value.id)) uploads.push({...value, artifact: artifact.id})
+    return uploads.toSorted(newestUploadFirst)
+  }
+
+  return {chosen, newest, newestRun, inUploadOrder, everyUpload}
 }

@@ -314,6 +314,26 @@ const catalogue = [
     ],
   },
   {
+    bug: "a newer run at the head, made after the base moved, fails before it uploads: the base run's late completion didn't compare the older run, whose comparison deferred to its artifact",
+    scenario: {changed: ['H1B1'], budget: {moves: 1, reopens: 1}, outcomes: {pr: ['full', 'failed'], push: ['full', 'cancelled']}},
+    steps: [
+      'finish run=101 outcome=full',
+      'resolve comparison=103',
+      'comment comparison=103',
+      'moveBase',
+      'finish run=104 outcome=full',
+      'reopen',
+      'finish run=107 outcome=failed',
+      'resolve comparison=106',
+      'resolve comparison=108',
+      'finish run=100 outcome=full',
+      'comment comparison=106',
+      'comment comparison=108',
+      'resolve comparison=110',
+      'comment comparison=110',
+    ],
+  },
+  {
     bug: '#1476: a projection neither side produced keeps a comment',
     scenario: {changed: ['H1B2'], budget: {reruns: 1}, outcomes: gaps},
     steps: [

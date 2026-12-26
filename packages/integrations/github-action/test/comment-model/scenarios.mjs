@@ -83,6 +83,8 @@ export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
   {group: 'forks', name: `a fork's reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, fork: true},
   {group: 'failures', name: `failed runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: failures},
   {group: 'failures', name: `failed runs on a new head, ${table}`, changed, budget: {heads: 1, reruns: 1}, outcomes: failures},
+  // A newer run at the head, made after the base moved, that fails before it uploads: the older run's comparison decides.
+  {group: 'failures', name: `failed runs after a base move, ${table}`, changed, budget: {moves: 1, reopens: 1}, outcomes: failures},
   // A run cancelled after it uploaded its artifact: its completion still compares (the caller runs on every one).
   {group: 'failures', name: `runs cancelled after they upload, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: lateCancels},
   {

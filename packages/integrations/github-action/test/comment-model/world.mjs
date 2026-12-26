@@ -180,14 +180,18 @@ function compared(state, trigger, profile) {
     // plan.mjs: the pull request's newest completed run at its head is compared, when its merge commit merges into the
     // pushed commit or (since ranks) that run was made while the branch may have been at it: after its first run, and
     // before the first run after that of a later commit.
-    run = state.prRuns.filter(value => value.head === state.head && !running(value)).toSorted((a, b) => b.id - a.id)[0]
+    const completed = state.prRuns.filter(value => value.head === state.head && !running(value)).toSorted((a, b) => b.id - a.id)
+    run = completed[0]
     const order = commit => Number(commit.slice(1))
     const since = profile.baseWindow
       ? Math.min(...state.pushRuns.filter(value => value.commit === push.commit).map(value => value.id))
       : push.id
     const later = state.pushRuns.filter(value => order(value.commit) > order(push.commit) && value.id > since)
     const until = profile.baseWindow ? Math.min(Infinity, ...later.map(value => value.id)) : Infinity
-    if (push.commit !== state.tip && !(profile.planAll && run?.id > since && run.id < until)) return undefined
+    // Any of them made in that window (compare takes the newest with an artifact), in checkouts that look at all.
+    const candidates = profile.baseWindow ? completed : completed.slice(0, 1)
+    const inWindow = candidates.some(value => value.id > since && value.id < until)
+    if (push.commit !== state.tip && !(profile.planAll && inWindow)) return undefined
   }
   if (!run) return undefined
   const requested = run.id

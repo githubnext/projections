@@ -6,14 +6,26 @@ use super::jsonc::jsonc;
 use crate::constants::{MAX_TSCONFIG_EXTENDS, MODULE_FILES, SCRIPT_EXTENSIONS, TSCONFIG};
 use crate::sources::source_file;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
-/// What a tsconfig maps module specifiers to, project-relative.
+/// What a tsconfig maps module specifiers to.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Mapping {
-    /// Each `compilerOptions.paths` pattern (`@app/*`) and its targets; `None` when no tsconfig in the chain sets it.
-    paths: Option<Vec<(String, Vec<String>)>>,
-    base_url: Option<String>,
+    /// The `compilerOptions.paths` a tsconfig in the chain sets; `None` when none sets it.
+    paths: Option<Rc<PathMap>>,
+    /// The `baseUrl` a tsconfig in the chain sets, project-relative: `Some(None)` when it leaves the project, so nothing
+    /// it maps is read; `None` when none sets it.
+    base_url: Option<Option<String>>,
+}
+
+/// A tsconfig's `compilerOptions.paths`: each pattern (`@app/*`) and its targets as written, resolved against the
+/// effective `baseUrl` once it's known, as a later tsconfig in the chain may set it.
+#[derive(Debug)]
+struct PathMap {
+    patterns: Vec<(String, Vec<String>)>,
+    /// The directory of the tsconfig that sets them, which its targets are relative to without a `baseUrl`.
+    directory: String,
 }
 
 impl Mapping {
@@ -26,36 +38,35 @@ impl Mapping {
     }
 }
 
+/// The tsconfigs being read, each through the `extends` of the one before: a base already among them (a cycle) maps
+/// nothing.
+type Reading = BTreeSet<String>;
+
 impl Values<'_> {
     /// The file the module specifier `specifier` in `file` names: a relative one, else one its tsconfig's
-    /// `compilerOptions.paths` (the longest matching prefix first) or `baseUrl` maps. A package's isn't read.
+    /// `compilerOptions.paths` (the pattern TypeScript picks: the one equal to it, else the longest prefix's) or
+    /// `baseUrl` maps. A package's isn't read.
     pub(super) fn resolve(&mut self, file: &str, specifier: &str) -> Option<String> {
         let directory = parent(file);
         if [".", ".."].contains(&specifier) || specifier.starts_with("./") || specifier.starts_with("../") {
             return self.source(&join(directory, specifier)?);
         }
         let mapping = self.mapping(directory)?;
-        let mut matched: Vec<(usize, &str, &[String])> = mapping
-            .paths
-            .iter()
-            .flatten()
-            .filter_map(|(pattern, targets)| {
-                let star = match pattern.split_once('*') {
-                    None => (pattern == specifier).then_some(""),
-                    Some((before, after)) if specifier.len() >= before.len() + after.len() => {
-                        specifier.strip_prefix(before)?.strip_suffix(after)
-                    }
-                    Some(_) => None,
-                }?;
-                Some((pattern.find('*').unwrap_or(pattern.len()), star, targets.as_slice()))
-            })
-            .collect();
-        matched.sort_by_key(|(prefix, ..)| std::cmp::Reverse(*prefix));
-        let candidates: Vec<String> = matched
-            .iter()
-            .flat_map(|(_, star, targets)| targets.iter().map(move |target| target.replacen('*', star, 1)))
-            .chain(mapping.base_url.iter().filter_map(|base| join(base, specifier)))
-            .collect();
+        let mut candidates = Vec::new();
+        if let Some(paths) = &mapping.paths {
+            // Targets are relative to `baseUrl`, else to the tsconfig that sets them.
+            let base = match &mapping.base_url {
+                None => Some(paths.directory.as_str()),
+                Some(base_url) => base_url.as_deref(),
+            };
+            if let (Some(base), Some((star, targets))) = (base, best_pattern(&paths.patterns, specifier)) {
+                let targets = targets.iter().filter_map(|target| join(base, &target.replacen('*', star, 1)));
+                candidates.extend(targets);
+            }
+        }
+        if let Some(Some(base_url)) = &mapping.base_url {
+            candidates.extend(join(base_url, specifier));
+        }
         candidates.iter().find_map(|candidate| self.source(candidate))
     }
 
@@ -84,7 +95,8 @@ impl Values<'_> {
             format!("{directory}/{TSCONFIG}")
         };
         let mapping = if self.listed.contains(path.as_str()) {
-            Some(Rc::new(self.tsconfig(&path, 0).unwrap_or_default()))
+            let read = self.tsconfig(&path, MAX_TSCONFIG_EXTENDS, &mut Reading::new());
+            Some(Rc::new(read.unwrap_or_default()))
         } else if directory.is_empty() {
             None
         } else {
@@ -94,8 +106,26 @@ impl Values<'_> {
         mapping
     }
 
-    /// The `paths` and `baseUrl` the tsconfig at `path` sets or inherits through the `extends` within the repository.
-    fn tsconfig(&self, path: &str, depth: usize) -> Option<Mapping> {
+    /// The `paths` and `baseUrl` the tsconfig at `path` sets or inherits through at most `budget` more `extends` within
+    /// the repository. Each is read once for the largest budget it's needed with, so a base many tsconfigs share is
+    /// read once, whatever the shape of their `extends`.
+    fn tsconfig(&mut self, path: &str, budget: usize, reading: &mut Reading) -> Option<Mapping> {
+        if let Some((read_with, mapping)) = self.tsconfigs.get(path)
+            && *read_with >= budget
+        {
+            return mapping.clone();
+        }
+        if !reading.insert(path.to_owned()) {
+            return None;
+        }
+        let mapping = self.read_tsconfig(path, budget, reading);
+        reading.remove(path);
+        self.tsconfigs.insert(path.to_owned(), (budget, mapping.clone()));
+        mapping
+    }
+
+    /// The tsconfig at `path`, read: what [`Self::tsconfig`] returns.
+    fn read_tsconfig(&mut self, path: &str, budget: usize, reading: &mut Reading) -> Option<Mapping> {
         let value = jsonc(&self.cx.read_source(path).ok()?)?;
         let directory = parent(path);
         let mut mapping = Mapping::default();
@@ -105,35 +135,57 @@ impl Values<'_> {
             _ => Vec::new(),
         };
         // A base outside the repository (a package's shared tsconfig) maps nothing of its own.
-        for base in extends
-            .into_iter()
-            .filter(|base| base.starts_with('.') && depth < MAX_TSCONFIG_EXTENDS)
-        {
+        for base in extends.into_iter().filter(|base| base.starts_with('.') && budget > 0) {
             let Some(mut file) = join(directory, base) else {
                 continue;
             };
             if !file.ends_with(".json") {
                 file.push_str(".json");
             }
-            if let Some(inherited) = self.tsconfig(&file, depth + 1) {
+            if let Some(inherited) = self.tsconfig(&file, budget - 1, reading) {
                 mapping = mapping.then(inherited);
             }
         }
         let options = &value["compilerOptions"];
         if let Some(base_url) = options["baseUrl"].as_str() {
-            mapping.base_url = join(directory, base_url);
+            mapping.base_url = Some(join(directory, base_url));
         }
         if let Some(paths) = options["paths"].as_object() {
-            // Targets are relative to `baseUrl`, else to the tsconfig that sets them.
-            let base = mapping.base_url.clone().unwrap_or_else(|| directory.to_owned());
-            let paths = paths.iter().map(|(pattern, targets)| {
+            let patterns = paths.iter().map(|(pattern, targets)| {
                 let targets = targets.as_array().into_iter().flatten().filter_map(Value::as_str);
-                (pattern.clone(), targets.filter_map(|target| join(&base, target)).collect())
+                (pattern.clone(), targets.map(str::to_owned).collect())
             });
-            mapping.paths = Some(paths.collect());
+            mapping.paths = Some(Rc::new(PathMap {
+                patterns: patterns.collect(),
+                directory: directory.to_owned(),
+            }));
         }
         Some(mapping)
     }
+}
+
+/// The `paths` pattern TypeScript maps `specifier` by, and what its `*` stands for: the pattern equal to it, else the
+/// first of those that match it with the longest prefix before their `*`. TypeScript tries only that pattern's targets.
+fn best_pattern<'p, 's>(patterns: &'p [(String, Vec<String>)], specifier: &'s str) -> Option<(&'s str, &'p [String])> {
+    if let Some((_, targets)) = patterns.iter().find(|(pattern, _)| pattern == specifier) {
+        return Some(("", targets));
+    }
+    let mut best: Option<(usize, &'s str, &'p [String])> = None;
+    for (pattern, targets) in patterns {
+        let Some((before, after)) = pattern.split_once('*') else {
+            continue;
+        };
+        if specifier.len() < before.len() + after.len() {
+            continue;
+        }
+        let Some(star) = specifier.strip_prefix(before).and_then(|rest| rest.strip_suffix(after)) else {
+            continue;
+        };
+        if best.is_none_or(|(prefix, ..)| before.len() > prefix) {
+            best = Some((before.len(), star, targets));
+        }
+    }
+    best.map(|(_, star, targets)| (star, targets))
 }
 
 /// The directory of a project-relative path: `""` for the project's own files.

@@ -51,6 +51,8 @@ pub struct Values<'r> {
     imported: BTreeMap<String, Option<Rc<Scanned>>>,
     /// The mapping of the tsconfig nearest each directory.
     mappings: BTreeMap<String, Option<Rc<Mapping>>>,
+    /// Each tsconfig read, with the `extends` budget it was read with.
+    tsconfigs: BTreeMap<String, (usize, Option<Mapping>)>,
     /// The values found, by module and name, as a module's value never depends on where it is read from.
     known: BTreeMap<(String, String), String>,
 }
@@ -64,6 +66,7 @@ impl<'r> Values<'r> {
             read: files.iter().map(|file| (file.path.as_str(), &file.scanned)).collect(),
             imported: BTreeMap::new(),
             mappings: BTreeMap::new(),
+            tsconfigs: BTreeMap::new(),
             known: BTreeMap::new(),
         })
     }

@@ -703,6 +703,67 @@ fn static_values_follow_typescript_s_scoping_and_stay_bounded() {
 }
 
 #[test]
+fn a_tsconfig_maps_module_specifiers_as_typescript_does() {
+    let controller = |import: &str| {
+        format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\n{import}\n@Controller(ORDERS)\nexport class C {{\n  @Get()\n  list() {{}}\n}}\n"
+        )
+    };
+    let routes = |files: &[(&str, &str)]| table(&extract_files(files, json!({})));
+    let wrong = "export const ORDERS = 'wrong';\n";
+    let orders = ["GET /orders C.list"];
+    // Only the best matching pattern's targets are tried: one that's absent doesn't fall through to a shorter prefix.
+    let source = controller("import { ORDERS } from '@app/orders';");
+    let tsconfig = "{ \"compilerOptions\": { \"paths\": { \"@app/orders\": [\"libs/absent.ts\"], \"@app/*\": [\"libs/*\"] } } }\n";
+    let files = [
+        ("tsconfig.json", tsconfig),
+        ("libs/orders.ts", wrong),
+        ("src/c.controller.ts", &source),
+    ];
+    assert!(routes(&files).is_empty());
+    // An inherited pattern's targets are relative to the `baseUrl` a later tsconfig sets.
+    let source = controller("import { ORDERS } from '@paths/paths';");
+    let base = "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@paths/*\": [\"src/*\"] } } }\n";
+    let files = [
+        ("tsconfig.base.json", base),
+        (
+            "tsconfig.json",
+            "{ \"extends\": \"./tsconfig.base.json\", \"compilerOptions\": { \"baseUrl\": \"./app\" } }\n",
+        ),
+        ("src/paths.ts", wrong),
+        ("app/src/paths.ts", "export const ORDERS = 'orders';\n"),
+        ("app/src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
+    // A `baseUrl` outside the checkout maps nothing, rather than the tsconfig's own directory.
+    let source = controller("import { ORDERS } from '@path';");
+    let tsconfig = "{ \"compilerOptions\": { \"baseUrl\": \"../..\", \"paths\": { \"@path\": [\"inside.ts\"] } } }\n";
+    let files = [
+        ("apps/tsconfig.json", tsconfig),
+        ("apps/inside.ts", wrong),
+        ("apps/c.controller.ts", &source),
+    ];
+    assert!(routes(&files).is_empty());
+    // Bases many tsconfigs share are each read once: eight levels of sixteen, every one extending the whole next level.
+    let level = |depth: usize| (0..16).map(move |index| format!("t{depth}-{index}.json"));
+    let extending = |depth: usize| {
+        let bases: Vec<String> = level(depth).map(|base| format!("\"./{base}\"")).collect();
+        format!("{{ \"extends\": [{}] }}\n", bases.join(", "))
+    };
+    let mut configs = vec![("tsconfig.json".to_owned(), extending(1))];
+    for depth in 1..8 {
+        configs.extend(level(depth).map(|config| (config, extending(depth + 1))));
+    }
+    let paths = "{ \"compilerOptions\": { \"paths\": { \"@paths\": [\"src/paths.ts\"] } } }\n";
+    configs.extend(level(8).map(|config| (config, paths.to_owned())));
+    let source = controller("import { ORDERS } from '@paths';");
+    let mut files: Vec<(&str, &str)> = configs.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+    files.push(("src/paths.ts", "export const ORDERS = 'orders';\n"));
+    files.push(("src/c.controller.ts", &source));
+    assert_eq!(routes(&files), orders);
+}
+
+#[test]
 fn static_values_are_read_only_inside_the_checkout_and_never_through_a_symlink() {
     let parent = tempfile::tempdir().unwrap();
     let (root, outside) = (parent.path().join("repo"), parent.path().join("outside"));

@@ -10,6 +10,7 @@ import {breakable} from './breakable.js'
 import {Replacement} from './replacement.js'
 import {paneValue, present} from './pane-value.js'
 import {ValueText} from './value-text.js'
+import {ChangedValueScope} from './changed-text.js'
 import {CodeValue} from './code-value.js'
 import {declaredFontOf} from './value-font.js'
 import {Chip} from './chip.js'
@@ -36,9 +37,11 @@ export {valueChangeLimit} from '../constants/react.js'
  * (`BreakableText`).
  *
  * It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
- * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
- * differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
- * from just before it (`wholeChange`). Given a `limit`, a string
+ * lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), and a word longer than its
+ * line breaks at its punctuation rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in it
+ * is hidden; only a run of letters or digits longer than the line, which no line breaks inside, is cut at its end. Where
+ * they first differ inside a word longer than `valueChangeLimit`, they show from just before it (`wholeChange`). Given
+ * a `limit`, a string
  * longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
  * where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
  * host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
@@ -90,7 +93,11 @@ export function ValueChange({
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) {
-    return <MemberChange members={members} variant={variant} code={isCode} declared={declared} limit={limit} className={className} />
+    return (
+      <ChangedValueScope>
+        <MemberChange members={members} variant={variant} code={isCode} declared={declared} limit={limit} className={className} />
+      </ChangedValueScope>
+    )
   }
   // Lists read as their members, comma-separated; where that would read the same for different members (`1`, `'1'`),
   // with every string quoted, so a member's type still shows however long the list is (`[1]`, `["1"]` as `valueLiteral`
@@ -111,15 +118,18 @@ export function ValueChange({
     const shown = paneValue(was.shown, now.shown, pane)
     if (!shown) return null
     const whole = pane === 'before' ? was.whole : now.whole
+    // A held pane's side is still the change's: shown as whole as the change is.
     return (
-      <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
-        <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
-          <span className="sr-only">{statusLabels[shown.change]}: </span>
-          <span className="pk-label" {...label}>
-            {breakable(shown.value, {title: whole})}
+      <ChangedValueScope>
+        <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
+          <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
+            <span className="sr-only">{statusLabels[shown.change]}: </span>
+            <span className="pk-label" {...label}>
+              {breakable(shown.value, {title: whole})}
+            </span>
           </span>
         </span>
-      </span>
+      </ChangedValueScope>
     )
   }
   if (variant === 'text') {
@@ -164,13 +174,19 @@ export function ValueChange({
   const classes = `pk-value-change${className ? ` ${className}` : ''}`
   // Both values on a line: a replacement, `old → new` where they fit and the new one set in under the old where not.
   if (removed !== false && added !== false && layout === 'inline') {
-    return <Replacement className={classes} attributes={{'data-layout': layout, ...changedValue}} was={removed} now={added} />
+    return (
+      <ChangedValueScope>
+        <Replacement className={classes} attributes={{'data-layout': layout, ...changedValue}} was={removed} now={added} />
+      </ChangedValueScope>
+    )
   }
   return (
-    <span className={classes} data-layout={layout} {...changedValue}>
-      {removed}
-      {added}
-    </span>
+    <ChangedValueScope>
+      <span className={classes} data-layout={layout} {...changedValue}>
+        {removed}
+        {added}
+      </span>
+    </ChangedValueScope>
   )
 }
 

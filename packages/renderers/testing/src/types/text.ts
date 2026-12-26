@@ -18,6 +18,8 @@ export interface TextCut {
   text: string
   /** How many lines the text takes: 1 for a box cut on one line, else its wrapped lines. */
   lines: number
+  /** Whether the text is part of a changed value (`data-projections-changed-value`), whose cut may hide the change. */
+  changed?: true
 }
 
 /** A name drawn beside its value but off the value's first line (probe call `labelLines`). */

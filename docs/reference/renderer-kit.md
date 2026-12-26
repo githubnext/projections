@@ -7674,7 +7674,11 @@ a hash set whole keeps room for beside it (`pk-hash`). A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 A `title` names what the text stands for when it shows less (a name without the prefix its list shows once): a long
-segment's title has it rather than the text, so hovering it says what hovering what holds it says.
+segment's title has it rather than the text, so hovering it says what hovering what holds it says. Inside a changed
+value the kit draws (`ValueChange`, `ValueText`, a changed `Chip`, a prose diff, an added or removed card), a long
+segment with punctuation in it (a regular expression's `www|mobile)\.)?(?:`) breaks there where its line is too
+narrow for it, rather than being cut, so no change in it is hidden; only a run of letters or
+digits longer than the line, which no line breaks inside, is still cut, and a hash keeps the hash rule.
 
 ### `CameraOffset`
 
@@ -10048,9 +10052,11 @@ change's hue (modified when both sides have one), struck through nowhere. A text
 (`BreakableText`).
 
 It is the kit's one way to show a changed attribute. Its values show whole, wrapping between their words onto as many
-lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), except where they first
-differ inside a word longer than `valueChangeLimit`, which a narrow line would cut before the difference: those show
-from just before it (`wholeChange`). Given a `limit`, a string
+lines as they take, as an unchanged field's value does (the wrap-before-truncating rule), and a word longer than its
+line breaks at its punctuation rather than being cut (a regular expression's `www|mobile)\.)?(?:`), so no change in it
+is hidden; only a run of letters or digits longer than the line, which no line breaks inside, is cut at its end. Where
+they first differ inside a word longer than `valueChangeLimit`, they show from just before it (`wholeChange`). Given
+a `limit`, a string
 longer than `limit` characters is cut at a word or identifier boundary with an ellipsis (`cutAtBreak`), from the word
 where two long values first differ when what they share would hide it (`cutChange`), whole in its tooltip and in the
 host's details: for a dense row held to its line (`densityCut`), not for text with room to wrap. Two lists of
@@ -10125,7 +10131,8 @@ A value that changed in place, as text: the old one struck through in the remove
 in the added hue, with no pills: a `Replacement` in text, on one line where both fit, else the new value on a line
 of its own under the old, after the arrow turned down (↳). `ValueChange variant="text"` is this. A held pane shows
 only its side's value, in its change's hue (modified when both sides have one), struck through nowhere. A text value
-wraps only between its words (`BreakableText`).
+wraps only between its words (`BreakableText`), and a word longer than its line breaks at its punctuation rather
+than being cut, so no change in it is hidden, even in values given as elements.
 
 ### `VariedMarker`
 

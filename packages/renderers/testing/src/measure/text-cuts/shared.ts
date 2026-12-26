@@ -11,6 +11,8 @@ const densityCutAttribute = 'data-projections-cut'
 
 // The kit's `excerptAttribute`, spelled out.
 const excerptAttribute = 'data-projections-excerpt'
+// The SDK's `changedValueAttribute`, spelled out.
+export const changedValueAttribute = 'data-projections-changed-value'
 
 /**
  * Text held to one line by design, which the rule passes by: change status in its reserved band or cell (a status
@@ -132,6 +134,45 @@ export const cutMark = /[\p{L}\p{N}_./\-,:]…|…[\p{L}\p{N}_./\-,:]/u
 
 /** A hash too long for a line, as the kit's hash rule cuts it: any bracket or quote it opens with, its first digits, `…`. */
 const hashCutLine = new RegExp(`^[^\\p{L}\\p{N}]*[0-9a-f]{${hashShownLength}}…$`, 'iu')
+
+const graphemes = new Intl.Segmenter(undefined, {granularity: 'grapheme'})
+const letterOrDigit = /[\p{L}\p{N}]/u
+const separatorGrapheme = /^[_./\-,:]$/u
+const digitGrapheme = /^\p{N}$/u
+const openingGrapheme = /^[([<]$/u
+const closingGrapheme = /^[)\]]$/u
+const spaceGrapheme = /^\s+$/u
+
+/**
+ * Where a word longer than its line may still break at its punctuation, exactly as the kit's `runBreaks` finds them
+ * (the probe imports nothing from the kit, so the rule is spelled out here): before or after punctuation that is no
+ * separator (`www|` `mobile)` `\.)`), where the `text-breaks` check allows a break, read a grapheme at a time, so never
+ * inside an emoji or a letter and its combining marks. Never between two letters or digits, before a separator,
+ * inside a number or version, right after an opening bracket or right before a closing one, beside a space, nor
+ * inside an opaque hash.
+ */
+export function punctuationBreaks(text: string): number[] {
+  const parts = Array.from(graphemes.segment(text), part => part)
+  const found: number[] = []
+  for (let index = 1; index < parts.length; index++) {
+    const previous = parts[index - 1]?.segment ?? ''
+    const current = parts[index]?.segment ?? ''
+    const bracketed = openingGrapheme.test(previous) || closingGrapheme.test(current)
+    const number = previous === '.' && digitGrapheme.test(parts[index - 2]?.segment ?? '') && digitGrapheme.test(current)
+    const inWord = letterOrDigit.test(previous) && letterOrDigit.test(current)
+    const spaced = spaceGrapheme.test(previous) || spaceGrapheme.test(current)
+    if (!bracketed && !separatorGrapheme.test(current) && !number && !inWord && !spaced) found.push(parts[index]?.index ?? 0)
+  }
+  const hashes = hashRuns(text)
+  return found.filter(index => !hashes.some(([start, end]) => index > start && index < end))
+}
+
+/** Whether `text` is one opaque hash (`hashRuns`), with nothing but brackets or quotes around it: whole, as CSS cuts it. */
+export function opaqueHash(text: string): boolean {
+  const word = text.trim()
+  const [run] = hashRuns(word)
+  return run !== undefined && !wordCharacter.test(word.slice(0, run[0]) + word.slice(run[1]))
+}
 
 /**
  * Whether a line is a hash cut at its stable start (the kit's hash rule): never broken inside, it could not have wrapped,

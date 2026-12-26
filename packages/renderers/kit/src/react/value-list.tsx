@@ -23,6 +23,7 @@ import {emphasisStyle, ValueMark} from './value-mark.js'
 import {chipSign, drawsPrevious, growingItem, SignRoom, steppedChange, stepSign} from './step-sign.js'
 import type {TextFont} from './type.js'
 import {CodeValue} from './code-value.js'
+import {ChangedValueScope, marksChangedValue} from './changed-text.js'
 import {declaredFontOf} from './value-font.js'
 import {declaredFont} from '@githubnext/projections-renderer-sdk/presentation'
 
@@ -250,15 +251,17 @@ export function ValueList({
             onSelect(id)
           }}
         >
-          {value}
-          {trailing}
+          <ChangedValueScope marked={marksChangedValue(memberMark(change, pane))}>
+            {value}
+            {trailing}
+          </ChangedValueScope>
         </button>
       )
     }
     if (id !== undefined && onSelect) {
       return (
         <span data-entity-id={id} {...memberMark(change, pane)}>
-          {value}
+          <ChangedValueScope marked={marksChangedValue(memberMark(change, pane))}>{value}</ChangedValueScope>
         </span>
       )
     }

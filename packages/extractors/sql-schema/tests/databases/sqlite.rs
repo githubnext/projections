@@ -4,7 +4,7 @@
 
 use crate::run::{Ran, output};
 use crate::shape::{Check, Column, ForeignKey, Index, Shape, Table};
-use projections_extractor_sql_ddl::sqlparser::ast::{ColumnOption, CreateIndex, CreateTable, Statement, TableConstraint};
+use projections_extractor_sql_ddl::sqlparser::ast::{ColumnOption, CreateIndex, CreateTable, Ident, Statement, TableConstraint};
 use projections_extractor_sql_ddl::sqlparser::dialect::SQLiteDialect;
 use projections_extractor_sql_ddl::sqlparser::keywords::Keyword;
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
@@ -124,6 +124,46 @@ struct Declared {
     /// Columns declared `PRIMARY KEY DESC`, which SQLite doesn't make the rowid.
     descending_keys: Vec<String>,
     generated: Vec<(String, String)>,
+    /// The name its primary key is declared with, which SQLite's catalog doesn't keep.
+    key_name: Option<String>,
+    /// Each unique key declared with a name: its columns, lower-cased, and the name.
+    unique_names: Vec<(Vec<String>, String)>,
+    /// Each foreign key declared with a name: its columns and target, lower-cased, and the name.
+    foreign_key_names: Vec<(Vec<String>, String, String)>,
+}
+
+/// The names of `columns`, lower-cased, to match a declaration with what the catalog says.
+fn lowered(columns: impl IntoIterator<Item = String>) -> Vec<String> {
+    columns
+        .into_iter()
+        .map(|column| column.trim_matches(['"', '`']).to_lowercase())
+        .collect()
+}
+
+impl Declared {
+    /// Records a key's name, when it's declared with one: `columns` are its own, or else the column it's declared on.
+    fn name(&mut self, constraint: &ColumnOption, name: Option<&Ident>, column: Option<&str>) {
+        let own = |columns: Vec<String>| match (columns.is_empty(), column) {
+            (true, Some(column)) => lowered([column.to_owned()]),
+            _ => lowered(columns),
+        };
+        let Some(name) = name.map(|name| name.value.clone()) else {
+            return;
+        };
+        match constraint {
+            ColumnOption::PrimaryKey(_) => self.key_name = Some(name),
+            ColumnOption::Unique(unique) => {
+                let columns = own(unique.columns.iter().map(|c| c.column.expr.to_string()).collect());
+                self.unique_names.push((columns, name));
+            }
+            ColumnOption::ForeignKey(key) => {
+                let columns = own(key.columns.iter().map(|c| c.value.clone()).collect());
+                let target = key.foreign_table.to_string().trim_matches(['"', '`']).to_lowercase();
+                self.foreign_key_names.push((columns, target, name));
+            }
+            _ => {}
+        }
+    }
 }
 
 fn declared(sql: &str) -> Declared {
@@ -159,15 +199,34 @@ fn declared(sql: &str) -> Declared {
                     generation_expr: Some(expression),
                     ..
                 } => found.generated.push((column.name.value.clone(), expression.to_string())),
+                key @ (ColumnOption::PrimaryKey(_) | ColumnOption::Unique(_) | ColumnOption::ForeignKey(_)) => {
+                    let named = option.name.as_ref().or(match key {
+                        ColumnOption::PrimaryKey(key) => key.name.as_ref(),
+                        ColumnOption::Unique(unique) => unique.name.as_ref(),
+                        ColumnOption::ForeignKey(foreign) => foreign.name.as_ref(),
+                        _ => None,
+                    });
+                    found.name(key, named, Some(&column.name.value));
+                }
                 _ => {}
             }
         }
     }
     for constraint in &constraints {
-        if let TableConstraint::Check(check) = constraint {
-            found
+        match constraint {
+            TableConstraint::Check(check) => found
                 .checks
-                .push((check.name.as_ref().map(|n| n.value.clone()), check.expr.to_string()));
+                .push((check.name.as_ref().map(|n| n.value.clone()), check.expr.to_string())),
+            TableConstraint::PrimaryKey(key) => {
+                found.name(&ColumnOption::PrimaryKey(key.clone()), key.name.as_ref(), None);
+            }
+            TableConstraint::Unique(unique) => {
+                found.name(&ColumnOption::Unique(unique.clone()), unique.name.as_ref(), None);
+            }
+            TableConstraint::ForeignKey(key) => {
+                found.name(&ColumnOption::ForeignKey(key.clone()), key.name.as_ref(), None);
+            }
+            _ => {}
         }
     }
     found
@@ -304,7 +363,7 @@ fn read(database: &Path) -> Shape {
                     shape.indexes.push(Index {
                         table: name.clone(),
                         kind: "primary-key",
-                        name: None,
+                        name: declared.key_name.clone(),
                         columns: key.into_iter().map(|c| (c, false)).collect(),
                         expression: None,
                         predicate: None,
@@ -334,10 +393,22 @@ fn read(database: &Path) -> Shape {
             _ => (None, String::new()),
         };
         shape.indexes.push(Index {
-            table,
+            table: table.clone(),
             kind: if number(index, "unique") == 1 { "unique" } else { "index" },
-            // A unique constraint's index is SQLite's own (`sqlite_autoindex_<table>_<n>`), not the constraint's name.
-            name: (text(index, "origin").as_deref() == Some("c")).then_some(name),
+            // A unique constraint's index is SQLite's own (`sqlite_autoindex_<table>_<n>`): its name is the one the
+            // constraint is declared with, if any.
+            name: match text(index, "origin").as_deref() {
+                Some("c") => Some(name),
+                _ => {
+                    let columns = lowered(keyed.iter().map(|c| text(c, "name").unwrap_or_default()));
+                    let declared = declared(&sql_of("table", &table));
+                    declared
+                        .unique_names
+                        .into_iter()
+                        .find(|(of, _)| *of == columns)
+                        .map(|(_, name)| name)
+                }
+            },
             columns: keyed
                 .iter()
                 .map(|c| (text(c, "name").unwrap_or_default(), number(c, "desc") == 1))
@@ -362,10 +433,17 @@ fn read(database: &Path) -> Shape {
             true => rows.iter().map(|r| text(r, "to").unwrap_or_default()).collect(),
             false => primary_key(&target),
         };
+        let columns: Vec<String> = rows.iter().map(|r| text(r, "from").unwrap_or_default()).collect();
+        // SQLite's catalog doesn't keep a key's name; its CREATE TABLE does.
+        let named = declared(&sql_of("table", &table))
+            .foreign_key_names
+            .into_iter()
+            .find(|(of, to, _)| *of == lowered(columns.clone()) && *to == target.to_lowercase())
+            .map(|(_, _, name)| name);
         shape.foreign_keys.push(ForeignKey {
             table,
-            name: None,
-            columns: rows.iter().map(|r| text(r, "from").unwrap_or_default()).collect(),
+            name: named,
+            columns,
             target,
             references,
             on_delete: text(rows[0], "on_delete"),

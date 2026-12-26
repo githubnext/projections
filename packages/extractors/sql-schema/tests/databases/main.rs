@@ -25,7 +25,7 @@ mod run;
 mod shape;
 mod sqlite;
 
-use facts::{Divergence, diff};
+use facts::Divergence;
 use postgres::Postgres;
 use projections_extractor_sql_ddl::Dialect;
 use serde_json::{Value, json};
@@ -173,7 +173,7 @@ fn compare(engine: Engine, mut runner: Runner, version: u32, shown: &str) -> Str
             continue;
         }
         let database = runner.run(&replayed.files);
-        let divergences = diff(&model::shape(&replayed.extraction).facts(engine), &database.shape.facts(engine));
+        let divergences = shape::compare(&model::shape(&replayed.extraction), &database.shape, engine);
         ran.push(case.name.clone());
         found.push(Found {
             case: case.name,

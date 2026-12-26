@@ -15,6 +15,9 @@ CREATE TABLE people (
 );
 CREATE INDEX people_email_idx ON people (lower(email));
 CREATE INDEX people_team_idx ON people (team_id, id DESC);
+CREATE INDEX people_recent_idx ON people (id DESC NULLS LAST);
+CREATE INDEX z_idx ON people (email);
+CREATE INDEX a_idx ON people (email);
 ALTER TABLE people ADD COLUMN nickname varchar(40) DEFAULT '';
 ALTER TABLE people ALTER COLUMN nickname SET NOT NULL;
 ALTER TABLE people ALTER COLUMN email TYPE varchar(320);

@@ -183,7 +183,7 @@ fn constraint(shape: &mut Shape, data: &Value, label: &dyn Fn(&str) -> String) {
     let descending = |column: &str| {
         order
             .iter()
-            .any(|(name, order)| name.eq_ignore_ascii_case(column) && order.as_str().is_some_and(|o| o.eq_ignore_ascii_case("desc")))
+            .any(|(name, order)| name.eq_ignore_ascii_case(column) && order.as_str().is_some_and(descends))
     };
     shape.indexes.push(Index {
         table,
@@ -195,4 +195,13 @@ fn constraint(shape: &mut Shape, data: &Value, label: &dyn Fn(&str) -> String) {
         using: text(data, "using").filter(|using| !using.eq_ignore_ascii_case("btree")),
         nulls_not_distinct: flag(data, "nullsNotDistinct"),
     });
+}
+
+/// Whether a column's order, as the model records it (`DESC`, `desc nulls last`), sorts descending: by its first word,
+/// whatever it says of NULLs.
+fn descends(order: &str) -> bool {
+    order
+        .split_whitespace()
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("desc"))
 }

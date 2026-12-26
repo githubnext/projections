@@ -6,20 +6,20 @@ use crate::dialect::Dialect;
 use crate::schema::{Constraint, ForeignKey, same};
 use serde_json::{Value, json};
 
-const REFERENCE_CANDIDATES: &str = "\0sql-ddl:reference-candidates";
+const BOUND_KEY: &str = "\0sql-ddl:bound-key";
 const KEY_ID: &str = "\0sql-ddl:key-id";
 const LAST_KEY_ID: &str = "\0sql-ddl:last-key-id";
 
 impl Applier<'_, '_, '_> {
     pub(super) fn add_foreign_keys(&mut self, mut keys: Vec<ForeignKey>) {
         for key in &mut keys {
-            self.record_reference_candidates(key);
+            self.bind_reference(key);
         }
         self.schema.foreign_keys.extend(keys);
     }
 
     /// Take the snapshot when the foreign key is declared. Later indexes cannot change its binding.
-    pub(super) fn record_reference_candidates(&mut self, key: &mut ForeignKey) {
+    pub(super) fn bind_reference(&mut self, key: &mut ForeignKey) {
         if self.dialect != Dialect::Postgres {
             return;
         }
@@ -27,19 +27,16 @@ impl Applier<'_, '_, '_> {
         // A name can be reused on the same source line after a rename. Bind to the
         // constraint itself; the counter and IDs live only until Schema::finish.
         let target = &mut self.schema.tables[at];
-        let mut last = target.data.get(LAST_KEY_ID).and_then(Value::as_u64).unwrap_or_default();
-        let mut candidates = Vec::new();
-        for candidate in &mut target.constraints {
-            if supports_reference(candidate, key) {
-                let id = candidate.data.entry(KEY_ID).or_insert_with(|| {
-                    last += 1;
-                    json!(last)
-                });
-                candidates.push(id.clone());
-            }
+        // Explicit columns bind to the first eligible index, not every index
+        // covering those columns. An omitted list selects only the primary key.
+        if let Some(candidate) = target.constraints.iter_mut().find(|c| supports_reference(c, key)) {
+            let id = candidate.data.entry(KEY_ID).or_insert_with(|| {
+                let next = target.data.get(LAST_KEY_ID).and_then(Value::as_u64).unwrap_or_default() + 1;
+                target.data.insert(LAST_KEY_ID.to_owned(), json!(next));
+                json!(next)
+            });
+            key.data.insert(BOUND_KEY.to_owned(), id.clone());
         }
-        target.data.insert(LAST_KEY_ID.to_owned(), json!(last));
-        key.data.insert(REFERENCE_CANDIDATES.to_owned(), Value::Array(candidates));
     }
 
     /// PostgreSQL drops foreign keys that depend on this primary or unique key.
@@ -57,20 +54,11 @@ impl Applier<'_, '_, '_> {
                 if !same(&key.to, &target.name, self.schema.case_insensitive) {
                     return true;
                 }
-                let Some(candidates) = key.data.get(REFERENCE_CANDIDATES).and_then(Value::as_array) else {
+                let Some(bound) = key.data.get(BOUND_KEY) else {
                     ambiguous |= supports_reference(dropped, key);
                     return true;
                 };
-                if !dropped_id.is_some_and(|id| candidates.contains(id)) {
-                    return true;
-                }
-                // Later additions cannot support an existing FK. Earlier drops,
-                // however, can eliminate all other declaration-time candidates.
-                let multiple = candidates
-                    .iter()
-                    .any(|id| Some(id) != dropped_id && target.constraints.iter().any(|c| c.data.get(KEY_ID) == Some(id)));
-                ambiguous |= multiple;
-                multiple
+                dropped_id != Some(bound)
             });
         }
         if ambiguous {

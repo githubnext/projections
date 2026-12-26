@@ -72,9 +72,48 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     }
 }
 
+const ORIGINAL_PRIMARY: &str = "\0sql-ddl:original-primary";
+
+impl Applier<'_, '_, '_> {
+    /// Reserve the generated name at declaration, before the key enters the
+    /// lookup. A renamed table can still own the original backing index.
+    /// The replay name must never become an emitted constraint identifier.
+    pub(super) fn name_primary(&self, table: &str, key: &mut Constraint, pending_checks: &[String]) {
+        if self.dialect != Dialect::Postgres || key.name.is_some() {
+            return;
+        }
+        let (schema, local) = split(table);
+        let base = format!("{}_pkey", unquoted(local));
+        let mut name = base.clone();
+        let mut suffix = 0;
+        // Generated constraint names avoid existing constraints as well as
+        // relations. A named CHECK reserves a name here, but is not an index.
+        let occupied = |name: &str| {
+            let relation = crate::names::qualify(schema, &crate::names::quoted(name));
+            self.schema.tables.iter().any(|t| {
+                t.name == relation || (split(&t.name).0 == schema && t.constraints.iter().any(|c| drop_matches(c, &t.name, name, false)))
+            }) || self.schema.sequences.iter().any(|s| s.name == relation)
+                || self
+                    .schema
+                    .foreign_keys
+                    .iter()
+                    .any(|fk| split(&fk.from).0 == schema && fk.name.as_deref() == Some(name))
+        };
+        while pending_checks.contains(&name) || occupied(&name) {
+            suffix += 1;
+            name = format!("{base}{suffix}");
+        }
+        key.data.insert(ORIGINAL_PRIMARY.into(), name.into());
+    }
+}
+
 /// PostgreSQL names a primary key declared without a name `<table>_pkey`.
 pub(super) fn drop_matches(constraint: &Constraint, table: &str, name: &str, case_insensitive: bool) -> bool {
-    match &constraint.name {
+    match constraint
+        .name
+        .as_deref()
+        .or_else(|| constraint.data.get(ORIGINAL_PRIMARY)?.as_str())
+    {
         Some(stored) => same(stored, name, case_insensitive),
         None => constraint.kind == "primary-key" && name == format!("{}_pkey", unquoted(split(table).1)),
     }

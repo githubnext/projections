@@ -268,11 +268,19 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             return false;
         };
         if let Declaration::ForeignKey(key) = &mut declaration {
-            self.record_reference_candidates(key);
+            self.bind_reference(key);
+        } else if let Declaration::PrimaryKey(key) = &mut declaration {
+            self.name_primary(table, key, &[]);
         }
         let (dialect, schema) = (self.dialect, &mut *self.schema);
         let Some(at) = schema.find(table) else { return false };
-        declare(&mut schema.tables[at], &mut schema.foreign_keys, declaration, dialect);
+        let target = &mut schema.tables[at];
+        let later_primary = dialect == Dialect::Postgres && matches!(declaration, Declaration::PrimaryKey(_));
+        declare(target, &mut schema.foreign_keys, declaration, dialect);
+        // CREATE TABLE installs its primary index first. ALTER adds it after existing indexes.
+        if later_primary {
+            target.constraints.rotate_left(1);
+        }
         true
     }
 }

@@ -56,7 +56,10 @@ def _publish_report(encoded):
     try:
         _publish(encoded)
     except OSError as unpublished:
-        sys.stderr.write(f"error: the failure report could not be published: {unpublished}\n")
+        try:
+            sys.stderr.write(f"error: the failure report could not be published: {unpublished}\n")
+        except BaseException:  # noqa: BLE001, S110 - whatever logging raised, even a SystemExit(0), the extractor fails
+            pass
 
 
 def _write_stdout(encoded):

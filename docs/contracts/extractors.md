@@ -2,6 +2,7 @@
 
 Every extractor is a process of its own: it reads one JSON request on stdin,
 [publishes](extractor-result.md) one JSON extraction, and logs to stderr.
+Repository URLs are inert: nothing fetches, opens or links them.
 
 ```json
 {
@@ -250,8 +251,7 @@ valid-looking empty extraction.
 An extractor knows which of its tool's diagnostics is the failure; TypeScript,
 Roslyn and Go each nest or repeat theirs differently. So rather than leave the
 runner to pick a line of stderr, an extractor that understood why it failed
-reports it: it publishes one failure report, as it would an extraction, and
-exits nonzero.
+reports it: it publishes a failure report instead, and exits nonzero.
 
 ```json
 {"protocolVersion": 0,

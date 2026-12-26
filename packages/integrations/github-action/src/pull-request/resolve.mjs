@@ -311,8 +311,9 @@ const plan = {
       ? {
           run: baseRun,
           cli: producerTag(baseManifest),
-          // Partial: the runs it saw finish, so the comment command defers to one that finishes after (post.mjs).
-          ...(stacked.withheld?.length ? {withheld: stacked.withheld, finished: [...finished, ...stacked.finished]} : {}),
+          // An incomplete comparison defers to a base run that finished after these (post.mjs).
+          finished: [...finished, ...stacked.finished],
+          ...(stacked.withheld?.length ? {withheld: stacked.withheld} : {}),
         }
       : {
           missing,

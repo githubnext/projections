@@ -9,6 +9,7 @@ import path from 'node:path'
 import {gitHub} from '../github.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
 import {prArtifactLinks} from './artifacts.mjs'
+import {baseState} from './base-state.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
 import {comparisonIdentity, shownIdentity} from './identity.mjs'
 import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
@@ -77,7 +78,7 @@ async function baseRunFinishedSince() {
     if (error.status === 403 || error.status === 404) return false
     throw error
   }
-  const seen = new Set(index.base.finished ?? [])
+  const seen = new Set([index.base.run, ...(index.base.finished ?? [])])
   const workflowId = run.workflow_id
   const pushed = runs.filter(
     value =>
@@ -176,8 +177,8 @@ try {
     console.log(`The comment on pull request #${index.number} isn't waiting on ${index.head.head.slice(0, 7)}'s base; left as it is.`)
     process.exit(0)
   }
-  // In a stack, a comparison that left projections uncompared never replaces one that compared them all.
-  const partial = Boolean(index.base.withheld?.length)
+  // An incomplete comparison never replaces one that compared every projection.
+  const partial = baseState(index) === 'partial'
   if (partial && shown?.head === index.head.head && !['missing', 'partial'].includes(shown.base)) {
     console.log(`The comment on pull request #${index.number} already compares all of ${index.head.head.slice(0, 7)}; left as it is.`)
     process.exit(0)

@@ -276,10 +276,15 @@ export function comparisonNotices(comparison) {
 /** Whether a comparison failed because the two sides were extracted with different definitions. */
 export const redefined = message => /different projection definitions/u.test(message ?? '')
 
+/** An extraction was unavailable for comparison. @param {{status: string}} projection */
+export const incompleteProjection = ({status}) => status === 'not-produced' || status === 'unavailable' || status === 'withheld'
+
+/** Note to display alongside confirmed changes when some results are incomplete. @param {boolean} incomplete */
+export const comparisonCaveat = incomplete => (incomplete ? ['', 'Some projections could not be compared. See their results below.'] : [])
+
 /** Whether the comparison has anything to show: else the sticky comment is deleted. */
 export function notable(index) {
-  // A projection the pull request below's run supplied no comparable base for may have changed: the comment says so.
-  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || projection.status === 'withheld')
+  return Boolean(index.base?.missing) || index.projections.some(projection => projection.notable || incompleteProjection(projection))
 }
 
 /** A projection's interactive viewer, with html: `<id>.html`. */

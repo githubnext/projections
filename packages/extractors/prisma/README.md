@@ -90,9 +90,8 @@ belongs to that line. The built-in draws no docs; a stage reads them.
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
-`schema`, the `entities`, `relationships` and more `metadata`, the `budget` its
-conventions' hooks share and the entities as `drawn` before them, which those
-hooks see. `defaults(options)` is, in order:
+`schema`, the `entities`, `relationships` and more `metadata`.
+`defaults(options)` is, in order:
 
 | Stage                       | What it does                                                                                                                        |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -109,8 +108,8 @@ conventions stage the definition's field conventions of `Options`, which
 `options(definition)` reads once from the definition's inputs, conventions
 included; no stage reads the inputs while it runs. The files stage and
 `schema_files` check the schemas as the inputs are checked, and the conventions
-stage and a convention's own stage (`conventions::tag`, `conventions::hook`,
-`conventions::stage`) check their fields as the definition's conventions are
+stage and a convention's own stage (`conventions::tag`, `conventions::stage`)
+check their fields as the definition's conventions are
 checked (`conventions::check_fields`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
@@ -121,12 +120,11 @@ after `resolve`, or annotate the entities after `entities`. With
 
 ## Conventions
 
-The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+The built-in's conventions (`inputs.conventions`; see the
 [`prisma-schema` README](../prisma-schema/README.md#conventions)) are the
 `conventions` module: `conventions::read` checks a definition's, and each one
-builds a stage, `conventions::tag(key, on, tag)` for a documentation tag and
-`conventions::hook(key, on, source)` for a CEL hook, which a custom extractor
-composes as it would its own. The `conventions` stage runs a definition's. The
+builds a stage, `conventions::tag(key, on, tag)` for a documentation tag, which
+a custom extractor composes as it would its own. The `conventions` stage runs a definition's. The
 extension conformance test checks each against the hand-written stage it stands
 for.
 

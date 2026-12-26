@@ -1,6 +1,7 @@
 //! The model's side: a case replayed through sql-schema's own pipeline, which records the SQL it applied, file by file,
 //! so the database runs exactly what the model read; and the extraction read back into a [`Shape`].
 
+use crate::expressions::written_order;
 use crate::shape::{Check, Column, Enum, ForeignKey, Index, Shape, Table};
 use projections_extractor_sdk::{repository_files, testing};
 use projections_extractor_sql_ddl::{Dialect, STAGE_APPLY, Stage, defaults, extract};
@@ -180,28 +181,21 @@ fn constraint(shape: &mut Shape, data: &Value, label: &dyn Fn(&str) -> String) {
         _ => return,
     };
     let order = data.get("order").and_then(Value::as_object).cloned().unwrap_or_else(Map::new);
-    let descending = |column: &str| {
+    let ordered = |column: &str| {
         order
             .iter()
-            .any(|(name, order)| name.eq_ignore_ascii_case(column) && order.as_str().is_some_and(descends))
+            .find(|(name, _)| name.eq_ignore_ascii_case(column))
+            .and_then(|(_, order)| order.as_str())
+            .map_or_else(String::new, written_order)
     };
     shape.indexes.push(Index {
         table,
         kind,
         name,
-        columns: strings(data, "columns").into_iter().map(|c| (c.clone(), descending(&c))).collect(),
+        columns: strings(data, "columns").into_iter().map(|c| (c.clone(), ordered(&c))).collect(),
         expression: text(data, "expression"),
         predicate: text(data, "where"),
         using: text(data, "using").filter(|using| !using.eq_ignore_ascii_case("btree")),
         nulls_not_distinct: flag(data, "nullsNotDistinct"),
     });
-}
-
-/// Whether a column's order, as the model records it (`DESC`, `desc nulls last`), sorts descending: by its first word,
-/// whatever it says of NULLs.
-fn descends(order: &str) -> bool {
-    order
-        .split_whitespace()
-        .next()
-        .is_some_and(|word| word.eq_ignore_ascii_case("desc"))
 }

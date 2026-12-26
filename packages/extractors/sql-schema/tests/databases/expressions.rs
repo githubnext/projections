@@ -70,7 +70,13 @@ fn ordering(item: &str) -> (&str, String) {
     if !descending {
         strip("ASC");
     }
-    let nulls_first = nulls.unwrap_or(descending);
+    (rest, order(descending, nulls))
+}
+
+/// An index column's order as both sides compare it: ` desc` when descending, and where its NULLs go only when that
+/// isn't the direction's own (last ascending, first descending, where `nulls_first` is `None`).
+pub fn order(descending: bool, nulls_first: Option<bool>) -> String {
+    let nulls_first = nulls_first.unwrap_or(descending);
     let mut order = String::new();
     if descending {
         order.push_str(" desc");
@@ -78,7 +84,12 @@ fn ordering(item: &str) -> (&str, String) {
     if nulls_first != descending {
         order.push_str(if nulls_first { " nulls first" } else { " nulls last" });
     }
-    (rest, order)
+    order
+}
+
+/// An index column's order as the model records it (`DESC`, `desc nulls last`), compared ([`order`]).
+pub fn written_order(written: &str) -> String {
+    ordering(&format!("column {written}")).1
 }
 
 /// `text` split at its commas outside parentheses, brackets (`ARRAY[a, b]`) and quotes.
@@ -113,7 +124,29 @@ fn name(ident: &Ident) -> String {
 /// (`CAST('1' AS INTEGER)` is an integer, `'1'` text). An explicit cast without modifiers (`::integer`) is taken for a
 /// coercion too, so a model that loses one isn't caught.
 fn coercion(data_type: &DataType, engine: Engine) -> bool {
-    engine == Engine::Postgres && !data_type.to_string().contains('(')
+    // `char` and `bit` alone are one long: a cast to one truncates.
+    const SIZED: [&str; 3] = ["char", "character", "bit"];
+    let written = data_type.to_string().to_lowercase();
+    engine == Engine::Postgres && !written.contains('(') && !SIZED.contains(&written.as_str())
+}
+
+/// Whether a PostgreSQL type is a number's, so a quoted number cast to it (`'-1'::integer`, which is how PostgreSQL
+/// writes a negative one) is that number.
+fn numeric(data_type: &str) -> bool {
+    const NUMBERS: [&str; 6] = ["integer", "bigint", "smallint", "numeric", "real", "double precision"];
+    let canonical = postgres_type(data_type);
+    NUMBERS
+        .iter()
+        .any(|number| canonical == *number || canonical.starts_with(&format!("{number}(")))
+}
+
+/// A quoted number as the number it stands for: `'001'` is `1`, `'-1.50'` is `-1.50`; `None` for other text.
+fn number(text: &str) -> Option<String> {
+    text.parse::<f64>().ok()?;
+    Some(match text.parse::<i128>() {
+        Ok(integer) => integer.to_string(),
+        Err(_) => text.trim().to_owned(),
+    })
 }
 
 /// `expression` without the parentheses around it, or the coercions ([`coercion`]).
@@ -132,7 +165,13 @@ fn binary(left: &str, op: &str, right: &str) -> String {
 fn print(expression: &Expr, engine: Engine) -> String {
     match expression {
         Expr::Nested(_) => print(bare(expression, engine), engine),
-        Expr::Cast { expr, data_type, .. } if coercion(data_type, engine) => print(bare(expression, engine), engine),
+        // A quoted number cast to a number's type is the number.
+        Expr::Cast { expr, data_type, .. }
+            if engine == Engine::Postgres && numeric(&data_type.to_string()) && quoted_number(bare(expr, engine)).is_some() =>
+        {
+            quoted_number(bare(expr, engine)).unwrap_or_default()
+        }
+        Expr::Cast { data_type, .. } if coercion(data_type, engine) => print(bare(expression, engine), engine),
         Expr::Cast { expr, data_type, .. } => {
             let data_type = match engine {
                 Engine::Postgres => postgres_type(&data_type.to_string()),
@@ -146,7 +185,7 @@ fn print(expression: &Expr, engine: Engine) -> String {
         }
         Expr::Identifier(ident) => name(ident),
         Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
-        Expr::Value(value) => literal(&value.value, engine),
+        Expr::Value(value) => literal(&value.value),
         Expr::BinaryOp { left, op, right } => binary(&print(left, engine), &op.to_string().to_lowercase(), &print(right, engine)),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
@@ -216,11 +255,31 @@ fn in_list(expression: &Expr, list: &[Expr], negated: bool, engine: Engine) -> S
     format!("({} {not}in ({}))", print(expression, engine), items.join(", "))
 }
 
-fn literal(value: &Value, engine: Engine) -> String {
+/// The number a quoted number stands for, when `expression` is one.
+fn quoted_number(expression: &Expr) -> Option<String> {
+    match expression {
+        Expr::Value(value) => match &value.value {
+            Value::SingleQuotedString(text) => number(text),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// A column's default as both sides compare it ([`canonical`]): a quoted number the default of a column of a number's
+/// type is the number, as PostgreSQL stores it (`DEFAULT '001'` on an `integer` is `1`).
+pub fn canonical_default(text: &str, engine: Engine, data_type: &str) -> String {
+    let unquoted = text.trim().strip_prefix('\'').and_then(|rest| rest.strip_suffix('\''));
+    match unquoted.and_then(number) {
+        Some(number) if engine == Engine::Postgres && numeric(data_type) => number,
+        _ => canonical(text, engine),
+    }
+}
+
+fn literal(value: &Value) -> String {
     match value {
         Value::Number(number, _) => number.to_string(),
-        // PostgreSQL quotes a negative number it casts (`'-1'::integer`); in SQLite, `'1'` is text and `1` an integer.
-        Value::SingleQuotedString(text) if engine == Engine::Postgres && text.parse::<f64>().is_ok() => text.clone(),
+        // A string stays one, whatever it holds: `'1'` is text; one a number's type casts is read in `print`.
         Value::SingleQuotedString(text) => format!("'{}'", text.replace('\'', "''")),
         Value::Boolean(flag) => flag.to_string(),
         Value::Null => "null".to_owned(),
@@ -264,6 +323,7 @@ mod tests {
         );
         same("((n >= 1) AND (n <= 5))", "n BETWEEN 1 AND 5");
         same("'-1'::integer", "-1");
+        same("'1.50'::numeric", "1.50");
         same("'It''s'::text", "'It''s'");
         same("CURRENT_TIMESTAMP", "current_timestamp");
         same("length((code)::character(1))", "length(code::char(1))");
@@ -279,6 +339,16 @@ mod tests {
         assert_ne!(postgres("(a OR b) AND c"), postgres("a OR (b AND c)"));
         assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
         assert_ne!(postgres("length(code::char(1))"), postgres("length(code::text)"));
+        assert_ne!(postgres("length(code::char)"), postgres("length(code::text)"));
+        assert_ne!(postgres("'1'::text"), postgres("1"));
+        assert_eq!(
+            canonical_default("'001'", Engine::Postgres, "integer"),
+            canonical("1", Engine::Postgres)
+        );
+        assert_ne!(
+            canonical_default("'001'", Engine::Postgres, "text"),
+            canonical("1", Engine::Postgres)
+        );
         assert_ne!(
             postgres("CASE WHEN (a OR b) AND c THEN 1 ELSE 0 END"),
             postgres("CASE WHEN a OR (b AND c) THEN 1 ELSE 0 END")

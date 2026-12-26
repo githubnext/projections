@@ -1,7 +1,7 @@
 //! Shape: a schema as either side reads it, before it's normalized; [`Shape::facts`] brings it to [`Facts`] the same
 //! way for both, so the model and a database are compared by the same paths.
 
-use crate::expressions::{canonical, canonical_list};
+use crate::expressions::{canonical, canonical_default, canonical_list};
 use crate::facts::{Facts, NAME, action, identifier, postgres_type, qualified, spelled};
 
 /// The database engine a schema is in.
@@ -58,8 +58,8 @@ pub struct Index {
     /// `primary-key`, `unique` or `index`.
     pub kind: &'static str,
     pub name: Option<String>,
-    /// Each column, and whether it's in descending order.
-    pub columns: Vec<(String, bool)>,
+    /// Each column, and its order ([`crate::expressions::order`]): ` desc`, ` nulls first`, or nothing.
+    pub columns: Vec<(String, String)>,
     /// An expression index's column list, as one expression.
     pub expression: Option<String>,
     pub predicate: Option<String>,
@@ -127,7 +127,7 @@ impl Shape {
                 let at = facts.set(format!("{name} / column {}", identifier(&column.name)), data_type);
                 facts.set(format!("{at} / nullable"), if column.nullable { YES } else { "no" });
                 if let Some(default) = &column.default {
-                    facts.set(format!("{at} / default"), canonical(default, engine));
+                    facts.set(format!("{at} / default"), canonical_default(default, engine, &column.data_type));
                 }
                 if column.auto {
                     facts.set(format!("{at} / auto"), YES);
@@ -166,10 +166,7 @@ impl Shape {
                 None => index
                     .columns
                     .iter()
-                    .map(|(column, descending)| match descending {
-                        true => format!("{} desc", identifier(column)),
-                        false => identifier(column),
-                    })
+                    .map(|(column, order)| format!("{}{order}", identifier(column)))
                     .collect::<Vec<_>>()
                     .join(", "),
             };

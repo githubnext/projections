@@ -2,6 +2,7 @@
 //! (`sqlite_master` and the `table_xinfo`, `index_list`, `index_xinfo` and `foreign_key_list` pragmas) and from the
 //! `CREATE` statements SQLite keeps, as it has rewritten them.
 
+use crate::expressions::order;
 use crate::run::{Ran, output};
 use crate::shape::{Check, Column, ForeignKey, Index, Shape, Table};
 use projections_extractor_sql_ddl::sqlparser::ast::{
@@ -35,10 +36,9 @@ impl Sqlite {
     }
 
     pub fn new() -> Self {
-        Sqlite {
-            directory: tempfile::tempdir().expect("a temporary directory"),
-            count: 0,
-        }
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        std::fs::write(init(&directory.path().join("case.sqlite")), "").expect("an empty startup file");
+        Sqlite { directory, count: 0 }
     }
 
     /// The engine's version, for the report.
@@ -65,6 +65,8 @@ impl Sqlite {
         for (path, sql) in files {
             let mut child = Command::new(PROGRAM)
                 .arg("-batch")
+                .arg("-init")
+                .arg(init(&database))
                 // SQLite's own default, which Apple's build changes: a rename rewrites the references to it.
                 .args(["-cmd", "PRAGMA legacy_alter_table = OFF"])
                 .arg(&database)
@@ -93,9 +95,22 @@ impl Sqlite {
     }
 }
 
+/// The empty startup file beside `database` the shell reads instead of the user's `~/.sqliterc`, whose settings
+/// (`.bail on`) and output (`.print`) would change what it runs and says.
+fn init(database: &Path) -> std::path::PathBuf {
+    database.with_file_name("empty.sqliterc")
+}
+
 /// The rows a query returns, by `sqlite3 -json`.
 fn query(database: &Path, sql: &str) -> Vec<Value> {
-    let out = output(Command::new(PROGRAM).arg("-json").arg(database).arg(sql));
+    let out = output(
+        Command::new(PROGRAM)
+            .arg("-init")
+            .arg(init(database))
+            .arg("-json")
+            .arg(database)
+            .arg(sql),
+    );
     match out.trim().is_empty() {
         true => vec![],
         false => serde_json::from_str::<Value>(&out)
@@ -347,7 +362,8 @@ fn read(database: &Path) -> Shape {
     let primary_key = |table: &str| -> Vec<String> {
         let mut key: Vec<(i64, String)> = columns
             .iter()
-            .filter(|c| text(c, "tbl").as_deref() == Some(table) && number(c, "pk") > 0)
+            // SQLite's names are case-insensitive: a key's target may be written `parents` for `Parents`.
+            .filter(|c| text(c, "tbl").is_some_and(|t| t.eq_ignore_ascii_case(table)) && number(c, "pk") > 0)
             .map(|c| (number(c, "pk"), text(c, "name").unwrap_or_default()))
             .collect();
         key.sort();
@@ -418,7 +434,7 @@ fn read(database: &Path) -> Shape {
                         table: quoted(&name),
                         kind: "primary-key",
                         name: declared.key_name.clone(),
-                        columns: key.into_iter().map(|c| (c, false)).collect(),
+                        columns: key.into_iter().map(|c| (c, String::new())).collect(),
                         expression: None,
                         predicate: None,
                         using: None,
@@ -477,7 +493,7 @@ fn read(database: &Path) -> Shape {
             },
             columns: keyed
                 .iter()
-                .map(|c| (text(c, "name").unwrap_or_default(), number(c, "desc") == 1))
+                .map(|c| (text(c, "name").unwrap_or_default(), order(number(c, "desc") == 1, None)))
                 .collect(),
             expression: expression_index.then_some(list),
             predicate: predicate.filter(|_| number(index, "partial") == 1),

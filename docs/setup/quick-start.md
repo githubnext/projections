@@ -97,6 +97,17 @@ changes touched most, counted from Git without extracting anything, and lists
 the rest as not swept along with those counts. Pass `--all` to sweep every
 candidate, or `-p <id>` to sweep the ones you name.
 
+A few extractors that read one library at a time (`python-public-api`,
+`php-public-api`) are proposed for at most eight libraries below the root. They
+propose the libraries most likely to be published first: those outside test,
+fixture, example, docs and vendored directories, then those whose manifest names
+them, then shallower ones, then those with more source files, then by path.
+Explore lists the rest as not proposed, each with where it ranked and why.
+Extractors that read one project's dependencies at a time
+(`python-dependencies`, `bundler-dependencies`, `mix-dependencies`) are proposed
+for at most eight projects below the root the same way, ranking those that track
+a lockfile before those that don't instead of by source files.
+
 Each projection is tried only on changes that touch the files it reads: one that
 declares `execution.scope` the changes to the paths it names, and any other the
 changes to its relevance hints, the files its definition's `relevance` names.
@@ -107,8 +118,10 @@ rest of the application. A projection without hints, such as one of a custom
 extractor that may read any file, sweeps every change. The sweep says how many
 changes it sampled of those touching each one (`sampled 5 of 49 touching`), and
 judges it by both: a projection that changes whenever its rarely touched files
-do is still rare. A projection that no change touched is quiet, unless every
-extraction the sweep made of it failed: then it is `blocked` (below).
+do is still rare, and its note says why
+(`changes on every change to its files, and only 18 of 296 changes touch them`).
+A projection that no change touched is quiet, unless every extraction the sweep
+made of it failed: then it is `blocked` (below).
 
 Relevance hints are only hints: they never limit what an extractor reads. So a
 projection sampled by them is also tried on a few changes that touch none of
@@ -138,9 +151,13 @@ Each projection gets one of these signals, listed best first:
 A projection whose every extraction failed, counting the changes outside its
 relevance hints, gets no signal: its status is `blocked`, with its first error.
 It can't run here as defined, whether or not explore predicted what it needs, so
-it is never `ready` and `quiet`, and `adopt` skips it. A projection that fails
-the same way on 3 consecutive revisions has the rest of its revisions skipped,
-by the sweep and by `adopt` alike, and each says so in a note.
+it is never `ready` and `quiet`, and `adopt` skips it, as it skips a candidate
+with a need explore marks blocking: it adopts the others, names each it skipped
+and why, and exits with status 1. A projection that fails the same way on 3
+consecutive revisions, or whose comparisons fail the same way on 3 consecutive
+changes (its comparator running out of memory, say), has the rest of its
+revisions skipped, by the sweep and by `adopt` alike, and each says so in a
+note.
 
 Explore also proposes a projection as `blocked`, without sweeping it, when it
 can tell the projection can't read what it should as proposed, and its blocking

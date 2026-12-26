@@ -46,6 +46,11 @@ teams whose schema is SQL rather than an ORM's models.
 It's files-only (`access: files`): it reads the SQL and never runs it, connects
 to a database or runs the migration tool, so it needs no trust.
 
+It reads each file as UTF-8, or as UTF-16 when it starts with UTF-16's byte
+order mark (SQL Server Management Studio saves scripts so), past a leading byte
+order mark (SSDT and other Windows editors start UTF-8 files with one). Any
+other file that isn't UTF-8 fails the extraction, asking for UTF-8.
+
 ## Migration layouts
 
 | Layout           | Files and order                                                                                                                                                                                                                                   |
@@ -191,11 +196,15 @@ sequences are listed in `metadata.sequences`. Anything else (functions,
 procedures, triggers, policies, rows changed by `INSERT` or `UPDATE`, and
 statements the parser can't read) is listed in `metadata.skipped` with its
 `source`, `line`, `kind` and first line, up to 500 (`metadata.skippedCount`
-counts them all). The first 20 are diagnostics, and one more sums up the rest. A
-file that can't be tokenized at all (an unclosed string) is a note, and the
-files after it are still applied. A change to something that doesn't exist
-(dropping a missing table, adding a column twice) is a note in `metadata.notes`
-and a diagnostic, never a failure.
+counts them all). A `CREATE TABLE` or `ALTER TABLE` it can't read leaves a table
+missing or wrong, so past 500 it takes the place of the last other statement
+listed, and it comes first among the 20 that are diagnostics (one more sums up
+the rest) and among the kinds the limitation counts. A statement's `kind` is
+named from its first word, past a stray character before it. A file that can't
+be tokenized at all (an unclosed string) is a note, and the files after it are
+still applied. A change to something that doesn't exist (dropping a missing
+table, adding a column twice) is a note in `metadata.notes` and a diagnostic,
+never a failure.
 
 **Unknown column types.** A column whose type the dialect doesn't have and
 nothing declares is a diagnostic, and is listed in `metadata.unknownTypes` with
@@ -250,13 +259,20 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
   name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
-  unnamed one by its expression or columns. Data: `table`, `type`
-  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
-  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
-  `deferrable` and `notValid` as declared; a foreign key's `target`,
-  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
-  ...).
+  unnamed one by its expression or columns. The first unnamed index keeps that
+  ID; later collisions use the normalized predicate (empty for a plain index).
+  Removing or reordering the first declaration can therefore change which index
+  owns the original ID. For example, v0.12.0 recorded only the first of two
+  unnamed indexes on `t(x)` with predicates `x > 0` and `x < 0`. Comparing that
+  extraction with a new one can report an unchanged index as added or miss the
+  removal of the second index. Re-extract both revisions with the same updated
+  CLI when indexes collide; the old extraction lacks that history. Data:
+  `table`, `type` (`primary-key`, `unique`, `index`, `check`, `exclusion` or
+  `foreign-key`), `columns`, `databaseName`, and `expression`, `where`, `using`,
+  `include`, `order`, `collation`, `opclass`, `length`, `indexType`,
+  `nullsNotDistinct`, `deferrable` and `notValid` as declared; a foreign key's
+  `target`, `references`, `onDelete` and `onUpdate` (`cascade`, `set null`,
+  `restrict`, ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the
@@ -271,7 +287,7 @@ Teams often encode conventions in their SQL that no database knows: an owner in
 a comment above each table, a tag beside each column that holds personal data, a
 helper function their migrations call. Read them with a stage of your own on top
 of the built-in. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your stages. It draws
+runs the library's `run` with the default composition and your stages. It draws
 every table, column and key the built-in draws, under the same IDs, plus what
 your stages add:
 
@@ -294,7 +310,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags]))
+    projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [tags]))
 }
 ```
 

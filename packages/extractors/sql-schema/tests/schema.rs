@@ -14,6 +14,43 @@ fn write(root: &Path, path: &str, text: impl AsRef<[u8]>) {
     fs::write(full, text).unwrap();
 }
 
+#[test]
+fn postgres_partial_index_ids_preserve_the_first_and_ignore_predicate_spacing() {
+    let base = "constraint:table%3At/index/%5B%22x%22%5D";
+    let ids = |rest: &str| {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!("CREATE TABLE t(x int); CREATE INDEX ON t(x) WHERE x > 0; {rest}"),
+            )],
+            json!({"dialect":"postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let mut ids: Vec<_> = entities(&extraction).keys().filter(|id| id.starts_with(base)).cloned().collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(""), [base]);
+    let pair = ids("CREATE INDEX ON t(x) WHERE x<0;");
+    assert_eq!(pair.len(), 2);
+    assert_eq!(pair[0], base);
+    assert_eq!(pair, ids("CREATE INDEX ON t(x) WHERE (x  <  0);"));
+    assert_ne!(pair, ids("CREATE INDEX ON t(x) WHERE x < -1;"));
+    assert_eq!(ids("CREATE INDEX ON t(x);").len(), 2);
+    let compound = |predicate: &str| ids(&format!("CREATE INDEX ON t(x) WHERE {predicate};"));
+    assert_eq!(compound("((x < 0) AND (x > -5))"), compound("x < 0 AND x > -5"));
+    // A third term makes the left operand a boolean subtree. Keep its grouping, not comparison wrappers.
+    for (plain, wrapped) in [
+        ("x > 0 AND x < 5 AND x <> 3", "((x > 0) AND (x < 5) AND (x <> 3))"),
+        ("x < 0 OR x > 5 OR x = 3", "((x < 0) OR (x > 5) OR (x = 3))"),
+        ("(x < 0 OR x > 2) AND x < 4", "(((x < 0) OR (x > 2)) AND (x < 4))"),
+        ("x < 4 AND (x < 0 OR x > 2)", "(x < 4) AND ((x < 0) OR (x > 2))"),
+    ] {
+        assert_eq!(compound(plain), compound(wrapped), "{plain}");
+    }
+    assert_ne!(compound("(x < 0 OR x > 2) AND x < 4"), compound("x < 0 OR x > 2 AND x < 4"));
+}
+
 /// The extraction of `files` with `inputs`, and its diagnostics.
 fn extract(files: &[(&str, impl AsRef<[u8]>)], inputs: Value) -> (Value, String) {
     let root = tempfile::tempdir().unwrap();
@@ -131,7 +168,35 @@ fn statements_it_cannot_read_are_listed_with_bounded_diagnostics() {
         "{diagnostics}"
     );
     assert!(metadata["limitations"].as_array().unwrap().contains(&json!(
-        "31 statements aren't read (30 CREATE FUNCTION, 1 CREATE TABLE); metadata.skipped lists each."
+        "31 statements aren't read (1 CREATE TABLE, 30 CREATE FUNCTION); metadata.skipped lists each."
+    )));
+}
+
+#[test]
+fn a_table_it_cannot_read_is_listed_before_any_number_of_procedures() {
+    let procedures: String = (0..600)
+        .map(|n| format!("CREATE PROCEDURE [dbo].[P{n}] AS BEGIN SELECT {n} END\nGO\n"))
+        .collect();
+    // A zero-width space pasted before a statement, which no database reads, comes before its first word.
+    let tables = "CREATE TABLE [dbo].[Read] ([Id] INT NOT NULL)\nGO\n\u{200b}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)\nGO\n";
+    let (extraction, diagnostics) = extract(
+        &[("db/1_procedures.sql", procedures.as_str()), ("db/2_tables.sql", tables)],
+        json!({"schema": ["db/1_procedures.sql", "db/2_tables.sql"], "dialect": "sqlserver"}),
+    );
+    assert!(entities(&extraction).contains_key("table:Read"));
+    let metadata = &extraction["metadata"];
+    assert_eq!(metadata["skippedCount"], 601);
+    let listed = metadata["skipped"].as_array().unwrap();
+    assert_eq!(listed.len(), 500);
+    let table = json!({"source": "db/2_tables.sql", "line": 3, "kind": "CREATE TABLE", "text": "\u{200b}CREATE TABLE [dbo].[Unread] ([Id] INT NOT NULL)"});
+    assert_eq!(listed.last(), Some(&table), "{}", metadata["skipped"]);
+    let first = diagnostics.lines().find(|line| line.contains("not a schema statement")).unwrap();
+    assert!(
+        first.starts_with("db/2_tables.sql:3: not a schema statement Projections reads (CREATE TABLE)"),
+        "{diagnostics}"
+    );
+    assert!(metadata["limitations"].as_array().unwrap().contains(&json!(
+        "601 statements aren't read (1 CREATE TABLE, 600 CREATE PROCEDURE); metadata.skipped lists each."
     )));
 }
 
@@ -578,6 +643,163 @@ fn reads_sqlite_and_mysql_keys_as_their_databases_do() {
 }
 
 #[test]
+fn sqlite_column_edits_do_not_freeze_implicit_references_before_a_rebuild() {
+    for edit in ["", "ALTER TABLE p DROP COLUMN x;", "ALTER TABLE p RENAME COLUMN x TO y;"] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(old_id INT PRIMARY KEY, x TEXT);
+CREATE TABLE c(pid INT REFERENCES p, fixed INT REFERENCES p(old_id));
+{edit}
+CREATE TABLE p_new(new_id INT PRIMARY KEY, old_id INT UNIQUE);
+DROP TABLE p;
+ALTER TABLE p_new RENAME TO p;"
+                ),
+            )],
+            json!({"dialect":"sqlite"}),
+        );
+        assert!(diagnostics.is_empty(), "{edit}: {diagnostics}");
+        let all = entities(&extraction);
+        for (column, expected) in [("pid", "new_id"), ("fixed", "old_id")] {
+            let key = all
+                .values()
+                .find(|e| e["data"]["type"] == "foreign-key" && e["data"]["columns"] == json!([column]))
+                .unwrap();
+            assert_eq!(key["data"]["references"], json!([expected]), "{edit}: {column}");
+        }
+        assert!(dangling(&extraction).is_empty());
+    }
+}
+
+#[test]
+fn sqlite_implicit_references_follow_the_replacement_primary_key() {
+    for ddl in [
+        "DROP TABLE p; CREATE TABLE p(b INTEGER PRIMARY KEY);",
+        "CREATE TABLE tmp(b INTEGER PRIMARY KEY); DROP TABLE p; ALTER TABLE tmp RENAME TO p;",
+    ] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!("CREATE TABLE p(a INTEGER PRIMARY KEY); CREATE TABLE c(x INTEGER REFERENCES p); {ddl}"),
+            )],
+            json!({"dialect": "sqlite"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let all = entities(&extraction);
+        let fk = all.values().find(|e| e["data"]["type"] == "foreign-key").unwrap();
+        assert_eq!(fk["data"]["references"], json!(["b"]));
+        assert_eq!(fk["data"]["target"], "table:p");
+        assert!(dangling(&extraction).is_empty());
+    }
+}
+
+#[test]
+fn sqlite_missing_parent_does_not_prevent_renaming_or_dropping_the_child() {
+    for (ddl, count) in [("ALTER TABLE c RENAME TO c2;", 1), ("DROP TABLE c;", 0)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!("CREATE TABLE p(id int PRIMARY KEY); CREATE TABLE c(x int REFERENCES p(id)); DROP TABLE p; {ddl}"),
+            )],
+            json!({"dialect": "sqlite"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let all = entities(&extraction);
+        let keys: Vec<_> = all.values().filter(|e| e["data"]["type"] == "foreign-key").collect();
+        assert_eq!(keys.len(), count);
+        if let Some(fk) = keys.first() {
+            assert_eq!(fk["data"]["table"], "table:c2");
+            assert_eq!(fk["data"].get("target"), Some(&Value::Null));
+            assert_eq!(fk["data"]["references"], json!(["id"]));
+        }
+        assert!(dangling(&extraction).is_empty());
+    }
+}
+
+#[test]
+fn postgres_dropping_a_parent_with_cascade_still_removes_incoming_keys() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int PRIMARY KEY); CREATE TABLE c(x int REFERENCES p(id)); DROP TABLE p CASCADE;",
+        )],
+        json!({"dialect":"postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let all = entities(&extraction);
+    assert!(all.contains_key("table:c"));
+    assert!(!all.values().any(|e| e["data"]["type"] == "foreign-key"));
+}
+
+#[test]
+fn sqlite_duplicate_table_replay_keeps_the_child_declaration_with_a_diagnostic() {
+    // SQLite rejects duplicate CREATE TABLE. The extractor reports it and replays the replacement.
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(x INTEGER REFERENCES p(id)); CREATE TABLE p(code TEXT);",
+        )],
+        json!({"dialect":"sqlite"}),
+    );
+    assert!(diagnostics.contains("replaces"), "{diagnostics}");
+    assert!(
+        entities(&extraction)
+            .values()
+            .any(|e| e["data"]["type"] == "foreign-key" && e["data"]["references"] == json!(["id"]))
+    );
+    assert!(dangling(&extraction).is_empty());
+}
+
+#[test]
+fn sqlite_child_foreign_key_survives_replacing_its_parent() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "PRAGMA foreign_keys = OFF;
+CREATE TABLE parents (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE children (parent_id INTEGER REFERENCES parents(id));
+CREATE TABLE parents_new (id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT);
+DROP TABLE parents;
+ALTER TABLE parents_new RENAME TO parents;
+PRAGMA foreign_keys = ON;",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("column:table%3Aparents/code"));
+    let key = tables
+        .values()
+        .find(|e| e["data"]["type"] == "foreign-key")
+        .expect("child declaration survives");
+    assert_eq!(key["data"]["columns"], json!(["parent_id"]));
+    assert_eq!(key["data"]["target"], "table:parents");
+    assert_eq!(key["data"]["references"], json!(["id"]));
+    assert_eq!(dangling(&extraction), Vec::<String>::new());
+}
+
+#[test]
+fn sqlite_drop_table_removes_only_foreign_keys_declared_by_the_dropped_table() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE parent (id INTEGER PRIMARY KEY, self_id INTEGER REFERENCES parent(id));
+CREATE TABLE child (parent_id INTEGER CONSTRAINT child_fk REFERENCES parent(id));
+DROP TABLE parent;",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    assert_eq!(tables.values().filter(|e| e["data"]["type"] == "foreign-key").count(), 1);
+    // Locate by the declaring table instead of depending on inline-name handling.
+    let key = tables.values().find(|e| e["data"]["type"] == "foreign-key").unwrap();
+    assert_eq!(key["data"]["table"], "table:child");
+    assert_eq!(dangling(&extraction), Vec::<String>::new());
+}
+
+#[test]
 fn keeps_two_keys_from_the_same_columns_to_one_table() {
     let (extraction, _) = extract(
         &[(
@@ -591,6 +813,87 @@ fn keeps_two_keys_from_the_same_columns_to_one_table() {
         .filter(|e| e["data"]["type"] == "foreign-key")
         .count();
     assert_eq!(keys, 2);
+}
+
+#[test]
+fn reads_the_table_lists_sql_server_accepts_without_a_comma_or_with_one_too_many() {
+    let files = [
+        // No comma between the last column and a table constraint.
+        (
+            "Sql/dbo/Tables/T3.sql",
+            "CREATE TABLE [dbo].[T3] (\n    [Id] INT NOT NULL\n    CONSTRAINT [PK_T3] PRIMARY KEY CLUSTERED ([Id] ASC)\n);\n",
+        ),
+        // A comma after the last table constraint.
+        (
+            "Sql/dbo/Tables/T4.sql",
+            "CREATE TABLE [dbo].[T4] (\n    [Id] INT NOT NULL,\n    [T3Id] INT NOT NULL,\n    CONSTRAINT [PK_T4] PRIMARY KEY CLUSTERED ([Id] ASC),\n    CONSTRAINT [FK_T4_T3] FOREIGN KEY ([T3Id]) REFERENCES [dbo].[T3] ([Id]) ON DELETE CASCADE,\n);\n",
+        ),
+        (
+            "Sql/dbo/Tables/T5.sql",
+            "CREATE TABLE [dbo].[T5] (\n    [Id] INT NOT NULL,\n    [Flag] BIT NOT NULL CONSTRAINT [DF_T5_Flag] DEFAULT (0),\n    CONSTRAINT [PK_T5] PRIMARY KEY CLUSTERED ([Id] ASC)\n);\n",
+        ),
+        ("Sql/Sql.sqlproj", "<Project />\n"),
+    ];
+    let (extraction, _) = extract(&files, json!({}));
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+    for (table, key) in [("T3", "PK_T3"), ("T4", "PK_T4"), ("T5", "PK_T5")] {
+        assert_eq!(columns(&extraction, table)[0], "Id", "{table}");
+        let primary = constraint(&extraction, table, key).unwrap_or_else(|| panic!("{table} has no {key}"));
+        assert_eq!(primary["data"]["columns"], json!(["Id"]), "{table}");
+    }
+    assert_eq!(columns(&extraction, "T3"), ["Id"]);
+    assert!(constraint(&extraction, "T4", "FK_T4_T3").is_some());
+    // Only SQL Server accepts them: PostgreSQL, MySQL, SQLite and Oracle don't.
+    for dialect in ["postgresql", "mysql", "sqlite", "oracle"] {
+        let (other, _) = extract(
+            &[(
+                "schema.sql",
+                "CREATE TABLE t (id INT,);\nCREATE TABLE u (id INT NOT NULL PRIMARY KEY (id));\n",
+            )],
+            json!({"dialect": dialect}),
+        );
+        assert_eq!(other["metadata"]["skippedCount"], 2, "{dialect}: {}", other["metadata"]["skipped"]);
+    }
+}
+
+#[test]
+fn a_byte_order_mark_that_starts_a_line_is_passed_over() {
+    // Files concatenated into one leave each one's byte order mark before its first statement.
+    for (dialect, sql) in [
+        (
+            "sqlserver",
+            "CREATE TABLE [dbo].[A] ([Id] INT NOT NULL)\nGO\n\u{feff}CREATE TABLE [dbo].[B] ([Id] INT NOT NULL, [Note] NVARCHAR(20) DEFAULT N'x')\nGO\n",
+        ),
+        (
+            "mysql",
+            "CREATE TABLE A (Id INT NOT NULL);\n\u{feff}CREATE TABLE B (Id INT NOT NULL, Note VARCHAR(20) DEFAULT 'x');\n",
+        ),
+    ] {
+        let (extraction, _) = extract(&[("schema.sql", sql)], json!({"dialect": dialect}));
+        assert_eq!(
+            extraction["metadata"]["skippedCount"], 0,
+            "{dialect}: {}",
+            extraction["metadata"]["skipped"]
+        );
+        assert_eq!(columns(&extraction, "B"), ["Id", "Note"], "{dialect}");
+        let note = &entities(&extraction)["column:table%3AB/Note"];
+        assert_eq!(
+            note["evidence"][0]["location"]["line"],
+            3 - u64::from(dialect == "mysql"),
+            "{dialect}"
+        );
+    }
+    // One inside a string or a quoted name is its text.
+    let (extraction, _) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE \"\n\u{feff}t\" (id int);\nCOMMENT ON TABLE \"\n\u{feff}t\" IS 'first\n\u{feff}second';\n",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    let tables = entities(&extraction);
+    let table = &tables["table:%0A%EF%BB%BFt"];
+    assert_eq!(table["data"]["comment"], "first\n\u{feff}second");
 }
 
 #[test]
@@ -849,6 +1152,52 @@ fn an_ssdt_project_s_files_apply_whatever_their_order() {
     assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
 }
 
+#[test]
+fn files_with_a_byte_order_mark_read_as_their_text() {
+    let user = "\u{feff}CREATE TABLE [dbo].[User] (
+    [Id]    UNIQUEIDENTIFIER NOT NULL,
+    [Email] NVARCHAR (256)   NOT NULL,
+    CONSTRAINT [PK_User] PRIMARY KEY CLUSTERED ([Id] ASC)
+);
+
+
+GO
+CREATE UNIQUE NONCLUSTERED INDEX [IX_User_Email]
+    ON [dbo].[User]([Email] ASC);
+
+";
+    // SQL Server Management Studio saves scripts as UTF-16 with a byte order mark.
+    let utf16 =
+        |text: &str, bytes: fn(u16) -> [u8; 2]| -> Vec<u8> { std::iter::once(0xfeff).chain(text.encode_utf16()).flat_map(bytes).collect() };
+    let send = "CREATE TABLE [dbo].[Send] ([Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY, [UserId] UNIQUEIDENTIFIER NULL REFERENCES [dbo].[User] ([Id]))\nGO\n";
+    let device = "CREATE TABLE [dbo].[Device] ([Id] UNIQUEIDENTIFIER NOT NULL PRIMARY KEY)\nGO\n";
+    let (extraction, diagnostics) = extract(
+        &[
+            ("Sql/Sql.sqlproj", "<Project />\n".as_bytes().to_vec()),
+            ("Sql/dbo/Tables/User.sql", user.as_bytes().to_vec()),
+            ("Sql/dbo/Tables/Send.sql", utf16(send, u16::to_le_bytes)),
+            ("Sql/dbo/Tables/Device.sql", utf16(device, u16::to_be_bytes)),
+        ],
+        json!({}),
+    );
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("table:User"), "{:?}\n{diagnostics}", tables.keys());
+    assert_eq!(columns(&extraction, "User"), ["Id", "Email"]);
+    assert!(tables.values().any(|e| e["data"]["databaseName"] == "IX_User_Email"));
+    assert!(
+        tables.contains_key("table:Send") && tables.contains_key("table:Device"),
+        "{:?}",
+        tables.keys()
+    );
+    assert!(related(
+        &extraction,
+        "foreign-key",
+        "column:table%3ASend/UserId",
+        "column:table%3AUser/Id"
+    ));
+    assert_eq!(extraction["metadata"]["skippedCount"], 0, "{}", extraction["metadata"]["skipped"]);
+}
+
 /// The relationships whose end isn't an entity of the extraction.
 fn dangling(extraction: &Value) -> Vec<String> {
     let ids = entities(extraction);
@@ -921,6 +1270,52 @@ CREATE TABLE a (u int, CONSTRAINT to_quoted FOREIGN KEY (u) REFERENCES \"Users\"
     assert_eq!(constraint(&postgres, "a", "to_quoted").unwrap()["data"]["target"], "table:Users");
     assert_eq!(constraint(&postgres, "a", "to_folded").unwrap()["data"]["target"], "table:users");
     assert_eq!(dangling(&postgres), Vec::<String>::new());
+}
+
+#[test]
+fn named_inline_foreign_key_preserves_the_name_without_requiring_drop_support() {
+    for dialect in ["sqlite", "oracle"] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                r#"CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(pid int CONSTRAINT "ChildRef" REFERENCES p(id));"#,
+            )],
+            json!({"dialect": dialect}),
+        );
+        assert!(diagnostics.is_empty(), "{dialect}: {diagnostics}");
+        let all = entities(&extraction);
+        let key = all.values().find(|e| e["data"]["type"] == "foreign-key").unwrap();
+        assert_eq!(key["data"]["databaseName"], "ChildRef", "{dialect}");
+    }
+}
+
+#[test]
+fn named_inline_foreign_keys_can_be_dropped_like_table_constraints() {
+    for dialect in ["postgresql", "sqlserver"] {
+        for child in [
+            "CREATE TABLE c(pid int CONSTRAINT c_fk REFERENCES p(id));",
+            "CREATE TABLE c(pid int, CONSTRAINT c_fk FOREIGN KEY(pid) REFERENCES p(id));",
+        ] {
+            let initial = format!("CREATE TABLE p(id int PRIMARY KEY);\n{child}");
+            let (before, diagnostics) = extract(&[("schema.sql", &initial)], json!({"dialect": dialect}));
+            assert!(diagnostics.is_empty(), "{diagnostics}");
+            assert_eq!(
+                constraint(&before, "c", "c_fk").unwrap()["data"]["type"],
+                "foreign-key",
+                "{dialect}: {child}"
+            );
+            let (after, diagnostics) = extract(
+                &[("schema.sql", format!("{initial}\nALTER TABLE c DROP CONSTRAINT c_fk;"))],
+                json!({"dialect": dialect}),
+            );
+            assert!(
+                !entities(&after).values().any(|e| e["data"]["type"] == "foreign-key"),
+                "{dialect}: {child}"
+            );
+            assert!(diagnostics.is_empty(), "{diagnostics}");
+        }
+    }
 }
 
 #[test]
@@ -1237,4 +1632,62 @@ CREATE TABLE public.customers (id integer PRIMARY KEY);
             ("customers".to_owned(), None),
         ]
     );
+}
+
+#[test]
+fn postgres_unnamed_partial_indexes_are_distinguished_by_predicate() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'open';
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'pending';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    let mut predicates: Vec<_> = tables.values().filter_map(|e| e["data"]["where"].as_str()).collect();
+    predicates.sort_unstable();
+    assert_eq!(predicates, ["status = 'open'", "status = 'pending'"]);
+}
+
+#[test]
+fn postgres_unnamed_expression_indexes_keep_predicates_separate() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(status text, active boolean);
+CREATE INDEX ON orders(lower(status)) WHERE active;
+CREATE INDEX ON orders(lower(status)) WHERE NOT active;
+CREATE INDEX ON orders(lower(status));",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    let mut predicates: Vec<_> = tables
+        .values()
+        .filter(|e| e["data"]["type"] == "index")
+        .map(|e| e["data"]["where"].as_str())
+        .collect();
+    predicates.sort_unstable();
+    assert_eq!(predicates, [None, Some("NOT active"), Some("active")]);
+}
+
+#[test]
+fn postgres_named_partial_and_unnamed_plain_index_ids_stay_stable() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id);
+CREATE UNIQUE INDEX active ON orders(customer_id) WHERE status = 'open';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/%5B%22customer_id%22%5D"));
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/active"));
 }

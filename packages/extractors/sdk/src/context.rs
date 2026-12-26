@@ -423,17 +423,19 @@ impl Context {
         Ok(self.repository_files()?.binary_search(&normalized).is_ok() || self.is_repository_dir(&normalized)?)
     }
 
-    /// `extraction` with the missing inputs recorded during the run added to
+    /// `extraction` with the missing inputs recorded during the run
+    /// ([`Context::missing_inputs`]: the subject's anchors only when none of
+    /// them exists, or when it reports `presence` as `absent` itself) added to
     /// its `missingInputs` (their union with those it gives, in byte order, as
-    /// the TypeScript, Python and Go helpers add them), and, when the extractor
-    /// checked its subject's anchors ([`Context::subject_exists`]) and doesn't
-    /// report `presence` itself, its `presence`: `absent` when none exists, else
-    /// `present`. A `missingInputs` that isn't an array of strings is left as
+    /// the TypeScript, Python, Go and .NET helpers add them), and, when the
+    /// extractor checked its subject's anchors ([`Context::subject_exists`])
+    /// and doesn't report `presence` itself, its `presence`: `absent` when none
+    /// exists, else `present`. A `missingInputs` that isn't an array of strings is left as
     /// given, for the runner to report. Fails when none exists but the extractor
     /// returned items: an absent subject has none. [`crate::serve`] applies it
     /// to what an extractor returns.
     pub fn finish(&self, mut extraction: Value) -> Result<Value> {
-        let missing = self.missing_inputs();
+        let missing = self.missing_with_anchors(extraction["presence"] == "absent");
         let Some(object) = extraction.as_object_mut() else {
             return Ok(extraction);
         };

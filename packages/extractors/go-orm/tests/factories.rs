@@ -79,7 +79,7 @@ fn the_conventions_stage_rejects_a_rule_the_definition_s_naming_rejects() {
     let long = "x".repeat(129);
     let inputs = json!({"conventions": {"naming": {"tables": {"prefix": long}}}});
     let input = format!("{:#}", options(&json!({"inputs": inputs})).unwrap_err());
-    let rule = Rule::Declared {
+    let rule = Rule {
         prefix: long.clone(),
         suffix: String::new(),
         case: None,

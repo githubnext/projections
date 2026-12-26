@@ -1,0 +1,78 @@
+"""The part of Python a migration module is written in, read without running it: imports, top-level assignments, classes
+and the assignments in their bodies, what a parameterless top-level function returns when its body is one `return`,
+whose values are literals, names, attribute paths and calls, and the forms a list of operations is built with (`a + b`,
+a starred item, a list comprehension). Anything else (another operator, a lambda, an f-string) is kept as its source
+text (`Opaque`), never evaluated.
+
+It reads the text itself, as the Rust built-in did, rather than with `ast`: a migration reads the same whichever Python
+runs it, and a module that isn't Python this reads fails with the same words."""
+
+from ._expr import (
+    Attribute,
+    Bool,
+    Call,
+    Class,
+    Clause,
+    Compare,
+    Comparison,
+    Comprehension,
+    Condition,
+    Dict,
+    Expr,
+    For,
+    Function,
+    If,
+    List,
+    Module,
+    Name,
+    NameTarget,
+    NoneValue,
+    Number,
+    Opaque,
+    OpaqueCondition,
+    Set,
+    Starred,
+    Str,
+    Sum,
+    Target,
+    Tuple,
+    Unpack,
+    render,
+)
+from ._lex import ReadError
+from ._statements import parse
+
+__all__ = [
+    "Attribute",
+    "Bool",
+    "Call",
+    "Class",
+    "Clause",
+    "Compare",
+    "Comparison",
+    "Comprehension",
+    "Condition",
+    "Dict",
+    "Expr",
+    "For",
+    "Function",
+    "If",
+    "List",
+    "Module",
+    "Name",
+    "NameTarget",
+    "NoneValue",
+    "Number",
+    "Opaque",
+    "OpaqueCondition",
+    "ReadError",
+    "Set",
+    "Starred",
+    "Str",
+    "Sum",
+    "Target",
+    "Tuple",
+    "Unpack",
+    "parse",
+    "render",
+]

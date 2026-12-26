@@ -1,88 +1,52 @@
 //! The shared `fields` section: data a built-in draws on its items. Each entry's key is the data key; `on` names the
-//! kinds of item it is drawn on, as the extraction names them; and exactly one source gives its value: a source the
-//! built-in reads, such as a documentation `tag`, or a CEL hook, `value`, which returns the value or null for none.
+//! kinds of item it is drawn on, as the extraction names them; and `tag` names the documentation tag that gives its
+//! value. Anything a tag can't say is a stage in the team's own extractor, in its own language.
 //!
 //! ```json
-//! {"fields": {"pii": {"on": ["column"], "tag": "pii"},
-//!             "retentionDays": {"on": ["column"], "value": "has(field.tags.retention) ? int(field.tags.retention) : null"}}}
+//! {"fields": {"pii": {"on": ["column"], "tag": "pii"}}}
 //! ```
 
 use crate::constants::{MAX_FIELDS, ON, TAG, VALUE};
 use crate::tags::{self, Tags};
-use crate::{Environment, Hook, Meter, Problems, Scope, Ty, hook_source, identifier, only, pointer};
+use crate::{Problems, identifier, only, pointer, removed};
 use serde_json::{Map, Value};
-use std::sync::Arc;
 
 /// A kind of item a built-in draws data fields on, as its extraction names it (`column`), with the data keys the
-/// built-in already draws there, which a field can't replace, and what a hook on it sees.
+/// built-in already draws there, which a field can't replace.
 pub struct Kind {
     pub name: &'static str,
     pub drawn: &'static [&'static str],
-    pub scope: Scope,
 }
 
-/// What a built-in's `fields` may say: the kinds of item it draws data on, and what its hooks can call.
-pub struct Spec<'e> {
+/// What a built-in's `fields` may say: the kinds of item it draws data on.
+pub struct Spec {
     pub kinds: Vec<Kind>,
-    pub environment: &'e Environment,
 }
 
-impl Spec<'_> {
+impl Spec {
     fn kind(&self, name: &str) -> Option<&Kind> {
         self.kinds.iter().find(|kind| kind.name == name)
     }
 }
 
-/// Where a field's value comes from.
-pub enum Source {
-    /// A documentation tag (tier 1): `true` for the tag alone, its text when it has one.
-    Tag(String),
-    /// A CEL hook (tier 2): its value, or none for null.
-    Hook(Box<Hook>),
-}
-
-/// One data field: its key, the kinds of item it is drawn on, and its source.
+/// One data field: its key, the kinds of item it is drawn on, and the documentation tag that gives its value.
 pub struct Field {
     pub key: String,
     pub on: Vec<String>,
-    pub source: Source,
+    pub tag: String,
     /// Where it is written, for messages: its pointer into the definition.
     pub pointer: String,
 }
 
 impl Field {
-    /// A field whose value is the documentation tag `tag` (tier 1), drawn on `on`.
+    /// A field whose value is the documentation tag `tag`, drawn on `on`.
     pub fn tag(key: &str, on: &[&str], tag: &str) -> Self {
         Field {
             key: key.to_owned(),
             on: on.iter().map(|kind| (*kind).to_owned()).collect(),
-            source: Source::Tag(tag.to_owned()),
+            tag: tag.to_owned(),
             pointer: format!("fields.{key}"),
         }
-    }
-
-    /// A field whose value is the hook `source` (tier 2), drawn on `on`, checked against what each kind's hooks see.
-    pub fn hook(key: &str, on: &[&str], source: &str, spec: &Spec) -> Result<Self, Problems> {
-        let at = format!("fields.{key}.value");
-        let mut problems = Problems::default();
-        let known = known(spec);
-        if on.is_empty() {
-            problems.push(&at, format!("A field is drawn on at least one kind: {known}"));
-        }
-        for name in on.iter().filter(|name| spec.kind(name).is_none()) {
-            problems.push(&at, format!("No data fields are drawn on `{name}`; the kinds are {known}"));
-        }
-        problems.clone().or(())?;
-        let scopes = scopes(on.iter().copied(), spec);
-        let hook = spec.environment.compile(source, &at, &scopes, &Ty::Dyn);
-        let hook = hook.map_err(|failure| problems.diagnostics(failure)).ok();
-        problems.or(())?;
-        Ok(Field {
-            key: key.to_owned(),
-            on: on.iter().map(|kind| (*kind).to_owned()).collect(),
-            source: Source::Hook(Box::new(hook.expect("a hook without problems compiled"))),
-            pointer: format!("fields.{key}"),
-        })
     }
 
     /// Whether it is drawn on items of `kind`.
@@ -90,30 +54,14 @@ impl Field {
         self.on.iter().any(|on| on == kind)
     }
 
-    /// Its value for an item with documentation `tags` whose hooks see `variables`, charged to `meter`: none when its
-    /// tag is absent or its hook returns null.
-    pub fn value(&self, tags: &Tags, variables: &[(&str, &Value)], meter: &Arc<Meter>) -> Result<Option<Value>, Problems> {
-        match &self.source {
-            Source::Tag(tag) => Ok(tags::value(tags, tag)),
-            Source::Hook(hook) => match hook.evaluate(variables, meter) {
-                Ok(Value::Null) => Ok(None),
-                Ok(value) => Ok(Some(value)),
-                Err(failure) => {
-                    let mut problems = Problems::default();
-                    problems.diagnostics(failure);
-                    Err(problems)
-                }
-            },
-        }
+    /// Its value for an item with documentation `tags`: `true` for the tag alone, its text when it has one, none
+    /// without the tag.
+    pub fn value(&self, tags: &Tags) -> Option<Value> {
+        tags::value(tags, &self.tag)
     }
 }
 
-fn scopes<'k>(on: impl Iterator<Item = &'k str>, spec: &Spec) -> Vec<(&'k str, Scope)> {
-    on.filter_map(|name| spec.kind(name).map(|kind| (name, kind.scope.clone())))
-        .collect()
-}
-
-/// Reads the `fields` section at `at`: each entry checked, its hook compiled. Every problem is pushed, naming where.
+/// Reads the `fields` section at `at`: each entry checked. Every problem is pushed, naming where.
 pub fn read(value: &Value, at: &str, spec: &Spec, problems: &mut Problems) -> Vec<Field> {
     let Some(entries) = value.as_object() else {
         problems.push(at, "Expected an object of fields, each by its data key");
@@ -131,7 +79,7 @@ pub fn read(value: &Value, at: &str, spec: &Spec, problems: &mut Problems) -> Ve
 
 /// Checks `fields` as [`read`] checks a definition's: each key a data key, given once, drawn on a nonempty list of the
 /// kinds `spec` names that don't already draw it, each listed once, and each tag a tag's name. For fields made by hand,
-/// with [`Field::tag`] or [`Field::hook`], before they're drawn; every problem is named, at each field's pointer.
+/// with [`Field::tag`], before they're drawn; every problem is named, at each field's pointer.
 pub fn check<'f>(fields: impl IntoIterator<Item = &'f Field>, spec: &Spec) -> Result<(), Problems> {
     let fields: Vec<&Field> = fields.into_iter().collect();
     let mut problems = Problems::default();
@@ -156,9 +104,7 @@ pub fn check<'f>(fields: impl IntoIterator<Item = &'f Field>, spec: &Spec) -> Re
                 problems.push(&pointer(&on, &index.to_string()), problem);
             }
         }
-        if let Source::Tag(tag) = &field.source
-            && let Some(problem) = tag_problem(tag)
-        {
+        if let Some(problem) = tag_problem(&field.tag) {
             problems.push(&pointer(at, TAG), problem);
         }
     }
@@ -171,35 +117,20 @@ fn field(key: &str, entry: &Value, at: &str, spec: &Spec, problems: &mut Problem
         problems.push(at, problem);
     }
     let Some(entry) = entry.as_object() else {
-        problems.push(at, format!("Expected an object with `{ON}` and one of `{TAG}` or `{VALUE}`"));
+        problems.push(at, format!("Expected an object with `{ON}` and `{TAG}`"));
         return None;
     };
+    if entry.contains_key(VALUE) {
+        problems.push(&pointer(at, VALUE), removed(VALUE));
+    }
     only(entry, &[ON, TAG, VALUE], at, problems);
     let on = kinds(entry, key, at, spec, problems);
-    let source = match (entry.get(TAG), entry.get(VALUE)) {
-        (Some(_), Some(_)) => {
-            problems.push(at, format!("A field has one source: `{TAG}` or `{VALUE}`, not both"));
+    let tag = match entry.get(TAG) {
+        Some(tag) => tag_name(tag, &pointer(at, TAG), problems),
+        None if entry.contains_key(VALUE) => None,
+        None => {
+            problems.push(at, format!("A field needs `{TAG}`: the documentation tag that gives its value"));
             None
-        }
-        (None, None) => {
-            problems.push(
-                at,
-                format!("A field needs a source: `{TAG}` (a documentation tag) or `{VALUE}` (a CEL hook)"),
-            );
-            None
-        }
-        (Some(tag), None) => tag_name(tag, &pointer(at, TAG), problems).map(Source::Tag),
-        (None, Some(value)) => {
-            let at = pointer(at, VALUE);
-            let source = hook_source(value, &at, problems)?;
-            let scopes = scopes(on.iter().map(String::as_str), spec);
-            match spec.environment.compile(source, &at, &scopes, &Ty::Dyn) {
-                Ok(hook) => Some(Source::Hook(Box::new(hook))),
-                Err(failure) => {
-                    problems.diagnostics(failure);
-                    None
-                }
-            }
         }
     };
     if problems.0.len() > before {
@@ -208,7 +139,7 @@ fn field(key: &str, entry: &Value, at: &str, spec: &Spec, problems: &mut Problem
     Some(Field {
         key: key.to_owned(),
         on,
-        source: source?,
+        tag: tag?,
         pointer: at.to_owned(),
     })
 }
@@ -294,35 +225,27 @@ fn tag_problem(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::constants::MAX_HOOK_LENGTH;
     use serde_json::json;
 
-    fn spec(environment: &Environment) -> Spec<'_> {
+    fn spec() -> Spec {
         Spec {
             kinds: vec![
                 Kind {
                     name: "column",
                     drawn: &["type"],
-                    scope: Scope::default().with("name", Ty::String),
                 },
-                Kind {
-                    name: "table",
-                    drawn: &[],
-                    scope: Scope::default().with("name", Ty::String),
-                },
+                Kind { name: "table", drawn: &[] },
             ],
-            environment,
         }
     }
 
     #[test]
     fn a_field_cant_replace_data_its_kind_already_draws() {
-        let environment = Environment::new();
         let mut problems = Problems::default();
         let read = read(
             &json!({"type": {"on": ["column"], "tag": "type"}}),
             "/fields",
-            &spec(&environment),
+            &spec(),
             &mut problems,
         );
         assert!(read.is_empty());
@@ -333,7 +256,7 @@ mod tests {
         let read = super::read(
             &json!({"type": {"on": ["table"], "tag": "type"}}),
             "/fields",
-            &spec(&environment),
+            &spec(),
             &mut problems,
         );
         assert!(problems.is_empty(), "{problems}");
@@ -341,30 +264,23 @@ mod tests {
     }
 
     #[test]
-    fn a_hook_field_on_no_known_kind_isnt_compiled_unchecked() {
-        let environment = Environment::new();
-        let failure = Field::hook("x", &["colum"], "missing.variable", &spec(&environment)).err().unwrap();
-        assert!(failure.0[0].message.contains("No data fields are drawn on `colum`"), "{failure}");
-        let failure = Field::hook("x", &[], "name", &spec(&environment)).err().unwrap();
-        assert!(failure.0[0].message.contains("at least one kind"), "{failure}");
-        assert!(Field::hook("x", &["column"], "name", &spec(&environment)).is_ok());
-    }
-
-    #[test]
-    fn a_hooks_length_is_in_characters_as_the_schema_counts_it() {
-        let environment = Environment::new();
-        let hook = |length: usize| json!({"x": {"on": ["column"], "value": format!("'{}'", "é".repeat(length - 2))}});
+    fn a_value_hook_is_refused_pointing_at_a_stage() {
         let mut problems = Problems::default();
-        assert_eq!(read(&hook(MAX_HOOK_LENGTH), "/fields", &spec(&environment), &mut problems).len(), 1);
-        assert!(problems.is_empty(), "{problems}");
-        read(&hook(MAX_HOOK_LENGTH + 1), "/fields", &spec(&environment), &mut problems);
-        assert!(problems.0[0].message.contains("characters"), "{problems}");
+        let read = read(
+            &json!({"x": {"on": ["column"], "value": "field.name"}}),
+            "/fields",
+            &spec(),
+            &mut problems,
+        );
+        assert!(read.is_empty());
+        assert_eq!(problems.0.len(), 1, "{problems}");
+        assert_eq!(problems.0[0].pointer, "/fields/x/value");
+        assert!(problems.0[0].message.contains("stage"), "{problems}");
     }
 
     #[test]
     fn check_rejects_fields_made_by_hand_as_read_rejects_the_definition_s() {
-        let environment = Environment::new();
-        let spec = spec(&environment);
+        let spec = spec();
         for (field, written) in [
             (
                 Field::tag("type", &["column"], "type"),

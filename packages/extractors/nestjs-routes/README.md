@@ -23,7 +23,8 @@ host, guards, interceptors, pipes, filters and response decorators it has.
   every `.ts`, `.mts` and `.cts` file outside `node_modules/`, build output
   (`dist/`, `build/`, `out/`), tests (`test/`, `__tests__/`, `*.spec.ts`,
   `*.e2e-spec.ts`), fixtures and examples. A revision without a controller is
-  absent.
+  absent. A `.ts` file that isn't UTF-8 text (a video segment, `seg_000.ts`)
+  isn't read, and `metadata.skipped` lists it with why.
 - `inputs.globalPrefix`: the global prefix every route has (`"api"`), in place
   of what the applications' `setGlobalPrefix` calls set; `""` for none. Set it
   when the prefix comes from configuration the source doesn't show. The
@@ -163,7 +164,7 @@ with `applyDecorators(Controller(path), UseGuards(ApiKeyGuard))`, isn't NestJS's
 after `controllers` that reads those classes with the library's
 `Controller::with`, which reads a decorator's arguments as `@Controller`'s. The
 extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your stage. It draws every route the
+`run` with the default composition and your stage. It draws every route the
 built-in draws, under the same IDs, plus your controllers' routes:
 
 ```rust
@@ -184,7 +185,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
+    projections_extractor_nestjs_routing::run(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 }
 ```
 

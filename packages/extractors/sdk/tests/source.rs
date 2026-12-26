@@ -356,7 +356,7 @@ fn alternative_anchors_outside_the_scope_are_left_out_unless_every_one_is() {
 }
 
 #[test]
-fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
+fn a_subject_some_of_whose_anchors_exist_is_present_and_names_only_its_auxiliary_inputs() {
     let (root, _) = repository();
     let cx = checkout(root.path());
     assert!(cx.subject_exists("a.txt").unwrap());
@@ -369,9 +369,11 @@ fn a_subject_some_of_whose_anchors_exist_is_present_and_names_the_rest() {
     assert!(!cx.input_exists("values.yaml").unwrap());
     let mut items = empty();
     items["entities"] = json!([{"id": "a", "kind": "entity", "label": "a"}]);
+    // A fallback anchor checked beside one that exists isn't missing.
+    assert_eq!(cx.missing_inputs(), ["values.yaml"]);
     let present = cx.finish(items).unwrap();
     assert_eq!(present["presence"], "present");
-    assert_eq!(present["missingInputs"], json!(["b.txt", "values.yaml"]));
+    assert_eq!(present["missingInputs"], json!(["values.yaml"]));
     // Present and empty is present too.
     assert_eq!(cx.finish(empty()).unwrap()["presence"], "present");
 }

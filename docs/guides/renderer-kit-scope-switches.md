@@ -3,7 +3,10 @@
 When the host switches between the Changes scope and All, a renderer moves its
 picture from the old view to the new one rather than jumping. The `scope-switch`
 check fails a renderer that declares the Changes scope (`changesScope`) when an
-item in view jumps to its new place in one frame.
+item in view jumps to its new place in one frame. It reads an item's place from
+its box: the item jumps when its box crosses to its new place in one frame, both
+its sides along the way it moves, so an arrow whose end sweeps past its start
+(which stops its box's near side there in a frame) still moves.
 
 ## The page glides by default
 
@@ -15,13 +18,19 @@ renderer has drawn it, moves each block from where it was to where it is:
   closed fold that presented it (`data-entity-aliases`).
 - A block only the old view drew fades out where it was, or closes into the fold
   that now presents it. The glide draws a copy of it, inert and hidden from
-  assistive technology, after React has removed it.
+  assistive technology, after React has removed it. The copies cannot widen the
+  document: a wide departing table row stays within the page's scrollable width
+  instead of zooming out a phone's viewport.
 
 A list folded with `useFolds` and `Fold`, a `DataTable`, a `Group`, or any other
 HTML a renderer lays out with CSS gets this with no code of its own. The glide
 runs on the graph canvas's clock: it takes longer the farther its farthest block
 travels (`viewChangeDuration`), and under the host's reduced motion the new view
 lands at once.
+
+A `DataTable`'s horizontal scroll box follows its rows as they glide into place,
+shrinking or growing, without changing the layout of what follows it. A row
+restored to a growing table fades in only once the box has grown over it.
 
 On a large page, past 4,000 elements, the glide looks inside the blocks that are
 or hold an item (`data-entity-id`) or a fold (`data-entity-aliases`), and inside

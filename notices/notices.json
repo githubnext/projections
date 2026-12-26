@@ -25,6 +25,14 @@
       "note": "A dependency of `hcl-edit`, `terraform-modules`' HCL parser. Its Cargo.toml declares MIT with Klas Segeljakt as author, but neither crate nor repository has a license file; this is the standard MIT text with that name. The repository has no tags; this is 0.4.0's commit."
     },
     {
+      "directory": "utf8-chars",
+      "crates": {"utf8-chars": ["3.0.7"]},
+      "repository": "https://github.com/A1-Triard/utf8-chars",
+      "tag": "0e55991d94f1c35e3a61d6ff4eca0a647e8af937",
+      "files": {"LICENSE-MIT": "LICENSE-MIT"},
+      "note": "A dependency of `brush-parser`, which `containerfile` reads `RUN` lines with. Its Cargo.toml declares `MIT OR Apache-2.0`, but the crate ships no license file, and the repository removed `LICENSE-MIT` and `LICENSE-APACHE` in `9e5efd4`; this is the MIT text from the commit before. 3.0.7 is published from `9e35858`, which has no tag."
+    },
+    {
       "directory": "verus_builtin_macros",
       "crates": {"verus_builtin_macros": ["0.0.0-2026-11-01-0251"]},
       "repository": "https://github.com/verus-lang/verus",

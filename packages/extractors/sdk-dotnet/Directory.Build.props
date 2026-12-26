@@ -17,4 +17,25 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
+  <!-- The NuGet packages (docs/maintainers/nuget-publishing.md): only a project that sets IsPackable packs, with this
+       metadata, its own Description and README.md. scripts/packages.mjs packs them, and scripts/check-pack.mjs
+       checks them against packages.json. -->
+  <PropertyGroup>
+    <!-- The release version, in lockstep with the CLI: `tools version` writes it and checks it (docs/maintainers/releasing.md). -->
+    <Version>0.12.0</Version>
+    <IsPackable>false</IsPackable>
+    <Authors>GitHub</Authors>
+    <Company>GitHub</Company>
+    <Copyright>Copyright (c) GitHub, Inc.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/githubnext/projections</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/githubnext/projections</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>projections;extractor;code-review</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The package holds what it was packed from and nothing of the machine that packed it. -->
+    <IncludeSymbols>false</IncludeSymbols>
+    <DebugType>embedded</DebugType>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
 </Project>

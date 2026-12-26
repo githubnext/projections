@@ -209,7 +209,10 @@ impl<'c> Database<'c> {
             }
             Some(paths) => {
                 for path in paths {
-                    cx.subject_exists(path)?;
+                    // A declared one the revision lacks is a missing input even when another is there.
+                    if !cx.subject_exists(path)? {
+                        cx.missing_input(path);
+                    }
                 }
             }
         }

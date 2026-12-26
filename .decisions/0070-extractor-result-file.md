@@ -99,9 +99,12 @@ every SDK moves to the file.
   the extractor writes (`--ulimit fsize`, at least the 64 MiB its `/tmp`
   allows). That per-file limit and the watch are the container's bound on the
   host's disk, not a hard cap on the directory's total: a fast writer can pass
-  it by what it writes before the watch stops it. A size-limited tmpfs would be
-  a hard cap, but container engines discard a tmpfs's contents when the
-  container stops, before the runner could read the result.
+  it by what it writes before the watch stops it, and the watch counts only the
+  files the directory lists, not one deleted while still open, which only a
+  filesystem quota would bound. A directory the runner can't read stops the run.
+  A size-limited tmpfs would be a hard cap, but container engines discard a
+  tmpfs's contents when the container stops, before the runner could read the
+  result.
 - Each SDK publishes through its one output writer, without redirecting stdout
   or moving file descriptors. A document over `maxBytes` is replaced by a
   failure report with the shared `resultTooLarge` message, and the extractor

@@ -21,6 +21,31 @@ const DIRECTORY: &str = "result";
 #[cfg(unix)]
 const SHARED_MODE: u32 = 0o777;
 
+/// What a regular file in the result directory is, in [`overrun`](ResultFile::overrun)'s words.
+const FILE_KIND: &str = "a file";
+
+/// A regular file in the result directory that is neither the result nor its temporary file.
+const ANOTHER_FILE: &str = "another file";
+
+/// What an entry in the result directory is when it is no file, directory or link.
+const OTHER_KIND: &str = "something that is no regular file";
+
+/// Why a result directory the runner can no longer read is an overrun: what it holds can't be bounded.
+const UNREADABLE: &str = "made its result directory unreadable to the runner";
+
+/// What an entry of the kind `kind` is, in the runner's words.
+fn kind_of(kind: &fs::FileType) -> &'static str {
+    if kind.is_symlink() {
+        "a link"
+    } else if kind.is_dir() {
+        "a directory"
+    } else if kind.is_file() {
+        FILE_KIND
+    } else {
+        OTHER_KIND
+    }
+}
+
 /// Where a container sees the result's directory, mounted read-write.
 pub(super) const CONTAINER_DIRECTORY: &str = "/result";
 
@@ -112,16 +137,26 @@ impl ResultFile {
     }
 
     /// Why the result directory holds what no result does, if it does: anything but the result and its temporary file,
-    /// each a regular file, or more than they may hold together.
+    /// each a regular file, or more than they may hold together, or a directory the runner can no longer read. Said in
+    /// the runner's words alone, never a name the extractor chose, since a failure's reason is shared
+    /// (`.decisions/0034-failure-summaries-are-the-sdks-words.md`). Only what the directory lists is counted: a file
+    /// deleted while still open isn't, which only a filesystem quota would bound.
     fn overrun(&self) -> Option<String> {
+        let Ok(entries) = fs::read_dir(&self.directory) else {
+            return Some(UNREADABLE.to_owned());
+        };
         let mut held = 0u64;
-        for entry in fs::read_dir(&self.directory).ok()?.flatten() {
+        for entry in entries {
+            let Ok(entry) = entry else {
+                return Some(UNREADABLE.to_owned());
+            };
+            let kind = entry.file_type().map_or(OTHER_KIND, |kind| kind_of(&kind));
             let name = entry.file_name();
-            let regular = entry.file_type().is_ok_and(|kind| kind.is_file());
-            if !regular || (name != NAME && name != TEMPORARY) {
+            if kind != FILE_KIND {
+                return Some(format!("wrote {kind} to the result directory, where only its result may be"));
+            } else if name != NAME && name != TEMPORARY {
                 return Some(format!(
-                    "wrote something other than its result to the result directory: {}",
-                    name.to_string_lossy()
+                    "wrote {ANOTHER_FILE} to the result directory, where only its result may be"
                 ));
             }
             held = held.saturating_add(entry.metadata().map_or(0, |metadata| metadata.len()));
@@ -393,11 +428,35 @@ mod tests {
         fs::write(directory.join(TEMPORARY), vec![b' '; usize::try_from(capacity).unwrap()]).unwrap();
         assert!(result.overrun().unwrap().contains(&format!("({capacity} bytes)")));
         fs::remove_file(directory.join(TEMPORARY)).unwrap();
-        fs::create_dir(directory.join("more")).unwrap();
+        // Said in the runner's words: never a name the extractor chose.
+        fs::create_dir(directory.join("pj-canary-name")).unwrap();
         assert_eq!(
             result.overrun().unwrap(),
-            "wrote something other than its result to the result directory: more"
+            "wrote a directory to the result directory, where only its result may be"
         );
+        fs::remove_dir(directory.join("pj-canary-name")).unwrap();
+        fs::write(directory.join("pj-canary-name"), "").unwrap();
+        assert_eq!(
+            result.overrun().unwrap(),
+            "wrote another file to the result directory, where only its result may be"
+        );
+        fs::remove_file(directory.join("pj-canary-name")).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::remove_file(directory.join(NAME)).unwrap();
+            std::os::unix::fs::symlink("/etc/hosts", directory.join(NAME)).unwrap();
+            assert_eq!(
+                result.overrun().unwrap(),
+                "wrote a link to the result directory, where only its result may be"
+            );
+            fs::remove_file(directory.join(NAME)).unwrap();
+            // A directory it can't read is an overrun too: what it holds can't be bounded.
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o000)).unwrap();
+            let unreadable = result.overrun();
+            fs::set_permissions(&directory, fs::Permissions::from_mode(0o777)).unwrap();
+            assert_eq!(unreadable.as_deref(), Some(UNREADABLE));
+        }
         // A container's per-file limit is never below what its /tmp holds.
         assert_eq!(result.container_file_bytes(), super::super::constants::MIN_CONTAINER_FILE_BYTES);
     }

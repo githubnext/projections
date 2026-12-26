@@ -48,7 +48,10 @@ container isolation the kernel also limits each file the extractor writes to
 that size, or to 64 MiB if that is larger, which its `/tmp` already allows
 (`--ulimit fsize`). The two bound what an extractor writes to the host's disk,
 but not exactly: a fast writer can pass the total by what it writes before the
-watch stops it.
+watch stops it, and the watch counts only the files the directory lists, not one
+deleted while still open (a hard total needs a filesystem quota). A directory
+the runner can't read stops the run too. Its reasons are the runner's words,
+never a name the extractor chose.
 
 Once the extractor and every process it started have ended, the runner reads the
 file: a regular file (never a link), at most `maxBytes`, exactly one JSON

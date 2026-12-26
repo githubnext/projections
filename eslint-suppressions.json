@@ -4939,7 +4939,7 @@
   },
   "tools/cli/src/lib/gates.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "tools/cli/src/lib/install.ts": {

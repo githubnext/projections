@@ -119,11 +119,13 @@ fn a_result_left_incomplete_or_not_a_file_or_not_json_or_too_large_fails() {
     let error = extract(r#"printf '{"protocolVersion"' > "$file.tmp";"#, json!({})).unwrap_err();
     assert!(error.contains("left an incomplete result"), "{error}");
     // Found while it runs, or once it has ended.
-    let unlike = "wrote something other than its result to the result directory: extraction.json";
     let error = extract(r#"ln -s /etc/hosts "$file";"#, json!({})).unwrap_err();
-    assert!(error.contains("is a link") || error.contains(unlike), "{error}");
+    assert!(error.contains("is a link") || error.contains("wrote a link"), "{error}");
     let error = extract(r#"mkdir "$file";"#, json!({})).unwrap_err();
-    assert!(error.contains("not a regular file") || error.contains(unlike), "{error}");
+    assert!(
+        error.contains("not a regular file") || error.contains("wrote a directory"),
+        "{error}"
+    );
     let error = extract(&publish(&EXTRACTION[..30]), json!({})).unwrap_err();
     assert!(error.contains("truncated or invalid JSON at byte 30"), "{error}");
     let error = extract(&publish(EXTRACTION), json!({"maxOutputBytes": 50})).unwrap_err();
@@ -144,13 +146,17 @@ fn an_extractor_writing_more_than_a_result_to_its_directory_is_stopped_while_it_
             "wrote more to the result directory than a result may hold",
         ),
         (
-            r#"mkdir "$(dirname "$file")/more"; sleep 20;"#,
-            "wrote something other than its result to the result directory: more",
+            r#"mkdir "$(dirname "$file")/pj-canary-name"; sleep 20;"#,
+            "wrote a directory to the result directory, where only its result may be",
+        ),
+        (
+            r#"chmod 000 "$(dirname "$file")"; sleep 20;"#,
+            "made its result directory unreadable to the runner",
         ),
     ] {
         let started = std::time::Instant::now();
         let error = extract(script, json!({"maxOutputBytes": 4096, "timeoutMs": 60000})).unwrap_err();
-        assert!(error.contains(said), "{error}");
+        assert!(error.contains(said) && !error.contains("pj-canary-name"), "{error}");
         assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());
     }
 }

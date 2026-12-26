@@ -385,6 +385,14 @@ fn compared(left: &Expr, right: &Expr, scope: Scope) -> Option<Kind> {
     (kind > Kind::Integer).then_some(kind)
 }
 
+/// `left op right`, a comparison: in the kind of number it's done in ([`compared`]), or as each is.
+fn compare(left: &Expr, op: &str, right: &Expr, scope: Scope) -> String {
+    match compared(left, right, scope) {
+        Some(kind) => binary(&as_kind(left, kind, scope), op, &as_kind(right, kind, scope)),
+        None => binary(&print(left, scope.within(false)), op, &print(right, scope.within(false))),
+    }
+}
+
 fn arithmetic(op: &BinaryOperator) -> bool {
     use BinaryOperator::{Divide, Minus, Modulo, Multiply, Plus};
     matches!(op, Plus | Minus | Multiply | Divide | Modulo)
@@ -516,14 +524,7 @@ fn print(expression: &Expr, scope: Scope) -> String {
             };
             binary(&side(left), &op.to_string().to_lowercase(), &side(right))
         }
-        Expr::BinaryOp { left, op, right } if comparison(op) && compared(left, right, scope).is_some() => {
-            let kind = compared(left, right, scope).unwrap_or(Kind::Numeric);
-            binary(
-                &as_kind(left, kind, scope),
-                &op.to_string().to_lowercase(),
-                &as_kind(right, kind, scope),
-            )
-        }
+        Expr::BinaryOp { left, op, right } if comparison(op) => compare(left, &op.to_string().to_lowercase(), right, scope),
         Expr::BinaryOp { left, op, right } => binary(&print(left, outside), &op.to_string().to_lowercase(), &print(right, outside)),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
@@ -559,15 +560,15 @@ fn print(expression: &Expr, scope: Scope) -> String {
         },
         // As PostgreSQL stores it; SQLite keeps it, and reads its value once (`tick() BETWEEN 0 AND 2` calls `tick()`
         // once, the two comparisons twice).
-        Expr::Between { expr, negated, low, high } => {
-            let (value, low, high) = (print(expr, outside), print(low, outside), print(high, outside));
-            match (scope.engine, negated) {
-                (Engine::Sqlite, false) => format!("({value} between {low} and {high})"),
-                (Engine::Sqlite, true) => format!("({value} not between {low} and {high})"),
-                (Engine::Postgres, false) => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
-                (Engine::Postgres, true) => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
+        Expr::Between { expr, negated, low, high } => match (scope.engine, negated) {
+            (Engine::Sqlite, _) => {
+                let not = if *negated { "not " } else { "" };
+                let (value, low, high) = (print(expr, outside), print(low, outside), print(high, outside));
+                format!("({value} {not}between {low} and {high})")
             }
-        }
+            (Engine::Postgres, false) => binary(&compare(expr, ">=", low, scope), "and", &compare(expr, "<=", high, scope)),
+            (Engine::Postgres, true) => binary(&compare(expr, "<", low, scope), "or", &compare(expr, ">", high, scope)),
+        },
         Expr::Function(function) => {
             let function_name = function
                 .name
@@ -870,6 +871,7 @@ mod tests {
         let sqlite = |text| canonical(text, Engine::Sqlite, &types());
         assert_ne!(sqlite("tick() BETWEEN 0 AND 2"), sqlite("tick() >= 0 AND tick() <= 2"));
         same("tick() BETWEEN 0 AND 2", "tick() >= 0 AND tick() <= 2");
+        same("((price >= (0)::numeric) AND (price <= (100)::numeric))", "price BETWEEN 0 AND 100");
         // PostgreSQL folds an unquoted name, never a quoted one; SQLite's are alike whatever their case.
         assert_ne!(postgres("\"Flag\" > 0"), postgres("flag > 0"));
         same("FLAG > 0", "flag > 0");

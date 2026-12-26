@@ -317,6 +317,15 @@ mod tests {
         assert_eq!(above, ["servers/setup.js", "servers/notes/server.mjs"]);
         let outside = commands::node_scripts("node", &["-r", "../../../setup", "server.mjs"], "servers/notes/", &wider, &|_| None);
         assert_eq!(outside, ["servers/notes/server.mjs"]);
+        // An entry script or preload above where it runs is the file it names.
+        let parent = commands::node_scripts(
+            "node",
+            &["--import", "../setup.js", "../setup.js"],
+            "servers/notes/",
+            &wider,
+            &|_| None,
+        );
+        assert_eq!(parent, ["servers/setup.js", "servers/setup.js"]);
         // A directory preload loads the `main` its committed manifest names.
         let main = |file: &str| (file == "servers/notes/hook/package.json").then(|| r#"{"main": "start.cjs"}"#.to_owned());
         let hooked = commands::node_scripts("node", &["--require", "./hook", "server.mjs"], "servers/notes/", &wider, &main);

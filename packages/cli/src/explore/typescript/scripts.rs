@@ -9,8 +9,12 @@ use std::path::Path;
 use super::builds::INSTALLED;
 use super::imports::{MOST_READ, environment_file};
 use super::reader::Reader;
-use super::runtime::{Mode, PROBES, Runtime};
+use super::runtime::Mode;
 use super::tsconfig;
+
+mod resolution;
+
+use resolution::{Packages, loaded, module_path, own_targets, package_directory};
 
 /// Path segments and file name endings of tests, which an application never loads.
 const TESTS: [&str; 4] = ["test", "tests", "__tests__", "e2e"];
@@ -39,33 +43,29 @@ struct MissingImport {
     path: String,
     /// Whether the working tree has it, built there only.
     local: bool,
+    /// The directory of the package the importer is in, whose build writes it.
+    package: String,
 }
 
 /// The build needs of the project's `script` that Node runs as it is (an MCP server's `bin`), of the project at
 /// `project` whose files (relative to it) are `files`, `tracked` listing every committed file: the first relative import
-/// that, from `script` through the committed files its relative imports reach, reaches no committed file (its
-/// package's build output, which a build writes and `.gitignore` leaves out), and each of the repository's packages
-/// what it loads needs built first ([`super::imports::needed`], as Node resolves them). Once its package's build output
-/// is missing, what that output loads is unknown, so the bare imports of its package's committed sources stand for it.
-/// None for its own package when a declared prepare step builds that in each revision's workspace.
-pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], tracked: &[String], script: &str) -> Vec<Value> {
+/// that, from `script` through the committed files its imports reach, reaches no committed file (its package's build
+/// output, which a build writes and `.gitignore` leaves out), and each of the repository's packages what each reached
+/// package loads needs built first ([`super::imports::needed`], as Node resolves them, by that package's own
+/// dependencies). Once a package's build output is missing, what that output loads is unknown, so the bare imports of
+/// that package's committed sources stand for it. None for that package when a declared prepare step builds it in each
+/// revision's workspace. `remaps` is whether a TypeScript loader runs the script (`--import tsx`), which resolves an
+/// import of a source's output (`./x.js`) to the source (`x.ts`); without one, Node loads what an import names.
+pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], tracked: &[String], script: &str, remaps: bool) -> Vec<Value> {
     let listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
-    let directory = package_directory(&listed, script);
-    let path = tsconfig::join(&directory, "package.json").unwrap_or_else(|| "package.json".to_owned());
-    let manifest = read(project, &path)
-        .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
-        .unwrap_or(Value::Null);
-    let mode = Mode::of(&manifest);
-    let mut imports: Vec<(Reader, Vec<String>)> = [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into();
-    let mut modes = Modes::new(project, &listed);
-    // The package's own name, through its `exports` (Node resolves a package's import of itself only with them).
-    let own = manifest["name"].as_str().zip(read(project, &path)).and_then(|(name, text)| {
-        let runtime = Runtime::read(projections_extractor_sdk::without_bom(&text).as_bytes(), &directory);
-        matches!(runtime, Runtime::Exports(..)).then(|| (name, runtime))
-    });
-    let missing = follow(project, &listed, script, own.as_ref(), &mut modes, &mut imports);
+    let mut packages = Packages::new(project, &listed);
+    let Traversal { missing, mut imports } = follow(project, &listed, script, &mut packages, remaps);
     let mut needs = Vec::new();
     if let Some(missing) = missing {
+        let directory = missing.package.clone();
+        let package = packages.of(&directory);
+        let mode = package.declared.unwrap_or(Mode::Require);
+        let name = package.manifest["name"].as_str().unwrap_or_default().to_owned();
         let sources = tracked
             .iter()
             .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
@@ -74,15 +74,15 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
             .take(MOST_READ);
         for file in sources {
             if let Some(text) = read(project, file) {
-                add_imports(&mut imports, modes.of(file), &text);
+                let mode = packages.mode(file, Some(&text));
+                add_imports(imports.entry(directory.clone()).or_insert_with(readers), mode, &text);
             }
         }
-        let name = manifest["name"].as_str().unwrap_or_default();
         let built = super::prepare::steps(project)
             .iter()
-            .any(|step| super::prepare::builds(step, name, &directory));
+            .any(|step| super::prepare::builds(step, &name, &directory));
         if !built {
-            needs.push(missing_need(script, &directory, &missing));
+            needs.push(missing_need(script, &missing));
         }
     }
     let manifests: Vec<&String> = files
@@ -92,10 +92,13 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     let workspace = super::imports::workspace_packages(project, &manifests);
     let config = tsconfig::Tsconfig::default();
     let mut needed: Vec<super::imports::Need> = Vec::new();
-    for (reader, imported) in &imports {
-        for need in super::imports::needed(project, &listed, &workspace, &manifest, &config, imported, *reader) {
-            if !needed.iter().any(|known| known.name() == need.name()) {
-                needed.push(need);
+    for (directory, readers) in &imports {
+        let manifest = packages.of(directory).manifest.clone();
+        for (reader, imported) in readers {
+            for need in super::imports::needed(project, &listed, &workspace, &manifest, &config, imported, *reader) {
+                if !needed.iter().any(|known| known.name() == need.name()) {
+                    needed.push(need);
+                }
             }
         }
     }
@@ -103,68 +106,29 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     needs
 }
 
-/// The directory of the package `file` is in: the nearest of its directories with a committed `package.json`, else the
-/// project's (`""`).
-fn package_directory(listed: &BTreeSet<&str>, file: &str) -> String {
-    let mut directory = tsconfig::parent(file);
-    while !directory.is_empty() {
-        if listed.contains(format!("{directory}/package.json").as_str()) {
-            return directory.to_owned();
-        }
-        directory = tsconfig::parent(directory);
-    }
-    String::new()
+/// What a script reaches: the first relative import that reaches no committed file, and each reached package's bare
+/// imports, by the package's directory and the module system each is loaded in.
+struct Traversal {
+    missing: Option<MissingImport>,
+    imports: BTreeMap<String, Vec<(Reader, Vec<String>)>>,
 }
 
-/// The module system each file loads in: its own extension's (`.mjs`, `.cjs`), else its nearest committed
-/// `package.json`'s `type`, read once per package.
-struct Modes<'a> {
-    project: &'a Path,
-    listed: &'a BTreeSet<&'a str>,
-    packages: BTreeMap<String, Mode>,
+/// A package's bare imports, empty, by the module system they are loaded in.
+fn readers() -> Vec<(Reader, Vec<String>)> {
+    [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into()
 }
 
-impl<'a> Modes<'a> {
-    fn new(project: &'a Path, listed: &'a BTreeSet<&'a str>) -> Self {
-        Self {
-            project,
-            listed,
-            packages: BTreeMap::new(),
-        }
-    }
-
-    /// The module system `file` loads in.
-    fn of(&mut self, file: &str) -> Mode {
-        let directory = package_directory(self.listed, file);
-        let (project, listed) = (self.project, self.listed);
-        let package = *self.packages.entry(directory.clone()).or_insert_with(|| {
-            let manifest = tsconfig::join(&directory, "package.json").unwrap_or_else(|| "package.json".to_owned());
-            let manifest = listed
-                .contains(manifest.as_str())
-                .then(|| read(project, &manifest))
-                .flatten()
-                .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
-                .unwrap_or(Value::Null);
-            Mode::of(&manifest)
-        });
-        package.of_file(file)
-    }
-}
-
-/// The first relative import (or import of its own package, `own`, by name) that, from `script` through the committed
-/// files its imports reach (each in its own module system, [`Modes`]), reaches no committed file, adding each file's
-/// bare specifiers to `imports`.
-fn follow(
-    project: &Path,
-    listed: &BTreeSet<&str>,
-    script: &str,
-    own: Option<&(&str, Runtime)>,
-    modes: &mut Modes,
-    imports: &mut [(Reader, Vec<String>)],
-) -> Option<MissingImport> {
+/// The first relative import (or import of its own package by name) that, from `script` through the committed files
+/// its imports reach (each in its own module system and package, [`Packages`]), reaches no committed file, with each
+/// reached package's bare imports. A TypeScript source's import of its output is resolved to the source only with a
+/// loader that `remaps` it.
+fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut Packages, remaps: bool) -> Traversal {
     let mut queue = vec![script.to_owned()];
     let mut seen: BTreeSet<String> = queue.iter().cloned().collect();
-    let mut missing = None;
+    let mut traversal = Traversal {
+        missing: None,
+        imports: BTreeMap::new(),
+    };
     let mut count = 0;
     while let Some(file) = queue.pop() {
         count += 1;
@@ -174,7 +138,8 @@ fn follow(
         let Some(text) = read(project, &file) else {
             continue;
         };
-        let mode = modes.of(&file);
+        let mode = packages.mode(&file, Some(&text));
+        let directory = package_directory(listed, &file);
         for (specifier, loaded_as) in Reader::loads(mode, &text) {
             let candidates = if specifier.starts_with("./") || specifier.starts_with("../") {
                 let Some(specifier) = module_path(&specifier, loaded_as) else {
@@ -183,31 +148,44 @@ fn follow(
                 let Some(path) = tsconfig::join(tsconfig::parent(&file), &specifier) else {
                     continue;
                 };
+                let remapped = remaps && tsconfig::source(&file);
                 // An ES module's import names its file exactly; only CommonJS (and a TypeScript loader) probe.
-                if loaded_as == Mode::Import && !tsconfig::source(&file) {
+                if loaded_as == Mode::Import && !remapped {
                     vec![path]
                 } else {
-                    loaded(project, listed, &file, &path)
+                    loaded(project, listed, &path, remapped)
                 }
-            } else if let Some(targets) = own.and_then(|(name, runtime)| own_targets(name, runtime, &specifier, loaded_as)) {
+            } else if let Some(targets) = packages
+                .of(&directory)
+                .own
+                .as_ref()
+                .and_then(|(name, runtime)| own_targets(name, runtime, &specifier, loaded_as))
+            {
                 targets
             } else {
-                add_import(imports, specifier, loaded_as);
+                add_import(
+                    traversal.imports.entry(directory.clone()).or_insert_with(readers),
+                    specifier,
+                    loaded_as,
+                );
                 continue;
             };
             match candidates.iter().find(|candidate| listed.contains(candidate.as_str())) {
                 Some(found) => {
-                    if Reader::Node(modes.of(found)).reads(found) && seen.insert(found.clone()) {
+                    // CommonJS loads a file without an extension as JavaScript too.
+                    let loads = Reader::Node(mode).reads(found) || !found.rsplit('/').next().unwrap_or(found).contains('.');
+                    if loads && seen.insert(found.clone()) {
                         queue.push(found.clone());
                     }
                 }
-                None if missing.is_none() => {
+                None if traversal.missing.is_none() => {
                     let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
                     if let Some(path) = candidates.first() {
-                        missing = Some(MissingImport {
+                        traversal.missing = Some(MissingImport {
                             importer: file.clone(),
                             path: path.clone(),
                             local,
+                            package: directory.clone(),
                         });
                     }
                 }
@@ -215,88 +193,7 @@ fn follow(
             }
         }
     }
-    missing
-}
-
-/// The files Node may load for `specifier` when it names the package `name` itself (`@acme/mcp`, `@acme/mcp/stdio`),
-/// through its `exports` in `mode`; `None` for another package's.
-fn own_targets(name: &str, runtime: &Runtime, specifier: &str, mode: Mode) -> Option<Vec<String>> {
-    let subpath = specifier.strip_prefix(name)?;
-    let subpath = if subpath.is_empty() {
-        ".".to_owned()
-    } else {
-        format!(".{}", subpath.strip_prefix('/').map(|rest| format!("/{rest}"))?)
-    };
-    Some(runtime.targets(&subpath, mode))
-}
-
-/// The path a relative `specifier` names, as Node resolves it in `mode`: an ES module's import is a URL, whose query
-/// and fragment (`./x.js?v=1`) name the same file and whose percent-encoded bytes are decoded (`./a%20b.js` is
-/// `a b.js`); CommonJS reads them as part of the file's name, which nothing committed has, so `None`.
-fn module_path(specifier: &str, mode: Mode) -> Option<String> {
-    let end = specifier.find(['?', '#']);
-    match (end, mode) {
-        (_, Mode::Import) => decoded(&specifier[..end.unwrap_or(specifier.len())]),
-        (None, Mode::Require) => Some(specifier.to_owned()),
-        (Some(_), Mode::Require) => None,
-    }
-}
-
-/// `path` with its `%XX` escapes decoded; `None` when an escape is malformed, decodes to a `/` or `\` (which Node
-/// rejects in a file URL's path), or the bytes aren't UTF-8.
-fn decoded(path: &str) -> Option<String> {
-    let bytes = path.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        if bytes[index] == b'%' {
-            let hex = std::str::from_utf8(bytes.get(index + 1..index + 3)?).ok()?;
-            let byte = u8::from_str_radix(hex, 16).ok()?;
-            if matches!(byte, b'/' | b'\\') {
-                return None;
-            }
-            out.push(byte);
-            index += 3;
-        } else {
-            out.push(bytes[index]);
-            index += 1;
-        }
-    }
-    String::from_utf8(out).ok()
-}
-
-/// The files Node may load for a relative import of `path` from `importer`: the path itself, with each extension
-/// Node probes, then, for a directory, the entry point its committed `package.json` names in `main` (or that
-/// directory's index), then its index
-/// ([`PROBES`]). From TypeScript, which Node runs only through a loader that resolves an import of its output
-/// (`./x.js`) to its source (`x.ts`), the sources first.
-fn loaded(project: &Path, listed: &BTreeSet<&str>, importer: &str, path: &str) -> Vec<String> {
-    let (extensions, indexes): (Vec<&str>, Vec<&str>) = PROBES.iter().partition(|probe| !probe.starts_with('/'));
-    let probed = |path: &str| -> Vec<String> {
-        std::iter::once(path.to_owned())
-            .chain(extensions.iter().map(|probe| format!("{path}{probe}")))
-            .collect()
-    };
-    let manifest = format!("{path}/package.json");
-    let main = listed
-        .contains(manifest.as_str())
-        .then(|| read(project, &manifest))
-        .flatten()
-        .and_then(|text| serde_json::from_str::<Value>(projections_extractor_sdk::without_bom(&text)).ok())
-        .and_then(|manifest| tsconfig::join(path, manifest["main"].as_str()?));
-    let mut found: Vec<String> = if tsconfig::source(importer) {
-        tsconfig::with_source_extensions(path)
-    } else {
-        Vec::new()
-    };
-    found.extend(probed(path));
-    // A `main` that names a directory loads its index.
-    if let Some(main) = main {
-        found.extend(probed(&main));
-        found.extend(indexes.iter().map(|index| format!("{main}{index}")));
-    }
-    found.extend(indexes.iter().map(|index| format!("{path}{index}")));
-    found
+    traversal
 }
 
 /// Adds what a source loads in `mode` (its own module system) of `text` to `imports`: each bare specifier
@@ -319,8 +216,13 @@ fn add_import(imports: &mut [(Reader, Vec<String>)], specifier: String, mode: Mo
 
 /// The need of a script whose package's build output isn't committed: what imports what, and the prepare step to
 /// declare.
-fn missing_need(script: &str, directory: &str, missing: &MissingImport) -> Value {
-    let MissingImport { importer, path, local } = missing;
+fn missing_need(script: &str, missing: &MissingImport) -> Value {
+    let MissingImport {
+        importer,
+        path,
+        local,
+        package: directory,
+    } = missing;
     let imports = if importer == script {
         format!("its entry point {script} imports {path}")
     } else {
@@ -374,7 +276,7 @@ mod tests {
     }
 
     fn messages(root: &tempfile::TempDir, tracked: &[String], script: &str) -> Vec<String> {
-        unbuilt_script(root.path(), tracked, tracked, script)
+        unbuilt_script(root.path(), tracked, tracked, script, false)
             .iter()
             .inspect(|need| assert_eq!(need["kind"], "build"))
             .map(|need| need["message"].as_str().unwrap().to_owned())
@@ -528,6 +430,12 @@ mod tests {
 
     /// The first need's message for `script`, once `files` are written and committed beside the workspace's.
     fn first(files: &[(&str, &str)], script: &str) -> Option<String> {
+        all(files, script, false).into_iter().next()
+    }
+
+    /// Every need's message for `script`, once `files` are written and committed beside the workspace's, run through a
+    /// TypeScript loader that `remaps` an import of a source's output to it, or not.
+    fn all(files: &[(&str, &str)], script: &str, remaps: bool) -> Vec<String> {
         let (root, mut tracked) = workspace();
         for (path, text) in files {
             let path_buf = root.path().join(path);
@@ -537,7 +445,10 @@ mod tests {
                 tracked.push((*path).to_owned());
             }
         }
-        messages(&root, &tracked, script).into_iter().next()
+        unbuilt_script(root.path(), &tracked, &tracked, script, remaps)
+            .iter()
+            .map(|need| need["message"].as_str().unwrap().to_owned())
+            .collect()
     }
 
     #[test]
@@ -601,5 +512,83 @@ mod tests {
             found.starts_with("its entry point packages/mcp/bin/self.js imports packages/mcp/dist/stdio.js,"),
             "{found}"
         );
+    }
+
+    #[test]
+    fn what_another_package_s_file_loads_is_that_package_s_to_build() {
+        // The server's entry requires a file of another package of the repository, which declares and loads @acme/docs,
+        // and imports build output of its own.
+        let files = [
+            ("packages/server/package.json", r#"{"name": "@acme/server"}"#),
+            ("packages/server/entry.cjs", "require('../shared/bootstrap.cjs')\n"),
+            (
+                "packages/shared/package.json",
+                r#"{"name": "@acme/shared", "dependencies": {"@acme/docs": "*"}}"#,
+            ),
+            (
+                "packages/shared/bootstrap.cjs",
+                "require('@acme/docs')\nrequire('./dist/setup.js')\n",
+            ),
+        ];
+        let found = all(&files, "packages/server/entry.cjs", false);
+        assert!(
+            found[0].contains("which imports packages/shared/dist/setup.js") && found[0].contains("needs packages/shared built first"),
+            "{found:#?}"
+        );
+        assert!(
+            found.iter().any(|message| message.starts_with("its sources import @acme/docs")),
+            "{found:#?}"
+        );
+    }
+
+    #[test]
+    fn a_package_without_a_type_loads_a_file_with_module_syntax_as_an_es_module() {
+        let files = [
+            ("packages/plain/package.json", r#"{"name": "plain"}"#),
+            ("packages/plain/entry.js", "import './dist/stdio.js?v=1'\nexport {}\n"),
+        ];
+        let found = first(&files, "packages/plain/entry.js").unwrap();
+        assert!(
+            found.starts_with("its entry point packages/plain/entry.js imports packages/plain/dist/stdio.js,"),
+            "{found}"
+        );
+    }
+
+    #[test]
+    fn only_a_typescript_loader_resolves_an_import_of_a_source_s_output_to_the_source() {
+        let files = [
+            ("packages/mcp/src/server.ts", "import './handler.js'\n"),
+            ("packages/mcp/src/handler.ts", "export {}\n"),
+        ];
+        let found = all(&files, "packages/mcp/src/server.ts", false);
+        assert!(
+            found[0].starts_with("its entry point packages/mcp/src/server.ts imports packages/mcp/src/handler.js,"),
+            "{found:#?}"
+        );
+        assert!(
+            !all(&files, "packages/mcp/src/server.ts", true)
+                .iter()
+                .any(|message| message.contains("handler"))
+        );
+    }
+
+    #[test]
+    fn common_js_follows_a_file_without_an_extension_and_names_with_query_characters() {
+        let files = [
+            ("packages/mcp/bin/entry.cjs", "require('./bridge')\nrequire('./hook#dev.cjs')\n"),
+            ("packages/mcp/bin/bridge", "require('./dist/stdio.js')\n"),
+            ("packages/mcp/bin/hook#dev.cjs", "module.exports = {}\n"),
+        ];
+        let found = first(&files, "packages/mcp/bin/entry.cjs").unwrap();
+        assert!(
+            found.contains("reaches packages/mcp/bin/bridge, which imports packages/mcp/bin/dist/stdio.js"),
+            "{found}"
+        );
+        let hooked = [
+            ("packages/mcp/bin/entry.cjs", "require('./hook#dev.cjs')\n"),
+            ("packages/mcp/bin/hook#dev.cjs", "require('./dist/stdio.js')\n"),
+        ];
+        let found = first(&hooked, "packages/mcp/bin/entry.cjs").unwrap();
+        assert!(found.contains("reaches packages/mcp/bin/hook#dev.cjs"), "{found}");
     }
 }

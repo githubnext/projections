@@ -68,6 +68,16 @@ fn whole_literal(argument: &str) -> bool {
         .is_some_and(|end| rest[end + quote.len_utf8()..].trim_start().starts_with([')', ',']))
 }
 
+/// A statement only an ES module may have: a static `import` (not `import(…)`) or an `export`, at a statement's start.
+static MODULE_SYNTAX: std::sync::LazyLock<Option<regex::Regex>> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r#"(?m)(?:^|[;{}])\s*(?:import\s*[\w{*'"]|export\s)"#).ok());
+
+/// Whether `text`, its comments and strings aside, has a statement only an ES module may have ([`MODULE_SYNTAX`]): what
+/// Node reads a `.js` file of a package whose `package.json` names no `type` as.
+pub(crate) fn module_syntax(text: &str) -> bool {
+    MODULE_SYNTAX.as_ref().is_some_and(|syntax| syntax.is_match(&masked(text)))
+}
+
 /// How a module specifier is loaded, which decides the `exports` condition Node resolves it with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Operation {

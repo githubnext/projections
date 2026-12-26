@@ -167,7 +167,11 @@ pub(super) fn node_scripts(
     if name_of(command) != "node" {
         return vec![];
     }
-    let code = |part: &str| runs_code(command, part, directory, files).then(|| project_path(part, directory));
+    // A path from where the command runs (`../setup.mjs` too), as the project's file it names, when that is code.
+    let code = |part: &str| {
+        let path = normalized(&project_path(part, directory))?;
+        runs_code(command, &path, "", files).then_some(path)
+    };
     let mut scripts = Vec::new();
     let mut parts = arguments.iter();
     while let Some(part) = parts.next() {

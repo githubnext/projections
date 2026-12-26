@@ -49,7 +49,7 @@ fn proposals(scan: &Scan) -> Vec<Value> {
             // What each script imports; a workspace package two of them load is one need.
             let mut needs: Vec<Value> = Vec::new();
             for script in &entry.scripts {
-                for need in super::typescript::unbuilt_script(&project, files, scan.listing.every, script) {
+                for need in super::typescript::unbuilt_script(&project, files, scan.listing.every, script, remaps(&entry.inputs)) {
                     if !needs.contains(&need) {
                         needs.push(need);
                     }
@@ -61,6 +61,30 @@ fn proposals(scan: &Scan) -> Vec<Value> {
             candidate
         })
         .collect()
+}
+
+/// TypeScript loaders a Node command can preload (`--import tsx`, `-r ts-node/register`), which resolve an import of a
+/// source's output (`./x.js`) to the source (`x.ts`).
+const TYPESCRIPT_LOADERS: [&str; 7] = [
+    "tsx",
+    "ts-node",
+    "@swc-node/register",
+    "@esbuild-kit",
+    "esbuild-register",
+    "jiti",
+    "@swc/register",
+];
+
+/// Whether the server's command (`inputs.command`) runs Node through one of the [`TYPESCRIPT_LOADERS`].
+fn remaps(inputs: &Value) -> bool {
+    let arguments = inputs["command"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    arguments
+        .flat_map(|argument| [argument, argument.split_once('=').map_or(argument, |(_, value)| value)])
+        .any(|value| {
+            TYPESCRIPT_LOADERS
+                .iter()
+                .any(|loader| value == *loader || value.strip_prefix(loader).is_some_and(|rest| rest.starts_with('/')))
+        })
 }
 
 /// A proposal's ID, never one already `taken`: `mcp-server` for a project's only server; else its server's name, then

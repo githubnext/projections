@@ -1028,6 +1028,22 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         claude.skills.claude = Some(crate::skill::install::Claude::Copy);
         init(claude).unwrap();
         assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
+        // Nor one that leads there through more links than the system follows: install couldn't read it either.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".agents/skills")).unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        let mut target = "../.agents/skills".to_owned();
+        for link in 0..41 {
+            std::os::unix::fs::symlink(&target, root.join(format!(".claude/link{link}"))).unwrap();
+            target = format!("link{link}");
+        }
+        std::os::unix::fs::symlink(&target, root.join(".claude/skills")).unwrap();
+        let mut claude = options(root, Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        assert!(init(claude).is_err());
+        assert!(!root.join(".github").exists());
+        assert!(!root.join(".agents/skills/projections").exists());
         // But one that leads to a copy install moves away from is no obstacle.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();
@@ -1064,6 +1080,14 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
     inside.skills.claude = Some(crate::skill::install::Claude::Copy);
     let error = init(inside).err().unwrap().to_string();
     assert!(error.contains("Claude Code's copy"), "{error}");
+    assert!(unchanged(repository.path()).is_empty());
+    // Or inside one only in letter case, which Windows and macOS take for the same path.
+    let repository = tempfile::tempdir().unwrap();
+    let error = init(options(repository.path(), Some(".GITHUB/projections/demo/projection.json")))
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(error.contains("nothing was written"), "{error}");
     assert!(unchanged(repository.path()).is_empty());
     // A skills directory inside a file init writes.
     let repository = tempfile::tempdir().unwrap();

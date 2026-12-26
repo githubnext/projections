@@ -239,8 +239,10 @@ fn exists(root: &Path, relative: &str) -> bool {
     fs::symlink_metadata(root.join(relative)).is_ok()
 }
 
-/// Whether one of two relative paths is inside the other, so both can't be files.
+/// Whether one of two relative paths is inside the other, so both can't be files. Letter case aside, since Windows and
+/// macOS take `.GITHUB` and `.github` for one folder: a path elsewhere only in case is in the way there too.
 fn nested(one: &str, other: &str) -> bool {
+    let (one, other) = (one.to_lowercase(), other.to_lowercase());
     one.starts_with(&format!("{other}/")) || other.starts_with(&format!("{one}/"))
 }
 

@@ -90,8 +90,17 @@ fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
 /// (an ancestor of `created`, or `created` itself). `None` where it won't lead
 /// anywhere; an error for a symlink loop.
 fn resolved(path: &Path, symlinks: usize, created: Option<&Path>) -> Result<Option<PathBuf>> {
-    if let Ok(path) = path.canonicalize() {
-        return Ok(Some(path));
+    match path.canonicalize() {
+        Ok(path) => return Ok(Some(path)),
+        // Only a path that isn't there yet is resolved here; one that can't be (too many links on the way, say) is an
+        // error, as install would meet it.
+        Err(error) if !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => {
+            bail!(
+                "{} can't be resolved (a symlink loop, or too many links on the way): {error}",
+                path.display()
+            );
+        }
+        Err(_) => {}
     }
     if let Ok(target) = fs::read_link(path) {
         let Some(parent) = path.parent() else {

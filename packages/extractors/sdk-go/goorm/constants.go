@@ -19,6 +19,4 @@ const (
 	// maxNameLength is the longest prefix or suffix a naming convention may give, in characters, as the conventions'
 	// schema counts them.
 	maxNameLength = 128
-	// maxHookLength is the longest hook a convention may hold, in characters, as the conventions' schema counts them.
-	maxHookLength = 4096
 )

@@ -6,10 +6,6 @@ package goorm
 import (
 	"errors"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -25,35 +21,13 @@ func failing(summary, path string, err error) error {
 	return extractor.Fail(summary, &extractor.Diagnostic{Message: err.Error(), Path: path})
 }
 
-// readSource is the text of the project's file relative, a regular file of at most 32 MiB, read never through a
-// symlink, and UTF-8.
+// readSource is the text of the project's file relative, a file of the revision of at most 32 MiB, read as
+// [extractor.Request.ReadBytes] reads it (never through a symlink, from the directory or the Git objects the runner
+// gives), and UTF-8.
 func readSource(request *extractor.Request, relative string) (string, error) {
-	root, err := request.Root()
+	bytes, err := request.ReadBytes(relative, maxSourceBytes)
 	if err != nil {
 		return "", err
-	}
-	at := root
-	for _, segment := range strings.Split(relative, "/") {
-		at = filepath.Join(at, segment)
-		info, err := os.Lstat(at)
-		if err != nil {
-			return "", fmt.Errorf("Cannot read extractor input %s: %w", relative, err)
-		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return "", fmt.Errorf("Cannot read extractor input %s: it is reached through a symlink", relative)
-		}
-	}
-	file, err := os.Open(at)
-	if err != nil {
-		return "", fmt.Errorf("Cannot read extractor input %s: %w", relative, err)
-	}
-	defer file.Close()
-	bytes, err := io.ReadAll(io.LimitReader(file, maxSourceBytes+1))
-	if err != nil {
-		return "", fmt.Errorf("Cannot read extractor input %s: %w", relative, err)
-	}
-	if len(bytes) > maxSourceBytes {
-		return "", fmt.Errorf("Cannot read extractor input %s: it is larger than %d bytes", relative, maxSourceBytes)
 	}
 	if problem := utf8Problem(bytes); problem != "" {
 		return "", fmt.Errorf("Cannot read UTF-8 extractor input %s: %s", relative, problem)

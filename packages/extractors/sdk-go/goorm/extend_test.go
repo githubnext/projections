@@ -219,6 +219,16 @@ func TestANamingConventionThatIsntOneFailsToLoadNamingIt(t *testing.T) {
 	}
 }
 
+func TestANamingHookIsRefusedPointingAtAStage(t *testing.T) {
+	problems := goorm.CheckConventions(map[string]any{"conventions": map[string]any{
+		"naming": map[string]any{"tables": map[string]any{"name": "'sales_' + name"}},
+	}})
+	if len(problems) != 1 || problems[0].Pointer != "/inputs/conventions/naming/tables/name" ||
+		!strings.Contains(problems[0].Message, "use a stage in your own extractor") {
+		t.Errorf("%v", problems)
+	}
+}
+
 // renamedUsers are a shop's models whose names a convention may make another's: User, ShopUser, and a Post that
 // refers to ShopUser by its column's name.
 func renamedUsers() map[string]string {
@@ -262,16 +272,16 @@ func TestARenamedTableDoesntTakeAnotherTablesInferredForeignKeys(t *testing.T) {
 	}
 }
 
-// renameUser is a naming rule as a team's hook would be one: User's table is shop_user, and every other is the ORM's.
+// renameUser is a naming function of a team's own, in Go: User's table is shop_user, and every other is the ORM's.
 type renameUser struct{}
 
 func (renameUser) Check(string) goorm.Problems { return nil }
 
-func (renameUser) Apply(logical, name string) (string, goorm.Problems) {
+func (renameUser) Apply(logical, name string) string {
 	if logical == "User" {
-		return "shop_user", nil
+		return "shop_user"
 	}
-	return name, nil
+	return name
 }
 
 func TestARenamedTableDoesntTakeAnotherTablesPluralName(t *testing.T) {

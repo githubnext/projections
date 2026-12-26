@@ -107,8 +107,8 @@ type Rule interface {
 	// Check is what's wrong with the rule, each problem at a pointer below at, the rule's own; none when it is one a
 	// definition could give.
 	Check(at string) Problems
-	// Apply is the name of what is logical in code and name by the ORM's default.
-	Apply(logical, name string) (string, Problems)
+	// Apply is the name of what is logical in code (the Go type's name) and name by the ORM's default.
+	Apply(logical, name string) string
 }
 
 // DeclaredRule is a naming rule as data: the ORM's name, in Case, between Prefix and Suffix.
@@ -130,8 +130,8 @@ func (r DeclaredRule) Check(at string) Problems {
 }
 
 // Apply is name, in the rule's case, between its prefix and suffix.
-func (r DeclaredRule) Apply(_, name string) (string, Problems) {
-	return r.Prefix + r.Case.Apply(name) + r.Suffix, nil
+func (r DeclaredRule) Apply(_, name string) string {
+	return r.Prefix + r.Case.Apply(name) + r.Suffix
 }
 
 // affix is whether text can be a rule's prefix or suffix: at most 128 characters.
@@ -166,11 +166,7 @@ func applyRule(rule Rule, database *Database) error {
 		if model.Named {
 			continue
 		}
-		table, problems := rule.Apply(model.Key.Name, model.Table)
-		if len(problems) > 0 {
-			return problems.FailedOn(fmt.Sprintf("the table of `%s`", model.GoType()), model.Source, model.Line)
-		}
-		model.Table = table
+		model.Table = rule.Apply(model.Key.Name, model.Table)
 	}
 	return nil
 }

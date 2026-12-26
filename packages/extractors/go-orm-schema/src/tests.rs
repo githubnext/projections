@@ -219,6 +219,9 @@ fn conventions_are_checked_when_the_definition_loads() {
     let problems = check_inputs(&json!({"conventions": {"naming": {"tables": {"name": "'sales_' + name"}}}})).unwrap_err();
     assert_eq!(problems.0[0].pointer, "/inputs/conventions/naming/tables/name");
     assert!(problems.0[0].message.contains("use a stage"), "{problems}");
+    // The program, run by hand, refuses it in the same words.
+    let go = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go/goorm/conventions.go")).unwrap();
+    assert!(go.contains(&problems.0[0].message.replace("`name`", "`%s`")), "{problems}");
 }
 
 #[test]

@@ -1,8 +1,8 @@
 package goorm
 
 // The built-in's conventions (inputs.conventions, docs/contracts/conventions.md): the shared database `naming`
-// convention for the tables the ORM names, as GORM's NamingStrategy{TablePrefix} or a naming function of the team's
-// own does. A table a TableName() method names keeps its name.
+// convention for the tables the ORM names, as GORM's NamingStrategy{TablePrefix} does, as data. A table a TableName()
+// method names keeps its name. A naming function of the team's own is a [Rule] of its own, in Go.
 //
 // The convention builds a stage this library exports ([NamingTables]), so a team that outgrows it moves it into a
 // custom extractor of its own without changing the extraction. [StageConventions], in the default composition, runs
@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
 )
@@ -36,13 +35,9 @@ const (
 // columnsUnread is why the built-in doesn't read a naming rule for columns.
 const columnsUnread = "`go-orm-schema` applies `naming` to tables only: its columns are named by their tags or the ORM's own naming"
 
-// The summaries of the conventions' failures: the built-in's own words, with the problems as the first error.
-const (
-	// invalidConventions is the summary of a definition whose conventions aren't valid.
-	invalidConventions = "inputs.conventions isn't valid: fix the convention the first error names"
-	// failedConvention is the summary of a convention that failed while it was drawn.
-	failedConvention = "A convention failed on an item it draws on: fix its hook, as the first error says"
-)
+// invalidConventions is the summary of a definition whose conventions aren't valid: the built-in's own words, with
+// the problems as the first error.
+const invalidConventions = "inputs.conventions isn't valid: fix the convention the first error names"
 
 // Problem is one thing wrong with a definition's conventions: where, as a JSON pointer into the definition, and what.
 type Problem struct {
@@ -72,16 +67,6 @@ func (p Problems) Invalid() error {
 	return extractor.Fail(invalidConventions, &extractor.Diagnostic{Message: p.String()})
 }
 
-// FailedOn is the failure the built-in reports for a convention that failed while it drew it on an item (on, such as
-// "the table of `models.User`") declared at path, line line.
-func (p Problems) FailedOn(on, path string, line int) error {
-	first := &extractor.Diagnostic{Message: fmt.Sprintf("%s (on %s)", p, on)}
-	if path != "" {
-		first.Path, first.Line = path, line
-	}
-	return extractor.Fail(failedConvention, first)
-}
-
 // pointer is pointer with key appended, escaped as RFC 6901 says.
 func pointer(pointer, key string) string {
 	return pointer + "/" + strings.ReplaceAll(strings.ReplaceAll(key, "~", "~0"), "/", "~1")
@@ -96,11 +81,6 @@ func conventionsRoot() string {
 func tablesPointer() string {
 	return pointer(pointer(conventionsRoot(), namingSection), tablesRule)
 }
-
-// CompileHook makes the rule of a naming hook, a CEL expression that sees `logical` (the Go type's name) and `name`
-// (the ORM's name) and returns the table's name, or null for the ORM's; at is where the definition holds it. Without
-// one set, a hook is a problem at at.
-var CompileHook func(source, at string) (Rule, Problems)
 
 // ReadConventions is the definition's table naming rule, read from its inputs and checked: nil without one, else every
 // problem, each at its pointer into the definition.
@@ -176,23 +156,19 @@ func readNaming(value any, at string, problems *Problems) Rule {
 	return nil
 }
 
-// readRule reads a naming rule at at: `prefix`, `suffix` and `case`, or `name`, a hook.
+// readRule reads a naming rule at at: `prefix`, `suffix` and `case`. A `name` hook, which conventions no longer take,
+// is a problem that says to use a stage instead.
 func readRule(value any, at string, problems *Problems) Rule {
 	fields, ok := value.(map[string]any)
 	if !ok {
-		problems.push(at, fmt.Sprintf("Expected an object with `%s`, `%s` and `%s`, or `%s`", prefixField, suffixField, caseField, nameField))
+		problems.push(at, fmt.Sprintf("Expected an object with `%s`, `%s` and `%s`", prefixField, suffixField, caseField))
 		return nil
 	}
-	only(fields, []string{prefixField, suffixField, caseField, nameField}, at, problems)
-	if source, ok := fields[nameField]; ok {
-		for _, key := range []string{prefixField, suffixField, caseField} {
-			if _, declared := fields[key]; declared {
-				problems.push(at, fmt.Sprintf("A naming rule is `%s` alone, or `%s`, `%s` and `%s`", nameField, prefixField, suffixField, caseField))
-				return nil
-			}
-		}
-		return readHook(source, pointer(at, nameField), problems)
+	_, hook := fields[nameField]
+	if hook {
+		problems.push(pointer(at, nameField), removedHook(nameField))
 	}
+	only(fields, []string{prefixField, suffixField, caseField, nameField}, at, problems)
 	before := len(*problems)
 	text := func(key string) string {
 		value, ok := fields[key]
@@ -214,32 +190,16 @@ func readRule(value any, at string, problems *Problems) Rule {
 		}
 	}
 	if len(fields) == 0 {
-		problems.push(at, fmt.Sprintf("Expected `%s`, `%s` and `%s`, or `%s`", prefixField, suffixField, caseField, nameField))
+		problems.push(at, fmt.Sprintf("Expected `%s`, `%s` and `%s`", prefixField, suffixField, caseField))
 	}
-	if len(*problems) != before {
+	if len(*problems) != before || hook {
 		return nil
 	}
 	return rule
 }
 
-// readHook reads a naming hook's source at at, and compiles it with [CompileHook].
-func readHook(value any, at string, problems *Problems) Rule {
-	source, ok := value.(string)
-	switch {
-	case !ok:
-		problems.push(at, "Expected a CEL expression, as a string")
-		return nil
-	case strings.TrimSpace(source) == "":
-		problems.push(at, "Expected a CEL expression, not an empty string")
-		return nil
-	case utf8.RuneCountInString(source) > maxHookLength:
-		problems.push(at, fmt.Sprintf("A hook is at most %d characters", maxHookLength))
-		return nil
-	case CompileHook == nil:
-		problems.push(at, "This build of go-orm-schema doesn't run naming hooks: name tables with `prefix`, `suffix` and `case`")
-		return nil
-	}
-	rule, compiled := CompileHook(source, at)
-	*problems = append(*problems, compiled...)
-	return rule
+// removedHook is what's wrong with a definition that still gives a CEL hook, key: hooks were removed, and a stage in
+// the team's own extractor does what they did.
+func removedHook(key string) string {
+	return fmt.Sprintf("Conventions no longer take CEL hooks, so `%s` was removed: use a stage in your own extractor, in your own language, instead", key)
 }

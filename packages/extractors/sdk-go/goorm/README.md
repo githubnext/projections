@@ -82,7 +82,10 @@ The `naming.tables` convention is a `Rule` (`DeclaredRule`, a prefix, a suffix
 and a `Case`; `ReadConventions(inputs)` reads the definition's), and
 `NamingTables(rule)` and `TablePrefix(prefix, suffix, case)` are the stages it
 stands for (`go-orm-schema/conventions.naming.tables`). A `Rule` of your own,
-with `Check` and `Apply`, names tables as the convention does.
+with `Check` and `Apply` (given the Go type's name and the ORM's), names tables
+as the convention does: a naming function of your own, in Go. Conventions take
+no CEL hooks: a definition that gives one (`naming.tables.name`) fails to load,
+saying to use a stage instead.
 
 ## Extending
 

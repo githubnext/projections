@@ -56,6 +56,10 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
+/// How long `go-orm-schema` may run by default: its program reads files only, but the machine's Go builds it first,
+/// from nothing with a cold build cache.
+pub const GO_PROGRAM_TIMEOUT_MS: u64 = 180_000;
+
 /// How long `go-public-api` (and `go-request-flows`, which loads a module the same way) may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
 /// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
 /// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
@@ -149,7 +153,7 @@ registry!(
     projections_extractor_laravel_schema => STATIC_TIMEOUT_MS,
     projections_extractor_laravel_routes => STATIC_TIMEOUT_MS,
     projections_extractor_nestjs_routes => STATIC_TIMEOUT_MS,
-    projections_extractor_go_orm_schema => 180_000,
+    projections_extractor_go_orm_schema => GO_PROGRAM_TIMEOUT_MS,
     projections_extractor_sql_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_graphql_schema => STATIC_TIMEOUT_MS,
@@ -411,8 +415,6 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("go-request-flows", Packages::Of(&[Ecosystem::Go])),
-    // Its program reads the project's Go source, never its modules' installed packages.
-    ("go-orm-schema", Packages::Of(&[])),
     ("kubernetes-resources", Packages::Of(&[])),
     // A server in any language, which runs with its installed packages.
     ("mcp-server", Packages::Any),

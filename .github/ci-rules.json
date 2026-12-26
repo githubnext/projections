@@ -195,6 +195,8 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
+              "packages/extractors/swift-api/src/locations.rs",
+              "packages/extractors/swift-public-api/tests/swift.rs",
               "packages/extractors/sdk-java/extractor/src/main/java22/**",
               "packages/extractors/sdk-java/extractor/src/test/java22/**",
               "packages/extractors/sdk-java/extractor/src/main/java/**/NoFollow.java",

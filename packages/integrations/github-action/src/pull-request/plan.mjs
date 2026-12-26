@@ -22,6 +22,7 @@ import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
 import {annotation, baseRunPages, branchRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
+import {listsOnly} from './workflow-runs.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -164,8 +165,8 @@ async function waiting() {
         limit: 1,
       },
     )
-    // This pull request's: its head repository and branch, and its number where the run lists its pull requests (a run
-    // from a fork lists none), so two pull requests at one commit never share a run.
+    // This pull request's: its head repository and branch, and its number alone where the run lists its pull requests
+    // (a run from a fork lists none), so two pull requests at one commit never share a run.
     const completed = runs
       .filter(
         run =>
@@ -175,7 +176,7 @@ async function waiting() {
           run.head_sha === head &&
           run.head_branch === pull.head?.ref &&
           run.head_repository?.full_name === pull.head?.repo?.full_name &&
-          (!run.pull_requests?.length || run.pull_requests.some(value => value.number === pull.number)),
+          listsOnly(run, pull.number),
       )
       .toSorted((a, b) => b.id - a.id)
     // No completed run at its head: that run compares when it completes. Compare takes the newest with an artifact,

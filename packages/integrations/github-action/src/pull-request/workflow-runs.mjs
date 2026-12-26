@@ -19,8 +19,14 @@ export function baseRuns(runs, {revision, branch, repository, workflowId}) {
 }
 
 /**
+ * Whether `run` is pull request `number`'s as far as its own list says: it lists that pull request alone, or none (a
+ * fork's run lists none). One that lists two is ambiguous, and runPullRequest refuses it.
+ */
+export const listsOnly = (run, number) => (run.pull_requests ?? []).every(value => value.number === number)
+
+/**
  * Pull request `number`'s runs of `workflowId` at `revision` of its head branch (`branch` in `repository`), newest
- * first: pull_request runs that list `number` when they list any pull request. In a stack, where the base branch is the
+ * first: pull_request runs that list `number` alone, when they list any pull request (listsOnly). In a stack, where the base branch is the
  * head of the pull request below, those that may have projected the base commit (from this repository: never a
  * fork's); whether one projected the base commit's files is for its merge commit's tree to say.
  */
@@ -33,7 +39,7 @@ export function stackedRuns(runs, {revision, branch, repository, workflowId, num
         run.head_branch === branch &&
         run.head_repository?.full_name === repository &&
         run.workflow_id === workflowId &&
-        (!run.pull_requests?.length || run.pull_requests.some(value => value.number === number)),
+        listsOnly(run, number),
     )
     .toSorted((a, b) => b.id - a.id)
 }

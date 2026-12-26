@@ -41,6 +41,7 @@ import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '..
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
+import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -215,6 +216,24 @@ test("a fork's run triggers the comparison of another run only when it is of the
   // Nor is a run of another event the pull request's.
   const push = async route => (route.startsWith('/pulls?') ? [pull(7)] : {...newer, event: 'push'})
   assert.match((await comparedRun(push, event, 12, repository, 7)).problem, refused)
+})
+
+test("a pull request's runs are those that list it alone, or no pull request: one that lists two is ambiguous", () => {
+  const run = (id, numbers) => ({
+    id,
+    event: 'pull_request',
+    head_sha: sha('b'),
+    head_branch: 'feature',
+    head_repository: {full_name: repository},
+    workflow_id: 7,
+    pull_requests: numbers.map(number => ({number})),
+  })
+  const own = {revision: sha('b'), branch: 'feature', repository, workflowId: 7, number: 7}
+  const runs = stackedRuns([run(1, [7]), run(2, []), run(3, [7, 8]), run(4, [8])], own)
+  assert.deepEqual(
+    runs.map(value => value.id),
+    [2, 1],
+  )
 })
 
 test('a damaged archive is refused, never read past its end', () => {

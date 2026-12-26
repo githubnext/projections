@@ -164,7 +164,7 @@ fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&st
 fn qualified(symbol: &Value, module: Option<&str>) -> Option<String> {
     let module = match module {
         Some(module) => module.to_owned(),
-        None => context(symbol["identifier"]["precise"].as_str()?.strip_prefix("s:")?).module?,
+        None => context(symbol["identifier"]["precise"].as_str()?.strip_prefix("s:")?, false).module?,
     };
     let path: Vec<&str> = symbol["pathComponents"].as_array()?.iter().filter_map(Value::as_str).collect();
     Some(format!("{module}.{}", path.join(".")))

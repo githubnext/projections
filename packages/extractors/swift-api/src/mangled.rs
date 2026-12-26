@@ -3,141 +3,26 @@
 
 use serde_json::Value;
 
-use crate::punycode;
+mod reader;
 
-/// The most words a mangled name's word substitutions refer to, as Swift's demangler keeps them.
-const MAX_WORDS: usize = 26;
+use reader::Mangled;
 
 /// The kinds of nominal type a mangled context names, each after the type's identifier: class, struct, enum, protocol.
-const NOMINAL_KINDS: &[u8] = b"CVOP";
+pub(crate) const NOMINAL_KINDS: &[u8] = b"CVOP";
 
-/// Reads identifiers from a Swift mangled name as Swift's demangler does, with the words their substitutions refer to.
-struct Mangled<'a> {
-    text: &'a [u8],
-    at: usize,
-    words: Vec<String>,
-}
-
-impl<'a> Mangled<'a> {
-    fn new(text: &'a str) -> Self {
-        Mangled {
-            text: text.as_bytes(),
-            at: 0,
-            words: Vec::new(),
-        }
-    }
-
-    fn peek(&self) -> Option<u8> {
-        self.text.get(self.at).copied()
-    }
-
-    fn natural(&mut self) -> Option<usize> {
-        let start = self.at;
-        while self.peek().is_some_and(|byte| byte.is_ascii_digit()) {
-            self.at += 1;
-        }
-        std::str::from_utf8(&self.text[start..self.at]).ok()?.parse().ok()
-    }
-
-    /// The identifier at the cursor: a run-length string, after `0` word substitutions and strings, or after `00` a
-    /// Punycode one ([`punycode::decode`]). `None` for anything else.
-    fn identifier(&mut self) -> Option<String> {
-        if !self.peek()?.is_ascii_digit() {
-            return None;
-        }
-        let mut substitutions = self.peek() == Some(b'0');
-        if substitutions {
-            self.at += 1;
-            if self.peek() == Some(b'0') {
-                self.at += 1;
-                return self.punycoded();
-            }
-        }
-        let mut identifier = String::new();
-        loop {
-            while substitutions && self.peek().is_some_and(|byte| byte.is_ascii_alphabetic()) {
-                let letter = self.peek()?;
-                self.at += 1;
-                let index = if letter.is_ascii_lowercase() {
-                    usize::from(letter - b'a')
-                } else {
-                    substitutions = false;
-                    usize::from(letter - b'A')
-                };
-                identifier.push_str(self.words.get(index)?);
-            }
-            if self.peek() == Some(b'0') {
-                self.at += 1;
-                break;
-            }
-            let length = self.natural().filter(|length| *length > 0)?;
-            let literal = std::str::from_utf8(self.text.get(self.at..self.at + length)?).ok()?;
-            self.at += length;
-            identifier.push_str(literal);
-            self.remember(literal);
-            if !substitutions {
-                break;
-            }
-        }
-        (!identifier.is_empty()).then_some(identifier)
-    }
-
-    /// A Punycode identifier's length and text, a `_` after the length aside, decoded; its words aren't remembered.
-    fn punycoded(&mut self) -> Option<String> {
-        let length = self.natural().filter(|length| *length > 0)?;
-        if self.peek() == Some(b'_') {
-            self.at += 1;
-        }
-        let encoded = std::str::from_utf8(self.text.get(self.at..self.at + length)?).ok()?;
-        self.at += length;
-        punycode::decode(encoded)
-    }
-
-    /// Adds the words of a literal string to those substitutions refer to: runs of two characters or more, split at
-    /// underscores and where an uppercase letter follows one that isn't.
-    fn remember(&mut self, literal: &str) {
-        let bytes = literal.as_bytes();
-        let mut start: Option<usize> = None;
-        for index in 0..=bytes.len() {
-            let byte = bytes.get(index).copied();
-            if let Some(from) = start
-                && ends_word(byte, bytes[index - 1])
-            {
-                if index - from >= 2 && self.words.len() < MAX_WORDS {
-                    self.words.push(literal[from..index].to_owned());
-                }
-                start = None;
-            }
-            if start.is_none() && byte.is_some_and(|byte| !byte.is_ascii_digit() && byte != b'_') {
-                start = Some(index);
-            }
-        }
-    }
-}
-
-/// Whether `byte` (`None` at the end) ends a word after `previous`.
-fn ends_word(byte: Option<u8>, previous: u8) -> bool {
-    match byte {
-        None | Some(b'_') => true,
-        Some(byte) => !previous.is_ascii_uppercase() && byte.is_ascii_uppercase(),
-    }
-}
-
-/// What a mangled name's context says: the module it starts in, the module of the innermost extension it names, the
-/// identifier that ends it (one followed by neither a nominal type's kind nor `E`: a constrained extension's module,
-/// before its generic signature, or a member's name), and whether it was read whole (an identifier that can't be read
-/// leaves it unknown).
+/// What a mangled name's context says: the module it starts in, the module of the innermost extension it names, and
+/// whether it was read whole (an identifier that can't be read leaves it unknown).
 pub(crate) struct Context {
     pub(crate) module: Option<String>,
     pub(crate) extension: Option<String>,
-    pub(crate) last: Option<String>,
     pub(crate) whole: bool,
 }
 
 /// The context at the start of `mangled`: its module (`Swift` for the standard library's types, none for C and
-/// Objective-C), then the nominal types in it and the extensions of them (each a module's identifier followed by `E`),
-/// however they nest, up to the first identifier followed by something else.
-pub(crate) fn context(mangled: &str) -> Context {
+/// Objective-C), then the nominal types in it and the extensions of them, however they nest: each extension's module
+/// followed by `E`, or by a generic signature then `E` for a constrained one. That one is told by what follows its
+/// signature: more of the context, or, for a member of a `constrained` extension, the member's name.
+pub(crate) fn context(mangled: &str, constrained: bool) -> Context {
     let mut name = Mangled::new(mangled);
     let module = match name.peek() {
         Some(b's') => {
@@ -152,7 +37,7 @@ pub(crate) fn context(mangled: &str) -> Context {
         }
         _ => name.identifier(),
     };
-    let (mut extension, mut last) = (None, None);
+    let mut extension = None;
     loop {
         let digit = name.peek().is_some_and(|byte| byte.is_ascii_digit());
         let Some(identifier) = name.identifier() else {
@@ -160,7 +45,6 @@ pub(crate) fn context(mangled: &str) -> Context {
             return Context {
                 module,
                 extension,
-                last,
                 whole: !digit,
             };
         };
@@ -170,15 +54,26 @@ pub(crate) fn context(mangled: &str) -> Context {
                 name.at += 1;
                 extension = Some(identifier);
             }
-            _ => {
-                last = Some(identifier);
-                return Context {
-                    module,
-                    extension,
-                    last,
-                    whole: true,
-                };
-            }
+            _ => match name.after_signature() {
+                Some((after, true)) => {
+                    extension = Some(identifier);
+                    name = after;
+                }
+                Some((_, false)) if constrained => {
+                    return Context {
+                        module,
+                        extension: Some(identifier),
+                        whole: true,
+                    };
+                }
+                _ => {
+                    return Context {
+                        module,
+                        extension,
+                        whole: true,
+                    };
+                }
+            },
         }
     }
 }
@@ -202,15 +97,12 @@ pub(crate) fn declared_in(usr: &str, constrained: bool) -> Option<String> {
     // identifier and the protocol's (`s:e:s:20FoundationEssentials11JSONDecoderCs:9Alamofire11DataDecoderP`).
     let block = usr.starts_with("s:e:");
     let mangled = usr.strip_prefix("s:e:").unwrap_or(usr).strip_prefix("s:")?;
-    let context = context(mangled);
+    let context = context(mangled, constrained);
     if !context.whole {
         None
-    } else if constrained {
-        // A constrained extension's module ends the context, before the generic signature that leads to its `E`.
-        context.last.or(context.extension)
     } else if context.extension.is_some() {
         context.extension
-    } else if block {
+    } else if constrained || block {
         None
     } else {
         context.module
@@ -279,5 +171,12 @@ mod tests {
             Some("Facade")
         );
         assert_eq!(declared("s:6DepKit007Caf_d!aV6FacadeE4nameSSvp", json!([])), None);
+        // And past a constrained extension's generic signature, to an extension nested in it.
+        for constraints in [json!([]), json!([{"kind": "sameType", "lhs": "Element", "rhs": "Int"}])] {
+            assert_eq!(
+                declared("s:Sa6DepKitSiRszlE4ModeO6FacadeE4nameSSvp", constraints).as_deref(),
+                Some("Facade")
+            );
+        }
     }
 }

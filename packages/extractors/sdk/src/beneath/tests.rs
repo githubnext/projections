@@ -313,17 +313,23 @@ mod windows {
         let attributes = fs::metadata(a.join("file.txt")).unwrap().file_attributes();
         assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
         assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
-        // While the file is reopened, its name is held: it can't be renamed away and replaced by a link to it.
-        let (file, moved) = (a.join("file.txt"), a.join("moved.txt"));
-        let renamed = std::rc::Rc::new(std::cell::Cell::new(None));
-        let seen = renamed.clone();
+        // Between its two opens, the file is replaced by a link out of the checkout: the reopen never follows it.
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let (file, secret) = (a.join("file.txt"), outside.path().join("secret.txt"));
+        let swapped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let done = swapped.clone();
         super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| {
-            *slot.borrow_mut() = Some(Box::new(move |_: &str| seen.set(Some(fs::rename(&file, &moved).is_ok()))));
+            *slot.borrow_mut() = Some(Box::new(move |_: &str| {
+                if fs::remove_file(&file).is_ok() && std::os::windows::fs::symlink_file(&secret, &file).is_ok() {
+                    done.set(true);
+                }
+            }));
         });
         let result = read(root.path(), "a/file.txt");
         super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
-        assert_eq!(renamed.get(), Some(false), "the name was renamed while it was held");
-        assert_eq!(result.unwrap(), text);
+        assert!(swapped.get(), "the file couldn't be replaced while it was open");
+        assert!(result.is_err(), "{result:?}");
     }
 
     #[test]

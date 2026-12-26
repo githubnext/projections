@@ -1001,6 +1001,17 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         init(claude).unwrap();
         assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
         assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
+        // Nor through a link beside it.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".agents/skills")).unwrap();
+        std::os::unix::fs::symlink(".", root.join(".agents/skills/alias")).unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../.agents/skills/projections/../alias", root.join(".claude/skills")).unwrap();
+        let mut claude = options(root, Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        init(claude).unwrap();
+        assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
         // But one that leads to a copy install moves away from is no obstacle.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();

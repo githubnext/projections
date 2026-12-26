@@ -106,7 +106,15 @@ fn resolved(path: &Path, symlinks: usize, created: Option<&Path>) -> Result<Opti
         return Ok(None);
     };
     if let Some(name) = path.file_name() {
-        Ok(resolved(parent, symlinks, created)?.map(|parent| parent.join(name)))
+        let Some(resolved_parent) = resolved(parent, symlinks, created)? else {
+            return Ok(None);
+        };
+        let joined = resolved_parent.join(name);
+        // Through a parent that resolved elsewhere, `name` may be a link there.
+        if resolved_parent != parent && fs::symlink_metadata(&joined).is_ok() {
+            return resolved(&joined, symlinks, created);
+        }
+        Ok(Some(joined))
     } else if path.ends_with("..") {
         let Some(parent) = resolved(parent, symlinks, created)? else {
             return Ok(None);

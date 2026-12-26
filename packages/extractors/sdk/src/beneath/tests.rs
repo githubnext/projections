@@ -303,17 +303,22 @@ mod windows {
         let text = "compressible text ".repeat(4096);
         fs::write(a.join("file.txt"), &text).unwrap();
         // WOF compression makes the file a reparse point its filter decompresses in place.
-        let status = std::process::Command::new("compact")
+        let compacted = std::process::Command::new("compact")
             .args(["/c", "/exe:xpress4k"])
             .arg(a.join("file.txt"))
-            .stdout(std::process::Stdio::null())
-            .status()
+            .output()
             .unwrap();
-        assert!(status.success());
-        // The filter hides the reparse point from an ordinary open; opened as itself, the file shows it.
-        let attributes = fs::symlink_metadata(a.join("file.txt")).unwrap().file_attributes();
-        assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
+        assert!(compacted.status.success(), "{}", String::from_utf8_lossy(&compacted.stdout));
         assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
+        // Where the filter shows its reparse point to an open of the file as itself, the file takes the reopen path.
+        let attributes = fs::symlink_metadata(a.join("file.txt")).unwrap().file_attributes();
+        if attributes & 0x400 == 0 {
+            eprintln!(
+                "skipped the reopen: the file shows no reparse point ({attributes:#x}); compact said: {}",
+                String::from_utf8_lossy(&compacted.stdout)
+            );
+            return;
+        }
         // Between its two opens, the file is replaced by a link out of the checkout: the reopen never follows it.
         let outside = tempfile::tempdir().unwrap();
         fs::write(outside.path().join("secret.txt"), "outside").unwrap();

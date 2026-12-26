@@ -1,6 +1,6 @@
 // The graph canvas's callbacks held by what they return: a renderer may pass a new function on every render.
 import {useState} from 'react'
-import type {Entity, Relationship} from '@githubnext/projections-schemas'
+import {presentationFields, type Entity, type Relationship} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {ComparisonModel} from '../../model.js'
 import type {TransitionNode} from '../../graph-transition.js'
@@ -59,10 +59,18 @@ const ofRows: Probe<((row: EntityChange<Entity>) => unknown) | undefined> = (val
 const ofModified: Probe<GraphCanvasProps['changedFields']> = (value, model) =>
   value && model.entities.map(row => (row.status === 'modified' ? value(row) : undefined))
 
-/** Each modified relationship row's field changes, or `false` for none drawn: the canvas asks them of no other row. */
+/**
+ * Each modified relationship row's field changes, or `false` for none drawn: the canvas asks them of no other row, each
+ * with its presentation fields, as `relationshipFieldLines` gives them.
+ */
 const ofModifiedRelationships: Probe<GraphCanvasProps['changedRelationshipFields']> = (value, model) => {
   if (value === undefined || value === false) return value
-  return model.relationships.map(row => (row.status === 'modified' ? value(row, {}) : undefined))
+  const presentation = presentationFields({before: model.before, after: model.after})
+  return model.relationships.map(row => {
+    if (row.status !== 'modified') return undefined
+    const skipped = row.before && row.after ? presentation.of('relationships', row.before, row.after) : undefined
+    return value(row, skipped ? {presentation: skipped} : {})
+  })
 }
 
 /** A callback as last kept: the function, the model it answered for, and its key, its answers for every item. */

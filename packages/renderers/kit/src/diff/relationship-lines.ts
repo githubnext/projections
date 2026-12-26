@@ -27,24 +27,26 @@ export function relationshipLines(
   const data = (name: string) => (relationship: Relationship) => relationship.data?.[name]
   const dataKeys = [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()
   const named = (name: string) => name === 'label' || name === 'kind'
-  const fields = options.fields
-    ? options.fields.filter(name => named(name) || !options.presentation?.has(name)).map(name => ({key: name, read: own(name)}))
+  // Each with the data field it reads, by its own name (`dataField`): none for the relationship's own label and kind.
+  const fields: {key: string; read: (relationship: Relationship) => unknown; dataField?: string}[] = options.fields
+    ? options.fields
+        .filter(name => named(name) || !options.presentation?.has(name))
+        .map(name => (named(name) ? {key: name, read: own(name)} : {key: name, read: own(name), dataField: name}))
     : [
         {key: 'label', read: own('label')},
         {key: 'kind', read: own('kind')},
         ...dataKeys
           .filter(name => !options.presentation?.has(name))
-          .map(name => ({key: named(name) ? `data.${name}` : name, read: data(name)})),
+          .map(name => ({key: named(name) ? `data.${name}` : name, read: data(name), dataField: name})),
       ]
   // A key that reads like a data field named like the relationship's label or kind (`data.kind`) says which field it is:
-  // that one, or one literally named `data.kind` (as `fields` names it).
+  // that one, or one literally named `data.kind`.
   const ambiguous = (key: string) => key === 'data.label' || key === 'data.kind'
   const lines = fields
     .filter(field => !exclude.has(field.key) && !sameValue(field.read(before), field.read(after)))
     .map(field => {
       const line = fieldLine(field.key, field.read(before), field.read(after))
-      if (!ambiguous(field.key)) return line
-      return {...line, dataField: options.fields ? field.key : field.key.slice('data.'.length)}
+      return ambiguous(field.key) && field.dataField !== undefined ? {...line, dataField: field.dataField} : line
     })
   return lines.filter(
     line => line.key !== 'label' || !lines.some(other => other !== line && other.before === line.before && other.after === line.after),

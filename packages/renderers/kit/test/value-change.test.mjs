@@ -200,6 +200,15 @@ test("a modified relationship's changes show on the card it points to, a label r
       ?.map(line => line.key),
     ['← checkout data.kind'],
   )
+  // Without `fields`, a literal `data.kind` key is still that field, not the presentation `kind`.
+  assert.deepEqual(
+    relationshipFieldLines({...model, relationships: [literal], before: kinded, after: kinded}, (picked, context) =>
+      relationshipLines(picked, context),
+    )
+      .get('ledger')
+      ?.map(line => line.key),
+    ['← checkout data.kind'],
+  )
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {

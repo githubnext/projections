@@ -2,6 +2,7 @@
 //! to a value, the form both sides are brought to before they're compared, and the normalizations that make a
 //! database's spelling and the model's comparable.
 
+use crate::shape::Engine;
 use std::collections::BTreeMap;
 use std::iter::Peekable;
 use std::str::Chars;
@@ -12,7 +13,7 @@ use std::str::Chars;
 pub struct Facts(pub BTreeMap<String, String>);
 
 /// The suffix of a constraint's name fact. A database names every constraint and the model only those a statement
-/// names, so a name only one side gives isn't a difference.
+/// names, so a name the model doesn't give isn't a difference.
 pub const NAME: &str = " / name";
 
 impl Facts {
@@ -49,8 +50,8 @@ impl std::fmt::Display for Divergence {
 /// `invoices / column total`, which is part of `invoices`.
 pub const PART: &str = " / ";
 
-/// Where `model` and `database` differ, but for a name only one of them gives, and for the parts of an item only one
-/// of them has, which is the one difference.
+/// Where `model` and `database` differ, but for a name the model doesn't give, which the database made up, and for
+/// the parts of an item only one of them has, which is the one difference.
 pub fn diff(model: &Facts, database: &Facts) -> Vec<Divergence> {
     let mut paths: Vec<&String> = model.0.keys().chain(database.0.keys()).collect();
     paths.sort();
@@ -59,8 +60,9 @@ pub fn diff(model: &Facts, database: &Facts) -> Vec<Divergence> {
         .into_iter()
         .filter_map(|path| {
             let (m, d) = (model.0.get(path), database.0.get(path));
-            let one_sided_name = path.ends_with(NAME) && (m.is_none() || d.is_none());
-            (m != d && !one_sided_name).then(|| Divergence {
+            // A name the model doesn't give is one the database made up.
+            let unnamed = path.ends_with(NAME) && m.is_none();
+            (m != d && !unnamed).then(|| Divergence {
                 path: path.clone(),
                 model: m.cloned(),
                 database: d.cloned(),
@@ -114,9 +116,9 @@ fn split_name(name: &str) -> Vec<&str> {
 
 /// An expression that doesn't parse, compared loosely as text: lower-cased outside strings, without whitespace,
 /// parentheses, brackets, identifier quotes or casts (`'a'::text`), with `x = ANY (ARRAY[...])` read as `x IN (...)`,
-/// `!=` as `<>` and a quoted number as the number. It keeps a string (`'renamed'`) apart from a name (`"renamed"`), but
+/// `!=` as `<>` and, in PostgreSQL, a quoted number as the number. It keeps a string (`'renamed'`) apart from a name (`"renamed"`), but
 /// not `(a OR b) AND c` from `a OR (b AND c)`: [`crate::expressions`] compares those that parse.
-pub fn loose(text: &str) -> String {
+pub fn loose(text: &str, engine: Engine) -> String {
     let mut out = String::new();
     let mut chars = text.trim().chars().peekable();
     while let Some(c) = chars.next() {
@@ -143,7 +145,11 @@ pub fn loose(text: &str) -> String {
         }
     }
     let out = out.replace("!=", "<>").replace("=anyarray", "in").replace("<>allarray", "notin");
-    unquote_numbers(&out)
+    // PostgreSQL quotes a negative number it casts (`'-1'::integer`); in SQLite, `'1'` is text and `1` an integer.
+    match engine {
+        Engine::Postgres => unquote_numbers(&out),
+        Engine::Sqlite => out,
+    }
 }
 
 /// Past a cast's type: `text`, `character varying(20)`, `timestamp with time zone`, `public.mood[]`.

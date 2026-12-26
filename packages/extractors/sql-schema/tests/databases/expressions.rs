@@ -28,8 +28,8 @@ pub fn canonical(text: &str, engine: Engine) -> String {
         }
     });
     match parsed {
-        Ok(Some(expression)) => print(&expression),
-        _ => loose(text),
+        Ok(Some(expression)) => print(&expression, engine),
+        _ => loose(text, engine),
     }
 }
 
@@ -80,35 +80,35 @@ fn binary(left: &str, op: &str, right: &str) -> String {
     format!("({left} {op} {right})")
 }
 
-fn print(expression: &Expr) -> String {
+fn print(expression: &Expr, engine: Engine) -> String {
     match expression {
-        Expr::Nested(_) | Expr::Cast { .. } => print(bare(expression)),
+        Expr::Nested(_) | Expr::Cast { .. } => print(bare(expression), engine),
         Expr::Identifier(ident) => name(ident),
         Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
-        Expr::Value(value) => literal(&value.value),
-        Expr::BinaryOp { left, op, right } => binary(&print(left), &op.to_string().to_lowercase(), &print(right)),
+        Expr::Value(value) => literal(&value.value, engine),
+        Expr::BinaryOp { left, op, right } => binary(&print(left, engine), &op.to_string().to_lowercase(), &print(right, engine)),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
             expr,
         } if matches!(bare(expr), Expr::Value(_)) => {
-            format!("-{}", print(expr))
+            format!("-{}", print(expr, engine))
         }
-        Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr)),
-        Expr::IsNull(inner) => format!("({} is null)", print(inner)),
-        Expr::IsNotNull(inner) => format!("({} is not null)", print(inner)),
+        Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr, engine)),
+        Expr::IsNull(inner) => format!("({} is null)", print(inner, engine)),
+        Expr::IsNotNull(inner) => format!("({} is not null)", print(inner, engine)),
         Expr::In {
             expr,
             target: InTarget::List(list),
             negated,
             ..
-        } => in_list(expr, list, *negated),
+        } => in_list(expr, list, *negated, engine),
         Expr::AnyOp {
             left,
             compare_op: BinaryOperator::Eq,
             right,
             ..
         } => match bare(right) {
-            Expr::Array(array) => in_list(left, &array.elem, false),
+            Expr::Array(array) => in_list(left, &array.elem, false, engine),
             _ => fallback(expression),
         },
         Expr::AllOp {
@@ -116,12 +116,12 @@ fn print(expression: &Expr) -> String {
             compare_op: BinaryOperator::NotEq,
             right,
         } => match bare(right) {
-            Expr::Array(array) => in_list(left, &array.elem, true),
+            Expr::Array(array) => in_list(left, &array.elem, true, engine),
             _ => fallback(expression),
         },
         // As PostgreSQL stores it.
         Expr::Between { expr, negated, low, high } => {
-            let (value, low, high) = (print(expr), print(low), print(high));
+            let (value, low, high) = (print(expr, engine), print(low, engine), print(high, engine));
             match negated {
                 false => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
                 true => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
@@ -136,8 +136,8 @@ fn print(expression: &Expr) -> String {
                         .args
                         .iter()
                         .map(|argument| match argument {
-                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner),
-                            other => loose(&other.to_string()),
+                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner, engine),
+                            other => loose(&other.to_string(), engine),
                         })
                         .collect();
                     format!("{function_name}({})", arguments.join(", "))
@@ -149,17 +149,17 @@ fn print(expression: &Expr) -> String {
     }
 }
 
-fn in_list(expression: &Expr, list: &[Expr], negated: bool) -> String {
-    let items: Vec<String> = list.iter().map(print).collect();
+fn in_list(expression: &Expr, list: &[Expr], negated: bool, engine: Engine) -> String {
+    let items: Vec<String> = list.iter().map(|item| print(item, engine)).collect();
     let not = if negated { "not " } else { "" };
-    format!("({} {not}in ({}))", print(expression), items.join(", "))
+    format!("({} {not}in ({}))", print(expression, engine), items.join(", "))
 }
 
-fn literal(value: &Value) -> String {
+fn literal(value: &Value, engine: Engine) -> String {
     match value {
         Value::Number(number, _) => number.to_string(),
-        // PostgreSQL quotes a negative number it casts: `'-1'::integer`.
-        Value::SingleQuotedString(text) if text.parse::<f64>().is_ok() => text.clone(),
+        // PostgreSQL quotes a negative number it casts (`'-1'::integer`); in SQLite, `'1'` is text and `1` an integer.
+        Value::SingleQuotedString(text) if engine == Engine::Postgres && text.parse::<f64>().is_ok() => text.clone(),
         Value::SingleQuotedString(text) => format!("'{}'", text.replace('\'', "''")),
         Value::Boolean(flag) => flag.to_string(),
         Value::Null => "null".to_owned(),
@@ -167,8 +167,21 @@ fn literal(value: &Value) -> String {
     }
 }
 
+/// An expression [`print`] doesn't take apart (`CASE`, say), as written but for case outside strings and spacing: its
+/// parentheses stay, since dropping them could make two that group differently compare the same.
 fn fallback(expression: &Expr) -> String {
-    loose(&expression.to_string())
+    let mut out = String::new();
+    let mut quoted = false;
+    for c in expression.to_string().chars() {
+        if c == '\'' {
+            quoted = !quoted;
+        }
+        match quoted {
+            true => out.push(c),
+            false => out.extend(c.to_lowercase()),
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 #[cfg(test)]
@@ -198,8 +211,13 @@ mod tests {
         let postgres = |text| canonical(text, Engine::Postgres);
         assert_ne!(postgres("(a OR b) AND c"), postgres("a OR (b AND c)"));
         assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
+        assert_ne!(
+            postgres("CASE WHEN (a OR b) AND c THEN 1 ELSE 0 END"),
+            postgres("CASE WHEN a OR (b AND c) THEN 1 ELSE 0 END")
+        );
         let sqlite = |text| canonical(text, Engine::Sqlite);
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
+        assert_ne!(sqlite("typeof('1')"), sqlite("typeof(1)"));
     }
 
     #[test]

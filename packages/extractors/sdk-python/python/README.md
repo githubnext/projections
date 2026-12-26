@@ -12,16 +12,16 @@ which is its default composition, run by the built-in's program
 ([`cmd/python-public-api/main.py`](../cmd/python-public-api/main.py)):
 
 ```python
-from projections_python.api import defaults, main
+from projections_python.api import defaults, run
 
-main(defaults)
+run(defaults)
 ```
 
 An extension is a custom extractor in Python: the same composition with stages
-of its own, run as an extractor process by `main`:
+of its own, run as an extractor process by `run`:
 
 ```python
-main(lambda options: defaults(options).after(STAGE_PARSE, Stage("internal", internal)))
+run(lambda options: defaults(options).after(STAGE_PARSE, Stage("internal", internal)))
 ```
 
 It needs Python 3.9 or newer, and uses the
@@ -82,10 +82,10 @@ interpreter rules before anything runs, in Rust
 ([`python-api`](../../python-api/README.md)), whose `tests/agreement.rs` runs
 both copies over the same layouts so they never drift.
 
-`collect(request, compose)` runs a composition as the built-in does, and
-`main(compose)` runs it as an extractor process. A failure the library reports
+`extract(request, compose)` runs a composition as the built-in does, and
+`run(compose)` runs it as an extractor process. A failure the library reports
 itself is a `Failure`, whose `summary` says in its own words what went wrong and
-what to do, and `main` reports it with the SDK's `fail`.
+what to do, and `run` reports it with the SDK's `fail`.
 
 ## Stages
 
@@ -124,7 +124,7 @@ This one leaves out every `experimental` subpackage and hides what a team marks
 
 ```python
 from projections import Stage
-from projections_python.api import STAGE_MODULES, STAGE_PARSE, defaults, main
+from projections_python.api import STAGE_MODULES, STAGE_PARSE, defaults, run
 
 
 def experimental(api):
@@ -137,7 +137,7 @@ def internal(api):
     api.retain(lambda declaration: "@internal" not in declaration["data"].get("contract", {}).get("attributes", []))
 
 
-main(
+run(
     lambda options: defaults(options)
     .after(STAGE_MODULES, Stage("experimental", experimental))
     .after(STAGE_PARSE, Stage("internal", internal))
@@ -146,7 +146,7 @@ main(
 
 Every other declaration is the built-in's, under the same ID, so a comparison
 with the built-in's extraction lines up. `tests/test_extend.py` is this
-extension's conformance test: it runs it through `collect`, checks what it hides
+extension's conformance test: it runs it through `extract`, checks what it hides
 and that the rest is unchanged, and that a composition naming a stage it lacks
 fails.
 

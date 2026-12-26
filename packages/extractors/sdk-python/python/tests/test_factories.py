@@ -7,7 +7,7 @@ import unittest
 
 from projections import Pipeline
 from projections.testing import fixture_request, isolated
-from projections_python.api import Failure, Options, collect, defaults, modules_stage, options, packages_stage, parse_stage
+from projections_python.api import Failure, Options, defaults, extract, modules_stage, options, packages_stage, parse_stage
 
 
 def failure(raised):
@@ -33,8 +33,8 @@ class FactoriesTest(unittest.TestCase):
             with open(file, "w", encoding="utf-8") as written:
                 written.write(source)
 
-    def collect(self, pipeline):
-        return isolated(lambda: collect(fixture_request(self.root), lambda given: pipeline))
+    def extract(self, pipeline):
+        return isolated(lambda: extract(fixture_request(self.root), lambda given: pipeline))
 
     def test_the_packages_stage_normalizes_its_root_as_inputs_root_is(self):
         self.write(
@@ -43,17 +43,17 @@ class FactoriesTest(unittest.TestCase):
                 ("apps/shop/shop/__init__.py", "def checkout(cart: list) -> int:\n    return len(cart)\n"),
             ]
         )
-        built_in = self.collect(defaults(Options(root="apps/shop")))
+        built_in = self.extract(defaults(Options(root="apps/shop")))
         self.assertEqual(built_in["presence"], "present")
         for written in ("apps/./shop", "./apps/shop/", "apps/shop"):
             by_hand = Pipeline([packages_stage(written, []), modules_stage(), parse_stage(None)])
-            self.assertEqual(self.collect(by_hand), built_in, written)
+            self.assertEqual(self.extract(by_hand), built_in, written)
 
     def test_the_packages_stage_rejects_what_inputs_root_rejects(self):
         for written in ("", " ", "../elsewhere", "apps/\0ledger"):
             by_hand = Pipeline([packages_stage(written, []), modules_stage(), parse_stage(None)])
             with self.assertRaises(Exception) as stage:
-                self.collect(by_hand)
+                self.extract(by_hand)
             with self.assertRaises(Failure) as input:
                 options({"inputs": {"root": written}})
             self.assertEqual(failure(stage.exception), failure(input.exception), repr(written))
@@ -68,7 +68,7 @@ class FactoriesTest(unittest.TestCase):
         ]
         for packages, parse, inputs in cases:
             with self.assertRaises(Exception) as stage:
-                self.collect(Pipeline([packages, modules_stage(), parse]))
+                self.extract(Pipeline([packages, modules_stage(), parse]))
             with self.assertRaises(Failure) as input:
                 options({"inputs": inputs})
             self.assertEqual(failure(stage.exception), failure(input.exception), inputs)

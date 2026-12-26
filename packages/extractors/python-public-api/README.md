@@ -36,9 +36,9 @@ helper parse them. The built-in's program,
 runs it as a custom extractor composing its own conventions on top would:
 
 ```python
-from projections_python.api import defaults, main
+from projections_python.api import defaults, run
 
-main(defaults)
+run(defaults)
 ```
 
 `src/lib.rs` is the descriptor, the relevance hints and the programs `doctor`
@@ -72,12 +72,12 @@ convention as a stage of your own over the library's default composition: after
 `modules` to change which modules are parsed, after `parse` to keep, drop or
 annotate declarations (`Api.retain` drops one with all it contains). The
 extension is a custom extractor: a small Python program that runs the library's
-`main` with the default composition and your stages. Every other declaration is
+`run` with the default composition and your stages. Every other declaration is
 the built-in's, under the same ID:
 
 ```python
 from projections import Stage
-from projections_python.api import STAGE_PARSE, defaults, main
+from projections_python.api import STAGE_PARSE, defaults, run
 
 
 def internal(api):
@@ -85,7 +85,7 @@ def internal(api):
     api.retain(lambda declaration: "@internal" not in declaration["data"].get("contract", {}).get("attributes", []))
 
 
-main(lambda options: defaults(options).after(STAGE_PARSE, Stage("internal", internal)))
+run(lambda options: defaults(options).after(STAGE_PARSE, Stage("internal", internal)))
 ```
 
 ```json

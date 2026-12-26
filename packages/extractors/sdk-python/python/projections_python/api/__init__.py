@@ -9,10 +9,10 @@ The built-in is `defaults`, a composition of named stages over an `Api`, each ma
 (`STAGE_PACKAGES`) finds the packages, `modules_stage` (`STAGE_MODULES`) reads their modules and `parse_stage`
 (`STAGE_PARSE`) parses them into the declarations. Each is given its part of `Options`, the definition's inputs read
 once. A team's convention is a stage of its own before or after them: a subpackage that ships but isn't the API yet, a
-decorator that marks a declaration internal. `main` runs a composition as an extractor:
+decorator that marks a declaration internal. `run` runs a composition as an extractor:
 
     from projections import Stage
-    from projections_python.api import STAGE_MODULES, STAGE_PARSE, defaults, main
+    from projections_python.api import STAGE_MODULES, STAGE_PARSE, defaults, run
 
 
     def experimental(api):
@@ -25,7 +25,7 @@ decorator that marks a declaration internal. `main` runs a composition as an ext
         api.retain(lambda declaration: "@internal" not in declaration["data"].get("contract", {}).get("attributes", []))
 
 
-    main(
+    run(
         lambda options: defaults(options)
         .after(STAGE_MODULES, Stage("experimental", experimental))
         .after(STAGE_PARSE, Stage("internal", internal))
@@ -76,13 +76,13 @@ __all__ = [
     "Package",
     "Pipeline",
     "Stage",
-    "collect",
     "defaults",
-    "main",
+    "extract",
     "modules_stage",
     "options",
     "packages_stage",
     "parse_stage",
+    "run",
 ]
 
 #: What makes a composition from the definition's `Options`: `defaults`, or a team's on top of it.
@@ -92,7 +92,7 @@ Compose = Callable[[Options], Pipeline]
 _FIELDS = ("metadata", "missingInputs", "presence", "vocabularies", "volatile")
 
 
-def collect(request: Any, compose: Compose = defaults) -> dict[str, Any]:
+def extract(request: Any, compose: Compose = defaults) -> dict[str, Any]:
     """The extraction `compose(options)` builds from the revision `request` examines, the definition's inputs read into
     `Options` first."""
     pipeline = compose(options(request.definition))
@@ -101,13 +101,13 @@ def collect(request: Any, compose: Compose = defaults) -> dict[str, Any]:
     return api.extraction()
 
 
-def main(compose: Compose = defaults) -> None:
+def run(compose: Compose = defaults) -> None:
     """Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout,
-    or the failure report a `Failure` says. The built-in is `main(defaults)`."""
+    or the failure report a `Failure` says. The built-in is `run(defaults)`."""
     import projections
 
     try:
-        extraction = collect(projections.request, compose)
+        extraction = extract(projections.request, compose)
     except Exception as error:  # noqa: BLE001 - a failure the library reports is its own; any other, the SDK's
         report(error)
         return

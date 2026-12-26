@@ -11,7 +11,7 @@ import unittest
 
 from projections import Stage
 from projections.testing import fixture_request, isolated
-from projections_python.api import STAGE_MODULES, STAGE_PARSE, collect, defaults
+from projections_python.api import STAGE_MODULES, STAGE_PARSE, defaults, extract
 
 INIT = """from .experimental import preview
 from .markers import internal
@@ -95,15 +95,15 @@ class ExtendTest(unittest.TestCase):
             with open(file, "w", encoding="utf-8") as written:
                 written.write(source)
 
-    def collect(self, pipeline):
-        return isolated(lambda: collect(fixture_request(self.root), lambda options: pipeline))
+    def extract(self, pipeline):
+        return isolated(lambda: extract(fixture_request(self.root), lambda options: pipeline))
 
     def test_a_teams_conventions_compose_on_the_built_in(self):
-        built_in = self.collect(defaults())
+        built_in = self.extract(defaults())
         for id in HIDDEN:
             self.assertIn(id, ids(built_in))
 
-        extended = self.collect(conventions())
+        extended = self.extract(conventions())
         for id in HIDDEN:
             self.assertNotIn(id, ids(extended))
         for relationship in extended["relationships"]:

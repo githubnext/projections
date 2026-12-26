@@ -224,7 +224,8 @@ fn body(tokens: &[Token], at: usize) -> Option<usize> {
             Kind::Punct('{') => return Some(index),
             Kind::Ident(keyword) if keyword == "func" => signature_end(tokens, index)?,
             Kind::Ident(_) if literal_type && tokens.get(index + 1).is_some_and(|next| next.is('{')) => closing(tokens, index + 1),
-            Kind::Ident(_) | Kind::Punct('*' | '.' | ']') => index + 1,
+            // A directional channel's arrow (`<-chan T`, `chan<- T`) is part of its type.
+            Kind::Ident(_) | Kind::Punct('*' | '.' | ']' | '<' | '-') => index + 1,
             Kind::Punct('[') => closing(tokens, index),
             _ => return None,
         };
@@ -252,7 +253,7 @@ mod tests {
     #[test]
     fn function_bodies_and_function_types() {
         let source = tokens(
-            "func f(cb func(int) error) (db *gorm.DB, err error) {}\nfunc (s *Store) Get[T any]() map[string]T {}\nvar g func() error\nfunc h() interface{} {}\nfunc k(db *gorm.DB) func(c *Context) (int, error) {}\n",
+            "func f(cb func(int) error) (db *gorm.DB, err error) {}\nfunc (s *Store) Get[T any]() map[string]T {}\nvar g func() error\nfunc h() interface{} {}\nfunc k(db *gorm.DB) func(c *Context) (int, error) {}\nfunc w(e *Cache) <-chan error {}\n",
         );
         let bodies: Vec<Option<usize>> = source
             .iter()
@@ -260,7 +261,7 @@ mod tests {
             .filter(|(_, token)| token.is_ident("func"))
             .map(|(at, _)| body(&source, at).map(|brace| source[brace].line))
             .collect();
-        assert_eq!(bodies, [Some(1), None, Some(2), None, Some(4), Some(5), Some(5)]);
+        assert_eq!(bodies, [Some(1), None, Some(2), None, Some(4), Some(5), Some(5), Some(6)]);
     }
 
     #[test]

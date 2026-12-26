@@ -489,6 +489,8 @@ mod tests {
     fn singular_tables_only_in_gorm_s_naming_strategy() {
         let gorm = "package main\n\nimport \"gorm.io/gorm/schema\"\n\nvar config = gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: \"t_\", SingularTable: true}}\n";
         assert!(read("main.go", gorm).singular_tables);
+        let nested = "package main\n\nimport \"gorm.io/gorm/schema\"\n\nvar config = schema.NamingStrategy{TablePrefix: prefix(Options{SingularTable: true}), SingularTable: false}\n";
+        assert!(!read("main.go", nested).singular_tables);
         let other = "package main\n\nimport \"example.com/app/schema\"\n\nvar config = schema.NamingStrategy{SingularTable: true}\nvar options = Options{SingularTable: true}\n";
         assert!(!read("main.go", other).singular_tables);
     }

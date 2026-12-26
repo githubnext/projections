@@ -262,6 +262,21 @@ func fake() { db.AutoMigrate(&Fake{}) }
         registered(&[("main.go", main)]),
         ["User", "Order", "Post", "Account", "Star", "Hook", "Route"]
     );
+    // A function returning a directional channel has its own block, so its parameter hides the package's variable.
+    let channel = r#"package main
+
+import "xorm.io/xorm"
+
+var engine *xorm.Engine
+
+func run(engine *Cache) <-chan error {
+	engine.Sync(new(Config))
+	return nil
+}
+
+func sync() { engine.Sync(new(Repo)) }
+"#;
+    assert_eq!(registered(&[("main.go", channel)]), ["Repo"]);
     // A file may end without a line break, after a value.
     assert!(registered(&[("main.go", "package main\n\nimport \"gorm.io/gorm\"\n\nvar db = &gorm.DB{}")]).is_empty());
     // A struct a function declares doesn't stand in for the package's struct of the same name, nor the package's for it

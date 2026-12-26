@@ -188,8 +188,19 @@ fn singular_naming(tokens: &[Token], at: usize) -> bool {
     if !literal {
         return false;
     }
+    // The literal's own fields: a nested literal or call's (`prefix(Options{SingularTable: true})`) are another's.
     let end = closing(tokens, at + 3);
-    (at + 4..end).any(|index| tokens[index].is_ident(SINGULAR_TABLE) && is_true_field(tokens, index))
+    let mut index = at + 4;
+    while index < end {
+        if tokens[index].is_ident(SINGULAR_TABLE) && is_true_field(tokens, index) {
+            return true;
+        }
+        index = match tokens[index].kind {
+            Kind::Punct('(' | '[' | '{') => closing(tokens, index),
+            _ => index + 1,
+        };
+    }
+    false
 }
 
 /// Whether the field at `at` is set to `true` in a composite literal.

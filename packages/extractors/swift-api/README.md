@@ -52,11 +52,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   it. `declared_name(symbol)` is the name a symbol declares, its path's last
   component: a symbol's title can be qualified (`Box.Element`).
 - `declaring_module(symbol)` is the module that declares a symbol, read from its
-  precise identifier as Swift demangles it: the module of the extension it's in
-  (`Facade` in `s:20FoundationNetworking10URLSessionC6FacadeE…`, word
-  substitutions included), else the module the identifier starts in; none when
-  the identifier doesn't say (C and Objective-C declarations, members of
-  constrained extensions, extension blocks of conformances alone).
+  precise identifier as Swift demangles it: the module of the innermost
+  extension it's in (`Facade` in
+  `s:20FoundationNetworking10URLSessionC6FacadeE…`, word substitutions and
+  Punycode identifiers included, and a constrained extension's module before its
+  generic signature), else the module the identifier starts in; none when the
+  identifier doesn't say (C and Objective-C declarations, extension blocks of
+  conformances alone, an identifier Swift's demangler wouldn't read).
 - `leave_out_reexported(graphs, package, located)` leaves out the symbols
   declared outside the `package`'s modules (where the identifier doesn't say,
   those at a location `located` doesn't accept), keeping members of the

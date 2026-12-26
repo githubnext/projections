@@ -29,6 +29,7 @@ mod mangled;
 mod model;
 mod options;
 mod pipeline;
+mod punycode;
 mod reexported;
 
 pub use mangled::declaring_module;
@@ -143,9 +144,10 @@ impl<'c> Database<'c> {
     /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
     /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
     /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
-    /// the modules read and those that declare something in the project's files; graphs none of whose symbols is
-    /// located in the project's files (imported without its sources) can't tell, so every graph's module is the
-    /// package's and every location is in it.
+    /// the modules read and those that declare something in the project's files. Graphs imported without the package's
+    /// sources (the repository holds no Swift file but manifests) can't tell, so every graph's module is the package's
+    /// and every location is in it; with its sources, a module that declares nothing there (a facade of re-exports
+    /// alone) is still the package's only when it was read.
     pub fn separate_reexports(&mut self) -> Result<()> {
         if self.graphs.is_empty() {
             return Ok(());
@@ -159,22 +161,21 @@ impl<'c> Database<'c> {
             .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
             .collect();
         // The modules that declare something the compiler located in the project's files, whichever graph holds it (a
-        // module whose own graph wasn't imported included), and whether any symbol is located there at all.
+        // module whose own graph wasn't imported included).
         let mut sourced = BTreeSet::new();
-        let mut located = false;
         for symbol in self
             .graphs
             .iter()
             .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
         {
             if symbol["location"]["uri"].as_str().is_some_and(&in_files) {
-                located = true;
                 sourced.extend(declaring_module(symbol));
             }
         }
+        let without_sources = !files.iter().any(|file| swift_source(file));
         let (package, anywhere) = if sources.absolute.is_some() {
             (graphed, false)
-        } else if !located {
+        } else if without_sources {
             (graphed, true)
         } else {
             (self.modules.union(&sourced).cloned().collect(), false)
@@ -401,6 +402,13 @@ fn dumped(
         wanted.iter().cloned().collect::<Vec<_>>().join(", ")
     ));
     Ok((graphs, libraries))
+}
+
+/// Whether a project file is Swift source: a `.swift` file other than a package manifest (`Package.swift`, or a
+/// version-specific `Package@swift-5.9.swift`).
+fn swift_source(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.ends_with(".swift") && name != "Package.swift" && !name.starts_with("Package@swift")
 }
 
 /// Whether a symbol graph location's `uri` is one of the project's `files`: the package's directory as the compiler saw

@@ -66,20 +66,21 @@ the conformances and members they add.
 Before that, the re-exports stage (`swift-api`'s `reexported.rs`) leaves out
 what a module re-exports from outside the package. A symbol is the package's
 when the module that declares it, read from its precise identifier as Swift
-demangles it (the module of the extension it's in, else the one the identifier
-starts in), is one of the package's. When the identifier doesn't say (a member
-of a constrained extension, an extension block of conformances alone, a C
-declaration), it's the package's when the compiler located it in one of the
-project's files (`files()`; under the package's directory when it was dumped
-here, else at any directory, for graphs generated elsewhere). A member of one of
-the package's symbols is the package's too, as an implicit `init(rawValue:)` is.
-The package's modules are every graph's when they were dumped
-(`dump-symbol-graph` writes none for dependencies); imported graphs can include
-dependencies' (`swift build -emit-symbol-graph` writes them all), so theirs are
-the modules read and those that declare something located in the project's
-files, whichever graph holds it, or, for graphs none of whose symbols is located
-there (imported without the project's sources), every graph's, with every
-location counting as the project's. Everything else is left out: on Linux,
+demangles it (the module of the innermost extension it's in, a constrained
+extension's included, else the one the identifier starts in), is one of the
+package's. When the identifier doesn't say (an extension block of conformances
+alone, a C declaration, an identifier Swift's demangler wouldn't read), it's the
+package's when the compiler located it in one of the project's files (`files()`;
+under the package's directory when it was dumped here, else at any directory,
+for graphs generated elsewhere). A member of one of the package's symbols is the
+package's too, as an implicit `init(rawValue:)` is. The package's modules are
+every graph's when they were dumped (`dump-symbol-graph` writes none for
+dependencies); imported graphs can include dependencies'
+(`swift build -emit-symbol-graph` writes them all), so theirs are the modules
+read and those that declare something located in the project's files, whichever
+graph holds it, or, for graphs imported without the project's sources (no Swift
+file but manifests among its files), every graph's, with every location counting
+as the project's. Everything else is left out: on Linux,
 `@_exported import FoundationNetworking` puts all of `FoundationNetworking` in
 the module's graph, and a source-built dependency's module comes with locations
 in its checkout. The package's members of a type left out move to a synthesized
@@ -90,10 +91,7 @@ own, so it goes with the type). Its default implementation of a requirement left
 out is a declaration of its own. Each module left out is a `re-export` entity
 (`swift:Facade/import FoundationNetworking`, `source` the module), as
 `rust-public-api` and `python-public-api` draw another package's re-exports,
-including one that holds only extensions. A known gap: a module re-exported from
-outside the package whose re-exported declarations are all members of
-constrained extensions gets no `re-export` entity, since their identifiers name
-their module only after the extension's generic signature, which isn't decoded.
+including one that holds only extensions.
 
 Declarations that share a path share an ID and form a single entity. This
 includes overloads, a static and an instance property with the same name, and

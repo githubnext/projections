@@ -395,6 +395,40 @@ fn a_module_of_the_package_whose_graph_isnt_imported_stays_folded_in() {
     );
 }
 
+#[test]
+fn a_facade_of_reexports_alone_with_its_sources_reexports_an_imported_dependency() {
+    // Facade's only source re-exports DepKit and declares nothing, so none of its graph's symbols is located in the
+    // project's files; DepKit's graph is imported too. The package's sources are there, so DepKit isn't the package's.
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    let from = fixture("reexports");
+    std::fs::create_dir_all(root.join("package/Sources/Facade")).unwrap();
+    std::fs::create_dir_all(root.join("package.symbols")).unwrap();
+    std::fs::copy(from.join("package/Package.swift"), root.join("package/Package.swift")).unwrap();
+    std::fs::write(root.join("package/Sources/Facade/Exports.swift"), "@_exported import DepKit\n").unwrap();
+    std::fs::copy(
+        from.join("package.symbols/DepKit.symbols.json"),
+        root.join("package.symbols/DepKit.symbols.json"),
+    )
+    .unwrap();
+    let mut graph: Value =
+        serde_json::from_str(&std::fs::read_to_string(from.join("package.symbols/Facade.symbols.json")).unwrap()).unwrap();
+    let depkit = |usr: &str| usr.starts_with("s:6DepKit") && !usr.contains("6FacadeE");
+    graph["symbols"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|symbol| symbol["identifier"]["precise"].as_str().is_some_and(depkit));
+    graph["relationships"]
+        .as_array_mut()
+        .unwrap()
+        .retain(|relationship| relationship["source"].as_str().is_some_and(depkit));
+    std::fs::write(root.join("package.symbols/Facade.symbols.json"), graph.to_string()).unwrap();
+    let extraction = import(&root, "package", "Facade");
+    assert_eq!(entity(&extraction, "swift:Facade/import DepKit")["kind"], "re-export");
+    let all = ids(&extraction, "swift:");
+    assert!(!all.contains(&"swift:Facade.Widget"), "{all:?}");
+}
+
 /// Every file under `directory`.
 fn walk(directory: &Path) -> Vec<PathBuf> {
     let mut files = vec![];

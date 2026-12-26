@@ -143,10 +143,12 @@ function nuspecProblems(id, actual, wanted) {
   return []
 }
 
-/** Everything about `packages` that differs from packages.json, the release version, the commit and the helper. */
-export function contentProblems(packages, expected, version) {
+/**
+ * Everything about `packages` that differs from packages.json, the release version, the commit packed (HEAD by default)
+ * and the published helper (`helper`, the helper's publish directory by default).
+ */
+export function contentProblems(packages, expected, version, {commit = headCommit(), helper = publishDirectory} = {}) {
   const problems = []
-  const commit = headCommit()
   const ids = new Set(packages.map(found => found.id))
   for (const id of Object.keys(expected)) if (!ids.has(id)) problems.push(`${id} wasn't packed`)
   for (const found of packages) {
@@ -166,13 +168,13 @@ export function contentProblems(packages, expected, version) {
       if (!wanted.files.includes(file)) problems.push(`${found.id} holds ${file}, which packages.json doesn't list`)
     }
     for (const file of wanted.files) if (!actual.files.includes(file)) problems.push(`${found.id} lacks ${file}, which packages.json lists`)
-    problems.push(...nuspecProblems(found.id, actual.nuspec, wanted.nuspec), ...helperProblems(found))
+    problems.push(...nuspecProblems(found.id, actual.nuspec, wanted.nuspec), ...helperProblems(found, helper))
   }
   return problems
 }
 
-/** A package that carries the helper carries exactly the published helper's files, byte for byte. */
-function helperProblems(found) {
+/** A package that carries the helper carries exactly the published helper's files (in `helper`), byte for byte. */
+function helperProblems(found, helper) {
   const carried = [...found.files.keys()].filter(file => file.startsWith(helperPath))
   if (!carried.length) return []
   const names = carried.map(file => file.slice(helperPath.length)).toSorted()
@@ -180,7 +182,7 @@ function helperProblems(found) {
     return [`${found.id} carries ${names.join(', ')} as the helper, not ${helperFiles.join(', ')}`]
   }
   return carried.flatMap(file => {
-    const published = path.join(publishDirectory, file.slice(helperPath.length))
+    const published = path.join(helper, file.slice(helperPath.length))
     const bytes = found.files.get(file)
     return existsSync(published) && bytes?.equals(readFileSync(published)) ? [] : [`${found.id}'s ${file} isn't the published helper's`]
   })

@@ -464,6 +464,89 @@ test('NuGet.org publishing is inert until configured, needs a protected environm
   )
 })
 
+test("NuGet publishing takes only the release approval's attestation at the release's tag, matched exactly", async t => {
+  const verify = (await workflow('publish-nuget.yml')).jobs.publish.steps.find(
+    step => step.name === "Download and verify the release's packages",
+  )
+  assert.deepEqual(Object.keys(verify.env).toSorted(), ['GH_TOKEN', 'REPOSITORY', 'REPOSITORY_ID', 'TAG', 'VERSION'])
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-nuget-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  // A fake gh: `release download` writes one package with its .sha256; `attestation verify` reports the certificate
+  // the case gives, as gh does once its own policy (a prefix match on --signer-workflow up to 2.101.0) passes.
+  const gh = path.join(directory, 'bin', 'gh')
+  await mkdir(path.dirname(gh))
+  await writeFile(
+    gh,
+    `#!/usr/bin/env node
+const {createHash} = require('node:crypto')
+const {mkdirSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'release') {
+  const dir = args[args.indexOf('--dir') + 1]
+  const name = 'GitHubNext.Projections.Extractor.1.2.3.nupkg'
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(dir + '/' + name, 'package')
+  writeFileSync(dir + '/' + name + '.sha256', createHash('sha256').update('package').digest('hex') + '  ' + name + '\\n')
+} else {
+  process.stdout.write(JSON.stringify([{verificationResult: {signature: {certificate: JSON.parse(process.env.CERTIFICATE)}}}]))
+}
+`,
+  )
+  await chmod(gh, 0o755)
+  const run = async (name, certificate) => {
+    const cwd = path.join(directory, name)
+    await mkdir(cwd)
+    const result = spawnSync('bash', ['-c', verify.run], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.dirname(gh)}${path.delimiter}${process.env.PATH}`,
+        GH_TOKEN: 'token',
+        TAG: 'v1.2.3',
+        VERSION: '1.2.3',
+        REPOSITORY: 'githubnext/projections',
+        REPOSITORY_ID: '1457238537',
+        CERTIFICATE: JSON.stringify(certificate),
+      },
+    })
+    return {code: result.status, output: result.stdout + result.stderr}
+  }
+  const approved = {
+    issuer: 'https://token.actions.githubusercontent.com',
+    subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.3',
+    sourceRepositoryRef: 'refs/tags/v1.2.3',
+    sourceRepositoryIdentifier: 1457238537,
+  }
+  const passed = await run('approved', approved)
+  assert.equal(passed.code, 0, passed.output)
+  assert.match(passed.output, /its checksum and the release approval's attestation match/u)
+  for (const [why, certificate] of [
+    [
+      'impostor',
+      {
+        ...approved,
+        subjectAlternativeName:
+          'https://github.com/githubnext/projections/.github/workflows/release-approval.yml-impostor.yml@refs/tags/v1.2.3',
+      },
+    ],
+    [
+      'another-tag',
+      {
+        ...approved,
+        subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.2',
+        sourceRepositoryRef: 'refs/tags/v1.2.2',
+      },
+    ],
+    ['another-repository', {...approved, sourceRepositoryIdentifier: 42}],
+    ['another-issuer', {...approved, issuer: 'https://example.com'}],
+  ]) {
+    const failed = await run(why, certificate)
+    assert.equal(failed.code, 1, `${why}: ${failed.output}`)
+    assert.match(failed.output, /Nothing was published/u, why)
+  }
+})
+
 test('npm publishing, once configured, needs a protected npm environment', async t => {
   const {configured} = (await workflow('publish-npm.yml')).jobs
   assert.equal(configured.steps[0].env.METHOD, '${{ vars.NPM_PUBLISHING }}')
@@ -489,6 +572,83 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
+  const {contentProblems, describe} = await import('../../extractors/sdk-dotnet/scripts/packages.mjs')
+  const {helperFiles} = await import('../../extractors/dotnet-support/scripts/publish.mjs')
+  const helper = await mkdtemp(path.join(tmpdir(), 'projections-dotnet-helper-'))
+  t.after(() => rm(helper, {recursive: true, force: true}))
+  for (const name of helperFiles) await writeFile(path.join(helper, name), `published ${name}`)
+  const commit = 'a'.repeat(40)
+  const helperPath = 'contentFiles/any/net10.0/projections-dotnet-helper/'
+  /** A package as readPackage reads one: its file, ID, version, nuspec and files. */
+  const synthetic = ({
+    id = 'GitHubNext.Projections.Extractors.EfCore',
+    version = '1.2.3',
+    packed = commit,
+    description = 'The library',
+    files,
+  } = {}) => ({
+    file: `/packages/${id}.${version}.nupkg`,
+    id,
+    version,
+    nuspec: [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      `<package><metadata><id>${id}</id><version>${version}</version><description>${description}</description>`,
+      `<repository type="git" url="https://github.com/githubnext/projections" commit="${packed}" />`,
+      `<dependency id="GitHubNext.Projections.Extractor" version="${version}" /></metadata></package>`,
+    ].join('\n'),
+    files:
+      files ??
+      new Map([
+        [`${id}.nuspec`, Buffer.from('')],
+        [`lib/net10.0/${id}.dll`, Buffer.from('assembly')],
+        ...helperFiles.map(name => [`${helperPath}${name}`, Buffer.from(`published ${name}`)]),
+      ]),
+  })
+  const good = synthetic()
+  const expected = {[good.id]: describe(good, '1.2.3')}
+  const problems = (packages, options = {}) => contentProblems(packages, expected, '1.2.3', {commit, helper, ...options})
+  assert.deepEqual(problems([good]), [])
+  assert.ok(expected[good.id].nuspec.some(line => line.includes('<version>{version}</version>') && !line.includes('1.2.3')))
+
+  const withFile = (found, file, bytes) => ({...found, files: new Map([...found.files, [file, bytes]])})
+  const without = (found, file) => ({...found, files: new Map([...found.files].filter(([name]) => name !== file))})
+  for (const [why, packages, message] of [
+    ['a package missing', [], /GitHubNext\.Projections\.Extractors\.EfCore wasn't packed/u],
+    [
+      'a package not recorded',
+      [good, synthetic({id: 'GitHubNext.Projections.Extra'})],
+      /GitHubNext\.Projections\.Extra is a package packages\.json doesn't list/u,
+    ],
+    [
+      'a file added',
+      [withFile(good, 'tools/install.ps1', Buffer.from(''))],
+      /holds tools\/install\.ps1, which packages\.json doesn't list/u,
+    ],
+    [
+      'a file missing',
+      [without(good, `lib/net10.0/${good.id}.dll`)],
+      /lacks lib\/net10\.0\/GitHubNext\.Projections\.Extractors\.EfCore\.dll/u,
+    ],
+    ['another version', [synthetic({version: '1.2.4'})], /is 1\.2\.4, not the release version 1\.2\.3/u],
+    ['another commit', [synthetic({packed: 'b'.repeat(40)})], /was packed from b{40}, not HEAD/u],
+    ['no commit', [synthetic({packed: 'unknown'})], /repository metadata names no commit/u],
+    ['a changed nuspec', [synthetic({description: 'Another library'})], /nuspec line 2 is .*Another library/u],
+    [
+      'corrupted helper bytes',
+      [withFile(good, `${helperPath}Projections.Dotnet.dll`, Buffer.from('tampered'))],
+      /Projections\.Dotnet\.dll isn't the published helper's/u,
+    ],
+    ['a helper file missing', [without(good, `${helperPath}Projections.Dotnet.dll`)], /as the helper, not/u],
+  ]) {
+    const found = problems(packages)
+    assert.ok(
+      found.some(problem => message.test(problem)),
+      `${why}: ${JSON.stringify(found)}`,
+    )
+  }
 })
 
 test("the Maven proof refuses a testing POM that doesn't give its resolver the SDK", async () => {

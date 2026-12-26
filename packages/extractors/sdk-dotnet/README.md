@@ -95,14 +95,31 @@ has ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
 To build on a library now, for a local extractor or a stage of your own, take
 its packages from a release. Each release attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a
-`.sha256` and the release's attestation. Download the ones you use into a
-directory in your repository, such as `nuget/`:
+`.sha256` and the attestation the release's approval made. Download the ones you
+use into a directory in your repository, such as `nuget/`, and check that the
+release approval at that version's tag attested each one; this script stops, and
+removes the downloads, at the first that it didn't:
 
 ```sh
+#!/usr/bin/env bash
+set -euo pipefail
 version=0.12.0 # for example: the version of the CLI that runs your extractor
-gh release download "v$version" --repo githubnext/projections --dir nuget \
+repository=githubnext/projections
+signer="https://github.com/$repository/.github/workflows/release-approval.yml@refs/tags/v$version"
+gh release download "v$version" --repo "$repository" --dir nuget \
   --pattern "GitHubNext.Projections.*.$version.nupkg"
-for package in nuget/*.nupkg; do gh attestation verify "$package" --repo githubnext/projections; done
+for package in nuget/*.nupkg; do
+  # gh's --signer-workflow matches a prefix (up to gh 2.101.0), so the certificate's exact identity is checked too.
+  if ! gh attestation verify "$package" --repo "$repository" \
+    --signer-workflow "$repository/.github/workflows/release-approval.yml" --source-ref "refs/tags/v$version" \
+    --format json | jq -e --arg signer "$signer" --arg ref "refs/tags/v$version" \
+    'length > 0 and all(.[]; .verificationResult.signature.certificate
+      | .subjectAlternativeName == $signer and .sourceRepositoryRef == $ref)' > /dev/null; then
+    echo "$package isn't attested by the v$version release's approval" >&2
+    rm -rf nuget
+    exit 1
+  fi
+done
 ```
 
 Add the directory as a local folder source for `GitHubNext.Projections.*` beside

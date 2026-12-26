@@ -118,10 +118,12 @@ fn a_failed_extractor_never_publishes_an_extraction_but_may_publish_its_failure(
 fn a_result_left_incomplete_or_not_a_file_or_not_json_or_too_large_fails() {
     let error = extract(r#"printf '{"protocolVersion"' > "$file.tmp";"#, json!({})).unwrap_err();
     assert!(error.contains("left an incomplete result"), "{error}");
+    // Found while it runs, or once it has ended.
+    let unlike = "wrote something other than its result to the result directory: extraction.json";
     let error = extract(r#"ln -s /etc/hosts "$file";"#, json!({})).unwrap_err();
-    assert!(error.contains("is a link"), "{error}");
+    assert!(error.contains("is a link") || error.contains(unlike), "{error}");
     let error = extract(r#"mkdir "$file";"#, json!({})).unwrap_err();
-    assert!(error.contains("not a regular file"), "{error}");
+    assert!(error.contains("not a regular file") || error.contains(unlike), "{error}");
     let error = extract(&publish(&EXTRACTION[..30]), json!({})).unwrap_err();
     assert!(error.contains("truncated or invalid JSON at byte 30"), "{error}");
     let error = extract(&publish(EXTRACTION), json!({"maxOutputBytes": 50})).unwrap_err();
@@ -132,6 +134,25 @@ fn a_result_left_incomplete_or_not_a_file_or_not_json_or_too_large_fails() {
         )),
         "{error}"
     );
+}
+
+#[test]
+fn an_extractor_writing_more_than_a_result_to_its_directory_is_stopped_while_it_runs() {
+    for (script, said) in [
+        (
+            r#"head -c 50000000 /dev/zero > "$file.tmp"; sleep 20;"#,
+            "wrote more to the result directory than a result may hold",
+        ),
+        (
+            r#"mkdir "$(dirname "$file")/more"; sleep 20;"#,
+            "wrote something other than its result to the result directory: more",
+        ),
+    ] {
+        let started = std::time::Instant::now();
+        let error = extract(script, json!({"maxOutputBytes": 4096, "timeoutMs": 60000})).unwrap_err();
+        assert!(error.contains(said), "{error}");
+        assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());
+    }
 }
 
 #[test]

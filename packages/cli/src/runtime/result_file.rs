@@ -78,11 +78,91 @@ impl ResultFile {
         json!({"file": file, "maxBytes": self.max_bytes})
     }
 
+    /// The most the result directory may hold while the extractor runs: the result and its temporary file, each at most
+    /// the larger of its bounds.
+    fn capacity(&self) -> u64 {
+        self.max_bytes.max(super::constants::MAX_FAILURE_REPORT_BYTES).saturating_mul(2)
+    }
+
+    /// The per-file size limit a container runs with (`--ulimit fsize`), in bytes: the most the result directory may
+    /// hold, and never less than its `/tmp` already allows ([`super::constants::MIN_CONTAINER_FILE_BYTES`]).
+    pub(super) fn container_file_bytes(&self) -> u64 {
+        self.capacity().max(super::constants::MIN_CONTAINER_FILE_BYTES)
+    }
+
+    /// Removes what a container left in the result directory that this process's user can't: under rootless Podman, a
+    /// directory the extractor made is owned by a user its namespace maps the extractor's to, which only Podman's own
+    /// namespace (`podman unshare`) may remove. Best effort, after the container is gone; the directory itself goes when
+    /// this is dropped.
+    pub(super) fn clear_mapped(
+        &self,
+        runner: &super::Runner,
+        engine: &str,
+        cwd: &Path,
+        environment: &std::collections::BTreeMap<String, String>,
+    ) {
+        let podman = Path::new(engine).file_stem().is_some_and(|stem| stem == "podman");
+        let entries: Vec<_> = fs::read_dir(&self.directory).into_iter().flatten().flatten().collect();
+        if !podman || entries.iter().all(|entry| entry.file_type().is_ok_and(|kind| kind.is_file())) {
+            return;
+        }
+        let mut argv = vec![engine.to_owned(), "unshare".into(), "rm".into(), "-rf".into(), "--".into()];
+        argv.extend(entries.iter().map(|entry| entry.path().to_string_lossy().into_owned()));
+        let _ = runner.run_argv(&argv, cwd, None, super::constants::CLEANUP_TIMEOUT_MS, environment);
+    }
+
+    /// Why the result directory holds what no result does, if it does: anything but the result and its temporary file,
+    /// each a regular file, or more than they may hold together.
+    fn overrun(&self) -> Option<String> {
+        let mut held = 0u64;
+        for entry in fs::read_dir(&self.directory).ok()?.flatten() {
+            let name = entry.file_name();
+            let regular = entry.file_type().is_ok_and(|kind| kind.is_file());
+            if !regular || (name != NAME && name != TEMPORARY) {
+                return Some(format!(
+                    "wrote something other than its result to the result directory: {}",
+                    name.to_string_lossy()
+                ));
+            }
+            held = held.saturating_add(entry.metadata().map_or(0, |metadata| metadata.len()));
+        }
+        let capacity = self.capacity();
+        (held > capacity).then(|| format!("wrote more to the result directory than a result may hold ({capacity} bytes)"))
+    }
+
     /// The document the extractor published, once it and its descendants have ended; `None` when it published nothing.
     /// Fails for a result left uncommitted, one that is a link or not a regular file, one over its bound, and one that
     /// isn't exactly one JSON document.
     pub(super) fn take(&self) -> Result<Option<Vec<u8>>> {
         read(self.directory(), self.max_bytes)
+    }
+}
+
+/// A running extractor's result directory, looked at every [`super::constants::RESULT_WATCH_MS`] at most, so one that
+/// writes more there than a result may hold is stopped while it runs, not only found once it has ended.
+pub(super) struct Watch<'a> {
+    result: Option<&'a ResultFile>,
+    next: std::time::Instant,
+}
+
+impl<'a> Watch<'a> {
+    pub(super) fn new(result: Option<&'a ResultFile>) -> Self {
+        Self {
+            result,
+            next: std::time::Instant::now(),
+        }
+    }
+
+    /// Why the process `argv` runs must stop, if its result directory now holds what no result does.
+    pub(super) fn check(&mut self, argv: &[String]) -> Option<anyhow::Error> {
+        let result = self.result?;
+        let now = std::time::Instant::now();
+        if now < self.next {
+            return None;
+        }
+        self.next = now + std::time::Duration::from_millis(super::constants::RESULT_WATCH_MS);
+        let why = result.overrun()?;
+        Some(anyhow!("{} {why}", super::process::program_name(argv)))
     }
 }
 
@@ -297,6 +377,29 @@ mod tests {
         assert_eq!(read_text(directory.path(), 1000), Ok(None));
         fs::write(file_in(directory.path()), format!(" {EXTRACTION}\n")).unwrap();
         assert_eq!(read_text(directory.path(), 1000), Ok(Some(format!(" {EXTRACTION}\n"))));
+    }
+
+    #[test]
+    fn a_result_directory_holding_what_no_result_does_is_an_overrun() {
+        let parent = tempfile::tempdir().unwrap();
+        let result = ResultFile::new(parent.path(), 10).unwrap();
+        let directory = result.directory().to_owned();
+        assert_eq!(result.overrun(), None);
+        fs::write(directory.join(TEMPORARY), EXTRACTION).unwrap();
+        fs::write(directory.join(NAME), EXTRACTION).unwrap();
+        assert_eq!(result.overrun(), None);
+        // Together, the two may hold no more than twice the larger bound.
+        let capacity = result.capacity();
+        fs::write(directory.join(TEMPORARY), vec![b' '; usize::try_from(capacity).unwrap()]).unwrap();
+        assert!(result.overrun().unwrap().contains(&format!("({capacity} bytes)")));
+        fs::remove_file(directory.join(TEMPORARY)).unwrap();
+        fs::create_dir(directory.join("more")).unwrap();
+        assert_eq!(
+            result.overrun().unwrap(),
+            "wrote something other than its result to the result directory: more"
+        );
+        // A container's per-file limit is never below what its /tmp holds.
+        assert_eq!(result.container_file_bytes(), super::super::constants::MIN_CONTAINER_FILE_BYTES);
     }
 
     #[test]

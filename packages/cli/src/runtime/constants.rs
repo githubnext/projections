@@ -101,3 +101,14 @@ pub(super) const NOTED_PATHS: usize = 20;
 /// extraction was too large is larger than the smallest `execution.maxOutputBytes`. The bound
 /// `projections_extractor_sdk::read_failure_report` reads a report within, so none the runner accepts loses its reason.
 pub(super) const MAX_FAILURE_REPORT_BYTES: u64 = 256 * 1024;
+
+/// How long removing what a container left in the result directory may take.
+pub(super) const CLEANUP_TIMEOUT_MS: u64 = 30_000;
+
+/// How often, at most, the runner looks at an extractor's result directory while it runs, to stop one that writes more
+/// there than a result may hold.
+pub(super) const RESULT_WATCH_MS: u64 = 20;
+
+/// The smallest a container's per-file size limit (`--ulimit fsize`) is: what its `/tmp` tmpfs already holds, so the
+/// limit, there to bound the result directory, never bounds a file the container could write before.
+pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;

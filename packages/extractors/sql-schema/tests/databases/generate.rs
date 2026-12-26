@@ -816,6 +816,12 @@ fn named_seed() -> Option<u64> {
     )
 }
 
+/// The test that explores `engine`'s sequences, to replay a seed in: each engine generates its own sequence from a
+/// seed, so the other's could fail for an unrelated reason.
+fn replay(engine: Engine) -> String {
+    format!("{}_agrees_with_the_model_on_generated_ddl", engine.name())
+}
+
 /// Explores generated sequences in `database`: what it found, minimized, or nothing. A seed [`SEED`] names whose
 /// sequence isn't compared (the database rejects a statement) fails too, saying why: replaying it checked nothing.
 pub fn explore(engine: Engine, database: &mut Database) -> String {
@@ -852,8 +858,9 @@ pub fn explore(engine: Engine, database: &mut Database) -> String {
         }
         let _ = writeln!(
             message,
-            "\n  {SEED}={seed} cargo test -p projections-extractor-sql-schema --test databases generated_ddl runs it again; a \
-             script in tests/databases/cases keeps it"
+            "\n  {SEED}={seed} cargo test -p projections-extractor-sql-schema --test databases {} runs it again; a \
+             script in tests/databases/cases keeps it",
+            replay(engine)
         );
     }
     if !message.is_empty() {

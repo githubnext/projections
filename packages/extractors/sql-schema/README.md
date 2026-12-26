@@ -374,7 +374,8 @@ server the test starts), and on PostgreSQL 16 and 19, the oldest it pins and the
 newest, in containers. The other jobs skip it.
 
 `tests/databases/known-divergences.txt` lists where the model and a database are
-known to disagree, each with why. The list only shrinks: a difference it doesn't
-list fails, with the line to add if it's a known gap, and a listed one that no
-longer differs fails until its line is removed. Add a script to `cases/` for a
-divergence you find, so it stays fixed.
+known to disagree, each with why. A difference it doesn't list fails, and a
+listed one that no longer differs fails until its line is removed. It's recorded
+debt: a line records a gap the model on `main` already has, added with the case
+that first finds it, never one a change introduces. Add a script to `cases/` for
+a divergence you find, so it stays fixed.

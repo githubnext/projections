@@ -3,7 +3,11 @@
 #   case | engine | path | why
 #
 # The engine is postgresql or sqlite, or one with a major version (postgresql 16) for a divergence only it has. The
-# list only shrinks: the test fails on a divergence it doesn't list, and on one it lists that no longer diverges.
+# test fails on a divergence it doesn't list, and on one it lists that no longer diverges.
+#
+# It's recorded debt (decision 0011): a line records a gap main's model already has, added with the case or
+# generator that first finds it. A change never adds a line for a divergence it introduces; it fixes it. A fix removes
+# its lines.
 
 # The fixture misspells two types on purpose (orders-types): PostgreSQL rejects each ADD COLUMN, and the model keeps
 # the column, listing its type in metadata.unknownTypes.

@@ -272,17 +272,10 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
         if !(policy.applies)(&scan, &matched) {
             continue;
         }
-        let matched = match (policy.propose)(&scan, matched) {
-            policies::Outcome::Template(matched) => matched,
-            policies::Outcome::Suppress => continue,
-            policies::Outcome::Propose(found) => {
-                specific.extend(found);
-                continue;
-            }
-            policies::Outcome::TemplateAnd(matched, found) => {
-                specific.extend(found);
-                matched
-            }
+        let (matched, found) = (policy.propose)(&scan, matched).split();
+        specific.extend(found);
+        let Some(matched) = matched else {
+            continue;
         };
         let mut basis = json!({
             "pattern": pattern,

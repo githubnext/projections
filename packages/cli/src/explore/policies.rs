@@ -61,6 +61,16 @@ impl<'a> Outcome<'a> {
             None => Self::Template(matched),
         }
     }
+
+    /// The detected files the template's proposal is based on, when it makes one, and the proposals besides it.
+    pub(super) fn split(self) -> (Option<Vec<Match<'a>>>, Vec<Value>) {
+        match self {
+            Self::Template(matched) => (Some(matched), vec![]),
+            Self::Suppress => (None, vec![]),
+            Self::Propose(found) => (None, found),
+            Self::TemplateAnd(matched, found) => (Some(matched), found),
+        }
+    }
 }
 
 /// The detected files that hold what the extractor reads, of those its patterns matched.

@@ -113,33 +113,3 @@ pub fn inspect(input: &[u8]) -> Vec<u8> {
     };
     serde_json::to_vec(&output).expect("JSON values serialize")
 }
-
-/// Evaluates a hook ([`crate::hooks`]): the input is
-/// `{"source": "<CEL>", "variables": {"<name>": <JSON>, …}}`, every variable
-/// declared `dyn`, and the output `{"value"}` or `{"error"}`. Extractors run
-/// hooks natively; this export holds the module to the same results.
-pub fn hook(input: &[u8]) -> Vec<u8> {
-    let result = (|| -> Result<Value, Failure> {
-        let request: Value = serde_json::from_slice(input).map_err(|error| fail("invalid-input", "", &error.to_string()))?;
-        let Some(source) = request["source"].as_str() else {
-            return Err(fail("invalid-input", "/source", "Expected the hook's CEL text"));
-        };
-        let empty = serde_json::Map::new();
-        let variables = match &request["variables"] {
-            Value::Null => &empty,
-            Value::Object(variables) => variables,
-            _ => return Err(fail("invalid-input", "/variables", "Expected a mapping of names to values")),
-        };
-        let scope = variables.keys().fold(crate::hooks::Scope::default(), |scope, name| {
-            scope.with(name, crate::hooks::Ty::Dyn)
-        });
-        let hook = crate::hooks::Environment::new().compile(source, "/source", &[("hook", scope)], &crate::hooks::Ty::Dyn)?;
-        let bound: Vec<(&str, &Value)> = variables.iter().map(|(name, value)| (name.as_str(), value)).collect();
-        hook.evaluate(&bound, &crate::hooks::Meter::new(DEFAULT_BUDGET))
-    })();
-    let output = match result {
-        Ok(value) => json!({"value": value}),
-        Err(failure) => json!({"error": describe(&failure)}),
-    };
-    serde_json::to_vec(&output).expect("JSON values serialize")
-}

@@ -13,7 +13,7 @@ only) and the project's own Go toolchain; the application never runs. Drawn with
 the [architecture](../../renderers/graph/README.md) presentation.
 
 The built-in is composable: it is composed from the Go SDK's `requestflows`
-components, `requestflows.Main(requestflows.Default)`
+components, `requestflows.Run(requestflows.Default)`
 ([`cmd/go-request-flows`](../sdk-go/cmd/go-request-flows/main.go)), and this
 crate only starts that program with the project's Go. A team assembles those
 components with its own conventions in a small typed program, without forking
@@ -113,7 +113,7 @@ it can't see.
 A convention the built-in can't know, such as "a tool's capability is the
 predicate whose case list names its constant", is a stage of your own composed
 on top of the built-in. The extension is a custom extractor: a small Go program
-that runs `requestflows.Main` with the default composition and your stages. It
+that runs `requestflows.Run` with the default composition and your stages. It
 writes the built-in's items unchanged, under the same IDs, plus its own items in
 a namespace of their own.
 
@@ -145,7 +145,7 @@ func classify(_, callee *types.Func) (requestflows.Verdict, requestflows.Boundar
 }
 
 func main() {
-	requestflows.Main(func(options requestflows.Options) requestflows.Pipeline {
+	requestflows.Run(func(options requestflows.Options) requestflows.Pipeline {
 		return requestflows.Default(options).
 			Before(requestflows.StageReach,
 				// Each constant a case of `call.Name` tests is a tool that runs what the case calls.
@@ -194,21 +194,28 @@ gorilla/mux, gin, echo or fiber, or imports `net/http` and registers a handler
 
 Unit tests cover relevance and how the program is started, with a fake one;
 `cd packages/extractors/sdk-go && go test ./requestflows/...` covers the core,
-the stages and the extension conformance test.
-`PROJECTIONS_NATIVE_ECOSYSTEMS=1 cargo test -p projections-cli --test native_tools native_go_request_flows`
-runs the built-in over `tests/fixtures`: one module per router library, the
-`shop` service before and after a change (whose extractions are the graph
-renderer's `go-request-flows` scenario), a helper shared by several routes that
-gains a write (`shared`, one changed relationship), the same for a helper an
-inline handler shares with a named one, behind a flag (`inline`), a flag checked
-through a wrapper (`flags`), handlers built in one package and registered from
-another through fields, a package variable and constructor results, with a cache
-interface implemented by test support, a tool the server never links, a loopback
-sidecar whose package also calls an outside host and a route that only checks a
-constructor's error (`held`), a handler calling two hosts (`hosts`), a wrapper
-given its middleware and handler as parameters and a handler built through a
-local function variable or returned by forwarding a constructor's results
-(`wrapped`), and a dispatcher and a handler that gains a private helper
-(`dispatch`). The fixtures `replace` the router and client modules with
+the stages and the extension conformance test. Its
+[end-to-end cases](../README.md#end-to-end-cases) in `tests/cases` run the
+built-in through the CLI
+(`npm run tools -- test packages/extractors/go-request-flows`, with Go 1.24 or
+newer): one module per router library (`net-http`, `chi`, `gorilla-mux`, `gin`,
+`echo`, `fiber`, `fiber-v3`), the `shop` service before and after a change
+(whose extractions are the graph renderer's `go-request-flows` scenario), a
+helper an inline handler shares with a named one, behind a flag, that gains a
+write (`inline-handler-helper`), a flag checked through a wrapper (`flags`) and
+the module's own flag checks named in `flagChecks` (`in-house-flag-checks`),
+handlers built in one package and registered from another through fields, a
+package variable and constructor results, with a cache interface implemented by
+test support, a tool the server never links, a loopback sidecar whose package
+also calls an outside host and a route that only checks a constructor's error
+(`held`), a handler calling two hosts (`hosts`), a wrapper given its middleware
+and handler as parameters and a handler built through a local function variable
+or returned by forwarding a constructor's results (`wrapped`), and a dispatcher
+and a handler that gains a private helper (`dispatch`). Each `case.yaml` says
+what its outcome shows. The modules `replace` the router and client modules with
 synthetic stand-ins in `tests/fixtures/stubs`, so they load offline with an
 empty module cache.
+`PROJECTIONS_NATIVE_ECOSYSTEMS=1 cargo test -p projections-cli --test native_tools native_go_request_flows`
+runs the one test a case can't express: a helper shared by several routes that
+gains a write (`tests/fixtures/shared`), compared after a pass marks line counts
+volatile, is one changed relationship.

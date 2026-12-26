@@ -350,12 +350,12 @@ the tree if the CLI exits abruptly). Ctrl+C, Ctrl+Break, and console close
 cancel cleanly just like SIGINT and SIGTERM.
 
 Temporary copies are capped at 50,000 files and 256 MiB (override the byte limit
-with `PROJECTIONS_MAX_COPY_BYTES`) with no truncation-to-success. If a revision
-exceeds that cap, the runner copies only the definition's scope plus its own
-files (definition directories, declared sources, and command paths) when a scope
-is declared and records that in provenance; without a scope, the run fails and
-names `execution.scope`. Revisions read in place or from Git objects have no
-copy cap.
+with `PROJECTIONS_MAX_COPY_BYTES`; no setting raises the file limit) with no
+truncation-to-success. If a revision exceeds that cap, the runner copies only
+the definition's scope plus its own files (definition directories, declared
+sources, and command paths) when a scope is declared and records that in
+provenance; without a scope, the run fails and names `execution.scope`.
+Revisions read in place or from Git objects have no copy cap.
 
 ## Partial and shallow clones
 
@@ -428,11 +428,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead.
-It's what bounds a built-in's [conventions](../contracts/conventions.md): their
-CEL hooks run in that process, where a cost budget bounds the work they do and
-this ceiling bounds the memory. A custom extractor isn't measured: it relies on
-its own limits.
+.NET or Node helpers some built-ins run, which their timeout bounds instead. A
+custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
@@ -488,7 +485,11 @@ enforced or verified:
   could read that source from your working tree, so `check` warns and names the
   package rather than verifying the scope, and drops any earlier verification.
   Its "Reads through repository.root" step warns the same way when such a
-  package is outside the extractor's own code. CI runs `check` as well.
+  package is outside the extractor's own code and that code (with what its
+  command evaluates or preloads) imports it, or a package it imports depends on
+  it; executables count when it names `npx`, `yarn` or `.bin`. What it can't
+  read (`import(name)`, `require.resolve`, a shell, a path through
+  `node_modules`, Node run another way) counts every such package. CI runs it.
 
 When a scope is enforced (a built-in reading through the SDK) or verified, the
 [extraction cache](caches.md#extraction-cache) keys the extraction by the

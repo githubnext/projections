@@ -70,7 +70,11 @@ final class ResultFamily {
                         for (int index = 0; index < parts.size(); index++) {
                             command.add(((JsonString) parts.get(index)).value());
                         }
-                        new ProcessBuilder(command).inheritIO().start().waitFor();
+                        // Its stdout is the extractor's, as a child process's is.
+                        int status = new ProcessBuilder(command).inheritIO().start().waitFor();
+                        if (status != 0) {
+                            throw new IllegalStateException("the child exited with " + status);
+                        }
                     }
                     if (testCase.string("fail") != null) {
                         throw Extractor.fail(testCase.string("fail"));

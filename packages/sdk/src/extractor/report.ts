@@ -110,7 +110,7 @@ export function fail(summary: string, first?: Diagnostic | string): never {
   }
   // Written at once, unless stdout already holds its one document: the process exits next.
   if (shared.stdout === undefined) {
-    publish(reportJson(report))
+    publishReport(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -137,6 +137,18 @@ export function publishExtraction(text: string): void {
   const over = overBound(text)
   if (over) fail(say('resultTooLarge', over))
   publish(text)
+}
+
+/**
+ * Publishes `report`, a failure report, as far as it can: one that can't be published (its file unwritable, say) is
+ * said on stderr, and the failure still ends the extractor with status 1 and its own error on stderr.
+ */
+function publishReport(report: string): void {
+  try {
+    publish(report)
+  } catch (unpublished) {
+    writeAll(2, `error: the failure report could not be published: ${shown(unpublished)}\n`)
+  }
 }
 
 /** Whether stdout holds its one document: the extraction, or a failure report. */
@@ -166,7 +178,7 @@ function reportUncaught(error: unknown): void {
   const summary = failureSummary(error)
   if (shared.stdout === undefined) {
     const written = {protocolVersion: PROTOCOL_VERSION, failure: {summary}, ...(reported.length ? {warnings: reported} : {})}
-    publish(reportJson(written))
+    publishReport(reportJson(written))
     shared.stdout = 'failure'
   }
   // The whole thrown value, an error's causes included, for the log: the summary keeps only so much of it.

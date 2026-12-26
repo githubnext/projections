@@ -166,9 +166,13 @@ impl ResultFile {
     }
 
     /// The document the extractor published, once it and its descendants have ended; `None` when it published nothing.
-    /// Fails for a result left uncommitted, one that is a link or not a regular file, one over its bound, and one that
-    /// isn't exactly one JSON document.
+    /// Fails for a directory holding what no result does ([`Self::overrun`]), a result left uncommitted, one that is a
+    /// link or not a regular file, one over its bound, and one that isn't exactly one JSON document.
     pub(super) fn take(&self) -> Result<Option<Vec<u8>>> {
+        // What a writer that ended between two looks left there counts as much as what the watch saw.
+        if let Some(why) = self.overrun() {
+            return Err(anyhow!("The extractor {why}"));
+        }
         read(self.directory(), self.max_bytes)
     }
 }
@@ -210,45 +214,45 @@ pub(super) fn name_in(request: &mut Value, result: Option<&ResultFile>) {
 
 /// What a process that was given `result` comes to once it and its descendants have ended: with a published result,
 /// that document becomes what `read` kept, and what it wrote to stdout is only log, added to the run's `log` and returned
-/// to show; without one, `read` is stdout as before, except that one that `succeeded` writing nothing there failed to
-/// publish its result. Returns what to show of stdout, and why the process failed, if publishing failed it.
+/// to show; so it is too when the runner `stopped` it, which reads no result, or when publishing failed. Without a
+/// result, `read` is stdout as before, except that one that `succeeded` writing nothing there failed to publish its
+/// result. Returns what to show of stdout as log, if it was only log, and why the process failed, if publishing failed
+/// it.
 pub(super) fn settle(
     result: Option<&ResultFile>,
     read: &mut super::output::Bounded,
     log: Option<&Path>,
-    succeeded: bool,
+    (stopped, succeeded): (bool, bool),
     program: impl Fn() -> String,
-) -> (Vec<u8>, Option<anyhow::Error>) {
+) -> (Option<Vec<u8>>, Option<anyhow::Error>) {
     let Some(result) = result else {
-        return (Vec::new(), None);
+        return (None, None);
     };
-    match result.take() {
-        Ok(Some(document)) => {
-            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES, log);
-            if let Some(log) = log {
-                super::output::append_to_log(log, &whole);
-            }
-            read.kept = document;
-            read.failure = None;
-            read.overflow = None;
-            (shown, None)
-        }
-        Ok(None) if succeeded && read.failure.is_none() && read.kept.trim_ascii().is_empty() => {
-            (Vec::new(), Some(anyhow!("{} exited without publishing a result", program())))
-        }
-        Ok(None) => (Vec::new(), None),
-        Err(error) => {
-            // It meant to publish, so stdout was only log: its length is no failure, and it is never the document.
-            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES, log);
-            if let Some(log) = log {
-                super::output::append_to_log(log, &whole);
-            }
-            read.kept = Vec::new();
-            read.failure = None;
-            read.overflow = None;
-            (shown, Some(error))
-        }
+    // Stopped by the runner, it published nothing it finished: a container may still be writing until it is removed.
+    if stopped {
+        return (Some(only_log(read, log, Vec::new())), None);
     }
+    match result.take() {
+        Ok(Some(document)) => (Some(only_log(read, log, document)), None),
+        Ok(None) if succeeded && read.failure.is_none() && read.kept.trim_ascii().is_empty() => {
+            (None, Some(anyhow!("{} exited without publishing a result", program())))
+        }
+        Ok(None) => (None, None),
+        Err(error) => (Some(only_log(read, log, Vec::new())), Some(error)),
+    }
+}
+
+/// Takes what `read` kept of stdout as only log, added to the run's `log`, its length no failure, `document` in its
+/// place; returns what to show of it.
+fn only_log(read: &mut super::output::Bounded, log: Option<&Path>, document: Vec<u8>) -> Vec<u8> {
+    let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES, log);
+    if let Some(log) = log {
+        super::output::append_to_log(log, &whole);
+    }
+    read.kept = document;
+    read.failure = None;
+    read.overflow = None;
+    shown
 }
 
 /// [`ResultFile::take`] of the result in `directory`, of at most `max_bytes`.

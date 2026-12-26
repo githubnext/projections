@@ -1225,7 +1225,7 @@ function fail(summary, first) {
     ...(reported.length ? {warnings: reported} : {}),
   }
   if (shared.stdout === void 0) {
-    publish(reportJson(report))
+    publishReport(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -1249,6 +1249,17 @@ function publishExtraction(text) {
   if (over) fail(say('resultTooLarge', over))
   publish(text)
 }
+/**
+ * Publishes `report`, a failure report, as far as it can: one that can't be published (its file unwritable, say) is
+ * said on stderr, and the failure still ends the extractor with status 1 and its own error on stderr.
+ */
+function publishReport(report) {
+  try {
+    publish(report)
+  } catch (unpublished) {
+    writeAll(2, `error: the failure report could not be published: ${shown(unpublished)}\n`)
+  }
+}
 /** Whether stdout holds its one document: the extraction, or a failure report. */
 const stdoutTaken = () => shared.stdout !== void 0
 /** Whether stdout holds the extraction, which any copy of the SDK wrote. */
@@ -1269,7 +1280,7 @@ function exitNow() {
 function reportUncaught(error) {
   const summary = failureSummary(error)
   if (shared.stdout === void 0) {
-    publish(
+    publishReport(
       reportJson({
         protocolVersion: 0,
         failure: {summary},

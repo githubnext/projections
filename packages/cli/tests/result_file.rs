@@ -48,6 +48,18 @@ fn extract(script: &str, execution: serde_json::Value) -> Result<serde_json::Val
     run(root.path())
 }
 
+/// What `probe` extracts with `script`, and the stdout its run recorded.
+fn extract_recorded(script: &str) -> (serde_json::Value, String) {
+    let root = repository(script, json!({}));
+    let runner = support::runner(root.path().into(), true);
+    let shown = runner.show("probe", "working-tree", None).unwrap();
+    let recorded = runner.outputs.lock().unwrap().last().unwrap()["stdout"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (shown, recorded)
+}
+
 /// The error, followed by the failure the extractor reported, if any, as the CLI names it.
 fn run(root: &Path) -> Result<serde_json::Value, String> {
     support::runner(root.into(), true)
@@ -85,6 +97,13 @@ fn a_published_result_is_read_and_stdout_beside_it_is_only_log() {
     )
     .unwrap();
     assert_eq!(entities(&published)[0]["id"], "one");
+}
+
+#[test]
+fn what_an_extractor_printed_beside_its_result_is_its_recorded_stdout() {
+    let (published, recorded) = extract_recorded(&format!("echo 'Loading the schema'; {}", publish(EXTRACTION)));
+    assert_eq!(entities(&published)[0]["id"], "one");
+    assert_eq!(recorded, "Loading the schema\n");
 }
 
 #[test]
@@ -159,6 +178,16 @@ fn an_extractor_writing_more_than_a_result_to_its_directory_is_stopped_while_it_
         assert!(error.contains(said) && !error.contains("pj-canary-name"), "{error}");
         assert!(started.elapsed() < std::time::Duration::from_secs(15), "{:?}", started.elapsed());
     }
+    // A writer that ends between two looks is found once it has.
+    let error = extract(
+        &format!(r#"mkdir "$(dirname "$file")/pj-canary-name"; {}"#, publish(EXTRACTION)),
+        json!({}),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("wrote a directory to the result directory") && !error.contains("pj-canary-name"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -193,4 +222,11 @@ fn stdout_as_log_is_never_stopped_for_its_length() {
         error.contains("left an incomplete result") && !error.contains("to stdout"),
         "{error}"
     );
+    // So is one the runner stopped: it timed out, however much it printed.
+    let error = extract(
+        r#"head -c 300000 /dev/zero | tr '\0' 'x'; sleep 20;"#,
+        json!({"maxOutputBytes": 4096, "timeoutMs": 1000}),
+    )
+    .unwrap_err();
+    assert!(error.contains("timed out") && !error.contains("to stdout"), "{error}");
 }

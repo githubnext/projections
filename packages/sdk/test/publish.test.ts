@@ -16,7 +16,11 @@ function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => 
     const request = {protocolVersion: 0, result: {file, maxBytes}}
     const child = spawnSync(
       process.execPath,
-      ['--input-type=module', '-e', `import {fail, log, readRequest, result} from ${sdk}\nreadRequest()\n${script}`],
+      [
+        '--input-type=module',
+        '-e',
+        `import fs from 'node:fs'\nimport path from 'node:path'\nimport {fail, log, readRequest, result} from ${sdk}\nconst given = readRequest()\n${script}`,
+      ],
       {encoding: 'utf8', input: JSON.stringify(request), timeout: 10_000},
     )
     const published: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
@@ -27,7 +31,7 @@ function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => 
       stderr: child.stderr,
       published,
       inspected,
-      left: fs.readdirSync(directory).toSorted(),
+      left: fs.existsSync(directory) ? fs.readdirSync(directory).toSorted() : [],
     }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true})
@@ -52,6 +56,14 @@ test('the result file is readable by the runner, whatever the umask', {skip: pro
   )
   assert.equal(ran.status, 0, ran.stderr)
   assert.equal(ran.inspected, 0o644)
+})
+
+test('a failure report that cannot be published still ends the extractor, saying why on stderr', () => {
+  // Its directory is gone, so its temporary file can't be created.
+  const ran = extract(`fs.rmSync(path.dirname(given.toJSON().result.file), {recursive: true})\nfail('The schema has no tables')`)
+  assert.equal(ran.status, 1)
+  assert.match(ran.stderr, /error: the failure report could not be published/u)
+  assert.match(ran.stderr, /error: The schema has no tables/u)
 })
 
 test('a failure is published to the result file', () => {

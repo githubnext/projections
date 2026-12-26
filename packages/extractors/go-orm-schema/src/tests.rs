@@ -266,6 +266,8 @@ fn invalid_inputs_fail_as_the_program_fails_them_without_go() {
 #[test]
 fn the_limitations_and_authority_are_the_go_sdks() {
     let go = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-go/goorm/extract.go")).unwrap();
+    // A long literal is split over lines, joined with `+`.
+    let go = go.replace("\" +\n\t\t\"", "");
     for text in LIMITATIONS.iter().chain([&AUTHORITY]) {
         assert!(go.contains(&format!("\"{text}\"")), "{text}");
     }

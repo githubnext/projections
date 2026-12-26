@@ -13,7 +13,7 @@
 //! that wrote it; other skills are never touched. Which agents read which
 //! directory, from each vendor's documentation: docs/setup/agent-skills.md.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use std::{fs, io, path::Path};
 
 use super::{NAME, VERSION_KEY, written_by};

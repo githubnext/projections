@@ -291,8 +291,8 @@ one way of writing IDs. Each built-in extractor has an **identity version**,
 recorded as the extraction's `provenance.extractor.version`, that changes
 whenever a release changes how it writes IDs (`nestjs-di` is at 4,
 `aspire-app-model`, `cargo-dependencies`, `dotnet-di`, `spring-di` and
-`swift-public-api` at 2, the others at 1). The rules file records the version
-its exceptions were recorded against:
+`swift-public-api` and `workspace-dependencies` at 2, the others at 1). The
+rules file records the version its exceptions were recorded against:
 
 ```yaml
 recorded-with: {extractor: cargo-dependencies, version: '2'}

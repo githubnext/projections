@@ -49,13 +49,38 @@ The [`goorm`](../sdk-go/goorm/README.md) package reads the source:
   path's last segment), struct types (single and grouped `type` declarations;
   each field's names, type as written and tag, an embedded field having no
   name), `TableName()` methods returning a string literal (with or without a
-  named or pointer receiver), the registrations (`RegisterModel`, `Sync`,
-  `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or `T{}`, `T` optionally `pkg.T`,
-  a literal's body skipped), the xorm mappers `SetMapper` (tables and columns),
-  `SetTableMapper` and `SetColumnMapper` name, and GORM's `SingularTable: true`.
-  Interpreted strings are unquoted as Go's `strconv.Unquote` does, and so is a
-  tag's quoted value. A call of a registration's name is read as one whatever it
-  is called on.
+  named or pointer receiver), the calls that may register models
+  (`RegisterModel`, `Sync`, `Sync2`, `AutoMigrate` with `new(T)`, `&T{}` or
+  `T{}`, `T` optionally `pkg.T`, a literal's body skipped) or set the xorm
+  mappers `SetMapper` (tables and columns), `SetTableMapper` and
+  `SetColumnMapper` name, each with the expression it's called on and the block
+  it's in, the names the file binds (variables, parameters and method receivers
+  declared with a type, and names declared by assigning an expression or a
+  composite literal, `:=`, `var x =` or a line of a `var (…)` group), each in
+  its block (the package, a function's, an `if` statement's with its `else`
+  branches, a `for`, `switch` or `select` statement's, a `case` clause's, or a
+  block within one) from its position on, every declaration hiding the same name
+  outside its block whether or not the reader can follow it, the types of its
+  struct fields (an embedded field by its type's name) and of what its functions
+  and methods return (named results too), and GORM's
+  `schema.NamingStrategy{SingularTable: true}`. Interpreted strings are unquoted
+  as Go's `strconv.Unquote` does, and so is a tag's quoted value.
+- `proof.go` keeps, across files, only the calls made on the ORM. A `Sync`,
+  `Sync2`, `AutoMigrate` or mapper call counts when what it's called on is
+  provably a value of that ORM's package (imported as `xorm.io/xorm`,
+  `github.com/go-xorm/xorm`, `gorm.io/gorm` or `github.com/jinzhu/gorm`),
+  followed step by step from the name declared in the nearest block around the
+  call, or its package: a name declared with one of xorm's `Engine`,
+  `EngineGroup`, `Session`, `Interface` or `EngineInterface` or GORM's `DB` or
+  `Migrator`, the result of a call of the package (`gorm.Open(…)`) or of a
+  method of such a value (`x.NewSession()`), a name assigned from either, the
+  field or method of the struct type a name is declared with (`s.db` for
+  `s *Store`), a struct that embeds one of those types, or a variable or
+  function a repository package declares (`database.DB`). `RegisterModel` counts
+  when the package it names, its own or the one it's qualified by, declares that
+  function and imports xorm. A function of another package named `Sync`
+  (`localproxycfg.Sync(…)`), or a method of a value whose type the source read
+  doesn't declare, registers nothing.
 - `tags.go` reads a struct tag as Go's `reflect.StructTag.Get` does, then the
   ORM's own key: xorm's space-separated words (keywords case-insensitive,
   `NAME(argument)` forms, `'column'`, anything else a SQL type) and GORM's
@@ -64,9 +89,12 @@ The [`goorm`](../sdk-go/goorm/README.md) package reads the source:
   `GonicMapper` and `SameMapper`, and GORM's `toDBName` (its common initialisms,
   then snake case) with jinzhu/inflection's common plural rules.
 
-`src/registrations.rs` reads registrations the same way, without Go, for
+`src/registrations.rs` is a cheaper check, without Go, for
 `projections explore`, which proposes the built-in only for a repository where
-some Go file registers a model.
+some Go file may register a model: a `RegisterModel` call, or a `Sync`, `Sync2`
+or `AutoMigrate` call naming a model in a file that imports xorm or GORM. It may
+propose where the extraction, which proves which calls are made on the ORM,
+finds nothing.
 
 ## Model
 
@@ -187,10 +215,12 @@ shape of Gitea's (`GonicMapper`, an embedded `db.Base`, `TableName()`, composite
 `UNIQUE(name)` keys), before and after a change that adds runner groups;
 `tests/fixtures/shop` is a GORM shop (`gorm.Model`, belongs-to, has-one,
 has-many, many-to-many, named composite indexes, an unresolved model). `goorm`'s
-`schema_test.go` checks both, and variants of them in scratch copies, and that
-the forge's extractions are the `database` renderer's `go-orm-forge` scenario.
-This crate's tests check that the program gets the request and its extraction is
-the built-in's, that a revision without what the definition reads is absent
-without Go, and the explore reader. The native suite (`PROJECTIONS_NATIVE_GO=1`,
+`schema_test.go` checks both, and variants of them in scratch copies (among them
+an application function of its own named `Sync` that registers nothing beside an
+xorm engine's `Sync` that does), and that the forge's extractions are the
+`database` renderer's `go-orm-forge` scenario. This crate's tests check that the
+program gets the request and its extraction is the built-in's, that a revision
+without what the definition reads is absent without Go, and the explore reader.
+The native suite (`PROJECTIONS_NATIVE_GO=1`,
 `packages/cli/tests/native_tools/go_orm.rs`) runs the built-in through the CLI
 with Go against the goldens.

@@ -3,7 +3,7 @@
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the Go SDK's
 //! public `goorm` package, and the program it runs, `cmd/go-orm-schema` in the Go SDK module, is that package's default
-//! composition, `goorm.Main(goorm.Default)`. This crate only describes it, checks its conventions when the definition
+//! composition, `goorm.Run(goorm.Default)`. This crate only describes it, checks its conventions when the definition
 //! loads, and starts that program with the machine's Go, outside the repository and isolated from the user's Go
 //! settings ([`run_machine_program`]), passing it the extractor request, as the runner passes one to a custom extractor
 //! that composes its own stages on top. The program uses only the Go standard library, so building it needs neither a

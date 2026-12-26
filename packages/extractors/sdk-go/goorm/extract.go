@@ -88,8 +88,8 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline) (extrac
 	return database.extraction(), nil
 }
 
-// Main runs compose(options) as an extractor process: it reads the request on stdin and writes the extraction on
-// stdout ([extractor.Main]). The built-in is Main(Default).
-func Main(compose func(Options) Pipeline) {
-	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) { return Extract(request, compose) })
+// Run runs compose(options) as an extractor process: it reads the request on stdin and writes the extraction on
+// stdout ([extractor.Run]). The built-in is Run(Default).
+func Run(compose func(Options) Pipeline) {
+	extractor.Run(func(request *extractor.Request) (extractor.Extraction, error) { return Extract(request, compose) })
 }

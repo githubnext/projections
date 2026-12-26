@@ -6,4 +6,4 @@ package main
 
 import "github.com/githubnext/projections/packages/extractors/sdk-go/goorm"
 
-func main() { goorm.Main(goorm.Default) }
+func main() { goorm.Run(goorm.Default) }

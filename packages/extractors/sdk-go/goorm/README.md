@@ -10,13 +10,13 @@ team can encode its own schema conventions on top of it rather than fork it. The
 built-in is this package's default composition, run as an extractor:
 
 ```go
-goorm.Main(goorm.Default)
+goorm.Run(goorm.Default)
 ```
 
 An extension is the same line with stages of its own:
 
 ```go
-goorm.Main(func(options goorm.Options) goorm.Pipeline {
+goorm.Run(func(options goorm.Options) goorm.Pipeline {
 	return goorm.Default(options).After(goorm.StageModels, myConvention())
 })
 ```
@@ -55,7 +55,7 @@ go get github.com/githubnext/projections/packages/extractors/sdk-go@latest
   (`MapperNamed`, `Mapper.Map`).
 
 `Extract(request, compose)` does what the built-in does with a request (reads
-its inputs into `Options`, then runs `compose(options)`), and `Main(compose)`
+its inputs into `Options`, then runs `compose(options)`), and `Run(compose)`
 runs it as an extractor process.
 
 ## Stages
@@ -112,7 +112,7 @@ func tablePrefix() goorm.Stage {
 }
 
 func main() {
-	goorm.Main(func(options goorm.Options) goorm.Pipeline {
+	goorm.Run(func(options goorm.Options) goorm.Pipeline {
 		return goorm.Default(options).After(goorm.StageModels, tablePrefix())
 	})
 }

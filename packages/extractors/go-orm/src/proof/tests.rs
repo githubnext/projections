@@ -196,8 +196,8 @@ func migrate(db *gorm.DB, caches []*Cache) {
 #[test]
 fn names_bind_in_the_blocks_go_binds_them_in() {
     // A brace among the parameters doesn't end the function's block; each of several expressions is its own name's;
-    // a name of several already declared in the block is reused, keeping its type; and a `for` body is a block within
-    // its header's, so the same names there are declared again.
+    // a name of several already declared in the block is reused, keeping its type; a `for` body is a block within its
+    // header's, so the same names there are declared again; and a line may break after any comma of a list.
     let main = r#"package main
 
 import "gorm.io/gorm"
@@ -226,9 +226,28 @@ func loop(db *gorm.DB) {
 }
 
 func cache() (*Cache, error) { return nil, nil }
+
+func shadow(db *gorm.DB) {
+	{
+		db,
+			err := cache()
+		db.AutoMigrate(&Ghost{})
+	}
+}
+
+func literal(db *gorm.DB) {
+	_, tx := 0, db
+	tx.AutoMigrate(&Account{})
+}
+
+func wrapped(db,
+	other *gorm.DB) {
+	db.AutoMigrate(&Star{})
+}
 "#;
-    assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post"]);
-    // A struct a function declares doesn't stand in for the package's struct of the same name, nor the package's for it.
+    assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post", "Account", "Star"]);
+    // A struct a function declares doesn't stand in for the package's struct of the same name, nor the package's for it
+    // from where it's declared on.
     let local = r#"package main
 
 import "gorm.io/gorm"
@@ -246,8 +265,16 @@ func cached() {
 	s := &Store{}
 	s.db.AutoMigrate(&Fake{})
 }
+
+func later() {
+	s := &Store{}
+	s.db.AutoMigrate(&Item{})
+	type Store struct {
+		db *Cache
+	}
+}
 "#;
-    assert_eq!(registered(&[("main.go", local)]), ["User"]);
+    assert_eq!(registered(&[("main.go", local)]), ["User", "Item"]);
 }
 
 #[test]

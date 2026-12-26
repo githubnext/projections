@@ -215,7 +215,7 @@ pub fn read(path: &str, source: &str) -> File {
     let mut scopes = Scopes::default();
     // The end of the `var (…)` group the tokens are in, whose lines each declare.
     let mut group_end = 0;
-    // The structs declared inside a function, by their index in `file.structs`, and the block each is in.
+    // The structs declared inside a function, by their index in `file.structs`, with the block each is in and where.
     let mut local_types = BTreeMap::new();
     let mut at = 0;
     while at < tokens.len() {
@@ -228,10 +228,10 @@ pub fn read(path: &str, source: &str) -> File {
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
             Some("type") => {
-                let first = file.structs.len();
+                let (first, declared) = (file.structs.len(), at);
                 at = types(&tokens, at + 1, &mut file.structs);
                 if let Some(block) = scope {
-                    local_types.extend((first..file.structs.len()).map(|index| (index, block)));
+                    local_types.extend((first..file.structs.len()).map(|index| (index, (block, declared))));
                 }
             }
             // An interface type's methods are declared, not called.

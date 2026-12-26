@@ -102,8 +102,9 @@ pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(
     let mut names = vec![tokens.get(at)?.ident()?.to_owned()];
     let mut index = at + 1;
     while tokens.get(index).is_some_and(|token| token.is(',')) {
-        names.push(tokens.get(index + 1)?.ident()?.to_owned());
-        index += 2;
+        let name = next(tokens, index + 1);
+        names.push(tokens.get(name)?.ident()?.to_owned());
+        index = name + 1;
     }
     let short = tokens.get(index).is_some_and(|token| token.is(':'));
     let starts_spec = |before: usize| {
@@ -119,18 +120,23 @@ pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(
     let mut values = Vec::new();
     let mut start = index + 1;
     loop {
-        let (value, end) = assigned(tokens, next(tokens, start));
+        let at = next(tokens, start);
+        let (value, end) = assigned(tokens, at);
         values.push(value);
-        // Another expression follows only when this one ends at a comma: one the reader can't follow ends the list.
-        match end {
-            Some(end) if values.len() < names.len() && tokens.get(end).is_some_and(|token| token.is(',')) => start = end + 1,
+        // Each expression ends at a comma before the next, or at its statement's end, which ends the list.
+        let comma = match end {
+            Some(end) => Some(end).filter(|end| tokens[*end].is(',')),
+            None => next_comma(tokens, at),
+        };
+        match comma {
+            Some(comma) if values.len() < names.len() => start = comma + 1,
             _ => break,
         }
     }
     Some((names, values))
 }
 
-/// What the expression from `at` assigns, and the index after it when the reader followed it to its end.
+/// What the expression from `at` assigns, and the index after it, when the reader can follow the whole expression.
 fn assigned(tokens: &[Token], at: usize) -> (Option<Assigned>, Option<usize>) {
     let start = if tokens.get(at).is_some_and(|token| token.is('&')) {
         at + 1
@@ -141,11 +147,39 @@ fn assigned(tokens: &[Token], at: usize) -> (Option<Assigned>, Option<usize>) {
         return (None, None);
     };
     let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
-    if literal {
-        (Some(Assigned::Literal(steps)), Some(closing(tokens, after)))
+    let (value, end) = if literal {
+        (Assigned::Literal(steps), closing(tokens, after))
     } else {
-        (Some(Assigned::Expression(steps)), Some(after))
+        (Assigned::Expression(steps), after)
+    };
+    if ends_expression(tokens, end) {
+        (Some(value), Some(end))
+    } else {
+        (None, None)
     }
+}
+
+/// Whether an expression may end before the token at `at`: at a comma, or the end of its statement or of the group it's
+/// in.
+fn ends_expression(tokens: &[Token], at: usize) -> bool {
+    tokens
+        .get(at)
+        .is_none_or(|token| token.kind == Kind::Newline || [',', ';', ')', '}'].iter().any(|end| token.is(*end)))
+}
+
+/// The index of the comma that ends the expression from `at`, outside its brackets; `None` when its statement ends
+/// first.
+fn next_comma(tokens: &[Token], at: usize) -> Option<usize> {
+    let mut index = at;
+    while let Some(token) = tokens.get(index) {
+        index = match token.kind {
+            Kind::Punct(',') => return Some(index),
+            Kind::Newline | Kind::Punct(';' | ')' | '}') => return None,
+            Kind::Punct('(' | '[' | '{') => closing(tokens, index),
+            _ => index + 1,
+        };
+    }
+    None
 }
 
 #[cfg(test)]
@@ -226,7 +260,7 @@ mod tests {
             assignment(&source, at("_"), false).map(|(names, _)| names),
             Some(vec!["_".to_owned(), "item".to_owned()])
         );
-        // Each of several expressions is its name's; one the reader can't follow to its end, the last it reads.
+        // Each of several expressions is its name's; one the reader can't follow to its end is none, and the next is read.
         let (names, values) = assignment(&source, at("p"), false).unwrap();
         assert_eq!(names, ["p", "q", "r"]);
         assert_eq!(
@@ -237,7 +271,10 @@ mod tests {
                 Some(Assigned::Expression(steps(&[("t", false), ("Get", true)]))),
             ]
         );
-        assert_eq!(assignment(&source, at("m"), false).unwrap().1.len(), 1);
+        assert_eq!(
+            assignment(&source, at("m"), false).unwrap().1,
+            [None, Some(Assigned::Expression(steps(&[("w", false)])))]
+        );
     }
 
     #[test]

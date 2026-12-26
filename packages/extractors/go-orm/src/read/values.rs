@@ -127,7 +127,7 @@ fn receiver(tokens: &[Token]) -> Option<(Option<String>, String)> {
 /// Reads the types of `file`'s struct fields into its `fields`, an embedded field by its type's name, and the ORM types
 /// a struct embeds into its `embeds`: those of the package's structs, not of the `local` ones (by their index) a
 /// function declares, which may share a package type's name.
-pub(super) fn struct_fields(file: &mut File, local: &BTreeMap<usize, usize>) {
+pub(super) fn struct_fields(file: &mut File, local: &BTreeMap<usize, (usize, usize)>) {
     for (_, declared) in file.structs.iter().enumerate().filter(|(index, _)| !local.contains_key(index)) {
         for field in &declared.fields {
             let Some((type_name, written)) = field_type(&field.r#type, &file.imports) else {
@@ -147,16 +147,21 @@ pub(super) fn struct_fields(file: &mut File, local: &BTreeMap<usize, usize>) {
     }
 }
 
-/// Makes each name bound in `file` with a struct type a function declares (the `local` ones, by their index, and the
-/// block each is in) opaque within that block: the package's fields are another type's, which it may share a name with.
-pub(super) fn hide_local_types(file: &mut File, local: &BTreeMap<usize, usize>) {
-    let local: Vec<(&str, usize)> = local
+/// Makes each name bound in `file` with a struct type a function declares (the `local` ones, by their index, with the
+/// block each is in and where it's declared) opaque in that block from there on: the package's fields are another
+/// type's, which it may share a name with.
+pub(super) fn hide_local_types(file: &mut File, local: &BTreeMap<usize, (usize, usize)>) {
+    let local: Vec<(&str, usize, usize)> = local
         .iter()
-        .map(|(index, block)| (file.structs[*index].name.as_str(), *block))
+        .map(|(index, (block, position))| (file.structs[*index].name.as_str(), *block, *position))
         .collect();
     for binding in &mut file.bindings {
-        let hidden = matches!(&binding.bound, Bound::Typed(Type::Named { path: None, name })
-            if local.iter().any(|(local, block)| local == name && within(&file.blocks, binding.scope, *block)));
+        let Bound::Typed(Type::Named { path: None, name }) = &binding.bound else {
+            continue;
+        };
+        let hidden = local
+            .iter()
+            .any(|(local, block, position)| local == name && binding.position > *position && within(&file.blocks, binding.scope, *block));
         if hidden {
             binding.bound = Bound::Opaque;
         }
@@ -207,10 +212,14 @@ fn declared_type(tokens: &[Token], at: usize, imports: &BTreeMap<String, String>
     let declared = type_at(tokens, at + 1, imports);
     let mut names = vec![name.to_owned()];
     let mut index = at;
-    while index >= 3 && tokens[index - 1].is(',') && starts_list(&tokens[index - 3]) {
-        let Some(earlier) = tokens[index - 2].ident() else { break };
+    // A line may break after a comma (`a,\n b *gorm.DB`).
+    while let Some(comma) = previous(tokens, index).filter(|comma| tokens[*comma].is(',')) {
+        if comma < 2 || !starts_list(&tokens[comma - 2]) {
+            break;
+        }
+        let Some(earlier) = tokens[comma - 1].ident() else { break };
         names.push(earlier.to_owned());
-        index -= 2;
+        index = comma - 1;
     }
     Some((names, declared))
 }

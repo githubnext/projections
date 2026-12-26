@@ -253,13 +253,13 @@ mod windows {
         let root = tempfile::tempdir().unwrap();
         fs::create_dir(root.path().join("a")).unwrap();
         junction(&root.path().join("linked"), outside.path());
-        junction(&root.path().join("a/nested"), outside.path());
+        junction(&root.path().join("a").join("nested"), outside.path());
         for relative in ["linked/secret.txt", "a/nested/secret.txt", "a\\nested\\secret.txt"] {
             let error = read(root.path(), relative).unwrap_err();
             assert!(error.to_string().contains("is a symlink or not a directory"), "{relative}: {error}");
         }
         fs::remove_dir(root.path().join("linked")).unwrap();
-        fs::remove_dir(root.path().join("a/nested")).unwrap();
+        fs::remove_dir(root.path().join("a").join("nested")).unwrap();
     }
 
     #[test]

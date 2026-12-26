@@ -12,10 +12,11 @@ use crate::paths::SEPARATORS;
 /// The regular file `relative` (`/`-separated, and on Windows also `\`) below the directory `root`, opened to read,
 /// reached without following a symlink or a junction at any component below `root`. `root` itself is opened as given,
 /// following a link it may be. On Unix each directory is opened with `openat` relative to the one before it, refusing
-/// a link (`O_NOFOLLOW | O_DIRECTORY`), and the file without blocking, so a FIFO swapped in is refused rather than
+/// a link (`O_NOFOLLOW | O_DIRECTORY`), and only to search it (`O_PATH` or `O_SEARCH`) when it may be searched but not
+/// read, as a lookup by path allows; the file is opened without blocking, so a FIFO swapped in is refused rather than
 /// waited on. On Windows each component is opened with `NtCreateFile` relative to the handle of the directory before
 /// it, as itself rather than what a reparse point names (`FILE_OPEN_REPARSE_POINT`, `OBJ_DONT_REPARSE`), and each
-/// directory is held without delete sharing until the file is open.
+/// directory is held to traverse, without delete sharing, until the file is open.
 ///
 /// Fails, keeping the operating system's error kind (`NotFound` for a missing component), when a component can't be
 /// opened, a directory on the way is a link or not a directory, or the file isn't a regular file; with

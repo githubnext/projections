@@ -121,6 +121,8 @@ const USER: &str = "m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'";
 struct Declared {
     checks: Vec<(Option<String>, String)>,
     autoincrement: Vec<String>,
+    /// Columns declared `PRIMARY KEY DESC`, which SQLite doesn't make the rowid.
+    descending_keys: Vec<String>,
     generated: Vec<(String, String)>,
 }
 
@@ -139,6 +141,13 @@ fn declared(sql: &str) -> Declared {
         });
         if autoincrement {
             found.autoincrement.push(column.name.value.clone());
+        }
+        let descending = column.options.iter().any(|option| {
+            matches!(&option.option, ColumnOption::DialectSpecific(tokens)
+                if tokens.iter().any(|token| matches!(token, Token::Word(word) if word.keyword == Keyword::DESC)))
+        });
+        if descending {
+            found.descending_keys.push(column.name.value.clone());
         }
         for option in &column.options {
             match &option.option {
@@ -244,7 +253,7 @@ fn read(database: &Path) -> Shape {
                 let declared = declared(&sql);
                 let key = primary_key(&name);
                 // A primary key column can't be null in a table without a rowid, nor when it's the rowid itself (an
-                // `INTEGER PRIMARY KEY`), though `table_info` says it can.
+                // `INTEGER PRIMARY KEY`, but not `INTEGER PRIMARY KEY DESC`), though `table_info` says it can.
                 let without_rowid = sql
                     .rsplit(')')
                     .next()
@@ -253,6 +262,10 @@ fn read(database: &Path) -> Shape {
                     key.len() == 1
                         && text(c, "name") == key.first().cloned()
                         && text(c, "type").is_some_and(|t| t.eq_ignore_ascii_case("INTEGER"))
+                        && !declared
+                            .descending_keys
+                            .iter()
+                            .any(|n| text(c, "name").is_some_and(|name| n.eq_ignore_ascii_case(&name)))
                 };
                 let table_columns = columns
                     .iter()

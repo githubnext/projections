@@ -20,6 +20,7 @@ cases/postgresql-renamed-table-keeps-its-key-name | postgresql | journals / prim
 cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where (plan <> 'free') | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
 cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
 cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/sqlite-nullable-primary-keys | sqlite | descending / column id / nullable | INTEGER PRIMARY KEY DESC isn't the rowid, so its column can hold NULL; the model calls a primary key's column not nullable
 
 # Found by the generated DDL; the generator steers around each (generate.rs, AVOIDED).
 cases/postgresql-renamed-column-in-an-expression | postgresql | readings / check (amount > 0) | RENAME COLUMN renames the column in a check (PostgreSQL keeps the expression by column number); the model keeps the old name

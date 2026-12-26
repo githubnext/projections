@@ -179,8 +179,9 @@ impl Shape {
             if let Some(predicate) = &index.predicate {
                 path = format!("{path} where {}", canonical(predicate, engine));
             }
+            // A primary key is its columns; their order is its index's, which a rowid key has none of.
             let value = match index.kind {
-                "primary-key" => covers,
+                "primary-key" => names(&index.columns.iter().map(|(column, _)| column.clone()).collect::<Vec<_>>()),
                 kind => kind.to_owned(),
             };
             let mut parts = Vec::new();

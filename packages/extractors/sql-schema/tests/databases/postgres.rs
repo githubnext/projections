@@ -205,12 +205,16 @@ impl Postgres {
         number.trim().parse::<u32>().map_or(0, |number| number / SERVER_VERSION_MAJOR)
     }
 
-    /// A new database of the test's own: its name.
-    fn create(&mut self) -> String {
+    /// A new database of the test's own, dropped when what this returns is ([`Created`]).
+    fn create(&self) -> Created<'_> {
         let number = DATABASES.fetch_add(1, Ordering::Relaxed);
         let database = format!("projections_sql_schema_{}_{number}", std::process::id());
         let sql = format!("CREATE DATABASE {database} TEMPLATE template0");
         output(self.psql(self.maintenance()).args(["-c", &sql]));
+        let created = Created {
+            postgres: self,
+            database: Some(database.clone()),
+        };
         // Never another database: what a connection reaches is checked before any statement runs in it.
         let reached = output(self.psql(&database).args(["-At", "-c", "SELECT current_database()"]));
         assert_eq!(
@@ -218,7 +222,7 @@ impl Postgres {
             database,
             "the connection reaches another database than the one the test created"
         );
-        database
+        created
     }
 
     /// Runs `files` in `database` in order, each as one script that goes on past a statement PostgreSQL rejects, as the
@@ -256,10 +260,9 @@ impl Postgres {
 
     /// Runs `files` in a new database ([`Postgres::apply`]) and drops it.
     pub fn run(&mut self, files: &[(String, String)]) -> Ran {
-        let database = self.create();
-        let ran = self.apply(&database, files);
-        let sql = format!("DROP DATABASE {database}");
-        output(self.psql(self.maintenance()).args(["-c", &sql]));
+        let created = self.create();
+        let ran = self.apply(created.name(), files);
+        created.drop_database();
         ran
     }
 
@@ -275,7 +278,8 @@ impl Postgres {
                 database
             }
             None => {
-                let database = self.create();
+                // Kept for the next sequence; the server's drop drops it.
+                let database = self.create().keep();
                 self.scratch = Some(database.clone());
                 database
             }
@@ -371,6 +375,42 @@ impl Postgres {
             });
         }
         shape
+    }
+}
+
+/// A database the test created, dropped when this is, so a panic while it's in use (on a server a URL names, which
+/// outlives the test) doesn't leave it behind.
+struct Created<'p> {
+    postgres: &'p Postgres,
+    /// The database, until it's dropped.
+    database: Option<String>,
+}
+
+impl Created<'_> {
+    fn name(&self) -> &str {
+        self.database.as_deref().unwrap_or_default()
+    }
+
+    /// The database, kept rather than dropped.
+    fn keep(mut self) -> String {
+        self.database.take().unwrap_or_default()
+    }
+
+    /// Drops the database, failing the test when it can't.
+    fn drop_database(mut self) {
+        if let Some(database) = self.database.take() {
+            let sql = format!("DROP DATABASE {database}");
+            output(self.postgres.psql(self.postgres.maintenance()).args(["-c", &sql]));
+        }
+    }
+}
+
+impl Drop for Created<'_> {
+    fn drop(&mut self) {
+        if let Some(database) = self.database.take() {
+            let sql = format!("DROP DATABASE IF EXISTS {database}");
+            let _ = self.postgres.psql(self.postgres.maintenance()).args(["-c", &sql]).output();
+        }
     }
 }
 

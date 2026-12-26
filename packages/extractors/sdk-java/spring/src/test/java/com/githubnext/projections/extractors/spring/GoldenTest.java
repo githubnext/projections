@@ -52,8 +52,8 @@ public final class GoldenTest {
             assertEqual(golden, CanonicalJson.write(Json.parse(golden)));
             String expected = expected(name, (JsonObject) Json.parse(golden));
             String written = Fixtures.run(extractor(testCase), request(testCase));
-            if (refused != null && readsTheRevision(testCase) && !expected.equals(CanonicalJson.write(Json.parse(written)))) {
-                // Where the SDK refuses to read the revision, a case that reads it fails with that refusal instead.
+            if (refused != null && READ_A_SNAPSHOT.contains(name)) {
+                // Where the SDK refuses to read the revision, a case that reads a snapshot fails with that refusal instead.
                 JsonObject first = ((JsonObject) Json.parse(written)).object("failure").object("first");
                 assertTrue(first != null && first.string("message").contains(refused), name + ": " + written);
                 refusedCases.add(name);
@@ -67,6 +67,7 @@ public final class GoldenTest {
         }
         assertTrue(differing.isEmpty(), "differ from their goldens:\n" + String.join("\n", differing));
         assertTrue(compared == ((JsonArray) Fixtures.json("cases.json")).size(), "every case is compared");
+        assertTrue(refused == null || refusedCases.size() == READ_A_SNAPSHOT.size(), "every case that reads a snapshot is one: " + refusedCases);
     }
 
     /**
@@ -87,11 +88,12 @@ public final class GoldenTest {
         return CanonicalJson.write(golden);
     }
 
-    /** Whether {@code testCase} reads the revision's files: it names a snapshot. */
-    private static boolean readsTheRevision(JsonObject testCase) {
-        JsonValue inputs = testCase.get("inputs");
-        return inputs instanceof JsonObject object && object.get("snapshot") instanceof JsonString;
-    }
+    /**
+     * The cases that read a snapshot file from the revision. The other snapshot cases name a blank, absent or ill-typed
+     * snapshot and fail before reading anything, so they keep their goldens wherever the SDK refuses to read.
+     */
+    private static final List<String> READ_A_SNAPSHOT =
+            List.of("snapshot", "snapshot-untrusted", "snapshot-envelope", "snapshot-item", "snapshot-data");
 
     @Test
     void aSnapshotThatIsNotJsonFailsNamingIt() {

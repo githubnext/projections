@@ -1,14 +1,14 @@
 //! JSON values to the Engine's own [`Datum`], under the strict parser's
 //! number rules: finite numbers, safe integers. `encode` writes them back.
 
-use super::json::SAFE_INTEGER;
+use super::json::{SAFE_INTEGER, UNSAFE_INTEGER};
 use crate::model::{Datum, Fields, Number};
 use crate::{Failure, fail, pointer};
 use serde_json::{Map, Value};
 
 /// A JSON number as the Engine holds it.
 pub(crate) fn number(number: &serde_json::Number, path: &str) -> Result<Number, Failure> {
-    let unsafe_integer = || fail("unsafe-integer", path, "Integer exceeds the JavaScript safe-integer range");
+    let unsafe_integer = || fail("unsafe-integer", path, UNSAFE_INTEGER);
     if let Some(integer) = number.as_i64() {
         return if integer.unsigned_abs() > SAFE_INTEGER as u64 {
             Err(unsafe_integer())

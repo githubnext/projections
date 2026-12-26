@@ -112,7 +112,7 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
         return Ok(());
     }
     // A file that links to the skill's, which install writes first, leads there by then.
-    if leads_to_skill(root, skill, &path.join(FILE))? {
+    if leads_to_skill(root, skill, contents, &path.join(FILE))? {
         return Ok(());
     }
     let owned = fs::read_to_string(path.join(FILE))
@@ -125,9 +125,13 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
     check_owned(root, &mirror, contents).with_context(|| format!("Claude Code's copy of {skill}"))
 }
 
-/// Whether `file` is a symlink to nothing yet that leads to the skill's file once install has written it.
-fn leads_to_skill(root: &Path, skill: &str, file: &Path) -> Result<bool> {
+/// Whether `file` is a symlink to nothing yet that leads to the skill's file once install has written it: only when
+/// install writes it (a skill it leaves, such as one through a link, stays missing).
+fn leads_to_skill(root: &Path, skill: &str, contents: &str, file: &Path) -> Result<bool> {
     if !fs::symlink_metadata(file).is_ok_and(|metadata| metadata.is_symlink()) || file.exists() {
+        return Ok(false);
+    }
+    if matches!(plan(root, skill, contents)?, Plan::Leave(_)) {
         return Ok(false);
     }
     let skill = root.join(skill);

@@ -1127,6 +1127,19 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         .unwrap();
         init(options(root, Some(".agents/skills"))).unwrap();
         assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
+        // But not when install leaves the skill unwritten: its directory a link to nothing.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".agents/skills")).unwrap();
+        std::os::unix::fs::symlink(root.join("missing"), root.join(".agents/skills/projections")).unwrap();
+        fs::create_dir_all(root.join(".claude/skills/projections")).unwrap();
+        std::os::unix::fs::symlink(
+            root.join(".agents/skills/projections/SKILL.md"),
+            root.join(".claude/skills/projections/SKILL.md"),
+        )
+        .unwrap();
+        assert!(init(options(root, Some(".agents/skills"))).is_err());
+        assert!(!root.join(".github").exists());
         // With --claude link, a mirror of nothing but a link to a moved copy becomes a link to the skill, so that copy
         // is removed as the duplicate it then is.
         let repository = tempfile::tempdir().unwrap();

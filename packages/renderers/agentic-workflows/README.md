@@ -52,7 +52,10 @@ Diff (the default) and Side by side. In the diff each entry that arrives or
 leaves is a pill with its sign, `+` or `−`, in its change's hue; one that
 changes in place reads old → new, or, when that's too long for a line, as the
 old pill leaving and the new one arriving; so does a card's engine, strict mode
-or lock state. Each card and group carries its change, filled and edged as a kit
+or lock state. A reworded description reads as a word diff in the body font, and
+a warning whose message only names another release (`Compiled by gh-aw v1.4.8`,
+was `v1.4.0`) is the same warning, its message a word diff, not one resolved and
+one new. Each card and group carries its change, filled and edged as a kit
 region, and states it in words; one that shows changes inside it stays neutral
 (change colours never nest), its status words keeping their hue. With the
 comparator, a section whose change it interpreted says **Widened** (a warning

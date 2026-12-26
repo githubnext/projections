@@ -48,17 +48,15 @@ func (d *Database) extraction() extractor.Extraction {
 	for i, reference := range d.Unresolved {
 		unresolved[i] = map[string]any{"source": reference.Source, "line": reference.Line, "reason": reference.Reason}
 	}
-	registering := d.Registering
-	if registering == nil {
-		registering = []string{}
-	}
+	// Read again, so the registrations a stage of a team's own added after the files stage count.
+	registering := registering(d.Sources)
 	metadata["framework"] = strings.Join(slices.Compact(orms), ", ")
 	metadata["authority"] = authority
 	metadata["sources"] = registering
 	metadata["unresolved"] = unresolved
 	metadata["limitations"] = Limitations
 	extraction := extractor.Extraction{Schema: Schema, Entities: d.Entities, Relationships: d.Relationships, Metadata: metadata}
-	if d.discoveredNone {
+	if d.discovered && len(registering) == 0 {
 		extraction.Presence = extractor.Absent
 		extraction.MissingInputs = []string{discovered}
 	}

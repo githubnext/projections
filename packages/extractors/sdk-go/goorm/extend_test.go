@@ -316,3 +316,33 @@ func TestADeclaredPathTheRevisionLacksIsMissingBesideOneItHas(t *testing.T) {
 		t.Errorf("presence %v", extraction["presence"])
 	}
 }
+
+func TestAnApplicationThatRegistersOnlyThroughAHouseWrapperIsPresentWithItsExtension(t *testing.T) {
+	files := map[string]string{
+		"go.mod":             shopModule,
+		"cmd/server/main.go": "package main\n\nimport \"example.com/shop/models\"\n\nfunc migrate() error {\n\treturn store.Register(&models.User{})\n}\n",
+		"models/models.go":   "package models\n\ntype User struct {\n\tID uint `gorm:\"primaryKey\"`\n}\n",
+	}
+	// The house wrapper's registrations, which the reader doesn't know: GORM's, as the team's stage adds them.
+	wrapper := goorm.Stage{Name: "house-wrapper", Run: func(database *goorm.Database) error {
+		for i := range database.Sources {
+			if database.Sources[i].Path == "cmd/server/main.go" {
+				database.Sources[i].Registrations = append(database.Sources[i].Registrations,
+					goorm.Registration{Qualifier: "models", Name: "User", ORM: goorm.Gorm, Line: 6})
+			}
+		}
+		return nil
+	}}
+	compose := func(options goorm.Options) goorm.Pipeline {
+		return goorm.Default(options).After(goorm.StageFiles, wrapper)
+	}
+	extraction := decode(t, []byte(extractionOf(t, files, compose, map[string]any{})))
+	if extraction["presence"] == "absent" || len(extraction["entities"].([]any)) == 0 {
+		t.Errorf("presence %v, entities %v", extraction["presence"], extraction["entities"])
+	}
+	// Without the extension, the revision registers no models the reader knows: absent, with no items.
+	plain := decode(t, []byte(extractionOf(t, files, goorm.Default, map[string]any{})))
+	if plain["presence"] != "absent" {
+		t.Errorf("presence %v", plain["presence"])
+	}
+}

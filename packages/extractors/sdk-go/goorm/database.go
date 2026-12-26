@@ -52,9 +52,9 @@ type Database struct {
 	// Metadata is more metadata of the extraction, beside its framework, sources, unresolved references and
 	// limitations.
 	Metadata map[string]any
-	// discoveredNone is whether the files stage discovered the sources and none registers models: the subject is then
-	// absent, its anchor the glob it discovers them by.
-	discoveredNone bool
+	// discovered is whether the files stage discovered the sources rather than reading the paths the definition names:
+	// a revision none of whose sources registers models, once every stage ran, is then absent.
+	discovered bool
 	// missingPaths are the paths of inputs.paths the revision lacks: missing inputs even when another is there.
 	missingPaths []string
 }
@@ -140,21 +140,15 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 		}
 		d.Sources = append(d.Sources, Read(path, source))
 	}
-	declares := Declares(d.Sources)
-	d.Registering = []string{}
-	for _, file := range d.Sources {
-		if len(file.UnnamedRegistries) > 0 || slices.ContainsFunc(file.Registrations, declares) {
-			d.Registering = append(d.Registering, file.Path)
-		}
-	}
-	// A revision that registers no models (before the application had any) has no schema.
-	if paths == nil {
+	d.Registering = registering(d.Sources)
+	// A revision that registers no models (before the application had any) has no schema: decided once every stage
+	// ran, since a stage of a team's own may add the registrations a house wrapper makes.
+	d.discovered = paths == nil
+	if d.discovered {
 		if len(d.Registering) > 0 {
 			if _, err := d.Request.SubjectMatches(discovered); err != nil {
 				return err
 			}
-		} else {
-			d.discoveredNone = true
 		}
 	} else {
 		for _, path := range paths {
@@ -209,4 +203,16 @@ func anchorOf(path string) string {
 		path = path[2:]
 	}
 	return strings.TrimRight(path, "/")
+}
+
+// registering is the paths of the sources that register models, in order.
+func registering(sources []File) []string {
+	declares := Declares(sources)
+	paths := []string{}
+	for _, file := range sources {
+		if len(file.UnnamedRegistries) > 0 || slices.ContainsFunc(file.Registrations, declares) {
+			paths = append(paths, file.Path)
+		}
+	}
+	return paths
 }

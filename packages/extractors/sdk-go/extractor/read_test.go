@@ -181,8 +181,15 @@ func TestATreeWhosePathsArentUTF8IsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	git(t, repository, "update-index", "--add", "--cacheinfo", "100644,"+strings.TrimSpace(string(blob))+",x\xff.go")
-	tree := git(t, repository, "write-tree")
+	// The name goes to Git as raw bytes on stdin: an argument would reach it as UTF-16 on Windows, its byte replaced.
+	mktree := exec.Command("git", "mktree")
+	mktree.Dir = repository
+	mktree.Stdin = strings.NewReader("100644 blob " + strings.TrimSpace(string(blob)) + "\tx\xff.go\n")
+	written, err := mktree.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := strings.TrimSpace(string(written))
 	request := readRequest(t, map[string]any{"mode": "git-objects",
 		"git": map[string]any{"directory": filepath.Join(repository, ".git"), "tree": tree}})
 	_, err = request.Files()

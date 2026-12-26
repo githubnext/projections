@@ -832,6 +832,17 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
     }
     let destructured = controller("const { ignored } = config, ORDERS = 'orders';", "ORDERS");
     assert_eq!(routes(&[("src/c.controller.ts", &destructured)]), orders);
+    // A name in a destructuring default is read, not declared.
+    let source = controller("import { PATH } from './barrel';", "PATH");
+    let files = [
+        (
+            "src/barrel.ts",
+            "const PATH = 'private';\nexport const { x = PATH } = {};\nexport * from './public';\n",
+        ),
+        ("src/public.ts", "export const PATH = 'orders';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
     let multiplied = controller("const BASE: any = '2';\nconst PATH = BASE\n* 3;", "PATH as any");
     assert!(routes(&[("src/c.controller.ts", &multiplied)]).is_empty());
 }

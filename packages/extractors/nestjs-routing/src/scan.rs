@@ -13,6 +13,7 @@ mod functions;
 mod headers;
 mod imports;
 mod members;
+mod patterns;
 
 use crate::lexer::{Token, tokenize};
 use crate::syntax::{Expr, arguments, closing, written};

@@ -5,6 +5,7 @@
 use super::ends::{annotation_end, declarator_end, value_ends};
 use super::enums::enumeration;
 use super::exports::exports;
+use super::patterns::bound_names;
 use super::{Constant, Enum, Export};
 use crate::lexer::{Kind, Token};
 use crate::syntax::{closing, written};
@@ -145,15 +146,4 @@ fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Co
         }
         at += 1;
     }
-}
-
-/// The names a destructuring pattern's `tokens` (inside its braces or brackets) binds: each name a `,`, `=` or the
-/// pattern's end follows, so not a property a `:` renames (`{ key: name }`).
-fn bound_names(tokens: &[Token]) -> Vec<&Token> {
-    let binds = |next: Option<&Token>| next.is_none_or(|next| [",", "=", "}", "]"].iter().any(|end| next.is(end)));
-    let names = tokens
-        .iter()
-        .enumerate()
-        .filter(|(index, token)| token.kind == Kind::Ident && binds(tokens.get(index + 1)));
-    names.map(|(_, name)| name).collect()
 }

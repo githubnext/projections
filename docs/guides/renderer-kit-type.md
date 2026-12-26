@@ -62,10 +62,12 @@ item apart.
   item wraps as far as it needs.
 - **Cut last, keeping what differs.** Only text that needs more lines, or a word
   longer than a whole line, is cut, with the whole text in a tooltip or the
-  details. A name cut past its lines keeps its end (`cutKeepingEnd`:
-  `Microsoft.…Abstractions`, `Refresh…missing episodes`), where names sharing a
-  namespace or verb differ; a changed value starts where its two sides differ
-  (`cutChange`).
+  details. A graph card's title is read whole, so it breaks such a word inside
+  where its line ends and goes on wrapping (`wrapTitle`:
+  `tracingpoliciesnamespace` then `d.cilium.io`). A name cut past its lines
+  keeps its end (`cutKeepingEnd`: `Microsoft.…Abstractions`,
+  `Refresh…missing episodes`), where names sharing a namespace or verb differ; a
+  changed value starts where its two sides differ (`cutChange`).
 - **One line by design.** A few pieces are held to one line because their band
   never changes height: change status in its footer band or status cell, a
   card's kind line, its note and the detail beside them, and a graph's footer
@@ -131,9 +133,12 @@ in `Code` (or `Identifier` for a name). The older `code` prop of `ValueChange`,
 
 The `code-font` check reports code set in sans and prose set in monospace
 ([renderer checks](../../packages/renderers/testing/README.md#craft-notes)). A
-font you give (`font`, or a list's `valueFont`) is declared: the check takes it
-at its word, so a `Field` set to `font="text"` for a message that quotes a
-version or a module path isn't flagged.
+font you give for a value or a name is declared, marked `data-projections-font`
+on the text it sets: a `font` (or the older `code`), a list's `valueFont`, and
+`titleFont` and `subtitleFont`. The check takes it at its word, so a `Field` set
+to `font="text"` for a message that quotes a version or a module path isn't
+flagged. A font left to its default is not declared, so the check still reads
+that text.
 
 ### Labels in their declared format
 

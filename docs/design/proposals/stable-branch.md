@@ -126,6 +126,10 @@ judgment, so that part is an agent.
 - It skips a slot when `main`'s head already has a full run, finished or in
   progress. Examples are the version bump's push, or the previous slot when
   nothing merged since. Quiet days then cost little.
+- Each slot also checks the open "`main` is red" issues, whether or not it
+  starts a run. One open past the revert threshold starts the agent to escalate
+  ([judgment duties](#judgment-duties-an-agent-started-by-a-failed-full-run)). A
+  failure on a head that nothing merges past still escalates on time.
 - A full run takes about 1 hour 45 minutes of wall time. Four hours leaves room
   for one run to finish before the next starts. Two hours is possible and finds
   breaks sooner, at twice the cost ([costs](#costs)).
@@ -143,11 +147,17 @@ judgment, so that part is an agent.
     refuses anything that isn't a fast-forward.
   - The test is the one `release-approval.yml` already applies to a release's
     commit, plus the first-attempt and ancestry checks.
-  - Runs started on a release tag count too, when their commit is on `main`.
+  - A run counts whatever ref started it (`main`, a tag or a temporary branch),
+    as long as its commit is on `main`.
+  - Advancing `stable` doesn't depend on any open issue. Full runs on `main` may
+    overlap (`ci.yml` doesn't cancel them), so an older commit can pass after a
+    newer one failed. `stable` still moves to the older commit.
 - **Start the full runs** on the cadence above.
 - **Bring open pull requests up to date** after a red spell.
-  - When `stable` advances and closes the open "`main` is red" issue, the
-    workflow lists open pull requests whose latest Projections run failed.
+  - Each "`main` is red" issue records the first commit that showed its failure.
+    When a passing full run's commit contains that commit, the failure is fixed:
+    the workflow closes the issue and lists open pull requests whose latest
+    Projections run failed. A passing run on an older commit closes nothing.
   - It updates each one's branch from `main` (the REST `update-branch` endpoint,
     as `gh pr update-branch` calls). Each update starts a new run that includes
     the fix.
@@ -160,7 +170,11 @@ judgment, so that part is an agent.
 
 ### Judgment duties (an agent, started by a failed full run)
 
-When a full run on `main` fails, the agent:
+It starts when a full run on `main` fails its `ci-ok`. A failed job that `ci-ok`
+ignores, such as the report-only `renderer-coverage`, doesn't count: that run
+can still advance `stable`, so it's no red `main`. It also starts from a
+scheduled slot to escalate an issue past the revert threshold. When a full run
+fails, the agent:
 
 1. **Attributes the failure.**
    - The candidates are the merges between `stable` and the failed commit.
@@ -174,21 +188,22 @@ When a full run on `main` fails, the agent:
      matching matters. When it can't narrow to one merge, it names every
      candidate and starts with the likeliest.
 2. **Gets a fix started.**
-   - It files a "`main` is red" issue, or updates the open one. The issue names
-     the merge, the failing tests and the evidence.
+   - It files a "`main` is red" issue for the failure, or updates the open one
+     for the same failure. The issue names the merge, the failing tests, the
+     evidence and the first commit that showed the failure.
    - For a clear case, it opens a fix pull request itself. A larger fix goes to
      Copilot coding agent or to the merge's author.
    - A failure that a later run shows again gets no new issue.
    - A test that fails and then passes on the same commit is a flaky test. It
      goes to [flaky tests](../../maintainers/flaky-tests.md), and the agent
      never re-runs it until it passes.
-3. **Escalates a long red.** If the same failure is still on `main` after 24
-   hours, it opens a pull request that reverts the attributed merge. The revert
-   follows the normal pull request flow and merges only with a person's
-   approval.
+3. **Escalates a long red.** If an issue is still open after 24 hours, it opens
+   a pull request that reverts the attributed merge. The revert follows the
+   normal pull request flow and merges only with a person's approval.
 
-When a run passes, the workflow advances `stable` and closes the open "`main` is
-red" issue, if there is one.
+When a run passes, the workflow advances `stable`. It closes only the issues
+whose first failing commit that run's commit contains
+([mechanical duties](#mechanical-duties-a-workflow)).
 
 The keeper never:
 
@@ -220,8 +235,9 @@ Actions workflow
 - Trigger: `workflow_run` completion of the Projections workflow, filtered to
   failures on `main`
   ([triggers](https://github.github.com/gh-aw/reference/triggers/)). The agent
-  must still check the run's `ci-plan` artifact to tell a full run from a smoke
-  run.
+  must still check two things in the run: its `ci-plan` artifact, to tell a full
+  run from a smoke run, and that `ci-ok` itself failed. A schedule also starts
+  it for escalation.
 - What it can read: with `actions: read`, it can read the failed jobs' logs.
   gh-aw's CI Doctor example does this kind of failure investigation
   ([CI failure investigation](https://github.github.com/gh-aw/gallery/ci-failure-investigation/)).
@@ -365,10 +381,14 @@ branches. Nothing new needs to merge back anywhere.
    `npm run tools -- version <the same version>` in a follow-up pull request.
    [Cutting a release](../../maintainers/releasing.md#cutting-a-release) already
    describes this step.
-3. Tag that commit once it has a passing full run and `stable` contains it. If
-   no keeper run landed on it, run the workflow on the tag
-   (`gh workflow run ci.yml --ref v0.13.0`, as today). The keeper then advances
-   `stable` to it, and the approval can be re-run.
+3. Tag that commit once it has a passing full run and `stable` contains it,
+   never before.
+   - If no keeper run landed on it, start one without a tag. If `main` still
+     points at it, run `gh workflow run ci.yml --ref main`.
+   - Otherwise, push a temporary branch at the commit and run the workflow on
+     that branch. Delete the branch afterward.
+   - When the run passes, the keeper advances `stable` to the commit (or
+     `stable` is already past it). Then tag it.
 
 ### What this changes for a release, and what it doesn't
 
@@ -466,9 +486,11 @@ slot.
   where both are fixed. Each failure gets its own issue and fix.
 - After 24 hours on the same failure, the keeper proposes a revert. A long red
   then costs one reverted change, not a frozen branch.
-- A flaky test holds `stable` until it's fixed, because only a first attempt
-  counts. That's deliberate (0014): a flaky test would otherwise reach a
-  release.
+- Only a run's first attempt counts, so re-running a flaky failure can't qualify
+  a commit (0014). It doesn't keep a flaky test out of `stable`: the test can
+  fail on one commit and pass on the next commit's first run, and `stable` then
+  advances. The test stays tracked in its issue and in
+  [flaky tests](../../maintainers/flaky-tests.md) until it's fixed.
 
 ## Migration
 
@@ -491,12 +513,15 @@ docs change when the keeper starts.
   - a `workflow_run` trigger on the Projections workflow that advances `stable`
     and closes the "`main` is red" issue, as described under
     [mechanical duties](#mechanical-duties-a-workflow);
-  - the step that updates open pull requests' branches after a red spell.
+  - the step that updates open pull requests' branches after a red spell;
+  - a check of open "`main` is red" issues on every slot, which starts the
+    agent's escalation past the threshold.
 - [ ] Remove the nightly `schedule` from `ci.yml`. The keeper's runs replace it.
       Keep `push: branches: [main]` and `workflow_dispatch`.
 - [ ] Add the keeper's agentic workflow (gh-aw), with its compiled lock file and
       the workflow lockfile updated:
-  - it triggers on a failed full run on `main`;
+  - it triggers on a full run on `main` whose `ci-ok` failed, and on the
+    keeper's escalation check;
   - its safe outputs are `create-issue`, `update-issue`, `add-comment` and
     `create-pull-request`, signed by the keeper's App;
   - optionally, `assign-to-agent`, which needs a fine-grained personal access
@@ -504,8 +529,9 @@ docs change when the keeper starts.
 - [ ] Add the "`main` is red" label that the issue carries and the maintainer's
       coordinator watches.
 - [ ] `release-approval.yml`: add the check that `stable` contains the tagged
-      commit, after the existing full-run check. Its error names the keeper and
-      what to run.
+      commit, after the existing full-run check. Its errors name the keeper and
+      what to run. They no longer say to run CI on the tag, since a tag now
+      comes after `stable` reaches its commit.
 - [ ] `docs/maintainers/releasing.md`:
   - "Cutting a release", steps 1 to 3: the flow above, and that nobody holds
     merges;

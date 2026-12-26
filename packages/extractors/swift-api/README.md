@@ -51,6 +51,23 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   relationship from or to them. A stage leaves declarations out of the API with
   it. `declared_name(symbol)` is the name a symbol declares, its path's last
   component: a symbol's title can be qualified (`Box.Element`).
+- `declaring_module(symbol)` is the module that declares a symbol, read from its
+  precise identifier as Swift demangles it: the module of the innermost
+  extension it's in (`Facade` in
+  `s:20FoundationNetworking10URLSessionC6FacadeE…`, word substitutions and
+  Punycode identifiers included, and a constrained extension's module before its
+  generic signature), else the module the identifier starts in; none when the
+  identifier doesn't say (C and Objective-C declarations, extension blocks of
+  conformances alone, an identifier Swift's demangler wouldn't read).
+- `leave_out_reexported(graphs, package, located)` leaves out the symbols
+  declared outside the `package`'s modules (where the identifier doesn't say,
+  those at a location `located` doesn't accept), keeping members of the
+  package's own whose identifiers don't name another module. It moves the
+  package's members and conformances of the types it leaves out to extension
+  blocks and returns the modules each module re-exports from outside the
+  package. The re-exports stage runs it with the project's files; a team that
+  wants the re-exported declarations as the package's drops the stage
+  (`without(STAGE_REEXPORTS)`).
 
 ## Stages
 
@@ -62,15 +79,17 @@ API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 | Stage                           | What it does                                                                                                          |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `swift-public-api/graphs`       | Reads `inputs.symbolGraphPath`'s graphs, or runs `swift package dump-symbol-graph` (with trust); chooses the modules. |
+| `swift-public-api/re-exports`   | Leaves out what the modules re-export from outside the package, a `re-export` declaration each.                       |
 | `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
 
-Each stage has a factory that makes it: `graphs_stage(package, graphs, modules)`
-and `declarations()`. `defaults(options)` builds the pipeline from them, giving
-the graphs stage its part of `Options`, the package's directory (`package`),
-where the symbol graphs come from (`graphs`, a `Graphs`: imported, or dumped
-with a Swift executable and scratch directory) and the modules (`modules`),
-which `options(definition)` reads once from the definition's inputs; no stage
-reads the inputs while it runs. The graphs stage checks them as the inputs are.
+Each stage has a factory that makes it:
+`graphs_stage(package, graphs, modules)`, `reexports()` and `declarations()`.
+`defaults(options)` builds the pipeline from them, giving the graphs stage its
+part of `Options`, the package's directory (`package`), where the symbol graphs
+come from (`graphs`, a `Graphs`: imported, or dumped with a Swift executable and
+scratch directory) and the modules (`modules`), which `options(definition)`
+reads once from the definition's inputs; no stage reads the inputs while it
+runs. The graphs stage checks them as the inputs are.
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,

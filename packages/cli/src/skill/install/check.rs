@@ -66,26 +66,30 @@ fn creatable(root: &Path, relative: &str) -> Result<()> {
 }
 
 /// Whether Claude Code will read `directory` once the skill is in it: it is
-/// `.claude/skills`, or both lead to the same place. Where that can't be told,
-/// it counts as yes, so nothing that would work is rejected; a symlink loop is
-/// an error, since install can't read through it either.
+/// `.claude/skills`, or both lead to the same place. A `.claude/skills` that
+/// will lead nowhere (a link through a directory that won't exist) isn't read,
+/// so its copy is checked as install will make it. Where the skills directory's
+/// place can't be told, it counts as yes, so nothing that would work is
+/// rejected; a symlink loop is an error, since install can't read through it
+/// either.
 fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
     if directory == CLAUDE {
         return Ok(true);
     }
-    match (
-        resolved(&root.join(CLAUDE), MAX_SYMLINKS)?,
-        resolved(&root.join(directory), MAX_SYMLINKS)?,
-    ) {
-        (Some(claude), Some(directory)) => Ok(claude == directory),
-        _ => Ok(true),
-    }
+    let Some(directory) = resolved(&root.join(directory), MAX_SYMLINKS, None)? else {
+        return Ok(true);
+    };
+    // Install makes the skill's own directory, so a `..` that steps out of it resolves.
+    let skill = directory.join(NAME);
+    Ok(resolved(&root.join(CLAUDE), MAX_SYMLINKS, Some(&skill))?.is_some_and(|claude| claude == directory))
 }
 
 /// Where `path` will lead once the directories missing from it are made: its
-/// canonical form, following symlinks, even ones that lead nowhere yet. `None`
-/// where that can't be told; an error for a symlink loop.
-fn resolved(path: &Path, symlinks: usize) -> Result<Option<PathBuf>> {
+/// canonical form, following symlinks, even ones that lead nowhere yet. A `..`
+/// step resolves only out of a directory that exists, or that install makes
+/// (an ancestor of `created`, or `created` itself). `None` where it won't lead
+/// anywhere; an error for a symlink loop.
+fn resolved(path: &Path, symlinks: usize, created: Option<&Path>) -> Result<Option<PathBuf>> {
     if let Ok(path) = path.canonicalize() {
         return Ok(Some(path));
     }
@@ -96,12 +100,22 @@ fn resolved(path: &Path, symlinks: usize) -> Result<Option<PathBuf>> {
         let Some(symlinks) = symlinks.checked_sub(1) else {
             bail!("{} is a symlink loop", path.display());
         };
-        return resolved(&parent.join(target), symlinks);
+        return resolved(&parent.join(target), symlinks, created);
     }
-    let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
+    let Some(parent) = path.parent() else {
         return Ok(None);
     };
-    Ok(resolved(parent, symlinks)?.map(|parent| parent.join(name)))
+    if let Some(name) = path.file_name() {
+        Ok(resolved(parent, symlinks, created)?.map(|parent| parent.join(name)))
+    } else if path.ends_with("..") {
+        let Some(parent) = resolved(parent, symlinks, created)? else {
+            return Ok(None);
+        };
+        let made = parent.is_dir() || created.is_some_and(|created| created.starts_with(&parent));
+        Ok(made.then(|| parent.parent().map(Path::to_path_buf)).flatten())
+    } else {
+        Ok(None)
+    }
 }
 
 /// Checks that `claude::mirror` can do what it decides to.

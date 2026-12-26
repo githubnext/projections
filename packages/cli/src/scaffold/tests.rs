@@ -981,6 +981,26 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         assert!(init(claude).is_err());
         assert!(!repository.path().join(".github").exists());
         assert!(!repository.path().join(".agents").exists());
+        // One that leads nowhere: a `..` out of a directory that doesn't exist.
+        let repository = tempfile::tempdir().unwrap();
+        fs::create_dir(repository.path().join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../missing/..", repository.path().join(".claude/skills")).unwrap();
+        let mut claude = options(repository.path(), Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        let error = init(claude).err().unwrap().to_string();
+        assert!(error.contains("must be a directory, not a symlink"), "{error}");
+        assert!(!repository.path().join(".github").exists());
+        assert!(!repository.path().join(".agents").exists());
+        // But a `..` out of a directory install makes leads to the skills directory.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../.agents/skills/projections/..", root.join(".claude/skills")).unwrap();
+        let mut claude = options(root, Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        init(claude).unwrap();
+        assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
+        assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
         // But one that leads to a copy install moves away from is no obstacle.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();

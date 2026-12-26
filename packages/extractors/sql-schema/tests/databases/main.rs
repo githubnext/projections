@@ -275,8 +275,9 @@ fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Fo
     for known in &fixed {
         let _ = writeln!(
             message,
-            "\nknown-divergences.txt:{}: {} no longer diverges in {shown} ({}, listed because {}); remove the line",
-            known.line, known.case, known.path, known.reason
+            "\n{} no longer diverges in {shown} at {}: it's fixed, so delete line {} of \
+             packages/extractors/sql-schema/tests/databases/known-divergences.txt:\n\n    {}\n",
+            known.case, known.path, known.line, known.text
         );
     }
     let listed = known.len() - fixed.len();

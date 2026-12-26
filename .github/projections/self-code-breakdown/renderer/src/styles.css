@@ -4,6 +4,8 @@
 .cb-body {
   /* One line of the body's text, so every line in it (counts, levels, the other lines' facts) keeps one pitch. */
   --cb-line-height: calc(var(--projections-font-size-sm) * var(--projections-line-height));
+  /* Its rows lay out by its own width (`@container`, below), however wide the card or section holding it. */
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--projections-space-2);
@@ -33,7 +35,13 @@
   height: var(--projections-space-2);
 }
 
-/* The project's card names its two bars, in a column before them: the area cards' pairs read the same way. */
+/* The project's totals sit in their section's padding (`Group` `padded`), so the body adds no inset of its own. */
+.cb-totals .cb-body {
+  margin-top: 0;
+  padding-inline: 0;
+}
+
+/* The project's totals name their two bars, in a column before them: the area cards' pairs read the same way. */
 .cb-bars[data-captioned] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -77,10 +85,24 @@
 }
 
 /* The other lines' facts are body lines too: the counts' size, one line apart as a count line's lines are. */
-.pk .cb-body > .pk-facts {
+.pk .cb-body > .cb-facts {
   row-gap: 0;
   font-size: var(--projections-font-size-sm);
   line-height: var(--projections-line-height);
+}
+
+/*
+ * In a narrow body (an area's card), a fact's name and its value never share a line: the value goes under its name, the
+ * rows a step apart, so `Other, docs` and `1,870 → 1,881` never squeeze into two thin columns. A wide body (the
+ * project's totals) keeps the kit's two columns.
+ */
+@container (inline-size < 24rem) {
+  .pk .cb-body > .cb-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pk .cb-body > .cb-facts > .pk-fact + .pk-fact > dt {
+    margin-top: var(--projections-space-1);
+  }
 }
 
 /*
@@ -99,6 +121,9 @@
 .cb-count {
   /* Text in flow, so a count too long for its line wraps between its words, never into columns of them. */
   display: block;
+  /* A flex item, it may be narrower than its longest word, which then breaks rather than overflowing the card. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cb-count > .pk-swatch {
@@ -111,12 +136,4 @@
 
 .cb-quiet {
   color: var(--projections-color-fg-muted);
-}
-
-/* The project's totals take the whole width, set off from the first section as sections are from one another. */
-.cb-project .pk-card-grid {
-  grid-template-columns: minmax(0, 1fr);
-}
-.cb-project + .pk-group {
-  margin-top: var(--projections-space-3);
 }

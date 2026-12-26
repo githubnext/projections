@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react'
-import {fieldLines, type ComparisonModel} from '@githubnext/projections-sdk/kit'
-import {EntityCard, Fact, Facts, Swatch, ValueChange} from '@githubnext/projections-sdk/kit/react'
+import {fieldLines, type ComparisonModel, type FieldLine} from '@githubnext/projections-sdk/kit'
+import {EntityCard, Fact, Facts, Group, Swatch, ValueChange, ValueText} from '@githubnext/projections-sdk/kit/react'
 import {OTHER_KIND_WORDS, OTHER_NOTE_KINDS, SEGMENTS, type Segment} from './constants.js'
 import {breakdownOf, drawnChanged, lines, percent, type Breakdown} from './data.js'
 import {StackedBar} from './bar.js'
@@ -13,7 +13,7 @@ const VERIFIED: readonly {key: Count & Segment['key']; words: string}[] = [
   {key: 'mutationChecked', words: 'mutation-checked'},
   {key: 'propertyTested', words: 'property-tested'},
 ]
-/** Fields the card draws in its own words, or that only place it. */
+/** Fields an area's card draws in its own words, or that only place it. */
 const DRAWN = new Set([
   'product',
   'test',
@@ -27,24 +27,6 @@ const DRAWN = new Set([
   'otherKinds',
 ])
 
-export interface CardProps {
-  id: string
-  row: ComparisonModel['entities'][number]
-  /** What the card shows of each count: its current value, or how it changed (diff and held panes). */
-  shows: Breakdown
-  /** Diff and held panes: show changed values as changes (`ValueChange`); animated: plain, as they play. */
-  changes: boolean
-  /** Diff mode: the change the card marks, and the Before bar drawn over the After one. */
-  mark?: Parameters<typeof EntityCard>[0]['mark']
-  label: string
-  /** The project's totals rather than an area: named in words, not as a path, its bars captioned Before and After. */
-  whole?: boolean
-  emphasis: number
-  presence?: number
-  selected: boolean
-  onSelect: (id: string) => void
-}
-
 /** What an area's other lines mostly are: its largest kinds. */
 function otherNote(b: Breakdown): string | undefined {
   const kinds = Object.entries(b.otherKinds).filter(([, count]) => count > 0)
@@ -56,128 +38,204 @@ function otherNote(b: Breakdown): string | undefined {
     .join(', ')
 }
 
-/** A bar's name beside it, on the project's card, where the two bars it draws need telling apart. */
+/** A bar's name beside it, on the project's totals, where the two bars it draws need telling apart. */
 const BarCaption = ({children}: {children: string}) => (
   <span className="cb-caption" aria-hidden="true">
     {children}
   </span>
 )
 
-/** A field line's count, written as the card writes counts. */
-const countText = (text: string | undefined) => (text === undefined ? undefined : lines(Number(text)))
-
 const tokens = new Map(SEGMENTS.map(entry => [entry.key, entry.token]))
 const swatch = (key: Segment['key']) => <Swatch category={key} color={`var(--projections-${tokens.get(key) ?? 'color-border-emphasis'})`} />
 
+/** What a card's body draws: a breakdown at each end and as it stands, and how it shows what changed. */
+interface BodyProps {
+  before: Breakdown
+  after: Breakdown
+  /** What the body shows of each count: its current value, or how it changed. */
+  shows: Breakdown
+  /** Changed values shown as changes, old and new (diff and held panes); else each as it stands. */
+  showsChange: boolean
+  /** Diff mode, where a drawn count changed: the Before bar drawn over the After one. */
+  redrawn: boolean
+  /** The two bars named Before and After beside them: the project's totals, where they lead the page. */
+  captioned: boolean
+  /**
+   * Changes in their hues (`ValueChange`), as an area's are; or, for the project's totals, which are its areas' sum and
+   * change only as they do, in words and the strike alone (`ValueText` `paint={false}`), no change hue of their own.
+   */
+  paint: boolean
+  /** Other changed fields, by name, after the other lines' kinds: an area's. */
+  rest?: readonly FieldLine[]
+}
+
+/** Kinds of other lines whose count differs between two breakdowns, in the order either names them. */
+function changedKinds(before: Breakdown, after: Breakdown): string[] {
+  const kinds = [...new Set([...Object.keys(before.otherKinds), ...Object.keys(after.otherKinds)])]
+  return kinds.filter(kind => (before.otherKinds[kind] ?? 0) !== (after.otherKinds[kind] ?? 0))
+}
+
 /**
- * One area's card (or the project's): the stacked bar of its product (by verification) and test lines, then its
- * counts in a line, its languages, and how much of its product code is proved or tested beyond examples. The languages
- * follow the counts rather than sit under the name, so a long list never pushes a card's bar below its neighbors' in
- * a row. A changed count shows its old and new value (`ValueChange`), and so do its languages, in their line, and any
- * other changed field, by name (its other lines' kinds), so a modified card always says what changed.
+ * A card's body: the stacked bar of its product (by verification) and test lines, then its counts in a line, its
+ * languages, and how much of its product code is proved or tested beyond examples. The languages follow the counts
+ * rather than sit under the name, so a long list never pushes a card's bar below its neighbors' in a row. A changed
+ * count shows its old and new value, and so do its languages, in their line, and any other changed field, by name (its
+ * other lines' kinds), so a modified card always says what changed.
  */
-export function BreakdownCard(props: CardProps) {
-  const {row, shows, changes} = props
-  const before = breakdownOf(row.before)
-  const after = breakdownOf(row.after)
-  const both = row.before !== undefined && row.after !== undefined
-  const showsChange = changes && both
+function BreakdownBody({before, after, shows, showsChange, redrawn, captioned, paint, rest = []}: BodyProps) {
+  const change = (was: string, now: string): ReactNode =>
+    paint ? <ValueChange variant="text" layout="inline" before={was} after={now} /> : <ValueText paint={false} before={was} after={now} />
   const value = (key: Count): ReactNode =>
-    showsChange && before[key] !== after[key] ? (
-      <ValueChange variant="text" layout="inline" before={lines(before[key])} after={lines(after[key])} />
-    ) : (
-      lines(shows[key])
-    )
+    showsChange && before[key] !== after[key] ? change(lines(before[key]), lines(after[key])) : lines(shows[key])
   // The line holds every level either revision has, so it never mounts partway through a step; animated mode names a
   // level only while the bar has some, so each endpoint reads as that revision alone, in the line's reserved room.
   const verified = VERIFIED.filter(level => before[level.key] || after[level.key])
   const named = verified.filter(level => showsChange || shows[level.key] > 0)
   const note = otherNote(shows)
-  const kinds = showsChange ? fieldLines(row, {object: 'otherKinds'}) : []
-  const rest = showsChange ? fieldLines(row).filter(line => !DRAWN.has(line.key)) : []
+  const kinds = showsChange ? changedKinds(before, after) : []
   const languagesChanged = showsChange && before.languages.join(',') !== after.languages.join(',')
   // An area of only docs, fixtures or tooling (in both revisions) has no bar and no product or test counts to draw.
   const code = [before, after, shows].some(b => b.product || b.test)
-  // Diff mode draws the Before bar over the After one only where a drawn count changed: elsewhere the two are the same.
-  const redrawn = props.mark !== undefined && both && drawnChanged(before, after)
   // Every count is keyed by its dot, unless it is none on both sides: a dot keys what the bar (or the legend) draws.
   const keyed = (key: Count, segment: Segment['key']) => (before[key] || after[key] || shows[key] ? swatch(segment) : undefined)
-  const captioned = redrawn && props.whole === true
+  return (
+    <div className="cb-body" data-reserve-line={verified.length > 0 && named.length === 0 ? '' : undefined}>
+      {code && (
+        <span className="cb-bars" data-captioned={captioned ? '' : undefined}>
+          {captioned && <BarCaption>Before</BarCaption>}
+          {redrawn && <StackedBar breakdown={before} quiet label="Before" />}
+          {captioned && <BarCaption>After</BarCaption>}
+          <StackedBar breakdown={shows} label={redrawn ? 'After' : undefined} />
+        </span>
+      )}
+      <p className="cb-line">
+        {code && (
+          <>
+            <span className="cb-count">
+              {keyed('product', 'unverified')}
+              <span className="cb-figure">{value('product')}</span> product
+            </span>
+            <span className="cb-count">
+              {keyed('test', 'test')}
+              <span className="cb-figure">{value('test')}</span> test
+            </span>
+          </>
+        )}
+        <span className="cb-count cb-quiet">
+          {keyed('other', 'other')}
+          {value('other')} other{note && ` (${note})`}
+        </span>
+      </p>
+      {(languagesChanged || shows.languages.length > 0) && (
+        <p className="cb-line cb-quiet cb-languages">
+          {languagesChanged && paint && <ValueChange variant="text" before={before.languages} after={after.languages} />}
+          {languagesChanged && !paint && (
+            <ValueText paint={false} before={before.languages.join(' · ')} after={after.languages.join(' · ')} />
+          )}
+          {!languagesChanged && shows.languages.join(' · ')}
+        </p>
+      )}
+      {named.length > 0 && (
+        <p className="cb-line cb-reserved">
+          {named.map(level => (
+            <span key={level.key} className="cb-count">
+              {swatch(level.key)}
+              <span className="cb-figure">{value(level.key)}</span> {level.words}
+              <span className="cb-quiet"> {percent(shows[level.key], shows.product)}</span>
+            </span>
+          ))}
+        </p>
+      )}
+      {(kinds.length > 0 || rest.length > 0) && (
+        <Facts className="cb-facts">
+          {kinds.map(kind => (
+            <Fact key={`other:${kind}`} label={`Other, ${OTHER_KIND_WORDS[kind] ?? kind}`}>
+              {change(lines(before.otherKinds[kind] ?? 0), lines(after.otherKinds[kind] ?? 0))}
+            </Fact>
+          ))}
+          {rest.map(line => (
+            <Fact key={line.key} label={line.key}>
+              <ValueChange variant="text" before={line.before} after={line.after} members={line.members} />
+            </Fact>
+          ))}
+        </Facts>
+      )}
+    </div>
+  )
+}
+
+export interface CardProps {
+  id: string
+  row: ComparisonModel['entities'][number]
+  /** What the card shows of each count: its current value, or how it changed (diff and held panes). */
+  shows: Breakdown
+  /** Diff and held panes: show changed values as changes (`ValueChange`); animated: plain, as they play. */
+  changes: boolean
+  /** Diff mode: the change the card marks, and the Before bar drawn over the After one. */
+  mark?: Parameters<typeof EntityCard>[0]['mark']
+  label: string
+  emphasis: number
+  presence?: number
+  selected: boolean
+  onSelect: (id: string) => void
+}
+
+/**
+ * One area's card: its name, its breakdown (`BreakdownBody`), and in a comparison its change status in the kit's
+ * footer band, its edge and tint in the change's hue, as every kit card states it.
+ */
+export function BreakdownCard(props: CardProps) {
+  const {row} = props
+  const before = breakdownOf(row.before)
+  const after = breakdownOf(row.after)
+  const both = row.before !== undefined && row.after !== undefined
+  const showsChange = props.changes && both
   return (
     <EntityCard
       id={props.id}
       label={props.label}
-      titleFont={props.whole ? 'text' : 'code'}
+      titleFont="code"
       selected={props.selected}
       onSelect={props.onSelect}
       change={row}
-      statusPlacement="name"
       emphasis={props.emphasis}
       presence={props.presence}
       mark={props.mark}
     >
-      <div className="cb-body" data-reserve-line={verified.length > 0 && named.length === 0 ? '' : undefined}>
-        {code && (
-          <span className="cb-bars" data-captioned={captioned ? '' : undefined}>
-            {captioned && <BarCaption>Before</BarCaption>}
-            {redrawn && <StackedBar breakdown={before} quiet label="Before" />}
-            {captioned && <BarCaption>After</BarCaption>}
-            <StackedBar breakdown={shows} label={redrawn ? 'After' : undefined} />
-          </span>
-        )}
-        <p className="cb-line">
-          {code && (
-            <>
-              <span className="cb-count">
-                {keyed('product', 'unverified')}
-                <span className="cb-figure">{value('product')}</span> product
-              </span>
-              <span className="cb-count">
-                {keyed('test', 'test')}
-                <span className="cb-figure">{value('test')}</span> test
-              </span>
-            </>
-          )}
-          <span className="cb-count cb-quiet">
-            {keyed('other', 'other')}
-            {value('other')} other{note && ` (${note})`}
-          </span>
-        </p>
-        {(languagesChanged || shows.languages.length > 0) && (
-          <p className="cb-line cb-quiet cb-languages">
-            {languagesChanged ? (
-              <ValueChange variant="text" before={before.languages} after={after.languages} />
-            ) : (
-              shows.languages.join(' · ')
-            )}
-          </p>
-        )}
-        {named.length > 0 && (
-          <p className="cb-line cb-reserved">
-            {named.map(level => (
-              <span key={level.key} className="cb-count">
-                {swatch(level.key)}
-                <span className="cb-figure">{value(level.key)}</span> {level.words}
-                <span className="cb-quiet"> {percent(shows[level.key], shows.product)}</span>
-              </span>
-            ))}
-          </p>
-        )}
-        {(kinds.length > 0 || rest.length > 0) && (
-          <Facts>
-            {kinds.map(line => (
-              <Fact key={`other:${line.key}`} label={`Other, ${OTHER_KIND_WORDS[line.key] ?? line.key}`}>
-                <ValueChange variant="text" layout="inline" before={countText(line.before)} after={countText(line.after)} />
-              </Fact>
-            ))}
-            {rest.map(line => (
-              <Fact key={line.key} label={line.key}>
-                <ValueChange variant="text" before={line.before} after={line.after} members={line.members} />
-              </Fact>
-            ))}
-          </Facts>
-        )}
-      </div>
+      <BreakdownBody
+        before={before}
+        after={after}
+        shows={props.shows}
+        showsChange={showsChange}
+        // Diff mode draws the Before bar over the After one only where a drawn count changed: elsewhere they're the same.
+        redrawn={props.mark !== undefined && both && drawnChanged(before, after)}
+        captioned={false}
+        paint
+        rest={showsChange ? fieldLines(row).filter(line => !DRAWN.has(line.key)) : []}
+      />
     </EntityCard>
+  )
+}
+
+export interface TotalsProps {
+  before: Breakdown
+  after: Breakdown
+  /** What the totals show: the After totals in the diff, a held pane's own, or the areas' as they play. */
+  shows: Breakdown
+  /** Diff mode: each changed total as its old and new value, and the Before bar over the After one. */
+  diff: boolean
+}
+
+/**
+ * The whole project's totals: every area added up, as a section of its own above the areas. It is a summary, not an
+ * item: it changes only as its areas do, so it states no change status of its own and takes no change hue; in the diff
+ * each changed total says its old and new value in words.
+ */
+export function ProjectTotals({before, after, shows, diff}: TotalsProps) {
+  const redrawn = diff && drawnChanged(before, after)
+  return (
+    <Group title="Whole project" meta="Every area below, added up" padded className="cb-totals">
+      <BreakdownBody before={before} after={after} shows={shows} showsChange={diff} redrawn={redrawn} captioned={redrawn} paint={false} />
+    </Group>
   )
 }

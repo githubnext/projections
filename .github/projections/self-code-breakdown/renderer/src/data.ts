@@ -38,6 +38,36 @@ export function breakdownOf(entity: Entity | undefined): Breakdown {
   }
 }
 
+/** The kind of entity the extraction draws a card for: one per area. */
+const AREA = 'area'
+
+/**
+ * Whether an entity is an area. The project's totals are no entity: the renderer adds them up from the areas
+ * (`total`). An older extraction's `project` entity, which recorded them twice, is left out.
+ */
+export const isArea = (entity: Entity | undefined) => entity?.kind === AREA
+
+/** Areas' breakdowns added up: the project's totals, every language and every kind of other lines any of them has. */
+export function total(parts: readonly Breakdown[]): Breakdown {
+  const sum = (key: 'product' | 'test' | 'other' | 'proved' | 'mutationChecked' | 'propertyTested') =>
+    parts.reduce((lines, part) => lines + part[key], 0)
+  const otherKinds: Record<string, number> = {}
+  for (const part of parts) for (const [kind, lines] of Object.entries(part.otherKinds)) otherKinds[kind] = (otherKinds[kind] ?? 0) + lines
+  return {
+    path: '',
+    group: '',
+    product: sum('product'),
+    test: sum('test'),
+    other: sum('other'),
+    proved: sum('proved'),
+    mutationChecked: sum('mutationChecked'),
+    propertyTested: sum('propertyTested'),
+    languages: [...new Set(parts.flatMap(part => part.languages))].toSorted(),
+    otherKinds,
+    propertySuites: [...new Set(parts.flatMap(part => part.propertySuites))].toSorted(),
+  }
+}
+
 /** Product lines no level verifies. */
 export const unverified = (b: Breakdown) => Math.max(0, b.product - b.proved - b.mutationChecked - b.propertyTested)
 

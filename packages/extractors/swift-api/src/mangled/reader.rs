@@ -12,6 +12,8 @@ pub(super) struct Mangled<'a> {
     pub(super) text: &'a [u8],
     pub(super) at: usize,
     words: Vec<String>,
+    /// What substitutions (`AA`) refer to, in order: each identifier read, and each nominal type (`None`).
+    substitutions: Vec<Option<String>>,
 }
 
 impl<'a> Mangled<'a> {
@@ -20,6 +22,7 @@ impl<'a> Mangled<'a> {
             text: text.as_bytes(),
             at: 0,
             words: Vec::new(),
+            substitutions: Vec::new(),
         }
     }
 
@@ -35,9 +38,48 @@ impl<'a> Mangled<'a> {
         std::str::from_utf8(&self.text[start..self.at]).ok()?.parse().ok()
     }
 
-    /// The identifier at the cursor: a run-length string, after `0` word substitutions and strings, or after `00` a
-    /// Punycode one ([`punycode::decode`]). `None` for anything else.
+    /// The identifier at the cursor ([`Self::literal`]), which later substitutions can refer to.
     pub(super) fn identifier(&mut self) -> Option<String> {
+        let identifier = self.literal()?;
+        self.substitutions.push(Some(identifier.clone()));
+        Some(identifier)
+    }
+
+    /// Records the nominal type just read, which later substitutions can refer to.
+    pub(super) fn nominal(&mut self) {
+        self.substitutions.push(None);
+    }
+
+    /// What the substitution at the cursor (`A`, then `_` for the first, a number and `_` for a later one, or a capital
+    /// letter, `AA` for the first) refers to: an identifier, or `None` for a nominal type. `None` outside where one can
+    /// be read: one of several substitutions together (`AaB`), or one beyond those read.
+    pub(super) fn substitution(&mut self) -> Option<Option<String>> {
+        if self.peek()? != b'A' {
+            return None;
+        }
+        self.at += 1;
+        let index = match self.peek()? {
+            b'_' => {
+                self.at += 1;
+                0
+            }
+            letter @ b'A'..=b'Z' => {
+                self.at += 1;
+                usize::from(letter - b'A')
+            }
+            byte if byte.is_ascii_digit() => {
+                let index = self.natural()? + 1;
+                (self.peek()? == b'_').then(|| self.at += 1)?;
+                index
+            }
+            _ => return None,
+        };
+        self.substitutions.get(index).cloned()
+    }
+
+    /// An identifier's text: a run-length string, after `0` word substitutions and strings, or after `00` a Punycode
+    /// one ([`punycode::decode`]). `None` for anything else.
+    fn literal(&mut self) -> Option<String> {
         if !self.peek()?.is_ascii_digit() {
             return None;
         }

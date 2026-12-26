@@ -370,6 +370,26 @@ fn modules_reexported_from_outside_the_package_are_a_reexport_not_its_api() {
 }
 
 #[test]
+fn another_package_of_the_repository_is_none_of_the_packages() {
+    // The dependency's sources are in the repository too, beside the package: its declarations, located there, are
+    // still a re-export, since only the package's own directory is its.
+    let root = fixture("");
+    let mut files: Vec<String> = walk(&root.join("reexports"))
+        .into_iter()
+        .chain(walk(&root.join("reexports-dependency")))
+        .map(|file| file.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
+        .collect();
+    files.sort();
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {
+        "packagePath": "reexports/package",
+        "symbolGraphPath": "reexports/package.symbols",
+        "modules": ["Facade"],
+    }});
+    let extraction = testing::extract(&testing::context(&root, definition).with_files(files), collect).unwrap();
+    assert_reexports(&extraction);
+}
+
+#[test]
 fn a_module_of_the_package_whose_graph_isnt_imported_stays_folded_in() {
     // Only Facade's graphs: Core, which Facade re-exports, is still the package's, since its declarations are located
     // in the project's files.

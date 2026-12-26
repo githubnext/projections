@@ -70,6 +70,9 @@ pub struct Database<'c> {
     pub modules: BTreeSet<String>,
     /// Where the package's source files are, for evidence, by [`STAGE_GRAPHS`].
     pub sources: Sources,
+    /// The package's directory, relative to the repository (`inputs.packagePath`; `"."` for its root), by
+    /// [`STAGE_GRAPHS`]: the project's files outside it are none of the package's.
+    pub package: String,
     /// The extraction's entities and relationships, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -85,6 +88,7 @@ impl<'c> Database<'c> {
             graphs: vec![],
             modules: BTreeSet::new(),
             sources: Sources::default(),
+            package: ".".to_owned(),
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
@@ -137,6 +141,7 @@ impl<'c> Database<'c> {
             absolute,
             base: base.to_owned(),
         };
+        self.package = package.to_owned();
         Ok(())
     }
 
@@ -144,15 +149,24 @@ impl<'c> Database<'c> {
     /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
     /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
     /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
-    /// the modules read and those that declare something in the project's files. Graphs imported without the package's
-    /// sources (the repository holds no Swift file but manifests) can't tell, so every graph's module is the package's
+    /// the modules read and those that declare something in the package's files (the project's under its directory,
+    /// never another package's beside it). Graphs imported without the package's sources (no Swift file but manifests
+    /// under its directory) can't tell, so every graph's module is the package's
     /// and every location is in it; with its sources, a module that declares nothing there (a facade of re-exports
     /// alone) is still the package's only when it was read.
     pub fn separate_reexports(&mut self) -> Result<()> {
         if self.graphs.is_empty() {
             return Ok(());
         }
-        let files: BTreeSet<&str> = self.cx.files()?.iter().map(String::as_str).collect();
+        // The package's own files: another package of the repository (a dependency beside it) is none of its.
+        let directory = self.package.trim_end_matches('/');
+        let files: BTreeSet<&str> = self
+            .cx
+            .files()?
+            .iter()
+            .map(String::as_str)
+            .filter(|file| matches!(directory, "" | ".") || file.strip_prefix(directory).is_some_and(|rest| rest.starts_with('/')))
+            .collect();
         let sources = &self.sources;
         let in_files = |uri: &str| project_file(uri, sources, &files);
         let graphed: BTreeSet<String> = self

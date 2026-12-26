@@ -21,7 +21,7 @@ const MEMBERSHIP: [&str; 3] = ["memberOf", "requirementOf", "optionalRequirement
 ///
 /// A symbol is the package's when the module that declares it is one of the package's; when its identifier doesn't
 /// say, when `located` accepts its location's URI (it is in the package's own files); and when it is a member of one
-/// of the package's, as a type's implicit initializer is. The members and conformances the package adds to a type left
+/// of the package's, as a type's implicit initializer is, unless its identifier names another module. The members and conformances the package adds to a type left
 /// out move to an extension block of that type, as the compiler writes them when it doesn't re-export the type's
 /// module, so they are the same declarations either way; a default implementation of a requirement left out is a
 /// declaration of its own. A conformance the package adds to a protocol outside it can't be told from the type's own,
@@ -45,13 +45,26 @@ pub fn leave_out_reexported(
 /// The precise identifiers of a graph's symbols that are the package's ([`leave_out_reexported`]).
 fn owned(graph: &Value, package: &BTreeSet<String>, located: &impl Fn(&str) -> bool) -> BTreeSet<String> {
     let symbols = graph["symbols"].as_array().into_iter().flatten();
-    let mut owned: BTreeSet<String> = symbols
-        .filter(|symbol| match declaring_module(symbol) {
-            Some(module) => package.contains(&module),
-            None => symbol["location"]["uri"].as_str().is_some_and(located),
-        })
-        .filter_map(|symbol| symbol["identifier"]["precise"].as_str().map(str::to_owned))
-        .collect();
+    let mut owned = BTreeSet::new();
+    // Those whose identifiers name a module outside the package: never the package's, whatever they are members of.
+    let mut outside = BTreeSet::new();
+    for symbol in symbols {
+        let Some(usr) = symbol["identifier"]["precise"].as_str() else {
+            continue;
+        };
+        match declaring_module(symbol) {
+            Some(module) if package.contains(&module) => {
+                owned.insert(usr.to_owned());
+            }
+            Some(_) => {
+                outside.insert(usr);
+            }
+            None if symbol["location"]["uri"].as_str().is_some_and(located) => {
+                owned.insert(usr.to_owned());
+            }
+            None => {}
+        }
+    }
     let memberships: Vec<(&str, &str)> = graph["relationships"]
         .as_array()
         .into_iter()
@@ -62,7 +75,7 @@ fn owned(graph: &Value, package: &BTreeSet<String>, located: &impl Fn(&str) -> b
     loop {
         let members: Vec<&str> = memberships
             .iter()
-            .filter(|(member, parent)| owned.contains(*parent) && !owned.contains(*member))
+            .filter(|(member, parent)| owned.contains(*parent) && !owned.contains(*member) && !outside.contains(member))
             .map(|(member, _)| *member)
             .collect();
         if members.is_empty() {
@@ -218,6 +231,31 @@ mod tests {
 
     fn symbol(usr: &str, path: &[&str], kind: &str) -> Value {
         json!({"identifier": {"precise": usr}, "pathComponents": path, "kind": {"identifier": kind}, "names": {"title": path.last()}})
+    }
+
+    #[test]
+    fn a_member_another_module_declares_is_never_the_packages_for_its_type() {
+        // DepKit extends the package's own Core.Amount: its member stays DepKit's, and Facade re-exports DepKit.
+        let mut graph = json!({
+            "module": {"name": "Facade"},
+            "symbols": [
+                symbol("s:4Core6AmountV", &["Amount"], "swift.struct"),
+                symbol("s:4Core6AmountV6DepKitE4nameSSvp", &["Amount", "name"], "swift.property"),
+            ],
+            "relationships": [
+                {"kind": "memberOf", "source": "s:4Core6AmountV6DepKitE4nameSSvp", "target": "s:4Core6AmountV"},
+            ],
+        });
+        let package = BTreeSet::from(["Facade".to_owned(), "Core".to_owned()]);
+        let reexported = leave_out_reexported(std::slice::from_mut(&mut graph), &package, |_| true);
+        let kept: Vec<&str> = graph["symbols"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|symbol| symbol["identifier"]["precise"].as_str())
+            .collect();
+        assert_eq!(kept, ["s:4Core6AmountV"]);
+        assert_eq!(reexported["Facade"], BTreeSet::from(["DepKit".to_owned()]));
     }
 
     #[test]

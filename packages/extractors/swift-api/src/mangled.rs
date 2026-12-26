@@ -39,17 +39,37 @@ pub(crate) fn context(mangled: &str, constrained: bool) -> Context {
     };
     let mut extension = None;
     loop {
-        let digit = name.peek().is_some_and(|byte| byte.is_ascii_digit());
-        let Some(identifier) = name.identifier() else {
-            // An identifier there that can't be read (`digit`) leaves the rest of the context unknown.
-            return Context {
-                module,
-                extension,
-                whole: !digit,
+        let identifier = if name.peek() == Some(b'A') {
+            // A substitution: an identifier read before (`6LedgerAAC`, the type `Ledger.Ledger`), or a nominal type the
+            // context goes on after. One that can't be read leaves the rest of the context unknown.
+            match name.substitution() {
+                Some(Some(identifier)) => identifier,
+                Some(None) => continue,
+                None => {
+                    return Context {
+                        module,
+                        extension,
+                        whole: false,
+                    };
+                }
+            }
+        } else {
+            let digit = name.peek().is_some_and(|byte| byte.is_ascii_digit());
+            let Some(identifier) = name.identifier() else {
+                // An identifier there that can't be read (`digit`) leaves the rest of the context unknown.
+                return Context {
+                    module,
+                    extension,
+                    whole: !digit,
+                };
             };
+            identifier
         };
         match name.peek() {
-            Some(kind) if NOMINAL_KINDS.contains(&kind) => name.at += 1,
+            Some(kind) if NOMINAL_KINDS.contains(&kind) => {
+                name.at += 1;
+                name.nominal();
+            }
             Some(b'E') => {
                 name.at += 1;
                 extension = Some(identifier);
@@ -171,6 +191,8 @@ mod tests {
             Some("Facade")
         );
         assert_eq!(declared("s:6DepKit007Caf_d!aV6FacadeE4nameSSvp", json!([])), None);
+        // A substitution names an identifier read before: `Ledger.Ledger`, extended in Facade.
+        assert_eq!(declared("s:6LedgerAAC6FacadeE4nameSSvp", json!([])).as_deref(), Some("Facade"));
         // And past a constrained extension's generic signature, to an extension nested in it.
         for constraints in [json!([]), json!([{"kind": "sameType", "lhs": "Element", "rhs": "Int"}])] {
             assert_eq!(

@@ -73,14 +73,15 @@ alone, a C declaration, an identifier Swift's demangler wouldn't read), it's the
 package's when the compiler located it in one of the project's files (`files()`;
 under the package's directory when it was dumped here, else at any directory,
 for graphs generated elsewhere). A member of one of the package's symbols is the
-package's too, as an implicit `init(rawValue:)` is. The package's modules are
-every graph's when they were dumped (`dump-symbol-graph` writes none for
-dependencies); imported graphs can include dependencies'
-(`swift build -emit-symbol-graph` writes them all), so theirs are the modules
-read and those that declare something located in the project's files, whichever
-graph holds it, or, for graphs imported without the project's sources (no Swift
-file but manifests among its files), every graph's, with every location counting
-as the project's. Everything else is left out: on Linux,
+package's too, as an implicit `init(rawValue:)` is, unless its identifier names
+another module. The package's modules are every graph's when they were dumped
+(`dump-symbol-graph` writes none for dependencies); imported graphs can include
+dependencies' (`swift build -emit-symbol-graph` writes them all), so theirs are
+the modules read and those that declare something located in the package's files
+(the project's under `packagePath`, never another package's beside it),
+whichever graph holds it, or, for graphs imported without the package's sources
+(no Swift file but manifests there), every graph's, with every location counting
+as the package's. Everything else is left out: on Linux,
 `@_exported import FoundationNetworking` puts all of `FoundationNetworking` in
 the module's graph, and a source-built dependency's module comes with locations
 in its checkout. The package's members of a type left out move to a synthesized

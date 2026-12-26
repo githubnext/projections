@@ -205,15 +205,14 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
                     // The output is the package's that holds it (`../shared/dist`), whose build writes it.
                     let Some(path) = candidates.first() else { continue };
                     let owner = package_directory(listed, path);
-                    if !traversal.missing.contains_key(&owner) {
+                    if let std::collections::btree_map::Entry::Vacant(slot) = traversal.missing.entry(owner.clone()) {
                         let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
-                        let missing = MissingImport {
+                        slot.insert(MissingImport {
                             importer: file.clone(),
                             path: path.clone(),
                             local,
-                            package: owner.clone(),
-                        };
-                        traversal.missing.insert(owner, missing);
+                            package: owner,
+                        });
                     }
                 }
             }

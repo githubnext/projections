@@ -79,7 +79,9 @@ export function describeNamespace(
       const declaration = resolved.valueDeclaration ?? resolved.declarations?.[0]
       if (!declaration) return member.name
       const described = render.within(declaration, () =>
-        describeExport(checker, render, resolved, member.name, declaration, false, sources),
+        typesOnlyNamespace(resolved)
+          ? describeNamespace(checker, render, resolved, member.name, sources, keep)
+          : describeExport(checker, render, resolved, member.name, declaration, false, sources),
       )
       return described.structured
         ? `${described.signature} ${render.within(declaration, () => render.type(described.declared, new Set(), resolved))}`

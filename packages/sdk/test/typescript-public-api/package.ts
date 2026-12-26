@@ -83,3 +83,15 @@ export async function extract(t: TestContext, files: Files, options: Extract = {
   const root = scratch(t, 'widgets-')
   return extractAt(root, writePackage(root, files), options)
 }
+
+/** Compare the package contract, not source coordinates which move when declarations disappear. */
+export async function surface(t: TestContext, source: string, files: Record<string, string> = {}, stripInternal = true) {
+  const compilerOptions = {strict: true, module: 'nodenext', target: 'es2022', noEmit: true, skipLibCheck: true, stripInternal}
+  const result = await extract(
+    t,
+    {'tsconfig.json': JSON.stringify({compilerOptions, include: ['src']}), 'src/index.ts': source, ...files},
+    {printed: true},
+  )
+  const prefix = `ts-api:${encodeURIComponent(PACKAGE)}:.:`
+  return new Map(result.entities.map(({id, kind, data}) => [id.slice(prefix.length), {kind, data}]))
+}

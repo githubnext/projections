@@ -39,9 +39,10 @@ import {inTurn} from '../turns.ts'
 import {analyzeNow, type Analysis} from './analysis.ts'
 import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
-import {strippedInternal, strippedMember} from './internal.ts'
-import {withoutInternal} from './internal-facts.ts'
-import {newReporters, strippedExport} from './internal-exports.ts'
+import {strippedMember} from './internal.ts'
+import {withoutInternal, withoutInternalSetter} from './internal-facts.ts'
+import {newReporters, partitionExports, survivingExport} from './internal-exports.ts'
+import {rebindInternal} from './internal-surface.ts'
 import {withoutInternalEnumMembers} from './internal-enums.ts'
 
 /** A named step of typescript-public-api's composition. */
@@ -166,6 +167,11 @@ export function declarations(): ApiStage {
   return own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
     // Which entry reports each declaration is decided again among the exports the stages kept.
     context.analysis.exports = reporting(context.analysis.exports)
+    // Render references by their published names even when an internal local masks a star.
+    for (const item of context.analysis.exports) {
+      const survivor = survivingExport(context.analysis, item)
+      if (survivor?.symbol) context.analysis.exported.add(survivor.symbol)
+    }
     // Every surface a subpath reaches is compared, including one another subpath reports, so a wildcard subpath's
     // conflicting conditions still fail.
     const surfaces = new Map<string, string>()
@@ -232,7 +238,7 @@ export function drawMembers(api: Api, parent: string): void {
 /**
  * The strip-internal stage (`TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL`): under a tsconfig that sets `stripInternal`, each
  * export and drawn member the compiler leaves out of its declaration files is left out (`strippedInternal`,
- * `strippedExport`, `strippedMember`), an export with its members, and a kept export's facts are those its declaration
+ * `survivingExport`, `strippedMember`), an export with its members, and a kept export's facts are those its declaration
  * file gives (`withoutInternal`, `withoutInternalEnumMembers`): a class's nominal brands, a namespace of types' exports,
  * an enum's members.
  */
@@ -244,8 +250,11 @@ export function stripInternal(): ApiStage {
       withoutInternal(api, declaration)
       withoutInternalEnumMembers(api, declaration)
     }
+    const rebound = rebindInternal(api, {exportsOf, declare, drawMembers})
     for (const member of api.members()) {
+      if (rebound.has(member.entity.id)) continue
       if (strippedMember(api, member)) api.remove(member.entity.id)
+      else withoutInternalSetter(api, member)
     }
   })
 }
@@ -256,12 +265,12 @@ export function stripInternal(): ApiStage {
  * stage before this one left out stays out.
  */
 function withoutStrippedExports(api: Api): void {
-  const stripped = new Set(api.exports.filter(item => strippedInternal(api, item.checker, item.symbol) || strippedExport(api, item)))
-  if (!stripped.size) return
+  const {kept, stripped} = partitionExports(api)
+  if (!stripped.length) return
   // An ID a kept variant shares (a format condition's) is drawn again from it.
-  const removed = new Set([...stripped].map(item => item.id).filter(drawn => api.has(drawn)))
+  const removed = new Set(stripped.map(item => item.id).filter(drawn => api.has(drawn)))
   for (const drawn of removed) api.remove(drawn)
-  const kept = api.exports.filter(item => !stripped.has(item))
+
   api.exports = reporting(kept)
   const surfaces = new Map<string, string>()
   for (const item of newReporters(api, kept, removed)) {

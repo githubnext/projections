@@ -1,3 +1,4 @@
+import {omitted, strippedDeclaration} from './internal.ts'
 // typescript-public-api's `printed` stage: each drawn entity's declaration as TypeScript's declaration emit prints it,
 // recorded as the contract fact `printed` (decision 0043, docs/design/public-api-fidelity.md). A change the other facts
 // miss (a re-export made type-only, a merged declaration's value side, a type parameter's binding) changes this text,
@@ -78,7 +79,7 @@ class Printer {
     this.#printer = this.#ts.createPrinter({removeComments: true, newLine: this.#ts.NewLineKind.LineFeed})
     this.#emitter = new Emitter(api)
     this.#companions = new Companions(api, this.#emitter)
-    this.#routes = new Routes(this.#ts, api.analysis.project.root, (node, file) => this.#printNode(node, file))
+    this.#routes = new Routes(api, (node, file) => this.#printNode(node, file))
   }
 
   /** An export's text: of every entry point that exports it under its ID, each distinct one, labelled by its entry. */
@@ -149,7 +150,12 @@ class Printer {
       (a, b) => a.getSourceFile().fileName.localeCompare(b.getSourceFile().fileName) || a.pos - b.pos,
     )
     const nominalFor = (instanceOnly: boolean) =>
-      declarations.find(declaration => ts.isClassDeclaration(declaration) && hasNominalMembers(ts, declaration, instanceOnly))
+      declarations.find(
+        declaration =>
+          ts.isClassDeclaration(declaration) &&
+          !strippedDeclaration(this.#api, checker, declaration) &&
+          hasNominalMembers(ts, declaration, instanceOnly, member => !omitted(this.#api, checker, member)),
+      )
     const routed = source ? this.#routes.route(checker, source, item.name, nominalFor(false)) : {hops: [], typeOnly: false}
     // Exported only as a type, a class is nominal by its instance members alone: its constructors and statics aren't exported.
     const {hops, typeOnly} = source && routed.typeOnly ? this.#routes.route(checker, source, item.name, nominalFor(true)) : routed

@@ -4,8 +4,8 @@
 // or namespace, a class declaration's or an interface's member, or a constructor's parameter property. A type literal's,
 // an object literal's and a class expression's members aren't emitted from their source, so they are never left out.
 import type * as TypeScript from 'typescript'
-import type {Api, Member} from './api.ts'
-import {elementKey, elementsOf, memberKey} from './printed-syntax.ts'
+import type {Api, Declaration, Member} from './api.ts'
+import {memberKey, valueKey} from './printed-syntax.ts'
 
 /** A structured type's call and construct signatures, by the key of the member that draws them. */
 const SIGNATURES = new Map<string, (type: TypeScript.Type) => readonly TypeScript.Signature[]>([
@@ -21,15 +21,21 @@ const SIGNATURES = new Map<string, (type: TypeScript.Type) => readonly TypeScrip
 export function stripsInternal(api: Api, checker: TypeScript.TypeChecker, file?: TypeScript.SourceFile): boolean {
   const program = api.analysis.project.programs.find(candidate => candidate.getTypeChecker() === checker)
   if (!program) return false
-  const references = referencesOf(program.getResolvedProjectReferences())
   if (file === undefined) {
+    const references = referencesOf(program.getResolvedProjectReferences())
     return [program.getCompilerOptions(), ...references.map(reference => reference.commandLine.options)].some(
       options => options.stripInternal === true,
     )
   }
   // The program's own source files, by its file names' rules (a case-insensitive file system's too).
-  const owner = references.find(reference => reference.commandLine.fileNames.some(each => program.getSourceFile(each) === file))
+  const owner = ownerOf(program, file)
   return (owner?.commandLine.options ?? program.getCompilerOptions()).stripInternal === true
+}
+
+export function ownerOf(program: TypeScript.Program, file: TypeScript.SourceFile): TypeScript.ResolvedProjectReference | undefined {
+  return referencesOf(program.getResolvedProjectReferences()).find(reference =>
+    reference.commandLine.fileNames.some(each => program.getSourceFile(each) === file),
+  )
 }
 
 /** Every resolved project reference, and theirs, each once. */
@@ -86,20 +92,35 @@ export function strippedMember(api: Api, member: Member): boolean {
   if (!parent) return false
   const {checker} = parent.exported
   if (!stripsInternal(api, checker)) return false
-  const ts = api.analysis.compiler
-  if (member.symbol) return allInternal(api, checker, member.symbol.declarations ?? [])
   const key = memberKey(member)
-  const elements = (parent.exported.symbol.declarations ?? [])
-    .flatMap(declaration => elementsOf(ts, declaration))
-    .filter(
-      (element): element is TypeScript.ClassElement | TypeScript.TypeElement =>
-        elementKey(ts, element) === key && indexKeyed(ts, element, member.entity.label),
-    )
-  // A call or construct signature a supertype declares is emitted with it, so the group stays.
-  const inherited = SIGNATURES.get(key)?.(parent.description.declared).some(
-    signature => !elements.some(element => element === signature.declaration),
-  )
-  return !inherited && allInternal(api, checker, elements)
+  if (parent.exported.typeOnly && valueKey(key)) return true
+  if (member.symbol) return allInternal(api, checker, member.symbol.declarations ?? [])
+  const origins = signatureOrigins(api, parent, key, member.entity.label)
+  return origins.length > 0 && origins.every(node => node !== undefined && strippedDeclaration(api, checker, node))
+}
+
+/** Origins of an unnamed group, including inherited declarations and implicit signatures. */
+export function signatureOrigins(
+  api: Api,
+  parent: Declaration,
+  key: string,
+  label: string | undefined,
+): (TypeScript.Declaration | undefined)[] {
+  const {checker} = parent.exported
+  const {declared} = parent.description
+  // Use the same resolved key and signature origins as MemberNodes, including inherited declarations.
+  if (key === 'index') {
+    const render = api.renderer(parent.exported.entry)
+    return checker
+      .getIndexInfosOfType(declared)
+      .filter(info => render.within(info.declaration, () => `[${render.type(info.keyType)}]` === label))
+      .map(info => info.declaration)
+  }
+  const signatures =
+    key === 'constructor'
+      ? checker.getTypeOfSymbolAtLocation(parent.exported.symbol, parent.exported.declaration).getConstructSignatures()
+      : SIGNATURES.get(key)?.(declared)
+  return signatures?.map(signature => signature.declaration) ?? []
 }
 
 /** Whether `declarations` is some declarations, and every one emit would write is stripped (`strippedDeclaration`). */
@@ -109,12 +130,6 @@ export function allInternal(api: Api, checker: TypeScript.TypeChecker, declarati
   const overloaded = declarations.some(declaration => overloadable(ts, declaration) && declaration.body === undefined)
   const emitted = declarations.filter(declaration => !(overloaded && overloadable(ts, declaration) && declaration.body !== undefined))
   return emitted.every(declaration => strippedDeclaration(api, checker, declaration))
-}
-
-/** Whether `element` is the index signature a member labelled `label` (`[string]`) draws, or isn't an index signature. */
-function indexKeyed(ts: typeof TypeScript, element: TypeScript.Node, label: string | undefined): boolean {
-  if (!ts.isIndexSignatureDeclaration(element)) return true
-  return `[${element.parameters[0]?.type?.getText() ?? ''}]` === label
 }
 
 /** A declaration whose overloads are emitted without its implementation. */
@@ -149,8 +164,13 @@ function emittedNode(ts: typeof TypeScript, declaration: TypeScript.Declaration)
 /** The class, interface or namespace statement declaring `node`, whose own marker leaves out all it declares. */
 function container(ts: typeof TypeScript, node: TypeScript.Node): TypeScript.Node | undefined {
   for (let cursor = node.parent; !ts.isSourceFile(cursor); cursor = cursor.parent) {
-    if (ts.isClassDeclaration(cursor) || ts.isInterfaceDeclaration(cursor) || ts.isModuleDeclaration(cursor)) {
-      return statementOfModule(ts, cursor) ? cursor : undefined
+    if (
+      ts.isClassDeclaration(cursor) ||
+      ts.isInterfaceDeclaration(cursor) ||
+      ts.isEnumDeclaration(cursor) ||
+      ts.isModuleDeclaration(cursor)
+    ) {
+      if (statementOfModule(ts, cursor)) return cursor
     }
   }
   return undefined
@@ -159,4 +179,11 @@ function container(ts: typeof TypeScript, node: TypeScript.Node): TypeScript.Nod
 /** Whether `node` is a statement of a module (its file) or of a namespace's block. */
 function statementOfModule(ts: typeof TypeScript, node: TypeScript.Node): boolean {
   return ts.isSourceFile(node.parent) || ts.isModuleBlock(node.parent)
+}
+/** An overload implementation never gets its own declaration, even if all overloads disappear. */
+export function omitted(api: Api, checker: TypeScript.TypeChecker, node: TypeScript.Declaration): boolean {
+  return (
+    strippedDeclaration(api, checker, node) ||
+    (overloadable(api.analysis.compiler, node) && checker.isImplementationOfOverload(node) === true)
+  )
 }

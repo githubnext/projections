@@ -117,7 +117,6 @@ const internalIds = [
   'Callable:call',
   'Callable:construct',
   'Callable:index:string',
-  'Ctor:constructor',
   'ResolveOptions:instance:externalize',
   'ResolveOptions:instance:idOnly',
   'resolveInternal',
@@ -144,6 +143,7 @@ const publishedIds = [
   'Callable',
   'Callable:instance:shown',
   'Ctor',
+  'Ctor:constructor',
 ]
 
 /** The package's API extracted under a tsconfig with `stripInternal` as given. */
@@ -295,10 +295,10 @@ async function extractRead(t: TestContext, files: Record<string, string>, inputs
 }
 
 /** Two composite projects: B, built with `stripInternal`, re-exports what A, built without it, emits. */
-const referenced = {
+const referenced = (strip = false) => ({
   'packages/a/package.json': JSON.stringify({name: '@fixture/a', type: 'module', exports: {'.': './src/index.ts'}}),
   'packages/a/tsconfig.json': JSON.stringify({
-    compilerOptions: {...compilerOptions, noEmit: false, composite: true, rootDir: 'src', outDir: 'dist', stripInternal: false},
+    compilerOptions: {...compilerOptions, noEmit: false, composite: true, rootDir: 'src', outDir: 'dist', stripInternal: strip},
     include: ['src'],
   }),
   'packages/a/src/index.ts': 'export const pubA = 1\n/** @internal */\nexport function helperA(): string {\n  return ""\n}\n',
@@ -310,17 +310,17 @@ const referenced = {
       composite: true,
       rootDir: 'src',
       outDir: 'dist',
-      stripInternal: true,
+      stripInternal: !strip,
       paths: {'@fixture/a': ['../a/src/index.ts']},
     },
     references: [{path: '../a'}],
     include: ['src'],
   }),
   'packages/b/src/index.ts': 'export { pubA, helperA } from "@fixture/a"\nexport const pubB = 2\n',
-}
+})
 
 test("a re-export of another project's declaration is stripped by that project's stripInternal, not the reader's", async t => {
-  const extraction = await extractRead(t, referenced, {tsconfig: 'packages/b/tsconfig.json'})
+  const extraction = await extractRead(t, referenced(), {tsconfig: 'packages/b/tsconfig.json'})
   const names = extraction.entities.map(entity => entity.label).toSorted()
   assert.deepEqual(names, ['helperA', 'pubA', 'pubB'])
 })
@@ -354,4 +354,114 @@ test('a format condition that stays public keeps the export another condition ma
     found.entities.map(entity => entity.label),
     ['value'],
   )
+})
+
+test('a stripped constructor in a referenced project is implicit on both sides of the reference', async t => {
+  const signatures = async (strip: boolean, ctor: string) => {
+    const result = await extractRead(
+      t,
+      {
+        ...referenced(strip),
+        'packages/a/src/index.ts': `export class Parent {
+ ${ctor}
+ }`,
+        'packages/b/src/index.ts': "import {Parent} from '@fixture/a'; export {Parent}; export class Child extends Parent {}",
+      },
+      {tsconfig: 'packages/b/tsconfig.json'},
+    )
+    return result.entities
+      .filter(e => e.label === 'constructor')
+      .map(e => e.data?.signature)
+      .toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  }
+  const hidden = '/** @internal */\nconstructor(x:string){}'
+  const control = await signatures(true, '')
+  assert.deepEqual(control, ['new (): Child', 'new (): Parent'])
+  assert.deepEqual(await signatures(true, hidden), control)
+  assert.deepEqual(await signatures(false, hidden), ['new (x: string): Child', 'new (x: string): Parent'])
+})
+
+test('a value alias of a referenced class stays symbolic under either producer setting', async t => {
+  const alias = async (strip: boolean, ctor: string) => {
+    const out = await extractRead(
+      t,
+      {
+        ...referenced(strip),
+        'packages/a/src/index.ts': `export class Parent {\n${ctor}\n}`,
+        'packages/b/src/index.ts': "import {Parent} from '@fixture/a'; export const Ctor = Parent",
+      },
+      {tsconfig: 'packages/b/tsconfig.json'},
+    )
+    return out.entities.map(e => e.data)
+  }
+  const ctor = '/** @internal */\nconstructor(x:string){}'
+  const control = await alias(true, '')
+  assert.ok(control.length)
+  assert.deepEqual(await alias(true, ctor), control)
+  assert.deepEqual(await alias(false, ctor), control)
+  assert.equal(control[0]?.signature, 'Ctor: typeof Parent')
+})
+
+test('format variants that diverge only after emit conflict in either order', async t => {
+  const pub = 'export class Box {\nconstructor(x:string){} }'
+  const hidden = 'export class Box {\n/** @internal */\nconstructor(x:string){} }'
+  const variants = (esm: string, cjs: string, bases: Record<string, string> = {}) =>
+    extractRead(
+      t,
+      {
+        'package.json': JSON.stringify({name: PACKAGE, type: 'module', exports: {'.': {import: './src/esm.ts', require: './src/cjs.ts'}}}),
+        'tsconfig.json': tsconfig(true),
+        'src/esm.ts': esm,
+        'src/cjs.ts': cjs,
+        ...bases,
+      },
+      {},
+    )
+  const mixin = 'declare const M: new () => {a: 1} & {b: 2}; export class Box extends M {}'
+  const simple = 'class Base {} export class Box extends Base {}'
+  for (const src of [mixin, simple]) {
+    assert.ok((await variants(src, src)).entities.some(entity => entity.label === 'Box'))
+  }
+  const box = (id: string) => `import {Box as Base} from './${id}.js'; export class Box extends Base {}`
+  const bases = {'src/pub.ts': pub, 'src/hid.ts': hidden}
+  for (const [a, b] of [
+    [box('pub'), box('hid')],
+    [box('hid'), box('pub')],
+  ] as const) {
+    await assert.rejects(variants(a, b, bases), /Conflicting public exports/u)
+    assert.ok((await variants(a, b, {...bases, 'src/hid.ts': pub})).entities.length)
+  }
+  await assert.rejects(variants(hidden, pub), /Conflicting public exports/u)
+  await assert.rejects(variants(pub, hidden), /Conflicting public exports/u)
+  assert.ok((await variants(hidden, hidden)).entities.length)
+  const method = 'export class Box { m(){} }'
+  const marked = 'export class Box {\n/** @internal */ m(){} }'
+  await assert.rejects(variants(marked, method), /Conflicting public exports/u)
+  await assert.rejects(variants(method, marked), /Conflicting public exports/u)
+  const inline = 'export class Box { /** @internal */ m(){} }'
+  assert.ok((await variants(inline, method)).entities.some(e => e.label === 'm'))
+  assert.ok((await variants(method, inline)).entities.some(e => e.label === 'm'))
+})
+
+test('a reference to an unbuilt output resolves the owning source for inherited constructors and inferred returns', async t => {
+  const read = async (ctor: string) => {
+    const result = await extractRead(
+      t,
+      {
+        ...referenced(),
+        'packages/a/src/index.ts': 'export class Parent { constructor(x:string){} }',
+        'packages/b/src/index.ts': `import {Parent} from '../../a/dist/index.js'
+ export class Child extends Parent {
+ ${ctor}
+ create(){ return new Parent("") }
+ }`,
+      },
+      {tsconfig: 'packages/b/tsconfig.json'},
+    )
+    return result.entities.map(e => e.data)
+  }
+  const control = await read('')
+  assert.ok(control.some(data => data?.signature === 'new (x: string): Child'))
+  assert.match(JSON.stringify(control), /create\(\): Parent/u)
+  assert.deepEqual(await read('/** @internal */\nconstructor(){super("")}'), control)
 })

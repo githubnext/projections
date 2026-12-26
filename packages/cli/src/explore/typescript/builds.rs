@@ -56,7 +56,6 @@ pub(in crate::explore) fn unbuilt_package(
 const TESTS: [&str; 4] = ["test", "tests", "__tests__", "e2e"];
 const TEST_SUFFIXES: [&str; 2] = [".spec.", ".test."];
 
-
 /// The largest source or manifest read for what it imports, in bytes: discovery runs untrusted, so a file past it, a
 /// link or anything but a regular file is never read ([`crate::explore::files::whole`]).
 const MOST_SOURCE: u64 = 4 * 1024 * 1024;
@@ -153,7 +152,13 @@ fn package_directory(listed: &BTreeSet<&str>, file: &str) -> String {
 
 /// The first relative import that, from `script` through the committed files its relative imports reach (in `mode`,
 /// each file in its own), reaches no committed file, adding each file's bare specifiers to `imports`.
-fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, mode: Mode, imports: &mut [(Reader, Vec<String>)]) -> Option<MissingImport> {
+fn follow(
+    project: &Path,
+    listed: &BTreeSet<&str>,
+    script: &str,
+    mode: Mode,
+    imports: &mut [(Reader, Vec<String>)],
+) -> Option<MissingImport> {
     let mut queue = vec![script.to_owned()];
     let mut seen: BTreeSet<String> = queue.iter().cloned().collect();
     let mut missing = None;

@@ -3,8 +3,8 @@
 
 use super::entries;
 use super::imports::Workspace;
-use super::source_text::Operation;
 use super::runtime::Mode;
+use super::source_text::Operation;
 use super::tsconfig;
 
 /// What reads a proposal's sources.

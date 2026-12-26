@@ -3,17 +3,21 @@
 //! keeps one, so an invocation init rejects leaves the working tree as it was.
 //! Each check follows the decisions `install` and `claude::mirror` make.
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use std::{
     fs, io,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
 
 use super::{CLAUDE, Claude, FILE, Options, Plan, duplicates, only_the_skill_file, plan, real_directory, skills_directory};
 use crate::skill::{NAME, written_by};
 
-/// The symlinks `resolved` follows before it gives up: as many as Linux does.
+/// The symlinks one path's resolution follows before the system gives up (`MAXSYMLINKS`), each counted once, however
+/// they nest: 40 on Linux, 32 on macOS and the BSDs (and fewer than Windows allows).
+#[cfg(target_os = "linux")]
 const MAX_SYMLINKS: usize = 40;
+#[cfg(not(target_os = "linux"))]
+const MAX_SYMLINKS: usize = 32;
 
 /// Checks that `install` can write the skill: `--skills-dir` is a directory
 /// inside the repository, and the skill, and Claude Code's copy where install
@@ -27,7 +31,7 @@ pub fn check(root: &Path, options: &Options) -> Result<String> {
     if !claude_reads(root, &directory)? {
         let mirror_path = format!("{CLAUDE}/{NAME}");
         ensure!(
-            !skill.starts_with(&format!("{mirror_path}/")),
+            !inside(&skill, &mirror_path),
             "--skills-dir must not be inside {mirror_path}, where init keeps Claude Code's copy of the skill"
         );
         mirror(root, &skill, options.claude, &contents)?;
@@ -65,74 +69,123 @@ fn creatable(root: &Path, relative: &str) -> Result<()> {
     Ok(())
 }
 
+/// Whether `path` is inside `directory`, letter case aside: Windows and macOS take `.CLAUDE` and `.claude` for one
+/// folder, so a path inside one only in case is inside there.
+fn inside(path: &str, directory: &str) -> bool {
+    path.to_lowercase().starts_with(&format!("{}/", directory.to_lowercase()))
+}
+
+/// Whether two resolved paths are one place: the same once both exist, else the same letter case aside.
+fn same_place(one: &Path, other: &Path) -> bool {
+    match (one.canonicalize(), other.canonicalize()) {
+        (Ok(one), Ok(other)) => one == other,
+        _ => one.to_string_lossy().to_lowercase() == other.to_string_lossy().to_lowercase(),
+    }
+}
+
 /// Whether Claude Code will read `directory` once the skill is in it: it is
 /// `.claude/skills`, or both lead to the same place. A `.claude/skills` that
 /// will lead nowhere (a link through a directory that won't exist) isn't read,
 /// so its copy is checked as install will make it. Where the skills directory's
 /// place can't be told, it counts as yes, so nothing that would work is
-/// rejected; a symlink loop is an error, since install can't read through it
-/// either.
+/// rejected; a symlink loop, or more links than the system follows, is an
+/// error, since install can't read through it either.
 fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
-    if directory == CLAUDE {
+    if directory.eq_ignore_ascii_case(CLAUDE) {
         return Ok(true);
     }
-    let Some(directory) = resolved(&root.join(directory), MAX_SYMLINKS, None)? else {
+    let Some(directory) = resolved(&root.join(directory), None)? else {
         return Ok(true);
     };
     // Install makes the skill's own directory, so a `..` that steps out of it resolves.
     let skill = directory.join(NAME);
-    Ok(resolved(&root.join(CLAUDE), MAX_SYMLINKS, Some(&skill))?.is_some_and(|claude| claude == directory))
+    Ok(resolved(&root.join(CLAUDE), Some(&skill))?.is_some_and(|claude| same_place(&claude, &directory)))
 }
 
-/// Where `path` will lead once the directories missing from it are made: its
-/// canonical form, following symlinks, even ones that lead nowhere yet. A `..`
-/// step resolves only out of a directory that exists, or that install makes
-/// (an ancestor of `created`, or `created` itself). `None` where it won't lead
-/// anywhere; an error for a symlink loop.
-fn resolved(path: &Path, symlinks: usize, created: Option<&Path>) -> Result<Option<PathBuf>> {
-    match path.canonicalize() {
-        Ok(path) => return Ok(Some(path)),
-        // Only a path that isn't there yet is resolved here; one that can't be (too many links on the way, say) is an
-        // error, as install would meet it.
-        Err(error) if !matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => {
-            bail!(
-                "{} can't be resolved (a symlink loop, or too many links on the way): {error}",
-                path.display()
-            );
+/// A part of a path being resolved: where it starts (a root, with a Windows prefix), a step up, or a name.
+enum Part {
+    Start(PathBuf),
+    Up,
+    Name(std::ffi::OsString),
+}
+
+/// `path`'s parts, the start (a prefix and root) as one.
+fn parts(path: &Path) -> Vec<Part> {
+    let mut parts = Vec::new();
+    for component in path.components() {
+        match component {
+            Component::Prefix(_) | Component::RootDir => match parts.last_mut() {
+                Some(Part::Start(start)) => start.push(component.as_os_str()),
+                _ => parts.push(Part::Start(PathBuf::from(component.as_os_str()))),
+            },
+            Component::CurDir => {}
+            Component::ParentDir => parts.push(Part::Up),
+            Component::Normal(name) => parts.push(Part::Name(name.to_owned())),
         }
-        Err(_) => {}
     }
-    if let Ok(target) = fs::read_link(path) {
-        let Some(parent) = path.parent() else {
-            return Ok(None);
-        };
-        let Some(symlinks) = symlinks.checked_sub(1) else {
-            bail!("{} is a symlink loop", path.display());
-        };
-        return resolved(&parent.join(target), symlinks, created);
-    }
-    let Some(parent) = path.parent() else {
-        return Ok(None);
-    };
-    if let Some(name) = path.file_name() {
-        let Some(resolved_parent) = resolved(parent, symlinks, created)? else {
-            return Ok(None);
-        };
-        let joined = resolved_parent.join(name);
-        // Through a parent that resolved elsewhere, `name` may be a link there.
-        if resolved_parent != parent && fs::symlink_metadata(&joined).is_ok() {
-            return resolved(&joined, symlinks, created);
+    parts
+}
+
+/// Where `path` will lead once the directories missing from it are made,
+/// following its symlinks as the system does, even ones that lead nowhere yet,
+/// with one budget of links ([`MAX_SYMLINKS`]) for all of them. A `..` step
+/// resolves only out of a directory that exists, or that install makes (an
+/// ancestor of `created`, or `created` itself). `None` where it won't lead
+/// anywhere (through a file, say); an error for a symlink loop or more links
+/// than the system follows.
+fn resolved(path: &Path, created: Option<&Path>) -> Result<Option<PathBuf>> {
+    let mut pending: std::collections::VecDeque<Part> = parts(path).into();
+    let mut budget = MAX_SYMLINKS;
+    let mut current = PathBuf::new();
+    // Once a name isn't there, nothing below it is yet, and none of it is a link.
+    let mut missing = false;
+    while let Some(part) = pending.pop_front() {
+        match part {
+            Part::Start(start) => {
+                current = start;
+                missing = false;
+            }
+            Part::Up if missing => {
+                if !created.is_some_and(|created| created.starts_with(&current)) {
+                    return Ok(None);
+                }
+                current.pop();
+                missing = !current.exists();
+            }
+            Part::Up => {
+                current.pop();
+            }
+            Part::Name(name) => {
+                let next = current.join(&name);
+                if missing {
+                    current = next;
+                    continue;
+                }
+                match fs::symlink_metadata(&next) {
+                    Ok(metadata) if metadata.is_symlink() => {
+                        budget = budget.checked_sub(1).with_context(|| {
+                            format!(
+                                "{} is a symlink loop, or leads through more links than the system follows",
+                                path.display()
+                            )
+                        })?;
+                        let target = fs::read_link(&next).with_context(|| format!("Cannot read {}", next.display()))?;
+                        for part in parts(&target).into_iter().rev() {
+                            pending.push_front(part);
+                        }
+                    }
+                    Ok(_) => current = next,
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                        missing = true;
+                        current = next;
+                    }
+                    Err(error) if error.kind() == io::ErrorKind::NotADirectory => return Ok(None),
+                    Err(error) => return Err(error).with_context(|| format!("Cannot read {}", next.display())),
+                }
+            }
         }
-        Ok(Some(joined))
-    } else if path.ends_with("..") {
-        let Some(parent) = resolved(parent, symlinks, created)? else {
-            return Ok(None);
-        };
-        let made = parent.is_dir() || created.is_some_and(|created| created.starts_with(&parent));
-        Ok(made.then(|| parent.parent().map(Path::to_path_buf)).flatten())
-    } else {
-        Ok(None)
     }
+    Ok(Some(current))
 }
 
 /// Checks that `claude::mirror` can do what it decides to.
@@ -174,7 +227,7 @@ fn removed(root: &Path, skill: &str, path: &Path) -> bool {
     let Ok(path) = path.canonicalize() else {
         return false;
     };
-    duplicates(root, skill).iter().any(|(other, removable)| {
-        *removable && !skill.starts_with(&format!("{other}/")) && root.join(other).canonicalize().is_ok_and(|other| other == path)
-    })
+    duplicates(root, skill)
+        .iter()
+        .any(|(other, removable)| *removable && !inside(skill, other) && root.join(other).canonicalize().is_ok_and(|other| other == path))
 }

@@ -249,8 +249,10 @@ fn checkouts(git: &Path) -> Vec<PathBuf> {
 fn core_worktree(config: &[u8]) -> Option<PathBuf> {
     let mut core = false;
     for line in config.split(|byte| *byte == b'\n').map(<[u8]>::trim_ascii) {
-        if line.starts_with(b"[") {
-            core = line.eq_ignore_ascii_case(b"[core]");
+        if let Some(header) = line.strip_prefix(b"[") {
+            // The section's name runs to its `]`; a comment may follow.
+            let name = header.split(|byte| *byte == b']').next().unwrap_or_default();
+            core = name.trim_ascii().eq_ignore_ascii_case(b"core");
         } else if core
             && let Some((key, value)) = line.split(|byte| *byte == b'=').collect::<Vec<_>>().split_first()
             && key.trim_ascii().eq_ignore_ascii_case(b"worktree")

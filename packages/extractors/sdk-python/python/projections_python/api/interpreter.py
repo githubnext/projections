@@ -94,7 +94,8 @@ def _core_worktree(config: bytes | None) -> str | None:
     for line in (config or b"").split(b"\n"):
         line = line.strip()
         if line.startswith(b"["):
-            core = line.lower() == b"[core]"
+            # The section's name runs to its `]`; a comment may follow.
+            core = line[1:].split(b"]", 1)[0].strip().lower() == b"core"
         elif core and b"=" in line:
             key, value = line.split(b"=", 1)
             if key.strip().lower() == b"worktree":

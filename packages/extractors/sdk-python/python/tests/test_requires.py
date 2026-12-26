@@ -127,7 +127,7 @@ class InterpreterTest(unittest.TestCase):
             module = os.path.join(parent, ".git", "modules", "child")
             os.makedirs(os.path.join(module, "worktrees", "linked"))
             with open(os.path.join(module, "config"), "wb") as file:
-                file.write(b"[core]\n\tbare = false\n\tworktree = ../../../child\n")
+                file.write(b"[core] # checkout settings\n\tbare = false\n\tworktree = ../../../child\n")
             # A linked worktree, whose path Git writes as it is, any bytes on Unix.
             name = b"else\xffwhere" if os.name != "nt" else b"elsewhere"
             elsewhere = os.path.join(os.fsencode(scratch), name)

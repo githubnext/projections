@@ -282,7 +282,11 @@ fn a_git_directorys_checkouts_are_its_superprojects_its_core_worktree_and_its_li
     // A submodule's Git directory, in its superproject's .git, names its own checkout as core.worktree.
     let module = parent.join(".git/modules/child");
     fs::create_dir_all(&module).unwrap();
-    fs::write(module.join("config"), "[core]\n\tbare = false\n\tworktree = ../../../child\n").unwrap();
+    fs::write(
+        module.join("config"),
+        "[core] # checkout settings\n\tbare = false\n\tworktree = ../../../child\n",
+    )
+    .unwrap();
     // A linked worktree, whose path Git writes as it is, any bytes on Unix.
     let linked = module.join("worktrees/linked");
     fs::create_dir_all(&linked).unwrap();

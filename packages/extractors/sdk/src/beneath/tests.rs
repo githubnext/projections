@@ -135,6 +135,30 @@ mod unix {
     }
 
     #[test]
+    fn search_only_directories_are_walked_as_a_lookup_by_path_walks_them() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let inner = root.path().join("parent").join("root");
+        fs::create_dir_all(inner.join("a").join("b")).unwrap();
+        fs::write(inner.join("a").join("b").join("file.txt"), "inside").unwrap();
+        symlink(&inner, root.path().join("linked")).unwrap();
+        symlink(root.path(), inner.join("a").join("b").join("up")).unwrap();
+        // The root and a directory below it may be searched but not read, as a lookup by path allows.
+        mode(&inner, 0o111);
+        mode(&inner.join("a"), 0o111);
+        let read_through = |base: &Path| read(base, "a/b/file.txt");
+        let (direct, linked) = (read_through(&inner), read_through(&root.path().join("linked")));
+        let refused = read(&inner, "a/b/up/linked/a/b/file.txt").unwrap_err();
+        mode(&inner.join("a"), 0o755);
+        mode(&inner, 0o755);
+        assert_eq!(direct.unwrap(), "inside");
+        assert_eq!(linked.unwrap(), "inside");
+        // A link below a search-only directory is still refused.
+        assert!(refused.to_string().contains("up is a symlink or not a directory"), "{refused}");
+    }
+
+    #[test]
     fn a_fifo_is_refused_without_blocking() {
         let root = tempfile::tempdir().unwrap();
         let fifo = std::ffi::CString::new(root.path().join("pipe").to_str().unwrap()).unwrap();

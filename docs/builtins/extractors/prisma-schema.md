@@ -57,7 +57,9 @@ use [`django-schema`](django-schema.md).
   `output` puts elsewhere). It runs neither Node nor Prisma, so it still needs
   no `--trust`. It reads SQL contracts (PostgreSQL, MySQL and SQLite) of format
   version 1, and refuses a MongoDB contract. Without the contract, it fails and
-  says to commit it.
+  says to commit it. An explicit `execution.scope` must include both the schema
+  and its contract. Default relevance hints include possible contract files, so
+  contract-only changes are sampled by `explore --sweep`.
 - `datasource` (its `provider`), `model`, `view`, `enum`, and composite `type`
   blocks, along with field types, modifiers, and database-shaping attributes:
   `@id`, `@unique`, `@default`, `@relation`, `@map`, `@updatedAt`, `@ignore`,

@@ -162,6 +162,9 @@ pub(super) fn field(
     // `@updatedAt` generates the same value on create as on update: it is no default.
     let created = on_create.filter(|create| on_update.is_none_or(|update| update != *create));
     let default = match value.get("default").and_then(Value::as_object) {
+        Some(stored) if enumeration.is_some() && stored.get("kind").and_then(Value::as_str) == Some("literal") => {
+            Some(stored.get("value").cloned().unwrap_or(Value::Null))
+        }
         Some(stored) => defaults::stored(
             &scalar,
             many,

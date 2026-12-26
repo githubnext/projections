@@ -111,7 +111,7 @@ pub(super) fn domain_defaults(schema: &mut Schema) {
             }
         };
         match default {
-            Value::Array(items) => items.iter_mut().for_each(member),
+            Value::Array(items) if field.arity == crate::parse::Arity::List => items.iter_mut().for_each(member),
             value => member(value),
         }
     }

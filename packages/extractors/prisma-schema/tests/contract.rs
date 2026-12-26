@@ -163,6 +163,44 @@ fn an_enum_columns_default_is_its_stored_value_mapped_once() {
 }
 
 #[test]
+fn review_value_set_defaults_keep_their_stored_json_types() {
+    let extraction = edited("prisma7", |contract| {
+        let public = contract.pointer_mut("/storage/namespaces/public/entries").unwrap();
+        public["valueSet"]["JsonChoices"] = json!({"values": ["foo", "bar"]});
+        public["valueSet"]["DecimalChoices"] = json!({"values": ["1"]});
+        let columns = &mut public["table"]["users"]["columns"];
+        columns["meta"]["valueSet"] = json!({"namespaceId": "public", "entityName": "JsonChoices"});
+        columns["meta"]["default"] = json!({"kind": "literal", "value": "foo"});
+        columns["balance"]["valueSet"] = json!({"namespaceId": "public", "entityName": "DecimalChoices"});
+        columns["balance"]["default"] = json!({"kind": "literal", "value": "1"});
+        columns["nickname"]["codecId"] = json!("pg/jsonb@1");
+        columns["nickname"]["dataType"] = json!("pg/jsonb");
+        columns["nickname"]["valueSet"] = json!({"namespaceId": "public", "entityName": "JsonChoices"});
+        columns["nickname"]["many"] = json!({"elementNullable": false});
+        columns["nickname"]["default"] = json!({"kind": "literal", "value": ["foo", "bar"]});
+    });
+    assert_eq!(entity(&extraction, "column:table%3A%2Fusers/meta")["data"]["default"], "foo");
+    assert_eq!(entity(&extraction, "column:table%3A%2Fusers/balance")["data"]["default"], "1");
+    assert_eq!(
+        entity(&extraction, "column:table%3A%2Fusers/nickname")["data"]["default"],
+        json!(["foo", "bar"])
+    );
+
+    let array_value = edited("prisma7", |contract| {
+        let public = contract.pointer_mut("/storage/namespaces/public/entries").unwrap();
+        public["valueSet"]["JsonChoices"] = json!({"values": [["DOMAIN"], "stored"]});
+        let meta = &mut public["table"]["users"]["columns"]["meta"];
+        meta["valueSet"] = json!({"namespaceId": "public", "entityName": "JsonChoices"});
+        meta["default"] = json!({"kind": "literal", "value": ["DOMAIN"]});
+        contract["domain"]["namespaces"]["public"]["enum"]["JsonChoices"] = json!({"members": [{"name": "DOMAIN", "value": "stored"}]});
+    });
+    assert_eq!(
+        entity(&array_value, "column:table%3A%2Fusers/meta")["data"]["default"],
+        json!(["DOMAIN"])
+    );
+}
+
+#[test]
 fn an_implicit_many_to_many_relation_is_a_relationship_not_its_join_table() {
     let extraction = moved("prisma7");
     assert!(has(&extraction, "many-to-many:table%3A%2FGroup/table%3A%2Fusers/GroupToUser"));

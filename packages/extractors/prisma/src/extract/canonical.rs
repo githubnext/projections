@@ -4,11 +4,6 @@
 
 use serde_json::{Map, Value};
 
-/// The largest decimal exponent JavaScript writes a number with in plain notation (`1e21` is the first it doesn't).
-const PLAIN_MAX_EXPONENT: i32 = 21;
-/// The smallest decimal exponent JavaScript writes a number with in plain notation (`0.000001`; `1e-7` isn't).
-const PLAIN_MIN_EXPONENT: i32 = -5;
-
 /// `value` as JSON with array-index keys first and other keys ordered by UTF-16, at every depth.
 pub(super) fn canonical(value: &Value) -> String {
     let mut out = String::new();
@@ -124,39 +119,31 @@ pub(super) fn identified_options(options: &Value) -> String {
 /// A number as JavaScript writes it (Number::toString): its shortest round-trip digits, in plain notation for decimal
 /// exponents from -6 to 20 (`70`, `0.5`, `0.000001`) and otherwise as `1e+21` or `1.5e-7`.
 fn number_text(number: f64) -> String {
-    if number == 0.0 {
-        return "0".to_owned();
-    }
-    if number < 0.0 {
-        return format!("-{}", number_text(-number));
-    }
-    // Rust writes the shortest round-trip digits in scientific notation: `1.5e0`, `7e1`, `1e-7`.
-    let scientific = format!("{number:e}");
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let exponent: i32 = exponent.parse().unwrap_or(0);
-    let count = digits.len() as i32;
-    // The position of the decimal point after the first digit, as ECMAScript's `n`.
-    let point = exponent + 1;
-    if count <= point && point <= PLAIN_MAX_EXPONENT {
-        format!("{digits}{}", "0".repeat((point - count) as usize))
-    } else if 0 < point && point <= PLAIN_MAX_EXPONENT {
-        let (whole, fraction) = digits.split_at(point as usize);
-        format!("{whole}.{fraction}")
-    } else if (PLAIN_MIN_EXPONENT..=0).contains(&point) {
-        format!("0.{}{digits}", "0".repeat((-point) as usize))
-    } else {
-        let sign = if exponent < 0 { '-' } else { '+' };
-        let (first, rest) = digits.split_at(1);
-        let rest = if rest.is_empty() { String::new() } else { format!(".{rest}") };
-        format!("{first}{rest}e{sign}{}", exponent.abs())
-    }
+    ryu_js::Buffer::new().format_finite(number).to_owned()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn review_halfway_float_options_match_javascript() {
+        let value = "1000000000000000.25".parse::<f64>().unwrap();
+        assert_eq!(number_text(value), "1000000000000000.2");
+        assert_eq!(number_text(-value), "-1000000000000000.2");
+        assert_eq!(number_text("1000000000000000.75".parse().unwrap()), "1000000000000000.8");
+        assert_eq!(number_text("999999999999999.25".parse().unwrap()), "999999999999999.2");
+        assert_eq!(number_text(-0.0), "0");
+        assert_eq!(
+            identified_options(&json!({"config": {"n": value}})),
+            identified_options(&json!({"config": {"n": 1000000000000000.2_f64}}))
+        );
+        assert_eq!(
+            identified_options(&json!({"fillfactor": value})),
+            identified_options(&json!({"fillfactor": "1000000000000000.2"}))
+        );
+    }
 
     #[test]
     fn review_array_index_keys_precede_other_keys_at_every_depth() {

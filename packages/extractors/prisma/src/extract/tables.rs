@@ -63,7 +63,7 @@ fn column_default(schema: &Schema, field: &ModelField, enumeration: Option<usize
         None => value.clone(),
     };
     match &default {
-        Value::Array(items) => Value::Array(items.iter().map(map).collect()),
+        Value::Array(items) if field.arity == Arity::List => Value::Array(items.iter().map(map).collect()),
         other => map(other),
     }
 }

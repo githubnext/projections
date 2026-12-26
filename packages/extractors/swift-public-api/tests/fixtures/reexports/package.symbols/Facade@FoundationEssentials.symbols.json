@@ -1,0 +1,188 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Swift version 6.4.1 (swift-6.4.1-RELEASE)"
+ },
+ "module": {
+  "name": "Facade",
+  "platform": {
+   "architecture": "x86_64",
+   "environment": "gnu",
+   "vendor": "unknown",
+   "operatingSystem": {
+    "name": "linux"
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:20FoundationEssentials4DateV0C6ExtrasE13isDistantPastSbvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Date"
+   ],
+   "names": {
+    "title": "Date",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Date"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Date",
+      "preciseIdentifier": "s:20FoundationEssentials4DateV"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "FoundationEssentials",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Date",
+     "preciseIdentifier": "s:20FoundationEssentials4DateV"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DateExtras/DateExtras.swift",
+    "position": {
+     "line": 3,
+     "character": 0
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.property",
+    "displayName": "Instance Property"
+   },
+   "identifier": {
+    "precise": "s:20FoundationEssentials4DateV0C6ExtrasE13isDistantPastSbvp",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "Date",
+    "isDistantPast"
+   ],
+   "names": {
+    "title": "isDistantPast",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "var"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "isDistantPast"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Bool",
+      "preciseIdentifier": "s:Sb"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "FoundationEssentials",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "var"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "isDistantPast"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Bool",
+     "preciseIdentifier": "s:Sb"
+    },
+    {
+     "kind": "text",
+     "spelling": " { "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "get"
+    },
+    {
+     "kind": "text",
+     "spelling": " }"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports-dependency/Sources/DateExtras/DateExtras.swift",
+    "position": {
+     "line": 4,
+     "character": 15
+    }
+   }
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:20FoundationEssentials4DateV0C6ExtrasE13isDistantPastSbvp",
+   "target": "s:20FoundationEssentials4DateV",
+   "targetFallback": "FoundationEssentials.Date"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:20FoundationEssentials4DateV0C6ExtrasE13isDistantPastSbvp",
+   "target": "s:e:s:20FoundationEssentials4DateV0C6ExtrasE13isDistantPastSbvp",
+   "targetFallback": "FoundationEssentials.Date"
+  }
+ ]
+}

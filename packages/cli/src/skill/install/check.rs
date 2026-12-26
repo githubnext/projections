@@ -4,20 +4,13 @@
 //! Each check follows the decisions `install` and `claude::mirror` make.
 
 use anyhow::{Context, Result, ensure};
-use std::{
-    fs, io,
-    path::{Component, Path, PathBuf},
-};
+use std::{fs, io, path::Path};
+
+mod place;
 
 use super::{CLAUDE, Claude, FILE, Options, Plan, duplicates, only_the_skill_file, plan, real_directory, skills_directory};
 use crate::skill::{NAME, written_by};
-
-/// The symlinks one path's resolution follows before the system gives up (`MAXSYMLINKS`), each counted once, however
-/// they nest: 40 on Linux, 32 on macOS and the BSDs (and fewer than Windows allows).
-#[cfg(target_os = "linux")]
-const MAX_SYMLINKS: usize = 40;
-#[cfg(not(target_os = "linux"))]
-const MAX_SYMLINKS: usize = 32;
+use place::{resolved, same_place};
 
 /// Checks that `install` can write the skill: `--skills-dir` is a directory
 /// inside the repository, and the skill, and Claude Code's copy where install
@@ -76,62 +69,6 @@ fn inside(path: &str, directory: &str) -> bool {
     path.to_lowercase().starts_with(&format!("{}/", directory.to_lowercase()))
 }
 
-/// Whether two resolved paths are one place: the same once both exist; else their deepest existing ancestors are one
-/// directory and the rest of each, still to be made, is the same, in letter case too unless that directory's
-/// filesystem ignores it.
-fn same_place(one: &Path, other: &Path) -> bool {
-    if let (Ok(one), Ok(other)) = (one.canonicalize(), other.canonicalize()) {
-        return one == other;
-    }
-    let (Some((base, rest)), Some((other_base, other_rest))) = (existing(one), existing(other)) else {
-        return false;
-    };
-    base == other_base && (rest == other_rest || (ignores_case(&base) && rest.to_lowercase() == other_rest.to_lowercase()))
-}
-
-/// `path`'s deepest ancestor that exists, canonical, and the rest of `path` below it.
-fn existing(path: &Path) -> Option<(PathBuf, String)> {
-    path.ancestors().find_map(|ancestor| {
-        let base = ancestor.canonicalize().ok()?;
-        Some((base, path.strip_prefix(ancestor).ok()?.to_string_lossy().into_owned()))
-    })
-}
-
-/// Whether the filesystem holding `directory` (a canonical path) takes names that differ only in letter case for one:
-/// whether `directory`, spelled with one of its names' case swapped, is `directory`. Where none of its names has a
-/// letter, as the system usually does (Windows and macOS ignore case, Linux doesn't).
-fn ignores_case(directory: &Path) -> bool {
-    for ancestor in directory.ancestors() {
-        let (Some(parent), Some(name)) = (ancestor.parent(), ancestor.file_name()) else {
-            break;
-        };
-        let name = name.to_string_lossy();
-        let swapped: String = name
-            .chars()
-            .map(|letter| {
-                if letter.is_ascii_lowercase() {
-                    letter.to_ascii_uppercase()
-                } else {
-                    letter.to_ascii_lowercase()
-                }
-            })
-            .collect();
-        if swapped != name {
-            // A symlink by that name is another entry leading there (`REPO -> repo`), not the same name in other case.
-            if fs::symlink_metadata(parent.join(&swapped)).is_ok_and(|metadata| metadata.is_symlink()) {
-                return false;
-            }
-            let mut probe = parent.join(swapped);
-            let below = directory.strip_prefix(ancestor).unwrap_or(Path::new(""));
-            if !below.as_os_str().is_empty() {
-                probe.push(below);
-            }
-            return probe.canonicalize().is_ok_and(|probe| probe == directory);
-        }
-    }
-    cfg!(any(windows, target_os = "macos"))
-}
-
 /// Whether Claude Code will read `directory` once the skill is in it: it is
 /// `.claude/skills`, or both lead to the same place. A `.claude/skills` that
 /// will lead nowhere (a link through a directory that won't exist) isn't read,
@@ -149,94 +86,6 @@ fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
     // Install makes the skill's own directory, so a `..` that steps out of it resolves.
     let skill = directory.join(NAME);
     Ok(resolved(&root.join(CLAUDE), Some(&skill))?.is_some_and(|claude| same_place(&claude, &directory)))
-}
-
-/// A part of a path being resolved: where it starts (a root, with a Windows prefix), a step up, or a name.
-enum Part {
-    Start(PathBuf),
-    Up,
-    Name(std::ffi::OsString),
-}
-
-/// `path`'s parts, the start (a prefix and root) as one.
-fn parts(path: &Path) -> Vec<Part> {
-    let mut parts = Vec::new();
-    for component in path.components() {
-        match component {
-            Component::Prefix(_) | Component::RootDir => match parts.last_mut() {
-                Some(Part::Start(start)) => start.push(component.as_os_str()),
-                _ => parts.push(Part::Start(PathBuf::from(component.as_os_str()))),
-            },
-            Component::CurDir => {}
-            Component::ParentDir => parts.push(Part::Up),
-            Component::Normal(name) => parts.push(Part::Name(name.to_owned())),
-        }
-    }
-    parts
-}
-
-/// Where `path` will lead once the directories missing from it are made,
-/// following its symlinks as the system does, even ones that lead nowhere yet,
-/// with one budget of links ([`MAX_SYMLINKS`]) for all of them. A `..` step
-/// resolves only out of a directory that exists, or that install makes (an
-/// ancestor of `created`, or `created` itself). `None` where it won't lead
-/// anywhere (below a file, even by a `..` out of it); an error for a symlink loop or more links
-/// than the system follows.
-fn resolved(path: &Path, created: Option<&Path>) -> Result<Option<PathBuf>> {
-    let mut pending: std::collections::VecDeque<Part> = parts(path).into();
-    let mut budget = MAX_SYMLINKS;
-    let mut current = PathBuf::new();
-    // Once a name isn't there, nothing below it is yet, and none of it is a link.
-    let mut missing = false;
-    while let Some(part) = pending.pop_front() {
-        match part {
-            Part::Start(start) => {
-                current = start;
-                missing = false;
-            }
-            Part::Up if missing => {
-                if !created.is_some_and(|created| created.starts_with(&current)) {
-                    return Ok(None);
-                }
-                current.pop();
-                missing = !current.exists();
-            }
-            Part::Up => {
-                current.pop();
-            }
-            Part::Name(name) => {
-                let next = current.join(&name);
-                if missing {
-                    current = next;
-                    continue;
-                }
-                match fs::symlink_metadata(&next) {
-                    Ok(metadata) if metadata.is_symlink() => {
-                        budget = budget.checked_sub(1).with_context(|| {
-                            format!(
-                                "{} is a symlink loop, or leads through more links than the system follows",
-                                path.display()
-                            )
-                        })?;
-                        let target = fs::read_link(&next).with_context(|| format!("Cannot read {}", next.display()))?;
-                        for part in parts(&target).into_iter().rev() {
-                            pending.push_front(part);
-                        }
-                    }
-                    // Nothing is below a file, not even a `..` out of it.
-                    Ok(metadata) if !metadata.is_dir() && !pending.is_empty() => return Ok(None),
-                    Ok(_) => current = next,
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                        missing = true;
-                        current = next;
-                    }
-                    Err(error) if error.kind() == io::ErrorKind::NotADirectory => return Ok(None),
-                    Err(error) => return Err(error).with_context(|| format!("Cannot read {}", next.display())),
-                }
-            }
-        }
-    }
-    Ok(Some(current))
 }
 
 /// Checks that `claude::mirror` can do what it decides to.
@@ -262,6 +111,10 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
     if metadata.is_symlink() || metadata.is_file() {
         return Ok(());
     }
+    // A file that links to the skill's, which install writes first, leads there by then.
+    if leads_to_skill(root, skill, &path.join(FILE))? {
+        return Ok(());
+    }
     let owned = fs::read_to_string(path.join(FILE))
         .ok()
         .and_then(|text| written_by(&text))
@@ -270,6 +123,18 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
         return Ok(());
     }
     check_owned(root, &mirror, contents).with_context(|| format!("Claude Code's copy of {skill}"))
+}
+
+/// Whether `file` is a symlink to nothing yet that leads to the skill's file once install has written it.
+fn leads_to_skill(root: &Path, skill: &str, file: &Path) -> Result<bool> {
+    if !fs::symlink_metadata(file).is_ok_and(|metadata| metadata.is_symlink()) || file.exists() {
+        return Ok(false);
+    }
+    let skill = root.join(skill);
+    let (Some(target), Some(written)) = (resolved(file, Some(&skill))?, resolved(&skill.join(FILE), Some(&skill))?) else {
+        return Ok(false);
+    };
+    Ok(same_place(&target, &written))
 }
 
 /// Whether `path` is a copy of the skill install removes as a duplicate. One
@@ -283,7 +148,7 @@ fn removed(root: &Path, skill: &str, path: &Path) -> bool {
     let Ok(path) = path.canonicalize() else {
         return false;
     };
-    duplicates(root, skill)
-        .iter()
-        .any(|(other, removable)| *removable && !inside(skill, other) && root.join(other).canonicalize().is_ok_and(|other| other == path))
+    duplicates(root, skill).iter().any(|(other, removable, _)| {
+        *removable && !inside(skill, other) && root.join(other).canonicalize().is_ok_and(|other| other == path)
+    })
 }

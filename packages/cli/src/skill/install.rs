@@ -14,10 +14,7 @@
 //! directory, from each vendor's documentation: docs/setup/agent-skills.md.
 
 use anyhow::{Context, Result, ensure};
-use std::{
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, io, path::Path};
 
 use super::{NAME, VERSION_KEY, written_by};
 
@@ -117,7 +114,7 @@ pub fn install(root: &Path, options: &Options) -> Result<Installed> {
         action,
         agents: agents.clone(),
     });
-    remove_duplicates(root, &skill, &mut installed)?;
+    let deferred = remove_duplicates(root, &skill, None, &mut installed)?;
     if agents.contains(&"Claude Code") {
         if options.claude.is_some() {
             installed.notes.push(format!("Claude Code already reads {directory}"));
@@ -129,6 +126,10 @@ pub fn install(root: &Path, options: &Options) -> Result<Installed> {
             "Claude Code reads only {CLAUDE}: projections init --claude {} the skill there",
             if cfg!(windows) { "copies" } else { "links" }
         ));
+    }
+    // A copy the mirror linked into is removed once the mirror no longer does.
+    if !deferred.is_empty() {
+        remove_duplicates(root, &skill, Some(&deferred), &mut installed)?;
     }
     installed.directory = directory;
     Ok(installed)
@@ -248,63 +249,6 @@ pub(super) fn write_owned(root: &Path, skill: &str, contents: &str) -> Result<Ac
     }
 }
 
-/// The copies of the skill in the other known directories (not Claude Code's
-/// mirror), each with whether it is one init wrote alone in its directory,
-/// which `remove_duplicates` removes, rather than only reports. One Claude
-/// Code's mirror links into (the mirror, or its file, a symlink to it) stays,
-/// since removing it would leave the link leading nowhere.
-fn duplicates(root: &Path, skill: &str) -> Vec<(String, bool)> {
-    let chosen = root.join(skill).canonicalize().ok();
-    let mirror = root.join(CLAUDE).join(NAME);
-    let linked: Vec<PathBuf> = [mirror.join(FILE), mirror]
-        .into_iter()
-        .filter(|path| fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()))
-        .filter_map(|path| path.canonicalize().ok())
-        .collect();
-    let mut duplicates = Vec::new();
-    for (directory, _) in DIRECTORIES {
-        let other = format!("{directory}/{NAME}");
-        if *directory == CLAUDE || other == skill || !real_directory(root, &other) {
-            continue;
-        }
-        if chosen.is_some() && root.join(&other).canonicalize().ok() == chosen {
-            continue;
-        }
-        let owned = fs::read_to_string(root.join(&other).join(FILE))
-            .ok()
-            .and_then(|text| written_by(&text))
-            .is_some();
-        let kept = root
-            .join(&other)
-            .canonicalize()
-            .is_ok_and(|place| linked.iter().any(|target| target.starts_with(&place)));
-        let removable = owned && only_the_skill_file(&root.join(&other)) && !kept;
-        duplicates.push((other, removable));
-    }
-    duplicates
-}
-
-/// Removes copies init wrote in the other known directories (not Claude Code's
-/// mirror), and notes others' copies, so agents that read several see one skill.
-fn remove_duplicates(root: &Path, skill: &str, installed: &mut Installed) -> Result<()> {
-    for (other, removable) in duplicates(root, skill) {
-        if removable {
-            fs::remove_file(root.join(&other).join(FILE)).with_context(|| format!("Cannot remove {other}/{FILE}"))?;
-            fs::remove_dir(root.join(&other)).with_context(|| format!("Cannot remove {other}"))?;
-            installed.placements.push(Placement {
-                path: format!("{other}/{FILE}"),
-                action: Action::Removed,
-                agents: Vec::new(),
-            });
-        } else {
-            installed.notes.push(format!(
-                "{other} also holds a projections skill, so agents that read both directories see two; remove one"
-            ));
-        }
-    }
-    Ok(())
-}
-
 pub(super) fn only_the_skill_file(directory: &Path) -> bool {
     fs::read_dir(directory).is_ok_and(|mut entries| entries.all(|entry| entry.is_ok_and(|entry| entry.file_name() == FILE)))
 }
@@ -312,7 +256,10 @@ pub(super) fn only_the_skill_file(directory: &Path) -> bool {
 mod check;
 mod choose;
 mod claude;
+mod duplicates;
 mod text;
+
+use duplicates::{duplicates, remove_duplicates};
 
 pub use check::check;
 use choose::choose;

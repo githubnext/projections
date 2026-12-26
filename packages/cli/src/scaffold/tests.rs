@@ -1116,6 +1116,35 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
             assert!(!root.join(".github").exists());
             assert!(!root.join(".agents").exists());
         }
+        // A link of its file to the skill's, which install writes first, leads there by then.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".claude/skills/projections")).unwrap();
+        std::os::unix::fs::symlink(
+            root.join(".agents/skills/projections/SKILL.md"),
+            root.join(".claude/skills/projections/SKILL.md"),
+        )
+        .unwrap();
+        init(options(root, Some(".agents/skills"))).unwrap();
+        assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
+        // With --claude link, a mirror of nothing but a link to a moved copy becomes a link to the skill, so that copy
+        // is removed as the duplicate it then is.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".github/skills/projections")).unwrap();
+        fs::write(root.join(".github/skills/projections/SKILL.md"), crate::skill::skill()).unwrap();
+        fs::create_dir_all(root.join(".claude/skills/projections")).unwrap();
+        std::os::unix::fs::symlink(
+            root.join(".github/skills/projections/SKILL.md"),
+            root.join(".claude/skills/projections/SKILL.md"),
+        )
+        .unwrap();
+        let mut linking = options(root, Some(".agents/skills"));
+        linking.skills.claude = Some(crate::skill::install::Claude::Link);
+        init(linking).unwrap();
+        assert!(!root.join(".github/skills/projections").exists());
+        assert!(fs::symlink_metadata(root.join(".claude/skills/projections")).unwrap().is_symlink());
+        assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
         // Nor is one the new skill goes inside, which then stays.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();

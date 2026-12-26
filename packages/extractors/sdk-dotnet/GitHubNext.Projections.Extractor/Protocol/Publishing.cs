@@ -16,7 +16,7 @@ internal static class Publishing
 
     /// <summary>The request's <c>result</c>, when it names a file the SDK can publish to.</summary>
     internal static ResultFile? Target(Request? request) =>
-        request?.Result is { } result && Path.IsPathFullyQualified(result.File) && result.MaxBytes >= 1 ? result : null;
+        request?.Result is { File: { } file } result && Path.IsPathFullyQualified(file) && result.MaxBytes >= 1 ? result : null;
 
     /// <summary>
     /// Publishes <paramref name="document"/>, whole: to <paramref name="target"/>'s file, written to

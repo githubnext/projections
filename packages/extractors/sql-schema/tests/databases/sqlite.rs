@@ -6,7 +6,9 @@ use crate::run::{Ran, output};
 use crate::shape::{Check, Column, ForeignKey, Index, Shape, Table};
 use projections_extractor_sql_ddl::sqlparser::ast::{ColumnOption, CreateIndex, CreateTable, Statement, TableConstraint};
 use projections_extractor_sql_ddl::sqlparser::dialect::SQLiteDialect;
+use projections_extractor_sql_ddl::sqlparser::keywords::Keyword;
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
+use projections_extractor_sql_ddl::sqlparser::tokenizer::Token;
 use serde_json::Value;
 use std::io::Write;
 use std::path::Path;
@@ -131,7 +133,11 @@ fn declared(sql: &str) -> Declared {
         return found;
     };
     for column in &columns {
-        if column.to_string().to_ascii_uppercase().contains("AUTOINCREMENT") {
+        let autoincrement = column.options.iter().any(|option| {
+            matches!(&option.option, ColumnOption::DialectSpecific(tokens)
+                if tokens.iter().any(|token| matches!(token, Token::Word(word) if word.keyword == Keyword::AUTOINCREMENT)))
+        });
+        if autoincrement {
             found.autoincrement.push(column.name.value.clone());
         }
         for option in &column.options {

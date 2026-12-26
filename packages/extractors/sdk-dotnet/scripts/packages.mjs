@@ -216,7 +216,7 @@ const consumerConfig = directory => `<?xml version="1.0" encoding="utf-8"?>
 </configuration>
 `
 
-const consumerProject = (packages, version) => `<Project Sdk="Microsoft.NET.Sdk">
+const consumerProject = (packages, version, library) => `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -226,6 +226,23 @@ const consumerProject = (packages, version) => `<Project Sdk="Microsoft.NET.Sdk"
   </PropertyGroup>
   <ItemGroup>
 ${packages.map(found => `    <PackageReference Include="${found.id}" Version="${version}" />`).join('\n')}
+${library ? '    <ProjectReference Include="../Library/Library.csproj" />' : ''}
+  </ItemGroup>
+</Project>
+`
+
+/**
+ * A library that takes a package carrying the helper privately, so the reference doesn't flow to a project that
+ * references the library: that project gets the library's copy of the helper, from that package's folder, beside its
+ * own copy from another package's.
+ */
+const consumerLibrary = (found, version) => `<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="${found.id}" Version="${version}" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 `
@@ -253,26 +270,72 @@ return Extractor.Main(request =>
 `
 
 /**
+ * Publishes a program that references the first package carrying the helper and a library that takes the last one
+ * privately (consumerLibrary): the program gets the helper from two packages' folders, which publish must take once.
+ * Returns the problems found; none to prove with fewer than two packages that carry the helper.
+ */
+function proveAcrossProjects(scratch, carriers, version, installEnv) {
+  const [first] = carriers
+  const last = carriers.at(-1)
+  if (!first || !last || first === last) return []
+  mkdirSync(path.join(scratch, 'Library'))
+  writeFileSync(path.join(scratch, 'Library', 'Library.csproj'), consumerLibrary(last, version))
+  writeFileSync(path.join(scratch, 'Library', 'Library.cs'), 'namespace Library;\n\npublic static class Marker;\n')
+  mkdirSync(path.join(scratch, 'Program'))
+  writeFileSync(path.join(scratch, 'Program', 'Program.csproj'), consumerProject([first], version, 'Library'))
+  writeFileSync(path.join(scratch, 'Program', 'Program.cs'), 'return 0;\n')
+  const output = path.join(scratch, 'program-out')
+  run(
+    [
+      'dotnet',
+      'publish',
+      'Program/Program.csproj',
+      '--configuration',
+      'Release',
+      '--output',
+      output,
+      '--nologo',
+      '--disable-build-servers',
+    ],
+    {
+      cwd: scratch,
+      env: installEnv,
+    },
+  )
+  const helper = path.join(output, 'projections-dotnet-helper')
+  const published = existsSync(helper) ? readdirSync(helper).toSorted() : []
+  if (JSON.stringify(published) === JSON.stringify(helperFiles)) return []
+  return [
+    `A program referencing ${first.id}, and a library taking ${last.id} privately, published the helper files ${published.join(', ') || 'none'}, not ${helperFiles.join(', ')}`,
+  ]
+}
+
+/**
  * Installs `packages` (in `directory`) as a team would before they publish: a project outside this repository adds
  * the directory as a local folder source for `GitHubNext.Projections.*`, references every package at `version`,
  * publishes (which dotnet publish refuses when two packages put a file at one path, NETSDK1152, though a build only
- * overwrites), and runs the published extractor, which loads each library and finds the helper beside it. Returns the
- * problems found.
+ * overwrites), and runs the published extractor, which loads each library and finds the helper beside it; then
+ * publishes a program that gets the helper from two packages across a project reference (proveAcrossProjects).
+ * Returns the problems found.
  */
 export function proveInstall(directory, packages, version, {keep = false} = {}) {
   const scratch = mkdtempSync(path.join(tmpdir(), 'projections-nuget-'))
   try {
     writeFileSync(path.join(scratch, 'global.json'), readFileSync(path.join(sdkDirectory, 'global.json')))
     writeFileSync(path.join(scratch, 'nuget.config'), consumerConfig(directory))
-    writeFileSync(path.join(scratch, 'Proof.csproj'), consumerProject(packages, version))
-    writeFileSync(path.join(scratch, 'Program.cs'), consumerProgram(packages))
+    mkdirSync(path.join(scratch, 'Proof'))
+    writeFileSync(path.join(scratch, 'Proof', 'Proof.csproj'), consumerProject(packages, version))
+    writeFileSync(path.join(scratch, 'Proof', 'Program.cs'), consumerProgram(packages))
     // Its own packages folder: one this machine already holds at the same version would hide what was just packed.
     const installEnv = {NUGET_PACKAGES: path.join(scratch, 'packages')}
     const output = path.join(scratch, 'out')
-    run(['dotnet', 'publish', '--configuration', 'Release', '--output', output, '--nologo', '--disable-build-servers'], {
-      cwd: scratch,
-      env: installEnv,
-    })
+    run(
+      ['dotnet', 'publish', 'Proof/Proof.csproj', '--configuration', 'Release', '--output', output, '--nologo', '--disable-build-servers'],
+      {
+        cwd: scratch,
+        env: installEnv,
+      },
+    )
     const request = {
       protocolVersion: 0,
       projection: {id: 'proof', definition: {id: 'proof'}},
@@ -298,11 +361,11 @@ export function proveInstall(directory, packages, version, {keep = false} = {}) 
       const installed = labels.get(`package:${found.id}`)
       return installed === version ? [] : [`The installed ${found.id} is ${installed}, not ${version}`]
     })
-    const carriesHelper = packages.some(found => [...found.files.keys()].some(file => file.startsWith(helperPath)))
-    if (carriesHelper && labels.get('helper') !== 'beside') {
+    const carriers = packages.filter(found => [...found.files.keys()].some(file => file.startsWith(helperPath)))
+    if (carriers.length && labels.get('helper') !== 'beside') {
       problems.push("The installed packages' build didn't copy the .NET helper beside the program")
     }
-    return problems
+    return [...problems, ...proveAcrossProjects(scratch, carriers, version, installEnv)]
   } finally {
     if (keep) console.log(`Kept ${scratch}`)
     else rmSync(scratch, {recursive: true, force: true})

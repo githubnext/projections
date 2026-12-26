@@ -66,7 +66,12 @@ the helper beside it. Publishing, not just building, is the test: every package
 that carries the helper packs it under `buildTransitive/` with the same
 `build/ProjectionsDotnetHelper.targets`, and only the first one imported copies
 it, because `dotnet publish` refuses two files for one output path (NETSDK1152)
-where a build would overwrite one with the other.
+where a build would overwrite one with the other. A referenced project whose
+package reference doesn't flow to the program (`PrivateAssets`) brings its own
+copy from another package's folder, so the same targets file also keeps one
+package's copy when publishing. A second program proves that: it references one
+package that carries the helper and a library that takes another privately, and
+must publish with the helper beside it.
 
 CI runs it on every change to the .NET solution, after publishing the helper
 (`npm run check:dotnet-packages`, in the `dotnet` job). When a change to a

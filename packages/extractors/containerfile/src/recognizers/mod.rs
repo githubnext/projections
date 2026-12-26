@@ -2,6 +2,7 @@
 //! file, the network or a process; a team's recognizer for its own idiom is a function of the same shape, made a stage
 //! with [`crate::recognizer`].
 
+mod checks;
 mod downloads;
 mod packages;
 mod paths;

@@ -32,3 +32,4 @@ CREATE VIEW squad_sizes AS SELECT squad_id, count(*) AS size FROM people GROUP B
 CREATE SCHEMA main;
 CREATE TABLE main.ledgers (id int PRIMARY KEY, total numeric(10));
 CREATE TYPE tone AS ENUM ('a, b', 'c');
+ALTER TABLE squads ADD CONSTRAINT squads_initial CHECK (length(name::char(1)) = 1);

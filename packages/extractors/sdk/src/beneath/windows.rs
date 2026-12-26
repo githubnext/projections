@@ -179,8 +179,8 @@ type NameHook = Box<dyn Fn(&str)>;
 
 #[cfg(test)]
 thread_local! {
-    /// For tests: called with a component's name once it's open as itself and is a reparse point that isn't a link,
-    /// before it's opened again as its filter presents it.
+    /// For tests: called with a component's name once it's open as itself, is a reparse point that isn't a link, and
+    /// its name is held, before it's opened again as its filter presents it.
     pub(super) static AFTER_OPENED_AS_ITSELF: std::cell::RefCell<Option<NameHook>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -198,27 +198,32 @@ fn after_opened_as_itself(_: &str) {}
 
 /// `name` in `parent`, opened as itself, or `None` when it's a symbolic link or a junction. A reparse point that
 /// isn't one (a compressed, deduplicated or cloud file) is opened again, by its name in the same held directory, as
-/// its file system filter presents it, and must still be the same file. The component is held as itself without
-/// delete sharing until then, so its name can't be renamed or replaced by a link in between.
+/// its file system filter presents it, and must still be the same file. Every handle returned shares as `share` says.
 fn component(parent: &File, name: &str, access: FILE_ACCESS_RIGHTS, share: FILE_SHARE_MODE, kind: u32) -> Result<Option<File>, Failed> {
-    let held = share & !FILE_SHARE_DELETE;
-    let itself = relative(parent, name, access, held, kind | FILE_OPEN_REPARSE_POINT, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?;
+    let as_itself = |share| relative(parent, name, access, share, kind | FILE_OPEN_REPARSE_POINT, OBJ_CASE_INSENSITIVE);
+    let itself = as_itself(share).map_err(Failed::Status)?;
     match self::kind(&itself).map_err(Failed::Io)? {
         Kind::Plain => return Ok(Some(itself)),
         Kind::Link => return Ok(None),
         Kind::Data => {}
     }
+    let original = identity(&itself).map_err(Failed::Io)?;
+    // Holds the name for the reopen: the same file, as itself, without delete sharing, so nothing can rename it and
+    // put a link to it in its place. None when another handle already holds it for deletion.
+    let guard = as_itself(share & !FILE_SHARE_DELETE)
+        .ok()
+        .filter(|guard| identity(guard).is_ok_and(|held| held == original));
     after_opened_as_itself(name);
-    let presented = match relative(parent, name, access, held, kind, OPENING) {
-        // Should `OBJ_DONT_REPARSE` refuse this reparse point too, it is opened without: the name still holds the file
-        // opened as itself, which nothing can rename or delete while it's held, and the identity check below refuses
-        // anything else.
-        Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED => {
-            relative(parent, name, access, held, kind, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?
+    let presented = match relative(parent, name, access, share, kind, OPENING) {
+        // Should `OBJ_DONT_REPARSE` refuse this reparse point too, it is opened without, but only while the guard holds
+        // the name to the file opened as itself; the identity check below refuses anything else.
+        Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED && guard.is_some() => {
+            relative(parent, name, access, share, kind, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?
         }
         opened => opened.map_err(Failed::Status)?,
     };
-    let same = identity(&presented).map_err(Failed::Io)? == identity(&itself).map_err(Failed::Io)?;
+    drop(guard);
+    let same = identity(&presented).map_err(Failed::Io)? == original;
     if same && self::kind(&presented).map_err(Failed::Io)? != Kind::Link {
         Ok(Some(presented))
     } else {

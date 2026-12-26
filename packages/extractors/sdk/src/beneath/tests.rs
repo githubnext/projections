@@ -196,7 +196,8 @@ mod windows {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::{GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
     };
     use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -312,7 +313,7 @@ mod windows {
         let attributes = fs::metadata(a.join("file.txt")).unwrap().file_attributes();
         assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
         assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
-        // While the file is held as itself, its name can't be renamed away and replaced by a link to it.
+        // While the file is reopened, its name is held: it can't be renamed away and replaced by a link to it.
         let (file, moved) = (a.join("file.txt"), a.join("moved.txt"));
         let renamed = std::rc::Rc::new(std::cell::Cell::new(None));
         let seen = renamed.clone();
@@ -323,6 +324,27 @@ mod windows {
         super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
         assert_eq!(renamed.get(), Some(false), "the name was renamed while it was held");
         assert_eq!(result.unwrap(), text);
+    }
+
+    #[test]
+    fn a_file_is_shared_as_the_standard_library_shares_it() {
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        fs::write(a.join("file.txt"), "inside").unwrap();
+        // Another handle holds the file for deletion, sharing it with readers and other deleters.
+        let other = fs::OpenOptions::new()
+            .access_mode(DELETE | FILE_GENERIC_READ)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .open(a.join("file.txt"))
+            .unwrap();
+        let mut opened = open_beneath(root.path(), "a/file.txt").unwrap();
+        // The handle returned doesn't keep the file from being renamed.
+        fs::rename(a.join("file.txt"), a.join("moved.txt")).unwrap();
+        let mut text = String::new();
+        opened.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "inside");
+        drop(other);
     }
 
     #[test]

@@ -21,6 +21,7 @@ Contract (`dotnet`):
 | `declaration` (`term`) | all | Types: `class` (`class`, `record class`), `struct` (`struct`, `record struct`), `interface`, `enum`, `type` (`delegate`). Members: `method`, `constructor`, `property`, `event`, `field`, `constant` (`const`), `variant` (`enum member`) |
 | `visibility` | all | `public`, or `protected` for `protected` and `protected internal` (ApiCompat normalizes it so) |
 | `sealed` | types | Effectively sealed: sealed, static, or without an accessible constructor |
+| `native.refLike` | non-record structs | Roslyn's `IsRefLikeType`, including `false` so an older extraction is distinguishable |
 | `abstract`, `static` | all | Roslyn's modifiers (a type's `abstract` only for classes) |
 | `supertypes` | types | Every ancestor class (`extends`, nearest first, without `System.Object`), then every implemented interface (`implements`, sorted) |
 | `underlying` | enums | The underlying integral type |
@@ -72,6 +73,8 @@ Additional rules come from the
 | Change | Level |
 |---|---|
 | A type's kind changes, such as class to struct (`type-kind`) | `breaking` (binary, source) |
+| A struct becomes a `ref struct` (`ref-like`): existing callers can no longer box it, allocate arrays of it or store it in a class | `breaking` (binary, source) |
+| A struct stops being ref-like: a pattern-based `using` can stop compiling without `IDisposable`. Only one extraction records ref-like status: re-extract both versions. Two older extractions cannot detect this change. | `unknown` (`ref-like`) for removal or one missing fact |
 | `static` is added or removed (`static`) | `breaking` (binary, source) |
 | An existing member becomes `abstract` (`abstract-added`) | `breaking` (binary, source) |
 | A constant's value changes (`constant-value`); compiled consumers keep the old value | `breaking` (binary) |

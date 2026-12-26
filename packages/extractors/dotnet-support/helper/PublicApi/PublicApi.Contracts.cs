@@ -121,6 +121,8 @@ internal static partial class PublicApi
                 .Select(item => new Dictionary<string, object?> { ["relation"] = "implements", ["type"] = item }));
             Put(contract, "supertypes", supertypes);
             Put(native, "sealed", type.IsSealed);
+            // Keep false distinct from an extraction that predates this fact.
+            if (term == "struct") native["refLike"] = type.IsRefLikeType;
             Put(native, "generated", Generated(type));
             Put(contract, "native", native);
             return contract;

@@ -50,6 +50,42 @@ fn pair(before: Vec<Value>, after: Vec<Value>) -> Value {
 }
 
 #[test]
+fn ref_like_requires_evidence_on_both_structs() {
+    let structure = |signature: &str, native: Value| {
+        member(
+            "T:S",
+            ASM,
+            "type",
+            signature,
+            json!({"declaration": "struct", "term": "struct", "native": native}),
+        )
+    };
+    let plain = structure("public struct S", json!({"refLike": false}));
+    let restricted = structure("public ref struct S", json!({"refLike": true}));
+    let legacy = structure("public struct S", json!({}));
+    let compare = |a: &Value, b: &Value| pair(vec![a.clone()], vec![b.clone()]);
+    let change = compare(&plain, &restricted);
+    assert_eq!(verdict(&change, "T:S").0, "breaking");
+    assert_eq!(verdict(&change, "T:S").1, ["ref-like"]);
+    assert_eq!(kinds(&change, "T:S"), ["binary", "source"]);
+
+    for (before, after) in [
+        (&restricted, &plain),
+        (&legacy, &restricted),
+        (&restricted, &legacy),
+        (&legacy, &plain),
+        (&plain, &legacy),
+    ] {
+        let (level, rules, _) = verdict(&compare(before, after), "T:S");
+        assert_eq!(level, "unknown");
+        assert_eq!(rules, ["ref-like"]);
+    }
+    let same = structure("public ref struct  S", json!({"refLike": true}));
+    assert_eq!(verdict(&compare(&restricted, &same), "T:S").1, ["annotations"]);
+    assert_eq!(verdict(&compare(&class("T:S", json!({})), &restricted), "T:S").1, ["type-kind"]);
+}
+
+#[test]
 fn removals_break_binaries_and_sources() {
     let comparison = pair(
         vec![

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 
 namespace Lib;
 
+public struct StackValue { public int F; }
+
 // Tuple element names: (a, b) here, (x, y) in B.
 public static class TupleMethodParameter { public static void M((int a, int b) p) { } }
 public class TupleConstructorParameter { public TupleConstructorParameter((int a, int b) p) { } }

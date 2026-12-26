@@ -81,7 +81,9 @@ impl ResultFile {
     /// [`ResultFile::new`] for an extractor of `definition` run with `environment`: in its temporary directory's
     /// parent, outside the analyzed tree, bounded by the definition's `execution.maxOutputBytes`.
     pub(super) fn for_extractor(definition: &Value, environment: &BTreeMap<String, String>) -> Option<Self> {
-        Self::new(&super::temporary::parent(environment), super::limits::output_bytes(definition))
+        // Absolute, whatever the granted temporary directory says: the request and a container's mount name it whole.
+        let parent = std::path::absolute(super::temporary::parent(environment)).ok()?;
+        Self::new(&parent, super::limits::output_bytes(definition))
     }
 
     /// The directory the result is published in, which a container mounts.
@@ -463,6 +465,16 @@ mod tests {
         }
         // A container's per-file limit is never below what its /tmp holds.
         assert_eq!(result.container_file_bytes(), super::super::constants::MIN_CONTAINER_FILE_BYTES);
+    }
+
+    #[test]
+    fn a_relative_temporary_directory_still_names_an_absolute_result_file() {
+        let here = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+        let relative = here.path().file_name().unwrap().to_string_lossy().into_owned();
+        let environment = BTreeMap::from([("TMPDIR".to_owned(), relative)]);
+        let result = ResultFile::for_extractor(&serde_json::json!({}), &environment).unwrap();
+        assert!(Path::new(result.on_host()["file"].as_str().unwrap()).is_absolute());
+        assert!(result.directory().starts_with(here.path()));
     }
 
     #[test]

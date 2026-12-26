@@ -3,6 +3,7 @@ python3 -m unittest discover -s packages/cli/python/tests."""
 
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,14 @@ def git(root, *arguments):
     return done.stdout.decode("utf-8").strip()
 
 
+def remove(directory):
+    """Removes `directory`, its Git objects included: Git writes them read-only, which Windows won't delete."""
+    for parent, _, names in os.walk(directory):
+        for name in names:
+            os.chmod(os.path.join(parent, name), stat.S_IREAD | stat.S_IWRITE)
+    shutil.rmtree(directory)
+
+
 def can_link():
     directory = tempfile.mkdtemp()
     try:
@@ -37,7 +46,7 @@ def can_link():
 class GitObjectsTest(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.root)
+        self.addCleanup(remove, self.root)
         git(self.root, "init", "-q")
         for name, data in [("a.txt", b"alpha"), ("src/b.json", b'{"b": 1}'), ("src/c/d.py", b"x = 1\n"), ("big.bin", b"0123456789")]:
             path = os.path.join(self.root, *name.split("/"))
@@ -144,7 +153,7 @@ class ConcurrentReadsTest(unittest.TestCase):
         import threading
 
         root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, root)
+        self.addCleanup(remove, root)
         git(root, "init", "-q")
         # Sizes past a pipe's buffer, so interleaved requests would split one file's bytes across another's read.
         expected = {f"f{index}.bin": bytes([index % 251]) * (1 + index * 3001) for index in range(48)}

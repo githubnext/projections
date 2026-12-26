@@ -2,7 +2,7 @@ use super::declaration::Declaration;
 use super::generated::judge_generated;
 use super::paths::{Concrete, expand, render};
 use super::tolerance::{Effective, Rule, judge, merge};
-use crate::model::{Confidence, Extraction, Fields, ItemRef, lookup};
+use crate::model::{Confidence, Datum, Extraction, Fields, ItemRef, lookup};
 use crate::{pointer, utf16_cmp};
 use projections_engine_verified::content::{self, Skip};
 use std::collections::{BTreeMap, HashMap};
@@ -213,11 +213,21 @@ pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMa
 
 /// Data paths that never make a change when only one side has them: `api/v0`'s
 /// `contract.printed`, which an older extraction, or an extractor that leaves its
-/// stage out, doesn't write (decision 0043). When both sides have one, it
-/// compares like any other fact.
-const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"]];
+/// stage out, doesn't write (decision 0043), and typescript-public-api's
+/// syntax-first evidence, `contract.native.incomplete` (the bases a declaration's
+/// members come from that didn't resolve) and `contract.native.origins` (where an
+/// export that didn't resolve comes from), which an extraction from before they
+/// were recorded doesn't write. When both sides have one, it compares like any
+/// other fact.
+const ONE_SIDED: &[&[&str]] = &[
+    &["contract", "printed"],
+    &["contract", "native", "incomplete"],
+    &["contract", "native", "origins"],
+];
 
-/// The [`ONE_SIDED`] paths only one of a pair has, to skip.
+/// The [`ONE_SIDED`] paths only one of a pair has, to skip, and an object
+/// around them only one side has that holds nothing else (`contract.native`
+/// written only for them), so a pair differs only where it would without them.
 fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
     let mut skip = Skip::new();
     for path in ONE_SIDED {
@@ -225,8 +235,23 @@ fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
         if lookup(before.data, &keys).is_some() != lookup(after.data, &keys).is_some() {
             skip.insert(&keys);
         }
+        let parent = &keys[..keys.len() - 1];
+        let around = [lookup(before.data, parent), lookup(after.data, parent)];
+        if let [Some(Datum::Object(only)), None] | [None, Some(Datum::Object(only))] = around
+            && only.keys().all(|key| one_sided_below(parent, key))
+        {
+            skip.insert(parent);
+        }
     }
     skip
+}
+
+/// Whether `parent` and then `key` is one of the [`ONE_SIDED`] paths.
+fn one_sided_below(parent: &[String], key: &str) -> bool {
+    ONE_SIDED.iter().any(|path| {
+        path.split_last()
+            .is_some_and(|(last, head)| *last == key && head.iter().copied().eq(parent.iter().map(String::as_str)))
+    })
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

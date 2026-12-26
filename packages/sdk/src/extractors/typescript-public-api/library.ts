@@ -55,6 +55,7 @@ export {
   SCHEMA,
   stripInternal,
   TYPESCRIPT_PUBLIC_API,
+  INCOMPLETE_FACT,
   UNRESOLVED_FACT,
 } from './pipeline.ts'
 export type {ApiStage, ExtractOptions} from './pipeline.ts'

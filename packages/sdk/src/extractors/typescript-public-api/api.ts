@@ -9,6 +9,7 @@ import {
   type Entity,
   type Entry,
   type ExportDescription,
+  type Json,
   type Relationship,
   type Renderer,
   type Unresolved,
@@ -49,6 +50,12 @@ export interface Export {
    * names. Drawn as one marked entity, so the names it stands for aren't lost silently.
    */
   readonly star?: string
+  /**
+   * Syntax first, for an export whose target didn't resolve, the deepest re-export it goes through, the one that names
+   * the module that didn't (`export {Client} from './generated.js'`): which entry reports it is decided by it, as by
+   * the declaration once it resolves, so the same entries report it before and after.
+   */
+  readonly unresolvedAt?: ts.Declaration
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
@@ -109,6 +116,7 @@ export class Api {
   private readonly memberships = new Map<string, Member>()
   private readonly renderers = new Map<Entry, Renderer>()
   private readonly marks = new Map<string, Unresolved[]>()
+  private readonly evidenceFacts = new Map<string, Record<string, Json>>()
   private readonly unread = new Set<string>()
   private owners: ((file: string) => string) | undefined
 
@@ -196,6 +204,7 @@ export class Api {
     const removed = new Set([id, ...(this.drawn.has(id) ? this.members(id).map(member => member.entity.id) : [])])
     for (const item of removed) {
       this.marks.delete(item)
+      this.evidenceFacts.delete(item)
       this.unread.delete(item)
       this.nodes.delete(item)
       this.drawn.delete(item)
@@ -222,6 +231,21 @@ export class Api {
   mark(id: string, unresolved: readonly Unresolved[]): void {
     if (!unresolved.length) return
     this.marks.set(id, [...(this.marks.get(id) ?? []), ...unresolved])
+  }
+
+  /**
+   * Record, syntax first, evidence about a drawn entity that what didn't resolve leaves uncertain, beside its marks: a
+   * `contract.native` fact (the bases its members come from, where an export comes from), written when the extraction
+   * is. Left out when empty, so an extraction from before it was recorded compares the same.
+   */
+  note(id: string, fact: string, value: Json): void {
+    if (Array.isArray(value) && !value.length) return
+    this.evidenceFacts.set(id, {...this.evidenceFacts.get(id), [fact]: value})
+  }
+
+  /** The facts `note` recorded, by the entity's ID. */
+  noted(): ReadonlyMap<string, Readonly<Record<string, Json>>> {
+    return this.evidenceFacts
   }
 
   /** The types that didn't resolve each marked entity uses, by its ID, as `mark` recorded them. */

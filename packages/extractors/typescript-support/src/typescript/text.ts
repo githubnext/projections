@@ -467,6 +467,8 @@ export function typeText(
     quietly: <T>(render: () => T) => met.quietly(render),
     syntaxFirst,
     withTypeParameters: scopes.withScope,
+    /** Syntax first, record a name written at `node` that didn't resolve, for whoever is rendering (see `Met`). */
+    markAt: (node: ts.Node, name: string): void => met.recordAt(node, name),
     unresolved: (): Unresolved[] => [...unresolved.values(), ...met.all.values()],
     ignored: (): Unresolved[] => [...ignored.values()],
     named: () => namedFiles,

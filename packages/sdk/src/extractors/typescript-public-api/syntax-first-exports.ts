@@ -73,3 +73,23 @@ export function distantBases(api: Api, checker: TypeScript.TypeChecker, symbol: 
   if (api.analysis.mode !== ANALYSIS.syntaxFirst || !(symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface))) return []
   else return unresolvedBases(checker, symbol)
 }
+
+/** The contract fact (in `contract.native`) naming the bases a declaration's members come from that didn't resolve. */
+export const INCOMPLETE_FACT = 'incomplete'
+
+/**
+ * Mark a drawn export with what rendering it met (`unresolved`) and what its bases reach that didn't resolve, and record
+ * those bases as {@link INCOMPLETE_FACT}: its members may be missing ones they give, so a comparison can't call a member
+ * it lacks removed, or one it gains added.
+ */
+export function markExport(
+  api: Api,
+  id: string,
+  checker: TypeScript.TypeChecker,
+  symbol: TypeScript.Symbol,
+  unresolved: readonly Unresolved[],
+): void {
+  const bases = distantBases(api, checker, symbol)
+  api.mark(id, [...unresolved, ...bases])
+  api.note(id, INCOMPLETE_FACT, [...new Set(bases.map(item => item.name))].toSorted())
+}

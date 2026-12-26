@@ -636,6 +636,7 @@ functions:
         expression: 'variables.parent != null ? counterpart(variables.parent) : null'
     body: |-
       cond({
+        size(uncovered(after)) > 0: [uncoveredFinding(uncovered(after))],
         ecosystem == 'dotnet' && dotnetGeneratedEntry(variables.existing, after.item.id) != null:
           dotnetReplaced(dotnetGeneratedEntry(variables.existing, after.item.id), after,
             template('{owner} now writes it by hand instead of the compiler generating it', {'owner': labelCode(variables.parent)})),
@@ -762,13 +763,15 @@ functions:
       - name: facts
         expression: >-
           changedFacts(facts(before), facts(after)).filter(name, name != 'printed'
-          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after)))
+          && !(name == 'typeParameters' && unrecordedTypeParameters(before, after))
+          && !unrecordedEvidence(before, after, name))
       - name: printed
         expression: printedChanged(before, after)
       - name: unresolved
         expression: (unresolvedNames(before) + unresolvedNames(after)).distinct()
     body: |-
       cond({
+        unresolvedTarget(before) || unresolvedTarget(after): [unresolvedFinding(variables.unresolved)],
         size(variables.unresolved) > 0: unresolvedFindings(variables.found, variables.unresolved),
         size(variables.found) > 0: variables.found + collect({
           variables.printed && !variables.found.exists(f, f.level == 'breaking'): printedFinding(),
@@ -807,9 +810,55 @@ functions:
     params: [{name: found, type: list<Finding>}, {name: names, type: list<string>}]
     returns: list<Finding>
     body: |-
-      found.exists(f, f.level == 'breaking') ? found.filter(f, f.level == 'breaking')
-        : [unknown('unresolved', template("Types it uses didn't resolve ({names}), so the rules can't tell what changed",
-          {'names': codes(ids.sort(names))}))]
+      found.exists(f, f.level == 'breaking') ? found.filter(f, f.level == 'breaking') : [unresolvedFinding(names)]
+  unresolvedFinding:
+    description: >-
+      The finding for a modified declaration that uses types that didn't resolve: unknown.
+    params: [{name: names, type: list<string>}]
+    body: |-
+      unknown('unresolved', template("Types it uses didn't resolve ({names}), so the rules can't tell what changed",
+        {'names': codes(ids.sort(names))}))
+  unresolvedTarget:
+    description: >-
+      Whether a declaration is an export whose target didn't resolve (a `re-export` of a type
+      written `<unresolved>`, which typescript-public-api's syntax-first analysis draws): nothing
+      about what it exports was read, so no finding about it, breaking or not, can be trusted.
+    params: ['d']
+    body: "kind(d) == 're-export' && typeText(d) == '<unresolved>'"
+  unrecordedEvidence:
+    description: >-
+      Whether a changed fact is syntax-first evidence (`native.incomplete`, `native.origins`) only
+      one side has: an extraction from before typescript-public-api recorded it, which says
+      nothing about it.
+    params: ['before', 'after', 'name']
+    body: |-
+      name in ['native.incomplete', 'native.origins']
+        && (nativeFact(before, name.substring(7)) == null) != (nativeFact(after, name.substring(7)) == null)
+  incompleteNames:
+    description: >-
+      The bases a declaration's members come from that didn't resolve when it was extracted
+      (`contract.native.incomplete`, which typescript-public-api's syntax-first analysis
+      writes), or none.
+    params: ['d']
+    body: "d != null && type(nativeFact(d, 'incomplete')) == list ? nativeFact(d, 'incomplete') : []"
+  uncovered:
+    description: >-
+      For a member on one side only, the bases its container's other side couldn't read
+      (`incompleteNames`): the member may come from one of them there, so its absence there
+      says nothing. None when the container's other side is complete or missing.
+    params: ['d']
+    variables:
+      - name: parent
+        expression: parentOf(d)
+    body: 'variables.parent != null ? incompleteNames(counterpart(variables.parent)) : []'
+  uncoveredFinding:
+    description: >-
+      The finding for a member on one side only whose container's other side has bases that
+      didn't resolve: unknown, never a removal or addition inferred from what wasn't read.
+    params: [{name: names, type: list<string>}]
+    body: |-
+      unknown('unresolved', template("Its container's bases didn't resolve on the other side ({names}), so whether it is there can't be told",
+        {'names': codes(ids.sort(names))}))
   printedChanged:
     description: >-
       Whether the declaration as its toolchain prints it (`contract.printed`) changed: both
@@ -849,6 +898,7 @@ functions:
     params: ['ecosystem', 'before']
     body: |-
       cond({
+        size(uncovered(before)) > 0: [uncoveredFinding(uncovered(before))],
         ecosystem == 'rust': rustRemoved(before),
         ecosystem == 'graphql': [graphqlRemoved(before)],
         ecosystem == 'dotnet' && dotnetNowGenerated(before) != null:

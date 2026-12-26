@@ -25,6 +25,13 @@ export interface DataChange {
 const record = (value: unknown): value is Record<string, unknown> | undefined => value === undefined || isRecord(value)
 
 /**
+ * Facts that say nothing on one side only: a declaration printed (an older extraction, or an extractor that leaves its
+ * stage out), and typescript-public-api's syntax-first evidence of what didn't resolve, which an older extraction doesn't
+ * record (the bases its members come from, an export's origins).
+ */
+const ONE_SIDED = new Set(['contract.printed', 'contract.native.incomplete', 'contract.native.origins'])
+
+/**
  * What changed in a modified declaration's `data` besides its signature and attributes, which the row draws itself: every other field
  * (a `description`), and the `contract` facts too when the signature is the same, since then nothing else shows the
  * change (an attribute added, `contract.attributes`; a union a parameter's alias names gaining a member,
@@ -38,8 +45,7 @@ export function dataChanges(before: Entity, after: Entity): DataChange[] {
   const changes: DataChange[] = []
   const details: string[] = []
   const walk = (path: string, a: unknown, b: unknown) => {
-    // A declaration printed on one side only (an older extraction, or an extractor that leaves its stage out) says nothing.
-    if (sameValue(a, b) || (path === 'contract.printed' && (a === undefined || b === undefined))) return
+    if (sameValue(a, b) || (ONE_SIDED.has(path) && (a === undefined || b === undefined))) return
     const field = path.startsWith('contract.') ? path.slice('contract.'.length) : undefined
     const facts = field === undefined ? [] : contractChanges(field, a, b)
     if (facts.length) changes.push(...facts)

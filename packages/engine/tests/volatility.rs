@@ -492,6 +492,36 @@ fn a_printed_declaration_on_one_side_only_is_no_change() {
     assert!(!assess(declared(None), grown).unchanged());
 }
 
+#[test]
+fn syntax_first_evidence_on_one_side_only_is_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |native: Option<Value>| {
+        let mut contract = json!({"declaration": "re-export", "term": "re-export"});
+        if let Some(facts) = native {
+            contract["native"] = facts;
+        }
+        item(json!({"signature": "Client: <unresolved>", "contract": contract}))
+    };
+    let origin = |name: &str| json!([{"module": "./missing.js", "name": name, "file": "src/index.ts", "typeOnly": false}]);
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    // An extraction from before they were recorded against one that records them.
+    let recorded = json!({"incomplete": ["Base"], "origins": origin("Original")});
+    assert!(assess(declared(None), declared(Some(recorded.clone()))).unchanged());
+    assert!(assess(declared(Some(recorded)), declared(None)).unchanged());
+    let marked = json!({"unresolved": ["Base"]});
+    let both = json!({"unresolved": ["Base"], "incomplete": ["Base"]});
+    assert!(assess(declared(Some(marked)), declared(Some(both))).unchanged());
+    // On both sides they compare like any other fact.
+    let renamed = assess(
+        declared(Some(json!({"origins": origin("Original")}))),
+        declared(Some(json!({"origins": origin("Other")}))),
+    );
+    assert!(!renamed.unchanged());
+    assert_eq!(renamed.residual, vec!["/data/contract"]);
+    // `unresolved` isn't skipped: a declaration newly marked is a change.
+    assert!(!assess(declared(None), declared(Some(json!({"unresolved": ["Base"]})))).unchanged());
+}
+
 fn results(duration: i64, status: &str) -> Value {
     normalized(
         json!([

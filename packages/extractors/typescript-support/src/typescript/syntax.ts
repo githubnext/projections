@@ -19,11 +19,9 @@ import {
   NAMED,
   survivingMembers,
   targetOf,
-  parameterList,
-  tupleElement,
-  typeLiteral,
   type Write,
 } from './syntax-nodes.js'
+import {abstractConstructor, predicateText, signatureHead, tupleElement, typeLiteral} from './syntax-signatures.js'
 import {Shadows} from './shadows.js'
 import {perNode} from './per-node.js'
 import {Qualifier} from './qualify.js'
@@ -176,8 +174,11 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     if (ts.isIntersectionTypeNode(node)) return node.types.map(item => operand(item, seen, true)).join(' & ')
     if (ts.isTypeOperatorNode(node)) return `${ts.tokenToString(node.operator) ?? ''} ${postfix(node.type, seen)}`
     if (ts.isIndexedAccessTypeNode(node)) return `${postfix(node.objectType, seen)}[${write(node.indexType, seen)}]`
-    if (ts.isFunctionTypeNode(node)) return `${parameterList(node.parameters, next)} => ${write(node.type, seen)}`
-    if (ts.isConstructorTypeNode(node)) return `new ${parameterList(node.parameters, next)} => ${write(node.type, seen)}`
+    if (ts.isFunctionTypeNode(node)) return `${signatureHead(node, next)} => ${write(node.type, seen)}`
+    if (ts.isConstructorTypeNode(node)) {
+      return `${abstractConstructor(node) ? 'abstract ' : ''}new ${signatureHead(node, next)} => ${write(node.type, seen)}`
+    }
+    if (ts.isTypePredicateNode(node)) return predicateText(node, next)
     if (ts.isTypeLiteralNode(node)) return typeLiteral(node, next)
     return undefined
   }

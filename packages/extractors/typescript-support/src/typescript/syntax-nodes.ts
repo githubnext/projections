@@ -1,7 +1,7 @@
-// Syntax first: what the annotation printer (`syntaxWrittenOf`, ./syntax.ts) reads from type nodes alone, and how it
-// writes the parts of a type built from members (type literals, parameter lists, tuples) given how to write a type.
+// Syntax first: what the annotation printer (`syntaxWrittenOf`, ./syntax.ts) reads from type nodes alone. How it writes
+// the parts of a type built from members and signatures is ./syntax-signatures.ts.
 import ts from 'typescript'
-import {importedModule, parameterName, textOrder} from './printing.js'
+import {importedModule} from './printing.js'
 import {unresolvedType} from './errors.js'
 
 /** How the printer writes one type node: from its syntax, or as the checker gives it. */
@@ -93,67 +93,11 @@ export function entityText(name: ts.Node): string {
   return name.getText(name.getSourceFile())
 }
 
-/** A member's name as written, a quoted one in double quotes, as the checker writes it. */
-function propertyName(name: ts.PropertyName): string {
-  return ts.isStringLiteral(name) ? JSON.stringify(name.text) : name.getText(name.getSourceFile())
-}
-
 /** A module an import type names, as written, a host path by its module (`importedModule`'s rule). */
 export function importTypeText(node: ts.ImportTypeNode, args: string): string {
   const argument = ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal) ? node.argument.literal.text : ''
   const qualifier = node.qualifier ? `.${entityText(node.qualifier)}` : ''
   return `${node.isTypeOf ? 'typeof ' : ''}import(${JSON.stringify(importedModule(argument))})${qualifier}${args}`
-}
-
-/** A parameter list as written, each parameter's type as `write` writes it; an untyped one is `any`. */
-export function parameterList(items: readonly ts.ParameterDeclaration[], write: Write): string {
-  const parameter = (item: ts.ParameterDeclaration): string => {
-    const optional = item.questionToken !== undefined || item.initializer !== undefined
-    const type = item.type ? write(item.type) : 'any'
-    // A destructured parameter by its pattern as the printer writes it, whatever the source's spacing.
-    return `${item.dotDotDotToken ? '...' : ''}${parameterName(item.name)}${optional ? '?' : ''}: ${type}`
-  }
-  return `(${items.map(parameter).join(', ')})`
-}
-
-/** One member of a type literal, as written, each type in it as `write` writes it. */
-function element(member: ts.TypeElement, write: Write): string {
-  const modifiers = ts.canHaveModifiers(member) ? (ts.getModifiers(member) ?? []) : []
-  const readonly = modifiers.some(item => item.kind === ts.SyntaxKind.ReadonlyKeyword) ? 'readonly ' : ''
-  const optional = member.questionToken ? '?' : ''
-  const name = member.name ? propertyName(member.name) : ''
-  const typed = (type: ts.TypeNode | undefined): string => (type ? write(type) : 'any')
-  if (ts.isPropertySignature(member)) return `${readonly}${name}${optional}: ${typed(member.type)}`
-  if (ts.isIndexSignatureDeclaration(member)) {
-    return `${readonly}${parameterList(member.parameters, write).replace(/^\((.*)\)$/u, '[$1]')}: ${write(member.type)}`
-  }
-  if (ts.isMethodSignature(member)) return `${name}${optional}${parameterList(member.parameters, write)}: ${typed(member.type)}`
-  if (ts.isCallSignatureDeclaration(member)) return `${parameterList(member.parameters, write)}: ${typed(member.type)}`
-  if (ts.isConstructSignatureDeclaration(member)) return `new ${parameterList(member.parameters, write)}: ${typed(member.type)}`
-  return member.getText(member.getSourceFile())
-}
-
-/** A type literal's members, properties in text order and signatures in theirs, as the checker's object types are. */
-export function typeLiteral(node: ts.TypeLiteralNode, write: Write): string {
-  const signature = (member: ts.TypeElement) => ts.isCallSignatureDeclaration(member) || ts.isConstructSignatureDeclaration(member)
-  const members = [
-    ...node.members
-      .filter(member => !signature(member))
-      .map(member => element(member, write))
-      .toSorted(textOrder),
-    ...node.members.filter(signature).map(member => element(member, write)),
-  ]
-  return members.length ? `{ ${members.join('; ')} }` : '{}'
-}
-
-/** A tuple's element as written: named, optional or rest; `postfix` writes a type a `?` follows. */
-export function tupleElement(node: ts.TypeNode, write: Write, postfix: Write): string {
-  if (ts.isNamedTupleMember(node)) {
-    return `${node.dotDotDotToken ? '...' : ''}${node.name.text}${node.questionToken ? '?' : ''}: ${write(node.type)}`
-  }
-  if (ts.isOptionalTypeNode(node)) return `${postfix(node.type)}?`
-  if (ts.isRestTypeNode(node)) return `...${write(node.type)}`
-  return write(node)
 }
 
 /**

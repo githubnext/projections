@@ -241,7 +241,8 @@ cases:
     # and on one side only (an older extraction) it says nothing.
     # A declaration marked as using types that didn't resolve (`contract.native.unresolved`,
     # which typescript-public-api writes when it reads a project syntax first) is unknown on
-    # either side, never compatible, unless a finding is breaking (`breaksMarked`).
+    # either side, never compatible, unless a finding is breaking (`breaksMarked`); their
+    # summaries are pinned in packages/comparators/rules/tests/api/syntax_first.rs.
     before: fixtures/typescript-printed-before.json
     after: fixtures/typescript-printed-after.json
     expect:
@@ -249,12 +250,6 @@ cases:
         compatibility:
           counts: {breaking: 2, additive: 0, compatible: 3, unknown: 4}
       changes:
-        - id: widened
-          summary: "Unknown: Types it uses didn't resolve (`Hono`), so the rules can't tell what changed."
-        - id: newlyMarked
-          summary: "Unknown: Types it uses didn't resolve (`Config`), so the rules can't tell what changed."
-        - id: breaksMarked
-          summary: 'Breaking: Parameter `port` is now required.'
         - id: breaks
           summary: 'Breaking: Its type changed from `string` to `number`; it is both read and written, so it must stay the same.'
         - id: only

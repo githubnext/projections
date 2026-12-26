@@ -39,7 +39,8 @@ import {options, type Options} from './options.ts'
 import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
 import {builtInLimitations, CHECKED_ANALYSIS, ECOSYSTEM, SCHEMA, written} from './outcome.ts'
 import {declareUnresolved, localized} from './syntax-first.ts'
-import {distantBases, unresolvedStars} from './syntax-first-exports.ts'
+import {markExport} from './syntax-first-exports.ts'
+import {exportId, exportsOf, reporting} from './exports-of.ts'
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
 import {newReporters, strippedExport} from './internal-exports.ts'
@@ -47,6 +48,8 @@ import {withoutInternalEnumMembers} from './internal-enums.ts'
 
 export {ECOSYSTEM, SCHEMA} from './outcome.ts'
 export {UNRESOLVED_FACT} from './syntax-first.ts'
+export {INCOMPLETE_FACT} from './syntax-first-exports.ts'
+export {exportId, exportsOf} from './exports-of.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -72,11 +75,6 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
    */
   PRINTED: 'printed',
 })
-
-/** An export's entity ID: its package, public subpath and exported name. */
-export function exportId(pkg: string, subpath: string, name: string): string {
-  return id(NAMESPACE, pkg, subpath, name)
-}
 
 /** What the built-in's own stages threw, as they threw it, whichever stage ran them. */
 const ownFailures = new WeakSet<object>()
@@ -115,56 +113,6 @@ export function exportsStage(): ApiStage {
   return own(TYPESCRIPT_PUBLIC_API.EXPORTS, context => {
     context.analysis.exports = exportsOf(context.analysis)
   })
-}
-
-/**
- * Every name the entry points export, in their order, with the symbols spelled by name in signatures (`api.exported`
- * and `api.qualified`), which they set, and the entry points that export any (`api.listed`).
- */
-export function exportsOf(api: Api): Export[] {
-  const {project} = api.analysis
-  const {exported, qualified, names} = exportedSymbols(project, api.entries)
-  api.exported = exported
-  api.qualified = qualified
-  api.names = names
-  const found = api.entries.flatMap(entry => {
-    const {checker} = entrySource(project, entry)
-    const module = entryModule(project, entry)
-    const aliases = checker.getExportsOfModule(module)
-    const stars = unresolvedStars(api, entry, checker, module)
-    if (aliases.length || stars.length) api.listed.add(entry)
-    return [
-      ...stars,
-      ...aliases.map((alias): Omit<Export, 'reported'> => {
-        const symbol = resolve(checker, alias)
-        const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
-        const site = alias.declarations?.[0]
-        return {
-          entry,
-          name: alias.name,
-          id: exportId(entry.pkg.name, entry.subpath, alias.name),
-          checker,
-          symbol,
-          declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
-          ...(typeOnly ? {typeOnly: true} : {}),
-          ...(site ? {site} : {}),
-        }
-      }),
-    ]
-  })
-  return reporting(found)
-}
-
-/**
- * `found`, each export with whether its entry reports it among them alone (`Export.reported`): an export a stage left out
- * reports nothing, so the declaration it reported is reported by another that it kept.
- */
-function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
-  const reports = wildcardReporters(found)
-  return found.map(item => ({
-    ...item,
-    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
-  }))
 }
 
 /** The declarations stage (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`): each export's declaration, drawn (`declare`). */
@@ -217,7 +165,7 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
     confidence: 'authoritative',
   }
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
-  api.mark(item.id, [...unresolved, ...distantBases(api, item.checker, symbol)])
+  markExport(api, item.id, item.checker, symbol, unresolved)
 }
 
 /** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */

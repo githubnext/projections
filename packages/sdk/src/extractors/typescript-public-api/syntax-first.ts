@@ -25,16 +25,17 @@ import {
 import {ENTITY, type Api, type ApiContext, type Export} from './api.ts'
 import {MAX_UNRESOLVED_LISTED} from './constants.ts'
 import {builtInLimitations, written} from './outcome.ts'
+import {ORIGINS_FACT, originMark, originOf, withOrigin} from './syntax-first-origins.ts'
 
 /**
  * Syntax first: an export whose target didn't resolve (`export {Client} from './generated'` before generating it), drawn
- * as a re-export of a type written {@link UNRESOLVED_TEXT}, where its entry point exports it (`site`), and marked.
+ * as a re-export of a type written {@link UNRESOLVED_TEXT}, where its entry point exports it (`site`), and marked with
+ * what it asks for where that is named. Where it comes from is recorded ({@link ORIGINS_FACT}), every way an export with
+ * its ID reaches it (a format condition's target each), so changing what it asks for is a change.
  */
 export function declareUnresolved(api: Api, item: Export, site: TypeScript.Declaration, surfaces: Map<string, string>): void {
   const {entry} = item
-  const source = site.getSourceFile()
-  const module = item.star ?? moduleSpecifier(api.analysis.compiler, site)
-  const {name, signature} = unresolvedExport(item, module)
+  const signature = item.star === undefined ? `${item.name}: ${UNRESOLVED_TEXT}` : `export * from ${JSON.stringify(item.star)}`
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== signature) {
     throw new Error(
@@ -42,8 +43,28 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
     )
   }
   surfaces.set(item.id, signature)
-  if (api.has(item.id) || !item.reported) return
-  const entity: Entity = {
+  if (!item.reported) return
+  const at = item.unresolvedAt ?? site
+  const source = at.getSourceFile()
+  const place = {file: source.fileName, line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1}
+  if (item.star !== undefined) {
+    if (!api.has(item.id))
+      api.drawUnresolved(unresolvedEntity(api, item, site, signature), [{name: `import(${JSON.stringify(item.star)})`, ...place}])
+    return
+  }
+  const origin = originOf(api, item, site)
+  if (!api.has(item.id)) api.drawUnresolved(unresolvedEntity(api, item, site, signature), [])
+  // Each way to it (each format condition's target) adds its origin and mark, unless an export with its ID resolved.
+  if (api.declaration(item.id) === undefined) {
+    api.mark(item.id, [{name: originMark(origin), ...place}])
+    api.note(item.id, ORIGINS_FACT, withOrigin(api.noted().get(item.id)?.[ORIGINS_FACT], origin))
+  }
+}
+
+/** The entity of an export that didn't resolve: a re-export of a type written {@link UNRESOLVED_TEXT}. */
+function unresolvedEntity(api: Api, item: Export, site: TypeScript.Declaration, signature: string): Entity {
+  const {entry} = item
+  return {
     id: item.id,
     kind: ENTITY.export,
     label: item.name,
@@ -56,28 +77,6 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
     evidence: evidence(api.analysis.project, site),
     confidence: 'authoritative',
   }
-  const line = source.getLineAndCharacterOfPosition(site.getStart(source)).line + 1
-  api.drawUnresolved(entity, [{name, file: source.fileName, line}])
-}
-
-/** What an export that didn't resolve is marked with (`import("./generated").Client`) and how it's written. */
-function unresolvedExport(item: Export, module: string | undefined): {name: string; signature: string} {
-  const star = item.star === undefined ? undefined : JSON.stringify(item.star)
-  if (star !== undefined) return {name: `import(${star})`, signature: `export * from ${star}`}
-  else if (module === undefined) return {name: item.name, signature: `${item.name}: ${UNRESOLVED_TEXT}`}
-  else return {name: `import(${JSON.stringify(module)}).${item.name}`, signature: `${item.name}: ${UNRESOLVED_TEXT}`}
-}
-
-/** The module an export or import declaration around `site` names (`'./generated'`), if any. */
-function moduleSpecifier(ts: typeof TypeScript, site: TypeScript.Node): string | undefined {
-  let node = site
-  while (!ts.isSourceFile(node)) {
-    if ((ts.isExportDeclaration(node) || ts.isImportDeclaration(node)) && node.moduleSpecifier) {
-      return ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : undefined
-    }
-    node = node.parent
-  }
-  return undefined
 }
 
 /** What `metadata.analysis` says a syntax-first extraction read. */
@@ -124,14 +123,17 @@ export function localized(api: Api, context: ApiContext): Warned<Extraction> {
   }
   const drawn = new Map(api.entities().map(entity => [entity.id, entity]))
   const marked = [...api.marked()].filter(([id]) => drawn.has(id))
+  const facts = new Map<string, Record<string, Json>>([...api.noted()].map(([id, noted]) => [id, {...noted}]))
   for (const [id, items] of marked) {
+    facts.set(id, {...facts.get(id), [UNRESOLVED_FACT]: [...new Set(items.map(item => item.name))].toSorted()})
+  }
+  for (const [id, recorded] of facts) {
     const entity = drawn.get(id)
     const contract = entity?.data?.contract
     if (!entity || typeof contract !== 'object' || contract === null || Array.isArray(contract)) continue
-    const names = [...new Set(items.map(item => item.name))].toSorted()
     const own = (contract as Record<string, Json>).native
     const nativeFacts = typeof own === 'object' && own !== null && !Array.isArray(own) ? own : {}
-    entity.data = {...entity.data, contract: {...contract, native: {...nativeFacts, [UNRESOLVED_FACT]: names}}}
+    entity.data = {...entity.data, contract: {...contract, native: {...nativeFacts, ...recorded}}}
   }
   const limitations = [...builtInLimitations(api), SYNTAX_FIRST_LIMITATION]
   const warnings: Diagnostic[] = []

@@ -22,6 +22,7 @@ mod network;
 mod paths;
 pub mod pipeline;
 mod process;
+mod publish;
 pub mod redaction;
 pub mod relevance;
 mod report;

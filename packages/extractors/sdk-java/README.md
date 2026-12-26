@@ -90,20 +90,23 @@ attaches it (`scripts/check-maven.mjs`).
 ## Packages
 
 - `com.githubnext.projections.extractor`: the entry point (`Extractor.main`,
-  `Extractor.run`, `Extractor.fail`); the request, its accessors, the revision's
-  files and the subject's anchors (`Request`); warnings and failures
-  (`Diagnostic`, `ExtractorFailedException`, `Summaries`); tools run with
-  bounded output (`Request.run`, `ToolCommand`, `ToolOutput`, `ToolException`);
-  files read inside the revision, never through a symlink or junction
-  (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each directory
-  is opened relative to the one before it, which the JDK offers on Linux, and on
-  macOS from Java 24 (`SecureDirectoryStream`), and elsewhere a read is refused
-  rather than risked; pipelines of named stages and the items they draw
-  (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`); canonical JSON and
-  generated values (`CanonicalJson`, `Basis`, `Generations`); token estimates
-  (`Tokens.estimate`, `Request.estimateTokens`); normalizing an extraction as
-  the runner reads it (`Extractor.normalize`); and the contract's constants
-  (`Contract`).
+  `Extractor.run`, `Extractor.fail`, which
+  [publish](../../../docs/contracts/extractor-result.md) the extraction or
+  failure report to the file the request names, so stdout is free for any
+  output, and `Extractor.log`, which writes diagnostics to stderr); the request,
+  its accessors, the revision's files and the subject's anchors (`Request`);
+  warnings and failures (`Diagnostic`, `ExtractorFailedException`, `Summaries`);
+  tools run with bounded output (`Request.run`, `ToolCommand`, `ToolOutput`,
+  `ToolException`); files read inside the revision, never through a symlink or
+  junction (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each
+  directory is opened relative to the one before it, which the JDK offers on
+  Linux, and on macOS from Java 24 (`SecureDirectoryStream`), and elsewhere a
+  read is refused rather than risked; pipelines of named stages and the items
+  they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`); canonical JSON
+  and generated values (`CanonicalJson`, `Basis`, `Generations`); token
+  estimates (`Tokens.estimate`, `Request.estimateTokens`); normalizing an
+  extraction as the runner reads it (`Extractor.normalize`); and the contract's
+  constants (`Contract`).
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as

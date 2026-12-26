@@ -13,7 +13,7 @@
 //   each attempt notes every type it checks for, and which of those were around it; it's reused only where exactly
 //   those are around, which makes every check answer the same, and so the whole expansion run the same.
 // - nothing outside it otherwise: one whose unresolved types are judged by a declaration around it (see `reached`),
-//   not one it renders, isn't remembered.
+//   not one it renders, isn't remembered, since elsewhere it would record others.
 // The text is then exactly what expanding it again would give.
 import type ts from 'typescript'
 import type {Met} from './met.js'

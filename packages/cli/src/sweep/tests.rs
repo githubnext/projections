@@ -881,6 +881,37 @@ fn an_action_bump_only_moves_versions() {
 }
 
 #[test]
+fn a_pep_440_suffix_that_appears_or_disappears_only_moves_versions() {
+    use super::versions::version_only;
+    let cases: serde_json::Value =
+        serde_json::from_str(include_str!("../../../schemas/fixtures/pep440-versions.json")).expect("the PEP 440 cases");
+    // As python-project extracts a project's own version: it may gain or drop a `.dev` suffix with nothing else moving.
+    let root = |version: &str| {
+        json!({"extraction": {"entities": [{"id": "project:click", "kind": "project", "label": "click",
+                                            "data": {"name": "click", "version": version}}]}})
+    };
+    let project = compared(&[("entities", "project:click", "modified")]);
+    let versions = |before: &str, after: &str| version_only(&["version"], &project, &root(before), &root(after));
+    let order: Vec<&str> = cases["order"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let changes = cases["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| (case["before"].as_str().unwrap(), case["after"].as_str().unwrap()));
+    for (before, after) in order.windows(2).map(|pair| (pair[0], pair[1])).chain(changes) {
+        assert!(versions(before, after), "{before} -> {after}");
+    }
+    // A word that only starts like a suffix is no version's: `devops` and `postops` aren't `.dev` and `.post` with `ops`.
+    assert!(!versions("1.0.devops", "1.0.postops"));
+    assert!(!versions("1.0aloha", "1.0bloha"));
+}
+
+#[test]
 fn a_bump_that_unifies_or_splits_an_actions_refs_only_moves_versions() {
     use super::versions::version_only;
     // As github-actions-jobs tallies a job's steps: one entry per action and ref, in order of first use.
@@ -1306,6 +1337,45 @@ fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
     let mut retyped = exact("\"v0.19.4\"");
     retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
     assert!(!versions(&exact("\"v0.19.3\""), &retyped));
+}
+
+#[test]
+fn a_python_release_that_only_moves_its_version_is_version_only_and_never_bookmarked() {
+    use super::versions::{attributes, version_only};
+    // The definition explore proposes for python-public-api, and its `__version__` as the extractor writes it.
+    let catalog = projections_extractor_catalog::catalog();
+    let definition = &catalog["extractors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|extractor| extractor["id"] == "python-public-api")
+        .unwrap()["template"];
+    let release = |value: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "python:httpx:__version__", "kind": "variable", "label": "__version__",
+             "data": {"signature": format!("__version__ = {value}"),
+                      "contract": {"declaration": "variable", "term": "variable", "visibility": "public", "value": value}}},
+        ], "relationships": []}})
+    };
+    let change = compared(&[("entities", "python:httpx:__version__", "modified")]);
+    let versions = |before: &str, after: &str| version_only(&attributes(definition), &change, &release(before), &release(after));
+    assert!(versions("'1.0.0'", "'1.1.0'"));
+    assert!(!versions("'httpx'", "'httpx2'"));
+    // So adopt bookmarks nothing for it.
+    let bump = Change {
+        before: "a0".into(),
+        after: "a1".into(),
+        title: "Release 1.1.0".into(),
+        number: Some(3871),
+        kind: "merge",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let cell = json!({"projection": "python-public-api", "before": "a0", "after": "a1", "status": "changed", "changes": 1,
+        "versionOnly": versions("'1.0.0'", "'1.1.0'")});
+    let found = crate::onboard::bookmarks::highlights("python-public-api", &[bump], &[cell], 3, &mut crate::onboard::bookmarks::unmeasured);
+    assert!(found.found.is_empty());
 }
 
 #[test]
@@ -2217,6 +2287,33 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
     assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
     // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
     assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
+    // Rare because changes seldom touch it, not because the changes that do seldom change it: its note says both.
+    let note_of = |changed: usize, of: usize, touching: usize, window: usize| {
+        let rare = tally("p", &cells("p", changed, of), touch(touching, window));
+        assert_eq!(rare.signal, Signal::Rare);
+        super::signal::note(&rare).unwrap()
+    };
+    assert_eq!(
+        note_of(18, 18, 18, 296),
+        "changes on every change to its files, and only 18 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(5, 5, 8, 296),
+        "changed on every one of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(3, 5, 8, 296),
+        "changed on 3 of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    // Rare among the changes that touch it too, it says so as before.
+    assert_eq!(
+        note_of(1, 5, 49, 475),
+        "changes only on a few changes, sampled from the 49 of 475 that touched its files, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(1, 5, 5, 5),
+        "changes only on a few changes, likely the structural ones: worth a look"
+    );
     let unknown = tally("p", &cells("p", 2, 2), touch(4, 10));
     assert_eq!(unknown.signal, Signal::Unknown);
     assert_eq!(
@@ -2720,7 +2817,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::signal::note(&missed)
     );
     let row = json!({"projection": "p"});
-    let advice = super::wording::advice(&[(&row, Some(missed))]);
+    let advice = super::advice::advice(&[(&row, Some(missed))]);
     assert!(
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
@@ -2749,7 +2846,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
         1
     );
-    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    let advice = super::advice::advice(&[(&row, Some(failed))]);
     assert!(
         advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
         "{advice}"

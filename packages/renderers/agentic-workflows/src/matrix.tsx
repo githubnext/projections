@@ -19,8 +19,7 @@ import {dataOf, sectionSpecs} from './sections.js'
 import type {AgenticModel, Column, GroupView, MatrixCategory, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 import {useWorkflowFolds} from './folds.js'
-import {facts, lockText} from './facts.js'
-import {warningItems} from './warnings.js'
+import {facts, lockText, messagesOf} from './facts.js'
 import {proseItem} from './card.js'
 
 type Cell = 'present' | 'added' | 'removed' | 'absent'
@@ -86,13 +85,21 @@ function RowChanges({item}: {item: WorkflowItem}) {
         ? {key: entry.key, label: <ValueChange variant="text" before={plainProse(entry.was)} after={plainProse(entry.text)} />}
         : {key: entry.key, label: plainProse(entry.text), change: entry.mark},
     )
-  // Then the extractor's warnings it gained and the ones the change resolved; one it reworded reads as a passage.
-  const warnings = warningItems(item.before, item.after)
-  // Prose a person wrote and reworded warnings, as passages: each reworded one a word diff of its two wordings.
-  const passages = [...entries.filter(entry => entry.prose).map(entry => proseItem(entry, 'diff')), ...warnings.reworded]
+  // Then the extractor's warnings it gained and the ones the change resolved.
+  const [warned, warns] = [messagesOf(item.before), messagesOf(item.after)]
+  const warnings: ValueItem[] = [
+    ...warns
+      .filter(message => !warned.includes(message))
+      .map(message => ({key: `warning+${message}`, label: `Warning: ${message}`, change: 'added' as const})),
+    ...warned
+      .filter(message => !warns.includes(message))
+      .map(message => ({key: `warning-${message}`, label: `Warning: ${message}`, change: 'removed' as const})),
+  ]
+  // Prose a person wrote, as passages: a reworded one a word diff of its two wordings.
+  const passages = entries.filter(entry => entry.prose).map(entry => proseItem(entry, 'diff'))
   const lists = (
     [
-      ['stack', [...changedFacts, ...listed, ...warnings.listed]],
+      ['stack', [...changedFacts, ...listed, ...warnings]],
       ['lines', passages],
     ] as const
   ).filter(([, items]) => items.length > 0)

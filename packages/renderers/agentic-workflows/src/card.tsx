@@ -1,9 +1,8 @@
 import {classifyChange, isChanged, isDrawn, type IconName} from '@githubnext/projections-renderer-kit'
-import {EntityCard, Icon, Prose, ProseDiff, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
+import {EntityCard, Icon, Prose, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
 import {dataOf} from './sections.js'
-import {asText, facts, lockText} from './facts.js'
-import {warningChanges} from './warnings.js'
+import {asText, facts, lockText, messagesOf} from './facts.js'
 import type {Direction, Entry, Section, Side, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 import {inlineChange} from './constants.js'
@@ -143,31 +142,30 @@ function Meta({item, diff}: {item: WorkflowItem; diff: boolean}) {
 
 /**
  * The extractor's warnings about the presented revision: a stale lock file, unknown or renamed fields. The diff also
- * lists, in words, those the change resolved, which the after revision no longer has, and draws one it reworded (a
- * newer compiler's version) as a word diff of its two messages.
+ * lists, in words, those the change resolved, which the after revision no longer has.
  */
 function Notes({item, diff}: {item: WorkflowItem; diff: boolean}) {
-  const warnings = warningChanges(diff && item.before && item.after ? item.before : undefined, item.entity)
-  if (!warnings.length) return null
+  const messages = messagesOf(item.entity)
+  const resolved = diff && item.before && item.after ? messagesOf(item.before).filter(message => !messages.includes(message)) : []
+  if (!messages.length && !resolved.length) return null
   return (
     <ul className="aw-notes" aria-label="Warnings">
-      {warnings.map(warning =>
-        warning.change === 'removed' ? (
-          <li key={`resolved:${warning.key}`} className="aw-note" data-resolved="">
-            <Icon name="info" className="aw-icon" />
-            <span>
-              Resolved: <Prose>{warning.message}</Prose>
-            </span>
-          </li>
-        ) : (
-          <li key={warning.key} className="aw-note">
-            <Icon name="warning" className="aw-icon" />
-            <span>
-              <ProseDiff before={warning.was} after={warning.message} />
-            </span>
-          </li>
-        ),
-      )}
+      {messages.map(message => (
+        <li key={message} className="aw-note">
+          <Icon name="warning" className="aw-icon" />
+          <span>
+            <Prose>{message}</Prose>
+          </span>
+        </li>
+      ))}
+      {resolved.map(message => (
+        <li key={`resolved:${message}`} className="aw-note" data-resolved="">
+          <Icon name="info" className="aw-icon" />
+          <span>
+            Resolved: <Prose>{message}</Prose>
+          </span>
+        </li>
+      ))}
     </ul>
   )
 }

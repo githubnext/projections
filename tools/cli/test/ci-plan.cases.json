@@ -460,6 +460,7 @@
         "packages/extractors/sdk-java/spring/src/test/java/com/githubnext/projections/extractors/spring/GoldenTest.java",
         "packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/SpringDi.java",
         "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java",
+        "packages/extractors/sdk-java/jpa/src/main/java/com/githubnext/projections/extractors/jpa/JpaSchema.java",
         "packages/extractors/sdk-java/spring/pom.xml"
       ],
       "expect": {

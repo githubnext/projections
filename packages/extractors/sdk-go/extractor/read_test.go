@@ -3,6 +3,7 @@ package extractor_test
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -186,4 +187,13 @@ func TestATreeWhosePathsArentUTF8IsRefused(t *testing.T) {
 		"git": map[string]any{"directory": filepath.Join(repository, ".git"), "tree": tree}})
 	_, err = request.Files()
 	refused(t, err, "Git tree paths are not UTF-8")
+}
+
+func TestTheLargestLimitReadsTheWholeFile(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{"a.txt": "abc"})
+	request := readRequest(t, map[string]any{"mode": "materialized", "root": root})
+	if data, err := request.ReadBytes("a.txt", math.MaxInt); err != nil || string(data) != "abc" {
+		t.Errorf("%q, %v", data, err)
+	}
 }

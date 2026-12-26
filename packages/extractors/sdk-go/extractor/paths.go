@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -130,7 +131,11 @@ func readBeneath(root, normalized, given string, max int) ([]byte, error) {
 		return nil, fmt.Errorf("%s exceeds %d bytes", path, max)
 	}
 	// Read to the end, a byte past the bound at most: the file may grow while it is read.
-	data, err := io.ReadAll(io.LimitReader(file, int64(max)+1))
+	bound := int64(max)
+	if bound < math.MaxInt64 {
+		bound++
+	}
+	data, err := io.ReadAll(io.LimitReader(file, bound))
 	if err != nil {
 		return nil, fmt.Errorf("Cannot read %s: %w", path, err)
 	}

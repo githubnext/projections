@@ -511,6 +511,12 @@ class FindsApps(unittest.TestCase):
         apps = Globs(["wagtail/*"])
         self.assertTrue(apps.matches("wagtail/images") and not apps.matches("wagtail"))
 
+    def test_globs_match_without_backtracking(self):
+        # A regular expression of these wildcards would try exponentially many ways to fail.
+        self.assertFalse(Globs(["*a" * 25 + "b"]).matches("a" * 60))
+        self.assertTrue(Globs(["**/a/**/b?"]).matches("x/a/y/z/bc"))
+        self.assertFalse(Globs(["a/*"]).matches("a/b/c"))
+
     def test_an_app_config_label_names_the_app(self):
         source = (
             "from django.apps import AppConfig\n\nclass Other(AppConfig):\n    label = 'x'\n\n"

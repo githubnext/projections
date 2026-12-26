@@ -171,6 +171,11 @@ fn django_migrations_output_is_pinned() {
     let empty = scratch.path().join("empty");
     write(&empty, "README.md", "No Django yet\n");
     check("absent", &empty, json!({}));
+    check(
+        "absent-selected",
+        &empty,
+        json!({"apps": ["shop/**"], "exclude": "legacy/*", "backend": "mysql", "userModel": "accounts.User", "swappable": {"PAGES_PAGE_MODEL": "cms.Page"}}),
+    );
 
     // Each fixture project with the inputs it's read with: many operations, fields and forms of Python at once
     // (`kitchen`), and one behavior each.

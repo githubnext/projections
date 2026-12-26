@@ -200,12 +200,20 @@ class Main(unittest.TestCase):
 class Absent(unittest.TestCase):
     def test_a_revision_without_migrations_is_absent_as_the_built_in_writes_it_without_python(self):
         # `django-migrations` writes this extraction itself for such a revision, so it needs no Python: the two agree.
-        golden = os.path.join(BOOKSHOP, "..", "goldens", "absent.json")
-        with open(golden, encoding="utf-8") as file:
-            expected = json.load(file)
-        with tempfile.TemporaryDirectory() as root:
-            write(root, "README.md", "No Django yet\n")
-            self.assertEqual(run(root, {}), expected)
+        selected = {
+            "apps": ["shop/**"],
+            "exclude": "legacy/*",
+            "backend": "mysql",
+            "userModel": "accounts.User",
+            "swappable": {"PAGES_PAGE_MODEL": "cms.Page"},
+        }
+        for name, inputs in [("absent", {}), ("absent-selected", selected)]:
+            golden = os.path.join(BOOKSHOP, "..", "goldens", f"{name}.json")
+            with open(golden, encoding="utf-8") as file:
+                expected = json.load(file)
+            with tempfile.TemporaryDirectory() as root:
+                write(root, "README.md", "No Django yet\n")
+                self.assertEqual(run(root, inputs), expected, name)
 
 
 class AppLabels(unittest.TestCase):

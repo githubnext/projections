@@ -107,16 +107,19 @@ pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_python_support::run(cx, &PROGRAM)
 }
 
-/// The extraction of a revision without a migration module, as the library writes it, when that is all it would find:
-/// inputs that say only the backend and the user model, each valid. Anything else, and any input the library refuses, is
-/// the program's to say.
+/// The extraction of a revision without a migration module, as the library writes it, when every input is one it reads
+/// as valid: the backend, the user model, the swappable models and the app globs (`inputs.fields`, whose classes only
+/// the library knows, and any input it refuses, are the program's to say).
 fn without_migrations(cx: &Context) -> Result<Option<Value>> {
     let inputs = &cx.definition()["inputs"];
     let empty = serde_json::Map::new();
     let Some(given) = inputs.as_object().or(inputs.is_null().then_some(&empty)) else {
         return Ok(None);
     };
-    if given.keys().any(|key| key != "backend" && key != "userModel") {
+    if given
+        .keys()
+        .any(|key| !matches!(key.as_str(), "backend" | "userModel" | "swappable" | "apps" | "exclude"))
+    {
         return Ok(None);
     }
     let backend = match given.get("backend").map(Value::as_str) {
@@ -132,6 +135,17 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
             _ => return Ok(None),
         },
     };
+    let swappable_valid = given.get("swappable").is_none_or(|value| {
+        value.as_object().is_some_and(|settings| {
+            settings
+                .values()
+                .all(|model| text(model, "inputs.swappable").is_ok_and(names_a_model))
+        })
+    });
+    let globs_valid = ["apps", "exclude"].iter().all(|name| given.get(*name).is_none_or(globs));
+    if !swappable_valid || !globs_valid {
+        return Ok(None);
+    }
     let pattern = glob(MIGRATIONS)?;
     let files = cx.files()?;
     if files.iter().any(|file| pattern.is_match(file)) {
@@ -157,6 +171,15 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
         },
     });
     database_extraction(extraction).map(Some)
+}
+
+/// Whether `value` is app directory globs as the library reads them: a glob, or a list of them.
+fn globs(value: &Value) -> bool {
+    match value {
+        Value::String(_) => text(value, "inputs.apps").is_ok(),
+        Value::Array(patterns) => patterns.iter().all(|pattern| text(pattern, "inputs.apps").is_ok()),
+        _ => false,
+    }
 }
 
 /// Whether `model` is `app_label.ModelName`.

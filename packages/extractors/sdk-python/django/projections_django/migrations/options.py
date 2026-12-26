@@ -4,7 +4,6 @@ too, so a value given by hand is checked as its input is."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -72,35 +71,66 @@ class Globs:
             while pattern.startswith("./"):
                 pattern = pattern[2:]
             pattern = pattern.rstrip("/")
-            self._compiled.append(_glob(pattern))
+            self._compiled.append(_Glob(pattern))
             if pattern.endswith("/**"):
-                self._compiled.append(_glob(pattern[: -len("/**")]))
+                self._compiled.append(_Glob(pattern[: -len("/**")]))
 
     def matches(self, directory: str) -> bool:
         """Whether a glob matches the directory `directory`."""
         return any(glob.fullmatch(directory) for glob in self._compiled)
 
 
-def _glob(pattern: str) -> re.Pattern[str]:
-    source = []
-    index = 0
-    while index < len(pattern):
-        c = pattern[index]
-        if c == "*" and pattern[index + 1 : index + 2] == "*":
-            index += 1
-            if pattern[index + 1 : index + 2] == "/":
+class _Glob:
+    """A glob, matched in time proportional to its length times the text's, never by backtracking: `*` is any run of
+    characters but `/`, `**/` any run of whole directories, `**` any run of characters, `?` one character but `/`."""
+
+    # Each part's kind: a literal character, `?`, `*`, `**` and `**/`.
+    _LITERAL, _ONE, _STAR, _ANY, _DIRECTORIES = range(5)
+
+    def __init__(self, pattern: str) -> None:
+        self._parts: list[tuple[int, str]] = []
+        index = 0
+        while index < len(pattern):
+            c = pattern[index]
+            if c == "*" and pattern[index + 1 : index + 2] == "*":
                 index += 1
-                source.append("(?:.*/)?")
+                if pattern[index + 1 : index + 2] == "/":
+                    index += 1
+                    self._parts.append((self._DIRECTORIES, ""))
+                else:
+                    self._parts.append((self._ANY, ""))
+            elif c == "*":
+                self._parts.append((self._STAR, ""))
+            elif c == "?":
+                self._parts.append((self._ONE, ""))
             else:
-                source.append(".*")
-        elif c == "*":
-            source.append("[^/]*")
-        elif c == "?":
-            source.append("[^/]")
-        else:
-            source.append(re.escape(c))
-        index += 1
-    return re.compile("".join(source))
+                self._parts.append((self._LITERAL, c))
+            index += 1
+
+    def fullmatch(self, text: str) -> bool:
+        """Whether the glob matches all of `text`."""
+        size = len(text)
+        # `rest[j]`: whether the parts from the current one on match `text[j:]`; the last row is the end of the glob.
+        rest = [j == size for j in range(size + 1)]
+        for kind, literal in reversed(self._parts):
+            here = [False] * (size + 1)
+            # `within[j]`: whether a `**/` matches from `j`, past a `/` at or after it.
+            within = False
+            for j in range(size, -1, -1):
+                c = text[j] if j < size else None
+                if kind == self._LITERAL:
+                    here[j] = c == literal and rest[j + 1]
+                elif kind == self._ONE:
+                    here[j] = c is not None and c != "/" and rest[j + 1]
+                elif kind == self._STAR:
+                    here[j] = rest[j] or (c is not None and c != "/" and here[j + 1])
+                elif kind == self._ANY:
+                    here[j] = rest[j] or (c is not None and here[j + 1])
+                else:
+                    within = c is not None and ((c == "/" and rest[j + 1]) or within)
+                    here[j] = rest[j] or within
+            rest = here
+        return rest[0]
 
 
 def patterns(value: Any, label: str) -> list[str]:

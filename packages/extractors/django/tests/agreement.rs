@@ -82,6 +82,24 @@ fn the_rules_and_the_library_label_the_same_apps() {
         "class A(AppConfig):\n\n    # a comment\n    label = 'spaced'\n",
         "class A(AppConfig):\n\tlabel = 'tabbed'\n",
         "LABEL = 'x'\n\nclass A(AppConfig):\n    name = 'shop'\n",
+        // Strings as Python writes them: prefixed, parenthesized, escaped and adjacent.
+        "class A(AppConfig):\n    label = r'raw'\n",
+        "class A(AppConfig):\n    label = u\"unicode\"\n",
+        "class A(AppConfig):\n    label = ('wrapped')\n",
+        "class A(AppConfig):\n    label = 'it\\'s'\n",
+        "class A(AppConfig):\n    label = 'ad' 'jacent'\n",
+        "class A(AppConfig):\n    label = ('split'\n             'across')\n",
+        "class A(AppConfig):\n    label = f'{x}'\n",
+        "class A(AppConfig):\n    label = ('tuple',)\n",
+        "class A(AppConfig):\n    label = LABEL\n",
+        "class A(AppConfig):\n    label = 'first'\n    label = 'last'\n",
+        "class A(AppConfig):\n    label = 'x'\n    default = (True)\nclass B(AppConfig):\n    label = 'y'\n",
+        // A class header across lines, and a class in a docstring, which is no class.
+        "class A(\n    AppConfig,\n):\n    label = 'multiline'\n",
+        "'''\nclass Example(AppConfig):\n    label = 'documented'\n'''\n\nclass A(AppConfig):\n    name = 'shop'\n",
+        "class A(AppConfig):\n    \"\"\"An example:\n\nclass B(AppConfig):\n    label = 'inner'\n\"\"\"\n    label = 'real'\n",
+        // An `apps.py` the library can't read labels no app.
+        "class A(AppConfig):\n    label = 'unterminated\n",
     ] {
         agree(&files, &BTreeMap::from([("shop/apps.py".to_owned(), apps_py.to_owned())]));
     }

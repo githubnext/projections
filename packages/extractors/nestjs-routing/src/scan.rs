@@ -139,8 +139,8 @@ impl Call {
     }
 }
 
-/// A `const` declared at a module's top level, `export const PREFIX = 'api'`, or an exported `let`, `var`, function or
-/// class, whose value is never read.
+/// A `const` declared at a module's top level, `export const PREFIX = 'api'`, or an exported `let`, `var`, function,
+/// class or namespace, whose value is never read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Constant {
     pub name: String,
@@ -191,8 +191,8 @@ pub struct Scanned {
     pub calls: Vec<Call>,
     /// The functions it declares by name, which tell an implementation of a method from a use of it.
     pub functions: Vec<Function>,
-    /// The `const` declarations (and exported `let`, `var`, functions and classes), enums and exports at its top level,
-    /// which a path may be built from.
+    /// The `const` declarations (and exported `let`, `var`, functions, classes and namespaces), enums and exports at
+    /// its top level, which a path may be built from.
     pub constants: Vec<Constant>,
     pub enums: Vec<Enum>,
     pub exports: Vec<Export>,

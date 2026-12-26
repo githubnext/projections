@@ -1,6 +1,6 @@
 //! What a module declares at its top level that a path may be built from: its `const` declarations, its enums and its
-//! exports (an exported `let`, `var`, function or class too, whose value is never read). Values are kept as written,
-//! for [`crate::values`] to read; nothing is evaluated.
+//! exports (an exported `let`, `var`, function, class or namespace too, whose value is never read). Values are kept as
+//! written, for [`crate::values`] to read; nothing is evaluated.
 
 use super::ends::{annotation_end, declarator_end, value_ends};
 use super::enums::enumeration;
@@ -31,12 +31,12 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
         } else if token.is_word("const") && !tokens.get(at + 1).is_some_and(|next| next.is_word("enum")) {
             Some(constants(tokens, at + 1, exported(tokens, at), &mut found.constants))
         } else if (token.is_word("let") || token.is_word("var")) && exported(tokens, at) {
-            // Its value may change, so it's never read; that the module exports it is still what it exports by its name.
+            // Its value may change, so it's never read, but it's still what the module exports by that name.
             let first = found.constants.len();
             let next = constants(tokens, at + 1, true, &mut found.constants);
             found.constants[first..].iter_mut().for_each(|declared| declared.value = None);
             Some(next)
-        } else if (token.is_word("function") || token.is_word("class")) && exported(tokens, at) {
+        } else if ["function", "class", "namespace"].iter().any(|word| token.is_word(word)) && exported(tokens, at) {
             // A generator's `*` comes before its name.
             let name = if tokens.get(at + 1).is_some_and(|star| star.is("*")) {
                 at + 2
@@ -68,9 +68,9 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
     found
 }
 
-/// Whether the declaration whose keyword is at `at` (`const`, `enum`, `let`, `function`...) is exported: `export`
-/// before it, past `declare`, a `const enum`'s `const`, an `async` function's `async` and an `abstract` class's
-/// `abstract`.
+/// Whether the declaration whose keyword is at `at` (`const`, `enum`, `let`, `function`, `namespace`...) is exported:
+/// `export` before it, past `declare`, a `const enum`'s `const`, an `async` function's `async` and an `abstract`
+/// class's `abstract`.
 fn exported(tokens: &[Token], at: usize) -> bool {
     const MODIFIERS: [&str; 4] = ["declare", "const", "async", "abstract"];
     let mut before = at;

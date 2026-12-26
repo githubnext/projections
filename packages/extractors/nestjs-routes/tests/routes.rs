@@ -845,6 +845,25 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
     assert_eq!(routes(&files), orders);
     let multiplied = controller("const BASE: any = '2';\nconst PATH = BASE\n* 3;", "PATH as any");
     assert!(routes(&[("src/c.controller.ts", &multiplied)]).is_empty());
+    // A module's own exported namespace is what it exports by that name, not a re-exported module's enum.
+    let source = controller("import { Paths } from './barrel';", "Paths.Rest");
+    let files = [
+        (
+            "src/barrel.ts",
+            "export namespace Paths {\n  export const Rest = process.env.REST;\n}\nexport * from './public';\n",
+        ),
+        ("src/public.ts", "export enum Paths { Rest = 'orders' }\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert!(routes(&files).is_empty());
+    // A specifier without an extension names `.ts` or a folder's `index.ts`, never `.mts`.
+    let source = controller("import { ORDERS } from './paths';", "ORDERS");
+    let files = [
+        ("src/paths.mts", "export const ORDERS = 'wrong';\n"),
+        ("src/paths/index.ts", "export const ORDERS = 'orders';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
 }
 
 #[test]

@@ -332,14 +332,15 @@ test("a base branch run's completion plans each open pull request that may wait 
     const push = {id: 1500, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
     const pushed = await planFor(push)
     assert.equal(pushed.status, 0, pushed.stderr)
+    // Those whose run may have merged into the pushed commit come first, then those that merge into it now.
     assert.deepEqual(JSON.parse(pushed.outputs.runs), [
+      {run: 1600, number: 13},
+      {run: 1400, number: 14},
       {run: 200, number: 4},
       {run: 201, number: 5},
       {run: 203, number: 7},
       {run: 206, number: 10},
       {run: 207, number: 11},
-      {run: 1600, number: 13},
-      {run: 1400, number: 14},
     ])
     assert.equal(pushed.outputs['expected-base'], baseSha)
     // A pull request's own run is the one compared; a push that isn't this repository's plans nothing.
@@ -352,7 +353,7 @@ test("a base branch run's completion plans each open pull request that may wait 
   }
 })
 
-test("a base branch run's completion compares every pull request whose run may wait on its commit, past the cap", async () => {
+test("a base branch run's completion compares the pull requests that may wait on its commit first, up to the cap", async () => {
   const api = await fakeGitHub(repository)
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
   try {
@@ -399,16 +400,15 @@ test("a base branch run's completion compares every pull request whose run may w
       pull_requests: [{number}],
       ...extra,
     })
-    // 22 pull requests whose runs were made while the branch was at the pushed commit, most recently updated first:
-    // each may wait on its artifact, so each is compared, past the cap of 20.
-    const waiting = Array.from({length: 22}, (_, index) => 30 + index)
+    // Pull requests 70 and 71, the most recently updated, merge into the pushed commit now, but their runs are older:
+    // they'd only be told they're out of date, so they give their places to those that wait.
+    for (const number of [70, 71]) api.state.runs.push(run(100 + number, pull(number, pushed, 3 * hour), number))
+    // 19 pull requests whose runs were made while the branch was at the pushed commit: each may wait on its artifact.
+    const waiting = Array.from({length: 19}, (_, index) => 30 + index)
     for (const number of waiting) api.state.runs.push(run(300 + number, pull(number, pushed, 2 * hour - number), number))
     // Pull request 60's run (310) was made in that window; its newer run (500), made once the branch had moved on, failed
     // before it uploaded. Compare takes the older run, which waits on this commit's artifact.
     api.state.runs.push(run(310, pull(60, next, hour), 60), run(500, pull(60, next, hour), 60, {conclusion: 'failure'}))
-    // Pull requests 70 and 71 merge into the pushed commit now, but their runs are older: they'd only be told they're
-    // out of date, so past the cap they wait for their next run.
-    for (const number of [70, 71]) api.state.runs.push(run(100 + number, pull(number, pushed, -2 * hour), number))
     const eventPath = path.join(directory, 'event.json')
     const triggering = push(200, pushed, 0)
     writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...triggering}}))
@@ -421,14 +421,14 @@ test("a base branch run's completion compares every pull request whose run may w
     })
     assert.equal(planned.status, 0, planned.stderr)
     assert.deepEqual(JSON.parse(planned.outputs.runs), [...waiting.map(number => ({run: 300 + number, number})), {run: 500, number: 60}])
-    assert.match(planned.stdout, /Comparing 23 of 25 open pull requests into main: each that may wait on this commit's projections/u)
+    assert.match(planned.stdout, /Comparing 20 of 22 open pull requests into main, those waiting on this commit's projections first/u)
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})
   }
 })
 
-test("a pull request run's completion plans at most GitHub's matrix limit, itself included", async () => {
+test("a pull request run's completion plans itself and, up to the cap, the pull requests stacked on it", async () => {
   const api = await fakeGitHub(repository)
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
   try {
@@ -444,8 +444,8 @@ test("a pull request run's completion plans at most GitHub's matrix limit, itsel
       workflow_id: 7,
       pull_requests: [{number: 3}],
     }
-    // 300 pull requests stacked on it, each with a run made after it: each may wait on its artifact.
-    for (let number = 1000; number < 1300; number++) {
+    // 30 pull requests stacked on it, each with a run made after it: each may wait on its artifact.
+    for (let number = 1000; number < 1030; number++) {
       const head = number.toString(16).padStart(40, 'e')
       api.state.pulls.set(number, {number, head: {sha: head, ref: `change-${number}`, repo: own}, base: {ref: 'lower'}})
       api.state.runs.push({...triggering, id: number, head_sha: head, head_branch: `change-${number}`, pull_requests: [{number}]})
@@ -461,7 +461,7 @@ test("a pull request run's completion plans at most GitHub's matrix limit, itsel
     })
     assert.equal(planned.status, 0, planned.stderr)
     const runs = JSON.parse(planned.outputs.runs)
-    assert.equal(runs.length, 256)
+    assert.equal(runs.length, 21)
     assert.deepEqual(runs[0], {run: 100})
   } finally {
     api.close()
@@ -660,8 +660,12 @@ test(
       )
       api.state.trees.set(stack.lowerMerge, sha('7'))
 
-      // Its run hasn't finished: the comment says so and updates when it does.
+      // A re-run of its run is going: the artifact its first attempt uploaded is the base still.
       stack.runs.lower.status = 'in_progress'
+      assert.equal((await resolve()).run, 100)
+      // Its run hasn't finished, and has uploaded nothing yet: the comment says so and updates when it does.
+      const uploaded = stack.runs.lower.artifacts
+      stack.runs.lower.artifacts = []
       const running = await resolve()
       assert.equal(running.pending, true)
       assert.deepEqual(running.finished, [])
@@ -670,6 +674,7 @@ test(
         /^the run of pull request #3 below it, whose head is the base branch \(lower\), hasn't finished for its commit 1111111\. This comment updates when it does\.$/u,
       )
       stack.runs.lower.status = 'completed'
+      stack.runs.lower.artifacts = uploaded
 
       // A fork's run at the base commit, from a branch of the same name, is never the base, whatever its artifact says:
       // anyone could have written it. It isn't even downloaded.

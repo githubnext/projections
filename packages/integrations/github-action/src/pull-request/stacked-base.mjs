@@ -117,8 +117,9 @@ export async function stackedBase({client, download, directory, repository, arti
   let outdated
   let expected
   let partial
-  // Every artifact of theirs, a re-run's and the attempt's before it: an earlier one may compare what a later one doesn't.
-  for (const candidate of await runArtifacts(client, artifactName).everyUpload(completed)) {
+  // Every artifact of theirs, a re-run's and the attempt's before it: an earlier one may compare what a later one
+  // doesn't. A run being re-run keeps its earlier attempt's, so one that hasn't finished counts too, as a push run does.
+  for (const candidate of await runArtifacts(client, artifactName).everyUpload(candidates)) {
     const manifest = await download(candidate.id, directory, candidate.artifact)
     if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) continue
     if (manifest.subject.number !== lower || (await runPullRequest(client.request, candidate, lower)).problem) continue

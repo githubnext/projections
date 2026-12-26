@@ -7,9 +7,9 @@
 //   (a pull request that has moved on is left to its newer run), when a completed run at its head was made while the
 //   branch may have been at the pushed commit: after the commit's first run (run IDs grow as runs are made, and the
 //   branch was at the commit when each of its runs was made; a later push run of it, a re-push say, may start after the
-//   pull request's), and before the branch's first run at a commit that came after it. Those wait on its artifact,
-//   whatever their number (up to GitHub's matrix limit). Up to a cap in all, compare also each whose merge commit, as
-//   GitHub has it, merges into the pushed commit, which says it's out of date. compare's expected-base decides, from
+//   pull request's), and before the branch's first run at a commit that came after it: those wait on its artifact.
+//   Then, up to the cap in all, compare each whose merge commit, as GitHub has it, merges into the pushed commit, which
+//   says it's out of date. compare's expected-base decides, from
 //   the base the run's own merge commit merged into: it never compares with another ancestor. Neither reads the
 //   base.sha GitHub lists with a pull request or a run: GitHub moves it only when the pull request is updated, not when
 //   the base branch moves and the merge commit is remade, so it can name an older commit.
@@ -21,7 +21,7 @@
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
-import {annotation, baseRunPages, maxFanOut, maxPlanned, mergeParents, openPullPages, runLagMs} from './lib.mjs'
+import {annotation, baseRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -134,20 +134,21 @@ async function baseWindow() {
 }
 
 /**
- * The open pull requests into the branch that wait on `base`'s artifact, each with its newest completed run at its head
- * (compare takes its newest with an artifact): each with a run there made while the branch may have been at `base`
- * (baseWindow), whose comparison defers to that artifact's, up to `limit` in all; and, up to maxFanOut in all, each whose
- * merge commit merges into `base` now, which compare says is out of date.
+ * The open pull requests into the branch to compare with `base`, up to maxFanOut, each with its newest completed run at
+ * its head (compare takes its newest with an artifact): first each with a run there made while the branch may have been
+ * at `base` (baseWindow), whose comparison defers to that artifact's; then each whose merge commit merges into `base`
+ * now, which compare says is out of date.
  */
-async function waiting(limit = maxPlanned) {
-  const planned = []
+async function waiting() {
+  const waits = []
+  const outOfDate = []
   const {since, until, opened} = pulls.length ? await baseWindow() : {since: triggering.id, until: Infinity, opened: Number.NaN}
   // Listed most recently updated first: one updated long before the window opened has no run in it, nor has any after.
   const updatedSince = pull => !(Date.parse(pull.updated_at) < opened - runLagMs)
   let capped = false
   for (const pull of pulls) {
-    const full = planned.length >= maxFanOut
-    if (planned.length === limit || (full && !updatedSince(pull))) {
+    const full = waits.length + outOfDate.length >= maxFanOut
+    if (waits.length === maxFanOut || (full && !updatedSince(pull))) {
       capped = true
       break
     }
@@ -179,16 +180,17 @@ async function waiting(limit = maxPlanned) {
     // this run. The rest, from forks too, take a place only when the pull request merges into the pushed commit now.
     const [newest] = completed
     if (!newest) continue
-    if (completed.some(run => run.id > since && run.id < until)) planned.push({run: newest.id, number: pull.number})
+    if (completed.some(run => run.id > since && run.id < until)) waits.push({run: newest.id, number: pull.number})
     else if (full) capped = true
-    else if (await mergesInto(pull, base)) planned.push({run: newest.id, number: pull.number})
+    else if (await mergesInto(pull, base)) outOfDate.push({run: newest.id, number: pull.number})
   }
-  if (capped) {
+  const planned = [...waits, ...outOfDate].slice(0, maxFanOut)
+  if (capped || planned.length < waits.length + outOfDate.length) {
     console.log(
       annotation(
         'notice',
         'Projections pull request comparison',
-        `Comparing ${planned.length} of ${pulls.length} open pull requests into ${branch}: each that may wait on this commit's projections, and at most ${maxFanOut} in all otherwise; the rest compare on their next run.`,
+        `Comparing ${planned.length} of ${pulls.length} open pull requests into ${branch}, those waiting on this commit's projections first; the rest compare on their next run.`,
       ),
     )
   }
@@ -199,5 +201,4 @@ if (triggering.event === 'push') plan(await waiting(), base)
 // A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit still
 // going, whose completion compares them, it compares only itself.
 if (!pulls.length || (await pushRun())) plan([{run: triggering.id}])
-// The triggering run takes one of the matrix's places.
-plan([{run: triggering.id}, ...(await waiting(maxPlanned - 1)).map(entry => ({...entry, base}))])
+plan([{run: triggering.id}, ...(await waiting()).map(entry => ({...entry, base}))])

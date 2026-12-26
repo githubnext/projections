@@ -92,7 +92,9 @@ the whole class: a later comparison can only replace a worse one.
   that run, not the one whose completion it plans for: a second push run of the
   same commit can start after the pull request's. Any completed run at the head
   counts, since compare takes the newest with an artifact, and those pull
-  requests aren't held to the fan-out cap (only those it would tell are out of
-  date are), up to GitHub's limit on a matrix.
+  requests come first under the fan-out cap. The cap stays (the comparisons
+  share the repository's API quota), so past 20 pull requests waiting on one
+  commit, the rest compare on their next run, and until then their comment may
+  show an older comparison: a known bound, like the one below.
 - A head none of whose runs uploaded an artifact can't be compared, so the
   comment stays as the previous head's comparison left it.

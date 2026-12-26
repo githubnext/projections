@@ -35,15 +35,10 @@ export const maxBaseRuns = 2 * baseRunPages * pageSize
  */
 export const openPullPages = 3
 /**
- * The most pull requests one base branch run's completion compares to say they're out of date (their run merged into an
- * older commit): each is three jobs.
+ * The most pull requests one base branch run's completion compares, those whose run may have merged into its commit
+ * first: each is three jobs, and their API requests share the repository's token quota.
  */
 export const maxFanOut = 20
-/**
- * The most pull requests one base branch run's completion compares in all: GitHub's limit on a matrix. Those whose run
- * may have merged into its commit aren't held to maxFanOut: a comparison of theirs defers to its artifact's.
- */
-export const maxPlanned = 256
 /**
  * How long before a run is made the pull request event it runs for may have happened: seconds, as a rule, so an hour
  * is room to spare. A pull request last updated longer than that before the base commit's first run has no run since.

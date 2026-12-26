@@ -52,11 +52,12 @@ branch's run was still going, is compared as soon as that run finishes, even if
 the branch has moved on again since. A run is never compared with a different
 ancestor than the one it merged into. A first `plan` job (`actions: read`,
 `contents: read`, `pull-requests: read`) picks the runs from the event and
-GitHub's API alone: every pull request that may be waiting on that commit's
-projections (up to 256, GitHub's limit on a matrix), and, of those it would only
-tell are out of date, as many as keep it to 20 in all, the most recently updated
-first. Each comparison then runs two jobs, each with only the permissions it
-needs:
+GitHub's API alone, at most 20 for one base branch run: first those that may be
+waiting on that commit's projections, then those it would only tell are out of
+date, each the most recently updated first. Past 20 waiting on one commit, the
+rest are compared on their next run, and until then their comment may show an
+older comparison. Each comparison then runs two jobs, each with only the
+permissions it needs:
 
 1. **compare** (`actions: read`, `pull-requests: read`, plus `contents: read`
    for the workflow's merge-parent checks, stacked trees and legacy comparators)

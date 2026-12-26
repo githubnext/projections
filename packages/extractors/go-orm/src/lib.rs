@@ -11,7 +11,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
 //! ([`STAGE_FILES`]) reads the Go sources and modules, [`models_stage`] ([`STAGE_MODELS`]) resolves the registered
 //! models into tables, [`conventions()`] ([`STAGE_CONVENTIONS`]) applies the definition's
-//! [`conventions`](mod@conventions) (a table naming rule, as data or a CEL hook) and [`entities`] ([`STAGE_ENTITIES`])
+//! [`conventions`](mod@conventions) (a table naming rule, as data) and [`entities`] ([`STAGE_ENTITIES`])
 //! draws them ([`Options`]). Beyond
 //! what a convention says, a team's conventions are stages of its own: a naming strategy of its own renames the tables
 //! the ORM named ([`Model::named`] says which a `TableName()` named) after [`STAGE_MODELS`], with the ORMs' own naming
@@ -124,8 +124,6 @@ pub struct Database<'c> {
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, unresolved references and limitations.
     pub metadata: Map<String, Value>,
-    /// The cost budget the extraction's convention hooks share, whether the definition's or stages of the library's.
-    pub budget: std::sync::Arc<conventions::Meter>,
 }
 
 impl<'c> Database<'c> {
@@ -142,7 +140,6 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
-            budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
         }
     }
 
@@ -182,13 +179,17 @@ impl<'c> Database<'c> {
             }
             Some(paths) => {
                 for path in *paths {
-                    cx.subject_exists(path).map_err(|error| {
+                    let exists = cx.subject_exists(path).map_err(|error| {
                         failure::failing(
                             "A path inputs.paths names can't be read: name a directory or file within the project",
                             None,
                             error,
                         )
                     })?;
+                    // A declared one the revision lacks is a missing input even when another is there.
+                    if !exists {
+                        cx.missing_input(path);
+                    }
                 }
             }
         }

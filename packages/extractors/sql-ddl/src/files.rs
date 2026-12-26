@@ -318,19 +318,27 @@ impl Database<'_> {
                             let pattern = glob(&path).map_err(|error| options::invalid("inputs.schema", &error))?;
                             if cx.subject_matches(&path, files)? {
                                 schemas.extend(files.iter().filter(|f| pattern.is_match(f)).cloned());
+                            } else {
+                                // A declared one the revision lacks is a missing input even when another is there.
+                                cx.missing_input(&path);
                             }
                         }
                         // A revision before the schema existed has no tables.
                         false => {
                             if cx.subject_exists(&path)? {
                                 schemas.push(path);
+                            } else {
+                                cx.missing_input(&path);
                             }
                         }
                     }
                 }
                 for directory in migrations.unwrap_or_default() {
-                    if cx.subject_matches(&format!("{directory}/*"), files)? {
+                    let anchor = format!("{directory}/*");
+                    if cx.subject_matches(&anchor, files)? {
                         groups.push(migration_group(files, &directory));
+                    } else {
+                        cx.missing_input(&anchor);
                     }
                 }
             }
@@ -404,8 +412,11 @@ impl Database<'_> {
                 match files.contains(&path) {
                     true => named.push(vec![path]),
                     false if files.iter().any(|f| parent(f) == path) => named.push(migration_group(files, &path)),
-                    // A path sqlc names that the revision doesn't have yet.
-                    false => cx.subject_found(&path, false),
+                    // A path sqlc names that the revision doesn't have yet: missing, though the config is there.
+                    false => {
+                        cx.subject_found(&path, false);
+                        cx.missing_input(&path);
+                    }
                 }
             }
             groups.extend(reylo_by_lock(named, layout));

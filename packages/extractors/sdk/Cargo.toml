@@ -20,8 +20,6 @@ granit-parser = { version = "=3.1.1", default-features = false, features = ["std
 # The Engine's strict JSON parser, which rejects duplicate keys and unsafe numbers.
 projections-engine = { path = "../../engine", version = "0.12.0", default-features = false }
 projections-tokens = { path = "../../tokens", version = "0.12.0" }
-# CEL hooks (the `hooks` feature): the rules interpreter, linked natively.
-projections-comparator-rules = { path = "../../comparators/rules", version = "0.12.0", default-features = false, optional = true }
 regex = "1"
 # The typed `schema` module's structs.
 serde = { version = "1", features = ["derive"] }
@@ -31,8 +29,6 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 libc = "0.2"
 
 [features]
-# CEL hooks for an extractor's conventions: the rules interpreter, which needs Rust 1.86.
-hooks = ["dep:projections-comparator-rules"]
 # Test contexts, golden-file helpers and the extension conformance harness for extractor tests.
 testing = []
 

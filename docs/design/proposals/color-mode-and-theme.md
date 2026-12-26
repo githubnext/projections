@@ -244,7 +244,8 @@ These two orders agree: each is a slice of one order, which
 - Images can't take a theme. `Look::Github` is plumbed through to the snapshot
   page, but no command sets it, so even `--pr-artifact` comment images can't
   match the GitHub-themed page beside them.
-- An `--html` page can't be pinned to one color mode without a framing page.
+- An `--html` page can't be given a color mode without a framing page: it always
+  follows the reader's system.
 - The GitHub Action always draws both color modes in Projector's theme, and has
   no input for either.
 - `view --theme` can't name `github` or `projector`, and #1693's `--theme` can't
@@ -333,13 +334,13 @@ Use these where two names seem to fit.
 
 ### Command line
 
-| Command                                              | Option                            | Takes                                                                                      | Default                                       | Change                                                             |
-| ---------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------- | ------------------------------------------------------------------ |
-| `show`, `compare` with `--png`, `--apng`, `--frames` | `--color-mode`                    | `light`, `dark` or `light,dark`; both lays out once and draws each, `FILE.<mode>.png`      | `light`                                       | **Breaking** (renamed from `--theme`; alias for one minor version) |
-| `show`, `compare` with `--html`                      | `--color-mode`                    | the modes the page may show: both follows the reader, one pins the page to it              | `light,dark`                                  | New                                                                |
-| `show`, `compare` (images and `--html`)              | `--theme`                         | a built-in theme's name, inline JSON or a JSON file (`./github` for a file named `github`) | `projector`; `github` with `--pr-artifact`    | New for images; replaces #1693's mixed flag                        |
-| `view`, `view show`                                  | `--theme`                         | the same                                                                                   | the page's (its host theme, else `projector`) | Gains `projector` and `github`                                     |
-| `show`, `compare`                                    | `--theme light\|dark\|light,dark` | deprecated alias of `--color-mode`; warns and names `--color-mode`                         |                                               | Removed after one minor version (tracking issue)                   |
+| Command                                              | Option                            | Takes                                                                                                                                                           | Default                                       | Change                                                             |
+| ---------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ |
+| `show`, `compare` with `--png`, `--apng`, `--frames` | `--color-mode`                    | `light`, `dark` or `light,dark`; both lays out once and draws each, `FILE.<mode>.png`                                                                           | `light`                                       | **Breaking** (renamed from `--theme`; alias for one minor version) |
+| `show`, `compare` with `--html`                      | `--color-mode`                    | one mode: the color mode the page opens in, below the reader's choice, a live host and the link (see [precedence](#precedence)); both, the default, writes none | `light,dark`                                  | New                                                                |
+| `show`, `compare` (images and `--html`)              | `--theme`                         | a built-in theme's name, inline JSON or a JSON file (`./github` for a file named `github`)                                                                      | `projector`; `github` with `--pr-artifact`    | New for images; replaces #1693's mixed flag                        |
+| `view`, `view show`                                  | `--theme`                         | the same                                                                                                                                                        | the page's (its host theme, else `projector`) | Gains `projector` and `github`                                     |
+| `show`, `compare`                                    | `--theme light\|dark\|light,dark` | deprecated alias of `--color-mode`; warns and names `--color-mode`                                                                                              |                                               | Removed after one minor version (tracking issue)                   |
 
 No built-in theme may be named `light`, `dark` or `system`, so the alias can't
 be mistaken for a theme while it lasts. Images take a theme and color modes
@@ -348,12 +349,12 @@ images.
 
 ### URL parameters
 
-| Page                                       | Parameter               | Takes                                    | Change                                                                                                |
-| ------------------------------------------ | ----------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Viewer, `--html` page                      | `?theme=`               | a built-in theme's name or a seed's JSON | Gains names (today: a seed's JSON only)                                                               |
-| Viewer, `--html` page                      | `?color-mode=`          | `light` or `dark`: pins the color mode   | New                                                                                                   |
-| Snapshot page (`?view=snapshot`, CLI only) | `color-mode=`, `theme=` | as above                                 | Internal: replaces `theme=light\|dark` and `look=github`                                              |
-| CLI service `/api/sweep/thumbnail`         | `color-mode=`           | `light` or `dark`                        | Renamed from `theme=`. Takes both for one minor version, since a host may run a different CLI version |
+| Page                                       | Parameter               | Takes                                                                                                      | Change                                                                                                |
+| ------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Viewer, `--html` page                      | `?theme=`               | a built-in theme's name or a seed's JSON                                                                   | Gains names (today: a seed's JSON only)                                                               |
+| Viewer, `--html` page                      | `?color-mode=`          | `light` or `dark`: the page's color mode, over a written one and below the reader's choice and a live host | New                                                                                                   |
+| Snapshot page (`?view=snapshot`, CLI only) | `color-mode=`, `theme=` | as above                                                                                                   | Internal: replaces `theme=light\|dark` and `look=github`                                              |
+| CLI service `/api/sweep/thumbnail`         | `color-mode=`           | `light` or `dark`                                                                                          | Renamed from `theme=`. Takes both for one minor version, since a host may run a different CLI version |
 
 ### Protocols
 
@@ -363,10 +364,15 @@ images.
   mode" (`packages/renderers/sdk/src/protocol/frame.ts:30-45`).
 - **Embedding bridge `theme` message:** `type: 'theme'` and `colorMode` stay. It
   gains `colors`, one color mode of a seed (`background`, `text`, `muted`,
-  `border`, `accent`, `focus`, each any CSS Color 4 color, as today). `tokens`,
-  keyed by Primer design token names, is deprecated and maps to `colors` as it
-  does today. The protocol version stays `1`, since the change is additive until
-  `tokens` is removed.
+  `border`, `accent`, `focus`, each any CSS Color 4 color, as today). A version
+  1 artifact refuses a message with a field it doesn't know
+  (`packages/host/core/src/embedding/parse.ts:53-61,75`), so `colors` is
+  negotiated. An artifact that takes it lists a new capability, `theme-colors`,
+  in `ready`. An embedder sends `colors` only to an artifact that lists it, and
+  sends `tokens` otherwise, so pages published before the change keep working.
+  `tokens`, keyed by Primer design token names, is deprecated and maps to
+  `colors` as it does today. The protocol version stays `1`: the change is
+  additive, and removing `tokens` later is the breaking step.
 - **Exported page data** (written and read by one build): `ExportFile.theme`
   holds the page's theme, `{name}` or `{seed}`, plus its `colorModes`. That
   replaces today's `theme: 'github'` and #1693's `seed`.
@@ -402,7 +408,7 @@ images.
 | `snapshot::Look`, `look`                                     | a theme on the snapshot request                                                                                         |
 | Rust `Theme` (image) and `snapshot::Theme`                   | `ColorMode`                                                                                                             |
 | #1693's `ThemeOption`, `check_theme`                         | gone: `--theme` is always a theme, and `--color-mode` always color modes                                                |
-| `EmbedderMessage` `theme.tokens`                             | `theme.colors` (deprecated `tokens` kept until its removal)                                                             |
+| `EmbedderMessage` `theme.tokens`                             | `theme.colors`, behind the `theme-colors` capability (deprecated `tokens` kept until its removal)                       |
 
 ## Precedence
 
@@ -410,8 +416,7 @@ A theme resolves per color mode, from the highest source that gives that mode
 down:
 
 1. **A live host theme:** an `InspectorHost.theme` (VS Code), or a framing
-   page's `theme` message for the color mode it names. The message carries no
-   font families, so it keeps those of the source below it.
+   page's `theme` message.
 2. **The link:** `?theme=`, a name or a seed.
 3. **The file:** the theme `--theme` wrote into an `--html` page, or `github` on
    a `--pr-artifact` page.
@@ -419,10 +424,22 @@ down:
    document.
 5. **The default:** `projector`.
 
-A seed that leaves a color mode out falls through to the next source for that
-mode. This order matches both of today's orders (the viewer has sources 1, 2, 4
-and 5, and an exported page has 1, 2, 3 and 5), so nothing changes order. Images
-have only 3 and 5: `--theme`, else `projector`.
+Each source decides the color modes it covers, and a mode it doesn't cover falls
+through to the next source:
+
+- An `InspectorHost.theme` covers both color modes, as it does today
+  (`packages/host/inspector/src/viewer/theme.ts:94`). It is the host's whole
+  theme: in a mode it gives no tokens for, the page draws `projector`, never a
+  seed from below. So a VS Code reader who chooses Light, with a host theme that
+  colors only dark, still gets `projector` in light, not the link's seed.
+- A framing page's `theme` message covers the one color mode it names. It
+  carries no font families, so in that mode it keeps the families of the source
+  below it, as #1693 does.
+- A seed covers the modes it lists.
+
+This order and these rules match both of today's orders (the viewer has sources
+1, 2, 4 and 5, and an exported page has 1, 2, 3 and 5), so no surface's behavior
+changes. Images have only 3 and 5: `--theme`, else `projector`.
 
 A color mode resolves from the highest source down:
 
@@ -464,8 +481,9 @@ Each line is drafted for its changelog fragment's section.
    and `behaviour-changes` when it's removed).
    > - **The embedding bridge's `theme` message takes `colors`** (#N), keyed as
    >   a theme seed's mode is (`background`, `text`, `muted`, `border`,
-   >   `accent`, `focus`). `tokens`, keyed by Primer design token names, still
-   >   works and will be removed (#M).
+   >   `accent`, `focus`), from artifacts whose `ready` lists `theme-colors`.
+   >   `tokens`, keyed by Primer design token names, still works and will be
+   >   removed (#M).
 5. **The Inspector's theme commands become color mode commands** (`viewer`).
    This breaks nothing: the saved choice carries over, and searching for "theme"
    still finds them.
@@ -487,7 +505,8 @@ get a line under `viewer` or `authoring` when they land.
    `ExportFile.theme`, and `?theme=` names.
 4. Add `--theme` for images, the snapshot page's `theme=`, and the agent tools'
    `theme`.
-5. Add `colors` to the embedding bridge, and deprecate `tokens`.
+5. Add `colors` to the embedding bridge behind the `theme-colors` capability,
+   and deprecate `tokens`.
 6. Add `--color-mode` for `--html` and `?color-mode=`.
 
 Steps 1 and 3 are what #1693 needs. The rest can follow in any order.

@@ -145,8 +145,11 @@ the same thing.
 - The renderer protocol doesn't change: `RendererEnvironment.theme` is the theme
   resolved in one color mode (`colorMode` and its `tokens`).
 - Agent tools' `theme: light|dark` arguments become `colorMode`. The embedding
-  bridge's `theme` message takes `colors` with a seed's keys, and its `tokens`
-  field (Primer token names) is deprecated.
+  bridge's `theme` message takes `colors` with a seed's keys, which an artifact
+  announces with a `theme-colors` capability so that published pages keep
+  working. Its `tokens` field (Primer token names) is deprecated.
+- An `InspectorHost.theme` still decides both color modes whole, and a framing
+  page's `theme` message decides the one it names.
 - One registry of built-in themes serves the CLI and the pages, in place of the
   CLI's `PRESETS` and the host's `githubThemeSeed`.
 

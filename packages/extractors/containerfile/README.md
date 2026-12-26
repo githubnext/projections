@@ -36,9 +36,16 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   the parsers.
 - **Variables** are expanded only from the defaults `ARG` and `ENV` declare in
   the file. One without a default stays as written (`${BASE}`), and an image
-  reference lists it in `unresolved`.
+  reference lists it in `unresolved`. What one instruction's expansions give is
+  at most `MAX_EXPANDED` (64 KiB); past it, the instruction is skipped.
 - **Nothing runs and nothing is fetched**: every stage is a pure function of the
   files read once by the loader (`collect`), and the extraction is `pure`.
+- **`RUN` text is data**, as
+  [decision 0055](../../../.decisions/0055-shell-text-as-data.md) allows: it is
+  parsed only to report what it downloads and installs, never run. The shell
+  parser is given at most 64 KiB nested at most 64 deep, a URL keeps no
+  credentials, query or fragment, and a skipped `RUN` is named by its line,
+  never quoted.
 
 ## Stages
 

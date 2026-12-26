@@ -113,14 +113,18 @@ tag or a dropped digest is a change to that relationship.
 - A `RUN` in exec form (`RUN ["curl", …]`) isn't read. A `RUN` after `SHELL` is
   read as `sh` reads it, so what PowerShell or `cmd` runs (`Invoke-WebRequest`,
   `curl.exe`) isn't shown.
-- A checksum check is matched to a download by the file it names, or to the only
-  download in the same `RUN`.
+- A checksum check is matched to a download by the path it names, resolved
+  against the `WORKDIR` and the `cd`s before it, or to the only download in the
+  same `RUN` when it names none. Where the two paths can't be told equal (a `cd`
+  in a subshell, to `$HOME` or to a variable), the download isn't checked.
 - A download is named by its file's name without version and extension, so
   renaming the file shows as one download removed and another added.
 - Layers and sizes aren't shown: they need the registry.
-- A `RUN` the shell parser can't read, or whose brackets nest more than 64 deep,
-  is skipped. Skipped `RUN`s and files are named by their line, never quoted,
-  since a script may hold a secret.
+- A `RUN` the shell parser can't read, longer than 64 KiB, or whose brackets
+  nest more than 64 deep, is skipped, and so is an instruction whose variables
+  expand past 64 KiB. Skipped instructions and files are named by their line,
+  never quoted, since a script may hold a secret
+  ([decision 0055](../../../.decisions/0055-shell-text-as-data.md)).
 - A file the grammar rejects is left out, and the rest are still read: a warning
   names the file and the first line rejected. Each thing skipped is a warning,
   which the saved extraction lists among its limitations.

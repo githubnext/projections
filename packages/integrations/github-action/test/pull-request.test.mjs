@@ -428,6 +428,47 @@ test("a base branch run's completion compares every pull request whose run may w
   }
 })
 
+test("a pull request run's completion plans at most GitHub's matrix limit, itself included", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+  try {
+    const own = {full_name: repository}
+    const lower = sha('1')
+    const triggering = {
+      id: 100,
+      event: 'pull_request',
+      head_sha: lower,
+      head_branch: 'lower',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      pull_requests: [{number: 3}],
+    }
+    // 300 pull requests stacked on it, each with a run made after it: each may wait on its artifact.
+    for (let number = 1000; number < 1300; number++) {
+      const head = number.toString(16).padStart(40, 'e')
+      api.state.pulls.set(number, {number, head: {sha: head, ref: `change-${number}`, repo: own}, base: {ref: 'lower'}})
+      api.state.runs.push({...triggering, id: number, head_sha: head, head_branch: `change-${number}`, pull_requests: [{number}]})
+    }
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...triggering}}))
+    const planned = await script('pull-request/plan.mjs', {
+      GITHUB_API_URL: api.url,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_EVENT_PATH: eventPath,
+      GH_TOKEN: 'read-token',
+      RUNNER_TEMP: directory,
+    })
+    assert.equal(planned.status, 0, planned.stderr)
+    const runs = JSON.parse(planned.outputs.runs)
+    assert.equal(runs.length, 256)
+    assert.deepEqual(runs[0], {run: 100})
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 /**
  * A stack of two pull requests in the fake API: #3 (lower → main, its head the commit `lower`) and #4 (upper → lower),
  * each with a completed pull_request run (100 and 200) that uploaded a hand-made artifact of its merge commit. The lower

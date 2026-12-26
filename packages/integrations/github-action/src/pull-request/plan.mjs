@@ -136,10 +136,10 @@ async function baseWindow() {
 /**
  * The open pull requests into the branch that wait on `base`'s artifact, each with its newest completed run at its head
  * (compare takes its newest with an artifact): each with a run there made while the branch may have been at `base`
- * (baseWindow), whose comparison defers to that artifact's, up to maxPlanned; and, up to maxFanOut in all, each whose
+ * (baseWindow), whose comparison defers to that artifact's, up to `limit` in all; and, up to maxFanOut in all, each whose
  * merge commit merges into `base` now, which compare says is out of date.
  */
-async function waiting() {
+async function waiting(limit = maxPlanned) {
   const planned = []
   const {since, until, opened} = pulls.length ? await baseWindow() : {since: triggering.id, until: Infinity, opened: Number.NaN}
   // Listed most recently updated first: one updated long before the window opened has no run in it, nor has any after.
@@ -147,7 +147,7 @@ async function waiting() {
   let capped = false
   for (const pull of pulls) {
     const full = planned.length >= maxFanOut
-    if (planned.length === maxPlanned || (full && !updatedSince(pull))) {
+    if (planned.length === limit || (full && !updatedSince(pull))) {
       capped = true
       break
     }
@@ -199,4 +199,5 @@ if (triggering.event === 'push') plan(await waiting(), base)
 // A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit still
 // going, whose completion compares them, it compares only itself.
 if (!pulls.length || (await pushRun())) plan([{run: triggering.id}])
-plan([{run: triggering.id}, ...(await waiting()).map(entry => ({...entry, base}))])
+// The triggering run takes one of the matrix's places.
+plan([{run: triggering.id}, ...(await waiting(maxPlanned - 1)).map(entry => ({...entry, base}))])

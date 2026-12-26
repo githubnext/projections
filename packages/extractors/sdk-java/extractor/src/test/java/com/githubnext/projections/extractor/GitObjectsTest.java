@@ -94,6 +94,8 @@ final class GitObjectsTest {
                 }
             }
         }
+        // Git writes its objects read-only, which Windows won't delete.
+        path.toFile().setWritable(true);
         Files.delete(path);
     }
 

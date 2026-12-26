@@ -38,6 +38,7 @@ from ._objects import GitObjects as _GitObjects
 from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
 from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
+from ._streams import _lf_output
 from ._subject import _anchor, _anchor_name, _glob, _matches_any, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 from ._tools import (
@@ -232,9 +233,10 @@ class Request(dict):
         """Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
         file), is one of the project's `files()` or a folder holding some.
 
-        One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no
-        anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose
-        absence leaves the subject in place this way.
+        `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then
+        have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that
+        exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in
+        place this way.
         """
         name = _anchor_name(path)
         _require_in_scope(name, self.project, self.repository)
@@ -245,9 +247,9 @@ class Request(dict):
 
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-        character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-        within the scope."""
+        character) matches one of the project's `files()`. One that matches none is a missing input when no anchor
+        exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
+        wildcard is matched within the scope."""
         name = _anchor_name(pattern, glob=True)
         _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)
@@ -380,8 +382,10 @@ def read_request(stream=None):
     if stream is None:
         stream = sys.stdin
     if stream is sys.stdin:
-        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report.
+        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report,
+        # and what it writes ends each line with `\n` on every platform.
         _report_failures()
+        _lf_output()
     if stream.isatty():
         raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()

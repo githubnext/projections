@@ -11,7 +11,7 @@
 //! and enum value keeps its documentation comments (`/// text`), where teams write their conventions, since Prisma
 //! accepts no attributes of their own. A team's conventions are data in the definition or stages of its
 //! own: one after [`STAGE_ENTITIES`] can read the model's docs and annotate the entities they
-//! are drawn as ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
+//! are drawn as ([`table_id`], [`column_id`], [`enum_id`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_prisma::{STAGE_ENTITIES, Stage, column_id, defaults};
@@ -32,7 +32,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_prisma::main(|options| defaults(options).after(STAGE_ENTITIES, [pii]))
+//!     projections_extractor_prisma::run(|options| defaults(options).after(STAGE_ENTITIES, [pii]))
 //! }
 //! ```
 
@@ -59,7 +59,7 @@ use projections_extractor_sdk::{Context, Diagnostic, database_extraction, fail, 
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "prisma-schema";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
@@ -133,6 +133,8 @@ pub fn schema_files(cx: &Context, files: &[String], selected: Option<&[String]>)
         };
         // A revision without the file or folder (one before it was added) has no schema there.
         if !cx.subject_exists(trimmed).map_err(unreadable)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(trimmed);
             continue;
         }
         if cx.is_dir(trimmed).map_err(unreadable)? {
@@ -373,7 +375,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

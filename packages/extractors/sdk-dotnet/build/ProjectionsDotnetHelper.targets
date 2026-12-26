@@ -1,0 +1,30 @@
+<Project>
+  <!-- The prebuilt .NET helper beside a program that references a package carrying it, as DotnetHelper.Locate finds it.
+       Each GitHubNext.Projections.Extractors.* package that carries the helper packs this file as its own
+       buildTransitive/<package ID>.targets, beside the same helper at the same version. The first one imported adds the
+       helper and the others don't, so a project that references several copies it once: dotnet build would copy one
+       file over another, but dotnet publish refuses two files for one path (NETSDK1152). -->
+  <PropertyGroup Condition="'$(ProjectionsDotnetHelperTargets)' == ''">
+    <ProjectionsDotnetHelperTargets>$(MSBuildThisFileFullPath)</ProjectionsDotnetHelperTargets>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ProjectionsDotnetHelperTargets)' == '$(MSBuildThisFileFullPath)'">
+    <None Include="$(MSBuildThisFileDirectory)projections-dotnet-helper/*" Link="projections-dotnet-helper/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" Pack="false" />
+  </ItemGroup>
+  <!-- The guard above sees one project's imports. A referenced project whose package reference doesn't flow here
+       (PrivateAssets) brings its own copy, from another package's folder, and dotnet publish refuses two files for one
+       path (NETSDK1152). Every copy is the same helper at the same version, so publish keeps the copies from one folder. -->
+  <Target Name="ProjectionsDotnetHelperPublishedOnce" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_ProjectionsDotnetHelperPublished Include="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\', '/').StartsWith('projections-dotnet-helper/'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_ProjectionsDotnetHelperSource>%(_ProjectionsDotnetHelperPublished.RootDir)%(_ProjectionsDotnetHelperPublished.Directory)</_ProjectionsDotnetHelperSource>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ProjectionsDotnetHelperDropped Include="@(_ProjectionsDotnetHelperPublished)" Condition="'%(_ProjectionsDotnetHelperPublished.RootDir)%(_ProjectionsDotnetHelperPublished.Directory)' != '$(_ProjectionsDotnetHelperSource)'" />
+      <ResolvedFileToPublish Remove="@(_ProjectionsDotnetHelperDropped)" />
+      <_ProjectionsDotnetHelperPublished Remove="@(_ProjectionsDotnetHelperPublished)" />
+      <_ProjectionsDotnetHelperDropped Remove="@(_ProjectionsDotnetHelperDropped)" />
+    </ItemGroup>
+  </Target>
+</Project>

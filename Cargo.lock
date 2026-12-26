@@ -2560,7 +2560,6 @@ dependencies = [
  "globset",
  "granit-parser",
  "libc",
- "projections-comparator-rules",
  "projections-engine",
  "projections-tokens",
  "regex",

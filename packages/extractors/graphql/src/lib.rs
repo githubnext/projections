@@ -152,13 +152,17 @@ fn sources(cx: &Context, options: &Options) -> Result<Vec<Source>> {
     let include = match &options.paths {
         Some(paths) => {
             for pattern in paths {
-                cx.subject_matches(pattern, files).map_err(|error| {
+                let matches = cx.subject_matches(pattern, files).map_err(|error| {
                     failure::failing(
                         "inputs.paths names files outside the projection: name files in its project and scope",
                         None,
                         error,
                     )
                 })?;
+                // A declared one the revision lacks is a missing input even when another is there.
+                if !matches {
+                    cx.missing_input(pattern);
+                }
             }
             globs(Some(&json!(paths)), "inputs.paths").map_err(|error| crate::options::invalid("inputs.paths", error))?
         }

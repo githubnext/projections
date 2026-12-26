@@ -34,6 +34,8 @@ public final class JpaDatabase {
     private Naming naming = Naming.jpa();
     private final List<Source> sources = new ArrayList<>();
     private boolean discovered;
+    /** The selections the revision lacks: missing inputs, even beside one it has. */
+    private final List<String> missing = new ArrayList<>();
     private Schema schema = new Schema();
     private final List<Entity> entities = new ArrayList<>();
     private final List<Relationship> relationships = new ArrayList<>();
@@ -163,7 +165,8 @@ public final class JpaDatabase {
      *     persistence package and doesn't parse
      */
     public void readFiles(List<String> sources, List<String> exclude) {
-        List<String> selected = Sources.select(request, request.files(), sources, exclude);
+        missing.clear();
+        List<String> selected = Sources.select(request, request.files(), sources, exclude, missing);
         discovered = sources == null;
         List<Map.Entry<String, String>> read = new ArrayList<>();
         for (String file : selected) {
@@ -210,7 +213,13 @@ public final class JpaDatabase {
 
     /** The extraction, before the SDK finishes it. */
     JsonObject extraction() {
-        return extraction(naming, sources, schema, entities, relationships, metadata);
+        JsonObject extraction = extraction(naming, sources, schema, entities, relationships, metadata);
+        if (!missing.isEmpty()) {
+            List<String> names = new ArrayList<>(new TreeSet<>(missing));
+            names.sort(Text.CODE_POINTS);
+            extraction.put("missingInputs", JsonArray.ofStrings(names));
+        }
+        return extraction;
     }
 
     /**

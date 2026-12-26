@@ -42,9 +42,10 @@ function linksBehindCards(content: Element, [reach, slack]: readonly [number, nu
 }
 
 /**
- * The renderer's scenarios (scenarios.json), each checked by a test of its own, as the whole-text check is
- * (database.spec.ts): a single test over every scenario ran out of its 23 minutes on CI's Linux WebKit 95% of the way
- * through (run 50439109915), with no step stuck, and a slow runner would fail it again as scenarios are added.
+ * The renderer's scenarios (scenarios.json), each checked at each width by a test of its own: a single test over every
+ * scenario ran out of its 23 minutes on CI's Linux WebKit 95% of the way through (run 50439109915), with no step stuck,
+ * and one test for all of a scenario's widths ran out of five minutes there for sql-commerce, the largest (run
+ * 51027593557), though it took 90 s on a workstation's WebKit.
  */
 const scenarios = (
   JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')) as {
@@ -52,26 +53,25 @@ const scenarios = (
   }
 ).scenarios
 
-/** Widths a scenario is checked at: side by side in ranks, the narrowest ranks, stacked in one column with lanes at the left, and a phone. */
+/** Widths a scenario is checked at, a test each: side by side in ranks, the narrowest ranks, stacked in one column with lanes at the left, and a phone. */
 const widths = [1440, 1000, 640, 390]
 /** Frames of the animation checked at each width. */
 const frames = 24
 
 for (const scenario of scenarios) {
-  test(`${scenario.id}: a link never runs behind a card, in every layout (ranks, stacked, phone) and frame of the animation and the diff`, async ({
-    page,
-  }) => {
-    // The slowest scenario took 151 s on CI's Linux WebKit (drizzle-library, in run 50439109915), the median 55 s.
-    test.setTimeout(300_000)
-    const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
-    const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
-    const subject =
-      scenario.extraction !== undefined
-        ? {extraction: await load(scenario.extraction)}
-        : {before: await load(scenario.before), after: await load(scenario.after)}
-    const modes = scenario.extraction !== undefined ? [undefined] : [undefined, 'diff' as const]
-    let checked = 0
-    for (const width of widths) {
+  for (const width of widths) {
+    test(`${scenario.id} at ${width}px: a link never runs behind a card, in every frame of the animation and the diff`, async ({page}) => {
+      // All four widths of the slowest scenario then took 151 s on CI's Linux WebKit (drizzle-library, in run
+      // 50439109915), the median 55 s.
+      test.setTimeout(300_000)
+      const read = async (path: string): Promise<unknown> => JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'))
+      const load = (value: unknown) => (typeof value === 'string' ? read(value) : Promise.resolve(value))
+      const subject =
+        scenario.extraction !== undefined
+          ? {extraction: await load(scenario.extraction)}
+          : {before: await load(scenario.before), after: await load(scenario.after)}
+      const modes = scenario.extraction !== undefined ? [undefined] : [undefined, 'diff' as const]
+      let checked = 0
       await page.setViewportSize({width: width + 80, height: 1000})
       for (const comparisonMode of modes) {
         const renderer = await openRenderer(page, {
@@ -90,7 +90,7 @@ for (const scenario of scenarios) {
           expect(behind, `${scenario.id} at ${width}px, ${comparisonMode ?? 'animated'}, progress ${progress}`).toEqual([])
         }
       }
-    }
-    expect(checked).toBe(widths.length * (scenario.extraction !== undefined ? 1 : samples(frames).length + 1))
-  })
+      expect(checked).toBe(scenario.extraction !== undefined ? 1 : samples(frames).length + 1)
+    })
+  }
 }

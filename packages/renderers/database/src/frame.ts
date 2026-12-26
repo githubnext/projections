@@ -65,10 +65,18 @@ export interface FrameTag {
   opacity: number
   label: {from: string; to: string; mix: number}
 }
+/** A namespace's box round its tables, and how present it is. */
+export interface FrameGroup {
+  name: string
+  box: SchemaBox
+  opacity: number
+}
 export interface SchemaFrame {
   mode: SchemaLayoutMode
   width: number
   height: number
+  /** The namespaces' boxes, when the schema groups its tables by namespace. */
+  groups?: FrameGroup[]
   tables: FrameTable[]
   links: FrameLink[]
   tags: FrameTag[]

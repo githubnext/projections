@@ -714,7 +714,7 @@ function drawnLinks(view: Element) {
   return issues
 }
 
-for (const name of ['prisma-shop', 'django-library']) {
+for (const name of ['prisma-shop', 'django-library', 'sql-commerce']) {
   for (const width of [1440, 390]) {
     test(`${name} at ${width}px: scrubbed both ways in 1% steps, every link leaves and enters its tables' sides, never doubles back, and its head touches the border`, async ({
       page,
@@ -734,7 +734,7 @@ for (const name of ['prisma-shop', 'django-library']) {
   }
 }
 
-for (const name of ['prisma-shop', 'django-library']) {
+for (const name of ['prisma-shop', 'django-library', 'sql-commerce']) {
   for (const width of [1440, 390]) {
     test(`${name} at ${width}px in diff mode: the union's links are drafted like a revision's, and every head touches its table's border`, async ({
       page,
@@ -797,3 +797,54 @@ test('an unchanged comparison says No schema changes in the Changes scope, and A
   await expect(state).toHaveCount(0)
   await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
 })
+
+for (const width of [1440, 390]) {
+  test(`sql-commerce at ${width}px: scrubbed both ways in 1% steps, every visible table stays in its namespace's dotted box, and no two boxes overlap`, async ({
+    page,
+  }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({width, height: 900})
+    const [a, b] = story('sql-commerce')
+    const namespaces = Object.fromEntries(
+      [...a.entities, ...b.entities].flatMap(entity => {
+        const name = (entity.data as {namespace?: unknown} | undefined)?.namespace
+        return typeof name === 'string' ? [[entity.id, name]] : []
+      }),
+    )
+    const renderer = await openRenderer(page, {renderer: 'database', before: a, after: b, progress: 0, comparisonMode: 'animated'})
+    const issues = new Set<string>()
+    await renderer.scrub(samples(100, {roundTrip: true}), async progress => {
+      const found = await renderer.frame.locator('.database-view').evaluate((view, names) => {
+        const problems: string[] = []
+        const boxes = new Map(
+          [...view.querySelectorAll<SVGRectElement>('.database-group-edge')]
+            .filter(rect => Number(rect.getAttribute('opacity')) > 0.05)
+            .map(rect => [rect.dataset.namespace ?? '', rect.getBoundingClientRect()]),
+        )
+        const within = (inner: DOMRect, outer: DOMRect) =>
+          inner.left >= outer.left - 0.5 &&
+          inner.right <= outer.right + 0.5 &&
+          inner.top >= outer.top - 0.5 &&
+          inner.bottom <= outer.bottom + 0.5
+        for (const card of view.querySelectorAll<HTMLElement>('.database-table')) {
+          const name = names[card.dataset.entityId ?? '']
+          if (!name || Number(getComputedStyle(card).opacity) < 0.05) continue
+          const box = boxes.get(name)
+          if (!box) problems.push(`${card.dataset.entityId} has no ${name} box`)
+          else if (!within(card.getBoundingClientRect(), box)) problems.push(`${card.dataset.entityId} is outside its ${name} box`)
+        }
+        const listed = [...boxes]
+        for (const [index, [name, box]] of listed.entries()) {
+          for (const [other, next] of listed.slice(index + 1)) {
+            if (box.left < next.right && next.left < box.right && box.top < next.bottom && next.top < box.bottom) {
+              problems.push(`${name} and ${other} overlap`)
+            }
+          }
+        }
+        return problems
+      }, namespaces)
+      for (const issue of found) issues.add(`${issue} at ${progress}`)
+    })
+    expect([...issues].slice(0, 12)).toEqual([])
+  })
+}

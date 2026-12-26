@@ -2,8 +2,10 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {layoutStates} from './layout.js'
+import {frameGroups} from './group-frames.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
-import {selfLoopRoom} from './links.js'
+import {isBracket, loopRoom} from './brackets.js'
+import {selfLoopClearance} from './constants.js'
 import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
@@ -151,12 +153,19 @@ export function createDatabaseDiff(
   return {
     frame: {
       mode,
-      width: layout.width + (selfLinks && mode === 'columns' ? selfLoopRoom : 0),
+      // A bracket's upright, on its track, past the cards (`bracketReach`).
+      width: Math.max(
+        layout.width + (mode === 'columns' ? loopRoom(selfLinks) : 0),
+        ...links
+          .filter(link => isBracket(link, link.sides, mode))
+          .map(link => Math.max(...link.points.map(point => point.x)) + selfLoopClearance),
+      ),
       height: layout.height,
       tables,
       links,
       tags,
       stage: {from: 0, to: 0, mix: 0},
+      groups: frameGroups([layout], [analysis.union], {from: 0, to: 0, mix: 0}, tables),
     },
     layout,
     tagStages: [

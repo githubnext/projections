@@ -96,6 +96,13 @@
       "after": "fixtures/sql-circulation-after.json"
     },
     {
+      "id": "sql-commerce",
+      "title": "SQL schemas: tables grouped by schema",
+      "description": "A storefront's PostgreSQL schema.sql across four schemas, read by sql-schema: organizations, users and their tokens in the default schema, and catalog, billing, fulfillment and audit, each in a box of its own, laid out by its own keys, with keys between schemas running between the boxes. tax_rates moves from billing to catalog (its ID names its schema, so it is removed from one and added to the other, and invoice_lines' key follows it), and billing gains payment_methods, which payments now reference.",
+      "before": "fixtures/sql-commerce-before.json",
+      "after": "fixtures/sql-commerce-after.json"
+    },
+    {
       "id": "prisma-licensing",
       "title": "Prisma: tables that reference each other",
       "description": "Users, licenses and stores reference each other (a user's current license and the license's user, a store's owner and the user's home store), as licensing schemas often do; a refunds table arrives. Every link still runs between ranks or in the left lanes, never behind a card.",

@@ -114,6 +114,8 @@ export interface TextSizer {
    * heights above count them.
    */
   lines: (role: TextRole, text: string, width: number, fits: boolean, area?: TextArea) => string[]
+  /** How wide `text` is in the font of `role`, on one line. */
+  width: (role: TextRole, text: string) => number
 }
 
 /**
@@ -196,6 +198,7 @@ export function createTextSizer(
   }
   return {
     edge: chrome.edge,
+    width,
     cardNeed: (card, ids) =>
       Math.ceil(
         Math.max(

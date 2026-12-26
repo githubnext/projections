@@ -1,8 +1,9 @@
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {TextSizer} from './text.js'
-import {slotMiddle} from './constants.js'
+import {bandTolerance, slotMiddle} from './constants.js'
 import {anchor, cardHeight, keepOrder, orderRanks, rowGeometry, type Geometry} from './geometry.js'
 import {schemaMetrics, type SchemaBox, type SchemaLayout, type SchemaLink, type SchemaModel, type SchemaPoint} from './schema.js'
+import {bandSpacing, crossesNamespaces, headroom, type Bands} from './groups.js'
 
 /** A long link's slot in a rank it crosses, from the dependent's rank to the principal's. */
 type Waypoints = Map<string, {rank: number; y: number}[]>
@@ -17,6 +18,9 @@ interface Placement {
   waypoints: Waypoints
   /** Where crossing links pass a rank (`CrossingPolicy`). */
   crossings: CrossingPolicy
+  /** The namespaces' bands (`groups.ts`), and the top of each: a namespace's cards start no higher. */
+  bands?: Bands | undefined
+  tops: ReadonlyMap<string, number>
 }
 
 /**
@@ -44,12 +48,14 @@ const origin: SchemaBox = {x: 0, y: 0, width: 0, height: 0}
 
 /** Places one rank's cards near the rows they reference, in that order, without overlapping; returns the runs they take. */
 function placeRank(placement: Placement, cards: readonly string[], rank: number, top = 0): [number, number][] {
-  const {model, geometry, cardWidth, later, tables} = placement
+  const {model, geometry, cardWidth, later, tables, bands, tops} = placement
+  // A key between two namespaces pulls neither table: each namespace keeps its own shape.
+  const together = (link: SchemaLink) => !bands || !crossesNamespaces(model, link)
   const {rankGap, tableGap, clearance} = schemaMetrics
   const placed = cards.map(table => {
     // A card's rows reach toward the rows they link in earlier ranks: as a dependent, or as the principal of a link
     // running back.
-    const pulls = model.links.flatMap(link => {
+    const pulls = model.links.filter(together).flatMap(link => {
       if (link.dependent === table && model.rank.get(link.principal)! < rank) {
         return [previousY(placement, link, rank) - anchor(geometry, origin, table, link.dependentColumn)]
       }
@@ -72,9 +78,11 @@ function placeRank(placement: Placement, cards: readonly string[], rank: number,
     later,
   )
   placed.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  if (bands) placed.sort((a, b) => bands.order.indexOf(bands.groupOf(a.id)) - bands.order.indexOf(bands.groupOf(b.id)))
   let cursor = top
   const occupied: [number, number][] = []
   for (const card of placed) {
+    if (bands) cursor = Math.max(cursor, tops.get(bands.groupOf(card.id)) ?? 0)
     const y = Number.isNaN(card.desired) ? cursor : Math.max(cursor, card.desired)
     tables.set(card.id, {x: rank * (cardWidth + rankGap), y, width: cardWidth, height: card.height})
     occupied.push([y - clearance, y + card.height + clearance])
@@ -121,6 +129,7 @@ export function columnsLayout(
   sizer: TextSizer,
   later?: ReadonlyMap<string, number>,
   policy: CrossingPolicy = 'nearest',
+  bands?: Bands,
 ): SchemaLayout {
   const {rankGap, waypoint} = schemaMetrics
   const geometry = rowGeometry(model, cardWidth, sizer)
@@ -134,7 +143,7 @@ export function columnsLayout(
     })
   }
   const routes = new Map<string, SchemaPoint[]>()
-  const waypoints: Waypoints = new Map()
+  let waypoints: Waypoints = new Map()
   // Long links reserve a slot in every rank they cross, so they never pass through a card: from the dependent's rank to
   // the principal's, which is usually earlier, but later for a link running back (see `layerDepths`).
   const passing: {link: SchemaLink; rank: number}[] = []
@@ -142,13 +151,40 @@ export function columnsLayout(
     const [from, to] = [model.rank.get(link.dependent)!, model.rank.get(link.principal)!]
     for (let rank = Math.min(from, to) + 1; rank < Math.max(from, to); rank++) passing.push({link, rank})
   }
-  const placement: Placement = {model, geometry, cardWidth, later, tables, waypoints, crossings: policy}
-  for (let rank = 0; rank < ranks.length; rank++) {
-    const crossing = passing.filter(item => item.rank === rank).map(({link}) => link)
-    // Above: the band of the rank's crossing links, and the clearance a card keeps from a link.
-    const band = policy === 'above' && crossing.length ? crossing.length * waypoint + schemaMetrics.clearance : 0
-    const occupied = placeRank(placement, ranks[rank]!, rank, band)
-    slotCrossings(placement, crossing, rank, occupied)
+  // With namespaces, each band starts below the one before it, room for its heading between them. A band's cards are
+  // pulled only by its own keys, and placed after those of the bands above it in each rank, so its place depends on
+  // theirs alone: each pass settles the next band, and the bands settle in as many passes as there are.
+  const tops = new Map<string, number>()
+  const run = () => {
+    tables.clear()
+    waypoints = new Map()
+    const placement: Placement = {model, geometry, cardWidth, later, tables, waypoints, crossings: policy, bands, tops}
+    for (let rank = 0; rank < ranks.length; rank++) {
+      const crossing = passing.filter(item => item.rank === rank).map(({link}) => link)
+      // Above: the band of the rank's crossing links, and the clearance a card keeps from a link.
+      const band = policy === 'above' && crossing.length ? crossing.length * waypoint + schemaMetrics.clearance : 0
+      const occupied = placeRank(placement, ranks[rank]!, rank, band)
+      slotCrossings(placement, crossing, rank, occupied)
+    }
+  }
+  run()
+  for (let pass = 0; pass <= (bands?.order.length ?? -1); pass++) {
+    if (!bands) break
+    let moved = false
+    let reach: number | undefined
+    let above = ''
+    for (const group of bands.order) {
+      const boxes = [...tables].filter(([id]) => bands.groupOf(id) === group).map(([, box]) => box)
+      if (!boxes.length) continue
+      const top = reach === undefined ? headroom(group) : reach + bandSpacing(above, group)
+      const shift = top - (tops.get(group) ?? 0)
+      if (Math.abs(shift) > bandTolerance) moved = true
+      tops.set(group, top)
+      reach = Math.max(...boxes.map(box => box.y + box.height)) + shift
+      above = group
+    }
+    if (!moved) break
+    run()
   }
   // Runs above the first card may be negative; shift the whole layout so it starts at zero.
   const top = Math.min(0, ...[...tables.values()].map(box => box.y), ...[...waypoints.values()].flat().map(point => point.y - waypoint / 2))

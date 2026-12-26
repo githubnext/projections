@@ -13,9 +13,11 @@ import type {MeasureText, TextArea, TextChrome, TextRole} from './text.js'
 import type {SchemaLayout, SchemaModel} from './schema.js'
 import {fader} from './fading.js'
 import type {SchemaFrame} from './frame.js'
-import {selfLoopRoom, stageLinkShapes} from './links.js'
+import {stageLinkShapes} from './links.js'
+import {bracketReach, isBracket, loopRoom} from './brackets.js'
 import {drawnParts, fades, stagedModels, tagOrder} from './stages.js'
 import {frameTables, frameTags, type Placed, type Staged} from './interpolate.js'
+import {frameGroups} from './group-frames.js'
 import {frameLinks} from './interpolate-links.js'
 
 export interface DatabaseTransition {
@@ -83,7 +85,15 @@ export function createDatabaseTransition(
     const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)!
     return link.dependent === link.principal
   })
-  const width = Math.max(...layouts.map(layout => layout.width)) + (selfLinks && mode === 'columns' ? selfLoopRoom : 0)
+  // Every bracket's upright, in each stage, on its track (`bracketReach`).
+  const brackets = [...shapes].flatMap(([key, stages]) => {
+    const link = models.map(stage => stage.links.find(item => item.key === key)).find(Boolean)
+    return link ? stages.flatMap(shape => (shape && isBracket(link, shape.sides, shape.mode) ? [shape] : [])) : []
+  })
+  const width = Math.max(
+    Math.max(...layouts.map(layout => layout.width)) + (mode === 'columns' ? loopRoom(selfLinks) : 0),
+    bracketReach(brackets),
+  )
   const height = Math.max(...layouts.map(layout => layout.height))
 
   const transition = ((progress: number): SchemaFrame => {
@@ -93,7 +103,7 @@ export function createDatabaseTransition(
     const tables = frameTables(staged, t, stage, placed)
     const links = frameLinks(staged, t, stage, tables, placed)
     const tags = frameTags(staged, t, stage)
-    return {mode, width, height, tables, links, tags, stage}
+    return {mode, width, height, tables, links, tags, stage, groups: frameGroups(layouts, models, stage, tables)}
   }) as DatabaseTransition
   transition.timeline = timeline
   transition.models = models

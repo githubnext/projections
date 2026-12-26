@@ -1,0 +1,33 @@
+/*
+ * A namespace's box (groups-view.tsx): a dotted outline, as the kit draws a boundary, under the relationships; its
+ * heading over them, on a halo of the stage. Neutral whatever its tables' changes (decision 0025).
+ */
+.database-groups {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.database-group-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: var(--stroke);
+  stroke-dasharray: 1.5 3;
+  stroke-linecap: round;
+  rx: var(--projections-radius-lg);
+}
+.database-group-heading {
+  font-size: var(--projections-font-size-xs);
+  paint-order: stroke;
+  stroke: var(--stage);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+.database-group-name {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.database-group-kind {
+  fill: var(--muted);
+}

@@ -1,4 +1,5 @@
 import {lerp, lerpBox, smooth} from './fading.js'
+import {morphGroups} from './group-frames.js'
 import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {sideX} from './links.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
@@ -162,6 +163,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
         return {...link, points: carried(link, start!, end!), opacity: link.opacity * leaving(mix)}
       }),
   ]
+  const groups = morphGroups(from.groups, to.groups, mix, tables)
   const tagMove = {origin: from, to: to.tags.map(tag => tag.change.id), mix}
   return {
     ...to,
@@ -169,6 +171,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     height: lerp(from.height, to.height, mix),
     tables,
     links,
+    groups,
     tags: morphTags(from.tags, to.tags, mix),
     tagMove,
   }

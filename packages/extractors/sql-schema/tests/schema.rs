@@ -14,6 +14,85 @@ fn write(root: &Path, path: &str, text: impl AsRef<[u8]>) {
     fs::write(full, text).unwrap();
 }
 
+#[test]
+fn sqlite_single_quoted_rename_targets_are_identifiers_in_expressions() {
+    for (target, expected) in [("'renamed'", r#""renamed""#), ("'a\"b'", r#""a""b""#), ("'a''b'", r#""a'b""#)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE t(x INTEGER, CHECK (x > 0));
+CREATE INDEX ix ON t(x) WHERE x <> 'x';
+ALTER TABLE t RENAME COLUMN x TO {target};"
+                ),
+            )],
+            json!({"dialect":"sqlite"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let actual = target[1..target.len() - 1].replace("''", "'");
+        assert!(
+            entities(&extraction)
+                .values()
+                .any(|item| item["kind"] == "column" && item["label"] == actual)
+        );
+        assert_eq!(constraint(&extraction, "t", "ix").unwrap()["data"]["columns"], json!([actual]));
+        let items = entities(&extraction);
+        let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+        assert_eq!(check["data"]["expression"], format!("{expected} > 0"));
+        assert_eq!(
+            constraint(&extraction, "t", "ix").unwrap()["data"]["where"],
+            format!("{expected} <> 'x'")
+        );
+    }
+}
+
+#[test]
+fn sqlite_quoted_targets_bind_generated_columns_and_expression_indexes() {
+    for (target, expected) in [("'r'", r#""r""#), ("''", r#""""#)] {
+        for again in [false, true] {
+            let next = if again {
+                format!("ALTER TABLE t RENAME COLUMN {target} TO z;")
+            } else {
+                String::new()
+            };
+            let sql = format!(
+                "CREATE TABLE t(x INT, y INT GENERATED ALWAYS AS (x+1), CHECK(x>0));
+CREATE INDEX e ON t(x+1);
+ALTER TABLE t RENAME COLUMN x TO {target};
+{next}"
+            );
+            let (extraction, diagnostics) = extract(&[("schema.sql", sql)], json!({"dialect":"sqlite"}));
+            assert!(diagnostics.is_empty(), "{diagnostics}");
+            let column = if again { "z" } else { expected };
+            let items = entities(&extraction);
+            assert_eq!(items["column:table%3At/y"]["data"]["generated"], format!("{column}+1"));
+            assert_eq!(
+                constraint(&extraction, "t", "e").unwrap()["data"]["expression"],
+                format!("{column}+1")
+            );
+            let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+            assert_eq!(check["data"]["expression"], format!("{column}>0"));
+        }
+    }
+}
+
+#[test]
+fn sqlite_renames_the_quoted_reference_again_but_not_the_matching_literal() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t(x TEXT, CHECK (x <> 'middle'));
+ALTER TABLE t RENAME COLUMN x TO 'middle';
+ALTER TABLE t RENAME COLUMN 'middle' TO final_name;",
+        )],
+        json!({"dialect":"sqlite"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let items = entities(&extraction);
+    let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+    assert_eq!(check["data"]["expression"], "final_name <> 'middle'");
+}
+
 /// The extraction of `files` with `inputs`, and its diagnostics.
 fn extract(files: &[(&str, impl AsRef<[u8]>)], inputs: Value) -> (Value, String) {
     let root = tempfile::tempdir().unwrap();

@@ -25,7 +25,12 @@ pub(crate) fn rename(table: &mut Table, dialect: Dialect, from: &Ident, to: &Ide
         return;
     }
     let parser = dialect.parser();
-    let replacement = to.to_string();
+    // SQLite accepts a string token in the DDL name slot, but not as a column reference.
+    let replacement = if dialect == Dialect::Sqlite && to.quote_style == Some('\'') {
+        Ident::with_quote('"', &to.value).to_string()
+    } else {
+        to.to_string()
+    };
     let table_name = unquoted(split(&table.name).1);
     let from = name(from, dialect);
     let same = |left: &str, right: &str| crate::schema::same(left, right, table.case_insensitive);

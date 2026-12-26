@@ -375,6 +375,38 @@ mod windows {
     }
 
     #[test]
+    fn absolute_targets_near_the_legacy_path_limit_read_as_the_standard_library_reads_them() {
+        use std::os::windows::fs::symlink_file;
+        let root = tempfile::tempdir().unwrap();
+        let drive: String = root.path().to_str().unwrap().chars().take(3).collect();
+        let mut targets = Vec::new();
+        // The verbatim spelling `\\?\` + target, with its NUL, is 259 to 262 UTF-16 units: either side of 260.
+        for units in 254..=257 {
+            for filler in ["a", "é", "𝄞"] {
+                let mut name = String::new();
+                while drive.encode_utf16().count() + name.encode_utf16().count() + filler.encode_utf16().count() <= units {
+                    name.push_str(filler);
+                }
+                while drive.encode_utf16().count() + name.encode_utf16().count() < units {
+                    name.push('b');
+                }
+                targets.push(format!("{drive}{name}"));
+            }
+        }
+        // A spelling Windows normalizes (a trailing dot) stays verbatim.
+        targets.push(format!("{drive}trailing."));
+        for (index, target) in targets.iter().enumerate() {
+            let name = format!("link{index}");
+            symlink_file(target, root.path().join(&name)).unwrap();
+            assert_eq!(
+                read_link_beneath(root.path(), &name).unwrap(),
+                fs::read_link(root.path().join(&name)).unwrap(),
+                "{target}"
+            );
+        }
+    }
+
+    #[test]
     fn a_directory_turned_into_a_mount_point_while_the_walk_holds_it_is_never_followed() {
         let outside = tempfile::tempdir().unwrap();
         fs::write(outside.path().join("secret.txt"), "outside").unwrap();

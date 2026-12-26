@@ -119,14 +119,42 @@ fn machine_go(cx: &Context, extractor: &str, helper: &Path, environment: &BTreeM
     }
 }
 
-/// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-/// on disk. No `go` inside them runs ([`resolve`]).
+/// The directories holding the examined repository, canonical, which no `go` inside runs ([`resolve`]): its root and
+/// the working checkout, where there are any on disk; with a commit read from Git objects, which has neither, every
+/// working tree of the repository whose objects they are; and the directory the extractor runs in, which is the
+/// repository's in that mode.
 fn repositories(cx: &Context) -> Vec<PathBuf> {
-    ["root", "checkout"]
+    let repository = &cx.request()["repository"];
+    let mut directories: Vec<PathBuf> = ["root", "checkout"]
         .iter()
-        .filter_map(|key| cx.request()["repository"][*key].as_str())
-        .filter_map(|directory| Path::new(directory).canonicalize().ok())
-        .collect()
+        .filter_map(|key| repository[*key].as_str())
+        .map(PathBuf::from)
+        .collect();
+    if let Some(git) = repository["git"]["directory"].as_str() {
+        directories.extend(working_trees(Path::new(git)));
+    }
+    directories.extend(std::env::current_dir());
+    directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect()
+}
+
+/// The working trees of the repository whose common Git directory is `common`: the main one, which holds it as its
+/// `.git`, and each linked one, whose `.git` file its `worktrees/<name>/gitdir` names.
+fn working_trees(common: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    if common.file_name().is_some_and(|name| name == ".git")
+        && let Some(main) = common.parent()
+    {
+        found.push(main.to_path_buf());
+    }
+    let linked = std::fs::read_dir(common.join("worktrees")).into_iter().flatten().flatten();
+    for entry in linked {
+        if let Ok(gitdir) = std::fs::read_to_string(entry.path().join("gitdir"))
+            && let Some(tree) = Path::new(gitdir.trim()).parent()
+        {
+            found.push(tree.to_path_buf());
+        }
+    }
+    found
 }
 
 /// Why `extractor`'s program failed: the failure it reported, else that it failed, its error the first one, whose whole
@@ -221,6 +249,23 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
         }
+    }
+
+    #[test]
+    fn a_commits_working_trees_are_the_main_and_each_linked_one() {
+        let scratch = Scratch::temporary("go-trees").unwrap();
+        let common = scratch.0.join("main/.git");
+        let linked = scratch.0.join("feature");
+        fs::create_dir_all(common.join("worktrees/feature")).unwrap();
+        fs::create_dir_all(&linked).unwrap();
+        fs::write(
+            common.join("worktrees/feature/gitdir"),
+            format!("{}\n", linked.join(".git").display()),
+        )
+        .unwrap();
+        assert_eq!(working_trees(&common), [scratch.0.join("main"), linked]);
+        // A bare repository has no main working tree.
+        assert_eq!(working_trees(&scratch.0.join("bare.git")), Vec::<PathBuf>::new());
     }
 
     #[test]

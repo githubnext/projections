@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -145,4 +146,23 @@ func TestACommitGivenAsGitObjectsIsReadFromItsTree(t *testing.T) {
 	refused(t, err, "is not a file of the examined revision")
 	_, err = request.ReadBytes("missing.go", 1024)
 	refused(t, err, "is not a file of the examined revision")
+}
+
+func TestReadsFromSeveralGoroutinesShareOneListing(t *testing.T) {
+	root := t.TempDir()
+	write(t, root, map[string]string{"a.go": "package a\n", "b.go": "package b\n"})
+	request := readRequest(t, map[string]any{"mode": "materialized", "root": root})
+	var group sync.WaitGroup
+	for range 8 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for _, name := range []string{"a.go", "b.go"} {
+				if _, err := request.ReadText(name); err != nil {
+					t.Error(err)
+				}
+			}
+		}()
+	}
+	group.Wait()
 }

@@ -62,9 +62,19 @@ func TestACaseSplitsWordsAsORMsDo(t *testing.T) {
 		{PascalCase, "über_name", "ÜberName"},
 		{CamelCase, "Ärger_größe", "ärgerGröße"},
 		{KeepCase, "Order_Line", "Order_Line"},
+		// A character whose case is more than one character expands, as Unicode's special casing says.
+		{PascalCase, "ßeta", "SSeta"},
+		{SnakeCase, "İtem", "i\u0307tem"},
+		{PascalCase, "ﬁle_name", "FIleName"},
 	} {
 		if got := given.c.Apply(given.name); got != given.want {
 			t.Errorf("%s is %s, not %s", given.name, got, given.want)
 		}
+	}
+}
+
+func TestNamesBeyondASCIIAreReadACharacterAtATime(t *testing.T) {
+	if got := initialisms("UserIDÜber"); got != "UserIdÜber" {
+		t.Errorf("%s", got)
 	}
 }

@@ -136,6 +136,57 @@ fn without_the_machines_go_it_fails_and_never_runs_the_repositorys() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// A commit read from Git objects has no root or checkout on disk, but its repository's working tree is still the
+/// repository's: a `go` there, on PATH, never runs.
+#[cfg(unix)]
+#[test]
+fn from_git_objects_a_go_in_the_working_tree_never_runs() {
+    use std::process::Command;
+    let root = scratch(&[("main.go", "package main\n")]);
+    let git = |args: &[&str]| {
+        let output = Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(&root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "--quiet", "--template="]);
+    git(&["add", "--all"]);
+    git(&["commit", "--quiet", "-m", "models"]);
+    let tree = git(&["rev-parse", "HEAD^{tree}"]);
+    let bin = root.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join("go"), "#!/bin/sh\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(bin.join("go"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let request = json!({"protocolVersion": 0,
+        "projection": {"id": "schema", "definition": {"id": "schema", "extractor": ID, "inputs": {}}},
+        "repository": {"mode": "git-objects", "git": {"directory": root.join(".git"), "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false}},
+        "capabilities": {"trusted": false, "network": false}});
+    let cx = Context::new(ID, request)
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]))
+        .with_tools(|_| unreachable!("no Go runs"));
+    let failed = projections_extractor_sdk::Failed::summarized(&collect(&cx).unwrap_err(), projections_extractor_sdk::Summaries::Sdk);
+    assert!(failed.first.unwrap().message.contains("only inside the repository"));
+    fs::remove_dir_all(&root).unwrap();
+}
+
 /// A revision without Go source, or without the paths the definition names, has no schema, and the program, which would
 /// need Go, never runs, unless the inputs leave it to the program.
 #[test]

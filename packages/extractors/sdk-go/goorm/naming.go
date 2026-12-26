@@ -6,6 +6,7 @@ package goorm
 
 import (
 	"strings"
+	"unicode/utf8"
 )
 
 // Mapper is an xorm name mapper.
@@ -145,9 +146,9 @@ scan:
 				continue scan
 			}
 		}
-		character := []rune(rest)[0]
+		character, size := utf8.DecodeRuneInString(rest)
 		text.WriteRune(character)
-		rest = rest[len(string(character)):]
+		rest = rest[size:]
 	}
 	return text.String()
 }

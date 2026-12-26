@@ -17,6 +17,10 @@ const maxReadBytes = 32 * 1024 * 1024
 // objectsLock is held while a request opens its Git objects, so goroutines asking at once share one reader.
 var objectsLock sync.Mutex
 
+// revisionLock is held while a request lists the revision's own files for its reads, and while a read looks the list up,
+// so goroutines reading at once list it once and see it whole.
+var revisionLock sync.Mutex
+
 // ReadBytes is the bytes of relative, a file of the revision (a path in the project, `/`-separated), at most max. It is
 // never read through a symlink, and only when it is one of the revision's own files ([Request.Files], with the build
 // outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a checkout
@@ -92,8 +96,11 @@ func (r *Request) gitObjects() (*gitObjects, error) {
 }
 
 // revisionFiles is the revision's own files, repository-relative, with the build outputs the definition declares: what
-// [Request.Files] lists, before it narrows them to the project and the scope. Listed once.
+// [Request.Files] lists, before it narrows them to the project and the scope. Listed once, whichever goroutine asks
+// first; it is never changed after.
 func (r *Request) revisionFiles() (map[string]bool, error) {
+	revisionLock.Lock()
+	defer revisionLock.Unlock()
 	if r.revision != nil {
 		return r.revision, nil
 	}

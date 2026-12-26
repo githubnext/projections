@@ -64,7 +64,7 @@ func capitalized(word string) string {
 	if size == 0 {
 		return ""
 	}
-	return strings.ToUpper(string(first)) + word[size:]
+	return upper(first) + word[size:]
 }
 
 func lowercase(c rune) bool {
@@ -94,7 +94,7 @@ func caseWords(name string) []string {
 			words = append(words, word.String())
 			word.Reset()
 		}
-		word.WriteString(strings.ToLower(string(c)))
+		word.WriteString(lower(c))
 	}
 	if word.Len() > 0 {
 		words = append(words, word.String())

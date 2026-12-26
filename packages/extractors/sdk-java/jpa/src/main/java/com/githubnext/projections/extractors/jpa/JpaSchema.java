@@ -195,8 +195,8 @@ public final class JpaSchema {
      * The project's source files to scan among {@code files}, in order of code point: those the selections
      * {@code sources} ({@link JpaSchemaOptions#sources}) name, or discovery finds without them, less those the globs
      * {@code exclude} match. Both are checked first, as {@code inputs.sources} and {@code inputs.exclude} are. A
-     * selection
-     * the revision lacks is recorded as a missing anchor of the subject.
+     * selection the revision lacks is recorded as a missing anchor of the subject; the files stage also lists it as a
+     * missing input when the revision has another.
      *
      * @param request the request whose revision has the files
      * @param files the project's files, relative to it

@@ -135,8 +135,12 @@ class InterpreterTest(unittest.TestCase):
                 file.write("#!/bin/sh\n")
             caller = os.getcwd()
             os.chdir(scratch)
-            self.addCleanup(os.chdir, caller)
-            self.assertEqual(resolve("python3", "tools", []), os.path.join(scratch, "tools", "python3"))
+            # Back out before the directory goes: Windows won't remove the working directory.
+            try:
+                found = resolve("python3", "tools", [])
+            finally:
+                os.chdir(caller)
+            self.assertEqual(found, os.path.join(scratch, "tools", "python3"))
 
 
 if __name__ == "__main__":

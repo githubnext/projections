@@ -36,9 +36,10 @@ request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
 Stdout is then only log, like stderr: it's never stopped for its length, the
 runner adds it to the run's log after stderr, and a failure shows its start and
 end, saying how many bytes it left out between them. To write diagnostics, use
-your SDK's `log` helper (TypeScript `log()`), which always writes to stderr, or
-write to stderr yourself. A warning that should be shown with the projection is
-`warn()`'s, reported in the extraction.
+your SDK's `log` helper, which always writes to stderr: TypeScript and Python
+`log()`, Go `Log`, Java `Extractor.log()` and C# `Extractor.Log()`; in Rust,
+`eprintln!`. A warning that should be shown with the projection is `warn()`'s,
+reported in the extraction.
 
 While the extractor runs, the runner watches the directory and stops the run as
 soon as it holds anything but `extraction.json` and `extraction.json.tmp`, each

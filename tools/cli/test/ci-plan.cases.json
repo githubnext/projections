@@ -438,12 +438,13 @@
       }
     },
     {
-      "name": "The Java libraries that read a revision run the platforms without a label, macOS's checks among them, where the SDK refuses their reads before Java 24 and their tests assert it",
+      "name": "The Java libraries that read a revision, and spring's manifest, run macOS, Windows and WebKit without a label, macOS's Node part and windows-node among them, where on Java 17 to 21 the SDK refuses to read a revision on disk and their tests assert it",
       "each": true,
       "files": [
         "packages/extractors/sdk-java/spring/src/test/java/com/githubnext/projections/extractors/spring/GoldenTest.java",
         "packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/SpringDi.java",
-        "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java"
+        "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java",
+        "packages/extractors/sdk-java/spring/pom.xml"
       ],
       "expect": {
         "full": false,

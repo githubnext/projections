@@ -510,15 +510,20 @@ test("test runs a Java project's tests on its floor JDK too, apart from the newe
   const saved = {x64: process.env.JAVA_HOME_17_X64, arm: process.env.JAVA_HOME_17_AARCH64}
   const planned = () =>
     testPlan(workspaceRoot, {target: 'packages/extractors/sdk-java', filter: 'GoldenTest'}).runs.map(run => run.command.argv.join(' '))
+  const withFloor = [
+    'java Build.java test GoldenTest',
+    `${join('/jdk', '17', 'bin', 'java')} Build.java test --out build/java-17 GoldenTest`,
+  ]
   try {
     delete process.env.JAVA_HOME_17_X64
     delete process.env.JAVA_HOME_17_AARCH64
     assert.deepEqual(planned(), ['java Build.java test GoldenTest'])
+    // setup-java names the JDK by the runner's architecture: x64 (Linux, Windows) or Arm (macOS).
+    process.env.JAVA_HOME_17_X64 = join('/jdk', '17')
+    assert.deepEqual(planned(), withFloor)
+    delete process.env.JAVA_HOME_17_X64
     process.env.JAVA_HOME_17_AARCH64 = join('/jdk', '17')
-    assert.deepEqual(planned(), [
-      'java Build.java test GoldenTest',
-      `${join('/jdk', '17', 'bin', 'java')} Build.java test --out build/java-17 GoldenTest`,
-    ])
+    assert.deepEqual(planned(), withFloor)
   } finally {
     if (saved.x64 === undefined) delete process.env.JAVA_HOME_17_X64
     else process.env.JAVA_HOME_17_X64 = saved.x64

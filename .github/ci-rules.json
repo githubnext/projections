@@ -158,7 +158,7 @@
       }
     },
     "java-os-specific": {
-      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, jpa), and their tests: what macOS checks beyond Linux for Java, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or are refused before Java 24, which the libraries' tests assert",
+      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, jpa), and their tests: what macOS checks beyond Linux for Java, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or from a revision on disk are refused on Java 17 to 21, which the libraries' tests assert",
       "when": {
         "changes": [
           "packages/extractors/sdk-java/extractor/src/main/java22/**",

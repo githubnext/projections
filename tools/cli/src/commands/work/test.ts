@@ -110,7 +110,7 @@ function goTest(unit: Unit, filter: string | undefined): Run {
 
 /**
  * A Java project's tests, by its own JDK-only build (`java Build.java test`), those whose name holds `filter`; and again
- * on the floor JDK where CI installed it, where macOS and Windows refuse every read, as the libraries' tests then assert.
+ * on the floor JDK where CI installed it, where macOS and Windows refuse to read a revision on disk, as the libraries' tests then assert.
  */
 function javaTests(unit: Unit, filter: string | undefined): Run[] {
   const filtered = filter === undefined ? [] : [filter]

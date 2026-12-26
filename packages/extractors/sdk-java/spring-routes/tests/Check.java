@@ -28,8 +28,11 @@ import javax.tools.ToolProvider;
  * reports every port they bind. It exits with 1 when a check fails, and then keeps the applications' output.
  */
 public final class Check {
-    /** An older one, and the two that {@code spring-di}'s fixture is built with. */
-    private static final List<String> VERSIONS = List.of("3.4.5", "3.5.16", "4.1.2");
+    /**
+     * Two older ones, the first of which leaves it to the reader to stop the web server, and the two that
+     * {@code spring-di}'s fixture is built with.
+     */
+    private static final List<String> VERSIONS = List.of("3.1.12", "3.4.5", "3.5.16", "4.1.2");
 
     /**
      * The routes of the application in {@code fixtures/web}, in order, without the {@code com.example.} of its classes.
@@ -49,6 +52,7 @@ public final class Check {
             GET /cart -> catalog.CartController.cart() at CartController.java:cart
             GET /catalog -> catalog.CatalogController.catalog() at CatalogController.java:catalog
             GET /clock -> shop.Declared$ClockController.clock() at Declared.java:clock
+            ANY /clock/proxy -> shop.Declared$ClockController.clock() at Declared.java:clock
             GET /conditions params=[!debug, mode=full, size!=0] headers=[!X-Old, X-Client, X-Level!=1, X-Region=eu] -> shop.ConditionsController.narrow() at ConditionsController.java:narrow
             GET /conditions produces=[application/json] params=[!debug] -> shop.ConditionsController.json() at ConditionsController.java:json
             GET /conditions produces=[application/xml] params=[!debug] -> shop.ConditionsController.xml() at ConditionsController.java:xml
@@ -64,8 +68,12 @@ public final class Check {
             GET /reports -> shop.ReportsController.reports() at ReportsController.java:reports
             GET /reports/daily -> shop.HomeController.daily() at HomeController.java:daily
             GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant north] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
-            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant south] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Condition -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Styled [TenantRoutes.Styled] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Tenant shop.TenantRoutes$$Lambda -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=shop.TenantRoutes$Tenant tenant alice@abc.example -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@123] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
+            GET /tenant custom=org.springframework.web.servlet.mvc.condition.CompositeRequestCondition [shop.TenantRoutes$Condition && tenant@456] -> shop.TenantRoutes$Handler.tenant() from shop.TenantRoutes$Inherited at TenantRoutes.java:tenant
             DELETE /users/{key} -> shop.UsersController.delete(java.lang.Long) at UsersController.java:delete
             GET /users/{key} -> shop.UsersController.get(java.lang.Object) from shop.CrudController at CrudController.java:get
             """;
@@ -100,13 +108,18 @@ public final class Check {
             mains.Mains$Bootstrapped: %1$s
             mains.Mains$NotWeb: %2$s
             mains.Mains$ParentAndChild: %2$s
-            mains.Mains$ByHand: other ANY /lambda -> mains.Mains.get() from java.util.function.Supplier at Supplier.java:null
+            mains.Mains$ByHand: other ANY /lambda -> mains.Mains.getObject() from org.springframework.beans.factory.ObjectFactory at ObjectFactory.java:null
+            mains.Mains$ByHand: other ANY /newer -> catalog.CartController.cart() at null:null
             mains.Mains$ByHand: other %1$s
             Unpackaged: other GET /unpackaged -> Unpackaged.unpackaged() at Unpackaged.java:unpackaged
             mains.Mains$Retrying: %1$s
+            mains.Mains$Interrupted: %1$s
+            mains.Mains$FallingBack: %1$s
             mains.Mains$Exiting: %1$s
             mains.Mains$Unclosable: %1$s
+            mains.Mains$Locked: %1$s
             mains.Mains$Broken: Spring could not start mains.Mains$Broken: %3$s
+            mains.Mains$Lazy: Spring could not start mains.Mains$Lazy: %3$s
             mains.Mains$Discreet: Spring could not start mains.Mains$Discreet: %3$s
             mains.Mains$Unlucky: Spring could not start mains.Mains$Unlucky: java.lang.NumberFormatException: For input string: "none"
             mains.Mains$Silent: mains.Mains$Silent.main %4$s
@@ -130,6 +143,12 @@ public final class Check {
         List<String> others() {
             return output.stream().filter(line -> line.startsWith("other "))
                     .map(line -> line.substring("other ".length(), line.indexOf(" -> "))).toList();
+        }
+
+        /** What the main classes show, without Spring's own routes and the library's. */
+        List<String> mains() {
+            return output.stream()
+                    .filter(line -> !line.matches(".*: other .* -> (org\\.springframework|shoplib)\\..*")).toList();
         }
 
         long ports() {
@@ -190,8 +209,8 @@ public final class Check {
         compile("plain", List.of("plain"));
         List<String> routes = located(four ? ROUTES + VERSIONED_ROUTES : ROUTES);
 
-        Run shop = probe("web", "routes", "spring.profiles.active=eu", "server.port=0", "management.server.port=0",
-                "com.example.shop.App");
+        Run shop = probe("web", "routes", "spring.profiles.active=eu", "shop.reports=/reports", "server.port=0",
+                "management.server.port=0", "com.example.shop.App");
         expect("the application's routes", routes, shop.application());
         expect("the others, without Actuator's on its own port", OTHER_ROUTES.lines().toList(), shop.others());
         expect("no port, though it and its management server are given theirs", 0L, shop.ports());
@@ -206,8 +225,8 @@ public final class Check {
         expect("control: the application alone changes its database", true, control.log.contains("DATABASE"));
 
         // 8081 is the application's own port, too.
-        Run reversed = probe("web", "routes", "spring.profiles.active=eu", "shop.reversed=true",
-                "management.server.port=8081", "com.example.shop.App");
+        Run reversed = probe("web", "routes", "spring.profiles.active=eu", "shop.reports=/reports",
+                "shop.reversed=true", "management.server.port=8081", "com.example.shop.App");
         expect("controllers registered in reverse: the same routes, in the same order", routes, reversed.application());
         expect("the others, with Actuator's on the application's port", (actuator ? ACTUATOR_ROUTES + OTHER_ROUTES
                 : OTHER_ROUTES).lines().toList(), reversed.others());
@@ -216,17 +235,21 @@ public final class Check {
         Run mains = probe("web", "mains", "server.port=0", "com.example.mains.Mains$Bootstrapped",
                 "com.example.mains.Mains$NotWeb", "com.example.mains.Mains$ParentAndChild",
                 "com.example.mains.Mains$ByHand", "Unpackaged", "com.example.mains.Mains$Retrying",
+                "com.example.mains.Mains$Interrupted", "com.example.mains.Mains$FallingBack",
                 "com.example.mains.Mains$Exiting", "com.example.mains.Mains$Unclosable",
-                "com.example.mains.Mains$Broken", "com.example.mains.Mains$Discreet",
+                "com.example.mains.Mains$Locked", "com.example.mains.Mains$Broken",
+                "com.example.mains.Mains$Lazy", "com.example.mains.Mains$Discreet",
                 "com.example.mains.Mains$Unlucky", "com.example.mains.Mains$Silent",
                 "com.example.mains.Mains$Threaded", "com.example.mains.Mains$Augmented",
                 "com.example.shoplib.StatusController");
-        expect("other main classes", located(MAINS), mains.output.stream()
-                .filter(line -> !line.matches(".*: other .* -> (org\\.springframework|shoplib)\\..*")).toList());
+        expect("other main classes", located(MAINS), mains.mains());
         expect("other main classes: no port", 0L, mains.ports());
+        expect("the application that needs its main method's lock closes", true, mains.log.contains("CLOSED"));
 
         expect("the caller's properties win", located(PAGE), probe("web", "routes",
                 "spring.main.lazy-initialization=true", "com.example.mains.Mains$Broken").application());
+        expect("an application that never closes", located("mains.Mains$Endless: " + PAGE),
+                probe("web", "mains", "com.example.mains.Mains$Endless").mains());
 
         expect("a WebFlux application", List.of(NO_HANDLER_MAPPING),
                 probe("webflux", "routes", "com.example.reactive.App").output);

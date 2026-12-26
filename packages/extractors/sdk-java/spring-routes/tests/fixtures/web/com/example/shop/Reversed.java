@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -25,4 +26,8 @@ class Reversed implements BeanDefinitionRegistryPostProcessor {
             }
         }
     }
+
+    /** Has no default before Spring 6.1. */
+    @Override
+    public void postProcessBeanFactory(ConfigurableListableBeanFactory beans) {}
 }

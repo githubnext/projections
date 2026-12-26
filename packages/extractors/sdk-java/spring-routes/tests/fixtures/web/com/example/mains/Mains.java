@@ -1,9 +1,16 @@
 package com.example.mains;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.Map;
+import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -11,12 +18,16 @@ import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.boot.context.event.ApplicationFailedEvent;
+import org.springframework.boot.context.event.ApplicationStartingEvent;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.HandlerExecutionChain;
@@ -76,10 +87,14 @@ class Mains {
         }
 
         @Bean
-        HandlerMappings mappings(ApplicationContext context) throws NoSuchMethodException {
+        HandlerMappings mappings(ApplicationContext context) throws Exception {
             RequestMappingHandlerMapping first = mapping(context);
-            Supplier<String> lambda = () -> "lambda";
-            first.registerMapping(RequestMappingInfo.paths("/lambda").build(), lambda, Supplier.class.getMethod("get"));
+            ObjectFactory<String> lambda = () -> "lambda";
+            first.registerMapping(RequestMappingInfo.paths("/lambda").build(), lambda,
+                    ObjectFactory.class.getMethod("getObject"));
+            Object newer = new NewerJava().controller();
+            first.registerMapping(RequestMappingInfo.paths("/newer").build(), newer,
+                    newer.getClass().getDeclaredMethod("cart"));
             return new HandlerMappings(List.of(first, mapping(context)));
         }
 
@@ -104,6 +119,24 @@ class Mains {
         }
     }
 
+    /** Loads a controller again, with a class file that is for a Java that isn't out yet. */
+    static class NewerJava extends ClassLoader {
+        NewerJava() {
+            super(NewerJava.class.getClassLoader());
+        }
+
+        Object controller() throws IOException {
+            byte[] bytes = new ClassPathResource("com/example/catalog/CartController.class").getContentAsByteArray();
+            return BeanUtils.instantiateClass(defineClass(null, bytes, 0, bytes.length));
+        }
+
+        /** Ends after its version, 99, so that a Spring that accepts any version can't read it either. */
+        @Override
+        public InputStream getResourceAsStream(String name) {
+            return new ByteArrayInputStream(HexFormat.of().parseHex("cafebabe00000063"));
+        }
+    }
+
     /** Starts at the second attempt. */
     @EnableAutoConfiguration
     @Import(PageController.class)
@@ -123,6 +156,33 @@ class Mains {
                     System.out.println("Attempt " + attempt + " failed");
                 }
             }
+        }
+    }
+
+    /** Is stopped by a listener as it starts, which Spring Boot doesn't report as a failure. Then it starts again. */
+    static class Interrupted {
+        public static void main(String[] args) {
+            SpringApplication application = new SpringApplication(Bootstrapped.class);
+            ApplicationListener<ApplicationStartingEvent> listener = event -> {
+                throw new IllegalStateException("Not yet");
+            };
+            application.addListeners(listener);
+            try {
+                application.run(args);
+            } catch (IllegalStateException failure) {
+                SpringApplication.run(Bootstrapped.class, args);
+            }
+        }
+    }
+
+    /** Has a listener that runs another application when it fails. */
+    static class FallingBack {
+        public static void main(String[] args) {
+            SpringApplication application = new SpringApplication(Broken.class);
+            ApplicationListener<ApplicationFailedEvent> listener =
+                    event -> SpringApplication.run(Bootstrapped.class, args);
+            application.addListeners(listener);
+            application.run(args);
         }
     }
 
@@ -151,6 +211,36 @@ class Mains {
         }
     }
 
+    /** Can't close without a lock that its main method holds. */
+    @EnableAutoConfiguration
+    @Import(PageController.class)
+    static class Locked {
+        public static synchronized void main(String[] args) {
+            SpringApplication.run(Locked.class, args);
+        }
+
+        @PreDestroy
+        void close() {
+            synchronized (Locked.class) {
+                System.out.println("CLOSED");
+            }
+        }
+    }
+
+    /** Never finishes closing. */
+    @EnableAutoConfiguration
+    @Import(PageController.class)
+    static class Endless {
+        public static void main(String[] args) {
+            SpringApplication.run(Endless.class, args);
+        }
+
+        @PreDestroy
+        void close() throws InterruptedException {
+            Thread.sleep(Long.MAX_VALUE);
+        }
+    }
+
     /** Can't start, for a reason of two lines, which Spring quotes in its own. */
     @EnableAutoConfiguration
     @Import(PageController.class)
@@ -162,6 +252,18 @@ class Mains {
         @Bean
         Object prices() {
             throw new IllegalStateException("The price list is missing:\n    prices.csv");
+        }
+    }
+
+    /** Has a listener that asks for lazy beans, with which it would start. */
+    static class Lazy {
+        public static void main(String[] args) {
+            SpringApplication application = new SpringApplication(Broken.class);
+            ApplicationListener<ApplicationEnvironmentPreparedEvent> listener =
+                    event -> event.getEnvironment().getPropertySources().addFirst(
+                            new MapPropertySource("lazy", Map.of("spring.main.lazy-initialization", "true")));
+            application.addListeners(listener);
+            application.run(args);
         }
     }
 

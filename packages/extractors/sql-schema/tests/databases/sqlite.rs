@@ -196,7 +196,14 @@ impl Declared {
             }
             ColumnOption::ForeignKey(key) => self.foreign_key_names.push(NamedKey {
                 columns: own(key.columns.iter().map(|c| c.value.clone()).collect()),
-                target: key.foreign_table.to_string().trim_matches(['"', '`']).to_lowercase(),
+                // The table's name as SQLite reads it, whichever way it's quoted (`"parents"`, `[parents]`).
+                target: key
+                    .foreign_table
+                    .0
+                    .last()
+                    .and_then(|part| part.as_ident())
+                    .map(|ident| ident.value.to_lowercase())
+                    .unwrap_or_default(),
                 references: lowered(key.referred_columns.iter().map(|c| c.value.clone())),
                 on_delete: action(key.on_delete.as_ref()),
                 on_update: action(key.on_update.as_ref()),

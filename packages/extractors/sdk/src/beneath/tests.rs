@@ -282,6 +282,39 @@ mod windows {
     }
 
     #[test]
+    fn only_reparse_points_that_name_another_file_are_links() {
+        use super::super::platform::surrogate;
+        // A symbolic link and a junction name another file or directory.
+        assert!(surrogate(0xA000_000C));
+        assert!(surrogate(0xA000_0003));
+        // Compressed (WOF), deduplicated, cloud and AF_UNIX reparse points are data their filter presents in place.
+        for tag in [0x8000_0017, 0x8000_0013, 0x9000_001A, 0x9000_601A, 0x8000_0023] {
+            assert!(!surrogate(tag), "{tag:#x}");
+        }
+    }
+
+    #[test]
+    fn a_compressed_file_reads_as_its_contents() {
+        use std::os::windows::fs::MetadataExt;
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        let text = "compressible text ".repeat(4096);
+        fs::write(a.join("file.txt"), &text).unwrap();
+        // WOF compression makes the file a reparse point its filter decompresses in place.
+        let status = std::process::Command::new("compact")
+            .args(["/c", "/exe:xpress4k"])
+            .arg(a.join("file.txt"))
+            .stdout(std::process::Stdio::null())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let attributes = fs::metadata(a.join("file.txt")).unwrap().file_attributes();
+        assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
+        assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
+    }
+
+    #[test]
     fn reads_link_targets_as_the_standard_library_does() {
         use std::os::windows::fs::symlink_file;
         let outside = tempfile::tempdir().unwrap();

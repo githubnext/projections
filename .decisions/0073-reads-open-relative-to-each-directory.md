@@ -56,9 +56,13 @@ digests, build outputs and discovery), so there is one implementation:
   to search it, `O_PATH` or `O_SEARCH`, when it may be searched but not read, as
   a lookup by path allows), and `O_NOFOLLOW | O_NONBLOCK` for the file, which
   must then be a regular file.
-- Windows: `NtCreateFile` relative to the parent's handle, with
-  `FILE_OPEN_REPARSE_POINT` and `OBJ_DONT_REPARSE`, each directory held to
-  traverse (not list) without delete sharing; a reparse point is refused.
+- Windows: `NtCreateFile` relative to the parent's handle, opening each
+  component as itself (`FILE_OPEN_REPARSE_POINT`), each directory held to
+  traverse (not list) without delete sharing. A symbolic link or junction (a
+  name-surrogate reparse point) is refused. Any other reparse point (a
+  compressed, deduplicated or cloud file) is opened again by its name in the
+  same held directory, as its file system filter presents it, without following
+  a link (`OBJ_DONT_REPARSE`), and must still be the same file.
 
 A path may still be checked first, by path, for its familiar errors (a missing
 file, a path outside the scope, a link the reader refuses). The check never

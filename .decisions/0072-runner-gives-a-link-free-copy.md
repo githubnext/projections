@@ -59,14 +59,14 @@ the checkout. Under container isolation the copy is mounted read-only at
 
 The runner makes the copy by a walk that opens each name relative to the
 directory before it and refuses a link (`openat` with `O_NOFOLLOW` on Unix,
-`NtCreateFile` relative to the parent's handle with `FILE_OPEN_REPARSE_POINT` and
-`OBJ_DONT_REPARSE` on Windows); on macOS it clones each file from the descriptor
-it opened. It holds at most the runner's file and copy limits.
+`NtCreateFile` relative to the parent's handle with `FILE_OPEN_REPARSE_POINT`
+and `OBJ_DONT_REPARSE` on Windows); on macOS it clones each file from the
+descriptor it opened. It holds at most the runner's file and copy limits.
 
 The Java SDK reads a revision's file, in order of preference:
 
-- from `repository.linkFree.root` when the request has one, by its path, which no
-  link can redirect;
+- from `repository.linkFree.root` when the request has one, by its path, which
+  no link can redirect;
 - through `SecureDirectoryStream` where the JDK offers it: Linux on every Java,
   macOS from Java 24;
 - from Java 22, through the operating system's own calls, made with the foreign
@@ -81,9 +81,9 @@ The Java SDK reads a revision's file, in order of preference:
 
 - **Every Java from 17 works everywhere.** Java 17 and 21 are what most teams
   run (each near half of 2026's surveys; Java 25, the first long-term release
-  with the foreign function API, about a sixth). Before this, a Java extractor on
-  Windows or macOS needed Java 22, so moving `jpa-schema` from Rust, which needs
-  no JDK, to Java would have refused those teams.
+  with the foreign function API, about a sixth). Before this, a Java extractor
+  on Windows or macOS needed Java 22, so moving `jpa-schema` from Rust, which
+  needs no JDK, to Java would have refused those teams.
 - **The runner already reads safely.** It is Rust, with `openat` and
   `NtCreateFile` on every operating system, and already copies a revision's
   files to extract another commit. A copy of the scope's regular files is the
@@ -121,7 +121,7 @@ The Java SDK reads a revision's file, in order of preference:
   see which JDK a launcher script or a build tool starts.
 - The SDK asking the runner for a copy while it runs, through a CLI command: a
   protocol command of its own, and nothing to call back to in a container.
-- A copy for every extractor on every system: a copy of every scope on every run,
-  for runtimes that read safely without one.
+- A copy for every extractor on every system: a copy of every scope on every
+  run, for runtimes that read safely without one.
 - A JNI library per platform, and following links on Windows and older macOS:
   rejected in 0060 for the reasons it gives.

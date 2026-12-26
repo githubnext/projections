@@ -71,7 +71,7 @@ type Repository struct {
 	// LinkFree is a copy of the revision's files with no links in it, for an extractor whose definition declares
 	// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
 	// links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
-	LinkFree *RepositoryLinkFree `json:"linkFree,omitempty"`
+	LinkFree *LinkFreeCopy `json:"linkFree,omitempty"`
 }
 
 // FileList is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked
@@ -90,6 +90,16 @@ type GitObjects struct {
 	Directory string `json:"directory"`
 	// Tree is the examined tree's object ID.
 	Tree string `json:"tree"`
+}
+
+// LinkFreeCopy is a copy of the revision's files with no links in it, for an extractor whose definition declares
+// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
+// links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+type LinkFreeCopy struct {
+	// Root is a private directory holding a copy of the files the extractor may read (the listed files within `scope`, and
+	// `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink,
+	// junction, other reparse point and special file is left out.
+	Root string `json:"root"`
 }
 
 // Revision is the examined revision: a commit, or the working tree.

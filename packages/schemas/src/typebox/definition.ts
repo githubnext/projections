@@ -107,7 +107,8 @@ export const CommandExtractorSchema = Closed({
     Type.Array(Type.Enum(['linux', 'macos', 'windows']), {
       uniqueItems: true,
       description:
-        "The operating systems on which the runner gives the command a private copy of the files it may read with every link left out (`repository.linkFree` in its request), for a runtime that can't read without following links there: the Java SDK on Java 17 to 21 on Windows and macOS. The copy is made for every run on those systems that has files on disk, so declare only the systems that need it.",
+        'The operating systems on which the runner gives the command a private copy of the files it may read with every link left out (`repository.linkFree` in its request), ' +
+        "for a runtime that can't read without following links there: the Java SDK on Java 17 to 21 on Windows and macOS. The copy is made for every run on those systems that has files on disk, so declare only the systems that need it.",
     }),
   ),
   sources: Type.Optional(Sources),

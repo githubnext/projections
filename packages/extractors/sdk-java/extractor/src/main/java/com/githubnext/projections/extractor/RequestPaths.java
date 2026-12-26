@@ -1,6 +1,6 @@
 package com.githubnext.projections.extractor;
 
-import com.githubnext.projections.extractor.schema.RepositoryLinkFree;
+import com.githubnext.projections.extractor.schema.LinkFreeCopy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +19,7 @@ final class RequestPaths {
     }
 
     /** The runner's copy of the revision's files with no link in it ({@code repository.linkFree.root}), or null. */
-    static Path linkFreeRoot(RepositoryLinkFree copy) {
+    static Path linkFreeRoot(LinkFreeCopy copy) {
         if (copy == null || copy.root() == null) {
             return null;
         }

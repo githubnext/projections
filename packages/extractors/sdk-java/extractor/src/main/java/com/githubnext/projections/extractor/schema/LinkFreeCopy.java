@@ -10,27 +10,27 @@ import com.githubnext.projections.extractor.json.JsonRecord;
  * <code>extractor.linkFree</code> for this operating system: read the revision's files here by path, without needing to
  * refuse links yourself. Tools still run in <code>root</code>. Absent otherwise, and in <code>git-objects</code> mode.
  */
-public final class RepositoryLinkFree extends JsonRecord {
+public final class LinkFreeCopy extends JsonRecord {
     /** Reads and writes a JSON object as this record. */
-    public static final Codec<RepositoryLinkFree> CODEC = Codec.record(RepositoryLinkFree::of);
+    public static final Codec<LinkFreeCopy> CODEC = Codec.record(LinkFreeCopy::of);
 
-    /** A new RepositoryLinkFree. */
-    public RepositoryLinkFree() {
+    /** A new LinkFreeCopy. */
+    public LinkFreeCopy() {
         super(new JsonObject());
     }
 
-    private RepositoryLinkFree(JsonObject json) {
+    private LinkFreeCopy(JsonObject json) {
         super(json);
     }
 
     /**
-     * The RepositoryLinkFree {@code json} holds, which reads and writes it.
+     * The LinkFreeCopy {@code json} holds, which reads and writes it.
      *
      * @param json the object
      * @return the record over it
      */
-    public static RepositoryLinkFree of(JsonObject json) {
-        return new RepositoryLinkFree(json);
+    public static LinkFreeCopy of(JsonObject json) {
+        return new LinkFreeCopy(json);
     }
 
     /**
@@ -49,7 +49,7 @@ public final class RepositoryLinkFree extends JsonRecord {
      * only regular files and directories: every symlink, junction, other reparse point and special file is left out.
      * Required. Null removes it.
      */
-    public RepositoryLinkFree root(String value) {
+    public LinkFreeCopy root(String value) {
         set("root", value, Codec.STRING);
         return this;
     }

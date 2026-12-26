@@ -95,7 +95,7 @@ pub struct Repository {
     /// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to
     /// refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
     #[serde(rename = "linkFree", default, skip_serializing_if = "Option::is_none")]
-    pub link_free: Option<RepositoryLinkFree>,
+    pub link_free: Option<LinkFreeCopy>,
 }
 
 /// In `git-objects` mode: the Git directory and the examined tree.
@@ -142,7 +142,7 @@ pub struct FileList {
 /// for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools
 /// still run in `root`. Absent otherwise, and in `git-objects` mode.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct RepositoryLinkFree {
+pub struct LinkFreeCopy {
     /// A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and
     /// `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every
     /// symlink, junction, other reparse point and special file is left out.

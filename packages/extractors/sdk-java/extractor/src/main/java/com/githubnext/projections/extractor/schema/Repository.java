@@ -213,8 +213,8 @@ public final class Repository extends JsonRecord {
      * needing to refuse links yourself. Tools still run in <code>root</code>. Absent otherwise, and in
      * <code>git-objects</code> mode. Null when it is absent.
      */
-    public RepositoryLinkFree linkFree() {
-        return get("linkFree", RepositoryLinkFree.CODEC);
+    public LinkFreeCopy linkFree() {
+        return get("linkFree", LinkFreeCopy.CODEC);
     }
 
     /**
@@ -223,8 +223,8 @@ public final class Repository extends JsonRecord {
      * needing to refuse links yourself. Tools still run in <code>root</code>. Absent otherwise, and in
      * <code>git-objects</code> mode. Null removes it.
      */
-    public Repository linkFree(RepositoryLinkFree value) {
-        set("linkFree", value, RepositoryLinkFree.CODEC);
+    public Repository linkFree(LinkFreeCopy value) {
+        set("linkFree", value, LinkFreeCopy.CODEC);
         return this;
     }
 }

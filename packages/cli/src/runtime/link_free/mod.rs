@@ -3,16 +3,18 @@
 //! `extractor.linkFree` declares: `repository.linkFree` in its request
 //! ([0072](../../../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
 //!
-//! The copy is made by a walk that holds each directory open and opens the next name relative to it, never following a
-//! link, so nothing swapped in while it runs can lead it out of the revision; only regular files are copied.
+//! Each file is opened with the SDK's [`open_beneath`], which holds each directory on the way open and opens the next
+//! name relative to it, never following a link, so nothing swapped in while the copy is made can lead it out of the
+//! revision; only regular files are copied.
 
 use std::{
     fs::{self, File},
     io::{self, Read},
-    path::{Path, PathBuf},
+    path::Path,
 };
 
 use anyhow::{Context, Result, ensure};
+use projections_extractor_sdk::open_beneath;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -23,24 +25,6 @@ use super::{
     placement::Placement,
     scope::within,
 };
-
-#[cfg(unix)]
-#[path = "unix.rs"]
-mod walk;
-#[cfg(windows)]
-#[path = "windows.rs"]
-mod walk;
-
-use walk::Directory;
-
-/// What opening a name in a directory found.
-pub(super) enum Opened<T> {
-    Found(T),
-    /// Nothing by that name.
-    Missing,
-    /// A symlink, a junction or another reparse point, or a special file: left out of the copy.
-    Refused,
-}
 
 /// Whether `definition` declares a link-free copy (`extractor.linkFree`) for this operating system.
 pub(super) fn declared(definition: &Value) -> bool {
@@ -64,7 +48,13 @@ impl LinkFree {
     /// What the extraction's limitations say about the copy.
     pub(super) fn limitation(&self) -> String {
         let read = "The extractor read the revision's files from a copy with no links in it (extractor.linkFree)";
-        let named = self.omitted.iter().take(NOTED_PATHS).map(String::as_str).collect::<Vec<_>>().join(", ");
+        let named = self
+            .omitted
+            .iter()
+            .take(NOTED_PATHS)
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
         match (self.omitted.len(), self.omitted.len().saturating_sub(NOTED_PATHS)) {
             (0, _) => format!("{read}."),
             (_, 0) => format!("{read}; these links or special files were left out of it: {named}."),
@@ -88,7 +78,12 @@ impl Placement {
             Some(scope) => listed.into_iter().filter(|path| within(scope, path)).collect(),
             None => listed,
         };
-        paths.extend(self.build_outputs.iter().filter_map(|output| output["path"].as_str()).map(str::to_owned));
+        paths.extend(
+            self.build_outputs
+                .iter()
+                .filter_map(|output| output["path"].as_str())
+                .map(str::to_owned),
+        );
         let copy = copy(root, paths, cancelled)?;
         let request = json!({"root": copy.root()});
         self.limitations.push(copy.limitation());
@@ -105,100 +100,53 @@ fn too_large(what: &str) -> String {
 }
 
 /// Copies `paths` (repository-relative, `/`-separated) from under `root` into a new private directory, at the same
-/// relative paths: only regular files, each read through directories held open, none of them a link. A path that is a
-/// link or a special file, or is below one, is left out and named; one that is missing is left out silently, as the
-/// extractor would find it missing under `root`. At most [`MAX_FILES`] paths, and the copy limit's bytes.
+/// relative paths: only regular files, each opened without following a link at any component ([`open_beneath`]). One
+/// that is missing is left out silently, as the extractor would find it missing under `root`; one that is a link or a
+/// special file, or is below a link, is left out and named. At most [`MAX_FILES`] paths, and the copy limit's bytes.
 pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> Result<()>) -> Result<LinkFree> {
     paths.sort_unstable();
     paths.dedup();
-    ensure!(paths.len() <= MAX_FILES, "{}, and this revision lists {}", too_large(&format!("{MAX_FILES} files")), paths.len());
+    ensure!(
+        paths.len() <= MAX_FILES,
+        "{}, and this revision lists {}",
+        too_large(&format!("{MAX_FILES} files")),
+        paths.len()
+    );
     let directory = tempfile::Builder::new().prefix("projections-link-free-").tempdir()?;
-    let top = Directory::root(root).with_context(|| format!("Cannot open {}", root.display()))?;
-    let mut copier = Copier {
-        target: directory.path().to_path_buf(),
-        held: Vec::new(),
-        omitted: Vec::new(),
-        bytes: 0,
-    };
+    let mut omitted = Vec::new();
+    let mut bytes: u64 = 0;
     for path in &paths {
         cancelled()?;
-        copier.copy(&top, path).with_context(|| format!("Cannot copy {path} without following links"))?;
-    }
-    Ok(LinkFree {
-        directory,
-        omitted: copier.omitted,
-    })
-}
-
-/// The state of one [`copy`]: the directories below the root held open for the path before (each `None` when it was
-/// missing or refused), what was left out, and the bytes copied so far.
-struct Copier {
-    target: PathBuf,
-    held: Vec<(String, Option<Directory>)>,
-    omitted: Vec<String>,
-    bytes: u64,
-}
-
-impl Copier {
-    fn copy(&mut self, top: &Directory, path: &str) -> Result<()> {
-        let segments: Vec<&str> = path.split('/').collect();
-        ensure!(
-            segments.iter().all(|segment| !matches!(*segment, "" | "." | "..")),
-            "Not a repository-relative path"
-        );
-        let (name, parents) = segments.split_last().context("An empty path")?;
-        // Paths come sorted, so the directories this one shares with the path before stay open.
-        let shared = self.held.iter().zip(parents).take_while(|((held, _), parent)| held == *parent).count();
-        self.held.truncate(shared);
-        for depth in shared..parents.len() {
-            let opened = match self.held.last() {
-                Some((_, None)) => None,
-                Some((_, Some(directory))) => opened_directory(directory, &segments[..=depth], &mut self.omitted)?,
-                None => opened_directory(top, &segments[..=depth], &mut self.omitted)?,
-            };
-            self.held.push((parents[depth].to_owned(), opened));
-        }
-        let parent = match self.held.last() {
-            Some((_, None)) => return Ok(()),
-            Some((_, Some(directory))) => directory,
-            None => top,
-        };
-        let file = match parent.file(name)? {
-            Opened::Found(file) => file,
-            Opened::Missing => return Ok(()),
-            Opened::Refused => {
-                self.omitted.push(path.to_owned());
-                return Ok(());
+        let file = match open_beneath(root, path) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                return Err(error).with_context(|| format!("Cannot copy {path} without following links"));
+            }
+            // A link at the file or on the way to it, or something other than a regular file: refused, never read.
+            Err(_) => {
+                omitted.push(path.clone());
+                continue;
             }
         };
         let size = file.metadata()?.len();
-        self.bytes = self.bytes.saturating_add(size);
-        ensure!(self.bytes <= copy_limit() as u64, too_large(&copy_limit_text()));
-        let destination = segments.iter().fold(self.target.clone(), |path, segment| path.join(segment));
+        bytes = bytes.saturating_add(size);
+        ensure!(bytes <= copy_limit() as u64, too_large(&copy_limit_text()));
+        let destination = path
+            .split('/')
+            .fold(directory.path().to_path_buf(), |destination, segment| destination.join(segment));
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent)?;
         }
-        write(file, size, &destination)
+        write(file, size, &destination).with_context(|| format!("Cannot copy {path}"))?;
     }
-}
-
-/// The directory `segments` names, opened in `parent`, or `None` when it is missing or refused (named in `omitted`).
-fn opened_directory(parent: &Directory, segments: &[&str], omitted: &mut Vec<String>) -> Result<Option<Directory>> {
-    let name = segments.last().context("An empty path")?;
-    Ok(match parent.directory(name)? {
-        Opened::Found(directory) => Some(directory),
-        Opened::Missing => None,
-        Opened::Refused => {
-            omitted.push(segments.join("/"));
-            None
-        }
-    })
+    Ok(LinkFree { directory, omitted })
 }
 
 /// Writes `file`'s bytes, `size` of them when it was opened, to `destination`: on macOS a clone of it, which shares its
 /// blocks until either is written, where the file system can make one.
 fn write(file: File, size: u64, destination: &Path) -> Result<()> {
-    if walk::clone(&file, destination) {
+    if clone(&file, destination) {
         return Ok(());
     }
     let mut written = File::create(destination)?;
@@ -206,6 +154,23 @@ fn write(file: File, size: u64, destination: &Path) -> Result<()> {
     let copied = io::copy(&mut file.take(size.saturating_add(1)), &mut written)?;
     ensure!(copied <= size, "It changed while it was copied");
     Ok(())
+}
+
+/// Clones the opened `file` to `destination` where APFS can: whether it did.
+#[cfg(target_vendor = "apple")]
+fn clone(file: &File, destination: &Path) -> bool {
+    use std::os::fd::AsRawFd;
+    let Ok(destination) = std::ffi::CString::new(destination.as_os_str().as_encoded_bytes()) else {
+        return false;
+    };
+    // SAFETY: the descriptor is open and `destination` is NUL-terminated; both outlive the call.
+    unsafe { libc::fclonefileat(file.as_raw_fd(), libc::AT_FDCWD, destination.as_ptr(), 0) == 0 }
+}
+
+/// Elsewhere the copy is written.
+#[cfg(not(target_vendor = "apple"))]
+fn clone(_: &File, _: &Path) -> bool {
+    false
 }
 
 #[cfg(test)]

@@ -80,7 +80,14 @@ fn links_and_special_files_are_left_out_and_named() {
     assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
     let copied = copy(
         root.path(),
-        paths(&["inner.txt", "linked/secret.txt", "linked/other.txt", "src/kept.txt", "src/linked.txt", "src/pipe"]),
+        paths(&[
+            "inner.txt",
+            "linked/secret.txt",
+            "linked/other.txt",
+            "src/kept.txt",
+            "src/linked.txt",
+            "src/pipe",
+        ]),
         &never_cancelled,
     )
     .unwrap();
@@ -88,8 +95,15 @@ fn links_and_special_files_are_left_out_and_named() {
     for absent in ["inner.txt", "linked", "src/linked.txt", "src/pipe"] {
         assert!(fs::symlink_metadata(copied.root().join(absent)).is_err(), "{absent} was copied");
     }
-    assert_eq!(copied.omitted, ["inner.txt", "linked", "src/linked.txt", "src/pipe"]);
-    assert!(copied.limitation().ends_with("left out of it: inner.txt, linked, src/linked.txt, src/pipe."));
+    assert_eq!(
+        copied.omitted,
+        ["inner.txt", "linked/other.txt", "linked/secret.txt", "src/linked.txt", "src/pipe"]
+    );
+    assert!(
+        copied
+            .limitation()
+            .ends_with("left out of it: inner.txt, linked/other.txt, linked/secret.txt, src/linked.txt, src/pipe.")
+    );
 }
 
 #[cfg(windows)]
@@ -109,5 +123,5 @@ fn junctions_are_left_out_and_named() {
     let copied = copy(root.path(), paths(&["kept.txt", "linked/secret.txt"]), &never_cancelled).unwrap();
     assert_eq!(fs::read_to_string(copied.root().join("kept.txt")).unwrap(), "kept");
     assert!(!copied.root().join("linked").exists());
-    assert_eq!(copied.omitted, ["linked"]);
+    assert_eq!(copied.omitted, ["linked/secret.txt"]);
 }

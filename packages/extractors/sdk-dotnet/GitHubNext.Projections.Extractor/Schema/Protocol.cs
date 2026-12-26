@@ -164,7 +164,7 @@ public sealed partial class Repository
     /// </summary>
     [JsonPropertyName("linkFree")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public RepositoryLinkFree? LinkFree { get; set; }
+    public LinkFreeCopy? LinkFree { get; set; }
 }
 
 /// <summary>
@@ -236,7 +236,7 @@ public sealed partial class FileList
 /// <c>extractor.linkFree</c> for this operating system: read the revision's files here by path, without needing to
 /// refuse links yourself. Tools still run in <c>root</c>. Absent otherwise, and in <c>git-objects</c> mode.
 /// </summary>
-public sealed partial class RepositoryLinkFree
+public sealed partial class LinkFreeCopy
 {
     /// <summary>
     /// A private directory holding a copy of the files the extractor may read (the listed files within <c>scope</c>,

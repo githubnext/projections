@@ -25,7 +25,7 @@ function jdk() {
 
 const temporary = []
 after(() => Promise.all(temporary.map(directory => rm(directory, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}))))
-async function directory(prefix) {
+async function temporaryDirectory(prefix) {
   const made = await mkdtemp(path.join(tmpdir(), prefix))
   temporary.push(made)
   return made
@@ -61,7 +61,7 @@ public final class Main {
 
 /** The SDK and the extractor, compiled for Java 17 into a new directory: its classpath. */
 async function compile(home) {
-  const build = await directory('projections-link-free-build-')
+  const build = await temporaryDirectory('projections-link-free-build-')
   const sources = readdirSync(sdk, {recursive: true})
     .filter(name => name.endsWith('.java'))
     .map(name => path.join(sdk, name))
@@ -70,18 +70,30 @@ async function compile(home) {
   const quoted = [...sources, path.join(build, 'Main.java')].map(source => `"${source.replaceAll('\\', '\\\\')}"`)
   await writeFile(path.join(build, 'sources.txt'), quoted.join('\n'))
   const classes = path.join(build, 'classes')
-  execFileSync(path.join(home, 'bin', 'javac'), ['--release', '17', '-encoding', 'UTF-8', '-d', classes, `@${path.join(build, 'sources.txt')}`])
+  execFileSync(path.join(home, 'bin', 'javac'), [
+    '--release',
+    '17',
+    '-encoding',
+    'utf8',
+    '-d',
+    classes,
+    `@${path.join(build, 'sources.txt')}`,
+  ])
   return classes
 }
 
 async function show(root, args) {
   const env = executionEnvironment(process.env)
-  const output = await runBounded(executable, ['show', ...args, '--trust', '--json'], {label: 'Projections CLI', cwd: root, env, timeoutMs: 120_000})
+  const output = await runBounded(executable, ['show', ...args, '--trust', '--json'], {
+    label: 'Projections CLI',
+    cwd: root,
+    env,
+    timeoutMs: 120_000,
+  })
   return JSON.parse(output.stdout)
 }
 
-const files = document =>
-  Object.fromEntries(document.extraction.entities.map(entity => [entity.id, `${entity.kind}: ${entity.label}`]))
+const files = document => Object.fromEntries(document.extraction.entities.map(entity => [entity.id, `${entity.kind}: ${entity.label}`]))
 
 test('a Java 17 extractor declaring linkFree reads the copy with no links in it, in place and from another commit', async t => {
   const home = jdk()
@@ -90,9 +102,9 @@ test('a Java 17 extractor declaring linkFree reads the copy with no links in it,
     return
   }
   const classes = await compile(home)
-  const outside = await directory('projections-link-free-outside-')
+  const outside = await temporaryDirectory('projections-link-free-outside-')
   await writeFile(path.join(outside, 'secret.txt'), 'outside the revision')
-  const root = await directory('projections-link-free-repository-')
+  const root = await temporaryDirectory('projections-link-free-repository-')
   git(root, 'init', '-q')
   git(root, 'config', 'user.name', 'CLI test')
   git(root, 'config', 'user.email', 'cli@example.invalid')
@@ -125,10 +137,7 @@ test('a Java 17 extractor declaring linkFree reads the copy with no links in it,
   const expected = windows ? committed : {...committed, 'file:src/outside.txt': 'refused: src/outside.txt'}
   const inPlace = await show(root, ['-p', 'with-copy'])
   assert.deepEqual(files(inPlace), expected)
-  assert.ok(
-    JSON.stringify(inPlace).includes('a copy with no links in it (extractor.linkFree)'),
-    'the extraction says it read the copy',
-  )
+  assert.ok(JSON.stringify(inPlace).includes('a copy with no links in it (extractor.linkFree)'), 'the extraction says it read the copy')
   // Another commit is a temporary copy of it, from which the runner makes the copy with no links in it.
   const earlier = await show(root, [first, '-p', 'with-copy'])
   assert.deepEqual(files(earlier), {...committed, 'file:src/b.txt': 'file: beta'})

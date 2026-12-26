@@ -228,7 +228,7 @@ fn unbuilt_entry_points_are_traced_to_their_sources_or_needed() {
         ),
         ("packages/bundled/tsconfig.json", r#"{"include": ["src"]}"#),
         ("packages/bundled/src/index.ts", ""),
-        ("packages/bundled/src/client.ts", ""),
+        ("packages/bundled/src/client.ts", "export const client = 1;"),
         // Nothing says where it comes from.
         ("packages/lost/package.json", r#"{"name": "lost", "types": "./dist/index.d.ts"}"#),
         ("packages/lost/tsconfig.json", r#"{"include": ["lib"]}"#),
@@ -267,16 +267,16 @@ fn entry_points_are_named_only_when_one_file_stands_for_each() {
         ),
         ("packages/both/tsconfig.json", r#"{"include": ["*.ts", "src"]}"#),
         ("packages/both/index.js", ""),
-        ("packages/both/index.ts", ""),
-        ("packages/both/src/extra.ts", ""),
+        ("packages/both/index.ts", "export const index = 1;"),
+        ("packages/both/src/extra.ts", "export const extra = 1;"),
         // Two conditions with their own sources can't be one entry point.
         (
             "packages/dual/package.json",
             r#"{"name": "dual", "exports": {".": {"import": "./dist/esm.mjs", "require": "./dist/cjs.cjs"}}}"#,
         ),
         ("packages/dual/tsconfig.json", r#"{"include": ["src"]}"#),
-        ("packages/dual/src/esm.mts", ""),
-        ("packages/dual/src/cjs.cts", ""),
+        ("packages/dual/src/esm.mts", "export const esm = 1;"),
+        ("packages/dual/src/cjs.cts", "export const cjs = 1;"),
         // A `typesVersions` table for other compilers maps nothing.
         (
             "packages/versioned/package.json",
@@ -930,6 +930,274 @@ fn a_package_whose_entry_point_only_says_it_is_a_module_is_not_proposed() {
 }
 
 #[test]
+fn a_placeholder_package_does_not_reserve_another_packages_id() {
+    let (root, files) = repository(&[
+        ("a/package.json", r#"{"name":"@a/foo","types":"./index.ts"}"#),
+        ("a/tsconfig.json", "{}"),
+        ("a/index.ts", "export {};"),
+        ("b/package.json", r#"{"name":"@b/foo","types":"./index.ts"}"#),
+        ("b/tsconfig.json", "{}"),
+        ("b/index.ts", "export const foo = 1;"),
+    ]);
+    let authored = json!({
+        "id":"typescript-public-api-foo",
+        "extractor":EXTRACTOR,
+        "inputs":{"tsconfig":"b/tsconfig.json","entrypoints":{".":"b/index.ts"}}
+    });
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[&authored],
+        "**/tsconfig.json",
+        2,
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["id"], "typescript-public-api-foo");
+    assert_eq!(found[0]["adopted"], "typescript-public-api-foo");
+}
+
+#[test]
+fn non_module_javascript_exports_are_left_out_but_modules_are_kept() {
+    let (root, files) = repository(&[
+        (
+            "package.json",
+            r#"{"name":"svelte","exports":{".":{"types":"./index.d.ts"},"./internal":"./internal.js","./javascript":"./public.js"}}"#,
+        ),
+        (
+            "tsconfig.json",
+            r#"{"compilerOptions":{"allowJs":true},"include":["*.js","*.d.ts"]}"#,
+        ),
+        ("index.d.ts", "export declare const value: string;"),
+        ("internal.js", "// private module\nthrow new Error(`imported module`);"),
+        ("public.js", "export const value = 1;"),
+    ]);
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        1,
+    );
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(
+        found[0]["definition"]["inputs"]["entrypoints"],
+        json!({".":"index.d.ts","./javascript":"public.js"})
+    );
+    assert_eq!(found[0]["needs"], json!([]));
+}
+
+#[test]
+fn a_package_of_only_non_module_exports_is_listed_as_not_proposed() {
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"private-script","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", "throw new Error('not public');"),
+    ]);
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/tsconfig.json",
+        1,
+    );
+    let (candidates, left) = super::super::not_proposed::split(found);
+    assert!(candidates.is_empty());
+    assert_eq!(left.len(), 1);
+    assert_eq!(left[0]["projection"], "typescript-public-api-private-script");
+    assert!(left[0]["reason"].as_str().unwrap().contains("no module syntax"));
+}
+
+#[test]
+fn non_module_typescript_and_pattern_exports_are_not_proposed() {
+    for (manifest, source, path) in [
+        (
+            r#"{"name":"sdk","exports":{".":"./index.ts"}}"#,
+            "throw new Error('private');",
+            "index.ts",
+        ),
+        (
+            r#"{"name":"sdk","exports":{"./*":"./src/*.js"}}"#,
+            "throw new Error('private');",
+            "src/internal.js",
+        ),
+    ] {
+        let (root, files) = repository(&[
+            ("package.json", manifest),
+            ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+            (path, source),
+        ]);
+        let found = candidates(
+            root.path(),
+            &descriptor(),
+            &files,
+            &files,
+            &Committed::working_tree(root.path()),
+            &[],
+            "**/tsconfig.json",
+            1,
+        );
+        let (candidates, left) = super::super::not_proposed::split(found);
+        assert!(candidates.is_empty(), "{candidates:?}");
+        assert_eq!(left.len(), 1, "{left:?}");
+    }
+}
+
+#[test]
+fn patterns_find_script_only_sources_through_rewrites_and_output_layouts() {
+    for (target, options) in [
+        ("./src/*.js", r#""include":["src","index.d.ts"]"#),
+        (
+            "./dist/*.js",
+            r#""compilerOptions":{"rootDir":"src","outDir":"dist"},"include":["src","index.d.ts"]"#,
+        ),
+    ] {
+        let manifest = format!(r#"{{"name":"sdk","exports":{{".":{{"types":"./index.d.ts"}},"./internal/*":"{target}"}}}}"#);
+        let config = format!("{{{options}}}");
+        let (root, files) = repository(&[
+            ("package.json", &manifest),
+            ("tsconfig.json", &config),
+            ("index.d.ts", "export declare const value: string;"),
+            ("src/one.ts", "throw new Error('private');"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0]["needs"], json!([]));
+        assert_eq!(found[0]["definition"]["inputs"]["entrypoints"], json!({".":"index.d.ts"}));
+    }
+}
+
+#[test]
+fn non_module_detection_preserves_declarations_and_compiler_forced_modules() {
+    for (manifest, config, declarations) in [
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            true,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":{"types":"./index.js","default":"./index.js"}}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true,"moduleDetection":"force"}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"}}"#,
+            r#"{"compilerOptions":{"allowJs":true,"module":"NodeNext"}}"#,
+            false,
+        ),
+        (
+            r#"{"name":"sdk","exports":{".":"./index.js"},"typesVersions":{"*":{"*":["types/*"]}}}"#,
+            r#"{"compilerOptions":{"allowJs":true}}"#,
+            false,
+        ),
+    ] {
+        let mut input = vec![
+            ("package.json", manifest),
+            ("tsconfig.json", config),
+            ("index.js", "throw new Error('not public');"),
+        ];
+        if declarations {
+            input.push(("index.d.ts", "export declare const value: string;"));
+        }
+        let (root, files) = repository(&input);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_ne!(found[0][super::super::not_proposed::MARK], true);
+    }
+}
+
+#[test]
+fn explicitly_module_flavored_files_are_not_suppressed() {
+    for extension in ["mjs", "cjs", "mts", "cts"] {
+        let target = format!("index.{extension}");
+        let manifest = format!(r#"{{"name":"sdk","exports":{{".":"./{target}"}}}}"#);
+        let (root, files) = repository(&[
+            ("package.json", &manifest),
+            ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true,"module":"esnext"}}"#),
+            (&target, "throw new Error('module');"),
+        ]);
+        let found = proposals(root.path(), &files);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_ne!(found[0][super::super::not_proposed::MARK], true);
+    }
+}
+
+#[test]
+fn an_oversized_entrypoint_is_kept_when_it_cannot_be_read_whole() {
+    let source = format!(
+        "throw new Error('private');{}",
+        " ".repeat(crate::explore::constants::MAX_ENTRY_SOURCE_BYTES as usize)
+    );
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", &source),
+    ]);
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1);
+    assert_ne!(found[0][super::super::not_proposed::MARK], true);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_entrypoint_is_kept_when_it_cannot_be_read_safely() {
+    use std::os::unix::fs::symlink;
+
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", ""),
+        ("target.js", "throw new Error('private');"),
+    ]);
+    std::fs::remove_file(root.path().join("index.js")).unwrap();
+    symlink("target.js", root.path().join("index.js")).unwrap();
+    let found = proposals(root.path(), &files);
+    assert_eq!(found.len(), 1);
+    assert_ne!(found[0][super::super::not_proposed::MARK], true);
+}
+
+#[test]
+fn an_adopted_definition_with_explicit_entrypoints_is_not_suppressed() {
+    let (root, files) = repository(&[
+        ("package.json", r#"{"name":"sdk","exports":{".":"./index.js"}}"#),
+        ("tsconfig.json", r#"{"compilerOptions":{"allowJs":true}}"#),
+        ("index.js", "throw new Error('not public');"),
+        ("api.ts", "export const api = 1;"),
+    ]);
+    let authored = json!({
+        "id":"typescript-public-api-sdk",
+        "extractor":EXTRACTOR,
+        "inputs":{"tsconfig":"tsconfig.json","entrypoints":{".":"api.ts"}}
+    });
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[&authored],
+        "**/tsconfig.json",
+        1,
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0]["adopted"], "typescript-public-api-sdk");
+    assert_eq!(found[0]["needs"], json!([]));
+}
+
+#[test]
 fn a_pattern_export_of_every_module_is_capped_and_never_spells_a_fixed_export_again() {
     // `./*` through a custom source condition, as a package exposing every module for its own bundler writes it.
     let manifest =
@@ -1157,6 +1425,227 @@ fn importing_an_unbuilt_package_of_the_repository_needs_a_build() {
         &[],
     );
     assert_eq!(sdk(generated.into_iter().map(|item| item.proposal).collect())["needs"], json!([]));
+}
+
+#[test]
+fn a_tsconfig_types_entry_reaching_an_unbuilt_package_of_the_repository_needs_a_build() {
+    // The trial's repro (strapi): a private test-utilities package, which another depends on, whose tsconfig includes
+    // the globals of a package of the repository that only its build output declares.
+    let (root, files) = repository(&[
+        (
+            "packages/types/package.json",
+            r#"{"name": "@acme/types", "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}, "./globals": {"types": "./dist/globals.d.ts", "source": "./src/globals.ts"}}}"#,
+        ),
+        ("packages/types/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/types/src/index.ts", "export type Id = string;"),
+        (
+            "packages/types/src/globals.ts",
+            "declare global { var strapi: unknown }\nexport {};",
+        ),
+        (
+            "packages/test-utils/package.json",
+            r#"{"name": "@acme/test-utils", "private": true, "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts"}}, "devDependencies": {"@acme/types": "workspace:*", "@types/fixture-node": "workspace:*"}}"#,
+        ),
+        (
+            "packages/test-utils/tsconfig.json",
+            r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client", "@acme/types/globals"]}}"#,
+        ),
+        ("packages/test-utils/src/index.ts", "export const render = 1;"),
+        (
+            "packages/fixture-node/package.json",
+            r#"{"name": "@types/fixture-node", "types": "./dist/index.d.ts"}"#,
+        ),
+        (
+            "packages/app/package.json",
+            r#"{"name": "@acme/app", "types": "./src/index.ts", "devDependencies": {"@acme/test-utils": "workspace:*"}}"#,
+        ),
+        ("packages/app/tsconfig.json", r#"{"include": ["src"]}"#),
+        ("packages/app/src/index.ts", "export const app = 1;"),
+    ]);
+    let tsconfig = root.path().join("packages/test-utils/tsconfig.json");
+    let needs = |files: &[String]| {
+        proposals(root.path(), files)
+            .into_iter()
+            .find(|proposal| proposal["id"] == "typescript-public-api-test-utils")
+            .unwrap()["needs"]
+            .clone()
+    };
+    assert_eq!(
+        needs(&files),
+        json!([{"kind": "build", "message": concat!(
+            "compilerOptions.types in packages/test-utils/tsconfig.json names @acme/types/globals, of @acme/types, a package ",
+            "of this repository whose type definitions aren't committed (packages/types/dist/globals.d.ts is build output): ",
+            "every revision a sweep or comparison reads needs packages/types built first, so declare a prepare step that ",
+            "builds it in .github/projections/environment.json, which runs in each revision's workspace (with --trust); ",
+            "compilerOptions.paths doesn't map a types entry"
+        )}])
+    );
+    // Needing a build, it keeps its own proposal, so the packages that don't still extract together.
+    let found = candidates(
+        root.path(),
+        &descriptor(),
+        &files,
+        &files,
+        &Committed::working_tree(root.path()),
+        &[],
+        "**/package.json",
+        1,
+    );
+    let grouped = found.iter().find(|proposal| proposal["id"] == EXTRACTOR).unwrap();
+    assert!(!grouped["definition"]["inputs"].to_string().contains("test-utils"), "{grouped}");
+    // The compiler never maps a types entry through compilerOptions.paths.
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"types": ["@acme/types/globals"], "paths": {"@acme/types/*": ["../types/src/*"]}}}"#,
+    )
+    .unwrap();
+    assert_eq!(needs(&files)[0]["kind"], "build");
+    // An entry is looked up as its @types package first.
+    std::fs::write(&tsconfig, r#"{"include": ["src"], "compilerOptions": {"types": ["fixture-node"]}}"#).unwrap();
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.contains("names fixture-node, of @types/fixture-node, a package of this repository whose type definitions aren't committed (packages/fixture-node/dist/index.d.ts is build output)"),
+        "{message}"
+    );
+    // Inherited from a base in the repository, it is named where it is set.
+    std::fs::write(
+        root.path().join("packages/test-utils/tsconfig.base.json"),
+        r#"{"compilerOptions": {"types": ["@acme/types/globals"]}}"#,
+    )
+    .unwrap();
+    std::fs::write(&tsconfig, r#"{"extends": "./tsconfig.base.json", "include": ["src"]}"#).unwrap();
+    let mut based = files.clone();
+    based.push("packages/test-utils/tsconfig.base.json".to_owned());
+    let message = needs(&based)[0]["message"].as_str().unwrap().to_owned();
+    assert!(
+        message.starts_with("compilerOptions.types in packages/test-utils/tsconfig.base.json names"),
+        "{message}"
+    );
+    // Under typeRoots, an entry is looked up only there: where the package declares an entry point its build makes,
+    // or in a committed directory.
+    let roots = |roots: &str, types: &str| {
+        std::fs::write(
+            &tsconfig,
+            format!(r#"{{"include": ["src"], "compilerOptions": {{"typeRoots": {roots}, "types": {types}}}}}"#),
+        )
+        .unwrap();
+    };
+    let globals = "names globals, of @acme/types, a package of this repository whose type definitions aren't committed (packages/types/dist/globals.d.ts is build output)";
+    roots(r#"["../types/dist"]"#, r#"["globals"]"#);
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains(globals), "{message}");
+    roots(r#"["./types", "../types/dist"]"#, r#"["globals"]"#);
+    let mut rooted = files.clone();
+    rooted.push("packages/test-utils/types/globals/index.d.ts".to_owned());
+    assert_eq!(needs(&rooted), json!([]));
+    // An installed root where a package the repository doesn't have is installed ends the lookup, as the compiler's does,
+    // and a package's build makes only the entry points it declares: neither blames it for `node`.
+    std::fs::create_dir_all(root.path().join("packages/test-utils/node_modules/@types/node")).unwrap();
+    roots(r#"["./node_modules/@types", "../types/dist"]"#, r#"["node"]"#);
+    assert_eq!(needs(&files), json!([]));
+    roots(r#"["../types/dist"]"#, r#"["node"]"#);
+    assert_eq!(needs(&files), json!([]));
+    roots(r#"["./node_modules/@types", "../types/dist"]"#, r#"["node", "globals"]"#);
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains(globals), "{message}");
+    // A package directory under a type root resolves as its manifest says, though the manifest is committed.
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"typeRoots": [".."], "types": ["types"]}}"#,
+    )
+    .unwrap();
+    let message = needs(&files)[0]["message"].as_str().unwrap().to_owned();
+    assert!(message.contains("(packages/types/dist/index.d.ts is build output)"), "{message}");
+    // Without the entry, or with its declarations committed, it needs nothing.
+    std::fs::write(&tsconfig, r#"{"include": ["src"], "compilerOptions": {"types": ["vite/client"]}}"#).unwrap();
+    assert_eq!(needs(&files), json!([]));
+    std::fs::write(
+        &tsconfig,
+        r#"{"include": ["src"], "compilerOptions": {"types": ["@acme/types/globals"]}}"#,
+    )
+    .unwrap();
+    let mut committed = files.clone();
+    committed.push("packages/types/dist/globals.d.ts".to_owned());
+    assert_eq!(needs(&committed), json!([]));
+}
+
+#[test]
+fn what_a_failed_extraction_couldnt_find_is_build_output_by_the_same_rule() {
+    use builds::Missing;
+    let (root, files) = repository(&[
+        (
+            "packages/core/package.json",
+            r#"{"name": "@acme/core", "exports": {".": {"types": "./dist/index.d.ts", "source": "./src/index.ts", "default": "./dist/index.js"}}}"#,
+        ),
+        ("packages/core/src/index.ts", "export const core = 1;"),
+        // Its types committed, only what Node loads is built.
+        (
+            "packages/typed/package.json",
+            r#"{"name": "@acme/typed", "exports": {".": {"types": "./types/index.d.ts", "default": "./dist/index.js"}}}"#,
+        ),
+        ("packages/typed/types/index.d.ts", "export declare const typed: 1;"),
+        // A type package the compiler looks `fixture-node` up as.
+        (
+            "packages/fixture-node/package.json",
+            r#"{"name": "@types/fixture-node", "types": "./dist/index.d.ts"}"#,
+        ),
+    ]);
+    let note =
+        |files: &[String], missing: &[Missing<'_>]| builds::unbuilt_output(root.path(), files, missing).map(|unbuilt| unbuilt.note());
+    let built = |file: &str, name: &str, directory: &str| {
+        format!(
+            "{file} is build output of {name}, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds {directory} in .github/projections/environment.json, which runs in each revision's workspace (with --trust)."
+        )
+    };
+    let core = |file: &str| Some(built(file, "@acme/core", "packages/core"));
+    assert_eq!(
+        note(&files, &[Missing::Module("@acme/core")]),
+        core("packages/core/dist/index.d.ts")
+    );
+    assert_eq!(
+        note(
+            &files,
+            &[Missing::Module("vitest"), Missing::File("node_modules/@acme/core/dist/index.js")]
+        ),
+        core("packages/core/dist")
+    );
+    assert_eq!(
+        note(&files, &[Missing::TypesEntry("fixture-node")]),
+        Some(built(
+            "packages/fixture-node/dist/index.d.ts",
+            "@types/fixture-node",
+            "packages/fixture-node"
+        ))
+    );
+    assert_eq!(
+        note(&files, &[Missing::File("packages/typed/dist/index.js")]),
+        Some(built("packages/typed/dist", "@acme/typed", "packages/typed"))
+    );
+    // A source that isn't there, or a package the repository doesn't have, is no build's output.
+    assert_eq!(note(&files, &[Missing::File("packages/core/src/gone.ts")]), None);
+    assert_eq!(note(&files, &[Missing::TypesEntry("vitest/globals")]), None);
+    // Its declarations built, it was there to find; what Node loads still isn't.
+    std::fs::create_dir_all(root.path().join("packages/core/dist")).unwrap();
+    std::fs::write(root.path().join("packages/core/dist/index.d.ts"), "export declare const core = 1;").unwrap();
+    assert_eq!(note(&files, &[Missing::Module("@acme/core")]), None);
+    assert_eq!(
+        note(&files, &[Missing::File("packages/core/dist/index.js")]),
+        core("packages/core/dist")
+    );
+    // A manifest reached through a linked directory is never read: it may lead outside the checkout.
+    #[cfg(unix)]
+    {
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(
+            outside.path().join("package.json"),
+            r#"{"name": "@acme/outside", "types": "./dist/index.d.ts"}"#,
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("linked")).unwrap();
+        let mut linked = files.clone();
+        linked.push("linked/package.json".to_owned());
+        assert_eq!(note(&linked, &[Missing::Module("@acme/outside")]), None);
+    }
 }
 
 #[test]

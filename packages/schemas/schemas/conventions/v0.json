@@ -2,17 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.projections.githubnext.com/conventions/v0.json",
   "title": "Projections built-in extractors' conventions",
-  "description": "A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+  "description": "A built-in extractor's conventions (`inputs.conventions`): data, as that built-in's own options, with no code and no `--trust`. Anything data can't say is a stage in the team's own language. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
   "type": "object",
   "additionalProperties": false,
   "properties": {"fields": {"$ref": "#/$defs/fields"}, "naming": {"$ref": "#/$defs/naming"}},
   "$defs": {
     "hook": {
-      "description": "A CEL expression, checked against the declared types of what it sees when the definition loads and run under a deterministic cost budget. It reads nothing but its values: no files, programs or network.",
+      "description": "Removed: built-ins reject a CEL hook; use a stage in your own language instead. Kept in this schema so it stays additive, until it is removed before 1.0.",
       "type": "string",
       "minLength": 1,
       "maxLength": 4096,
-      "pattern": "\\S"
+      "pattern": "\\S",
+      "deprecated": true
     },
     "documentationTag": {
       "description": "A documentation tag, without its `@`: `pii` for a `/// @pii` line. The field is `true` for the tag alone and its text for a tag with text (`/// @owner payments` is `\"payments\"`), and absent without the tag.",
@@ -39,15 +40,17 @@
           "minProperties": 1
         },
         {
+          "description": "Removed: a CEL hook, which built-ins reject.",
           "type": "object",
           "additionalProperties": false,
           "required": ["name"],
           "properties": {
             "name": {
               "$ref": "#/$defs/hook",
-              "description": "A hook: a CEL expression that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's."
+              "description": "Removed: built-ins reject a `name` hook; use a stage in your own language instead."
             }
-          }
+          },
+          "deprecated": true
         }
       ]
     },
@@ -61,7 +64,7 @@
       "description": "Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.",
       "type": "object",
       "additionalProperties": {
-        "description": "A data field: the kinds of item it is drawn on, and one source.",
+        "description": "A data field: the kinds of item it is drawn on, and the documentation tag that gives its value.",
         "anyOf": [
           {
             "description": "Data: the value of a documentation tag.",
@@ -80,7 +83,7 @@
             }
           },
           {
-            "description": "A hook: a CEL expression's value.",
+            "description": "Removed: a CEL hook, which built-ins reject.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "value"],
@@ -94,9 +97,10 @@
               },
               "value": {
                 "$ref": "#/$defs/hook",
-                "description": "A hook: a CEL expression that returns the field's value, or null to leave it out."
+                "description": "Removed: built-ins reject a `value` hook; use a stage in your own language instead."
               }
-            }
+            },
+            "deprecated": true
           }
         ]
       },
@@ -104,7 +108,7 @@
       "propertyNames": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"}
     },
     "prismaSchema": {
-      "description": "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
+      "description": "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
       "type": "object",
       "additionalProperties": false,
       "properties": {"fields": {"$ref": "#/$defs/prismaSchemaFields"}}
@@ -126,7 +130,7 @@
       "description": "Data fields the built-in draws on its items, each by its data key, which must not be one the built-in draws itself.",
       "type": "object",
       "additionalProperties": {
-        "description": "A data field: the kinds of item it is drawn on, and one source.",
+        "description": "A data field: the kinds of item it is drawn on, and the documentation tag that gives its value.",
         "anyOf": [
           {
             "description": "Data: the value of a documentation tag.",
@@ -145,7 +149,7 @@
             }
           },
           {
-            "description": "A hook: a CEL expression's value.",
+            "description": "Removed: a CEL hook, which built-ins reject.",
             "type": "object",
             "additionalProperties": false,
             "required": ["on", "value"],
@@ -159,9 +163,10 @@
               },
               "value": {
                 "$ref": "#/$defs/hook",
-                "description": "A hook: a CEL expression that returns the field's value, or null to leave it out."
+                "description": "Removed: built-ins reject a `value` hook; use a stage in your own language instead."
               }
-            }
+            },
+            "deprecated": true
           }
         ]
       },

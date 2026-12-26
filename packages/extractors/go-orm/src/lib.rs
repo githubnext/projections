@@ -3,7 +3,10 @@
 //! in their struct tags, read from its source with no Go toolchain, no build and no database, as `database/v0`.
 //!
 //! Models are found where the code registers them (xorm's `RegisterModel`, `Sync` and `Sync2`, GORM's `AutoMigrate`;
-//! only `RegisterModel` of xorm's when the code keeps that list), resolved through each file's imports. Tables are
+//! only `RegisterModel` of xorm's when the code keeps that list), resolved through each file's imports. A call counts
+//! only when it's provably made on the ORM ([`prove`]): on a value of its package's types, or one obtained from one,
+//! and `RegisterModel` only as a function of a package that imports xorm; a function of another package that happens
+//! to be named `Sync` registers nothing. Tables are
 //! named by a `TableName()` method returning a literal, else by the ORM's naming (xorm's configured mapper, GORM's
 //! pluralized snake case). Foreign keys are the ones GORM associations declare, and `<table>_id` columns linked to the
 //! table they name, marked inferred.
@@ -11,11 +14,11 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory: [`files`]
 //! ([`STAGE_FILES`]) reads the Go sources and modules, [`models_stage`] ([`STAGE_MODELS`]) resolves the registered
 //! models into tables, [`conventions()`] ([`STAGE_CONVENTIONS`]) applies the definition's
-//! [`conventions`](mod@conventions) (a table naming rule, as data or a CEL hook) and [`entities`] ([`STAGE_ENTITIES`])
+//! [`conventions`](mod@conventions) (a table naming rule, as data) and [`entities`] ([`STAGE_ENTITIES`])
 //! draws them ([`Options`]). Beyond
 //! what a convention says, a team's conventions are stages of its own: a naming strategy of its own renames the tables
 //! the ORM named ([`Model::named`] says which a `TableName()` named) after [`STAGE_MODELS`], with the ORMs' own naming
-//! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`main`] runs a composition as an extractor.
+//! ([`gorm_name`], [`plural`], [`Mapper`]) at hand. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_go_orm::{STAGE_MODELS, Stage, defaults};
@@ -28,7 +31,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix]))
+//!     projections_extractor_go_orm::run(|options| defaults(options).after(STAGE_MODELS, [prefix]))
 //! }
 //! ```
 
@@ -40,6 +43,7 @@ mod model;
 mod naming;
 mod options;
 mod pipeline;
+mod proof;
 mod read;
 mod tags;
 
@@ -51,7 +55,8 @@ pub use pipeline::{
     Databases, Pipeline, STAGE_CONVENTIONS, STAGE_ENTITIES, STAGE_FILES, STAGE_MODELS, Stage, conventions, defaults, entities, files,
     models_stage,
 };
-pub use read::{Field, File, MapperTarget, Orm, Registration, Struct, declares, read};
+pub use proof::prove;
+pub use read::{Binding, Bound, Call, Field, File, MapperTarget, Orm, Registration, Scope, Step, Struct, Type, declares, read};
 pub use tags::{Spec, orm_of, spec as tag_spec, value as tag_value};
 
 use anyhow::Result;
@@ -59,13 +64,15 @@ use projections_extractor_sdk::{Context, database_extraction};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "go-orm-schema";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
 pub const LIMITATIONS: [&str; 5] = [
     "The data model the registered structs declare, not a live database: columns come from exported fields and their xorm or gorm tags, and a database type is known only where a tag names it.",
-    "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, with only RegisterModel's for xorm when some file calls it (a direct Sync or Sync2 is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them.",
+    "Models are those passed to RegisterModel, Sync, Sync2 or AutoMigrate as new(T), &T{} or T{}, with only RegisterModel's for xorm when some file calls it (a direct Sync or Sync2 is then a schema change, such as a migration's); models registered from a slice, a variable or another module aren't found, and are listed in metadata.unresolved when the call names them. \
+     A call counts only when it is provably made on the ORM: Sync, Sync2 and AutoMigrate on a value declared with, or obtained from, the xorm or GORM package's types, \
+     and RegisterModel as a function of a package that imports xorm; a call on a value whose type isn't declared in the source read (a field of a struct from another module, or the result of a function that isn't Go source in the repository) is missed.",
     "Tables are named by a TableName() method that returns a string literal, else by the ORM's naming: xorm's mapper as SetMapper configures it (SnakeMapper by default), GORM's pluralized snake case (singular with SingularTable). Table prefixes and custom naming strategies aren't applied.",
     "xorm declares no foreign keys, so a <table>_id column is linked to the table it names (or GORM's plural of it), marked inferred (data.inferred, confidence derived); one named otherwise (owner_id for a user) isn't linked. GORM associations' foreign keys are declared.",
     "Embedded structs (xorm extends, GORM's embedded fields and gorm.Model) are read as the table's own columns, and one from another module is listed in metadata.unresolved; any other struct field (an xorm embedded struct without extends, such as a JSON column, or a GORM field tagged with a type or serializer) is one column.",
@@ -97,6 +104,29 @@ fn application_source(path: &str) -> bool {
     path.ends_with(".go") && !path.ends_with(TEST_SUFFIX) && !path.split('/').any(|segment| IGNORED.contains(&segment))
 }
 
+/// The module a `go.mod` file at `path` declares.
+fn module(path: &str, text: &str) -> Option<Module> {
+    let directory = path.strip_suffix(GO_MOD)?.trim_end_matches('/').to_owned();
+    Some(Module {
+        directory,
+        path: module_path(text)?,
+    })
+}
+
+fn is_go_mod(path: &str) -> bool {
+    path == GO_MOD || path.ends_with(&format!("/{GO_MOD}"))
+}
+
+/// The paths of `sources` that register models, as [`declares`] reads them, or keep the list of xorm models.
+fn registering(sources: &[File]) -> Vec<String> {
+    let declares = read::declares(sources);
+    sources
+        .iter()
+        .filter(|file| !file.unnamed_registries.is_empty() || file.registrations.iter().any(&declares))
+        .map(|file| file.path.clone())
+        .collect()
+}
+
 fn under(path: &str, directory: &str) -> bool {
     let directory = directory.trim_start_matches("./").trim_end_matches('/');
     directory.is_empty() || directory == "." || path == directory || path.starts_with(&format!("{directory}/"))
@@ -124,8 +154,6 @@ pub struct Database<'c> {
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, sources, unresolved references and limitations.
     pub metadata: Map<String, Value>,
-    /// The cost budget the extraction's convention hooks share, whether the definition's or stages of the library's.
-    pub budget: std::sync::Arc<conventions::Meter>,
 }
 
 impl<'c> Database<'c> {
@@ -142,13 +170,12 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
-            budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
         }
     }
 
     /// The files stage: the Go sources `paths` selects (every application source by default) but those `exclude`
-    /// names ([`Options`], each checked as its input is), and the modules `go.mod` files declare. A revision that
-    /// registers no models has no schema.
+    /// names ([`Options`], each checked as its input is), the modules `go.mod` files declare, and which of the
+    /// sources' calls are made on an ORM ([`prove`]). A revision that registers no models has no schema.
     pub fn read_files(&mut self, paths: Option<&[String]>, exclude: &[String]) -> Result<()> {
         if let Some(paths) = paths {
             options::check_paths(paths)?;
@@ -168,13 +195,12 @@ impl<'c> Database<'c> {
             let source = cx.read_source(path).map_err(|error| unreadable(path, error))?;
             self.sources.push(read::read(path, &source));
         }
-        let declares = read::declares(&self.sources);
-        self.registering = self
-            .sources
-            .iter()
-            .filter(|file| !file.unnamed_registries.is_empty() || file.registrations.iter().any(&declares))
-            .map(|file| file.path.clone())
-            .collect();
+        for path in files.iter().filter(|file| is_go_mod(file)) {
+            let text = cx.read_source(path).map_err(|error| unreadable(path, error))?;
+            self.modules.extend(module(path, &text));
+        }
+        proof::prove(&mut self.sources, &self.modules);
+        self.registering = registering(&self.sources);
         // A revision that registers no models (before the application had any) has no schema.
         match &selected {
             None => {
@@ -182,20 +208,18 @@ impl<'c> Database<'c> {
             }
             Some(paths) => {
                 for path in *paths {
-                    cx.subject_exists(path).map_err(|error| {
+                    let exists = cx.subject_exists(path).map_err(|error| {
                         failure::failing(
                             "A path inputs.paths names can't be read: name a directory or file within the project",
                             None,
                             error,
                         )
                     })?;
+                    // A declared one the revision lacks is a missing input even when another is there.
+                    if !exists {
+                        cx.missing_input(path);
+                    }
                 }
-            }
-        }
-        for path in files.iter().filter(|file| *file == GO_MOD || file.ends_with(&format!("/{GO_MOD}"))) {
-            if let Some(module) = module_path(&cx.read_source(path).map_err(|error| unreadable(path, error))?) {
-                let directory = path.strip_suffix(GO_MOD).unwrap_or_default().trim_end_matches('/').to_owned();
-                self.modules.push(Module { directory, path: module });
             }
         }
         Ok(())
@@ -271,16 +295,25 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
-/// Whether Go `source` registers a model with xorm or GORM, as this extractor reads registrations: explore proposes it
-/// only where some file does.
-pub fn registers_models(source: &str) -> bool {
-    let file = read::read("", source);
-    !file.registrations.is_empty() || !file.unnamed_registries.is_empty()
+/// The Go sources of `files` (each a repository-relative path and its text; the `go.mod` files among them name the
+/// modules) that register models with xorm or GORM, as this extractor reads registrations, across files: explore
+/// proposes it only where some file does. Tests and sources under vendor or testdata directories never do.
+pub fn registering_sources(files: impl IntoIterator<Item = (String, String)>) -> Vec<String> {
+    let (mut sources, mut modules) = (Vec::new(), Vec::new());
+    for (path, text) in files {
+        if is_go_mod(&path) {
+            modules.extend(module(&path, &text));
+        } else if application_source(&path) {
+            sources.push(read::read(&path, &text));
+        }
+    }
+    proof::prove(&mut sources, &modules);
+    registering(&sources)
 }
 
 #[cfg(test)]

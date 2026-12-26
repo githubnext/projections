@@ -23,7 +23,7 @@ func run(t *testing.T, stages requestflows.Pipeline) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = requestflows.Run(analysis, dir, requestflows.Options{}, stages)
+	_, err = requestflows.Build(analysis, dir, requestflows.Options{}, stages)
 	return err
 }
 
@@ -134,6 +134,32 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 	}
 }
 
+func TestAPatternsMissingDirectoryIsNamedAsItsAnchor(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("testdata", "tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{"patterns": []string{"./...", "./missing/..."}}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extraction, err := requestflows.Extract(request, requestflows.Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As SubjectExists names it when no pattern's directory is there, so a comparison matches the two.
+	if extraction.Presence != extractor.Present || strings.Join(extraction.MissingInputs, " ") != "missing" {
+		t.Errorf("%s: missing inputs %q, want [missing]", extraction.Presence, extraction.MissingInputs)
+	}
+}
+
 func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {
@@ -167,12 +193,12 @@ func TestAnAnalysisServesOneRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := requestflows.Run(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{})); err != nil {
+	if _, err := requestflows.Build(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{})); err != nil {
 		t.Fatal(err)
 	}
-	_, err = requestflows.Run(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{}))
+	_, err = requestflows.Build(analysis, dir, requestflows.Options{}, requestflows.Default(requestflows.Options{}))
 	if err == nil || !strings.Contains(err.Error(), "call Analyze again") {
-		t.Errorf("a second Run: %v", err)
+		t.Errorf("a second Build: %v", err)
 	}
 }
 
@@ -238,7 +264,7 @@ func TestBoundaryReachAloneIsWellFormed(t *testing.T) {
 		requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")),
 		requestflows.BoundaryReach(nil),
 	}
-	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, stages)
+	extraction, err := requestflows.Build(analysis, dir, requestflows.Options{}, stages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +290,7 @@ func TestBoundaryReachKeepsItsShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	stages := requestflows.Pipeline{requestflows.Dispatch("tool", requestflows.ByField("tools.Call", "Name")), requestflows.BoundaryReach(nil)}
-	extraction, err := requestflows.Run(analysis, dir, requestflows.Options{}, stages)
+	extraction, err := requestflows.Build(analysis, dir, requestflows.Options{}, stages)
 	if err != nil {
 		t.Fatal(err)
 	}

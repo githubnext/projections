@@ -14,11 +14,11 @@ projections_extractor_go_orm::extract(cx, projections_extractor_go_orm::defaults
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
+    projections_extractor_go_orm::run(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
 }
 ```
 
@@ -35,11 +35,19 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 ## The core
 
 - `read(path, source)` reads a Go file into a `File`: its package, imports,
-  `Struct`s and their `Field`s, `TableName()` methods, `Registration`s and the
-  ORM naming it configures (`MapperTarget`). `declares(files)` says which
-  registrations declare models, and `registers_models(source)` whether a file
-  registers any. A stage after `files` can add the registrations a house wrapper
-  makes to `Database::sources`.
+  `Struct`s and their `Field`s, `TableName()` methods, the `Call`s that may
+  register models or set xorm's mappers (each with the `Step`s of the expression
+  it's called on), the names it binds in each block or the package (`Binding`s,
+  by `Scope`, with the file's `blocks`), the `Type`s of its struct fields and of
+  what its functions and methods return, and GORM's naming.
+  `prove(files, modules)` keeps, as each file's `Registration`s and mappers
+  (`MapperTarget`), only the calls made on the ORM: on a value of its package's
+  types or one obtained from one, and `RegisterModel` as a function of a package
+  that imports xorm; a function of another package named `Sync` registers
+  nothing. `declares(files)` says which registrations declare models, and
+  `registering_sources(files)` which of a project's Go sources register any. A
+  stage after `files` can add the registrations a house wrapper makes to
+  `Database::sources`.
 - `tag_value(tag, key)` reads a struct tag's key as Go does, `orm_of(tag)` the
   ORM it is written for, and `tag_spec(tag, orm)` the `Spec` it declares.
 - `models(files, modules)` resolves the registered models through each file's
@@ -59,8 +67,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
 whether to `infer` foreign keys, the `models` and the `unresolved` references,
-the `entities`, `relationships` and more `metadata`, and the `budget` its
-conventions' hooks share. `defaults(options)` is, in order:
+the `entities`, `relationships` and more `metadata`. `defaults(options)` is, in
+order:
 
 | Stage                       | What it does                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------- |
@@ -76,8 +84,8 @@ Each stage has a factory that makes it: `files(paths, exclude)`,
 foreign keys), which `options(definition)` reads once from the definition's
 inputs, conventions included; no stage reads the inputs while it runs. The files
 stage checks its paths as the inputs' are, and the conventions stage and
-`conventions::tables`, `table_prefix` and `table_hook` check a naming rule as
-the definition's is checked (`Rule::check`).
+`conventions::tables` and `table_prefix` check a naming rule as the definition's
+is checked (`Rule::check`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -86,14 +94,13 @@ fails, naming the stages it has. Rename tables, or change their columns, after
 
 ## Conventions
 
-The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+The built-in's conventions (`inputs.conventions`; see the
 [`go-orm-schema` README](../go-orm-schema/README.md#conventions)) are the
 `conventions` module: `conventions::read` checks a definition's, and each rule
-builds a stage, `conventions::table_prefix(prefix, suffix, case)` for data and
-`conventions::table_hook(source)` for a CEL hook, which a custom extractor
-composes as it would its own. The `conventions` stage runs a definition's. The
-extension conformance test checks each against the hand-written stage it stands
-for.
+builds a stage, `conventions::table_prefix(prefix, suffix, case)`, which a
+custom extractor composes as it would its own. The `conventions` stage runs a
+definition's. The extension conformance test checks each against the
+hand-written stage it stands for.
 
 ## Extending
 
@@ -115,7 +122,7 @@ fn prefix() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_go_orm::main(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
+    projections_extractor_go_orm::run(|options| defaults(options).after(STAGE_MODELS, [prefix()]))
 }
 ```
 

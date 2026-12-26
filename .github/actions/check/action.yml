@@ -16,7 +16,8 @@ inputs:
       Storybook build, and on Linux the self-projection. node: the Node suites and the installed CLI proofs (and the
       generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage,
       rustfmt, Clippy). rust-offline: the Rust suites with only loopback, on Linux. browser: the CLI's browser suite in
-      Chromium. Jobs run them in parallel, one or two parts each,
+      Chromium. upgrade: the upgrade test (tools/scripts/upgrade.mjs), building the CLI alone. Jobs run them in parallel,
+      one or two parts each,
       so no one job is the run's long pole.
     default: checks node rust
   nextest-partition:
@@ -78,7 +79,8 @@ runs:
         tool: cargo-nextest@0.9.152
     # The native suites' .NET fixtures build with .NET 8, and the .NET built-ins' programs run on .NET 10, the SDK
     # sdk-dotnet's global.json pins.
-    - if: inputs.native == 'true'
+    # The upgrade test's dotnet-public-api case builds the same .NET 8 fixture with the .NET built-ins' programs.
+    - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
       uses: actions/setup-dotnet@v6.0.0
       with:
         dotnet-version: 8.0.x
@@ -89,12 +91,23 @@ runs:
       uses: actions/setup-dotnet@v6.0.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
-    - if: inputs.native == 'true'
+    # The Java SDK's checks (checks: the java gate) and tests and conformance driver (node) build with JDK 25, the newest
+    # long-term release: every class for --release 17, its floor, and the jar's Java 22 classes (.decisions/0060). The
+    # java gate also runs the packed jar on Java 17, and `tools test` the tests (tools/cli/src/lib/java.ts's floorJdk).
+    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node')
+      uses: actions/setup-java@v6.2.0
+      with:
+        distribution: temurin
+        java-version: |
+          17
+          25
+    - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
       uses: actions/setup-python@v7.0.0
       with:
         python-version: '3.12'
-    # The Go SDK's checks (checks: gofmt and go vet) and tests (node) and the native Go suite use the pinned Go.
-    - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node')
+    # The Go SDK's checks (checks: gofmt and go vet) and tests (node), the native Go suite and the upgrade test's Go cases
+    # use the pinned Go.
+    - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'upgrade')
       uses: actions/setup-go@v7.0.0
       with:
         go-version: 1.25.7
@@ -115,10 +128,20 @@ runs:
       with:
         terraform_version: 1.14.7
         terraform_wrapper: false
+    # The release the upgrade test extracts with, downloaded once per pin and runner: release.json names its tag and checksums.
+    - if: contains(inputs.part, 'upgrade')
+      uses: actions/cache@v6.1.0
+      with:
+        path: ${{ runner.temp }}/projections-upgrade
+        key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}
     - shell: bash
       working-directory: ${{ inputs.workspace }}
       env:
         PROJECTIONS_CHECK_NATIVE: ${{ inputs.native }}
+        EVENT: ${{ github.event_name }}
+        # The upgrade test's cache, and the token its nightly --check-latest asks the GitHub API with.
+        PROJECTIONS_UPGRADE_CACHE: ${{ runner.temp }}/projections-upgrade
+        GH_TOKEN: ${{ github.token }}
         PART: ${{ inputs.part }}
         NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
         # npm run lint prints each workspace's ten slowest rules, so a slow type-aware rule shows in the log.
@@ -127,7 +150,7 @@ runs:
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
           python -m venv "$RUNNER_TEMP/projections-public-django"
           "$RUNNER_TEMP/projections-public-django/bin/python" -m pip install \
-            -r packages/extractors/django-models/helper/requirements.txt
+            -r packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt
           # The build must publish the prebuilt .NET helper rather than omit it.
           export PROJECTIONS_REQUIRE_HELPERS=1
           # The SCIP suite runs the project's indexer. The fixture was written with 0.6.1, which the package proxy
@@ -154,6 +177,9 @@ runs:
           # build:rust-suites script leaves out. A native job builds in full: its container suite runs the release
           # CLI, and its native .NET suites share the helper the release build publishes before they start.
           npm run build:rust-suites
+        elif [ "$PART" = upgrade ]; then
+          # The CLI alone, which must embed the .NET built-ins' programs rather than omit them.
+          PROJECTIONS_REQUIRE_HELPERS=1 npm run tools -- build packages/cli
         else
           npm run build
         fi
@@ -162,8 +188,12 @@ runs:
           npm test -- --except packages/cli
           (cd packages/cli && node --test test/*.test.mjs)
           npm run test:go
+          npm run test:java
           # Every extractor SDK against the shared conformance cases (.sdks/, docs/contracts/extractors.md#conformance).
           npm run test:sdk-conformance
+          # Every built-in extractor's end-to-end cases (packages/extractors/<id>/tests/cases), through the CLI the build
+          # made. This part installs Go, Java 17 and .NET, so a case needing one of them fails here rather than skipping.
+          PROJECTIONS_REQUIRE_TOOLCHAINS=go,java,dotnet,node npm run test:extractor-cases
         fi
         # The opt-in native tool suites (packages/cli/tests/native_tools/) run once, with the Rust tests.
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
@@ -174,6 +204,16 @@ runs:
           # rust-public-api never installs a toolchain, so the suites install the nightly they test it with.
           export PROJECTIONS_RUST_NIGHTLY="$(node tools/scripts/reference-docs.mjs --nightly)"
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
+        fi
+        if part upgrade; then
+          # The runner's own tests first, then the runner. --strict: a case this runner can't run (a missing toolchain)
+          # fails rather than being skipped. The nightly and manual runs also fail while release.json pins an older
+          # release than the latest.
+          node --test tools/scripts/upgrade/verdicts.test.mjs tools/scripts/upgrade/suite.test.mjs
+          node tools/scripts/upgrade.mjs --strict
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            node tools/scripts/upgrade.mjs --check-latest
+          fi
         fi
         if part rust; then
           if [ -n "$NEXTEST_PARTITION" ]; then

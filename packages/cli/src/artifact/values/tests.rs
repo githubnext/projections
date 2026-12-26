@@ -237,11 +237,11 @@ fn a_built_ins_conventions_are_checked_when_its_definition_loads() {
     );
     let error = definition(
         "prisma-schema",
-        json!({"fields": {"pii": {"on": ["column"], "value": "field.nmae"}}}),
+        json!({"fields": {"pii": {"on": ["column"], "value": "has(field.tags.pii)"}}}),
     )
     .unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions/fields/pii/value"));
-    assert!(error.to_string().contains("`nmae`"), "{error}");
+    assert!(error.to_string().contains("use a stage"), "{error}");
     // Every problem is reported; the error points at the first.
     let error = definition("prisma-schema", json!({"naming": {}, "columns": {}})).unwrap_err();
     assert_eq!(error_pointer(&error).as_deref(), Some("/inputs/conventions/columns"));

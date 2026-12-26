@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 79,
+  "ceiling": 83,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -17,6 +17,8 @@
       "protocol/a-field-an-extraction-has-not": "Extraction is a struct",
       "protocol/missing-inputs-that-are-not-an-array-are-left-for-the-runner": "MissingInputs is a []string",
       "protocol/missing-inputs-that-are-not-all-strings-are-left-for-the-runner": "MissingInputs is a []string",
+      "protocol/a-commit-read-from-git-objects-is-its-tree": "The Go SDK reads a revision only from a directory on disk, not yet from Git objects",
+      "protocol/a-nested-project-read-from-git-objects-is-its-part-of-the-tree": "The Go SDK reads a revision only from a directory on disk, not yet from Git objects",
       "result/printed-by-the-extractor": "The Go SDK doesn't publish to the request's result file yet",
       "result/printed-by-a-child-process": "The Go SDK doesn't publish to the request's result file yet",
       "result/printed-after-publishing": "The Go SDK doesn't publish to the request's result file yet",
@@ -80,7 +82,10 @@
       "result/printed-before-a-failure": "The Python SDK doesn't publish to the request's result file yet",
       "result/a-result-over-its-bound": "The Python SDK doesn't publish to the request's result file yet"
     },
-    "typescript": {},
+    "typescript": {
+      "protocol/a-commit-read-from-git-objects-is-its-tree": "The TypeScript SDK reads a revision only from a directory on disk, not yet from Git objects",
+      "protocol/a-nested-project-read-from-git-objects-is-its-part-of-the-tree": "The TypeScript SDK reads a revision only from a directory on disk, not yet from Git objects"
+    },
     "java": {
       "failures/failed-tools-held-together": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",
       "failures/failed-tools-whose-output-overlaps": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",

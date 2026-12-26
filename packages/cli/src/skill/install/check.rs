@@ -29,10 +29,11 @@ pub fn check(root: &Path, options: &Options) -> Result<String> {
     let skill = format!("{directory}/{NAME}");
     check_owned(root, &skill, &contents)?;
     if !claude_reads(root, &directory)? {
-        let mirror_path = format!("{CLAUDE}/{NAME}");
+        // A skill beside Claude Code's copy's file (`.claude/skills/projections/custom`) is no conflict; one under it is.
+        let mirror_file = format!("{CLAUDE}/{NAME}/{FILE}");
         ensure!(
-            !inside(&skill, &mirror_path),
-            "--skills-dir must not be inside {mirror_path}, where init keeps Claude Code's copy of the skill"
+            !inside(&skill, &mirror_file),
+            "--skills-dir must not be inside {mirror_file}, Claude Code's copy of the skill"
         );
         mirror(root, &skill, options.claude, &contents)?;
     }

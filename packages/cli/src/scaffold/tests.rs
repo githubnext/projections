@@ -1170,6 +1170,18 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
     let error = init(inside).err().unwrap().to_string();
     assert!(error.contains("Claude Code's copy"), "{error}");
     assert!(unchanged(repository.path()).is_empty());
+    // But a skills directory beside its file, inside its directory, is no conflict.
+    let repository = tempfile::tempdir().unwrap();
+    let mut beside = options(repository.path(), Some(".claude/skills/projections/custom"));
+    beside.skills.claude = Some(crate::skill::install::Claude::Copy);
+    init(beside).unwrap();
+    assert!(
+        repository
+            .path()
+            .join(".claude/skills/projections/custom/projections/SKILL.md")
+            .is_file()
+    );
+    assert!(repository.path().join(".claude/skills/projections/SKILL.md").is_file());
     // Or inside one only in letter case, which Windows and macOS take for the same path.
     let repository = tempfile::tempdir().unwrap();
     let error = init(options(repository.path(), Some(".GITHUB/projections/demo/projection.json")))

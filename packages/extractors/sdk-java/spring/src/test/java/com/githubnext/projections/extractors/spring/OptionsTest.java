@@ -12,6 +12,11 @@ import com.githubnext.projections.extractor.TestRunner.Test;
 import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonObject;
 import com.githubnext.projections.extractor.schema.Extraction;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -81,8 +86,34 @@ public final class OptionsTest {
     }
 
     @Test
+    void aPropertyCannotAddAnotherToTheFileTheHelperReads() throws IOException {
+        // The helper reads its properties with Files.readAllLines, which ends a line at \n, \r or \r\n.
+        String injected = "x\rspring.jpa.properties.jakarta.persistence.schema-generation.database.action=create";
+        for (String[] property : new String[][] {{"zzz", injected}, {"a\rb", "x"}, {"a", "x\r\ny"}, {"a", "x\ny"}}) {
+            String message = inputError("{\"properties\":{" + Json.quote(property[0]) + ":" + Json.quote(property[1]) + "}}");
+            assertTrue(message.contains("single-line values"), message);
+        }
+        // What it accepts reads back as it was written, other separators and an `=` in a value included.
+        Map<String, String> accepted = new LinkedHashMap<>(SpringDiOptions.WITHOUT_SERVICES);
+        accepted.put("app.mode", "a=b\tc\u2028d\u0085e\u000bf\u000cg");
+        SpringDiOptions.checkProperties(accepted, null);
+        Path file = Files.createTempFile("projections-spring-properties", ".txt");
+        try {
+            Files.writeString(file, Helper.lines(accepted), StandardCharsets.UTF_8);
+            Map<String, String> read = new LinkedHashMap<>();
+            for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                int separator = line.indexOf('=');
+                read.put(line.substring(0, separator), line.substring(separator + 1));
+            }
+            assertEqual(accepted, read);
+        } finally {
+            Files.delete(file);
+        }
+    }
+
+    @Test
     void theMetadataStageRejectsThePropertiesTheInputRejects() {
-        for (String[] property : new String[][] {{"", "x"}, {"a=b", "x"}, {"a", "two\nlines"}}) {
+        for (String[] property : new String[][] {{"", "x"}, {"a=b", "x"}, {"a", "two\nlines"}, {"a", "two\rlines"}}) {
             String input = inputError("{\"properties\":{" + Json.quote(property[0]) + ":" + Json.quote(property[1]) + "}}");
             Pipeline<Container> pipeline = byHand(Include.APPLICATION, Map.of(property[0], property[1]));
             StageFailedException failed = assertThrows(

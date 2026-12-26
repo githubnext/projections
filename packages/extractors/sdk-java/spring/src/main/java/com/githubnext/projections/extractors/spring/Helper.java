@@ -78,7 +78,7 @@ final class Helper {
     static BeanModel analyze(Request request, Application application) throws IOException {
         request.requireTrust();
         application.check();
-        Path root = Path.of(request.root());
+        Path root = repositoryRoot(request);
         Path project = application.project();
         Map<String, String> environment = new TreeMap<>(request.toolEnvironment(FORWARDED));
         environment.keySet().retainAll(FORWARDED);
@@ -108,6 +108,14 @@ final class Helper {
         } finally {
             remove(scratch);
         }
+    }
+
+    /**
+     * The examined revision's repository root, made absolute and normalized: the boundary of the search for a build
+     * wrapper ({@link Toolchain#launcher}), which may sit above the definition's project ({@code repository.project}).
+     */
+    static Path repositoryRoot(Request request) {
+        return Path.of(request.repositoryRoot()).toAbsolutePath().normalize();
     }
 
     /** Compiles the helper into {@code output}, against the application's own Spring ({@code classpath}). */
@@ -213,7 +221,7 @@ final class Helper {
     }
 
     /** {@code name=value} lines of {@code pairs}, in their order. */
-    private static String lines(Map<String, String> pairs) {
+    static String lines(Map<String, String> pairs) {
         StringBuilder lines = new StringBuilder();
         pairs.forEach((name, value) -> lines.append(name).append('=').append(value).append('\n'));
         return lines.toString();

@@ -22,7 +22,8 @@ def output = new File(options['projections.output'])
 def buildRoot = new File(options['projections.buildRoot'])
 def selected = new File(options['projections.project']).canonicalFile
 gradle.allprojects { project ->
-    project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace(':', '_')))
+    // A build directory of its own per project: '_' doubled and ':' as '_-', so no two project paths share one.
+    project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace('_', '__').replace(':', '_-')))
     // Every Java compilation is quiet: as it starts, after the build's own configuration, without the lint it enables.
     project.tasks.withType(JavaCompile).configureEach { task ->
         task.doFirst {
@@ -72,8 +73,9 @@ pub fn detect(project: &Path) -> Option<Build> {
 }
 
 /// The project's build wrapper (`gradlew`, `mvnw`) in the project or a parent
-/// directory within the repository, or the tool on PATH. On Windows the
-/// wrapper is Gradle's `gradlew.bat` or Maven's `mvnw.cmd`.
+/// directory up to the repository's root, `root`, and never above it, or the
+/// tool on PATH. On Windows the wrapper is Gradle's `gradlew.bat` or Maven's
+/// `mvnw.cmd`.
 pub fn launcher(root: &Path, project: &Path, wrapper: &str, tool: &str) -> String {
     let wrapper = if cfg!(windows) {
         format!("{wrapper}.{}", if wrapper == "gradlew" { "bat" } else { "cmd" })
@@ -81,13 +83,10 @@ pub fn launcher(root: &Path, project: &Path, wrapper: &str, tool: &str) -> Strin
         wrapper.to_owned()
     };
     let mut directory = Some(project);
-    while let Some(current) = directory {
+    while let Some(current) = directory.filter(|current| current.starts_with(root)) {
         let candidate = current.join(&wrapper);
         if candidate.is_file() {
             return candidate.to_string_lossy().into_owned();
-        }
-        if current == root {
-            break;
         }
         directory = current.parent();
     }

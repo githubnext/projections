@@ -183,11 +183,7 @@ static Pipeline<Container> conventions(SpringDiOptions options) {
 }
 
 public static void main(String[] args) {
-<<<<<<< HEAD
     SpringDi.run(Conventions::conventions);
-=======
-    Extractor.run(request -> SpringDi.extract(request, Conventions::conventions, source));
->>>>>>> origin/main
 }
 ```
 

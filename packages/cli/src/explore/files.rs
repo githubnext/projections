@@ -48,18 +48,23 @@ pub(super) fn whole(project: &Path, file: &str, max: u64) -> Option<String> {
 /// component on the way ([`projections_extractor_sdk::open_beneath`]); nothing when it's missing, a link, anything but
 /// a regular file, or its path is empty, rooted or climbs to a parent.
 fn open(project: &Path, file: &str) -> Option<std::fs::File> {
-    let (root, relative) = from_root(project, file, crate::project::prefix());
+    let (root, relative) = from_root(project, file, crate::project::prefix())?;
     projections_extractor_sdk::open_beneath(&root, &relative).ok()
 }
 
-/// `project` and `file` (relative to it) as the checkout's root and `file`'s path from it. A project below the root
-/// (the repository's project prefix, `/`-separated) is walked from the root, so no directory between the root and
-/// the project can be a link either; any other directory is the root itself.
-fn from_root(project: &Path, file: &str, prefix: &str) -> (PathBuf, String) {
+/// `project` and `file` (relative to it) as the checkout's root and `file`'s path from it, or nothing when `file` is
+/// empty, rooted or climbs to a parent. A project below the root (the repository's project prefix, `/`-separated) is
+/// walked from the root, so no directory between the root and the project can be a link either; any other directory
+/// is the root itself.
+fn from_root(project: &Path, file: &str, prefix: &str) -> Option<(PathBuf, String)> {
+    // Checked before the prefix joins it, which would turn a rooted `/file` into one inside the project.
+    if projections_extractor_sdk::relative_path(file).ok()?.as_os_str().is_empty() {
+        return None;
+    }
     let depth = prefix.split('/').filter(|part| !part.is_empty()).count();
     match project.ancestors().nth(depth) {
-        Some(root) if depth > 0 && project.ends_with(prefix) => (root.to_path_buf(), format!("{prefix}/{file}")),
-        _ => (project.to_path_buf(), file.to_owned()),
+        Some(root) if depth > 0 && project.ends_with(prefix) => Some((root.to_path_buf(), format!("{prefix}/{file}"))),
+        _ => Some((project.to_path_buf(), file.to_owned())),
     }
 }
 
@@ -130,13 +135,17 @@ mod tests {
         let project = root.join("apps").join("web");
         assert_eq!(
             from_root(&project, "src/a.json", "apps/web"),
-            (root.to_path_buf(), "apps/web/src/a.json".to_owned())
+            Some((root.to_path_buf(), "apps/web/src/a.json".to_owned()))
         );
-        assert_eq!(from_root(root, "a.json", ""), (root.to_path_buf(), "a.json".to_owned()));
+        assert_eq!(from_root(root, "a.json", ""), Some((root.to_path_buf(), "a.json".to_owned())));
+        // A path that is empty, rooted or climbs out is refused before the prefix joins it.
+        for refused in ["", ".", "/package.json", "../package.json", "src/../../package.json"] {
+            assert_eq!(from_root(&project, refused, "apps/web"), None, "{refused:?}");
+        }
         // A directory that isn't the project below the root is the root itself.
         assert_eq!(
             from_root(Path::new("elsewhere"), "a.json", "apps/web"),
-            (PathBuf::from("elsewhere"), "a.json".to_owned())
+            Some((PathBuf::from("elsewhere"), "a.json".to_owned()))
         );
     }
 
@@ -150,7 +159,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir(root.path().join("apps")).unwrap();
         symlink(outside.path().join("web"), root.path().join("apps").join("web")).unwrap();
-        let (base, relative) = from_root(&root.path().join("apps").join("web"), "a.json", "apps/web");
+        let (base, relative) = from_root(&root.path().join("apps").join("web"), "a.json", "apps/web").unwrap();
         assert!(projections_extractor_sdk::open_beneath(&base, &relative).is_err());
     }
 }

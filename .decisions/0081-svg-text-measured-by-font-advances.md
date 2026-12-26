@@ -1,0 +1,76 @@
+---
+id: '0081'
+title: 'SVG text is measured with the bundled fonts'' own glyph advances, never a character count'
+status: proposed
+date: 2026-12-26
+kind: decision
+supersedes: []
+superseded_by: []
+keywords:
+  - text width
+  - text measurement
+  - measure text
+  - measureText
+  - glyph advance
+  - advance width
+  - advances
+  - kerning
+  - character count
+  - cardTextWidth
+  - cutText
+  - labelRoom
+  - monoAdvance
+  - proseAdvance
+  - labelAdvance
+  - Projector Sans
+  - Projector Mono
+  - fontkit
+  - compact card
+  - expander gap
+paths:
+  - packages/renderers/kit/src/card-text.ts
+  - packages/renderers/kit/src/label-runs.ts
+  - packages/renderers/kit/src/constants.ts
+  - packages/renderers/sdk/vendor/fonts/**
+links:
+  - docs/design/proposals/text-kinds.md
+  - https://github.com/githubnext/projections/pull/1756
+---
+
+# SVG text is measured with the bundled fonts' own glyph advances, never a character count
+
+## Decision
+
+The kit measures SVG text with each glyph's advance and the kerning between
+pairs, read from Projector Sans and Projector Mono at build time into a
+generated table, at the weights the kit draws. A width is the same on every
+machine, in the browser, a worker and Node, before any font loads. A theme that
+sets another font family keeps the table's widths; measuring its own font is an
+opt-in.
+
+## Why
+
+Today a width is the text's length times one advance per font (6.6 units for
+sans), rounded up from an average. Sans glyphs differ in width, so a label of
+narrow letters (`illicit little lists`) gets 60 px it doesn't use, and one of
+wide letters (`MMMM WWWW`) runs 28 px into the expander after it
+([#1756](https://github.com/githubnext/projections/pull/1756)'s compact cards).
+Measuring in the browser (canvas `measureText`) would be exact for the font
+drawn, but it depends on fonts having loaded, isn't available in Node tests or
+every worker, and would make a picture's layout depend on when it was taken.
+
+## Implications
+
+- `cardTextWidth`, `labelRoom`, `cutText`, `proseLines`, `runAdvance` and their
+  callers count width, not characters; the proposal lists every caller.
+- A script generates the table from the vendored fonts, `tools fix` regenerates
+  it and a check fails when it is out of date. `fontkit` is a build-time
+  dependency only, never shipped (0006).
+- Kerning makes the sans table about 18 KB gzipped per weight. Mono needs no
+  pairs.
+
+## Rejected alternatives
+
+- Canvas `measureText` at run time: exact for the drawn font, but not
+  deterministic across font loading, and unavailable in Node.
+- A better average per font: no single advance fits both `i` and `W`.

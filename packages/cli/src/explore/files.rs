@@ -31,6 +31,12 @@ pub(super) fn start(project: &Path, file: &str, max: u64) -> Option<String> {
 /// on the way to it is a link, it is anything but a regular file, its path climbs out of the checkout, or it holds
 /// more than `max` bytes: for a document parsed whole, such as JSON, whose start alone wouldn't parse.
 pub(super) fn whole(project: &Path, file: &str, max: u64) -> Option<String> {
+    String::from_utf8(bytes(project, file, max)?).ok()
+}
+
+/// The bytes of the regular `file` (relative to `project`) inside the checkout, on the terms of [`whole`]: nothing
+/// when it or a directory on the way is a link, it isn't a regular file, or it holds more than `max` bytes.
+pub(super) fn bytes(project: &Path, file: &str, max: u64) -> Option<Vec<u8>> {
     let file = open(project, file)?;
     if file.metadata().ok()?.len() > max {
         return None;
@@ -38,10 +44,7 @@ pub(super) fn whole(project: &Path, file: &str, max: u64) -> Option<String> {
     let mut bytes = Vec::new();
     // One byte past the limit tells a file that grew since its metadata was read.
     file.take(max + 1).read_to_end(&mut bytes).ok()?;
-    if bytes.len() as u64 > max {
-        return None;
-    }
-    String::from_utf8(bytes).ok()
+    (bytes.len() as u64 <= max).then_some(bytes)
 }
 
 /// The regular `file` (relative to `project`), opened from the checkout's root without following a link at any

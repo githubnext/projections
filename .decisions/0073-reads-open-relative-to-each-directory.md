@@ -49,8 +49,9 @@ the handle of the directory before it, holding that directory open while it
 opens the next. A symlink or junction at any component below `root` is refused
 at the open itself, not only by an earlier check. The Rust SDK's `open_beneath`,
 `read_beneath`, `read_link_beneath` and `link_beneath` do it, and the runner
-uses them for every read of the checkout (revision files, the working-tree copy,
-digests, build outputs and discovery), so there is one implementation:
+uses them to read revision files, copy the working tree, compute digests, read
+build outputs and in discovery's shared readers (`explore::files`), so there is
+one implementation:
 
 - Unix: `openat` with `O_DIRECTORY | O_NOFOLLOW` for each directory (opened only
   to search it, `O_PATH` or `O_SEARCH`, when it may be searched but not read, as
@@ -86,5 +87,10 @@ Rust SDK and the runner in line, with the same errors.
 - A link's target is read relative to the held directory too. On Unix the link's
   identity (device, inode, change time) is read there before and after its
   target, so a caller can tell the target came from the link it inspected.
-- Discovery opens a project's files from the checkout's root, with the project's
-  prefix in the relative path, so no directory between them is followed.
+- Discovery's shared readers open a project's files from the checkout's root,
+  with the project's prefix in the relative path, so no directory between them
+  is followed. Some discovery code still reads `project.join(file)` directly
+  (TypeScript, Go, Rust, NestJS, OpenAPI, Terraform, Django, .NET and the
+  committed-file reader, among others): those reads follow links and aren't
+  covered yet. Moving them to `explore::files` is follow-up work, and new
+  discovery code uses `explore::files`.

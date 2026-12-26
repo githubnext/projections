@@ -195,6 +195,10 @@ thread_local! {
     /// For tests: called with a component's name once it's open as itself and is a reparse point that isn't a link,
     /// before it's opened again as its filter presents it.
     pub(super) static AFTER_OPENED_AS_ITSELF: std::cell::RefCell<Option<NameHook>> = const { std::cell::RefCell::new(None) };
+
+    /// For tests: whether an ordinary file is taken for a reparse point that isn't a link, so the reopen it gets can be
+    /// tested on any volume, where no filter's reparse point is at hand.
+    pub(super) static PLAIN_AS_DATA: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -209,13 +213,27 @@ fn after_opened_as_itself(name: &str) {
 #[cfg(not(test))]
 fn after_opened_as_itself(_: &str) {}
 
+/// What `file`, opened as itself, is ([`kind`]); in tests, an ordinary file may be taken for a filter's data.
+#[cfg(test)]
+fn classified(file: &File) -> io::Result<Kind> {
+    match kind(file)? {
+        Kind::Plain if PLAIN_AS_DATA.get() => Ok(Kind::Data),
+        other => Ok(other),
+    }
+}
+
+#[cfg(not(test))]
+fn classified(file: &File) -> io::Result<Kind> {
+    kind(file)
+}
+
 /// `name` in `parent`, opened as itself, or `None` when it's a symbolic link or a junction. A reparse point that
 /// isn't one (a compressed, deduplicated or cloud file) is opened again, by its name in the same held directory, as
 /// its file system filter presents it, never following a link (`OBJ_DONT_REPARSE`: a name that became a link fails
 /// to open), and must still be the same file. Every handle returned shares as `share` says.
 fn component(parent: &File, name: &str, access: FILE_ACCESS_RIGHTS, share: FILE_SHARE_MODE, kind: u32) -> Result<Option<File>, Failed> {
     let itself = relative(parent, name, access, share, kind | FILE_OPEN_REPARSE_POINT, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?;
-    match self::kind(&itself).map_err(Failed::Io)? {
+    match classified(&itself).map_err(Failed::Io)? {
         Kind::Plain => return Ok(Some(itself)),
         Kind::Link => return Ok(None),
         Kind::Data => {}

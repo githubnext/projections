@@ -338,6 +338,48 @@ mod windows {
         assert!(result.is_err(), "{result:?}");
     }
 
+    /// [`read`] with an ordinary file taken for a filter's reparse point, and `between` called between its two opens.
+    fn reopened(root: &Path, relative: &str, between: impl Fn() + 'static) -> std::io::Result<String> {
+        use super::super::windows::{AFTER_OPENED_AS_ITSELF, PLAIN_AS_DATA};
+        PLAIN_AS_DATA.set(true);
+        AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = Some(Box::new(move |_: &str| between())));
+        let result = read(root, relative);
+        AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
+        PLAIN_AS_DATA.set(false);
+        result
+    }
+
+    #[test]
+    fn a_reopened_reparse_point_must_still_be_the_file_opened_as_itself() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        let file = a.join("file.txt");
+        fs::write(&file, "inside").unwrap();
+        // Unchanged between its two opens, it is the same file, and reads.
+        assert_eq!(reopened(root.path(), "a/file.txt", || {}).unwrap(), "inside");
+        // Replaced by a link out of the checkout: the reopen never follows it.
+        let (swapped, secret) = (file.clone(), outside.path().join("secret.txt"));
+        let result = reopened(root.path(), "a/file.txt", move || {
+            fs::remove_file(&swapped).unwrap();
+            std::os::windows::fs::symlink_file(&secret, &swapped).unwrap();
+        });
+        assert!(result.is_err(), "{result:?}");
+        assert!(fs::symlink_metadata(&file).unwrap().file_type().is_symlink());
+        fs::remove_file(&file).unwrap();
+        fs::write(&file, "inside").unwrap();
+        // Replaced by another regular file: its identity differs, so it isn't read.
+        let swapped = file.clone();
+        let result = reopened(root.path(), "a/file.txt", move || {
+            fs::remove_file(&swapped).unwrap();
+            fs::write(&swapped, "other").unwrap();
+        });
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "other");
+    }
+
     #[test]
     fn a_file_is_shared_as_the_standard_library_shares_it() {
         let root = tempfile::tempdir().unwrap();

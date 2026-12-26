@@ -17,6 +17,34 @@ export function headProblem(manifest, head, {repository, artifactName}) {
 }
 
 /**
+ * Why pull request run `head`'s artifact can't be the head of pull request `number`'s comparison: headProblem, or it is
+ * another pull request's. `{problem, level}`, or none when it can.
+ */
+export function headRefusal(manifest, head, {repository, artifactName, number}) {
+  const found = headProblem(manifest, head, {repository, artifactName})
+  if (found.problem || manifest.subject.number === number) return found
+  return {problem: `run ${head.id}'s ${artifactName} artifact is of another pull request`, level: 'warning'}
+}
+
+/**
+ * The head pull request `number`'s comparison compares: its newest run with an artifact (`newest`); or, when that one
+ * can't be compared (`check`) and the run it was asked for (`requested`) has an artifact it can (`triggered`, its
+ * manifest), that one, naming the refused run (`refused`) so the comment command waits on no comparison of it.
+ * `download` downloads a run's artifact as the head, and `warning` makes a warning annotation. `{head, manifest,
+ * refused?, log}` (`log` says which it compares), or `{problem, level}` when there is none.
+ */
+export async function chooseHead({newest, requested, triggered, download, check, warning, number}) {
+  const log = `Run ${newest.id} is pull request #${number}'s newest at its head: comparing it rather than run ${requested.id}.`
+  if (newest.id === requested.id && triggered) return {head: requested, manifest: triggered, log: ''}
+  const manifest = await download(newest)
+  const {problem, level} = check(manifest, newest)
+  if (!problem) return {head: newest, manifest, log: newest.id === requested.id ? '' : log}
+  if (newest.id === requested.id || !triggered) return {problem, level}
+  const fallback = warning(`${problem}: comparing run ${requested.id} instead`)
+  return {head: requested, manifest: await download(requested), refused: newest.id, log: fallback}
+}
+
+/**
  * Why the attempt artifact `manifest` says uploaded it can't be run `head`'s: the rank orders comparisons by it, so it
  * must be one the run has had (an earlier one's artifact is kept while a re-run goes). Undefined when it can, or says
  * none.

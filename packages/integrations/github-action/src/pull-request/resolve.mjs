@@ -39,7 +39,7 @@ import {
 import {missingReason} from './base-state.mjs'
 import {checkRenderers, stageRenderers} from './renderers.mjs'
 import {stackedBase, stackedNote} from './stacked-base.mjs'
-import {headProblem, runArtifacts} from './run-artifacts.mjs'
+import {chooseHead, headProblem, headRefusal, runArtifacts} from './run-artifacts.mjs'
 import {newestOf, observedRuns} from './workflow-runs.mjs'
 
 const environment = process.env
@@ -144,13 +144,23 @@ const {pull, problem: unbound} = await runPullRequest(client.request, run, numbe
 if (unbound) skip(unbound, 'warning')
 // Its newest run with an artifact at its head, which may not be the run that triggered this comparison.
 const newest = (await artifacts.newestRun(run, pull.head.sha, number)) ?? run
-const switched = newest.id !== run.id
-if (switched) {
-  console.log(`Run ${newest.id} is pull request #${number}'s newest at its head: comparing it rather than run ${run.id}.`)
-}
-const headManifest = switched || !triggered ? await downloadHead(newest) : triggered
-run = newest
-if (headManifest.subject.number !== number) skip(`run ${run.id}'s artifact is of another pull request`, 'warning')
+
+const chosen = await chooseHead({
+  newest,
+  requested: run,
+  triggered,
+  download: head => {
+    headRuns.add(head.id)
+    return download(head.id, path.join(inputs, 'head'))
+  },
+  check: (manifest, head) => headRefusal(manifest, head, {repository, artifactName, number}),
+  warning: text => annotation('warning', 'Projections pull request comparison', text),
+  number,
+})
+if (!chosen.head) skip(chosen.problem, chosen.level)
+console.log(chosen.log)
+const {manifest: headManifest, refused} = chosen
+run = chosen.head
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 const {revision} = headManifest.subject
 
@@ -335,6 +345,8 @@ const plan = {
     attempt: headManifest.run.attempt,
     artifact: downloaded.get(run.id),
     cli: producerTag(headManifest),
+    // A newer run at the head whose artifact compare refused, which the comment command waits on no comparison of.
+    ...(refused ? {refused} : {}),
   },
   artifactName,
   // The run the comparison was asked for, which names its artifact, when it compared another (the pull request's newest).

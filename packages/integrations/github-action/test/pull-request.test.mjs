@@ -614,6 +614,65 @@ test("a base branch run's completion finds a pull request's run in its window be
   }
 })
 
+test("a base commit with more later runs on its branch than the plan reads waits on nothing it can't date", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+  try {
+    const own = {full_name: repository}
+    const pushed = sha('b')
+    const push = (id, head) => ({
+      id,
+      event: 'push',
+      head_sha: head,
+      head_branch: 'main',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+    })
+    // 1,001 runs on main since the pushed commit's, more than the ten pages the plan reads.
+    for (let index = 0; index < 1001; index++) api.state.runs.push(push(300 + index, index.toString(16).padStart(40, 'a')))
+    const pull = (number, into, runId) => {
+      const head = number.toString(16).padStart(40, 'e')
+      const merge = number.toString(16).padStart(40, '9')
+      api.state.commits.set(merge, [into, head])
+      api.state.pulls.set(number, {
+        number,
+        head: {sha: head, ref: `change-${number}`, repo: own},
+        base: {ref: 'main'},
+        merge_commit_sha: merge,
+      })
+      api.state.runs.push({
+        id: runId,
+        event: 'pull_request',
+        head_sha: head,
+        head_branch: `change-${number}`,
+        head_repository: own,
+        status: 'completed',
+        workflow_id: 7,
+        pull_requests: [{number}],
+      })
+    }
+    // Pull request 6's run (251) can't be dated against when the branch moved on; pull request 7 merges into the
+    // pushed commit now.
+    pull(6, sha('d'), 251)
+    pull(7, pushed, 252)
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...push(200, pushed)}}))
+    const planned = await script('pull-request/plan.mjs', {
+      GITHUB_API_URL: api.url,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_EVENT_PATH: eventPath,
+      GH_TOKEN: 'read-token',
+      RUNNER_TEMP: directory,
+    })
+    assert.equal(planned.status, 0, planned.stderr)
+    assert.deepEqual(JSON.parse(planned.outputs.runs), [{run: 252, number: 7}])
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 test("a pull request run's completion plans itself and, up to the cap, the pull requests stacked on it", async () => {
   const api = await fakeGitHub(repository)
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
@@ -1021,6 +1080,26 @@ test(
       // The comparison is run 100's; its artifact keeps run 99's name, which the images step downloads it by.
       assert.equal(plan.head.run, 100)
       assert.equal(plan.requestedRun, 99)
+      // A newer run (105) uploaded an artifact compare refuses: it says an attempt the run never had. Run 100's is
+      // compared, and the comparison names the refused run, so the comment command waits on no comparison of it.
+      const [forged] = stack.artifact(105, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk})
+      const forgedManifest = path.join(forged.directory, 'projections.artifact.json')
+      writeFileSync(forgedManifest, JSON.stringify({...JSON.parse(readFileSync(forgedManifest, 'utf8')), run: {id: 105, attempt: 9}}))
+      api.state.runs.push({...stack.runs.lower, id: 105, run_attempt: 1, artifacts: [forged]})
+      const fallback = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '100',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      assert.equal(fallback.outputs.skip, 'false', fallback.stdout)
+      assert.match(fallback.stdout, /run 105's projections artifact can't be compared: it says attempt 9 .*: comparing run 100 instead/u)
+      const fallbackPlan = JSON.parse(readFileSync(path.join(fallback.outputs.directory, planFile), 'utf8'))
+      assert.equal(fallbackPlan.head.run, 100)
+      assert.equal(fallbackPlan.head.refused, 105)
+      assert.equal(fallbackPlan.requestedRun, undefined)
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})

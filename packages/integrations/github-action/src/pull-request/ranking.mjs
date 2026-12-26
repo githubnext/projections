@@ -58,6 +58,7 @@ const positive = value => Number.isSafeInteger(value) && value > 0
 const rankFields = {
   'head.attempt': index => index.head.attempt === undefined || positive(index.head.attempt),
   'head.artifact': index => index.head.artifact === undefined || positive(index.head.artifact),
+  'head.refused': index => index.head.refused === undefined || positive(index.head.refused),
   artifactName: index => index.artifactName === undefined || /^[\w.-]{1,100}$/u.test(String(index.artifactName)),
   // The run the comparison was asked for, which names its artifact, when it compared another.
   requestedRun: index => index.requestedRun === undefined || positive(index.requestedRun),
@@ -150,7 +151,8 @@ export function shownRank(body, {compared, run} = {}) {
  * @param {{headRuns: {id: number, artifacts: number[]}[], baseRuns: {id: number, artifacts: number[]}[]}} facts
  */
 export function newerInput(index, {headRuns, baseRuns}) {
-  const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.length)
+  // Not one whose artifact compare refused (`head.refused`): its own comparison is refused too.
+  const newerRun = headRuns.find(run => run.id > index.head.run && run.id !== index.head.refused && run.artifacts.length)
   if (newerRun) return `run ${newerRun.id} is newer, and its comparison decides`
   const own = headRuns.find(run => run.id === index.head.run)
   if (index.head.artifact && own?.artifacts.some(id => uploadedAfter(id, index.head.artifact))) {

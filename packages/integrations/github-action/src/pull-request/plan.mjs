@@ -19,7 +19,7 @@
 //   when it projected exactly that commit's files). Compare that run, and those pull requests as a push run's
 //   completion would, each with that commit as its expected base. A fork's run compares only itself.
 import {appendFileSync, readFileSync} from 'node:fs'
-import {gitHub} from '../github.mjs'
+import {gitHub, pageSize} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
 import {annotation, baseRunPages, branchRunPages, headRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
 import {listsOnly} from './workflow-runs.mjs'
@@ -70,25 +70,29 @@ async function mergesInto(pull, commit) {
   }
 }
 
-/** This workflow's runs of the branch from this repository, by event (`kind`) and query, up to `pages` of them. */
+/**
+ * This workflow's runs of the branch from this repository, by event (`kind`) and query, up to `pages` of them, and
+ * whether that is all GitHub has (`complete`).
+ */
 async function branchRuns(kind, query, pages = baseRunPages) {
-  const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?${query}&event=${kind}`, {
+  const listed = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?${query}&event=${kind}`, {
     key: 'workflow_runs',
     limit: pages,
   })
-  return runs.filter(
+  const runs = listed.filter(
     run =>
       run.event === kind &&
       run.workflow_id === triggering.workflow_id &&
       run.head_branch === branch &&
       run.head_repository?.full_name === repository,
   )
+  return {runs, complete: listed.length < pages * pageSize}
 }
 
 /** This workflow's runs of the branch at this commit, by `kind`: each was made while the branch was at the commit. */
 const atCommit = {}
 const commitRuns = kind => {
-  atCommit[kind] ??= branchRuns(kind, `head_sha=${base}`).then(runs => runs.filter(run => run.head_sha === base))
+  atCommit[kind] ??= branchRuns(kind, `head_sha=${base}`).then(({runs}) => runs.filter(run => run.head_sha === base))
   return atCommit[kind]
 }
 
@@ -126,7 +130,11 @@ async function baseWindow() {
   const sinceOpened = Number.isNaN(opened) ? '' : `&created=${encodeURIComponent(`>=${createdAt}`)}`
   const later = []
   for (const kind of ['push', 'pull_request']) {
-    const runs = await branchRuns(kind, `branch=${encodeURIComponent(branch)}${sinceOpened}`, branchRunPages)
+    const {runs, complete} = await branchRuns(kind, `branch=${encodeURIComponent(branch)}${sinceOpened}`, branchRunPages)
+    // More than it reads: the first of them, which says when the branch moved on, may be missing, and a window that
+    // ends too late would let runs on newer bases take waiting places. None waits, then: only the pull requests that
+    // merge into the commit now are compared.
+    if (!complete) return {since, until: since, opened}
     later.push(...runs.filter(run => run.head_sha !== base && run.id > since))
   }
   const checked = new Map()

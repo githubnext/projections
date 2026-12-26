@@ -376,9 +376,9 @@ public final class Request {
 
     /**
      * Whether {@code path}, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
-     * file), is one of the project's {@link #files()} or a folder holding some. One that isn't is recorded as a missing
-     * input, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no anchor checked exists
-     * (the extraction must then have no items), else {@code present}. Don't check inputs whose absence leaves the
+     * file), is one of the project's {@link #files()} or a folder holding some. One that isn't is a missing input when no
+     * anchor exists, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no anchor checked
+     * exists (the extraction must then have no items), else {@code present}. Don't check inputs whose absence leaves the
      * subject in place this way.
      *
      * @param path the anchor, relative to the project
@@ -395,9 +395,9 @@ public final class Request {
 
     /**
      * {@link #subjectExists} for a glob anchor: whether {@code pattern} ({@code *} within a folder, {@code **} across
-     * folders, {@code ?} one character) matches one of the project's {@link #files()}. One that matches none is
-     * recorded as a missing input. A literal outside the declared scope is an error, as for {@link #subjectExists}; a
-     * pattern with a wildcard is matched within the listed scope.
+     * folders, {@code ?} one character) matches one of the project's {@link #files()}. One that matches none is a
+     * missing input when no anchor exists. A literal outside the declared scope is an error, as for
+     * {@link #subjectExists}; a pattern with a wildcard is matched within the listed scope.
      *
      * @param pattern the glob, relative to the project
      * @return whether it matches a file
@@ -467,7 +467,8 @@ public final class Request {
      * one ({@link Contract#DEFAULT_SCHEMA}); its entities and relationships, listed or keyed by ID, listed in order of
      * ID (UTF-16 code units, the Engine's order), each checked for its basic shape (an ID, unique across both; an
      * entity's kind and label; a relationship's kind, from and to); its null optional fields left out; and what the
-     * extractor found of its subject: the anchors it lacks added to {@code missingInputs}, and, when it checked any and
+     * extractor found of its subject: the anchors it lacks added to {@code missingInputs} when none exists or the
+     * extraction reports itself {@code absent}, and, when it checked any and
      * the extraction doesn't report {@code presence} itself, {@code presence} ({@code absent} when none exists, which
      * fails if there are items, else {@code present}). The runner checks the rest.
      *

@@ -1,0 +1,451 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "vision",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "vision.FeedGroup",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 20
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:vision_feedgroup",
+      "kind": "table",
+      "label": "vision_feedgroup"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "uuid",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.UUIDField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 32,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:vision_feedgroup",
+        "tablespace": null,
+        "type": "UUIDField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Avision_feedgroup/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "uuid",
+        "dbDefault": null,
+        "default": null,
+        "field": "scanner",
+        "fieldClass": "django.db.models.ForeignKey",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:vision_feedgroup",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Avision_feedgroup/scanner_id",
+      "kind": "column",
+      "label": "scanner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "vision",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "vision.Scanner",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:vision_scanner",
+      "kind": "table",
+      "label": "vision_scanner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "uuid",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.UUIDField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": 32,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:vision_scanner",
+        "tablespace": null,
+        "type": "UUIDField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Avision_scanner/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:vision_feedgroup",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Avision_feedgroup/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "scanner_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "table": "table:vision_feedgroup",
+        "target": "table:vision_scanner",
+        "targetModel": "vision.scanner",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Avision_feedgroup/foreign-key/%5B%22scanner_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (scanner_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:vision_scanner",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Avision_scanner/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    }
+  ],
+  "metadata": {
+    "apps": [
+      {
+        "label": "vision",
+        "latest": "0001_initial",
+        "migrations": 1,
+        "path": "vision"
+      }
+    ],
+    "authority": "Django migrations, replayed by Projections",
+    "backend": "postgresql",
+    "extensions": [],
+    "externalModels": [],
+    "framework": "django",
+    "limitations": [
+      "The schema the committed migrations build on a new database, replayed without Python or a database: not a live database, and not model changes that have no migration yet (makemigrations --check finds those).",
+      "RunSQL and RunPython operations, operations Django doesn't define, custom field classes and operations lists built by code are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
+      "type is Django's internal field type; databaseType is the column type Django's schema editor writes for inputs.backend, or null where it depends on more than the migration says.",
+      "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
+      "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
+      "An automatic many-to-many table's key has the class of its model's automatic key."
+    ],
+    "opaque": [],
+    "userModel": "auth.User"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_feedgroup",
+      "id": "contains:table%3Avision_feedgroup/column%3Atable%253Avision_feedgroup%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Avision_feedgroup/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_feedgroup",
+      "id": "contains:table%3Avision_feedgroup/column%3Atable%253Avision_feedgroup%2Fscanner_id/",
+      "kind": "contains",
+      "to": "column:table%3Avision_feedgroup/scanner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_scanner",
+      "id": "contains:table%3Avision_scanner/column%3Atable%253Avision_scanner%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Avision_scanner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_feedgroup",
+      "id": "contains:table%3Avision_feedgroup/constraint%3Atable%253Avision_feedgroup%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Avision_feedgroup/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 23
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Avision_feedgroup/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Avision_feedgroup%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Avision_feedgroup%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Avision_feedgroup/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_feedgroup",
+      "id": "contains:table%3Avision_feedgroup/constraint%3Atable%253Avision_feedgroup%2Fforeign-key%2F%255B%2522scanner_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Avision_feedgroup/foreign-key/%5B%22scanner_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Avision_feedgroup/foreign-key/%5B%22scanner_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Avision_feedgroup%2Fforeign-key%2F%255B%2522scanner_id%2522%255D/column%3Atable%253Avision_feedgroup%2Fscanner_id/",
+      "kind": "constrains",
+      "to": "column:table%3Avision_feedgroup/scanner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Avision_feedgroup/foreign-key/%5B%22scanner_id%22%5D",
+      "id": "references:constraint%3Atable%253Avision_feedgroup%2Fforeign-key%2F%255B%2522scanner_id%2522%255D/table%3Avision_scanner/",
+      "kind": "references",
+      "to": "table:vision_scanner"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 24
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "column:table%3Avision_feedgroup/scanner_id",
+      "id": "foreign-key:column%3Atable%253Avision_feedgroup%2Fscanner_id/column%3Atable%253Avision_scanner%2Fid/constraint%3Atable%253Avision_feedgroup%2Fforeign-key%2F%255B%2522scanner_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Avision_scanner/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:vision_scanner",
+      "id": "contains:table%3Avision_scanner/constraint%3Atable%253Avision_scanner%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Avision_scanner/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 19
+          },
+          "source": "vision/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Avision_scanner/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Avision_scanner%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Avision_scanner%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Avision_scanner/id"
+    }
+  ],
+  "schema": "database/v0"
+}

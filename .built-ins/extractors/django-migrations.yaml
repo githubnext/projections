@@ -1,7 +1,8 @@
 parts:
   extractors/django-migrations:
-    library: [packages/extractors/django]
-    entry: [packages/extractors/django-migrations/src/lib.rs]
+    library: [packages/extractors/sdk-python/django/projections_django/migrations]
+    entry: [packages/extractors/django-migrations/src/lib.rs, packages/extractors/sdk-python/cmd/django-migrations/main.py]
+    runtime: packages/extractors/python-support
     composition: defaults
-    conformance: packages/extractors/django/tests/extend.rs
+    conformance: packages/extractors/sdk-python/django/tests/test_migrations_extend.py
 pending: []

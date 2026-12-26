@@ -42,6 +42,12 @@ function answer(method, route, query, body) {
     )
     return json(200, {total_count: runs.length, workflow_runs: query.get('page') === '1' ? runs : []})
   }
+  if (method === 'GET' && route === '/pulls') {
+    // The open pull requests from a head (`owner:branch`).
+    const {head} = world.pull
+    const open = query.get('head') === `${head.repo.full_name.split('/')[0]}:${head.ref}` ? [world.pull] : []
+    return json(200, query.get('page') === '1' || !query.get('page') ? open : [])
+  }
   if (method === 'GET' && (match = /^\/pulls\/(\d+)$/u.exec(route))) {
     return Number(match[1]) === world.pull.number ? json(200, world.pull) : json(404)
   }

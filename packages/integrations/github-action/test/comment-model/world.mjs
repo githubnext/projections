@@ -50,8 +50,11 @@ const running = run => last(run) === 'running'
 /** The attempts of a run that uploaded an artifact, newest first, by number (1-based). */
 const uploaded = (run, outcomes) => run.attempts.flatMap((outcome, at) => (outcomes.includes(outcome) ? [at + 1] : [])).toReversed()
 
-/** The run as GitHub's API lists it. */
-function apiRun(run, kind) {
+/** The pull request's head repository: a fork's, or the repository's own. */
+const headRepository = fork => (fork ? 'fork/delivery' : repository)
+
+/** The run as GitHub's API lists it. A fork's pull request run lists no pull request. */
+function apiRun(run, kind, fork) {
   const conclusions = {cancelled: 'cancelled', failed: 'failure'}
   const conclusion = conclusions[last(run)] ?? 'success'
   return {
@@ -59,17 +62,17 @@ function apiRun(run, kind) {
     event: kind === 'pr' ? 'pull_request' : 'push',
     head_sha: sha(kind === 'pr' ? run.head : run.commit),
     head_branch: kind === 'pr' ? 'feature' : 'main',
-    head_repository: {full_name: repository},
+    head_repository: {full_name: kind === 'pr' ? headRepository(fork) : repository},
     workflow_id: workflow,
     status: running(run) ? 'in_progress' : 'completed',
     conclusion: running(run) ? null : conclusion,
     run_attempt: run.attempts.length,
-    pull_requests: kind === 'pr' ? [{number}] : [],
+    pull_requests: kind === 'pr' && !fork ? [{number}] : [],
   }
 }
 
 /** What the comment step's API holds: the runs, the pull request, the merge commits and the comment. */
-function apiState(state) {
+function apiState(state, fork) {
   const commits = {[mergeSha(state.head, state.tip)]: [sha(state.tip), sha(state.head)]}
   for (const run of state.prRuns) commits[mergeSha(run.head, run.base)] = [sha(run.base), sha(run.head)]
   const artifacts = {}
@@ -77,12 +80,12 @@ function apiState(state) {
     artifacts[run.id] = (run.artifacts ?? []).filter(Boolean).map(id => ({id, name: 'projections', expired: false}))
   }
   return {
-    runs: [...state.prRuns.map(run => apiRun(run, 'pr')), ...state.pushRuns.map(run => apiRun(run, 'push'))],
+    runs: [...state.prRuns.map(run => apiRun(run, 'pr', fork)), ...state.pushRuns.map(run => apiRun(run, 'push'))],
     artifacts,
     pull: {
       number,
       state: 'open',
-      head: {sha: sha(state.head), ref: 'feature', repo: {full_name: repository}},
+      head: {sha: sha(state.head), ref: 'feature', repo: {full_name: headRepository(fork)}},
       base: {ref: 'main', sha: sha(state.tip)},
       merge_commit_sha: mergeSha(state.head, state.tip),
     },
@@ -172,9 +175,10 @@ function compared(state, trigger, profile) {
   if (!push) run = state.prRuns.find(value => value.id === trigger.run)
   else {
     // plan.mjs: the pull request's newest completed run at its head is compared, when its merge commit merges into the
-    // pushed commit or (since ranks) that run started after the push run.
+    // pushed commit or (since ranks) that run started after the pushed commit's first run.
     run = state.prRuns.filter(value => value.head === state.head && !running(value)).toSorted((a, b) => b.id - a.id)[0]
-    if (push.commit !== state.tip && !(profile.planAll && run?.id > push.id)) return undefined
+    const first = Math.min(...state.pushRuns.filter(value => value.commit === push.commit).map(value => value.id))
+    if (push.commit !== state.tip && !(profile.planAll && run?.id > (profile.firstRun ? first : push.id))) return undefined
   }
   if (!run) return undefined
   const requested = run.id
@@ -208,12 +212,13 @@ export function normalized(body) {
 
 /**
  * A comparison's place in the order the comment shows the best of (the specification, not any checkout's code): its
- * base's age, how complete it is, its pull request run and attempt, then what it saw of its base's runs, newer first;
+ * base's age, how complete it is, its pull request run and attempt, then what it saw of its base's runs, more first;
  * higher is better. Only comparisons of the pull request's current head compete.
  */
 export function rankOf(state, run, index, profile) {
-  const pushes = state.pushRuns.filter(push => push.commit === run.base).toSorted((a, b) => b.id - a.id)
-  const [newest] = index.base.moved ? [] : pushes
+  // How far its base's runs had got: each run's attempts, and whether its last finished, which only grow.
+  const pushes = index.base.moved ? [] : state.pushRuns.filter(push => push.commit === run.base)
+  const progress = pushes.reduce((sum, push) => sum + 2 * push.attempts.length + (running(push) ? 0 : 1), 0)
   return [
     Number(run.base.slice(1)),
     profile.completeness(index),
@@ -221,9 +226,7 @@ export function rankOf(state, run, index, profile) {
     index.head.attempt,
     index.base.moved ? 1 : 0,
     index.base.seen ?? 0,
-    newest?.id ?? 0,
-    newest?.attempts.length ?? 0,
-    newest && !running(newest) ? 1 : 0,
+    progress,
   ]
 }
 
@@ -265,10 +268,11 @@ export const outcomes = {pr: uploading, push: ['full', 'cancelled']}
 
 /**
  * The world, for exploring with `explore` from @githubnext/projections-machine/testing: `post` runs the comment step
- * (post-runner.mjs), `profile` says what the checkout's resolve.mjs writes (`finishedAlways`, `observed`), and
- * `changed` lists the head and base pairs (`H1B1`) whose comparison changes a projection.
+ * (post-runner.mjs), `profile` says what the checkout's resolve.mjs writes (`finishedAlways`, `observed`),
+ * `changed` lists the head and base pairs (`H1B1`) whose comparison changes a projection, and `fork` puts the pull
+ * request's head in a fork, whose runs list no pull request.
  */
-export function commentWorld({post, profile, changed, cancelInProgress = true, outcomes: given = outcomes}) {
+export function commentWorld({post, profile, changed, cancelInProgress = true, outcomes: given = outcomes, fork = false}) {
   const options = {profile, changed}
   const fresh = state => structuredClone(state)
   /** Enqueues the comparison a run's completion starts; a pull request's supersedes its earlier ones. */
@@ -353,7 +357,7 @@ export function commentWorld({post, profile, changed, cancelInProgress = true, o
             const state = fresh(current)
             const comparison = state.comparisons.find(value => value.id === id)
             state.comparisons = state.comparisons.filter(value => value !== comparison)
-            const api = apiState(state)
+            const api = apiState(state, fork)
             const triggering = api.runs.find(run => run.id === comparison.trigger.run)
             const result = post.run({index: indexes[comparison.index], event: {workflow_run: triggering}, runId: comparison.id, api})
             if (result.error) state.failure = result.error

@@ -20,7 +20,7 @@ export function parseStep(step) {
 
 /** The state `steps` lead to from `scenario`'s start, in the world `post` comments in. */
 export function replay({post, profile, scenario, steps}) {
-  const {machine} = commentWorld({post, profile, changed: scenario.changed, outcomes: scenario.outcomes ?? outcomes})
+  const {machine} = commentWorld({post, profile, changed: scenario.changed, outcomes: scenario.outcomes ?? outcomes, fork: scenario.fork})
   let state = initialWorld(scenario)
   for (const step of steps) state = machine.transition(state, parseStep(step)).state
   return state

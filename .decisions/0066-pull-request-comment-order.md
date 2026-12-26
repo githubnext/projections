@@ -37,8 +37,9 @@ links:
 Every comparison of a pull request is ranked in one total order: the current
 head, then the newer base, then the more complete comparison (all projections,
 some, none), then the newer pull request run and attempt, then the newer base
-artifact it compared, then what it saw of the base branch's runs. The comment
-step writes, or deletes, the one comment only when the comparison the comment's
+artifact it compared, then how far the base branch's runs it saw had got (every
+one of them, not only the newest, which may finish first). The comment step
+writes, or deletes, the one comment only when the comparison the comment's
 hidden rank line records doesn't outrank its own, and only when GitHub has
 nothing newer than what it compared (a newer run or attempt that uploaded an
 artifact, or a base artifact newer than any it looked at), whose own comparison
@@ -79,6 +80,9 @@ the whole class: a later comparison can only replace a worse one.
   comment but never creates one.
 - The deferral needs every artifact to get a comparison: a change to which runs
   plan.mjs plans, or which run compare compares, keeps that true, and the model
-  checks it (coverage).
+  checks it (coverage). A pull request run may have merged into a base commit
+  when it started after that commit's first run, so plan.mjs dates it against
+  that run, not the one whose completion it plans for: a second push run of the
+  same commit can start after the pull request's.
 - A head none of whose runs uploaded an artifact can't be compared, so the
   comment stays as the previous head's comparison left it.

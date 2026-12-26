@@ -40,7 +40,7 @@ import {
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
-import {runPullRequest} from '../src/run-pull-request.mjs'
+import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -197,6 +197,26 @@ test('a run from a fork is bound to the one open pull request from its head bran
   assert.match((await runPullRequest(api([pull(7, 'someone/else')]).request, own, 7)).problem, /head isn't the repository run 9 ran for/u)
 })
 
+test("a fork's run triggers the comparison of another run only when it is of the same pull request, by number", async () => {
+  const fork = {full_name: 'fork/delivery'}
+  const triggering = {id: 9, event: 'pull_request', head_branch: 'feature', head_repository: fork, pull_requests: []}
+  const newer = {id: 12, event: 'pull_request', head_branch: 'feature', head_repository: fork, pull_requests: []}
+  const pull = number => ({number, head: {sha: sha('b'), ref: 'feature', repo: fork}})
+  // The open pull requests from the fork's branch, as GitHub lists them now.
+  const request = open => async route => (route.startsWith('/pulls?') ? open.map(pull) : newer)
+  const event = {workflow_run: triggering}
+  assert.deepEqual(await comparedRun(request([7]), event, 9, repository, 7), {run: triggering})
+  // Compare took the pull request's newer run in place of the triggering one.
+  assert.deepEqual(await comparedRun(request([7]), event, 12, repository, 7), {run: newer})
+  // The same branch, but the comparison is another pull request's: the branch was reused, or targets two bases.
+  const refused = /it is not of the run that triggered this one/u
+  assert.match((await comparedRun(request([7]), event, 12, repository, 8)).problem, refused)
+  assert.match((await comparedRun(request([7, 8]), event, 12, repository, 7)).problem, refused)
+  // Nor is a run of another event the pull request's.
+  const push = async route => (route.startsWith('/pulls?') ? [pull(7)] : {...newer, event: 'push'})
+  assert.match((await comparedRun(push, event, 12, repository, 7)).problem, refused)
+})
+
 test('a damaged archive is refused, never read past its end', () => {
   const archive = zip([['projections.artifact.json', Buffer.from('{}')]])
   // The central directory's offset, in the end record, points past the archive.
@@ -255,6 +275,8 @@ test("a base branch run's completion plans each open pull request that may wait 
       // Pull request 13 merges into a newer commit now, but its run started after this one: it may have merged into the
       // pushed commit before the branch moved on, which compare tells from its artifact.
       pull(13, sha('1'), own, 'main', sha('d')),
+      // So does pull request 14's, whose run started between the pushed commit's first push run and this, its second.
+      pull(14, sha('f'), own, 'main', sha('d')),
     ]) {
       api.state.pulls.set(value.number, value)
     }
@@ -274,6 +296,8 @@ test("a base branch run's completion plans each open pull request that may wait 
       run(207, sha('3'), 11, {pull_requests: [{number: 11}]}),
       run(208, sha('2'), 12),
       run(1600, sha('1'), 13),
+      run(1400, sha('f'), 14),
+      {id: 1300, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, status: 'completed', workflow_id: 7},
     )
     const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
     const planFor = async workflowRun => {
@@ -297,6 +321,7 @@ test("a base branch run's completion plans each open pull request that may wait 
       {run: 206, number: 10},
       {run: 207, number: 11},
       {run: 1600, number: 13},
+      {run: 1400, number: 14},
     ])
     assert.equal(pushed.outputs['expected-base'], baseSha)
     // A pull request's own run is the one compared; a push that isn't this repository's plans nothing.
@@ -876,7 +901,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
   assert.ok(
     body.startsWith(
-      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 seen=0 observed=0.0.0 -->\n### Projections\n`,
+      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 seen=0 observed=0 -->\n### Projections\n`,
     ),
   )
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)

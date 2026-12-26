@@ -29,7 +29,14 @@ const note = (key, scenario, at, details = {}) => {
 
 const only = process.env.SCENARIO ? new RegExp(process.env.SCENARIO, 'u') : undefined
 for (const scenario of scenarios.filter(value => !only || only.test(value.name))) {
-  const {machine, events} = commentWorld({post, profile, changed: scenario.changed, outcomes: scenario.outcomes, cancelInProgress})
+  const {machine, events} = commentWorld({
+    post,
+    profile,
+    changed: scenario.changed,
+    outcomes: scenario.outcomes,
+    fork: scenario.fork,
+    cancelInProgress,
+  })
   const result = explore(machine, {
     from: initialWorld(scenario),
     events,

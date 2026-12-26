@@ -45,6 +45,12 @@ test('one order ranks comparisons: current head, newer base, more complete, newe
   assert.ok(outranks(rank({run: 100, seen: 31}), rank({run: 100, seen: 30}), head))
   const seen = completed => [{run: 5, attempt: 1, completed}]
   assert.ok(outranks(rank({missing: 'waiting', observed: seen(true)}), rank({missing: 'waiting', observed: seen(false)}), head))
+  // Every base run it saw counts, not only the newest: the older of two finishing after the newer is news too.
+  const both = older => [
+    {run: 5, attempt: 1, completed: older},
+    {run: 6, attempt: 1, completed: true},
+  ]
+  assert.ok(outranks(rank({missing: 'none', observed: both(true)}), rank({missing: 'waiting', observed: both(false)}), head))
   // One that found the base branch moved on knows more than one that waits for that base.
   assert.ok(outranks(rank({missing: 'out of date', moved: sha('c')}), rank({missing: 'waiting'}), head))
   // The current head's comparison outranks another head's; a comparison never outranks itself.
@@ -58,7 +64,7 @@ test("the comment records its comparison's rank, and one a release before ranks 
   assert.deepEqual(shownRank(`<!-- projections:pull-request-comparison -->\n${rankLine(rank)}\nbody`), rank)
   // A comment from before ranks: its state and the run its identity names.
   const legacy = shownRank('<!-- projections:compared head=… -->', {compared: {head: sha('a'), base: 'missing'}, run: '10'})
-  assert.deepEqual(legacy, {head: sha('a'), base: undefined, completeness: 0, run: 10, attempt: 0, moved: 0, seen: 0, observed: [0, 0, 0]})
+  assert.deepEqual(legacy, {head: sha('a'), base: undefined, completeness: 0, run: 10, attempt: 0, moved: 0, seen: 0, observed: 0})
   assert.ok(outranks(rank, legacy, sha('a')))
   // A partial one from before ranks recorded no base: any comparison that records its own outranks it, even one that
   // waits for a newer base.
@@ -275,6 +281,39 @@ const catalogue = [
     ],
   },
   {
+    bug: "a second push run of the base commit, made after the pull request's run, finishes once the branch has moved on: its newer artifact defers the run's comparison, and its completion compared nothing",
+    scenario: {changed: ['H1B1'], budget: {basePushes: 1, moves: 1}, outcomes: {pr: ['full'], push: ['full']}},
+    steps: [
+      'finish run=100 outcome=full',
+      'pushBaseAgain',
+      'moveBase',
+      'finish run=105 outcome=full',
+      'resolve comparison=103',
+      'resolve comparison=107',
+      'finish run=101 outcome=full',
+      'resolve comparison=109',
+      'finish run=104 outcome=full',
+      'comment comparison=109',
+      'resolve comparison=111',
+      'comment comparison=111',
+    ],
+  },
+  {
+    bug: "of two base runs of one commit, the newer ends without an artifact first: the comparison made while the older was going ranks the same as the one made after, and says it hasn't finished",
+    scenario: {changed: ['H1B1'], budget: {basePushes: 1}, outcomes: gaps},
+    steps: [
+      'pushBaseAgain',
+      'finish run=102 outcome=cancelled',
+      'resolve comparison=103',
+      'finish run=101 outcome=full',
+      'resolve comparison=105',
+      'finish run=100 outcome=cancelled',
+      'resolve comparison=106',
+      'comment comparison=106',
+      'comment comparison=105',
+    ],
+  },
+  {
     bug: '#1476: a projection neither side produced keeps a comment',
     scenario: {changed: ['H1B2'], budget: {reruns: 1}, outcomes: gaps},
     steps: [
@@ -301,6 +340,8 @@ test("every path in the catalogue of the comment's ordering bugs ends with the c
 const explored = [
   're-runs, changes against B1 only',
   're-runs with gaps, changes nothing',
+  'two base runs with gaps, changes against B1 only',
+  'two base runs and a base move, changes against B1 only',
   'base moves with gaps, changes against B2 only',
   'failed runs, changes against B1 only',
   'failed runs on a new head, changes nothing',
@@ -310,7 +351,7 @@ const explored = [
 test('whatever order runs finish and comments are written in, the comment shows the best comparison', () => {
   for (const name of explored) {
     const scenario = scenarios.find(value => value.name === name)
-    const {machine, events} = commentWorld({post, profile, changed: scenario.changed, outcomes: scenario.outcomes})
+    const {machine, events} = commentWorld({post, profile, changed: scenario.changed, outcomes: scenario.outcomes, fork: scenario.fork})
     const result = explore(machine, {
       from: initialWorld(scenario),
       events,

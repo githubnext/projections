@@ -43,6 +43,7 @@ export const profiles = {
     upgradeMoved: true,
     reRunArtifacts: true,
     uploadOrder: true,
+    firstRun: true,
     completeness: baseCompleteness,
     notable: index => Boolean(index.base.missing) || index.projections.some(projection => projection.notable),
   },
@@ -67,11 +68,17 @@ export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
   {group: 're-runs', name: `re-runs, ${table}`, changed, budget: {reruns: 2}},
   {group: 're-runs', name: `re-runs with gaps, ${table}`, changed, budget: {reruns: 1}, outcomes: gaps},
   {group: 'base runs', name: `two base runs with re-runs, ${table}`, changed, budget: {basePushes: 1, reruns: 1}, outcomes: uploads},
+  // A second push run of the base commit, made after the pull request's run, and the branch moving on before it ends.
+  {group: 'base runs', name: `two base runs and a base move, ${table}`, changed, budget: {basePushes: 1, moves: 1}, outcomes: uploads},
+  // Two push runs of the base commit, either of which may end without an artifact, in either order.
+  {group: 'base runs', name: `two base runs with gaps, ${table}`, changed, budget: {basePushes: 1}, outcomes: gaps},
   {group: 'base moves', name: `base moves, ${table}`, changed, budget: {moves: 1, reopens: 1}},
   {group: 'base moves', name: `base moves with re-runs, ${table}`, changed, budget: {moves: 1, reruns: 1}},
   {group: 'base moves', name: `base moves with gaps, ${table}`, changed, budget: {moves: 1}, outcomes: gaps},
   {group: 'new head', name: `new head, ${table}`, changed, budget: {heads: 1, reruns: 1}},
   {group: 'reopen', name: `reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}},
+  // A fork's pull request: its runs list no pull request, so the comment step finds it from its number.
+  {group: 'forks', name: `a fork's reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, fork: true},
   {group: 'failures', name: `failed runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: failures},
   {group: 'failures', name: `failed runs on a new head, ${table}`, changed, budget: {heads: 1, reruns: 1}, outcomes: failures},
   {

@@ -5,8 +5,10 @@
 // - A push run of a base branch completed: the comparisons waiting on its artifact can now be made. Compare, for each
 //   open pull request into that branch, its newest completed pull_request run of the same workflow at its current head
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
-//   the pushed commit, or when that run started after the push run did (run IDs grow as runs are made), so it may have
-//   merged into the pushed commit before the branch moved on. The cap applies only to those. compare's expected-base
+//   the pushed commit, or when that run started after the pushed commit's first run did (run IDs grow as runs are made;
+//   the branch reached the commit before its first run started, and a later push run of it, a re-push say, may start
+//   after the pull request's), so it may have merged into the pushed commit before the branch moved on. The cap applies
+//   only to those. compare's expected-base
 //   decides, from the base the run's own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub
 //   lists with a pull request or a run: GitHub moves it only when the pull request is updated, not when the base branch
 //   moves and the merge commit is remade, so it can name an older commit.
@@ -18,7 +20,7 @@
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
-import {annotation, maxFanOut, mergeParents, openPullPages} from './lib.mjs'
+import {annotation, baseRunPages, maxFanOut, mergeParents, openPullPages} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -66,29 +68,38 @@ async function mergesInto(pull, commit) {
   }
 }
 
-/**
- * Whether a push run of this workflow is still projecting the branch at this commit: its completion compares what waits
- * on it. One that has completed already compared them, and may have uploaded no artifact, so it defers nothing.
- */
-async function pushRun() {
-  const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${base}&event=push`, {
-    key: 'workflow_runs',
-    limit: 1,
-  })
-  return runs.some(
+/** This workflow's push runs of the branch at this commit, as many as the comparison reads (resolve.mjs). */
+const pushRuns = async () =>
+  (
+    await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${base}&event=push`, {
+      key: 'workflow_runs',
+      limit: baseRunPages,
+    })
+  ).filter(
     run =>
       run.event === 'push' &&
-      run.status !== 'completed' &&
       run.workflow_id === triggering.workflow_id &&
       run.head_sha === base &&
       run.head_branch === branch &&
       run.head_repository?.full_name === repository,
   )
-}
+
+/**
+ * Whether a push run of this workflow is still projecting the branch at this commit: its completion compares what waits
+ * on it. One that has completed already compared them, and may have uploaded no artifact, so it defers nothing.
+ */
+const pushRun = async () => (await pushRuns()).some(run => run.status !== 'completed')
+
+/**
+ * The first run of this commit: the triggering one, or an earlier push run of it. The branch was at the commit when
+ * that run was made, so a pull request run made after it may have merged into the commit.
+ */
+const firstRun = async () => Math.min(triggering.id, ...(await pushRuns()).map(run => run.id))
 
 /** The open pull requests into the branch whose newest run at their head is waiting on `base`'s artifact. */
 async function waiting() {
   const planned = []
+  const since = pulls.length ? await firstRun() : triggering.id
   for (const pull of pulls) {
     if (planned.length === maxFanOut) {
       console.log(
@@ -124,9 +135,9 @@ async function waiting() {
       )
       .toSorted((a, b) => b.id - a.id)
     // No completed run at its head: that run compares when it completes. Only a pull request whose merge commit merges
-    // into the pushed commit, as GitHub has it, or whose run started after the pushed commit's may wait on this run:
-    // the rest, from forks too, never take a place in the plan.
-    if (!newest || !(newest.id > triggering.id || (await mergesInto(pull, base)))) continue
+    // into the pushed commit, as GitHub has it, or whose run started after the pushed commit's first run may wait on
+    // this run: the rest, from forks too, never take a place in the plan.
+    if (!newest || !(newest.id > since || (await mergesInto(pull, base)))) continue
     planned.push({run: newest.id, number: pull.number})
   }
   return planned

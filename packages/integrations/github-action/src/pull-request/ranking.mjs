@@ -21,13 +21,14 @@ export function comparisonCompleteness(index) {
 }
 
 /**
- * The base branch runs a comparison saw, as resolve.mjs records them (`base.observed`): the newest, as `[run, attempt,
- * completed]` (1 or 0), or zeros when it saw none.
+ * How far the base branch runs a comparison saw had got, as resolve.mjs records them (`base.observed`): over every one
+ * of them, two for each attempt and one when the last has finished, 0 when it saw none. A run's attempts and its last
+ * finishing only grow, and runs are only added, so a comparison made later counts more whenever any run of its base
+ * got further, whichever: not only the newest, which may have finished before an older one.
  * @param {{run: number, attempt: number, completed: boolean}[] | undefined} observed
  */
-function newestObserved(observed) {
-  const [newest] = (observed ?? []).toSorted((a, b) => b.run - a.run)
-  return newest ? [newest.run, newest.attempt, newest.completed ? 1 : 0] : [0, 0, 0]
+function observedProgress(observed) {
+  return (observed ?? []).reduce((sum, run) => sum + 2 * run.attempt + (run.completed ? 1 : 0), 0)
 }
 
 /**
@@ -35,7 +36,7 @@ function newestObserved(observed) {
  * it is, the pull request run and attempt whose artifact it compared, whether it found the base branch had moved on
  * from that base (`moved`: it knows more than one that waits for it), the newest base artifact it looked at (`seen`, in
  * the one order the compare command tries the base's runs in and the comment command defers by: newest upload first),
- * and the newest base branch run it saw.
+ * and how far the base branch runs it saw had got.
  * @param {any} index
  */
 export function comparisonRank(index) {
@@ -47,7 +48,7 @@ export function comparisonRank(index) {
     attempt: index.head.attempt ?? 0,
     moved: index.base.moved ? 1 : 0,
     seen: index.base.seen ?? 0,
-    observed: newestObserved(index.base.observed),
+    observed: observedProgress(index.base.observed),
   }
 }
 
@@ -68,7 +69,7 @@ export function invalidRankField(index) {
 }
 
 /** A rank's keys after its base, in the order they decide. */
-const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, rank.seen, ...rank.observed]
+const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, rank.seen, rank.observed]
 
 /**
  * Whether rank `a` outranks rank `b` (undefined: no comparison). Of two comparisons of different heads, the current
@@ -92,11 +93,11 @@ export function outranks(a, b, head) {
 }
 
 const rankPattern =
-  /^<!-- projections:rank head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}) completeness=(\d) run=(\d{1,20}) attempt=(\d{1,9}) moved=([01]) seen=(\d{1,20}) observed=(\d{1,20})\.(\d{1,9})\.([01]) -->$/mu
+  /^<!-- projections:rank head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}) completeness=(\d) run=(\d{1,20}) attempt=(\d{1,9}) moved=([01]) seen=(\d{1,20}) observed=(\d{1,20}) -->$/mu
 
 /** The comment's record of its comparison's rank, on its own line after its state, for the next comparison to read. */
 export function rankLine(rank) {
-  return `<!-- projections:rank head=${rank.head} base=${rank.base} completeness=${rank.completeness} run=${rank.run} attempt=${rank.attempt} moved=${rank.moved} seen=${rank.seen} observed=${rank.observed.join('.')} -->`
+  return `<!-- projections:rank head=${rank.head} base=${rank.base} completeness=${rank.completeness} run=${rank.run} attempt=${rank.attempt} moved=${rank.moved} seen=${rank.seen} observed=${rank.observed} -->`
 }
 
 /**
@@ -109,7 +110,7 @@ export function rankLine(rank) {
 export function shownRank(body, {compared, run} = {}) {
   const match = rankPattern.exec(String(body ?? ''))
   if (match) {
-    const [, head, base, level, id, attempt, moved, seen, ...observed] = match
+    const [, head, base, level, id, attempt, moved, seen, observed] = match
     return {
       head,
       base,
@@ -118,7 +119,7 @@ export function shownRank(body, {compared, run} = {}) {
       attempt: Number(attempt),
       moved: Number(moved),
       seen: Number(seen),
-      observed: observed.map(Number),
+      observed: Number(observed),
     }
   }
   if (!compared) return undefined
@@ -131,7 +132,7 @@ export function shownRank(body, {compared, run} = {}) {
     attempt: 0,
     moved: 0,
     seen: 0,
-    observed: [0, 0, 0],
+    observed: 0,
   }
 }
 

@@ -1,7 +1,7 @@
 // A built-in extractor's end-to-end case (packages/extractors/README.md#end-to-end-cases): a directory
 // under `packages/extractors/<id>/tests/cases/` holding `case.yaml`, the repository it examines and the outcome it
 // expects. This module finds the cases and reads each one; ../extractor-cases.mjs runs them.
-import {existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync} from 'node:fs'
+import {existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, statSync} from 'node:fs'
 import {basename, dirname, isAbsolute, join, relative, resolve} from 'node:path'
 import {parse} from 'yaml'
 import {requirement} from './toolchains.mjs'
@@ -51,6 +51,31 @@ export function symbolicLinks(root, path) {
     .toSorted()
     .flatMap(name => symbolicLinks(root, join(path, name)))
 }
+
+/**
+ * The symbolic links in the extractor's `tests` directory, outside its cases, that the runner's copy can't keep inside
+ * itself: absolute, or relative to somewhere outside `tests`. Copied, one would lead a run back into the checkout (a
+ * repository named through it would get its definition and Git there).
+ */
+export function escapingLinks(root, tests) {
+  const cases = join(tests, 'cases')
+  return symbolicLinks(root, tests).filter(link => {
+    const path = join(root, link)
+    // A case's own links are its problem alone (readCase).
+    if (insideText(cases, path)) return false
+    const target = readlinkSync(path)
+    return isAbsolute(target) || !insideText(tests, resolve(dirname(path), target))
+  })
+}
+
+/** Whether `path` is `directory` or inside it, as written, without resolving links. */
+function insideText(directory, path) {
+  const between = relative(directory, path)
+  return between === '' || (!between.startsWith('..') && !isAbsolute(between))
+}
+
+/** [`escapingLinks`] of each extractor's tests directory, found once. */
+const escaping = new Map()
 
 /** Every case directory of `root`'s built-in extractors, by extractor and then name: `{extractor, name, directory}`. */
 export function discover(root) {
@@ -172,6 +197,10 @@ export function readCase(root, found) {
   }
   const links = [...new Set([directory, ...sides.map(({path}) => path)].flatMap(path => symbolicLinks(root, path)))]
   for (const link of links) problems.push(`${link} is a symbolic link: a case's files and repositories are plain files and directories`)
+  if (!escaping.has(tests)) escaping.set(tests, existsSync(tests) ? escapingLinks(root, tests) : [])
+  for (const link of escaping.get(tests)) {
+    problems.push(`${link} is a symbolic link out of ${relative(root, tests)}, which a case's copy of it can't keep inside itself`)
+  }
   const shared = sharedExtractions(spec.expected, sides, problems)
   const resolved = sides.map(({side, path}) => {
     const named = shared[side ?? 'extraction']

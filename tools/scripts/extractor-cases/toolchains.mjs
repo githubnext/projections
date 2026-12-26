@@ -2,6 +2,7 @@
 // A case whose toolchain is missing is skipped with the reason, unless PROJECTIONS_REQUIRE_TOOLCHAINS names it, as a CI
 // job that installs it does: then it fails.
 import {spawnSync} from 'node:child_process'
+import {join} from 'node:path'
 
 /** The variable naming the toolchains a missing one of fails a case rather than skipping it, comma-separated. */
 export const REQUIRE_VARIABLE = 'PROJECTIONS_REQUIRE_TOOLCHAINS'
@@ -14,7 +15,8 @@ const DOTTED = String.raw`(\d+(?:\.\d+)*)`
 
 /**
  * How to ask each toolchain a case can require for its version: the programs to try in order (Windows has only
- * `python`), their arguments, and where in their output the version is.
+ * `python`), in `bin` of the directory the `home` variable names when it is set, their arguments, and where in their
+ * output the version is.
  */
 export const TOOLCHAINS = {
   go: {programs: ['go'], args: ['env', 'GOVERSION'], version: new RegExp(`go${DOTTED}`, 'u')},
@@ -23,7 +25,8 @@ export const TOOLCHAINS = {
     args: ['-c', 'import sys; print("%d.%d.%d" % sys.version_info[:3])'],
     version: new RegExp(`^${DOTTED}`, 'mu'),
   },
-  java: {programs: ['java'], args: ['-version'], version: new RegExp(`version "${DOTTED}`, 'u')},
+  // A JDK in JAVA_HOME is the one Java's built-ins run, as spring-beans' helper chooses it; else the one on PATH.
+  java: {programs: ['java'], home: 'JAVA_HOME', args: ['-version'], version: new RegExp(`version "${DOTTED}`, 'u')},
   dotnet: {programs: ['dotnet'], args: ['--version'], version: new RegExp(`^${DOTTED}`, 'mu')},
   node: {programs: ['node'], args: ['--version'], version: new RegExp(`^v${DOTTED}`, 'mu')},
 }
@@ -67,8 +70,12 @@ export function required(value = '') {
 }
 
 /** The installed version of toolchain `name`, or why there is none: `{version}` or `{missing}`. */
-export function probe(name) {
-  const {programs, args, version} = TOOLCHAINS[name]
+export function probe(name, environment = process.env) {
+  const {programs: named, home, args, version} = TOOLCHAINS[name]
+  const directory = home === undefined ? undefined : environment[home]
+  const programs = directory
+    ? named.map(program => join(directory, 'bin', `${program}${process.platform === 'win32' ? '.exe' : ''}`))
+    : named
   for (const program of programs) {
     const ran = spawnSync(program, args, {encoding: 'utf8', timeout: PROBE_TIMEOUT_MS})
     if (ran.error || ran.status !== 0) continue

@@ -103,13 +103,13 @@ function copyFixtures(testCase, scratch) {
   return path => join(scratch, relative(testCase.tests, path))
 }
 
-/** The definition a case's repository gets: the extractor's template, with the case's inputs and execution. */
+/** The definition a case's repository gets: the extractor's template, with the case's inputs and execution over its own. */
 export function definitionOf(testCase, template) {
   const {title: _title, ...base} = template ?? {extractor: testCase.extractor}
   return {
     ...base,
     id: PROJECTION,
-    inputs: testCase.inputs,
+    inputs: {...base.inputs, ...testCase.inputs},
     ...(testCase.execution === undefined ? {} : {execution: {...base.execution, ...testCase.execution}}),
   }
 }
@@ -157,7 +157,13 @@ export async function runCase(testCase, {program, template, keep = false}) {
     const located = copyFixtures(testCase, join(scratch, 'tests'))
     const definition = definitionOf(testCase, template)
     const sides = []
-    for (const side of testCase.sides) sides.push(await extract(program, located(side.repository), definition, testCase.trust))
+    // A repository both sides name is extracted once: it is one commit.
+    const extracted = new Map()
+    for (const side of testCase.sides) {
+      const repository = located(side.repository)
+      if (!extracted.has(repository)) extracted.set(repository, await extract(program, repository, definition, testCase.trust))
+      sides.push(extracted.get(repository))
+    }
     const comparison =
       testCase.comparison !== undefined && sides.every(side => side.failure === undefined)
         ? await compare(program, scratch, sides[0].document, sides[1].document)

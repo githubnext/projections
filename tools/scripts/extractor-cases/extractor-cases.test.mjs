@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
 import {discover, inside, readCase, select} from './case.mjs'
 import {failureOf, judge, portable, rendered, warningsOf} from './outcome.mjs'
-import {atLeast, required, requirement, unmet} from './toolchains.mjs'
-import {cliEnvironment} from './run.mjs'
+import {atLeast, probe, required, requirement, unmet} from './toolchains.mjs'
+import {cliEnvironment, definitionOf} from './run.mjs'
 
 /** A checkout holding one extractor, `demo`, with the files `files` names (path to text). */
 function checkout(files) {
@@ -188,4 +188,50 @@ test('a case holds no symbolic link, whose copy would point back into the checko
 test('the CLI runs in CI everywhere, with no run to link, so a failure says the same words on a laptop and in a job', () => {
   const environment = cliEnvironment({PATH: '/bin', GITHUB_ACTIONS: 'true', GITHUB_RUN_ID: '1', GITHUB_SERVER_URL: 'https://github.com'})
   assert.deepEqual(environment, {PATH: '/bin', CI: 'true'})
+})
+
+test("a link in the shared fixtures may stay inside tests/, but one out of it is every case's problem", () => {
+  const root = checkout({
+    [`${cases}/one/case.yaml`]: 'description: One.\nrepository: ../../fixtures/alias/repo\n',
+    'packages/extractors/demo/tests/fixtures/real/repo/a.txt': 'a',
+    'elsewhere/repo/a.txt': 'a',
+  })
+  try {
+    const fixtures = join(root, 'packages/extractors/demo/tests/fixtures')
+    symlinkSync('real', join(fixtures, 'kept'))
+    symlinkSync(join(root, 'elsewhere'), join(fixtures, 'alias'))
+    const [one] = discover(root).map(found => readCase(root, found))
+    // Through the link, its repository isn't in tests/ either.
+    assert.deepEqual(one.problems, [
+      "its repository, packages/extractors/demo/tests/fixtures/alias/repo, isn't in packages/extractors/demo/tests",
+      "packages/extractors/demo/tests/fixtures/alias is a symbolic link out of packages/extractors/demo/tests, which a case's copy of it can't keep inside itself",
+    ])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a case's inputs and execution go over the extractor's template", () => {
+  const template = {id: 'openapi-spec', title: 'OpenAPI', extractor: 'openapi-spec', renderer: 'api', inputs: {document: 'openapi.yaml'}}
+  const definition = definitionOf({extractor: 'openapi-spec', inputs: {extensions: true}, execution: {timeoutMs: 1}}, template)
+  assert.deepEqual(definition, {
+    id: 'extractor-case',
+    extractor: 'openapi-spec',
+    renderer: 'api',
+    inputs: {document: 'openapi.yaml', extensions: true},
+    execution: {timeoutMs: 1},
+  })
+})
+
+test('Java is the JDK in JAVA_HOME when it names one', {skip: process.platform === 'win32' && 'the stand-in JDK is a POSIX script'}, () => {
+  const home = mkdtempSync(join(tmpdir(), 'extractor-cases-jdk-'))
+  try {
+    mkdirSync(join(home, 'bin'))
+    writeFileSync(join(home, 'bin/java'), '#!/bin/sh\necho \'openjdk version "17.0.9" 2023-10-17\' >&2\n')
+    chmodSync(join(home, 'bin/java'), 0o755)
+    assert.deepEqual(probe('java', {JAVA_HOME: home}), {version: '17.0.9'})
+    assert.match(probe('java', {JAVA_HOME: join(home, 'missing')}).missing, /missing.bin.java isn't installed$/u)
+  } finally {
+    rmSync(home, {recursive: true, force: true})
+  }
 })

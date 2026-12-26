@@ -78,7 +78,7 @@ fn a_published_result_is_read_and_stdout_beside_it_is_only_log() {
     // The request names a file that doesn't exist yet, inside a private directory removed once it was read.
     let published = extract(
         &format!(
-            r#"mode() {{ stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }}; test -n "$file" && test ! -e "$file" && test "$(mode "$(dirname "$(dirname "$file")")")" = 700 || exit 3; {}"#,
+            r#"mode() {{ stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }}; test -n "$file" && test ! -e "$file" && test "$(mode "$(dirname "$(dirname "$file")")")" = 700 || exit 3; {}"#,
             publish(EXTRACTION)
         ),
         json!({"maxOutputBytes": 4096}),

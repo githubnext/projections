@@ -245,4 +245,11 @@ if (newer) {
   atCommit = {}
   planned.push(...(await stacked()))
 }
-plan(planned)
+// A run planned with both commits is planned once, with either as its base: each comparison's artifact is named after
+// its run, and compare takes whichever its merge commit merged into.
+const byRun = new Map()
+for (const entry of planned) {
+  const known = byRun.get(entry.run)
+  byRun.set(entry.run, known ? {...known, base: `${known.base} ${entry.base}`} : entry)
+}
+plan([...byRun.values()])

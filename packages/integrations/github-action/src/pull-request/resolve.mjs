@@ -115,8 +115,11 @@ async function firstParent(commit) {
 
 // Compared when a base branch run finishes (expected-base): checked below, once the merge commit the run projected says
 // which commit it merged into.
-const expectedBase = environment.INPUT_EXPECTED_BASE ?? ''
-if (expectedBase && !commitSha.test(expectedBase)) throw new Error(`expected-base must be a commit SHA, not ${shown(expectedBase)}`)
+// The base commits the run's merge commit may merge into, space-separated: one, or in a stack, the commits of a pull
+// request below whose runs' comparisons this one stands for (plan.mjs).
+const expectedBases = (environment.INPUT_EXPECTED_BASE ?? '').split(' ').filter(Boolean)
+const invalidBase = expectedBases.find(value => !commitSha.test(value))
+if (invalidBase) throw new Error(`expected-base must be commit SHAs, not ${shown(invalidBase)}`)
 /**
  * The pull request run `head`'s artifact (`manifest`) names (`number`), when it uploaded one compare can take; or, for a
  * run that uploaded none (it failed, or was cancelled) or one it can't (headProblem), the one GitHub associates with it:
@@ -179,10 +182,10 @@ const movedTo = base === currentBase ? undefined : currentBase
 // A base branch run's completion compares a run that merged into its commit (plan.mjs plans every pull request), even
 // once the branch has moved on, and one whose pull request merges into it now, which says it's out of date: compared
 // with that newer commit's run, it compares nothing. It never compares with another ancestor.
-const onNewerBase = Boolean(expectedBase) && base !== expectedBase
-if (onNewerBase && currentBase !== expectedBase) {
+const onNewerBase = expectedBases.length > 0 && !expectedBases.includes(base)
+if (onNewerBase && !expectedBases.includes(currentBase)) {
   skip(
-    `run ${run.id} merged into ${base.slice(0, 7)}, and pull request #${number} merges into ${shown(currentBase)}, not ${expectedBase.slice(0, 7)}`,
+    `run ${run.id} merged into ${base.slice(0, 7)}, and pull request #${number} merges into ${shown(currentBase)}, not ${expectedBases.map(value => value.slice(0, 7)).join(' or ')}`,
   )
 }
 

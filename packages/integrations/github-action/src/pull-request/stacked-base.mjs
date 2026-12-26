@@ -117,31 +117,35 @@ export async function stackedBase({client, download, directory, repository, arti
   let outdated
   let expected
   let partial
-  // A run being re-run keeps its earlier attempt's artifact until the re-run uploads its own, so one that hasn't
-  // finished counts too, as a push run does.
-  for (const candidate of await runArtifacts(client, artifactName).inUploadOrder(candidates)) {
+  /**
+   * Run `candidate`'s artifact, downloaded into `directory`, when it is the base's: its manifest and the projections it
+   * withholds; or that its merge commit had other files (`outdated`); or undefined.
+   */
+  async function usable(candidate) {
     const manifest = await download(candidate.id, directory)
-    if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) continue
-    if (manifest.subject.number !== lower || (await runPullRequest(client.request, candidate, lower)).problem) continue
+    if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) return undefined
+    if (manifest.subject.number !== lower || (await runPullRequest(client.request, candidate, lower)).problem) return undefined
     // An unknown tree (GitHub no longer has the merge commit, or the token can't read it) proves nothing either way.
     expected ??= await treeOf(client, base)
     const merged = await treeOf(client, manifest.subject.revision)
-    if (merged === undefined || expected === undefined) continue
-    if (merged === expected) {
-      const withheld = withheldProjections(directory, manifest, expected)
-      if (!withheld.length) return {...result, run: candidate.id, manifest, withheld}
-      partial ??= candidate
-      continue
-    }
-    outdated ??= {run: candidate.id, revision: manifest.subject.revision}
+    if (merged === undefined || expected === undefined) return undefined
+    if (merged !== expected) return {outdated: {run: candidate.id, revision: manifest.subject.revision}}
+    return {manifest, withheld: withheldProjections(directory, manifest, expected)}
+  }
+  // A run being re-run keeps its earlier attempt's artifact until the re-run uploads its own, so one that hasn't
+  // finished counts too, as a push run does.
+  for (const candidate of await runArtifacts(client, artifactName).inUploadOrder(candidates)) {
+    const found = await usable(candidate)
+    if (found?.manifest && !found.withheld.length) return {...result, run: candidate.id, ...found}
+    if (found?.manifest) partial ??= candidate
+    outdated ??= found?.outdated
   }
   // None compares every projection: the newest that compares some. A complete one comes first, whichever uploaded last,
   // so a comparison made later, which sees every artifact an earlier one saw, is never less complete (ranking.mjs ranks
-  // completeness first, and a comparison defers to a newer artifact's).
-  if (partial) {
-    const manifest = await download(partial.id, directory)
-    return {...result, run: partial.id, manifest, withheld: withheldProjections(directory, manifest, expected)}
-  }
+  // completeness first, and a comparison defers to a newer artifact's). It is downloaded and checked again: a re-run may
+  // have replaced its artifact meanwhile.
+  const again = partial && (await usable(partial))
+  if (again?.manifest) return {...result, run: partial.id, ...again}
   const described = `pull request #${lower} below it, whose head is the base branch (${branch}),`
   if (outdated) {
     const trunk = lowerBase?.ref ?? 'its base'

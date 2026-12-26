@@ -42,6 +42,7 @@ import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
+import {stackedBase} from '../src/pull-request/stacked-base.mjs'
 import {chooseHead, headProblem, runArtifacts} from '../src/pull-request/run-artifacts.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
@@ -305,6 +306,59 @@ test('compare falls back to the run asked for only with an artifact it can still
   })
   // A re-run replaced the run asked for's artifact (or removed it) meanwhile: nothing is compared.
   assert.deepEqual(await chosen({2: {ok: false}, 1: undefined}), {problem: 'refused', level: 'warning'})
+})
+
+test("a stacked base that withholds projections is checked again when it's downloaded again", async () => {
+  const own = {full_name: repository}
+  const lower = {number: 3, head: {sha: sha('1'), ref: 'lower', repo: own}, base: {ref: 'main'}}
+  const candidate = {
+    id: 100,
+    event: 'pull_request',
+    head_sha: sha('1'),
+    head_branch: 'lower',
+    head_repository: own,
+    status: 'completed',
+    workflow_id: 7,
+    pull_requests: [{number: 3}],
+  }
+  const client = {
+    list: async route => {
+      if (route.startsWith('/pulls')) return [lower]
+      if (route.includes('/artifacts')) return [{id: 100, name: 'projections', expired: false}]
+      return [candidate]
+    },
+    request: async route => {
+      if (route.startsWith('/git/commits/')) return {tree: {sha: sha('7')}}
+      if (route === '/pulls/3') return lower
+      throw Object.assign(new Error('Not Found'), {status: 404})
+    },
+  }
+  // Its one projection's saved document can't be read, so it is withheld: the artifact compares some projections.
+  const manifest = {
+    format: 'projections.artifact',
+    version: 1,
+    repository: {owner: 'octo-org', name: 'delivery'},
+    run: {id: 100},
+    subject: {kind: 'pull-request', number: 3, head: sha('1'), revision: sha('2'), base: sha('a')},
+    projections: [{id: 'p', status: 'extracted', path: 'projections/p.json', sha256: sha('0')}],
+  }
+  const base = downloads =>
+    stackedBase({
+      client,
+      download: async () => downloads.shift(),
+      directory: path.join(tmpdir(), 'projections-absent'),
+      repository,
+      artifactName: 'projections',
+      run: {workflow_id: 7},
+      branch: 'lower',
+      base: sha('1'),
+    })
+  const partial = await base([manifest, manifest])
+  assert.deepEqual([partial.run, partial.withheld], [100, ['p']])
+  // A re-run replaced or removed it before it was downloaded again: nothing is the base.
+  const replaced = await base([manifest, undefined])
+  assert.equal(replaced.run, undefined)
+  assert.match(replaced.reason, /^no run of the base branch \(lower\), nor of pull request #3/u)
 })
 
 test('a damaged archive is refused, never read past its end', () => {
@@ -1204,12 +1258,9 @@ test("a pull request run's completion also plans the pull requests stacked on it
     api.state.commits.set(merged, [moved, stack.upper])
     api.state.pulls.set(4, {...api.state.pulls.get(4), merge_commit_sha: merged})
     api.state.runs.push({...stack.runs.lower, id: 400, head_sha: moved, artifacts: []}, {...stack.runs.upper, id: 450, artifacts: []})
-    // (Its older run, 200, merged into the old commit, so it may wait on that one's artifact too.)
-    assert.deepEqual(JSON.parse((await planFor(second)).runs), [
-      {run: 300},
-      {run: 450, number: 4, base: stack.lower},
-      {run: 450, number: 4, base: moved},
-    ])
+    // Its older run, 200, merged into the old commit, so it may wait on that one's artifact too: it is planned once,
+    // with either commit as its base, since each comparison's artifact is named after its run.
+    assert.deepEqual(JSON.parse((await planFor(second)).runs), [{run: 300}, {run: 450, number: 4, base: `${stack.lower} ${moved}`}])
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})
@@ -3035,6 +3086,15 @@ test('end to end: compare joins a pull request run with its base run and draws w
   assert.match(elsewhere.stdout, /run 200 merged into [0-9a-f]{7}, and pull request #4 merges into "[0-9a-f]{40}", not ddddddd/u)
   // Skipped once the head's artifact says which commit it merged into: no base is downloaded.
   assert.equal(api.state.requests.filter(request => request.path.startsWith('/blobs/')).length, blobsBefore + 1)
+  // With that commit and the one it merged into as the bases it may merge into (a run planned with both), it is.
+  const either = await script('pull-request/resolve.mjs', {
+    ...pushGithub,
+    INPUT_RUN_ID: '200',
+    INPUT_EXPECTED_BASE: `${sha('d')} ${base}`,
+    RUNNER_TEMP: temporary('resolve'),
+    PROJECTIONS_TEST_CLI: cli,
+  })
+  assert.equal(either.outputs.skip, 'false', either.stdout + either.stderr)
 
   // The base branch moved on while the comment waited: GitHub's merge commit now merges into a newer commit, whose run
   // finishes. The waiting comment says the comparison is out of date, and how to compare with the current base.

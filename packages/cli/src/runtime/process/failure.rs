@@ -75,6 +75,11 @@ impl ProcessFailure {
         projections_extractor_sdk::redaction::without_credentials(&String::from_utf8_lossy(&self.printed)).into_owned()
     }
 
+    /// What it wrote to stdout, for the record: as only log beside a result it published, else all it wrote.
+    pub(in crate::runtime) fn recorded_stdout(&self) -> &[u8] {
+        if self.printed.is_empty() { &self.stdout } else { &self.printed }
+    }
+
     /// [`Self::stderr_shown`] without the credentials of the URLs in it, removed from all of it before it is cut, so a
     /// cut can't keep a password without the `@host` that marks it as one.
     pub fn stderr_without_credentials(&self, maximum: usize) -> String {

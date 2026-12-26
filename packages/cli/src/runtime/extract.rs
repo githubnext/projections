@@ -412,9 +412,10 @@ impl Runner {
         };
         // Outside CI, a failure's whole error goes to a file of its own, which the failure names.
         let output = output.map_err(|error| super::failure_log::recorded(self.cache_base().ok(), definition, argv, error))?;
+        // What it printed is its stdout for the record; a published document is the extraction, recorded as one.
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
-            &output.stdout,
+            output.printed.as_deref().unwrap_or(&output.stdout),
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;

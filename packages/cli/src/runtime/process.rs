@@ -65,6 +65,10 @@ impl Bounds<'_> {
     }
 }
 
+/// What a process that ran wrote: stdout, stderr and, when stdout was only log beside a result it published
+/// ([`super::result_file`]), what to show of it.
+type Ran = (Vec<u8>, Vec<u8>, Option<Vec<u8>>);
+
 impl Runner {
     pub fn run_argv(
         &self,
@@ -94,7 +98,7 @@ impl Runner {
                 if let Some(output) = error.downcast_ref::<ProcessFailure>() {
                     self.record_output(
                         self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
-                        &String::from_utf8_lossy(&output.stdout),
+                        &String::from_utf8_lossy(output.recorded_stdout()),
                         &String::from_utf8_lossy(&output.stderr),
                     );
                 }
@@ -113,7 +117,8 @@ impl Runner {
                 return Err(error).context("Extractor stdout is not UTF-8");
             }
         };
-        Ok(ProcessOutput { stdout, stderr })
+        let printed = output.2.map(|printed| String::from_utf8_lossy(&printed).into_owned());
+        Ok(ProcessOutput { stdout, stderr, printed })
     }
 
     fn run_bytes(
@@ -126,6 +131,7 @@ impl Runner {
         maximum: usize,
     ) -> Result<(Vec<u8>, Vec<u8>)> {
         self.run_within(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(maximum))
+            .map(|(stdout, stderr, _)| (stdout, stderr))
     }
 
     fn run_within(
@@ -136,7 +142,7 @@ impl Runner {
         timeout_ms: u64,
         environment: &BTreeMap<String, String>,
         bounds: &Bounds<'_>,
-    ) -> Result<(Vec<u8>, Vec<u8>)> {
+    ) -> Result<Ran> {
         self.check_cancelled()?;
         ensure!(
             (1..=super::MAX_TIMEOUT_MS).contains(&timeout_ms),
@@ -224,8 +230,8 @@ impl Runner {
         let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
-        let result = bounds.result.filter(|_| !stopped);
-        let (printed, unpublished) = super::result_file::settle(result, &mut read, bounds.log, succeeded, || program_name(argv));
+        let (printed, unpublished) =
+            super::result_file::settle(bounds.result, &mut read, bounds.log, (stopped, succeeded), || program_name(argv));
         if let Some(error) = unpublished {
             failure.get_or_insert(error);
         }
@@ -251,11 +257,11 @@ impl Runner {
                 overflow,
                 runner_git: false,
                 log: None,
-                printed,
+                printed: printed.unwrap_or_default(),
             }
             .into());
         }
-        Ok((output, diagnostic))
+        Ok((output, diagnostic, printed))
     }
 
     pub fn git(&self, root: &Path, args: &[&str], input: Option<&[u8]>, maximum: usize) -> Result<Vec<u8>> {

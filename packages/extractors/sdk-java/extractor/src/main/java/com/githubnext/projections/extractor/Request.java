@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
-import java.util.HashSet;
 import java.util.Set;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -35,6 +34,7 @@ public final class Request {
     private PrintStream log = System.err;
     private List<String> listing;
     private Set<String> revisionFiles;
+    private final GitTree.Opening gitTree = new GitTree.Opening();
 
     private Request(com.githubnext.projections.extractor.schema.Request message) {
         this.message = message;
@@ -245,7 +245,7 @@ public final class Request {
         if (repository.files() != null && repository.files().file() != null) {
             return RevisionFiles.listed(repository.files().file());
         } else if (repository.git() != null) {
-            return RevisionFiles.tree(repository.git());
+            return gitTree.of(repository.git()).files();
         } else if ("materialized".equals(repository.mode())) {
             return RevisionFiles.walked(Path.of(repositoryRoot()));
         } else {
@@ -297,6 +297,8 @@ public final class Request {
      * The bytes of {@code relative}, a file of the revision (a path in the project), at most
      * {@link RepositoryPaths#MAX_READ_BYTES}. It is never read through a symlink, and only when it is one of the
      * revision's own files: within the declared scope, and among its files (a file Git ignores in a checkout isn't one).
+     * A commit the runner gives as Git objects ({@code repository.mode} {@code git-objects}), with nothing on disk, is
+     * read from them with {@code git}: a symbolic link is listed but never read, and a submodule isn't a file.
      *
      * @param relative the path, relative to the project
      * @return its bytes
@@ -319,14 +321,24 @@ public final class Request {
      */
     public byte[] readBytes(String relative, int maxBytes) throws IOException {
         String normalized = RequestPaths.inScope(repositoryPath(relative), relative, repository().scope());
+        if (repository().git() != null) {
+            // Git objects, with nothing on disk: a symlink is refused when it is read.
+            requireRevisionFile(normalized, relative);
+            return gitTree.of(repository().git()).read(normalized, maxBytes);
+        }
         Path root = RequestPaths.revisionRoot(repositoryRoot());
         // A symlink is refused before the listing is read, so the refusal says why.
         RepositoryPaths.resolve(root, normalized, false, false);
+        requireRevisionFile(normalized, relative);
+        return RepositoryPaths.readBeneath(root, normalized, maxBytes);
+    }
+
+    /** Refuses {@code normalized} ({@code relative}, as the extractor gave it) unless it is one of the revision's files. */
+    private void requireRevisionFile(String normalized, String relative) throws ExtractorInputException {
         if (!revisionFiles().contains(normalized)) {
             throw new ExtractorInputException(
                     normalized + " is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative);
         }
-        return RepositoryPaths.readBeneath(root, normalized, maxBytes);
     }
 
     /**
@@ -355,12 +367,7 @@ public final class Request {
     /** The revision's own files, repository-relative, with the build outputs the definition declares. */
     private Set<String> revisionFiles() throws ExtractorInputException {
         if (revisionFiles == null) {
-            Set<String> listed = new HashSet<>(own());
-            List<String> outputs = repository().buildOutputs();
-            for (String output : outputs == null ? List.<String>of() : outputs) {
-                listed.add(RepositoryPaths.normalize(output));
-            }
-            revisionFiles = listed;
+            revisionFiles = RevisionFiles.withOutputs(own(), repository().buildOutputs());
         }
         return revisionFiles;
     }
@@ -369,9 +376,9 @@ public final class Request {
 
     /**
      * Whether {@code path}, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
-     * file), is one of the project's {@link #files()} or a folder holding some. One that isn't is recorded as a missing
-     * input, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no anchor checked exists
-     * (the extraction must then have no items), else {@code present}. Don't check inputs whose absence leaves the
+     * file), is one of the project's {@link #files()} or a folder holding some. One that isn't is a missing input when no
+     * anchor exists, and {@link #finish} reports the subject's {@code presence}: {@code absent} when no anchor checked
+     * exists (the extraction must then have no items), else {@code present}. Don't check inputs whose absence leaves the
      * subject in place this way.
      *
      * @param path the anchor, relative to the project
@@ -388,9 +395,9 @@ public final class Request {
 
     /**
      * {@link #subjectExists} for a glob anchor: whether {@code pattern} ({@code *} within a folder, {@code **} across
-     * folders, {@code ?} one character) matches one of the project's {@link #files()}. One that matches none is
-     * recorded as a missing input. A literal outside the declared scope is an error, as for {@link #subjectExists}; a
-     * pattern with a wildcard is matched within the listed scope.
+     * folders, {@code ?} one character) matches one of the project's {@link #files()}. One that matches none is a
+     * missing input when no anchor exists. A literal outside the declared scope is an error, as for
+     * {@link #subjectExists}; a pattern with a wildcard is matched within the listed scope.
      *
      * @param pattern the glob, relative to the project
      * @return whether it matches a file
@@ -460,7 +467,8 @@ public final class Request {
      * one ({@link Contract#DEFAULT_SCHEMA}); its entities and relationships, listed or keyed by ID, listed in order of
      * ID (UTF-16 code units, the Engine's order), each checked for its basic shape (an ID, unique across both; an
      * entity's kind and label; a relationship's kind, from and to); its null optional fields left out; and what the
-     * extractor found of its subject: the anchors it lacks added to {@code missingInputs}, and, when it checked any and
+     * extractor found of its subject: the anchors it lacks added to {@code missingInputs} when none exists or the
+     * extraction reports itself {@code absent}, and, when it checked any and
      * the extraction doesn't report {@code presence} itself, {@code presence} ({@code absent} when none exists, which
      * fails if there are items, else {@code present}). The runner checks the rest.
      *

@@ -205,6 +205,29 @@ class FailureTest(unittest.TestCase):
         report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
         self.assertEqual(report["failure"]["summary"], "The schema has no tables")
 
+    def test_an_extractor_writes_line_feeds_where_its_text_streams_would_write_crlf(self):
+        # Windows' text streams, on any platform: each `\n` written to them becomes `\r\n` unless the SDK says otherwise.
+        crlf = (
+            "import io, sys; sys.path.insert(0, sys.argv[1])\n"
+            "for name in ('stdout', 'stderr'):\n"
+            "    setattr(sys, name, io.TextIOWrapper(getattr(sys, name).buffer, encoding='utf-8', newline='\\r\\n'))\n"
+            "import projections\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        for ending in [
+            "projections.warn('passed over')\nsys.stderr.write('a note\\n')\nprint('{}')\n",
+            "projections.fail('The schema has no tables')\n",
+        ]:
+            script = crlf + "projections.read_request()\n" + ending
+            run = subprocess.run(
+                [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+            )
+            self.assertIn(b"\n", run.stderr, ending)
+            self.assertNotIn(b"\r", run.stdout + run.stderr, ending)
+        # Without the SDK, the same streams would write `\r\n`: the test emulates what it says.
+        run = subprocess.run([sys.executable, "-c", crlf.replace("import projections\n", "print('{}')\n"), module], capture_output=True)
+        self.assertIn(b"\r\n", run.stdout)
+
     def test_an_uncaught_error_in_a_worker_thread_ends_the_extractor_with_a_report(self):
         script = (
             "import sys, threading; sys.path.insert(0, sys.argv[1]); import projections\n"

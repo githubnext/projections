@@ -49,6 +49,33 @@ serde_json = "1"
 - `schema_files(cx, files, selected)` finds the schema files as the built-in
   does.
 
+### Prisma 8 contracts
+
+A Prisma 8 schema (its first line `// use prisma-8`, or the legacy
+`// use prisma-next`; `is_prisma_8(source)`) isn't parsed. The files stage reads
+the `contract.json` Prisma emits from it, which the project commits: the one
+Prisma writes beside it by default (`prisma/contract.prisma` emits
+`prisma/contract.json`), else the revision's only `contract.json` outside
+`migrations/` and `node_modules/`. Then `sources` is that contract alone. The
+parse stage reads it (format version 1, SQL targets only; no `files`), and the
+resolve stage resolves it into the `Schema` a Prisma 7 schema with the same
+tables resolves to: each table a `Model` by its domain model's name, each column
+a `ModelField` with the Prisma scalar its codec reads, its native type when that
+isn't the scalar's default, and its default; each foreign key a relation field,
+and each implicit many-to-many relation's join table the relation. So the
+entities stage draws it with the same IDs. Items' `Span`s have line 0, and their
+evidence names the contract without a line. An `Index` Prisma 8 named itself has
+the `prefix` it hashed into its name, and is identified by its columns with
+their orders (`IndexField::sort`, `desc nulls last`), its `method` and its
+`options` and its `predicate` (`["placed_at" desc nulls last] using btree`,
+`["slug"] using btree with {"fillfactor":"70"}`), as Prisma tells its indexes
+apart; an expression index has its SQL as `expression` and no fields, and is
+identified by that SQL (`"lower(handle)"`). The SQL and option values in an
+identity are compared as Prisma compares them (its `normalizeSqlBody` and
+`normalizeIndexOptionValue`), so a respelling keeps the ID. `Index` and
+`Database` are `#[non_exhaustive]`: build an `Index` with `Index::new` and set
+its fields.
+
 ### Documentation comments
 
 Prisma accepts no attributes of a team's own, so teams write their conventions
@@ -63,17 +90,16 @@ belongs to that line. The built-in draws no docs; a stage reads them.
 
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the schema files' `sources`, their parsed `files`, the resolved
-`schema`, the `entities`, `relationships` and more `metadata`, the `budget` its
-conventions' hooks share and the entities as `drawn` before them, which those
-hooks see. `defaults(options)` is, in order:
+`schema`, the `entities`, `relationships` and more `metadata`.
+`defaults(options)` is, in order:
 
-| Stage                       | What it does                                                                                       |
-| --------------------------- | -------------------------------------------------------------------------------------------------- |
-| `prisma-schema/files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them. |
-| `prisma-schema/parse`       | Parses each file into its blocks, with their documentation comments.                               |
-| `prisma-schema/resolve`     | Resolves the blocks into one validated data model.                                                 |
-| `prisma-schema/entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.            |
-| `prisma-schema/conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                 |
+| Stage                       | What it does                                                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma-schema/files`       | Finds the schema files (`inputs.schema`, `inputs.schemas` or every `.prisma` file) and reads them, or a Prisma 8 schema's contract. |
+| `prisma-schema/parse`       | Parses each file into its blocks, with their documentation comments, or reads the contract.                                         |
+| `prisma-schema/resolve`     | Resolves the blocks, or the contract, into one validated data model.                                                                |
+| `prisma-schema/entities`    | Draws each table and view, its columns, keys and indexes, the relations, and the enums.                                             |
+| `prisma-schema/conventions` | Draws the definition's `inputs.conventions` on the entities; nothing without them.                                                  |
 
 Each stage has a factory that makes it: `files(schemas)`, `parse_stage()`,
 `resolve_stage()`, `entities()` and `conventions(fields)`. `defaults(options)`
@@ -82,9 +108,9 @@ conventions stage the definition's field conventions of `Options`, which
 `options(definition)` reads once from the definition's inputs, conventions
 included; no stage reads the inputs while it runs. The files stage and
 `schema_files` check the schemas as the inputs are checked, and the conventions
-stage and a convention's own stage (`conventions::tag`, `conventions::hook`,
-`conventions::stage`) check their fields as the definition's conventions are
-checked (`conventions::check_fields`).
+stage and a convention's own stage (`conventions::tag`, `conventions::stage`)
+check their fields as the definition's conventions are checked
+(`conventions::check_fields`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -94,14 +120,13 @@ after `resolve`, or annotate the entities after `entities`. With
 
 ## Conventions
 
-The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+The built-in's conventions (`inputs.conventions`; see the
 [`prisma-schema` README](../prisma-schema/README.md#conventions)) are the
 `conventions` module: `conventions::read` checks a definition's, and each one
-builds a stage, `conventions::tag(key, on, tag)` for a documentation tag and
-`conventions::hook(key, on, source)` for a CEL hook, which a custom extractor
-composes as it would its own. The `conventions` stage runs a definition's. The
-extension conformance test checks each against the hand-written stage it stands
-for.
+builds a stage, `conventions::tag(key, on, tag)` for a documentation tag, which
+a custom extractor composes as it would its own. The `conventions` stage runs a
+definition's. The extension conformance test checks each against the
+hand-written stage it stands for.
 
 ## Extending
 

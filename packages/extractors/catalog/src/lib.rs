@@ -43,6 +43,13 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
+    // `@=<version>`, its `%` and `#` percent-encoded.
+    ("workspace-dependencies", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -467,9 +474,8 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     };
     match id {
         "github-actions-jobs" => paths(&inputs["workflowPath"]),
-        "prisma-schema" => ["snapshot", "schemas", "schema"]
-            .iter()
-            .find_map(|name| inputs.get(*name).and_then(paths)),
+        // A selected Prisma 8 schema may read a sibling JSON file or the only contract.json anywhere in the revision.
+        "prisma-schema" => inputs.get("snapshot").and_then(paths),
         // Globs select files anywhere, so only named files and folders scope the sources.
         "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
             inputs
@@ -540,7 +546,7 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 /// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
 /// settings.
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    projections_extractor_django_migrations::app_labels(files, read)
+    projections_extractor_django::app_labels(files, read)
 }
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.

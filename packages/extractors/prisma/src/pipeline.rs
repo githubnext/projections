@@ -54,7 +54,7 @@ pub fn entities() -> Stage {
 }
 
 /// The conventions stage ([`STAGE_CONVENTIONS`]): the field conventions `fields` ([`Options::conventions`], read and
-/// checked by [`crate::conventions::read`] or made by [`Field::tag`] and [`Field::hook`]), each drawn on the entities.
+/// checked by [`crate::conventions::read`] or made by [`Field::tag`]), each drawn on the entities.
 pub fn conventions(fields: Arc<[Field]>) -> Stage {
     Stage::new(STAGE_CONVENTIONS, move |database| crate::conventions::run(&fields, database))
 }

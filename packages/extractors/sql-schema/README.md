@@ -395,7 +395,8 @@ PROJECTIONS_SQL_GENERATED_SEED=<seed> cargo test -p projections-extractor-sql-sc
 PROJECTIONS_SQL_GENERATED_RANDOM=1000 cargo test -p projections-extractor-sql-schema --test databases generated_ddl
 ```
 
-The second runs one seed again; the third explores a thousand new seeds rather
-than a few. The generator steers around each gap `known-divergences.txt` lists,
-while its case is listed: once a gap is fixed and its lines go, it generates
-that again.
+The second runs one seed again, and fails, saying why, when the database rejects
+its sequence, so a replay never passes having compared nothing; the third
+explores a thousand new seeds rather than a few. The generator steers around
+each gap `known-divergences.txt` lists, while its case is listed: once a gap is
+fixed and its lines go, it generates that again.

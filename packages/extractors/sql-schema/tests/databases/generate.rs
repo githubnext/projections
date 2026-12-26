@@ -741,14 +741,17 @@ impl Generator {
 /// The path of the divergence a script the database accepts but the model can't replay has.
 const UNREPLAYED: &str = "(sql-schema doesn't replay it)";
 
-/// Where the model and `database` disagree on `statements`, when the database runs every one: a script the model
-/// can't replay is one divergence, at [`UNREPLAYED`].
-fn divergences(engine: Engine, database: &mut Database, statements: &[String]) -> Option<Vec<Divergence>> {
+/// Where the model and `database` disagree on `statements`, or why they aren't compared (the database rejects one): a
+/// script the model can't replay is one divergence, at [`UNREPLAYED`].
+fn divergences(engine: Engine, database: &mut Database, statements: &[String]) -> Result<Vec<Divergence>, String> {
+    if statements.is_empty() {
+        return Err("it has no statements".to_owned());
+    }
     let sql = statements.join("\n") + "\n";
     let files = [("schema.sql".to_owned(), sql.clone())];
     let ran = database.runner.run_in_public(&files);
-    if !ran.errors.is_empty() || statements.is_empty() {
-        return None;
+    if !ran.errors.is_empty() {
+        return Err(format!("the database rejects a statement: {}", ran.errors.join("; ")));
     }
     let directory = tempfile::tempdir().expect("a temporary directory");
     std::fs::write(directory.path().join("schema.sql"), &sql).expect("the script");
@@ -756,7 +759,7 @@ fn divergences(engine: Engine, database: &mut Database, statements: &[String]) -
     let replayed = match model::replay(directory.path(), inputs) {
         Ok(replayed) => replayed,
         Err(error) => {
-            return Some(vec![Divergence {
+            return Ok(vec![Divergence {
                 path: UNREPLAYED.to_owned(),
                 model: Some(error),
                 database: None,
@@ -765,7 +768,7 @@ fn divergences(engine: Engine, database: &mut Database, statements: &[String]) -
     };
     assert_eq!(replayed.dialect, dialect(engine));
     assert_eq!(replayed.files, files, "the model applies the script as written");
-    Some(compare(&model::shape(&replayed.extraction), &ran.shape, engine))
+    Ok(compare(&model::shape(&replayed.extraction), &ran.shape, engine))
 }
 
 /// `statements` with every statement dropped that the divergence at `path` doesn't need: from the last back, since a
@@ -777,7 +780,7 @@ fn minimize(engine: Engine, database: &mut Database, statements: Vec<String>, pa
         for at in (0..kept.len()).rev() {
             let mut fewer = kept.clone();
             fewer.remove(at);
-            if divergences(engine, database, &fewer).is_some_and(|found| found.iter().any(|d| d.path == path)) {
+            if divergences(engine, database, &fewer).is_ok_and(|found| found.iter().any(|d| d.path == path)) {
                 kept = fewer;
             }
         }
@@ -789,7 +792,7 @@ fn minimize(engine: Engine, database: &mut Database, statements: Vec<String>, pa
 
 /// The seeds to explore: one named seed, else the fixed ones and as many new ones as [`RANDOM`] says.
 fn seeds() -> Vec<u64> {
-    if let Some(seed) = std::env::var(SEED).ok().and_then(|seed| seed.parse::<u64>().ok()) {
+    if let Some(seed) = named_seed() {
         return vec![seed];
     }
     let random = std::env::var(RANDOM)
@@ -803,15 +806,36 @@ fn seeds() -> Vec<u64> {
     (1..=FIXED_SEEDS).chain((0..random).map(|_| fresh.next())).collect()
 }
 
-/// Explores generated sequences in `database`: what it found, minimized, or nothing.
+/// The one seed [`SEED`] names, to replay.
+fn named_seed() -> Option<u64> {
+    let seed = std::env::var(SEED).ok()?;
+    Some(
+        seed.trim()
+            .parse::<u64>()
+            .unwrap_or_else(|_| panic!("{SEED}={seed} isn't a seed: a whole number")),
+    )
+}
+
+/// Explores generated sequences in `database`: what it found, minimized, or nothing. A seed [`SEED`] names whose
+/// sequence isn't compared (the database rejects a statement) fails too, saying why: replaying it checked nothing.
 pub fn explore(engine: Engine, database: &mut Database) -> String {
     let seeds = seeds();
     let mut message = String::new();
     let mut valid = 0;
     for seed in &seeds {
         let statements = Generator::script(*seed, engine, Avoid::listed(engine));
-        let Some(found) = divergences(engine, database, &statements) else {
-            continue;
+        let found = match divergences(engine, database, &statements) {
+            Ok(found) => found,
+            Err(reason) if named_seed().is_some() => {
+                let _ = writeln!(
+                    message,
+                    "\nseed {seed} in {} compares nothing: {reason}. Its statements:\n\n{}",
+                    database.shown,
+                    statements.join("\n")
+                );
+                continue;
+            }
+            Err(_) => continue,
         };
         valid += 1;
         let Some(first) = found.first() else { continue };
@@ -833,7 +857,7 @@ pub fn explore(engine: Engine, database: &mut Database) -> String {
         );
     }
     if !message.is_empty() {
-        return format!("sql-schema's model and {} disagree on generated DDL:{message}", database.shown);
+        return format!("Generated DDL in {} (tests/databases/generate.rs):{message}", database.shown);
     }
     eprintln!(
         "{}: {valid} of {} generated sequences run in the database, and agree with the model",

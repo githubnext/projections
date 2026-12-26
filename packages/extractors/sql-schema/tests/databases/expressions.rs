@@ -114,8 +114,10 @@ fn split_top_level(text: &str) -> Vec<&str> {
     items
 }
 
+/// A name, lower-cased and always quoted, whether it's written quoted or not: so a column named `null` (`"null"`) is
+/// never the keyword `NULL`, which SQLite treats apart (`CHECK ("null" > 0)` rejects -1, `CHECK (NULL > 0)` doesn't).
 fn name(ident: &Ident) -> String {
-    ident.value.to_lowercase()
+    format!("\"{}\"", ident.value.to_lowercase().replace('"', "\"\""))
 }
 
 /// Whether a cast in `engine` is a coercion PostgreSQL adds as it deparses (`(status)::text`, `'a'::character
@@ -360,6 +362,9 @@ mod tests {
         let sqlite = |text| canonical(text, Engine::Sqlite);
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
         assert_ne!(sqlite("typeof('1')"), sqlite("typeof(1)"));
+        assert_ne!(sqlite("\"null\" > 0"), sqlite("NULL > 0"));
+        assert_ne!(postgres("\"null\" > 0"), postgres("NULL > 0"));
+        assert_eq!(postgres("\"amount\" > 0"), postgres("amount > 0"));
         assert_ne!(sqlite("typeof(CAST('1' AS INTEGER))"), sqlite("typeof('1')"));
     }
 

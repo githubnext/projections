@@ -175,7 +175,10 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     const argv = ['node', 'tools/scripts/upgrade.mjs', ...(filter === undefined ? [] : ['--extractor', filter])]
     return {
       runs: [
-        {target: UPGRADE, command: {argv: ['node', '--test', 'tools/scripts/upgrade/verdicts.test.mjs']}},
+        {
+          target: UPGRADE,
+          command: {argv: ['node', '--test', 'tools/scripts/upgrade/verdicts.test.mjs', 'tools/scripts/upgrade/suite.test.mjs']},
+        },
         {target: UPGRADE, command: {argv}, builds: 'packages/cli'},
       ],
       notes,

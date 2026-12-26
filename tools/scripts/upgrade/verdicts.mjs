@@ -103,11 +103,12 @@ export function identityDetails(found, older, newer) {
 
 /**
  * The data paths in which the released and new extractions of the before revision differ, for the items a pair
- * disagreement is about: the change's before IDs, from whichever comparison has the change.
+ * disagreement is about: the change's before IDs in either comparison.
  */
 export function pairPaths(key, ids, olderBefore, newerBefore) {
   const collection = key.slice(0, key.indexOf(' '))
-  const before = ids.map(map => map.get(key)).find(found => found !== undefined) ?? []
+  // Both comparisons' before IDs: an item the mixed comparison calls added has none there, but new → new may.
+  const before = [...new Set(ids.flatMap(map => map.get(key) ?? []))]
   const older = items(olderBefore)
   const newer = items(newerBefore)
   return before.flatMap(id => {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {describe, describeDifferences, differences, disagreements, ratchet, verdicts} from './verdicts.mjs'
+import {describe, describeDifferences, differences, disagreements, pairPaths, ratchet, verdicts} from './verdicts.mjs'
 
 const change = (id, status, collection = 'entities', correspondence = 'exact') => ({
   id,
@@ -83,5 +83,14 @@ test('the ratchet wants every failure listed with a reason, and drops a listed o
     'known.json: z pair has no reason: say why it fails',
     "new pair fails and isn't in known.json",
     'y pair passes now: remove it from known.json (the list only shrinks)',
+  ])
+})
+
+test("a pair disagreement's paths come from either comparison's before IDs, as when the mixed one calls the item added", () => {
+  const extraction = data => ({extraction: {entities: [{id: 'S', data}], relationships: []}})
+  const mixed = new Map([['entities S', []]])
+  const reference = new Map([['entities S', ['S']]])
+  assert.deepEqual(pairPaths('entities S', [mixed, reference], extraction({}), extraction({refLike: false})), [
+    'S: data.refLike: absent → false',
   ])
 })

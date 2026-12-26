@@ -1,0 +1,24 @@
+// The upgrade test's cases (cases.yaml) checked against the CLI's built-ins and the command line, before anything runs.
+
+/** The coverage problems: a built-in that is neither a case nor uncovered, or an entry for one the CLI doesn't list. */
+export function coverage(suite, ids) {
+  const listed = new Set(ids)
+  const entries = [...suite.cases.map(c => c.extractor), ...suite.uncovered.map(u => u.extractor)]
+  const problems = []
+  for (const id of ids) {
+    if (!entries.includes(id)) problems.push(`cases.yaml: the built-in ${id} has no case; add one, or list it as uncovered with a reason`)
+  }
+  for (const id of entries) {
+    if (!listed.has(id)) problems.push(`cases.yaml: ${id} isn't a built-in this CLI lists`)
+  }
+  for (const id of new Set(entries)) {
+    if (entries.filter(entry => entry === id).length > 1) problems.push(`cases.yaml: ${id} is listed twice`)
+  }
+  return problems
+}
+
+/** Each `--extractor` that names neither a case nor an uncovered entry, as a problem: it would select nothing. */
+export function unknownSelectors(suite, selectors = []) {
+  const named = new Set([...suite.cases, ...suite.uncovered].map(entry => entry.extractor))
+  return selectors.filter(id => !named.has(id)).map(id => `--extractor ${id} names no case in cases.yaml`)
+}

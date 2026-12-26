@@ -15,10 +15,11 @@
 import {spawn, spawnSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {availableParallelism} from 'node:os'
-import {dirname, join} from 'node:path'
+import {dirname, join, resolve as absolute, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
+import {coverage, unknownSelectors} from './upgrade/suite.mjs'
 import {hostTarget, latestTag, pinOf, readPin, releasedExecutable, scratch, writePin} from './upgrade/release.mjs'
 import {beforeIds, describe, disagreements, errored, identityDetails, pairPaths, ratchet, verdicts} from './upgrade/verdicts.mjs'
 
@@ -57,6 +58,9 @@ const readJson = path => JSON.parse(readFileSync(path, 'utf8'))
 
 /** This checkout's built CLI, which `tools build packages/cli` writes. */
 const defaultTo = () => join(root, 'packages/cli/dist', process.platform === 'win32' ? 'projections.exe' : 'projections')
+
+/** An executable option as the cases' commands run it, from their own directories: a path made absolute, a bare name as is. */
+const commandPath = given => (given.includes('/') || given.includes(sep) ? absolute(given) : given)
 
 /** Whether each toolchain a case may need runs here; `dotnet-programs`: the new CLI holds the .NET built-ins' programs. */
 function toolchains(to) {
@@ -223,23 +227,6 @@ function catalog(executable) {
   return {ids, templates}
 }
 
-/** The coverage problems: a built-in that is neither a case nor uncovered, or an entry for one the CLI doesn't list. */
-function coverage(suite, ids) {
-  const listed = new Set(ids)
-  const entries = [...suite.cases.map(c => c.extractor), ...suite.uncovered.map(u => u.extractor)]
-  const problems = []
-  for (const id of ids) {
-    if (!entries.includes(id)) problems.push(`cases.json: the built-in ${id} has no case; add one, or list it as uncovered with a reason`)
-  }
-  for (const id of entries) {
-    if (!listed.has(id)) problems.push(`cases.json: ${id} isn't a built-in this CLI lists`)
-  }
-  for (const id of new Set(entries)) {
-    if (entries.filter(entry => entry === id).length > 1) problems.push(`cases.json: ${id} is listed twice`)
-  }
-  return problems
-}
-
 async function pinLatest(pin) {
   const tag = await latestTag(pin.repository)
   if (tag === pin.tag) return console.log(`release.json already pins the latest release, ${tag}.`)
@@ -317,11 +304,13 @@ async function main() {
   const pin = readPin(files.release)
   if (options['pin-latest']) return pinLatest(pin)
   if (options['check-latest']) return checkLatest(pin)
-  const to = options.to ?? defaultTo()
+  const to = options.to === undefined ? defaultTo() : commandPath(options.to)
   if (!existsSync(to)) throw new Error(`No new CLI at ${to}: build it with \`tools build packages/cli\`, or pass --to`)
-  const from = options.from ?? (await releasedExecutable(pin, hostTarget()))
+  const from = options.from === undefined ? await releasedExecutable(pin, hostTarget()) : commandPath(options.from)
   const tag = options.from ? 'given' : pin.tag
   const suite = parse(readFileSync(files.cases, 'utf8'))
+  const unknown = unknownSelectors(suite, options.extractor)
+  if (unknown.length > 0) throw new Error(unknown.join('\n'))
   const known = readJson(files.known).known
   const newer = catalog(to)
   const {selected, skipped, problems} = select(suite, catalog(from), toolchains(to), tag)

@@ -100,8 +100,8 @@ library, is bundled.
   `BeanModelSource` of your own instead. A pre-exported snapshot
   (`inputs.snapshot`) is the extraction as it is, without the stages; a revision
   without the snapshot, or without the project, has no beans.
-  `SpringDi.main(compose)` runs `extract` as the extractor process, so the
-  built-in is `SpringDi.main(SpringDi::defaults)`.
+  `SpringDi.run(compose)` runs `extract` as the extractor process, so the
+  built-in is `SpringDi.run(SpringDi::defaults)`.
 
 ## Stages
 
@@ -183,7 +183,11 @@ static Pipeline<Container> conventions(SpringDiOptions options) {
 }
 
 public static void main(String[] args) {
-    SpringDi.main(Conventions::conventions);
+<<<<<<< HEAD
+    SpringDi.run(Conventions::conventions);
+=======
+    Extractor.run(request -> SpringDi.extract(request, Conventions::conventions, source));
+>>>>>>> origin/main
 }
 ```
 

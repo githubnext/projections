@@ -79,9 +79,11 @@ def version(text: str) -> tuple[int, int, int] | None:
             if index == 0:
                 return None
             break
-        if int(digits) > _LARGEST_PART:
+        # Compared as text first: Python refuses to convert an integer of thousands of digits.
+        significant = digits.lstrip("0") or "0"
+        if len(significant) > len(str(_LARGEST_PART)) or int(significant) > _LARGEST_PART:
             return None
-        parts[index] = int(digits)
+        parts[index] = int(significant)
         if len(digits) != len(part):
             break
     return parts[0], parts[1], parts[2]

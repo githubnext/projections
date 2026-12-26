@@ -23,6 +23,10 @@ class RequiresTest(unittest.TestCase):
         self.assertEqual(oldest(">=3.8,<3.9 || >=3.10"), (3, 8))
         self.assertEqual(oldest("3.14"), (3, 14))
         self.assertEqual(oldest("3.14.*"), (3, 14))
+        # A component past the largest Rust reads, however many digits, has no bound; leading zeros don't count.
+        self.assertIsNone(oldest(">=3." + "9" * 5000))
+        self.assertIsNone(oldest(">=3.18446744073709551616"))
+        self.assertEqual(oldest(">=3." + "0" * 5000 + "12"), (3, 12))
         # Only upper bounds or exclusions: any older Python is accepted.
         for specifier in ("<3.13", "!=3.10.*", "*", "<3.8 || >=3.10"):
             self.assertIsNone(oldest(specifier), specifier)

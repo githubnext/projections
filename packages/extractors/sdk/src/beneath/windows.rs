@@ -173,21 +173,48 @@ enum Failed {
     Io(io::Error),
 }
 
+/// A test's hook, called with a component's name.
+#[cfg(test)]
+type NameHook = Box<dyn Fn(&str)>;
+
+#[cfg(test)]
+thread_local! {
+    /// For tests: called with a component's name once it's open as itself and is a reparse point that isn't a link,
+    /// before it's opened again as its filter presents it.
+    pub(super) static AFTER_OPENED_AS_ITSELF: std::cell::RefCell<Option<NameHook>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn after_opened_as_itself(name: &str) {
+    AFTER_OPENED_AS_ITSELF.with(|hook| {
+        if let Some(hook) = hook.borrow().as_ref() {
+            hook(name);
+        }
+    });
+}
+
+#[cfg(not(test))]
+fn after_opened_as_itself(_: &str) {}
+
 /// `name` in `parent`, opened as itself, or `None` when it's a symbolic link or a junction. A reparse point that
 /// isn't one (a compressed, deduplicated or cloud file) is opened again, by its name in the same held directory, as
-/// its file system filter presents it, and must still be the same file.
+/// its file system filter presents it, and must still be the same file. The component is held as itself without
+/// delete sharing until then, so its name can't be renamed or replaced by a link in between.
 fn component(parent: &File, name: &str, access: FILE_ACCESS_RIGHTS, share: FILE_SHARE_MODE, kind: u32) -> Result<Option<File>, Failed> {
-    let itself = relative(parent, name, access, share, kind | FILE_OPEN_REPARSE_POINT, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?;
+    let held = share & !FILE_SHARE_DELETE;
+    let itself = relative(parent, name, access, held, kind | FILE_OPEN_REPARSE_POINT, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?;
     match self::kind(&itself).map_err(Failed::Io)? {
         Kind::Plain => return Ok(Some(itself)),
         Kind::Link => return Ok(None),
         Kind::Data => {}
     }
-    let presented = match relative(parent, name, access, share, kind, OPENING) {
-        // Should `OBJ_DONT_REPARSE` refuse this reparse point too, it is opened without, and the identity check
-        // below refuses anything but the file opened as itself.
+    after_opened_as_itself(name);
+    let presented = match relative(parent, name, access, held, kind, OPENING) {
+        // Should `OBJ_DONT_REPARSE` refuse this reparse point too, it is opened without: the name still holds the file
+        // opened as itself, which nothing can rename or delete while it's held, and the identity check below refuses
+        // anything else.
         Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED => {
-            relative(parent, name, access, share, kind, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?
+            relative(parent, name, access, held, kind, OBJ_CASE_INSENSITIVE).map_err(Failed::Status)?
         }
         opened => opened.map_err(Failed::Status)?,
     };

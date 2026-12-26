@@ -312,6 +312,17 @@ mod windows {
         let attributes = fs::metadata(a.join("file.txt")).unwrap().file_attributes();
         assert_ne!(attributes & 0x400, 0, "compact /exe made no reparse point: {attributes:#x}");
         assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
+        // While the file is held as itself, its name can't be renamed away and replaced by a link to it.
+        let (file, moved) = (a.join("file.txt"), a.join("moved.txt"));
+        let renamed = std::rc::Rc::new(std::cell::Cell::new(None));
+        let seen = renamed.clone();
+        super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| {
+            *slot.borrow_mut() = Some(Box::new(move |_: &str| seen.set(Some(fs::rename(&file, &moved).is_ok()))));
+        });
+        let result = read(root.path(), "a/file.txt");
+        super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
+        assert_eq!(renamed.get(), Some(false), "the name was renamed while it was held");
+        assert_eq!(result.unwrap(), text);
     }
 
     #[test]

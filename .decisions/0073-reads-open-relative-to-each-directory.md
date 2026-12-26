@@ -63,7 +63,9 @@ one implementation:
   name-surrogate reparse point) is refused. Any other reparse point (a
   compressed, deduplicated or cloud file) is opened again by its name in the
   same held directory, as its file system filter presents it, without following
-  a link (`OBJ_DONT_REPARSE`), and must still be the same file.
+  a link (`OBJ_DONT_REPARSE`), and must still be the same file; until then the
+  component is held as itself without delete sharing, so its name can't be
+  renamed or replaced.
 
 A path may still be checked first, by path, for its familiar errors (a missing
 file, a path outside the scope, a link the reader refuses). The check never

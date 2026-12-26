@@ -1,5 +1,5 @@
 ---
-description: "Django's model registry for Projections extractors: the core of django-schema, public so a team composes its own conventions on top"
+description: "Django for Projections extractors: the core of django-schema and django-migrations, public so a team composes its own conventions on top"
 ---
 
 # Django for Projections extractors
@@ -7,8 +7,11 @@ description: "Django's model registry for Projections extractors: the core of dj
 `githubnext-projections-django`, imported as `projections_django`, is the
 library of the Django built-ins, public so a team can encode its own conventions
 on top of them rather than fork them. Its module `projections_django.schema` is
-the core of the [`django-schema`](../../django-schema/README.md) built-in, which
-is its default composition, run by the built-in's program
+the core of the [`django-schema`](../../django-schema/README.md) built-in, and
+`projections_django.migrations` the core of
+[`django-migrations`](../../django-migrations/README.md)
+([Migrations](#migrations)). Each built-in is its module's default composition,
+run by the built-in's program
 ([`cmd/django-schema/main.py`](../cmd/django-schema/main.py)):
 
 ```python
@@ -209,3 +212,102 @@ PYTHONPATH=packages/cli/python:packages/extractors/sdk-python/django \
 The facts the conformance test reads are pinned by
 `django-schema/tests/output.rs`, which runs real Django (see the
 [`django-schema` README](../../django-schema/README.md#tests-and-ci-setup)).
+
+## Migrations
+
+`projections_django.migrations` is the core of
+[`django-migrations`](../../django-migrations/README.md), which is its default
+composition, run by
+[`cmd/django-migrations/main.py`](../cmd/django-migrations/main.py):
+`main(defaults)`. It reads a project's committed migrations as text, never
+importing them or the project, so it needs only Python 3.9 or newer and its
+standard library, and no `--trust`. It reads them as the Rust built-in did
+before it, with a reader of its own rather than `ast`, so a migration reads the
+same on every Python and one it can't read fails with the same words.
+
+- `discover(files)` finds the apps (directories with a `migrations/` package)
+  and their migration modules, `label` an app's label (its `apps.py`
+  `AppConfig`'s, else its directory's), and `options(definition)` reads the
+  inputs once into `Options`: the apps and exclusions, the `Backend`, the
+  swappable models (a `Swappable`: the user model and other settings' models)
+  and the custom field classes.
+- Each `Migration` is read with its dependencies and its operations, every name
+  in them resolved through the module's imports to a dotted path (a `Call` of a
+  `Name`), and ordered by its dependencies across apps. Both are public for a
+  stage to reuse: `python.parse` reads a module's imports, assignments and
+  classes into a `Module` of `Expr`s, `loader.read` a migration from its source,
+  and `loader.order` orders migrations again after a stage changes them.
+- A `State` is what the migrations build, as Django's `state_forwards` builds
+  it: each `Model` with its `Field`s, options and `Item`s (indexes and
+  constraints), the extensions created, and what is `Opaque` (SQL, Python code,
+  operations it doesn't know).
+- `Operations` is how calls are replayed into the state: `Operations.django()`
+  is Django's operations and its PostgreSQL extensions', by class name; a
+  project's own or another library's is defined by its dotted path
+  (`define(name, operation)`; a migration's own class named like one of Django's
+  stays opaque). An operation is a function of the `State` and an `Op` (its
+  `call`, the `app`, the `migration`, its `origin`): it uses the state's own
+  replays (`create_model`, `add_field`, `add_item`, …), or stands for Django
+  operations: `op.expand(state, python)` replays the operations `python` writes
+  (a list's items, with `migrations` and `models` imported from `django.db`) at
+  the operation's line. A call `operations` lacks is listed in
+  `metadata.opaque`.
+
+A `Stage` here is a named step over the `Database` stages share: the `request`,
+the `apps`, the ordered `migrations`, the `state`, and the `entities` and
+`relationships` drawn (in the order they are drawn), `opaque` content,
+`external` models, `notes` and more `metadata`, with the `backend` and
+`user_model` they were drawn with. `defaults(options)` is, in order:
+
+| Stage                                               | What it does                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `django-migrations/files` (`STAGE_FILES`)           | Finds the apps `inputs.apps` and `inputs.exclude` choose and their migrations.                   |
+| `django-migrations/migrations` (`STAGE_MIGRATIONS`) | Parses the migrations and orders them by their dependencies; two apps with one label fail.       |
+| `django-migrations/state` (`STAGE_STATE`)           | Replays their operations, in order, with the `Operations` it's given (Django's in the built-in). |
+| `django-migrations/entities` (`STAGE_ENTITIES`)     | Draws each table, its columns, keys, indexes and constraints, and the keys between them.         |
+
+Each stage has a factory that makes it: `files(apps, exclude)`,
+`migrations_stage(swappable)`, `state_stage(swappable, operations)` and
+`entities(backend, swappable, fields)`. `defaults(options)` builds the pipeline
+from them, giving each stage its part of `Options` and the state stage
+`Operations.django()`; no stage reads the inputs while it runs. Each stage
+checks what it's given as its input is checked before it reads anything.
+`collect(request, compose)` runs a composition over a request and returns the
+extraction, its notes on stderr; `main(compose)` runs it as an extractor
+process. Compose with the SDK's `Pipeline` methods, as for `django-schema`. Make
+the state stage with operations of your own; change the state after it, or the
+entities after `entities`.
+
+### Extending
+
+A project's own operation class, or another library's, is opaque to the
+built-in: its migrations' changes are lost. The state stage made with these
+operations teaches the reader one: `CreateAuditTrigger('model')` installs a
+trigger that records who last changed a row, in the `changed_by` column it adds:
+
+```python
+from projections_django.migrations import STAGE_STATE, Operations, defaults, main, state_stage
+
+
+def audit_trigger(state, op):
+    model = op.call.arg(0, "model_name")
+    if model is not None and model.as_str() is not None:
+        op.expand(state, f"migrations.AddField({model.as_str()!r}, 'changed_by', models.TextField(null=True))")
+
+
+operations = Operations.django().define("shop.migrations.operations.CreateAuditTrigger", audit_trigger)
+main(lambda options: defaults(options).replace(STAGE_STATE, state_stage(options.swappable, operations)))
+```
+
+`tests/test_migrations_extend.py` is the built-in's extension conformance test:
+it composes this operation on top of the default and checks that the column is
+added at the operation's line, that the operation is no longer opaque, and that
+every entity the built-in draws is unchanged.
+`cargo test -p projections-extractor-django-migrations --test library` runs it
+and the module's other tests (`tests/test_migrations*.py`, the Rust reader's
+unit tests, ported with it) with Python 3:
+
+```sh
+PYTHONPATH=packages/cli/python:packages/extractors/sdk-python/django \
+  python3 -m unittest discover -s packages/extractors/sdk-python/django/tests -p 'test_migrations*.py'
+```

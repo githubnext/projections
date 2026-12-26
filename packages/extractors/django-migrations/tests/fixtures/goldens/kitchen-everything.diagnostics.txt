@@ -1,0 +1,1 @@
+error: A migration doesn't parse as the Python this extractor reads: fix it, or leave its app out with inputs.exclude. First: vendor/thing/migrations/0001_initial.py:1: unclosed bracket at the end of the file

@@ -14,6 +14,7 @@ import {parse} from 'yaml'
 import {cargoTargetDirectory} from './cargo-target-directory.mjs'
 import {prepared} from './sdk-conformance/prepare.mjs'
 import {ratchet} from './sdk-conformance/ratchet.mjs'
+import {resultVerdict} from './sdk-conformance/result-cases.mjs'
 import {failuresVerdict, unrunNote, unrunnable} from './sdk-conformance/tool-cases.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
@@ -99,6 +100,7 @@ export function verdict(family, testCase, answer) {
   }
   if (answer.error !== undefined) return `failed: ${answer.error}`
   if (family === 'failures') return failuresVerdict(testCase, answer, logged => matched(family, testCase, logged))
+  if (family === 'result') return resultVerdict(testCase, answer)
   return matched(family, testCase, answer)
 }
 

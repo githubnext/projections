@@ -497,7 +497,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `result`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

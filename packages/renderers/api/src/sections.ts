@@ -2,7 +2,6 @@
 import type {Entity, Extraction} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
-import type {ComparisonModel} from '@githubnext/projections-renderer-kit'
 
 /**
  * The sections a list of declarations is drawn in, in order, each a titled group led by the subject it holds: the
@@ -35,32 +34,12 @@ const securityKinds: ReadonlySet<string> = new Set(['security-scheme'])
 const componentKinds: ReadonlySet<string> = new Set(['schema', 'property', 'value', 'parameter', 'response'])
 export const sectionOrder: readonly SectionId[] = ['routes', 'declarations', 'security']
 
-/** Parameters directly contained by operations or webhooks, keyed by their presented row IDs. */
-export function operationParameters(model: ComparisonModel, side: 'before' | 'after' | undefined): Map<string, string> {
-  const parents = {before: new Map<string, string>(), after: new Map<string, string>()}
-  for (const revision of ['before', 'after'] as const) {
-    const extraction = model[revision]
-    const kinds = new Map(extraction.entities.map(entity => [entity.id, entity.kind]))
-    for (const relationship of extraction.relationships) {
-      if (
-        relationship.kind !== 'contains' ||
-        kinds.get(relationship.to) !== 'parameter' ||
-        !['operation', 'webhook'].includes(kinds.get(relationship.from) ?? '')
-      ) {
-        continue
-      }
-      const parent = model.entityRow[revision].get(relationship.from)
-      if (parent) parents[revision].set(relationship.to, parent)
-    }
-  }
-  const owners = new Map<string, string>()
-  for (const row of model.entities) {
-    const revision = side ?? (row.after ? 'after' : 'before')
-    const entity = row[revision]
-    const parent = entity && parents[revision].get(entity.id)
-    if (parent) owners.set(row.id, parent)
-  }
-  return owners
+/**
+ * Whether a declaration of `kind` is a route: a row of the Routes section, whatever contains it. What a route contains
+ * that isn't one is a part of it, drawn inside its row (`routePartPlaces`).
+ */
+export function isRouteKind(kind: string): boolean {
+  return routeKinds.has(kind)
 }
 
 /**
@@ -89,7 +68,7 @@ export function declarationSections(extraction: Pick<Extraction, 'entities' | 'r
 
 /** The section a root declaration's kind puts it in: routes, security, or else declarations. */
 function sectionOfKind(kind: string): SectionId {
-  if (routeKinds.has(kind)) return 'routes'
+  if (isRouteKind(kind)) return 'routes'
   return securityKinds.has(kind) ? 'security' : 'declarations'
 }
 

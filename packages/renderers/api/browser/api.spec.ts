@@ -73,7 +73,7 @@ test('a nested parameter reports its selection and its visible change', async ({
   await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(1)
   await parameter.locator('button').click()
   await expect.poll(async () => (await renderer.state()).selection).toBe('parameter:filter')
-  await renderer.frame.locator('.api-operation-parameters summary').click()
+  await renderer.frame.locator('.api-route-parts summary').click()
   await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(0)
   const readonly = await openRenderer(page, {...request, selectable: false})
   const button = readonly.frame.locator('[data-entity-id="parameter:filter"] button')
@@ -106,9 +106,9 @@ test('collapsed parameters have no hover targets and opened changes state their 
     ['after', {comparisonMode: 'side-by-side', progress: 1, pane: 'after', highlighting: 1}, [['X-New-ID', 'Added']]],
   ] as const) {
     const renderer = await openRenderer(page, {renderer: 'api', before: beforePhoto, after: afterPhoto, ...options})
-    const details = renderer.frame.locator('.api-operation-parameters')
+    const details = renderer.frame.locator('.api-route-parts')
     await expect(details, view).not.toHaveAttribute('open', '')
-    await expect(details.locator('.api-operation-parameter'), view).toHaveCount(0)
+    await expect(details.locator('.api-route-part'), view).toHaveCount(0)
     await details.locator('summary').click()
     for (const [name, status] of statuses) {
       const parameter = renderer.frame.locator(`[data-entity-id="parameter:${name}"]`)
@@ -122,6 +122,51 @@ test('collapsed parameters have no hover targets and opened changes state their 
     await renderer.select(`parameter:${statuses[0][0]}`)
     await expect(details, view).toHaveAttribute('open', '')
     await expect(renderer.frame.locator(`[data-entity-id="parameter:${statuses[0][0]}"]`), view).toBeVisible()
+  }
+})
+
+test("a route's parts nest as contained and never overflow its row, at desktop and narrow widths", async ({page}) => {
+  const long = 'X-Correlation-Identifier-For-Distributed-Tracing-Across-Every-Service'
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:get', 'get() → 200: {…}', 'operation'), label: 'GET /items/{itemId}'},
+        {...declaration('parameter:id', 'path itemId: string', 'parameter'), label: 'itemId'},
+        {...declaration('response:200', '200: {…}', 'response'), label: '200'},
+        {...declaration('header:long', `${long}: ${type}`, 'header'), label: long},
+      ],
+      [
+        {id: 'contains:id', kind: 'contains', from: 'operation:get', to: 'parameter:id'},
+        {id: 'contains:200', kind: 'contains', from: 'operation:get', to: 'response:200'},
+        {id: 'contains:long', kind: 'contains', from: 'response:200', to: 'header:long'},
+      ],
+    )
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: document('string'),
+      after: document('number'),
+      comparisonMode: 'diff',
+      width,
+    })
+    await expect(renderer.frame.locator('[data-entity-id]').first()).toBeVisible()
+    expect(await renderer.frame.locator('section[data-entity-id]').evaluateAll(rows => rows.map(row => row.dataset.entityId))).toEqual([
+      'operation:get',
+    ])
+    const details = renderer.frame.locator('.api-route-parts')
+    await expect(details.locator('summary')).toHaveText('Parameters and responses (1 changed)')
+    await expect(details).toHaveAttribute('open', '')
+    await expect(
+      renderer.frame.locator('[data-entity-id="response:200"] .api-route-part-inside [data-entity-id="header:long"]'),
+    ).toBeVisible()
+    const overflows = await renderer.frame.locator('section[data-entity-id="operation:get"]').evaluate(row => {
+      const edge = row.getBoundingClientRect().right
+      return [...row.querySelectorAll<HTMLElement>('.api-route-parts *')]
+        .filter(element => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > edge + 1)
+        .map(element => `${element.className}: ${element.textContent}`)
+    })
+    expect(overflows, `${width}px`).toEqual([])
   }
 })
 

@@ -447,7 +447,7 @@ The variable naming a custom extractor's own cache directory for its projection,
 ### `OFFLINE_VARIABLES`
 
 ```rust
-pub const OFFLINE_VARIABLES: [(&str, &str); 10] = _
+pub const OFFLINE_VARIABLES: [(&str, &str); 11] = _
 ```
 
 The variables that turn ecosystem tools' downloads off, which the runner sets for every extractor, prepare step and

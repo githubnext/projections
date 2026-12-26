@@ -27,6 +27,7 @@ mod failure_log;
 mod fallback;
 mod files_access;
 mod freshness;
+pub mod hold;
 mod identity;
 mod in_place;
 mod install;
@@ -34,6 +35,7 @@ mod install_report;
 pub(crate) mod lending;
 pub mod limits;
 mod listing;
+mod node_dependencies;
 mod not_installed;
 mod output;
 mod own_files;
@@ -67,6 +69,7 @@ pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, ti
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
+pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
@@ -230,6 +233,8 @@ pub struct Runner {
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
     /// What network use the person allowed ([`crate::network`]).
     network: crate::network::Policy,
+    /// Hold the extractor fixed ([`hold`]), as `--hold-extractor` does for every runner.
+    hold_extractor: bool,
     /// Where the command reads definitions, said after a projection it found defined nowhere it looked: `pr` reads
     /// only a pull request's commits, never a working tree.
     pub undefined_note: Option<String>,
@@ -305,6 +310,7 @@ impl Runner {
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
             network: crate::network::Policy::default(),
+            hold_extractor: false,
             undefined_note: None,
         }
     }
@@ -318,6 +324,17 @@ impl Runner {
     pub fn with_network(mut self, policy: crate::network::Policy) -> Self {
         self.network = policy;
         self
+    }
+
+    /// Holds the extractor fixed ([`hold`]) when `hold`, as `--hold-extractor` does for every runner.
+    pub fn with_hold_extractor(mut self, hold: bool) -> Self {
+        self.hold_extractor = hold;
+        self
+    }
+
+    /// Whether this runner holds the extractor fixed: [`Runner::with_hold_extractor`], or [`hold::held`].
+    pub(crate) fn holds_extractor(&self) -> bool {
+        self.hold_extractor || hold::held()
     }
 
     /// The commits whose own Node packages couldn't be installed since this was last called, each once, so the

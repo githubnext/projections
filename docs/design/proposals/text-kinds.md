@@ -121,10 +121,14 @@ One function lays out every kind, given a width to fill and a way to measure:
    SVG labels already balance this way (`wrappedLabelRoom`).
 4. A hash never breaks. It shows whole where it fits, else its start and its end
    around an ellipsis, after any algorithm prefix (`sha256:6c41f2a9e0…7e8f`). A
-   hash inside another kind's text keeps this rule.
-5. HTML values wrap as far as they need: a changed value is never cut. Where
-   lines are limited (SVG titles at 3 lines, density cuts), the last line is cut
-   as the table says.
+   hash inside another kind's text keeps this rule. A changed hash, cut, keeps
+   where its two sides differ (`cutChange`), so two hashes that differ only in
+   their middle never read the same.
+5. HTML values wrap as far as they need: a changed value is never cut, except a
+   hash. Where lines are limited (SVG titles at 3 lines, density cuts), the last
+   line is cut as the table says. Breaking and cutting are the two ways text
+   stays in its box (0079); which one applies is the kind's and the place's, and
+   a cut always keeps the whole text in its title.
 
 ### API
 
@@ -170,14 +174,30 @@ A renderer picks the kind from the field it draws, as it picks the font:
 
 ### HTML
 
-`DataText` draws each opportunity as a break (`pk-wbr`) marked with its level,
-and each piece between level-1 opportunities as an inline box that moves to the
-next line whole where it fits, as `pk-token` does today. A piece wider than its
-line is marked long (`useTokenFit`, generalized from today's one level to each
-level in turn) and opens its next level's breaks. A `pattern` piece is one box
-that breaks anywhere inside (`overflow-wrap: anywhere`) and balances its lines
-(`text-wrap: balance`). The browser lays out; no script computes HTML lines
-except to mark a piece long.
+HTML has line breaking of its own, which breaks after hyphens and around some
+punctuation. `DataText` turns it off and draws the kind's opportunities instead,
+so both surfaces follow one rule:
+
+- Wherever the browser would break on its own between two of the kind's
+  opportunities (after a hyphen, inside `--` or `://`), the text there is a
+  joined unit (`pk-joined`, as today, but an inline box no wider than its line
+  rather than `white-space: nowrap`, so it can still take the last resort). The
+  kind's opportunities are drawn as breaks (`pk-wbr`), each marked with its
+  level.
+- Each piece between level-1 opportunities is an inline box that moves to the
+  next line whole where it fits, as `pk-token` does today. A piece wider than
+  its line is marked long (`useTokenFit`, generalized from today's one level to
+  each level in turn), which opens its next level's breaks.
+- A `pattern` piece is one box with `line-break: anywhere`, so every grapheme is
+  an equal opportunity and a hyphen or a `|` is no better a place to break than
+  any other, balanced with `text-wrap: balance`. An escape (`\.`) and a grapheme
+  with the closing punctuation after it are each one unit, an inline box, so no
+  line splits the escape or starts with the punctuation.
+- Anywhere, for every kind, is `overflow-wrap: anywhere` on the text and on each
+  unit (a unit is an inline box no wider than its line), which applies only
+  where nothing else fits.
+
+The browser lays out; no script computes HTML lines except to mark a piece long.
 
 ### SVG and how it measures (0081)
 
@@ -187,8 +207,17 @@ measures with a generated table instead of counting characters:
 - A script reads `projector-sans.woff2` and `projector-mono.woff2` with
   `fontkit` (a build-time dependency of the SDK, through the committed registry)
   and writes each glyph's advance and every kerning pair, in thousandths of an
-  em, for the weights the kit draws (400 and 600), to a generated module beside
-  the fonts. `tools fix` regenerates it; a check fails when it is stale.
+  em, to a generated module beside the fonts: at every weight the tokens define
+  (400, 500, 600 and 700; `.node-kind` draws at 500) and for each feature set
+  the kit's SVG text is drawn with. The fonts' own features are on by default
+  (`kern`, `liga`, `calt` and the rest `fonts.py` keeps, their stylistic sets
+  frozen into the default glyphs), and `tabular-nums` (`tnum`, a card's detail)
+  gets a table of its own. `tools fix` regenerates it; a check fails when it is
+  stale.
+- A test compares the table's widths with full shaping (`fontkit`'s layout,
+  which the prototype's widths matched to 0.1 px) over a corpus of fixture
+  labels and fails past half a pixel; SVG text drawn with a feature the table
+  lacks fails a check.
 - `textWidth(text, {font, weight, size})` sums advances and pairs. It is
   synchronous and the same in the browser, a worker, Node tests and the CLI's
   snapshots, before any font has loaded, so PNG baselines and layouts don't
@@ -219,8 +248,10 @@ Every kit caller that counts characters today, and changes to widths:
   `flow.ts`, `fold-card.ts`, `geometry.ts`, `registration-text.ts`,
   `registrations-card.tsx`, `renderer.tsx`) and file-packing (`view.tsx`,
   `constants.ts`).
-- Testing: `measure/overflow.ts` and `measure/text-bounds.ts` read the advances
-  to judge overflow, and move to the same table.
+- Not the renderer checks: `measure/overflow.ts` reads the drawn boxes and
+  `measure/text-bounds.ts` the drawn ink. They keep measuring what the browser
+  drew, so a mismatch between the table and the font (a theme font, a feature
+  the table missed) is still caught.
 
 `cardTextMetrics.monoAdvance`, `proseAdvance` and `labelAdvance` go away.
 Layouts change wherever a label's width changes, so every graph scenario's PNG
@@ -256,14 +287,19 @@ regular expression under it, whatever the value's kind.
 In order, each a pull request of its own:
 
 1. **Containment and stacking** (0079, 0080): the CSS last resort, `Facts`
-   stacking, the three remaining spills, and the width-sweep test. No API
-   change.
+   stacking, the three remaining spills, and the width-sweep test. The
+   `text-breaks` check (`breaksWord` in `measure/text-breaks.ts`, its probe,
+   contract and tests) accepts a break inside a word only where the word is
+   wider than its whole line, so a necessary last resort passes and an avoidable
+   split still fails. No API change.
 2. **Measuring** (0081): the generated table, `textWidth`, and every caller
    above moved off character counts; graph baselines regenerated.
 3. **Kinds** (0078): `textKindBreaks` and `textKindLines` replace `textBreaks`,
    `textSegments` and `wrapText` (kept as `name`-kind wrappers for one minor
-   version); `BreakableText` becomes `DataText` (the old name kept as an alias);
-   `textKind` props; the hash rule's cut keeps both ends.
+   version); `BreakableText` becomes `DataText` (the old name kept as an alias)
+   and marks its text with its kind (`data-text-kind`), which the `text-breaks`
+   check reads, so a pattern's breaks between letters pass and a name's still
+   fail; `textKind` props; the hash rule's cut keeps both ends.
 4. **Built-in renderers** declare kinds where the default isn't right (the table
    above).
 

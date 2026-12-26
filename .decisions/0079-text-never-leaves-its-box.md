@@ -38,11 +38,14 @@ links:
 ## Decision
 
 No text the kit draws runs past the box that holds it (its card, chip, pill,
-list or cell), at any width, in HTML or SVG. Where nothing else fits, a word
-breaks anywhere inside, as the last resort of every text kind (0078): it is
-never left to spill, and never clipped where clipping would hide part of a
-changed value. A kit browser test sweeps widths from 60 to 400 pixels over every
-part that draws text and fails on any text outside its part.
+list or cell), at any width, in HTML or SVG. Where nothing else fits, text
+either breaks anywhere inside, as the last resort of every text kind (0078), or,
+where its kind or its place cuts it instead, is cut to fit with its whole text
+in its title: a hash (which never breaks), an SVG title past its line limit and
+a density cut. Nothing is left to spill, and a cut never hides what changed: a
+changed hash, cut, keeps where its two sides differ (`cutChange`), so the two
+never read the same. A kit browser test sweeps widths from 60 to 400 pixels over
+every part that draws text and fails on any text outside its part.
 
 ## Why
 
@@ -62,8 +65,12 @@ widths holds.
 - The kit's remaining escapes below 90 px (a `ValueChange` arrow's stem, a
   joined separator run such as `://`, `ProseDiff` text) are fixed in the same
   change as the test.
-- An unchanged chip may still cut a word with an ellipsis (a density cut); a
-  changed value is never cut.
+- An unchanged chip may still cut a word with an ellipsis (a density cut). A
+  changed value is never cut in HTML, except a hash, which keeps where its sides
+  differ.
+- The renderer checks' `text-breaks` measure accepts a break inside a word only
+  where the word is wider than its whole line, so a necessary last resort passes
+  and an avoidable split still fails.
 
 ## Rejected alternatives
 

@@ -43,10 +43,12 @@ links:
 
 The kit measures SVG text with each glyph's advance and the kerning between
 pairs, read from Projector Sans and Projector Mono at build time into a
-generated table, at the weights the kit draws. A width is the same on every
-machine, in the browser, a worker and Node, before any font loads. A theme that
-sets another font family keeps the table's widths; measuring its own font is an
-opt-in.
+generated table, at every weight the tokens define (400, 500, 600 and 700) and
+with the OpenType features the kit's SVG text is drawn with (the fonts'
+defaults, and tabular figures where its CSS sets `tabular-nums`). A width is the
+same on every machine, in the browser, a worker and Node, before any font loads.
+A theme that sets another font family keeps the table's widths; measuring its
+own font is an opt-in.
 
 ## Why
 
@@ -66,8 +68,16 @@ every worker, and would make a picture's layout depend on when it was taken.
 - A script generates the table from the vendored fonts, `tools fix` regenerates
   it and a check fails when it is out of date. `fontkit` is a build-time
   dependency only, never shipped (0006).
+- The generator shapes with the same features the browser applies (`kern`,
+  `liga`, `calt` and the rest the fonts keep, and `tnum`), and a test compares
+  the table's widths with full shaping over a corpus of labels, failing past
+  half a pixel. SVG text the kit draws with a feature the table lacks fails a
+  check.
 - Kerning makes the sans table about 18 KB gzipped per weight. Mono needs no
   pairs.
+- The renderer checks keep measuring the text the browser drew, not the table,
+  so a mismatch between the two (a theme font, a feature the table missed) is
+  still caught.
 
 ## Rejected alternatives
 

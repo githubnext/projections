@@ -42,6 +42,7 @@ export const profiles = {
     anyRun: true,
     upgradeMoved: true,
     reRunArtifacts: true,
+    uploadOrder: true,
     completeness: baseCompleteness,
     notable: index => Boolean(index.base.missing) || index.projections.some(projection => projection.notable),
   },
@@ -54,6 +55,8 @@ const tables = {
   'changes nothing': [],
 }
 const gaps = {pr: ['full', 'gap'], push: ['full', 'gap', 'cancelled']}
+// Every run uploads: which of two base runs' artifacts is newest is all that varies.
+const uploads = {pr: ['full'], push: ['full']}
 // A pull request run that fails before it uploads its artifact.
 const failures = {pr: ['full', 'failed'], push: ['full', 'cancelled']}
 // A projection that fails at the head, and at the base or not: whether the head's failure is news depends on the base.
@@ -63,6 +66,7 @@ const errors = {pr: ['error'], push: ['full', 'error']}
 export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
   {group: 're-runs', name: `re-runs, ${table}`, changed, budget: {reruns: 2}},
   {group: 're-runs', name: `re-runs with gaps, ${table}`, changed, budget: {reruns: 1}, outcomes: gaps},
+  {group: 'base runs', name: `two base runs with re-runs, ${table}`, changed, budget: {basePushes: 1, reruns: 1}, outcomes: uploads},
   {group: 'base moves', name: `base moves, ${table}`, changed, budget: {moves: 1, reopens: 1}},
   {group: 'base moves', name: `base moves with re-runs, ${table}`, changed, budget: {moves: 1, reruns: 1}},
   {group: 'base moves', name: `base moves with gaps, ${table}`, changed, budget: {moves: 1}, outcomes: gaps},

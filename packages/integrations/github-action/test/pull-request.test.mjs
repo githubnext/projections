@@ -603,6 +603,25 @@ test(
       assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
       const plan = JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8'))
       assert.deepEqual(plan.base, {revision: newer, ref: 'main', observed: [{run: 11, attempt: 1, completed: true}], seen: 11, run: 11})
+      // Two runs of that commit: the older, 9, uploaded its artifact (50) last, say on a re-run. The base is the newest
+      // upload, in the one order the comment command defers by, so no comparison waits for an artifact it never takes.
+      const older = pushOf(9, newer)
+      const olderManifest = path.join(older.artifacts[0].directory, 'projections.artifact.json')
+      const olderWritten = JSON.parse(readFileSync(olderManifest, 'utf8'))
+      writeFileSync(olderManifest, JSON.stringify({...olderWritten, subject: {kind: 'push', revision: newer, ref: 'refs/heads/main'}}))
+      api.state.runs.push({...older, artifacts: [{...older.artifacts[0], id: 50}]})
+      const again = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '101',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      assert.equal(again.outputs.skip, 'false', again.stdout)
+      const againPlan = JSON.parse(readFileSync(path.join(again.outputs.directory, planFile), 'utf8'))
+      assert.equal(againPlan.base.run, 9)
+      assert.equal(againPlan.base.seen, 50)
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})
@@ -857,7 +876,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
   assert.ok(
     body.startsWith(
-      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 observed=0.0.0 -->\n### Projections\n`,
+      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 seen=0 observed=0.0.0 -->\n### Projections\n`,
     ),
   )
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)

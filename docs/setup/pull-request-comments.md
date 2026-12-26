@@ -97,7 +97,9 @@ any order. The comment always shows the best of their comparisons, in one order:
 3. then the more complete one: every projection compared, then some (in a stack,
    as described below), then none, while it waits for the base;
 4. then the newer pull request run, and its newer attempt;
-5. then the one that saw more of the base branch's runs.
+5. then the one that compared the newer base artifact: of two base branch runs
+   for the same commit, the one that uploaded last, whichever run it is;
+6. then the one that saw more of the base branch's runs.
 
 A comparison writes the comment only when the comment, which records its own
 comparison's rank in a hidden line, doesn't show a better one. When the best

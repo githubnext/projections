@@ -3,8 +3,9 @@
 // dependencies.
 
 /**
- * The runs that may have projected the base commit, best first: push runs of `revision` on the base branch in this
- * repository (never a fork's), the pull request's own workflow first, then the newest. A run being re-run keeps the
+ * The runs that may have projected the base commit: push runs of `revision` on the base branch in this repository
+ * (never a fork's), the pull request's own workflow first, then the newest. The compare command tries them in the one
+ * order, newest upload first (newestUploadFirst), so this order only breaks ties. A run being re-run keeps the
  * artifact its earlier attempt uploaded, so one that hasn't finished counts too: a comparison never sees less of the
  * base than an earlier one did.
  */
@@ -65,3 +66,21 @@ export function newestOf(downloaded, which) {
   const ids = [...downloaded].filter(([run]) => which(run)).map(([, artifact]) => artifact)
   return ids.length ? Math.max(...ids) : undefined
 }
+
+/**
+ * Whether artifact `id` was uploaded after artifact `than` (undefined: none): GitHub numbers artifacts as they are
+ * uploaded, whichever run or attempt uploads them.
+ * @param {number} id
+ * @param {number | undefined} than
+ */
+export const uploadedAfter = (id, than) => id > (than ?? 0)
+
+/**
+ * The one order the base's candidate runs are tried in, each with its newest artifact's ID (`artifact`): newest upload
+ * first, whichever run uploaded it. The compare command takes the first that is the base's, so the newest base artifact
+ * it looked at (`base.seen`) is the newest there was; the comment command defers only to one uploaded after it
+ * (ranking.mjs's newerInput), whose run's completion compares the pull request again and looks at it first.
+ * @param {{artifact: number}} a
+ * @param {{artifact: number}} b
+ */
+export const newestUploadFirst = (a, b) => b.artifact - a.artifact

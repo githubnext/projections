@@ -40,6 +40,9 @@ test('one order ranks comparisons: current head, newer base, more complete, newe
   assert.ok(outranks(rank({withheld: ['q']}), rank({missing: 'waiting'}), head))
   // Then the newer run, its newer attempt, and what it saw of the base branch's runs.
   assert.ok(outranks(rank({attempt: 2}), rank({attempt: 1}), head))
+  // Then the newer base artifact it compared (the one order compare tries the base's runs in): two base runs of one
+  // commit, the older uploading last, rank by upload.
+  assert.ok(outranks(rank({run: 100, seen: 31}), rank({run: 100, seen: 30}), head))
   const seen = completed => [{run: 5, attempt: 1, completed}]
   assert.ok(outranks(rank({missing: 'waiting', observed: seen(true)}), rank({missing: 'waiting', observed: seen(false)}), head))
   // One that found the base branch moved on knows more than one that waits for that base.
@@ -55,7 +58,7 @@ test("the comment records its comparison's rank, and one a release before ranks 
   assert.deepEqual(shownRank(`<!-- projections:pull-request-comparison -->\n${rankLine(rank)}\nbody`), rank)
   // A comment from before ranks: its state and the run its identity names.
   const legacy = shownRank('<!-- projections:compared head=… -->', {compared: {head: sha('a'), base: 'missing'}, run: '10'})
-  assert.deepEqual(legacy, {head: sha('a'), base: undefined, completeness: 0, run: 10, attempt: 0, moved: 0, observed: [0, 0, 0]})
+  assert.deepEqual(legacy, {head: sha('a'), base: undefined, completeness: 0, run: 10, attempt: 0, moved: 0, seen: 0, observed: [0, 0, 0]})
   assert.ok(outranks(rank, legacy, sha('a')))
   // A partial one from before ranks recorded no base: any comparison that records its own outranks it, even one that
   // waits for a newer base.
@@ -255,6 +258,20 @@ const catalogue = [
       'finish run=108 outcome=full',
       'resolve comparison=110',
       'comment comparison=110',
+    ],
+  },
+  {
+    bug: 'of two base runs of one commit, the older uploads last: the comparison of the newer run defers to it forever',
+    scenario: {changed: ['H1B1'], budget: {basePushes: 1, reruns: 1}, outcomes: {pr: ['full'], push: ['full']}},
+    steps: [
+      'pushBaseAgain',
+      'finish run=102 outcome=full',
+      'finish run=100 outcome=full',
+      'resolve comparison=104',
+      'resolve comparison=106',
+      'finish run=101 outcome=full',
+      'resolve comparison=108',
+      'comment comparison=108',
     ],
   },
   {

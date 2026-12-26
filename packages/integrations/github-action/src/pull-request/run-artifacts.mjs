@@ -1,7 +1,8 @@
 // A run's artifacts, for the compare command (resolve.mjs): whether a pull request run's can be compared, and, through
-// GitHub's API, a run's newest artifact of the projections' name and a pull request's newest run with one. No dependencies.
+// GitHub's API, a run's newest artifact of the projections' name, a pull request's newest run with one, and the base's
+// candidate runs in the one order they are tried in. No dependencies.
 import {manifestProblem} from './lib.mjs'
-import {stackedRuns} from './workflow-runs.mjs'
+import {newestUploadFirst, stackedRuns} from './workflow-runs.mjs'
 
 /**
  * Why pull request run `head`'s artifact, downloaded as `manifest` (undefined when it uploaded none), can't be compared:
@@ -48,5 +49,15 @@ export function runArtifacts(client, artifactName) {
     return undefined
   }
 
-  return {newest, newestRun}
+  /** `runs` that uploaded an artifact, each with its newest one's ID (`artifact`), newest upload first (the one order). */
+  async function inUploadOrder(runs) {
+    const withArtifacts = []
+    for (const value of runs) {
+      const artifact = await newest(value.id)
+      if (artifact) withArtifacts.push({...value, artifact: artifact.id})
+    }
+    return withArtifacts.toSorted(newestUploadFirst)
+  }
+
+  return {newest, newestRun, inUploadOrder}
 }

@@ -36,16 +36,17 @@ links:
 
 Every comparison of a pull request is ranked in one total order: the current
 head, then the newer base, then the more complete comparison (all projections,
-some, none), then the newer pull request run and attempt, then what it saw of
-the base branch's runs. The comment step writes, or deletes, the one comment
-only when the comparison the comment's hidden rank line records doesn't outrank
-its own, and only when GitHub has nothing newer than what it compared (a newer
-run or attempt that uploaded an artifact, or a base artifact newer than any it
-looked at), whose own comparison decides. That holds because every artifact gets
-a comparison: a pull request run's completion compares the pull request's newest
-run with an artifact, and a base branch run's completion compares each open pull
-request whose newest run merged into its commit, even once the branch has moved
-on. What makes a comparison more or less complete is decided in one function,
+some, none), then the newer pull request run and attempt, then the newer base
+artifact it compared, then what it saw of the base branch's runs. The comment
+step writes, or deletes, the one comment only when the comparison the comment's
+hidden rank line records doesn't outrank its own, and only when GitHub has
+nothing newer than what it compared (a newer run or attempt that uploaded an
+artifact, or a base artifact newer than any it looked at), whose own comparison
+decides. That holds because every artifact gets a comparison: a pull request
+run's completion compares the pull request's newest run with an artifact, and a
+base branch run's completion compares each open pull request whose newest run
+merged into its commit, even once the branch has moved on. What makes a
+comparison more or less complete is decided in one function,
 `comparisonCompleteness` in `ranking.mjs`. The comment's text is a pure function
 of the winning comparison.
 
@@ -69,6 +70,11 @@ the whole class: a later comparison can only replace a worse one.
   passing.
 - Deleting the comment leaves no record, so a lower comparison must not recreate
   it: the comment step defers to newer inputs it can see in GitHub's API.
+- Base artifacts have one order, newest upload first (`newestUploadFirst` and
+  `uploadedAfter` in `workflow-runs.mjs`), whichever run uploaded them: compare
+  tries the base's runs in it, the rank compares by it, and the comment step
+  defers by it. A comparison that deferred to an artifact compare would never
+  take would wait forever.
 - A comparison that only says the base branch has moved on corrects a waiting
   comment but never creates one.
 - The deferral needs every artifact to get a comparison: a change to which runs

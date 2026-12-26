@@ -109,11 +109,14 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
   // A newer base commit's run's completion compares nothing: that run is no base of this one.
   const unlisted = Boolean(expectedBase && base !== expectedBase)
   const runs = unlisted ? [] : state.pushRuns.filter(push => push.commit === base)
-  // resolve.mjs's baseRuns: completed runs, newest first; download takes a run's newest artifact.
-  const candidates = runs.filter(push => profile.reRunArtifacts || !running(push)).toSorted((a, b) => b.id - a.id)
   // The attempts whose artifacts it may use: every one, or, for the comparison a settled pull request should have, those
   // uploaded by `baseArtifactLimit` (`limit`: artifact IDs grow with time).
   const allowed = push => uploaded(push, uploading).filter(at => limit === undefined || push.artifacts[at - 1] <= limit)
+  const newestAllowed = push => Math.max(0, ...allowed(push).map(at => push.artifacts[at - 1]))
+  // resolve.mjs's base runs, best first: newest run first, or (since one order) newest upload first; download takes a
+  // run's newest artifact.
+  const order = profile.uploadOrder ? (a, b) => newestAllowed(b) - newestAllowed(a) : (a, b) => b.id - a.id
+  const candidates = runs.filter(push => profile.reRunArtifacts || !running(push)).toSorted(order)
   const baseRun = baseUsable ? candidates.find(push => allowed(push).length) : undefined
   const baseAttempt = baseRun && allowed(baseRun)[0]
   const pending = runs.some(running)
@@ -217,6 +220,7 @@ export function rankOf(state, run, index, profile) {
     run.id,
     index.head.attempt,
     index.base.moved ? 1 : 0,
+    index.base.seen ?? 0,
     newest?.id ?? 0,
     newest?.attempts.length ?? 0,
     newest && !running(newest) ? 1 : 0,
@@ -306,6 +310,14 @@ export function commentWorld({post, profile, changed, cancelInProgress = true, o
             state.budget.moves--
             return state
           },
+          pushBaseAgain: current => {
+            // Another push run of the base branch's commit (a re-push, or a run of a second trigger), whose artifact
+            // may upload before or after the first run's.
+            const state = fresh(current)
+            state.pushRuns.push({id: state.next++, commit: state.tip, attempts: ['running']})
+            state.budget.basePushes--
+            return state
+          },
           push: current => {
             const state = fresh(current)
             state.head = `H${Number(state.head.slice(1)) + 1}`
@@ -378,6 +390,7 @@ function events(state, given) {
     else if (state.budget.reruns > 0 && run.attempts.length < 2) list.push({type: 'rerun', run: run.id})
   }
   if (state.budget.moves > 0) list.push({type: 'moveBase'})
+  if (state.budget.basePushes > 0) list.push({type: 'pushBaseAgain'})
   if (state.budget.heads > 0) list.push({type: 'push'})
   if (state.budget.reopens > 0) list.push({type: 'reopen'})
   for (const comparison of state.comparisons) {
@@ -405,7 +418,7 @@ export function initialWorld({budget, baseDone = false}) {
     comparisons: [],
     comment: null,
     best: null,
-    budget: {reruns: 0, moves: 0, heads: 0, reopens: 0, ...budget},
+    budget: {reruns: 0, moves: 0, heads: 0, reopens: 0, basePushes: 0, ...budget},
   }
 }
 

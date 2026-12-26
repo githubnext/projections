@@ -3,6 +3,7 @@
 // show) only when the comparison the comment records doesn't outrank it, and only when no newer input it didn't see
 // exists, whose own comparison decides instead. post.mjs gathers the facts from GitHub's API; this decides. No dependencies.
 import {commitSha} from '../lib.mjs'
+import {uploadedAfter} from './workflow-runs.mjs'
 
 /** How complete a comparison is, higher being more: its base wasn't compared, some projections weren't, or all were. */
 export const completeness = {missing: 0, partial: 1, complete: 2}
@@ -32,7 +33,9 @@ function newestObserved(observed) {
 /**
  * Comparison `index`'s rank: the head it compared and the base commit it compared it with, then, in order, how complete
  * it is, the pull request run and attempt whose artifact it compared, whether it found the base branch had moved on
- * from that base (`moved`: it knows more than one that waits for it), and the newest base branch run it saw.
+ * from that base (`moved`: it knows more than one that waits for it), the newest base artifact it looked at (`seen`, in
+ * the one order the compare command tries the base's runs in and the comment command defers by: newest upload first),
+ * and the newest base branch run it saw.
  * @param {any} index
  */
 export function comparisonRank(index) {
@@ -43,6 +46,7 @@ export function comparisonRank(index) {
     run: index.head.run,
     attempt: index.head.attempt ?? 0,
     moved: index.base.moved ? 1 : 0,
+    seen: index.base.seen ?? 0,
     observed: newestObserved(index.base.observed),
   }
 }
@@ -64,7 +68,7 @@ export function invalidRankField(index) {
 }
 
 /** A rank's keys after its base, in the order they decide. */
-const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, ...rank.observed]
+const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, rank.seen, ...rank.observed]
 
 /**
  * Whether rank `a` outranks rank `b` (undefined: no comparison). Of two comparisons of different heads, the current
@@ -88,11 +92,11 @@ export function outranks(a, b, head) {
 }
 
 const rankPattern =
-  /^<!-- projections:rank head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}) completeness=(\d) run=(\d{1,20}) attempt=(\d{1,9}) moved=([01]) observed=(\d{1,20})\.(\d{1,9})\.([01]) -->$/mu
+  /^<!-- projections:rank head=([0-9a-f]{40,64}) base=([0-9a-f]{40,64}) completeness=(\d) run=(\d{1,20}) attempt=(\d{1,9}) moved=([01]) seen=(\d{1,20}) observed=(\d{1,20})\.(\d{1,9})\.([01]) -->$/mu
 
 /** The comment's record of its comparison's rank, on its own line after its state, for the next comparison to read. */
 export function rankLine(rank) {
-  return `<!-- projections:rank head=${rank.head} base=${rank.base} completeness=${rank.completeness} run=${rank.run} attempt=${rank.attempt} moved=${rank.moved} observed=${rank.observed.join('.')} -->`
+  return `<!-- projections:rank head=${rank.head} base=${rank.base} completeness=${rank.completeness} run=${rank.run} attempt=${rank.attempt} moved=${rank.moved} seen=${rank.seen} observed=${rank.observed.join('.')} -->`
 }
 
 /**
@@ -105,7 +109,7 @@ export function rankLine(rank) {
 export function shownRank(body, {compared, run} = {}) {
   const match = rankPattern.exec(String(body ?? ''))
   if (match) {
-    const [, head, base, level, id, attempt, moved, ...observed] = match
+    const [, head, base, level, id, attempt, moved, seen, ...observed] = match
     return {
       head,
       base,
@@ -113,6 +117,7 @@ export function shownRank(body, {compared, run} = {}) {
       run: Number(id),
       attempt: Number(attempt),
       moved: Number(moved),
+      seen: Number(seen),
       observed: observed.map(Number),
     }
   }
@@ -125,6 +130,7 @@ export function shownRank(body, {compared, run} = {}) {
     run: Number(run ?? 0),
     attempt: 0,
     moved: 0,
+    seen: 0,
     observed: [0, 0, 0],
   }
 }
@@ -145,10 +151,10 @@ export function newerInput(index, {headRuns, baseRuns}) {
   const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.length)
   if (newerRun) return `run ${newerRun.id} is newer, and its comparison decides`
   const own = headRuns.find(run => run.id === index.head.run)
-  if (index.head.artifact && own?.artifacts.some(id => id > index.head.artifact)) {
+  if (index.head.artifact && own?.artifacts.some(id => uploadedAfter(id, index.head.artifact))) {
     return `a newer attempt of run ${index.head.run} uploaded an artifact, and its comparison decides`
   }
-  const newerBase = baseRuns.find(run => run.artifacts.some(id => id > (index.base.seen ?? 0)))
+  const newerBase = baseRuns.find(run => run.artifacts.some(id => uploadedAfter(id, index.base.seen)))
   if (newerBase) return `base branch run ${newerBase.id} has uploaded a newer artifact, and its comparison decides`
   return undefined
 }

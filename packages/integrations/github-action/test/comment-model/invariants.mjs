@@ -59,8 +59,8 @@ export function violations(state, {profile, changed, render}) {
   const outOfDate = Boolean(best?.base.missing && best.base.moved)
   if (expected !== actual && !(outOfDate && actual === null)) kinds.push(`I1, the best comparison offered: ${relation(expected, actual)}`)
   const covered = coverage(state, {profile, changed})
-  // What a comparison shows: its rank but for what it saw of the base's runs, which changes nothing it shows.
-  const shown = rank => rank.slice(0, 5)
+  // What a comparison shows: its rank up to the base artifact it compared: which base runs it saw changes nothing it shows.
+  const shown = rank => rank.slice(0, 6)
   if (covered && (state.best ? below(shown(state.best.rank), shown(covered.rank)) : profile.notable(covered.index))) {
     kinds.push(
       `I2, coverage: ${state.best ? "the best comparison offered isn't as good as one of the newest artifact" : 'no comparison of the current head was offered'}`,

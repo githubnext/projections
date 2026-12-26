@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import path from 'node:path'
 import {sha256} from '../lib.mjs'
 import {runPullRequest} from '../run-pull-request.mjs'
+import {runArtifacts} from './run-artifacts.mjs'
 import {baseRunPages, manifestProblem, savedDocumentPath, stackedRuns} from './lib.mjs'
 
 /**
@@ -114,7 +115,7 @@ export async function stackedBase({client, download, directory, repository, arti
   }
   let outdated
   let expected
-  for (const candidate of completed) {
+  for (const candidate of await runArtifacts(client, artifactName).inUploadOrder(completed)) {
     const manifest = await download(candidate.id, directory)
     if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) continue
     if (manifest.subject.number !== lower || (await runPullRequest(client.request, candidate, lower)).problem) continue

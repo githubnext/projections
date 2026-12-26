@@ -190,7 +190,7 @@ const runs = onNewerBase
     })
 let baseManifest
 let baseRun
-for (const candidate of baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id})) {
+for (const candidate of await artifacts.inUploadOrder(baseRuns(runs, {revision: base, branch, repository, workflowId: run.workflow_id}))) {
   const manifest = await download(candidate.id, path.join(inputs, 'base'))
   if (manifest && !manifestProblem(manifest, {kind: 'push', repository, run: candidate.id, revision: base, ref: `refs/heads/${branch}`})) {
     baseManifest = manifest

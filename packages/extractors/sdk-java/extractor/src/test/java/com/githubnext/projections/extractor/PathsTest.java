@@ -86,6 +86,38 @@ final class PathsTest {
                 + "}").readText("src/a.txt"));
     }
 
+    @Test
+    void readsFromTheCopyStayWithinTheScopeAndTheCopy() throws Exception {
+        Path root = Files.createTempDirectory("projections-java-root");
+        Path copy = Files.createTempDirectory("projections-java-link-free");
+        Path outside = Files.createTempDirectory("projections-java-outside");
+        Files.writeString(outside.resolve("secret.txt"), "outside the copy");
+        for (Path base : List.of(root, copy)) {
+            Files.createDirectories(base.resolve("app/src"));
+            Files.writeString(base.resolve("app/src/a.txt"), "a");
+            Files.writeString(base.resolve("shared.txt"), "shared");
+        }
+        String linkFree = ",\"linkFree\":{\"root\":" + Json.quote(copy.toString()) + "}";
+        Request scoped = request(root, "app", "\"app/src\"", linkFree);
+        assertEqual("a", scoped.readText("src/a.txt"));
+        ExtractorInputException outsideScope = assertThrows(ExtractorInputException.class, () -> scoped.readText("../shared.txt"));
+        assertTrue(outsideScope.getMessage().startsWith("The extractor read shared.txt, outside its declared scope"), outsideScope.getMessage());
+        Request request = request(root, "app", null, linkFree);
+        assertThrows(ExtractorInputException.class, () -> request.readText("../../secret.txt"));
+        assertThrows(ExtractorInputException.class, () -> request.readText(outside.resolve("secret.txt").toString()));
+        // The runner never writes a link into the copy; were one there, a read through it is refused all the same.
+        Path link = copy.resolve("app/linked");
+        try {
+            Files.createSymbolicLink(link, outside);
+        } catch (UnsupportedOperationException | java.io.IOException unprivileged) {
+            return; // Windows makes a symlink only with a privilege the runner may lack.
+        }
+        Files.createDirectories(root.resolve("app/linked"));
+        Files.writeString(root.resolve("app/linked/secret.txt"), "listed");
+        ExtractorInputException linked = assertThrows(ExtractorInputException.class, () -> request.readText("linked/secret.txt"));
+        assertEqual("Extractor input may not traverse symlinks: app/linked/secret.txt", linked.getMessage());
+    }
+
     /** A file listing the revision's {@code files}, as the runner writes {@code repository.files.file}. */
     private static Path listing(String... files) throws java.io.IOException {
         Path listing = Files.createTempFile("projections-java-files", ".json");

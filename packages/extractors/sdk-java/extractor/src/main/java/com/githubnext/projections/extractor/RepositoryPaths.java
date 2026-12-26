@@ -130,10 +130,15 @@ public final class RepositoryPaths {
     /**
      * The bytes of the regular file {@code relative} in {@code copy}, the runner's copy of the revision's files with no
      * link in it ({@code repository.linkFree}), at most {@code maxBytes}: read by its path, which no link can redirect.
+     * A path that leaves the copy is refused, and so, should the copy hold one after all, is a link on the way.
      */
     static byte[] readCopied(Path copy, String relative, int maxBytes) throws IOException {
         Path path = copy;
         for (String segment : segments(relative)) {
+            if (!path.equals(copy) && NoFollow.linkLike(
+                    Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS))) {
+                throw new ExtractorInputException("Extractor input may not traverse symlinks: " + relative, relative);
+            }
             path = path.resolve(segment);
         }
         Path shown = path;

@@ -3,7 +3,7 @@ using System.Text.Json.Nodes;
 namespace GitHubNext.Projections.Extractor.Conformance;
 
 /// <summary>
-/// A failures case: an extractor run as <see cref="Extractor.MainAsync"/> runs one, on the case's request, that warns
+/// A failures case: an extractor run as <see cref="Extractor.RunAsync"/> runs one, on the case's request, that warns
 /// and then fails as the case says, or throws its exception, each message's the one around the next's. Its answer is
 /// the failure report it wrote on stdout and its exit code.
 /// </summary>

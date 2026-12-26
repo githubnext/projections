@@ -1,8 +1,9 @@
 # Extractor request and execution
 
 Every extractor runs as a standalone process: it reads one JSON request from
-stdin, writes one JSON extraction to stdout, and sends any diagnostics to
-stderr.
+stdin, publishes one JSON extraction to the file the request names in
+`result.file` (or, without one, writes it to stdout), and sends any diagnostics
+to stderr ([publishing the result](#publishing-the-result)).
 
 ```json
 {
@@ -15,7 +16,8 @@ stderr.
     "revision": {"kind": "commit", "ref": "<sha>", "commit": "<sha>", "dirty": false},
     "checkout": "/abs/path"
   },
-  "capabilities": {"trusted": true, "network": false}
+  "capabilities": {"trusted": true, "network": false},
+  "result": {"file": "/tmp/projections-extraction-4242-1/extraction.json", "maxBytes": 67108864}
 }
 ```
 
@@ -232,27 +234,80 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
-capped at 64 MiB and the extraction at 50,000 entities by default; a definition
-raises them with `execution.maxOutputBytes` (up to 128 MiB) and
-`execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through an
-SDK's tool runner (an argument list, never a shell) is held to the same
-`execution.maxOutputBytes` on its stdout, and one over it fails with that
-advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
-for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
-which keeps the latest 32 logs, none older than 14 days), which the error names.
-On timeout, cancellation, missing tools, invalid output, or partial extraction,
-fail explicitly with a nonzero exit status and a clear message on stderr—never
-recover by emitting a valid-looking empty extraction.
+seconds (up to a maximum of an hour, 3600000 ms). The extraction is capped at 64
+MiB (in its result file, or on stdout from an extractor that publishes none) and
+at 50,000 entities by default; a definition raises them with
+`execution.maxOutputBytes` (up to 128 MiB) and `execution.maxEntities` (up to
+250,000), and an extraction over either fails with an error naming the setting
+and the value it needs. A tool run through an SDK's tool runner (an argument
+list, never a shell) is held to the same `execution.maxOutputBytes` on its
+stdout, and one over it fails with that advice. Stderr is never a failure,
+however long: the runner keeps its last 1 MiB for diagnostics and writes all of
+it to a log in the per-user cache (`logs/`, which keeps the latest 32 logs, none
+older than 14 days), which the error names. On timeout, cancellation, missing
+tools, invalid output, or partial extraction, fail explicitly with a nonzero
+exit status and a clear message on stderr—never recover by emitting a
+valid-looking empty extraction.
+
+## Publishing the result
+
+Anything can reach a process's stdout: a `console.log()` or `print()` in a
+module the extractor imports, a library's banner, a child process that inherits
+the stream. So the runner names a file for the extractor's one document in the
+request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
+
+```json
+"result": {"file": "/tmp/projections-extraction-4242-1/extraction.json", "maxBytes": 67108864}
+```
+
+- `file` is an absolute path in a private directory (`0700`) the runner makes
+  for this attempt, outside the analyzed tree, and removes once it has read the
+  result. The file doesn't exist when the extractor starts. Under container
+  isolation the directory is mounted read-write at `/result`, and `file` is
+  `/result/extraction.json`; the repository stays read-only.
+- The extractor publishes its document, the extraction or a
+  [failure report](#failures-and-warnings), once: it writes `<file>.tmp`, closes
+  it and renames it to `file`. Every SDK does this when the request has
+  `result`; a hand-written extractor does the same.
+- `maxBytes` is the definition's `execution.maxOutputBytes`. A document over it
+  isn't published: the extractor publishes a failure report saying so instead,
+  with the SDKs' shared `resultTooLarge` message, and exits 1.
+- The path is in the request, never in an environment variable, so the processes
+  the extractor starts don't inherit it.
+
+Stdout is then only log, like stderr: it's never stopped for its length, the
+runner adds it to the run's log after stderr, and a failure shows its start and
+end, saying how many bytes it left out between them. To write diagnostics, use
+your SDK's `log` helper (TypeScript `log()`), which always writes to stderr, or
+write to stderr yourself. A warning that should be shown with the projection is
+`warn()`'s, reported in the extraction.
+
+Once the extractor and every process it started have ended, the runner reads the
+file: a regular file (never a link), at most `maxBytes`, exactly one JSON
+document. An extractor that exits 0 must have published an extraction; one that
+exits nonzero, times out or is cancelled never has its extraction accepted,
+though a failure report is read as one. Each of these fails the run, saying
+which:
+
+- it exited without publishing a result (exit 0, an empty stdout, no file);
+- it left an incomplete result (`<file>.tmp` was never renamed);
+- the result is a link, or not a regular file;
+- the result exceeds `execution.maxOutputBytes` (and how many bytes it is);
+- the result is truncated or invalid JSON at byte N.
+
+An extractor that publishes nothing is read from stdout exactly as before: one
+JSON document and nothing else, so anything else printed there breaks it. That
+lets an older extractor, or one that doesn't read `result`, keep working within
+protocol version 0, and that fallback is removed before 1.0.
 
 ## Failures and warnings
 
 An extractor knows which of its tool's diagnostics is the failure; TypeScript,
 Roslyn and Go each nest or repeat theirs differently. So rather than leave the
 runner to pick a line of stderr, an extractor that understood why it failed
-reports it: it writes one failure report to stdout, where nothing else is
-written when it fails, and exits nonzero.
+reports it: it publishes one failure report, as it would its extraction (to the
+request's result file, else to stdout, where nothing else is written when it
+fails), and exits nonzero.
 
 ```json
 {"protocolVersion": 0,
@@ -460,6 +515,7 @@ rather than the table:
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` |
+| Write to the run's log | `log()` | — none yet: write to `sys.stderr` | — `eprintln!` writes to stderr, the run's log | — none yet: write to `os.Stderr` | — none yet: write to `Console.Error` | — none yet: write to `System.err` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` |
 | Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` |
@@ -514,6 +570,11 @@ lists both):
   generated from the runner's own glob matcher (`runtime/scope/corpus.rs`).
 - **`round-trip`**: a request or an extraction that uses every property. The SDK
   decodes it into its types and encodes it, unchanged.
+- **`result`**: a request naming a result file, and an extractor that prints to
+  stdout before publishing, from a child process, after publishing and before
+  failing, and one whose extraction is over `maxBytes`. The driver answers the
+  exit status and stdout; the runner reads the file itself, which must hold the
+  document alone, while stdout holds only what was printed.
 - **`contract`**: each of the contract's constants, by name. The SDK answers the
   value it uses.
 - **`tokens`**: the token estimator's cases

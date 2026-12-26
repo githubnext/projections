@@ -13,7 +13,7 @@
 //! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] reads each
 //! TypeScript file, [`STAGE_SCAN`] scans it ([`scan()`]), [`STAGE_CONTROLLERS`] reads its controllers and modules,
 //! [`STAGE_APPLICATIONS`] each application's configuration, [`STAGE_ROUTES`] resolves routes and [`STAGE_ENTITIES`]
-//! draws them. A team's convention is a stage of its own; [`main`] runs a composition as an extractor.
+//! draws them. A team's convention is a stage of its own; [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults, nest_packages};
@@ -33,7 +33,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
+//!     projections_extractor_nestjs_routing::run(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 //! }
 //! ```
 
@@ -74,7 +74,7 @@ use projections_extractor_sdk::{Context, Diagnostic};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "nestjs-routes";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
@@ -145,7 +145,9 @@ impl<'c> Routing<'c> {
     }
 
     /// The files stage: each TypeScript file `sources` selects ([`Options::sources`], checked as `inputs.sources` is), or
-    /// discovery finds, and its source.
+    /// discovery finds, and its source. A file named as TypeScript that isn't UTF-8 (an MPEG transport stream video
+    /// segment, `seg_000.ts`) isn't TypeScript source: it's left out and listed in `metadata.skipped` with why, and one
+    /// that isn't a video is a warning too, in case it's a controller saved in another encoding.
     pub fn read_files(&mut self, sources: Option<&[String]>) -> Result<()> {
         let (paths, skipped) = sources::select(self.cx, sources)?;
         self.discovered = sources.is_none();
@@ -154,19 +156,32 @@ impl<'c> Routing<'c> {
             let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
             self.cx.warn(Diagnostic::new(message).at(&path, None));
         }
+        let mut not_typescript = Vec::new();
         for path in paths {
-            let source = self.cx.read_source(&path).map_err(|error| {
-                failure::failing(
-                    "A TypeScript source file can't be read as text: save it as UTF-8",
-                    Some(&path),
-                    error,
-                )
-            })?;
+            let bytes = self
+                .cx
+                .read_bytes(&path, constants::MAX_SOURCE_BYTES)
+                .map_err(|error| failure::failing("A TypeScript source file can't be read", Some(&path), error))?;
+            let source = match String::from_utf8(bytes) {
+                Ok(source) => source,
+                Err(error) => {
+                    let reason = sources::not_typescript(error.as_bytes());
+                    if reason == sources::NOT_UTF8 {
+                        let message = "skipped, as it isn't UTF-8 text: save it as UTF-8 if it is TypeScript source";
+                        self.cx.warn(Diagnostic::new(message).at(&path, None));
+                    }
+                    not_typescript.push(json!({"file": path, "reason": reason}));
+                    continue;
+                }
+            };
             self.files.push(SourceFile {
                 path,
                 source,
                 scanned: Scanned::default(),
             });
+        }
+        if !not_typescript.is_empty() {
+            self.metadata.insert("skipped".into(), json!(not_typescript));
         }
         Ok(())
     }
@@ -266,7 +281,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// [`projections_extractor_sdk::run`]).
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

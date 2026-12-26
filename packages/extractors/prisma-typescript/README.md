@@ -24,7 +24,9 @@ emits `contract.json` from either: a deterministic, versioned description of the
 database that Prisma documents for tools
 ([Data Contract](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md)).
 Prisma 8 projects commit it, so reading it runs nothing. The built-in
-`prisma-schema` parses Prisma 5–7 schemas and can't read Prisma 8's.
+`prisma-schema` parses Prisma 5–7 schemas, and reads the committed contract of a
+Prisma 8 schema marked `// use prisma-8`, with the same IDs as this package.
+This package adds emitting the contract (`emit`) and stages in TypeScript.
 
 ## Use it
 
@@ -64,8 +66,48 @@ It gives items the IDs `prisma-schema` gives the same tables, columns, enums and
 constraints, so a project moving from Prisma 7 keeps them. A column's
 `data.type` is its database type (`int4`, `text`, `uuid`) or its enum, with
 `databaseType` adding the type's parameters (`varchar(160)`): the contract
-records storage types, not Prisma 7's scalar names. Evidence names the contract
-file without a line, since the contract records no source locations.
+records storage types, not Prisma 7's scalar names. An index column's order
+(`sort(placedAt, Desc, nulls: Last)`) is its field's `sortOrder`
+(`desc nulls last`), as `prisma-schema` writes a Prisma 7 `sort:` (`desc`). A
+partial index's predicate is `data.where`, and an index type's options are
+`data.options`. An expression index (`@@index(expression: …)`) has no fields:
+its SQL is `data.expression`.
+
+How keys are identified:
+
+- **An index Prisma 8 named itself** (written without `map:`; the contract
+  records the `prefix` it hashed) is identified by what Prisma identifies it by,
+  always: its content, not its name. Prisma refuses two with the same content
+  and keeps apart two with one prefix. That is its columns, each its name as
+  JSON with its order after the quotes when it gives one, or an expression
+  index's SQL as JSON, then ` using <type>`, ` with <options>` (JSON, keys in
+  order) and ` where <predicate>` when it has them:
+  `index/["placed_at" desc nulls last]`, `index/["slug"] using hash`,
+  `index/["slug"] using btree with {"fillfactor":"70"}`,
+  `index/["email"] where deleted_at IS NULL`, `unique/"lower(handle)"`. Each
+  keeps its own ID whatever else the table has, and a column named
+  `placed_at desc` is `["placed_at desc"]`, apart from `["placed_at" desc]`. One
+  with none of these has the column-only ID `prisma-schema` gives
+  (`index/["slug"]`). SQL and option values are in the ID as Prisma compares
+  them (whitespace collapsed, keeping a line comment's line break; `70` and
+  `"70"` one value, and empty options none), so respelling them keeps the ID,
+  while the label and data keep the contract's spelling. Changing its columns,
+  an order, its SQL, method, options or predicate changes the ID, so a
+  comparison shows the index removed and added, as the database drops and
+  recreates it.
+- **Every other key** is identified as `prisma-schema` identifies it: by the
+  name the schema gave it (`map:`), or by its column names when it has Prisma
+  7's conventional name (`posts_slug_idx`), whatever order, method, options or
+  predicate it has. Prisma 7 refuses two keys with one name, so these never
+  collide, and a contract `prisma7Schema` emits gives `prisma-schema`'s IDs.
+- **One case still collides:** an index with Prisma 7's conventional name for
+  its columns, written with `map:` in a Prisma 8 schema, beside an index Prisma
+  8 named on the same columns with no order, method, options or predicate. Both
+  are `index/["a"]`, and the extraction keeps only the first. Give the first
+  another `map:` name, or drop its `map:`.
+
+Evidence names the contract file without a line, since the contract records no
+source locations.
 
 ## Its building blocks
 
@@ -90,7 +132,7 @@ imports it and adds its conventions, without forking it:
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or
-  `fixtureRequest` in a test) into what the reader reads. `main(compose?)` runs
+  `fixtureRequest` in a test) into what the reader reads. `run(compose?)` runs
   it as an extractor process: the request on stdin and the extraction on stdout.
 
 The default build's IDs start with `table:`, `column:`, `constraint:` and
@@ -104,7 +146,7 @@ is a team's repository whose tables with a `deleted_at` column are soft-deleted.
 Its extractor is one file that imports this package and adds one stage:
 
 ```ts
-import {defaults, main, PRISMA, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
+import {defaults, PRISMA, run, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
 
 const softDelete: ContractStage = {
   name: 'shop/soft-delete',
@@ -119,7 +161,7 @@ const softDelete: ContractStage = {
   },
 }
 
-await main(options => defaults(options).after(PRISMA.TABLES, softDelete))
+await run(options => defaults(options).after(PRISMA.TABLES, softDelete))
 ```
 
 Its definition runs that file instead of the default extractor. Its extraction
@@ -168,14 +210,14 @@ downloads nothing.
   rest); `tableId`, `columnId` and `enumId` give their IDs.
 - **The default entry point.** `extractSchema(request, compose?)` reads and
   builds, giving `compose` the parsed options (`schemaRequest` turns a `Request`
-  into what it reads); `mainSchema(compose?)` runs it as an extractor process.
+  into what it reads); `runSchema(compose?)` runs it as an extractor process.
 
 DMMF keeps each model's, field's and enum value's `///` documentation comments,
 so a team's stage reads its conventions there. This one marks each column whose
 field's comment says `@pii`:
 
 ```ts
-import {columnId, mainSchema, PRISMA, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
+import {columnId, PRISMA, runSchema, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
 
 const pii: SchemaStage = {
   name: 'team/pii',
@@ -191,7 +233,7 @@ const pii: SchemaStage = {
   },
 }
 
-await mainSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
+await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
 ```
 
 [`schema.test.ts`](test/schema.test.ts) checks the reader against every fixture

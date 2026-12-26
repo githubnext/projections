@@ -58,6 +58,8 @@ can't afford.
   `can` (the `can:` middleware), `defaults`, `scopeBindings`, `withTrashed`,
   `missing`, `block`; `Route::pattern` and `patterns` constrain every route's
   parameter of that name that doesn't constrain it itself.
+- **Class constants** (`Uuid::REGEX`) that the class's own file declares as a
+  literal, found through the application's `composer.json` PSR-4 autoload.
 - **Resources**: `resource`, `apiResource`, `singleton`, `apiSingleton` and
   their plural forms, expanded as `ResourceRegistrar` expands them, with `only`,
   `except`, `names`, `name`, `parameters`, `parameter`, `scoped`, `shallow`,
@@ -81,8 +83,8 @@ can't afford.
   `uses`, `as` and `middleware`.
 - **Registering again**: a route registered again with the same verbs, domain
   and path replaces the earlier one, as Laravel's route collection does; one
-  under a condition, or in a file the registration doesn't reach, is listed as
-  an alternative of its own.
+  under a condition, in a file the registration doesn't reach, or whose prefix
+  or domain is computed is listed as an alternative of its own.
 - An application is present when it has route files or a registration of them
   (`bootstrap/app.php` or a `RouteServiceProvider`), which may load its routes
   from any directory.
@@ -91,8 +93,11 @@ can't afford.
 
 - Packages' routes (`Auth::routes()`, Fortify, Folio, Volt, broadcasting) and a
   package's route macros are `unresolved` entities.
-- Routes whose path, action or middleware are computed (`config()`, a variable
-  no literal loop binds) are `unresolved`, with the reason.
+- Routes whose path or action are computed (`config()`, a variable no literal
+  loop binds) are `unresolved`, with the reason. A route whose modifier is
+  computed (a constraint, middleware, name, domain, prefix, ability or default)
+  is still a route, at its path, with the modifier as written in its `computed`
+  data and signature.
 - Route files a package's service provider loads, `Route::resourceVerbs` and
   route model bindings.
 
@@ -105,7 +110,8 @@ can't afford.
   `... #2`. Its label is `GET|HEAD /tickets/{ticket}`. Data: `signature`,
   `verbs`, `path`, `uri` (as `route:list` prints it), `action`, `controller`,
   `method`, `name`, `middleware`, `withoutMiddleware`, `where`, `domain`,
-  `options` and `conditions`.
+  `options` and `conditions`, and `computed` (each modifier it couldn't read, as
+  written: `where('song', config('routes.song'))`) when it has any.
 - `middleware`: `middleware:group:web`, `middleware:alias:auth`,
   `middleware:setting:validateCsrfTokens` or `middleware:global`, labeled with
   its name. Data: `signature` (its entries, joined), `role` and `entries`.
@@ -122,7 +128,7 @@ service has or `Route::tenantResource('invoices', InvoiceController::class)` for
 a resource under the tenant's prefix, is listed as unresolved: only running the
 application would define it. Teach the reader the macro instead, as the PHP a
 call to it stands for, given to the `read` stage. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
+extractor: a small Rust program that runs the library's `run` with the default
 composition, its read stage made with your macros. It draws every route the
 built-in draws, under the same IDs, plus your macros' routes, each read in the
 call's group and at its line:
@@ -137,7 +143,7 @@ fn main() -> std::process::ExitCode {
         "healthCheck",
         Macro::new(|_| Ok("Route::get('/up', \\App\\Http\\Controllers\\HealthController::class)->name('health');".into())),
     );
-    projections_extractor_laravel_routing::main(|options| defaults(options).replace(STAGE_READ, read(macros)))
+    projections_extractor_laravel_routing::run(|options| defaults(options).replace(STAGE_READ, read(macros)))
 }
 ```
 

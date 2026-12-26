@@ -687,9 +687,10 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 
 A card's label on lines of `room` characters, by the wrap-before-truncating rule: whole on one when it fits, else
 wrapped between its words, after its dots, slashes and other separators, or before a capital inside a camelCase name
-or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` by default). Only a label that needs
-more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
-themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
+or an opening bracket, and inside a word only where the word alone is longer than a line (see `wrapTitle`), onto at
+most `max` lines (`titleLines` by default). Only a label that needs more is cut, keeping its end (`cutKeepingEnd`),
+where names that share a start tell themselves apart. With `max` 1 (a file's path) a longer label is cut on its one
+line the same way.
 
 ### `cardLabelRunLines`
 
@@ -7559,8 +7560,9 @@ wrappedLabelRoom(label: string, room: number, max?: number): number
 ```
 
 The fewest characters a line of a label wrapped onto at most `max` lines needs (see `cardLabelLines`): its whole
-length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
-name takes a balanced block, not one long line and a short one.
+length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, between its
+words, so a long name takes a balanced block, not one long line and a short one. A label with a word longer than
+`room` has no narrower block: it takes all of `room`, so the word breaks inside as little as it can.
 
 ### `wrapRows`
 
@@ -7582,9 +7584,23 @@ Data text on lines of at most `limit` characters, broken only where `textBreaks`
 segments fill each line (`aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_metric_` then `alarm`, and
 `OrderFulfillmentService` `OrderFulfillment` then `Service`), and spaces at a break stay at the end of their line,
 not counted against the limit. A line never breaks inside a word: a segment longer than a whole line is cut there
-with an ellipsis and the text ends, so show the whole text where the reader can find it (a tooltip, the details).
+with an ellipsis and the text ends (a title breaks it instead, `wrapTitle`), so show the whole text where the reader
+can find it (a tooltip, the details).
 Otherwise nothing is dropped and joining the lines gives the text back (`wrapCut` says which). An empty text is one
 empty line.
+
+### `wrapTitle`
+
+```ts
+wrapTitle(text: string, limit: number): Array<string>
+```
+
+A title on lines of at most `limit` characters, as `wrapText` wraps data text, except that a segment longer than a
+whole line (the first word of `tracingpoliciesnamespaced.cilium.io`) breaks inside itself where its line ends, and
+the title goes on wrapping after it, so it keeps the rest (`cilium.io`) rather than ending in an ellipsis: a title is
+read whole, and its lines are cut only past their most (`cardLabelLines`). An opaque hash is still cut at its stable
+length, ending the text (the hash rule), and a line never splits a grapheme. Joining the lines gives the text back
+unless a hash was cut (`wrapCut`).
 
 ### `zoomControls`
 
@@ -7715,8 +7731,9 @@ CardGrid({ children, label }: { children: ReactNode; label?: string }): Element
 
 Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
 `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
-(`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
-under the Changes scope.
+(`GridFoldCard`), under the Changes scope too, as a graph canvas folds them. A run of a dozen or more unchanged ones
+folds into a band across the grid (`GridBand`), but not under the Changes scope, which shows its unchanged cards as
+context.
 
 ### `CardIconGlyph`
 
@@ -8212,8 +8229,8 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
-| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
+| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word. |
+| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word. |
 
 ### `Fact`
 
@@ -8538,7 +8555,7 @@ Props of `Group`: only `title` and `children` are required.
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
 | `style` | `style?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `title: ReactNode` | What the group holds, in a few words or as a code name. |
-| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. Given, it is declared (`declaredFont`): the `code-font` check takes the title at its word. |
 
 ### `HeldPane`
 
@@ -8585,9 +8602,10 @@ HttpRoute({ method, path, was }: HttpRouteProps): Element
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
 cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
-side has it). Its own change (added,
-removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
-does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+side has it). The cut keeps a list of routes one line a row, so it is marked a density cut (`densityCut`), which the
+`wrap-before-cut` check passes by; for a path that wraps instead, compose `HttpMethod` with an `Identifier`. Its own
+change (added, removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the
+text around it does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
 `parseHttpRoute`.
 
 ### `HttpRouteProps`
@@ -8794,7 +8812,7 @@ One axis of a `MatrixGrid`: its name, in words, and its values.
 | Member | Signature | Description |
 |---|---|---|
 | `code` | `code?: boolean` | The older spelling of `font: 'code'`, kept for renderers written before `font`. |
-| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. |
+| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. Given (or `code`), it is declared (`declaredFont`): the `code-font` check takes the values at their word. |
 | `name` | `name: ReactNode` | What the axis is ("os", "compiler"), in the label role. |
 | `values` | `values: ReadonlyArray<MatrixValue>` | The axis's values, in the order their headings run. |
 

@@ -36,6 +36,7 @@ pub fn canonical(text: &str, engine: Engine, types: &Types) -> String {
                 engine,
                 types,
                 typed: false,
+                exact: false,
             },
         ),
         _ => loose(text, engine),
@@ -123,29 +124,54 @@ fn split_top_level(text: &str) -> Vec<&str> {
     items
 }
 
-/// A name, lower-cased and always quoted, whether it's written quoted or not: so a column named `null` (`"null"`) is
-/// never the keyword `NULL`, which SQLite treats apart (`CHECK ("null" > 0)` rejects -1, `CHECK (NULL > 0)` doesn't).
-fn name(ident: &Ident) -> String {
-    format!("\"{}\"", ident.value.to_lowercase().replace('"', "\"\""))
+/// The name `ident` stands for: in PostgreSQL, folded to lower case unless it's quoted (`"Flag"` and `flag` are two
+/// columns); in SQLite, lower-cased, since its names are alike whatever their case.
+fn folded(ident: &Ident, engine: Engine) -> String {
+    match (engine, ident.quote_style) {
+        (Engine::Postgres, Some(_)) => ident.value.clone(),
+        _ => ident.value.to_lowercase(),
+    }
 }
 
-/// Each column's type, by its lower-cased name: the table an expression is on, so a cast of a column can be told apart
+/// A name ([`folded`]), always quoted, whether it's written quoted or not: so a column named `null` (`"null"`) is
+/// never the keyword `NULL`, which SQLite treats apart (`CHECK ("null" > 0)` rejects -1, `CHECK (NULL > 0)` doesn't).
+fn name(ident: &Ident, engine: Engine) -> String {
+    format!("\"{}\"", folded(ident, engine).replace('"', "\"\""))
+}
+
+/// Each column's type, by its name as [`crate::facts::identifier`] compares it: the table an expression is on, so a cast of a column can be told apart
 /// from the one PostgreSQL adds ([`coercion`]).
 pub type Types = BTreeMap<String, String>;
 
-/// Where an expression is printed: its engine, its table's columns, and whether its type counts, where a cast changes
-/// the result: as an operand of arithmetic (`a::numeric / b` divides fractionally, `a / b` doesn't) or an argument of a
-/// function that takes any type ([`ANY_TYPE`]).
+/// Where an expression is printed: its engine, its table's columns, whether its kind of number counts, as an operand of
+/// arithmetic does (`a::numeric / b` divides fractionally, `a / b` doesn't), and whether its exact type counts, as an
+/// argument of a function that takes any type does ([`ANY_TYPE`]: `pg_typeof('1'::bigint)` isn't
+/// `pg_typeof('1'::integer)`).
 #[derive(Clone, Copy)]
 struct Scope<'a> {
     engine: Engine,
     types: &'a Types,
     typed: bool,
+    exact: bool,
 }
 
 impl Scope<'_> {
+    /// The scope of a part: an operand of arithmetic where `typed`, and nothing else.
     fn within(self, typed: bool) -> Self {
-        Scope { typed, ..self }
+        Scope {
+            typed,
+            exact: false,
+            ..self
+        }
+    }
+
+    /// The scope of an argument of a function that takes any type.
+    fn exactly(self) -> Self {
+        Scope {
+            typed: true,
+            exact: true,
+            ..self
+        }
     }
 }
 
@@ -192,7 +218,7 @@ fn column_type(expression: &Expr, scope: Scope) -> Option<String> {
     };
     scope
         .types
-        .get(&ident.value.to_lowercase())
+        .get(&folded(ident, scope.engine))
         .map(|data_type| postgres_type(data_type))
 }
 
@@ -230,7 +256,8 @@ fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
         postgres_type(element)
     };
     match operand {
-        Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => true,
+        // Where the exact type counts, only the cast PostgreSQL gives a string of no type (`pg_typeof('x')`).
+        Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => !scope.exact || (target == "text" && !array),
         _ if scope.typed || !IMPLICIT.contains(&target.as_str()) => false,
         Expr::Value(value) => !array && matches!(value.value, Value::Number(..)),
         Expr::Array(items) => array && items.elem.iter().all(|item| matches!(bare(item, scope), Expr::Value(_))),
@@ -243,7 +270,8 @@ fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
 enum Kind {
     Integer,
     Numeric,
-    Floating,
+    Real,
+    Double,
 }
 
 impl Kind {
@@ -251,7 +279,8 @@ impl Kind {
         match plain(data_type).as_str() {
             "smallint" | "integer" | "bigint" => Some(Kind::Integer),
             "numeric" => Some(Kind::Numeric),
-            "real" | "double precision" => Some(Kind::Floating),
+            "real" => Some(Kind::Real),
+            "double precision" => Some(Kind::Double),
             _ => None,
         }
     }
@@ -268,7 +297,18 @@ impl Kind {
         match self {
             Kind::Integer => "integer",
             Kind::Numeric => "numeric",
-            Kind::Floating => "double precision",
+            Kind::Real => "real",
+            Kind::Double => "double precision",
+        }
+    }
+
+    /// The kind arithmetic on `self` and `other` is done in: the wider, and `double precision` for any two that aren't
+    /// alike where either is floating (PostgreSQL prefers it: `real + integer` is a `double precision`).
+    fn with(self, other: Kind) -> Kind {
+        match (self, other) {
+            (one, two) if one == two => one,
+            (Kind::Real | Kind::Double, _) | (_, Kind::Real | Kind::Double) => Kind::Double,
+            (one, two) => one.max(two),
         }
     }
 }
@@ -287,7 +327,7 @@ fn kind(expression: &Expr, scope: Scope) -> Option<Kind> {
             op: UnaryOperator::Minus | UnaryOperator::Plus,
             expr,
         } => kind(expr, scope),
-        Expr::BinaryOp { left, op, right } if arithmetic(op) => Some(kind(left, scope)?.max(kind(right, scope)?)),
+        Expr::BinaryOp { left, op, right } if arithmetic(op) => Some(kind(left, scope)?.with(kind(right, scope)?)),
         _ => column_type(expression, scope).and_then(|data_type| Kind::of(&data_type)),
     }
 }
@@ -377,14 +417,26 @@ fn print(expression: &Expr, scope: Scope) -> String {
     let outside = scope.within(false);
     match expression {
         Expr::Nested(inner) => print(inner, scope),
+        // A quoted boolean cast to `boolean` is the boolean, as PostgreSQL stores it (`'t'::boolean` is `true`).
+        Expr::Cast { expr, data_type, .. }
+            if scope.engine == Engine::Postgres
+                && plain(&data_type.to_string()) == "boolean"
+                && quoted_boolean(bare(expr, scope)).is_some() =>
+        {
+            quoted_boolean(bare(expr, scope)).unwrap_or_default().to_string()
+        }
         // A quoted number cast to a number's type is the number.
         Expr::Cast { expr, data_type, .. }
             if scope.engine == Engine::Postgres && numeric(&data_type.to_string()) && quoted_number(bare(expr, scope)).is_some() =>
         {
             let number = quoted_number(bare(expr, scope)).unwrap_or_default();
             let target = postgres_type(&data_type.to_string());
-            // Its modifiers can change it (`numeric(5,2)` rounds), and in arithmetic so can its kind (`'1'::numeric / 3`).
-            match target.contains('(') || (scope.typed && Kind::of(&target) != Some(Kind::written(&number))) {
+            // Its modifiers can change it (`numeric(5,2)` rounds); in arithmetic so can its kind (`'1'::numeric / 3`),
+            // and where the exact type counts, its type (`pg_typeof('1'::bigint)`).
+            let written = Kind::written(&number);
+            let kept =
+                target.contains('(') || (scope.typed && Kind::of(&target) != Some(written)) || (scope.exact && target != written.name());
+            match kept {
                 true => format!("cast({number} as {target})"),
                 false => number,
             }
@@ -401,8 +453,8 @@ fn print(expression: &Expr, scope: Scope) -> String {
             let items: Vec<String> = array.elem.iter().map(|item| print(item, outside)).collect();
             format!("array[{}]", items.join(", "))
         }
-        Expr::Identifier(ident) => name(ident),
-        Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
+        Expr::Identifier(ident) => name(ident, scope.engine),
+        Expr::CompoundIdentifier(parts) => parts.iter().map(|part| name(part, scope.engine)).collect::<Vec<_>>().join("."),
         Expr::Value(value) => literal(&value.value),
         Expr::BinaryOp { left, op, right } if arithmetic(op) => {
             let side = |operand: &Expr| match kind(expression, scope) {
@@ -444,12 +496,15 @@ fn print(expression: &Expr, scope: Scope) -> String {
             Expr::Array(array) => in_list(left, &array.elem, true, outside),
             _ => fallback(expression),
         },
-        // As PostgreSQL stores it.
+        // As PostgreSQL stores it; SQLite keeps it, and reads its value once (`tick() BETWEEN 0 AND 2` calls `tick()`
+        // once, the two comparisons twice).
         Expr::Between { expr, negated, low, high } => {
             let (value, low, high) = (print(expr, outside), print(low, outside), print(high, outside));
-            match negated {
-                false => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
-                true => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
+            match (scope.engine, negated) {
+                (Engine::Sqlite, false) => format!("({value} between {low} and {high})"),
+                (Engine::Sqlite, true) => format!("({value} not between {low} and {high})"),
+                (Engine::Postgres, false) => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
+                (Engine::Postgres, true) => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
             }
         }
         Expr::Function(function) => {
@@ -462,7 +517,8 @@ fn print(expression: &Expr, scope: Scope) -> String {
                         .iter()
                         .map(|argument| match argument {
                             FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => {
-                                print(inner, scope.within(ANY_TYPE.contains(&function_name.as_str())))
+                                let any = ANY_TYPE.contains(&function_name.as_str());
+                                print(inner, if any { scope.exactly() } else { outside })
                             }
                             other => loose(&other.to_string(), scope.engine),
                         })
@@ -480,6 +536,17 @@ fn in_list(expression: &Expr, list: &[Expr], negated: bool, scope: Scope) -> Str
     let items: Vec<String> = list.iter().map(|item| print(item, scope)).collect();
     let not = if negated { "not " } else { "" };
     format!("({} {not}in ({}))", print(expression, scope), items.join(", "))
+}
+
+/// The boolean a quoted boolean stands for ([`boolean`]), when `expression` is one.
+fn quoted_boolean(expression: &Expr) -> Option<bool> {
+    match expression {
+        Expr::Value(value) => match &value.value {
+            Value::SingleQuotedString(text) => boolean(text),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The number a quoted number stands for, when `expression` is one.
@@ -700,6 +767,42 @@ mod tests {
         assert_ne!(
             canonical_default("'o'", Engine::Postgres, "boolean"),
             canonical_default("true", Engine::Postgres, "boolean")
+        );
+    }
+
+    #[test]
+    fn exact_types_floating_kinds_between_and_case_count() {
+        // A function of any type sees the exact type: only the cast PostgreSQL gives an untyped string goes.
+        assert_ne!(postgres("pg_typeof('x'::text)"), postgres("pg_typeof('x'::varchar)"));
+        same("pg_typeof('x'::text)", "pg_typeof('x')");
+        assert_ne!(postgres("pg_typeof('1'::bigint)"), postgres("pg_typeof('1'::integer)"));
+        same("pg_typeof('1'::bigint)", "pg_typeof(1::bigint)");
+        same("pg_typeof('-1'::integer)", "pg_typeof(-1)");
+        // 16777217 is exact as a double, not as a real.
+        assert_ne!(
+            postgres("price::real + price::real"),
+            postgres("price::double precision + price::double precision")
+        );
+        same("((a)::double precision * 1.5::double precision)", "a * 1.5::double precision");
+        assert_eq!(
+            canonical_default("'t'::boolean", Engine::Postgres, "boolean"),
+            canonical_default("true", Engine::Postgres, "boolean")
+        );
+        // SQLite reads a BETWEEN's value once.
+        let sqlite = |text| canonical(text, Engine::Sqlite, &types());
+        assert_ne!(sqlite("tick() BETWEEN 0 AND 2"), sqlite("tick() >= 0 AND tick() <= 2"));
+        same("tick() BETWEEN 0 AND 2", "tick() >= 0 AND tick() <= 2");
+        // PostgreSQL folds an unquoted name, never a quoted one; SQLite's are alike whatever their case.
+        assert_ne!(postgres("\"Flag\" > 0"), postgres("flag > 0"));
+        same("FLAG > 0", "flag > 0");
+        assert_eq!(sqlite("\"Flag\" > 0"), sqlite("flag > 0"));
+        assert_ne!(
+            crate::facts::identifier("\"Users\"", Engine::Postgres),
+            crate::facts::identifier("users", Engine::Postgres)
+        );
+        assert_eq!(
+            crate::facts::identifier("\"Users\"", Engine::Sqlite),
+            crate::facts::identifier("users", Engine::Sqlite)
         );
     }
 }

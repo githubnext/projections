@@ -25,6 +25,15 @@ pub struct Known {
 /// The separator between a line's fields.
 pub const SEPARATOR: &str = " | ";
 
+/// A line's case, engine, divergence and reason. The divergence is what's between the engine and the last separator,
+/// so it can hold one itself (`check (("flags" | 4) > 0)`); a reason can't.
+fn fields(line: &str) -> Option<(&str, &str, &str, &str)> {
+    let mut head = line.splitn(3, SEPARATOR);
+    let (case, engine, rest) = (head.next()?, head.next()?, head.next()?);
+    let (divergence, reason) = rest.rsplit_once(SEPARATOR)?;
+    Some((case, engine, divergence, reason))
+}
+
 /// Every listed divergence; a line that isn't `case | engine | divergence | reason` fails the test.
 pub fn load() -> Vec<Known> {
     let file = path();
@@ -33,8 +42,7 @@ pub fn load() -> Vec<Known> {
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty() && !line.starts_with('#'))
         .map(|(at, line)| {
-            let fields: Vec<&str> = line.splitn(4, SEPARATOR).collect();
-            let [case, engine, divergence, reason] = fields[..] else {
+            let Some((case, engine, divergence, reason)) = fields(line) else {
                 panic!("{}:{}: not `case | engine | divergence | reason`: {line}", file.display(), at + 1);
             };
             assert!(
@@ -58,5 +66,25 @@ impl Known {
     /// Whether it's of the engine named `engine` at major version `version`.
     pub fn of(&self, engine: &str, version: u32) -> bool {
         self.engine == engine || self.engine == format!("{engine} {version}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_divergence_can_hold_the_separator() {
+        let line = "cases/c | postgresql | t / check ((\"flags\" | 4) > 0): model \"check\", database (none) | why";
+        assert_eq!(
+            fields(line),
+            Some((
+                "cases/c",
+                "postgresql",
+                "t / check ((\"flags\" | 4) > 0): model \"check\", database (none)",
+                "why"
+            ))
+        );
+        assert_eq!(fields("cases/c | postgresql | no reason"), None);
     }
 }

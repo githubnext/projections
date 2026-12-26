@@ -43,8 +43,11 @@ const internIndex = index => {
 /** The comment's body in `state`, or null when there is none. */
 export const commentBody = state => (state.comment === null ? null : bodies[state.comment])
 
-/** The outcomes of an attempt that uploaded an artifact: in full, without projection q (a gap), or with p failed. */
-const uploading = ['full', 'gap', 'error']
+/**
+ * The outcomes of an attempt that uploaded an artifact: in full, without projection q (a gap), with p failed, or in full
+ * and then cancelled while later jobs ran (`late-cancel`).
+ */
+const uploading = ['full', 'gap', 'error', 'late-cancel']
 const last = run => run.attempts.at(-1)
 const running = run => last(run) === 'running'
 /** The attempts of a run that uploaded an artifact, newest first, by number (1-based). */
@@ -55,7 +58,7 @@ const headRepository = fork => (fork ? 'fork/delivery' : repository)
 
 /** The run as GitHub's API lists it. A fork's pull request run lists no pull request. */
 function apiRun(run, kind, fork) {
-  const conclusions = {cancelled: 'cancelled', failed: 'failure'}
+  const conclusions = {cancelled: 'cancelled', 'late-cancel': 'cancelled', failed: 'failure'}
   const conclusion = conclusions[last(run)] ?? 'success'
   return {
     id: run.id,
@@ -175,10 +178,16 @@ function compared(state, trigger, profile) {
   if (!push) run = state.prRuns.find(value => value.id === trigger.run)
   else {
     // plan.mjs: the pull request's newest completed run at its head is compared, when its merge commit merges into the
-    // pushed commit or (since ranks) that run started after the pushed commit's first run.
+    // pushed commit or (since ranks) that run was made while the branch may have been at it: after its first run, and
+    // before the first run after that of a later commit.
     run = state.prRuns.filter(value => value.head === state.head && !running(value)).toSorted((a, b) => b.id - a.id)[0]
-    const first = Math.min(...state.pushRuns.filter(value => value.commit === push.commit).map(value => value.id))
-    if (push.commit !== state.tip && !(profile.planAll && run?.id > (profile.firstRun ? first : push.id))) return undefined
+    const order = commit => Number(commit.slice(1))
+    const since = profile.baseWindow
+      ? Math.min(...state.pushRuns.filter(value => value.commit === push.commit).map(value => value.id))
+      : push.id
+    const later = state.pushRuns.filter(value => order(value.commit) > order(push.commit) && value.id > since)
+    const until = profile.baseWindow ? Math.min(Infinity, ...later.map(value => value.id)) : Infinity
+    if (push.commit !== state.tip && !(profile.planAll && run?.id > since && run.id < until)) return undefined
   }
   if (!run) return undefined
   const requested = run.id
@@ -264,7 +273,7 @@ export function coverage(state, options) {
 export const offeredIndex = state => (state.best ? indexes[state.best.index] : undefined)
 
 /** The outcomes a run's attempt may end with. */
-export const outcomes = {pr: uploading, push: ['full', 'cancelled']}
+export const outcomes = {pr: ['full', 'gap', 'error'], push: ['full', 'cancelled']}
 
 /**
  * The world, for exploring with `explore` from @githubnext/projections-machine/testing: `post` runs the comment step

@@ -5,13 +5,13 @@
 // - A push run of a base branch completed: the comparisons waiting on its artifact can now be made. Compare, for each
 //   open pull request into that branch, its newest completed pull_request run of the same workflow at its current head
 //   (a pull request that has moved on is left to its newer run), when its merge commit, as GitHub has it, merges into
-//   the pushed commit, or when that run started after the pushed commit's first run did (run IDs grow as runs are made;
-//   the branch reached the commit before its first run started, and a later push run of it, a re-push say, may start
-//   after the pull request's), so it may have merged into the pushed commit before the branch moved on. The cap applies
-//   only to those. compare's expected-base
-//   decides, from the base the run's own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub
-//   lists with a pull request or a run: GitHub moves it only when the pull request is updated, not when the base branch
-//   moves and the merge commit is remade, so it can name an older commit.
+//   the pushed commit, or when that run was made while the branch may still have been at the pushed commit: after the
+//   commit's first run (run IDs grow as runs are made, and the branch was at the commit when each of its runs was made;
+//   a later push run of it, a re-push say, may start after the pull request's), and before the branch's first run at
+//   another commit after that. The cap applies only to those. compare's expected-base decides, from the base the run's
+//   own merge commit merged into: it never compares with another ancestor. Neither reads the base.sha GitHub lists with
+//   a pull request or a run: GitHub moves it only when the pull request is updated, not when the base branch moves and
+//   the merge commit is remade, so it can name an older commit.
 // - A pull request's run from this repository completed, and no push run of its head branch at that commit is still
 //   going, whose completion would compare them: in a
 //   stack, the pull requests into its head branch may be waiting on its artifact (compare takes it as their base only
@@ -68,38 +68,72 @@ async function mergesInto(pull, commit) {
   }
 }
 
-/** This workflow's push runs of the branch at this commit, as many as the comparison reads (resolve.mjs). */
-const pushRuns = async () =>
-  (
-    await client.list(`/actions/workflows/${triggering.workflow_id}/runs?head_sha=${base}&event=push`, {
-      key: 'workflow_runs',
-      limit: baseRunPages,
-    })
-  ).filter(
+/** This workflow's runs of the branch from this repository, by event (`kind`) and query, as many as resolve.mjs reads. */
+async function branchRuns(kind, query) {
+  const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?${query}&event=${kind}`, {
+    key: 'workflow_runs',
+    limit: baseRunPages,
+  })
+  return runs.filter(
     run =>
-      run.event === 'push' &&
+      run.event === kind &&
       run.workflow_id === triggering.workflow_id &&
-      run.head_sha === base &&
       run.head_branch === branch &&
       run.head_repository?.full_name === repository,
   )
+}
+
+/** This workflow's runs of the branch at this commit, by `kind`: each was made while the branch was at the commit. */
+const atCommit = {}
+const commitRuns = kind => {
+  atCommit[kind] ??= branchRuns(kind, `head_sha=${base}`).then(runs => runs.filter(run => run.head_sha === base))
+  return atCommit[kind]
+}
 
 /**
  * Whether a push run of this workflow is still projecting the branch at this commit: its completion compares what waits
  * on it. One that has completed already compared them, and may have uploaded no artifact, so it defers nothing.
  */
-const pushRun = async () => (await pushRuns()).some(run => run.status !== 'completed')
+const pushRun = async () => (await commitRuns('push')).some(run => run.status !== 'completed')
+
+/** Whether the branch's commit `other` came after this one: ahead of it, or diverged from it (a force-push). */
+async function cameAfter(other) {
+  try {
+    const {status} = await client.request(`/compare/${base}...${other}?per_page=1`)
+    return status === 'ahead' || status === 'diverged'
+  } catch (error) {
+    // GitHub no longer has it: nothing says when the branch moved on.
+    if ([404, 422].includes(error.status)) return false
+    throw error
+  }
+}
 
 /**
- * The first run of this commit: the triggering one, or an earlier push run of it. The branch was at the commit when
- * that run was made, so a pull request run made after it may have merged into the commit.
+ * When the branch may have been at this commit, as run IDs: after its first run here (the triggering one, or an
+ * earlier push or pull request run of it: in a stack, the pull request below's), and before its first run after that
+ * at a commit that came after this one, which the branch had moved on to (Infinity when GitHub lists none; a late run
+ * of an older commit says nothing). A pull request run made in between may have merged into the commit; one made after
+ * can't have, so it takes no place in the plan.
  */
-const firstRun = async () => Math.min(triggering.id, ...(await pushRuns()).map(run => run.id))
+async function baseWindow() {
+  const here = [...(await commitRuns('push')), ...(await commitRuns('pull_request'))]
+  const since = Math.min(triggering.id, ...here.map(run => run.id))
+  const later = []
+  for (const kind of ['push', 'pull_request']) {
+    later.push(...(await branchRuns(kind, `branch=${encodeURIComponent(branch)}`)).filter(run => run.head_sha !== base && run.id > since))
+  }
+  const checked = new Map()
+  for (const run of later.toSorted((a, b) => a.id - b.id)) {
+    if (!checked.has(run.head_sha)) checked.set(run.head_sha, await cameAfter(run.head_sha))
+    if (checked.get(run.head_sha)) return {since, until: run.id}
+  }
+  return {since, until: Infinity}
+}
 
 /** The open pull requests into the branch whose newest run at their head is waiting on `base`'s artifact. */
 async function waiting() {
   const planned = []
-  const since = pulls.length ? await firstRun() : triggering.id
+  const {since, until} = pulls.length ? await baseWindow() : {since: triggering.id, until: Infinity}
   for (const pull of pulls) {
     if (planned.length === maxFanOut) {
       console.log(
@@ -135,9 +169,9 @@ async function waiting() {
       )
       .toSorted((a, b) => b.id - a.id)
     // No completed run at its head: that run compares when it completes. Only a pull request whose merge commit merges
-    // into the pushed commit, as GitHub has it, or whose run started after the pushed commit's first run may wait on
-    // this run: the rest, from forks too, never take a place in the plan.
-    if (!newest || !(newest.id > since || (await mergesInto(pull, base)))) continue
+    // into the pushed commit, as GitHub has it, or whose run was made while the branch may have been at that commit
+    // (baseWindow), may wait on this run: the rest, from forks too, never take a place in the plan.
+    if (!newest || !((newest.id > since && newest.id < until) || (await mergesInto(pull, base)))) continue
     planned.push({run: newest.id, number: pull.number})
   }
   return planned

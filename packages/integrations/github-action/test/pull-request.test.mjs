@@ -311,6 +311,24 @@ test("a base branch run's completion plans each open pull request that may wait 
         RUNNER_TEMP: directory,
       })
     }
+    // The branch has since moved on from the pushed commit to `next` (its push run 1700): pull request 15's run, made
+    // after that, merged into it, not the pushed commit, so it takes no place in the plan. A late run of the commit
+    // before the pushed one (1550) says nothing of when the branch moved on.
+    const next = sha('d')
+    api.state.commits.set(sha('b'), [])
+    api.state.commits.set(baseSha, [sha('b')])
+    api.state.commits.set(next, [baseSha])
+    api.state.pulls.set(15, pull(15, 'ab'.repeat(20), own, 'main', next))
+    const pushRun = (id, head) => ({
+      id,
+      event: 'push',
+      head_sha: head,
+      head_branch: 'main',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+    })
+    api.state.runs.push(run(1800, 'ab'.repeat(20), 15), pushRun(1550, sha('b')), pushRun(1700, next))
     const push = {id: 1500, event: 'push', head_sha: baseSha, head_branch: 'main', head_repository: own, workflow_id: 7}
     const pushed = await planFor(push)
     assert.equal(pushed.status, 0, pushed.stderr)
@@ -446,6 +464,21 @@ test(
         ['elsewhere', extraction('workspace-dependencies', {tree: sha('9')})],
       ])
       api.state.runs.push({...stack.runs.lower, id: 103, artifacts: mixed})
+      // Run 100's artifact compares every projection, so it is the base, though run 103's uploaded after it: a later
+      // comparison, which looks at every artifact an earlier one did, is never less complete. It looked at both.
+      assert.deepEqual(await resolve(), {
+        revision: stack.lower,
+        ref: 'lower',
+        observed: [
+          {run: 103, attempt: 1, completed: true},
+          {run: 100, attempt: 1, completed: true},
+        ],
+        seen: 103,
+        stacked: 3,
+        run: 100,
+      })
+      // Without it, run 103's is the base, and only its projections a push run would have extracted the same are compared.
+      api.state.runs.splice(api.state.runs.indexOf(stack.runs.lower), 1)
       const resolvedMixed = await script('pull-request/resolve.mjs', {
         GITHUB_API_URL: api.url,
         GITHUB_REPOSITORY: repository,
@@ -458,22 +491,20 @@ test(
       assert.deepEqual(mixedPlan.base, {
         revision: stack.lower,
         ref: 'lower',
-        observed: [
-          {run: 103, attempt: 1, completed: true},
-          {run: 100, attempt: 1, completed: true},
-        ],
+        observed: [{run: 103, attempt: 1, completed: true}],
         seen: 103,
         stacked: 3,
         run: 103,
         withheld: ['built', 'command', 'elsewhere', 'granted', 'prepared', 'toolchain'],
         // Partial, so it records the runs it saw finish, for the comment command.
-        finished: [103, 100],
+        finished: [103],
       })
       assert.match(
         mixedPlan.notes[0],
         /^The base is pull request #3's run's extraction of the same files: its merge commit has the base commit's tree\. 6 projections aren't compared \(built, command, elsewhere, granted, prepared, toolchain\): /u,
       )
       api.state.runs.pop()
+      api.state.runs.unshift(stack.runs.lower)
 
       // Pull request #3 isn't up to date with main: its merge commit's files aren't the base commit's. Nothing is
       // compared, and the comment names it and says how to compare.
@@ -723,6 +754,16 @@ test("a pull request run's completion also plans the pull requests stacked on it
     // One that has completed already compared it, perhaps with no artifact: the run below compares it again.
     push.status = 'completed'
     assert.deepEqual(JSON.parse((await planFor(stack.runs.lower)).runs), [{run: 100}, {run: 200, number: 4, base: stack.lower}])
+    // A second run of the lower pull request at that commit, made after the upper's run, completes once the upper pull
+    // request merges into another commit: the upper run was made after the commit's first run (the lower pull
+    // request's), so it may have merged into the commit, and compare tells from its artifact.
+    api.state.runs.splice(api.state.runs.indexOf(push), 1)
+    const remade = 'ab'.repeat(20)
+    api.state.commits.set(remade, ['cd'.repeat(20), stack.upper])
+    api.state.pulls.set(4, {...api.state.pulls.get(4), merge_commit_sha: remade})
+    const second = {...stack.runs.lower, id: 300}
+    api.state.runs.push(second)
+    assert.deepEqual(JSON.parse((await planFor(second)).runs), [{run: 300}, {run: 200, number: 4, base: stack.lower}])
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

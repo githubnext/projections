@@ -51,7 +51,10 @@ test('the pull request workflow needs only contents: read, and the images step a
   // Without contents: write, the images step is refused: it is the job that commits.
   assert.deepEqual(overreaching('.github/workflows/pull-request-images.yml', comments), ['images asks for contents: write'])
   // This repository's own pull request workflow grants only what the pull request workflow needs.
-  assert.deepEqual(read('.github/workflows/projections-pull-request.yml').jobs['pull-request'].permissions, comments)
+  const caller = read('.github/workflows/projections-pull-request.yml').jobs['pull-request']
+  assert.deepEqual(caller.permissions, comments)
+  // It compares every completed run, a cancelled one too: a comparison defers to any newer artifact (decision 0066).
+  assert.equal(caller.if, undefined)
 })
 
 test("the images step queues with the comment jobs and reads the comparison artifacts they're named after", () => {

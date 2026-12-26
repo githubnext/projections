@@ -75,7 +75,13 @@ the whole class: a later comparison can only replace a worse one.
   `uploadedAfter` in `workflow-runs.mjs`), whichever run uploaded them: compare
   tries the base's runs in it, the rank compares by it, and the comment step
   defers by it. A comparison that deferred to an artifact compare would never
-  take would wait forever.
+  take would wait forever. In a stack, compare takes the pull request below's
+  newest artifact that compares every projection before one that compares some:
+  a later comparison sees every artifact an earlier one saw, so it is never less
+  complete, and a comparison only ever defers to one that outranks it.
+- Every completed run is compared, a cancelled one included (the caller has no
+  condition on the run's conclusion): a run can upload its artifact before it is
+  cancelled, and a comparison that saw that artifact defers to its comparison.
 - A comparison that only says the base branch has moved on corrects a waiting
   comment but never creates one.
 - The deferral needs every artifact to get a comparison: a change to which runs

@@ -43,7 +43,7 @@ export const profiles = {
     upgradeMoved: true,
     reRunArtifacts: true,
     uploadOrder: true,
-    firstRun: true,
+    baseWindow: true,
     completeness: baseCompleteness,
     notable: index => Boolean(index.base.missing) || index.projections.some(projection => projection.notable),
   },
@@ -60,6 +60,8 @@ const gaps = {pr: ['full', 'gap'], push: ['full', 'gap', 'cancelled']}
 const uploads = {pr: ['full'], push: ['full']}
 // A pull request run that fails before it uploads its artifact.
 const failures = {pr: ['full', 'failed'], push: ['full', 'cancelled']}
+// A run that uploads its artifact and is cancelled after, which the caller compares like any other.
+const lateCancels = {pr: ['full', 'late-cancel'], push: ['full', 'late-cancel']}
 // A projection that fails at the head, and at the base or not: whether the head's failure is news depends on the base.
 const errors = {pr: ['error'], push: ['full', 'error']}
 
@@ -81,6 +83,8 @@ export const scenarios = Object.entries(tables).flatMap(([table, changed]) => [
   {group: 'forks', name: `a fork's reopen with re-runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, fork: true},
   {group: 'failures', name: `failed runs, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: failures},
   {group: 'failures', name: `failed runs on a new head, ${table}`, changed, budget: {heads: 1, reruns: 1}, outcomes: failures},
+  // A run cancelled after it uploaded its artifact: its completion still compares (the caller runs on every one).
+  {group: 'failures', name: `runs cancelled after they upload, ${table}`, changed, budget: {reopens: 1, reruns: 1}, outcomes: lateCancels},
   {
     group: 'failures',
     name: `failing projections, base moves with re-runs, ${table}`,

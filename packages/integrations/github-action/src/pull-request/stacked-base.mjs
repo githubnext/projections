@@ -75,7 +75,8 @@ export function withheldProjections(directory, manifest, tree) {
  *
  * `lower` is the pull request below's number, when there is one (no open pull request in `repository` with the base
  * branch as its head leaves everything else out but an empty `finished`), `run` and `manifest` the run whose artifact
- * (downloaded into `directory` by `download`) is the base's, `withheld` the projections whose base extraction from it
+ * (downloaded into `directory` by `download`) is the base's (the newest upload that compares every projection, else the
+ * newest that compares some), `withheld` the projections whose base extraction from it
  * isn't compared (withheldProjections), `pending` says one of its runs hasn't finished, `finished` lists those that
  * had, `observed` each with its attempt and whether it had finished, and `reason` says why none is the base.
  * @param {{client: any, download: (id: number, directory: string) => Promise<any>, directory: string, repository: string,
@@ -115,6 +116,7 @@ export async function stackedBase({client, download, directory, repository, arti
   }
   let outdated
   let expected
+  let partial
   for (const candidate of await runArtifacts(client, artifactName).inUploadOrder(completed)) {
     const manifest = await download(candidate.id, directory)
     if (!manifest || manifestProblem(manifest, {kind: 'pull-request', repository, run: candidate.id, head: base})) continue
@@ -124,9 +126,19 @@ export async function stackedBase({client, download, directory, repository, arti
     const merged = await treeOf(client, manifest.subject.revision)
     if (merged === undefined || expected === undefined) continue
     if (merged === expected) {
-      return {...result, run: candidate.id, manifest, withheld: withheldProjections(directory, manifest, expected)}
+      const withheld = withheldProjections(directory, manifest, expected)
+      if (!withheld.length) return {...result, run: candidate.id, manifest, withheld}
+      partial ??= candidate
+      continue
     }
     outdated ??= {run: candidate.id, revision: manifest.subject.revision}
+  }
+  // None compares every projection: the newest that compares some. A complete one comes first, whichever uploaded last,
+  // so a comparison made later, which sees every artifact an earlier one saw, is never less complete (ranking.mjs ranks
+  // completeness first, and a comparison defers to a newer artifact's).
+  if (partial) {
+    const manifest = await download(partial.id, directory)
+    return {...result, run: partial.id, manifest, withheld: withheldProjections(directory, manifest, expected)}
   }
   const described = `pull request #${lower} below it, whose head is the base branch (${branch}),`
   if (outdated) {

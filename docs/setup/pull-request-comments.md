@@ -132,12 +132,14 @@ records that it couldn't have differed from a push run's: a built-in extractor
 that reads only the revision's files and runs no tool (determinism `pure`), with
 the base commit's tree, and no build outputs, prepare steps or granted
 variables. Any other projection is listed as not compared, because only a push
-run of the base branch can compare it. The comment names the pull request whose
-run supplied the base. So projections that read only the repository's files no
-longer need the workflow to run on `push` to every branch. The rest are listed
-as not compared until the stack below merges, unless you keep a
-`push: branches: ['**']` trigger for them, which runs the Projections job a
-second time on every push to a pull request branch.
+run of the base branch can compare it. Of that pull request's runs, compare
+takes the newest whose extraction compares every projection, else the newest
+that compares some. The comment names the pull request whose run supplied the
+base. So projections that read only the repository's files no longer need the
+workflow to run on `push` to every branch. The rest are listed as not compared
+until the stack below merges, unless you keep a `push: branches: ['**']` trigger
+for them, which runs the Projections job a second time on every push to a pull
+request branch.
 
 If the trees differ, the comment keeps waiting and names the pull request below:
 rebase the stack (or update that pull request with its base), then push to this

@@ -338,11 +338,20 @@ mod windows {
         assert!(result.is_err(), "{result:?}");
     }
 
-    /// [`read`] with an ordinary file taken for a filter's reparse point, and `between` called between its two opens.
+    /// [`read`] with ordinary files and directories taken for a filter's reparse points, and `between` called between
+    /// the two opens of the file `relative` names.
     fn reopened(root: &Path, relative: &str, between: impl Fn() + 'static) -> std::io::Result<String> {
         use super::super::windows::{AFTER_OPENED_AS_ITSELF, PLAIN_AS_DATA};
         PLAIN_AS_DATA.set(true);
-        AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = Some(Box::new(move |_: &str| between())));
+        // Directories on the way are reopened too; only the file's own two opens are split.
+        let file = relative.rsplit('/').next().unwrap_or(relative).to_owned();
+        AFTER_OPENED_AS_ITSELF.with(|slot| {
+            *slot.borrow_mut() = Some(Box::new(move |name: &str| {
+                if name == file {
+                    between();
+                }
+            }));
+        });
         let result = read(root, relative);
         AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
         PLAIN_AS_DATA.set(false);

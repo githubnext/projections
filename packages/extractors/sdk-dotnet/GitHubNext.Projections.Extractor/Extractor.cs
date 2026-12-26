@@ -93,7 +93,7 @@ public static class Extractor
                 Request.WriteJson(Request.Report(failure, request?.Warnings ?? []), report);
                 Publishing.Publish(Publishing.Target(request), report.ToArray(), stdout);
             }
-            catch (IOException)
+            catch (Exception unwritable) when (unwritable is IOException or UnauthorizedAccessException)
             {
             }
 

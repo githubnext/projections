@@ -70,14 +70,19 @@ pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl 
     let code = match result {
         Ok(extraction) => match publish(target.as_ref(), extraction.as_bytes(), &mut stdout) {
             Ok(()) => ExitCode::SUCCESS,
-            Err(_) => ExitCode::FAILURE,
+            Err(error) => {
+                let _ = writeln!(stderr, "The extraction could not be published: {error}");
+                ExitCode::FAILURE
+            }
         },
         Err(error) => {
             // Every failure is published where the runner reads it: the one the extractor said ([`crate::fail`]), else
             // its own error without what a tool wrote, so the runner never has to pick a line of stderr.
             let failed = Failed::summarized(&error, summaries);
             let report = format!("{}\n", failure_report(&failed, &warnings));
-            let _ = publish(target.as_ref(), report.as_bytes(), &mut stdout);
+            if let Err(unpublished) = publish(target.as_ref(), report.as_bytes(), &mut stdout) {
+                let _ = writeln!(stderr, "The failure report could not be published: {unpublished}");
+            }
             // All of it, a tool's output included, goes to stderr, the run's log; the failure comes first, since runners
             // show the beginning of stderr.
             // An error that says nothing leaves its summary there, so the log the summary points to is never empty.

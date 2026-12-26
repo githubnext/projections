@@ -12,10 +12,11 @@ use crate::paths::SEPARATORS;
 /// The regular file `relative` (`/`-separated, and on Windows also `\`) below the directory `root`, opened to read,
 /// reached without following a symlink or a junction at any component below `root`. `root` itself is opened as given,
 /// following a link it may be. On Unix each directory is opened with `openat` relative to the one before it, refusing
-/// a link (`O_NOFOLLOW | O_DIRECTORY`), and the file without blocking, so a FIFO swapped in is refused rather than
+/// a link (`O_NOFOLLOW | O_DIRECTORY`), and only to search it (`O_PATH` or `O_SEARCH`) when it may be searched but not
+/// read, as a lookup by path allows; the file is opened without blocking, so a FIFO swapped in is refused rather than
 /// waited on. On Windows each component is opened with `NtCreateFile` relative to the handle of the directory before
 /// it, as itself rather than what a reparse point names (`FILE_OPEN_REPARSE_POINT`, `OBJ_DONT_REPARSE`), and each
-/// directory is held without delete sharing until the file is open.
+/// directory is held to traverse, without delete sharing, until the file is open.
 ///
 /// Fails, keeping the operating system's error kind (`NotFound` for a missing component), when a component can't be
 /// opened, a directory on the way is a link or not a directory, or the file isn't a regular file; with
@@ -135,8 +136,25 @@ mod platform {
     /// The bytes a symlink's target is first read into; a longer one is read again into twice the room.
     const LINK_BYTES: usize = 256;
 
+    /// The flag that opens a directory only to look names up in it (`O_PATH` on Linux, `O_SEARCH` on macOS and
+    /// FreeBSD), for a directory its owner may search but not read (mode `0111`), as a lookup by path may.
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    const SEARCH: Option<libc::c_int> = Some(libc::O_PATH);
+    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
+    const SEARCH: Option<libc::c_int> = Some(libc::O_SEARCH);
+    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple", target_os = "freebsd")))]
+    const SEARCH: Option<libc::c_int> = None;
+
+    /// `open`, and when it's refused permission to read a directory, the same open only to search it ([`SEARCH`]).
+    fn searchable(open: impl Fn(libc::c_int) -> io::Result<File>) -> io::Result<File> {
+        match (open(0), SEARCH) {
+            (Err(error), Some(search)) if error.raw_os_error() == Some(libc::EACCES) => open(search),
+            (opened, _) => opened,
+        }
+    }
+
     pub(super) fn root(root: &Path) -> io::Result<File> {
-        OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY).open(root)
+        searchable(|search| OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY | search).open(root))
     }
 
     fn at(parent: &File, name: &str, flags: libc::c_int) -> io::Result<File> {
@@ -158,13 +176,19 @@ mod platform {
     }
 
     pub(super) fn directory(parent: &File, name: &str, path: &Path, component: &Path) -> io::Result<File> {
-        at(parent, name, DIRECTORY).map_err(|error| {
+        let directory = searchable(|search| at(parent, name, DIRECTORY | search)).map_err(|error| {
             if link_or_not_directory(&error) {
                 not_a_directory(path, component, error.kind())
             } else {
                 cannot_open(path, error)
             }
-        })
+        })?;
+        // `O_DIRECTORY` refuses anything else; checked again on the handle, whichever flags opened it.
+        if directory.metadata()?.is_dir() {
+            Ok(directory)
+        } else {
+            Err(not_a_directory(path, component, io::ErrorKind::InvalidInput))
+        }
     }
 
     pub(super) fn file(parent: &File, name: &str, path: &Path) -> io::Result<File> {
@@ -220,15 +244,16 @@ mod platform {
     };
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-        FILE_GENERIC_READ, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, FILE_TRAVERSE, FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
+        FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE,
+        FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
     };
     use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 
     use super::{cannot_open, not_a_directory, not_regular};
 
-    /// What a directory held open needs: to open names in it and read its attributes.
-    const DIRECTORY_ACCESS: FILE_ACCESS_RIGHTS = FILE_LIST_DIRECTORY | FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
+    /// What a directory held open needs: to open names in it and read its attributes, not to list it, so a directory
+    /// one may traverse but not list is walked as a lookup by path walks it.
+    const DIRECTORY_ACCESS: FILE_ACCESS_RIGHTS = FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
 
     /// A directory held open may be read and written by others, but not renamed or deleted while the walk holds it.
     const DIRECTORY_SHARE: FILE_SHARE_MODE = FILE_SHARE_READ | FILE_SHARE_WRITE;

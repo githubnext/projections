@@ -46,11 +46,13 @@ at the open itself, not only by an earlier check. The Rust SDK's `open_beneath`,
 `read_beneath` and `read_link_beneath` do it, and the runner uses them, so there
 is one implementation:
 
-- Unix: `openat` with `O_DIRECTORY | O_NOFOLLOW` for each directory, and
-  `O_NOFOLLOW | O_NONBLOCK` for the file, which must then be a regular file.
+- Unix: `openat` with `O_DIRECTORY | O_NOFOLLOW` for each directory (opened only
+  to search it, `O_PATH` or `O_SEARCH`, when it may be searched but not read, as
+  a lookup by path allows), and `O_NOFOLLOW | O_NONBLOCK` for the file, which
+  must then be a regular file.
 - Windows: `NtCreateFile` relative to the parent's handle, with
-  `FILE_OPEN_REPARSE_POINT` and `OBJ_DONT_REPARSE`, each directory held without
-  delete sharing; a reparse point is refused.
+  `FILE_OPEN_REPARSE_POINT` and `OBJ_DONT_REPARSE`, each directory held to
+  traverse (not list) without delete sharing; a reparse point is refused.
 
 A path may still be checked first, by path, for its familiar errors (a missing
 file, a path outside the scope, a link the reader refuses). The check never

@@ -134,7 +134,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/python-extractors/django/projections_django",
             "../extractors/sdk-python/django/projections_django",
-            "The Django built-ins' library, with django-schema's helper",
+            "The Django built-ins' library (django-schema's, with its helper, and django-migrations')",
         ),
         (
             "helpers/python-public-api",

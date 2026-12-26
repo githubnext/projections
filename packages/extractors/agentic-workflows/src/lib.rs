@@ -283,7 +283,10 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         .cloned()
         .collect();
     for pattern in &patterns {
-        cx.subject_matches(pattern, &workflows)?;
+        // A declared one the revision lacks is a missing input even when another is there.
+        if !cx.subject_matches(pattern, &workflows)? {
+            cx.missing_input(pattern);
+        }
     }
     Ok(selected)
 }

@@ -33,6 +33,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.MachinesBaselineSchema,
   },
   {
+    name: 'dotnet-packages',
+    title: '.NET packages',
+    files: 'packages/extractors/sdk-dotnet/packages.json',
+    schema: tooling.DotnetPackagesSchema,
+  },
+  {
     name: 'engine-measurements',
     title: 'Engine measurements',
     files: 'docs/design/engine-measurements.json',

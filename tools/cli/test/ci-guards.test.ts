@@ -50,10 +50,7 @@ test('an edit outside every OS guard of a file that has some runs neither macOS 
     assert.deepEqual(plan(path, line).platforms, [], `${path}:${line}`)
   }
   // Found by its text, so an edit above it doesn't move what this checks.
-  const separator =
-    readText(root, 'packages/cli/src/python.rs')
-      .split('\n')
-      .findIndex(text => text.includes('cfg!(windows)')) + 1
+  const separator = (readText(root, 'packages/cli/src/python.rs') ?? '').split('\n').findIndex(text => text.includes('cfg!(windows)')) + 1
   assert.ok(separator > 0, 'python.rs tests cfg!(windows)')
   assert.ok(plan('packages/cli/src/python.rs', separator).platforms.length > 0)
 })

@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The largest `Chart.yaml`, `Chart.lock` or requirements file read, in bytes; a larger one is read as listing nothing.
-const LARGEST_CHART_FILE: u64 = 1024 * 1024;
+const LARGEST_CHART_FILE: usize = 1024 * 1024;
 
 /// The most nodes such a file may have, the copies its YAML aliases make included: one read without `--trust` (by
 /// `explore` and `doctor`) can't take more memory than these. A file past them is read as listing nothing.
@@ -144,14 +144,12 @@ fn advise(chart: &str, needs: &Needs, fetching: bool) -> Option<Advice> {
     })
 }
 
-/// The YAML file `name` of the chart at `directory`, if it has a readable one.
+/// The YAML file `name` of the chart at `directory`, if it has a readable one: a regular file, never a link or a pipe,
+/// read up to [`LARGEST_CHART_FILE`] from the handle opened ([`projections_extractor_sdk::read_file`]), since discovery
+/// reads it untrusted.
 fn read(directory: &Path, name: &str) -> Option<Value> {
-    let path = directory.join(name);
-    let metadata = std::fs::symlink_metadata(&path).ok()?;
-    if !metadata.is_file() || metadata.len() > LARGEST_CHART_FILE {
-        return None;
-    }
-    let text = std::fs::read_to_string(&path).ok()?;
+    let bytes = projections_extractor_sdk::read_file(&directory.join(name), LARGEST_CHART_FILE).ok()?;
+    let text = String::from_utf8(bytes).ok()?;
     parse_yaml_within(
         projections_extractor_sdk::without_bom(&text),
         name,

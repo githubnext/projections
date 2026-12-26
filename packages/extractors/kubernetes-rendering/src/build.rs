@@ -217,9 +217,13 @@ fn joined(base: &str, path: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// The directory Git keeps a repository's metadata and objects in, never part of a chart.
+const GIT_METADATA: &str = ".git";
+
 /// Copies `relative`, a file or a directory under `from` (`""` for `from` itself), to the same place under `to`. What
 /// isn't really inside `from`, through a link on the way or a link itself, is left out, and a link to a directory too,
-/// so the copy can't go in a circle or out of the revision; a link to a file inside it is copied as that file.
+/// so the copy can't go in a circle or out of the revision; a link to a file inside it is copied as that file. Git's
+/// metadata ([`GIT_METADATA`]) is left out too.
 fn copy_tree(from: &Path, to: &Path, relative: &str) -> Result<()> {
     let source = from.join(relative);
     let target = to.join(relative);
@@ -239,6 +243,10 @@ fn copy_tree(from: &Path, to: &Path, relative: &str) -> Result<()> {
         for entry in std::fs::read_dir(&source).with_context(|| format!("Cannot read {}", source.display()))? {
             let name = entry?.file_name();
             let Some(name) = name.to_str() else { continue };
+            // Git's metadata (a root-level chart's repository's) is none of the chart's files.
+            if name == GIT_METADATA {
+                continue;
+            }
             copy_tree(from, to, &within_chart(relative, name))?;
         }
     } else if source.is_file() {
@@ -288,6 +296,8 @@ mod tests {
         fs::create_dir_all(from.0.join("templates")).unwrap();
         fs::write(from.0.join("Chart.yaml"), "name: app\n").unwrap();
         fs::write(from.0.join("templates/a.yaml"), "a: 1\n").unwrap();
+        fs::create_dir_all(from.0.join(".git/objects")).unwrap();
+        fs::write(from.0.join(".git/objects/pack"), "objects").unwrap();
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink(&from.0, from.0.join("templates/circle")).unwrap();
@@ -297,6 +307,7 @@ mod tests {
         copy_tree(&from.0, &to.0, "").unwrap();
         assert_eq!(fs::read_to_string(to.0.join("templates/a.yaml")).unwrap(), "a: 1\n");
         assert!(to.0.join("Chart.yaml").is_file());
+        assert!(!to.0.join(".git").exists(), "Git's metadata isn't copied");
         #[cfg(unix)]
         {
             assert!(!to.0.join("templates/circle").exists() && !to.0.join("outside.yaml").exists());

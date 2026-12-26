@@ -1,26 +1,55 @@
-//! Django migrations: the schema a Django project's or library's committed migrations build, read without running
-//! Python or a database.
+//! Django migrations: the schema a Django project's or library's committed migrations build, read without importing the
+//! project or running a database.
 //!
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
-//! `projections-extractor-django` library, and its extraction is that library's default composition,
-//! `extract(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
-//! describes it.
+//! Python library `projections_django.migrations` (`packages/extractors/sdk-python/django`), and its extraction is that
+//! library's default composition, run by its program (`packages/extractors/sdk-python/cmd/django-migrations`) as a
+//! custom extractor that composes its own conventions on top runs it. This crate describes it, and runs the program
+//! with the machine's Python; a revision without migrations has no tables, which needs no Python. It reads the
+//! migrations as text and never runs the examined repository's code, so it needs no `--trust`.
 
 use anyhow::Result;
-use projections_extractor_django::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
+use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, glob, text};
 use serde_json::{Value, json};
 
-pub use projections_extractor_django::{Backend, DEFAULT_EXCLUDE, app_labels};
-
 pub const ID: &str = "django-migrations";
+
+/// The extraction schema.
+const SCHEMA: &str = "database/v0";
+
+/// Where the subject is: a revision without a migration module has no tables.
+const MIGRATIONS: &str = "**/migrations/*.py";
+
+/// What an extraction without tables says it is not: the library's `LIMITATIONS`, which a test of the library checks are
+/// these (`tests/test_migrations.py`).
+const LIMITATIONS: [&str; 6] = [
+    "The schema the committed migrations build on a new database, replayed without Python or a database: not a live database, and not model changes that have no migration yet (makemigrations --check finds those).",
+    "RunSQL and RunPython operations, operations Django doesn't define, custom field classes and operations lists built by code are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
+    "type is Django's internal field type; databaseType is the column type Django's schema editor writes for inputs.backend, or null where it depends on more than the migration says.",
+    "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
+    "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
+    "An automatic many-to-many table's key has the class of its model's automatic key.",
+];
+
+/// The Python that runs the built-in's program.
+const DEFAULT_PYTHON: &str = "python3";
+
+/// The built-in's program, which composes `projections_django.migrations`' `defaults`. Interim, as the bridge that runs
+/// it is (`.decisions/0061-python-extractors-bundled-until-pypi.md`).
+const PROGRAM: Program = Program {
+    id: ID,
+    libraries: &["django"],
+    schema: SCHEMA,
+    validate,
+};
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Django migrations",
         description: "The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints",
-        schema: "database/v0",
+        schema: SCHEMA,
         renderer: "database",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
@@ -39,6 +68,7 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
+/// Reading migrations runs only the machine's Python and its standard library, never the repository's code.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
@@ -55,7 +85,88 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     apps.iter().flat_map(|app| under(app, &["migrations"])).collect()
 }
 
-/// The default pipeline of the `django` library's stages.
+/// The programs this extractor runs, which `projections doctor` and `explore` check are installed: the machine's
+/// Python, which runs its program.
+pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    let alternatives: Vec<&str> = DEFAULT_LAUNCHERS.iter().skip(1).map(|launcher| launcher[0]).collect();
+    vec![
+        projections_extractor_sdk::Program::fixed(
+            DEFAULT_PYTHON,
+            "install Python 3.9 or newer (https://www.python.org/downloads/) on PATH, outside the repository, which runs the built-in's program",
+        )
+        .or(&alternatives),
+    ]
+}
+
+/// The default composition of the `projections_django.migrations` library's stages, run by its program; a revision
+/// without migrations is absent here, as the library finds it, so it needs no Python.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults)
+    if let Some(absent) = without_migrations(cx)? {
+        return Ok(absent);
+    }
+    projections_extractor_python_support::run(cx, &PROGRAM)
+}
+
+/// The extraction of a revision without a migration module, as the library writes it, when that is all it would find:
+/// inputs that say only the backend and the user model, each valid. Anything else, and any input the library refuses, is
+/// the program's to say.
+fn without_migrations(cx: &Context) -> Result<Option<Value>> {
+    let inputs = &cx.definition()["inputs"];
+    let empty = serde_json::Map::new();
+    let Some(given) = inputs.as_object().or(inputs.is_null().then_some(&empty)) else {
+        return Ok(None);
+    };
+    if given.keys().any(|key| key != "backend" && key != "userModel") {
+        return Ok(None);
+    }
+    let backend = match given.get("backend").map(Value::as_str) {
+        None | Some(Some("postgresql" | "postgres")) => "postgresql",
+        Some(Some("mysql")) => "mysql",
+        Some(Some("sqlite" | "sqlite3")) => "sqlite",
+        Some(_) => return Ok(None),
+    };
+    let user_model = match given.get("userModel") {
+        None => "auth.User",
+        Some(value) => match text(value, "inputs.userModel") {
+            Ok(model) if names_a_model(model) => model,
+            _ => return Ok(None),
+        },
+    };
+    let pattern = glob(MIGRATIONS)?;
+    let files = cx.files()?;
+    if files.iter().any(|file| pattern.is_match(file)) {
+        return Ok(None);
+    }
+    // Records the subject's absence, as the library does.
+    cx.subject_matches_any(&[MIGRATIONS], files)?;
+    let extraction = json!({
+        "protocolVersion": 0,
+        "schema": SCHEMA,
+        "entities": [],
+        "relationships": [],
+        "metadata": {
+            "framework": "django",
+            "authority": "Django migrations, replayed by Projections",
+            "backend": backend,
+            "userModel": user_model,
+            "apps": [],
+            "extensions": [],
+            "externalModels": [],
+            "opaque": [],
+            "limitations": LIMITATIONS,
+        },
+    });
+    database_extraction(extraction).map(Some)
+}
+
+/// Whether `model` is `app_label.ModelName`.
+fn names_a_model(model: &str) -> bool {
+    model
+        .split_once('.')
+        .is_some_and(|(app, name)| !app.is_empty() && !name.is_empty() && !name.contains('.'))
+}
+
+/// That every column has a type, as `database/v0` requires.
+fn validate(value: &Value) -> Result<()> {
+    database_extraction(value.clone()).map(|_| ())
 }

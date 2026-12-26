@@ -10,8 +10,6 @@ rust-version.workspace = true
 anyhow = "1"
 projections-extractor-sdk = { path = "../sdk" }
 regex = "1"
-serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
-projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
-tempfile = "3"
+serde_json = "1"

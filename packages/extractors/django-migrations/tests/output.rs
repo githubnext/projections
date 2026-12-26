@@ -1,9 +1,10 @@
 //! django-migrations' output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
 //! input, byte for byte, so a change to how it is built can prove its output unchanged.
 
-use projections_extractor_django_migrations::collect;
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_django_migrations::{ID, collect};
+use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -51,8 +52,13 @@ fn check(name: &str, root: &Path, inputs: Value) {
     fs::create_dir_all(&goldens).unwrap();
     let root = root.canonicalize().unwrap();
     let files = repository_files(&root).unwrap();
-    let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": inputs});
-    let cx = testing::context(&root, definition).with_files(files);
+    let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
+    // Only the search path, on which the built-in finds the machine's Python to run its program.
+    let path = std::env::var("PATH").unwrap_or_default();
+    let cx = Context::new(ID, testing::request(&root, definition, false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_files(files);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),
@@ -170,7 +176,11 @@ fn django_migrations_output_is_pinned() {
     // (`kitchen`), and one behavior each.
     for (name, fixture, inputs) in [
         ("kitchen", "kitchen", json!({})),
-        ("kitchen-mysql", "kitchen", json!({"backend": "mysql", "userModel": "people.Person"})),
+        (
+            "kitchen-mysql",
+            "kitchen",
+            json!({"backend": "mysql", "userModel": "people.Person"}),
+        ),
         (
             "kitchen-sqlite",
             "kitchen",

@@ -19,10 +19,14 @@ string `data.type`.
 }
 ```
 
-It reads files only: no Python, Django, project dependencies, settings or
-database, and no `--trust`. Every revision can be read, however old its
-dependencies, and a sweep reads each revision in about the time it takes to list
-its files. [`django-schema`](../django-schema/README.md), which imports the
+It reads files only, as text: no Django, project dependencies, settings or
+database, and no `--trust`. It needs Python 3.9 or newer on `PATH`, outside the
+repository, which runs its program (a revision without migrations needs none);
+nothing is installed for you
+([0067](https://github.com/githubnext/projections/pull/1844)). Every revision
+can be read, however old its dependencies, a pull request's base from Git
+objects included, and a sweep reads each revision in about the time it takes to
+list its files. [`django-schema`](../django-schema/README.md), which imports the
 project and reads Django's model registry, is the alternative for a project that
 wants exactly what Django builds at runtime, or has no migrations.
 
@@ -46,10 +50,16 @@ wants exactly what Django builds at runtime, or has no migrations.
 - `inputs.backend`: the backend whose column types `databaseType` shows:
   `postgresql` (default), `mysql` or `sqlite`.
 
-The built-in is composable: it is the default composition of the public
-[`django`](../django/README.md) library's stages, and this crate only describes
-it. A project's own migration operations, or another library's, are operations
-it defines in a small custom extractor; see [Extending](#extending).
+The built-in is composable: it is the default composition of the public Python
+library
+[`projections_django.migrations`](../sdk-python/django/README.md#migrations)'s
+stages, run by its program
+([`cmd/django-migrations/main.py`](../sdk-python/cmd/django-migrations/main.py)).
+This crate describes it and runs the program through the interim
+[`python-support`](../python-support/README.md) bridge
+([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). A
+project's own migration operations, or another library's, are operations it
+defines in a small custom extractor; see [Extending](#extending).
 
 ## How migrations are read
 
@@ -60,20 +70,21 @@ migrations are the package's modules, except `__init__.py` and those starting
 with `_` or `~`, as Django loads them; a module without a `Migration` class is
 passed over with a diagnostic. Two apps with one label fail, naming both.
 
-Each module is read without Python: its imports (so `models.CharField`,
-`django.db.models.deletion.CASCADE` and `settings.AUTH_USER_MODEL` are known by
-what they name) and the `Migration` class's `dependencies`, `replaces`,
-`run_before` and `operations`. Values are literals, names, attribute paths and
-calls; anything else (an operator, a lambda, a comprehension, an f-string) is
-kept as its source text, never evaluated. A call with no arguments to one of the
-module's own functions whose whole body is one `return` of a call (Django's
-generated `def _uuid_id(): return models.UUIDField(primary_key=True, …)`) is
-read as what it returns, at the call's line; a function with parameters or a
-decorator, or one a later statement rebinds, isn't. Inlining stops at 32 helpers
-inside one another or 100,000 expression nodes in a migration; past either
-limit, the call stays a call, and so do the migration's later helper calls, each
-read as a custom field. A module Python couldn't tokenize (an unterminated
-string or bracket) fails with its file and line.
+Each module is read as text, never imported or compiled: its imports (so
+`models.CharField`, `django.db.models.deletion.CASCADE` and
+`settings.AUTH_USER_MODEL` are known by what they name) and the `Migration`
+class's `dependencies`, `replaces`, `run_before` and `operations`. Values are
+literals, names, attribute paths and calls; anything else (an operator, a
+lambda, a comprehension, an f-string) is kept as its source text, never
+evaluated. A call with no arguments to one of the module's own functions whose
+whole body is one `return` of a call (Django's generated
+`def _uuid_id(): return models.UUIDField(primary_key=True, …)`) is read as what
+it returns, at the call's line; a function with parameters or a decorator, or
+one a later statement rebinds, isn't. Inlining stops at 32 helpers inside one
+another or 100,000 expression nodes in a migration; past either limit, the call
+stays a call, and so do the migration's later helper calls, each read as a
+custom field. A module Python couldn't tokenize (an unterminated string or
+bracket) fails with its file and line.
 
 Those four lists may also be built from the module's own lists, as Python builds
 them, without calling anything: a list or tuple the module assigns at its top
@@ -204,46 +215,41 @@ to the built-in, so the tables lose what it changes. Teach the reader it as an
 operation of your own, defined in the operations you give the state stage
 (`state_stage(swappable, operations)`) in place of the built-in's: it replays
 what the operation does, usually by standing for the Django operations that do
-the same to the schema. The extension is a custom extractor: a small Rust
+the same to the schema. The extension is a custom extractor: a small Python
 program that runs the library's `main` with the default composition and your
 state stage. It draws every table, column and key the built-in draws, under the
 same IDs, plus what your operations add:
 
-```rust
-use projections_extractor_django::{Operation, Operations, STAGE_STATE, defaults, state_stage};
+```python
+from projections_django.migrations import STAGE_STATE, Operations, defaults, main, state_stage
 
-fn main() -> std::process::ExitCode {
-    let mut operations = Operations::django();
-    operations.define(
-        "shop.migrations.operations.CreateAuditTrigger",
-        Operation::new(|state, op| {
-            let Some(model) = op.call.arg(0, "model_name").and_then(|model| model.as_str()) else {
-                return Ok(());
-            };
-            op.expand(state, &format!("migrations.AddField({model:?}, 'changed_by', models.TextField(null=True))"))
-        }),
-    );
-    projections_extractor_django::main(|options| {
-        defaults(options).replace(STAGE_STATE, state_stage(options.swappable.clone(), operations))
-    })
-}
+
+def audit_trigger(state, op):
+    """`CreateAuditTrigger('entry')` adds the `changed_by` column the trigger fills."""
+    model = op.call.arg(0, "model_name")
+    if model is not None and model.as_str() is not None:
+        op.expand(state, f"migrations.AddField({model.as_str()!r}, 'changed_by', models.TextField(null=True))")
+
+
+operations = Operations.django().define("shop.migrations.operations.CreateAuditTrigger", audit_trigger)
+main(lambda options: defaults(options).replace(STAGE_STATE, state_stage(options.swappable, operations)))
 ```
 
 ```json
 {
   "id": "database",
   "extractor": {
-    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
-    "sources": ["tools/database"]
+    "command": ["python3", "tools/database.py"],
+    "sources": ["tools/database.py"]
   },
   "renderer": "database"
 }
 ```
 
-The [`django` README](../django/README.md) describes the core (the migrations,
-the state, `Operations` and what an operation uses: `Op`, `expand` and the
-state's own replays), the stages, and the example its extension conformance test
-runs.
+The [library's README](../sdk-python/django/README.md#migrations) describes the
+core (the migrations, the state, `Operations` and what an operation uses: `Op`,
+`expand` and the state's own replays), the stages, how to install it, and the
+example its extension conformance test runs.
 
 ## Tests
 
@@ -253,13 +259,16 @@ cargo test -p projections-extractor-django-migrations
 
 `tests/output.rs` pins the extraction (or failure) and the diagnostics the
 built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte.
+byte. The Rust built-in wrote them before it moved to Python, and the program
+writes them unchanged.
 
-The tests read `tests/fixtures/bookshop`, a synthetic project of three apps (one
-labelled by its `apps.py`, one with a squashed migration, a renamed model and
-field, a swappable user model, an automatic many-to-many table, a state-only
-table rename, opaque SQL, Python and a custom field class) and a test app left
-out, against `tests/fixtures/bookshop.expected.json`. Others write small
-projects of their own: operations built from module-level lists, starred
-comprehensions and concatenations, a migration whose operations can't be read,
-and swapper's swappable models.
+The fixtures are synthetic projects: `bookshop`, three apps (one labelled by its
+`apps.py`, one with a squashed migration, a renamed model and field, a swappable
+user model, an automatic many-to-many table, a state-only table rename, opaque
+SQL, Python and a custom field class) and a test app left out; `kitchen`, most
+operations, field classes and forms of Python at once on each backend; and one
+behavior each (`twins`, `labels`, `generated`, `swapper`, `helpers`,
+`helpers-unread`, `cycle`), with operations built from module-level lists
+written in the test itself. `tests/git_objects.rs` reads `bookshop` from a
+commit's Git objects, and `tests/library.rs` runs the library's own tests
+(`test_migrations*.py`, the conformance test among them) with Python 3.

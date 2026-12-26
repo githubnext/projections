@@ -1,0 +1,1 @@
+error: inputs.apps isn't a list of app directory globs: set it to a glob, or an array of them. First: inputs.apps must be an array

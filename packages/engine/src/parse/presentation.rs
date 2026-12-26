@@ -1,4 +1,4 @@
-//! An extraction's `presentation` declarations (decision 0052), read, checked
+//! An extraction's `presentation` declarations (decision 0074), read, checked
 //! and normalized: an explicit collection, sorted unique kinds, declarations
 //! sorted by collection, field and kinds. A declared field is one the
 //! extractor owns (no data rule of the schema defines it for those kinds) and

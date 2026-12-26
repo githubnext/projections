@@ -543,7 +543,8 @@
         "python": ["Presentation"],
         "rust": ["Presentation"],
         "go": ["Presentation"],
-        "dotnet": ["Presentation"]
+        "dotnet": ["Presentation"],
+        "java": ["Presentation"]
       }
     },
     {

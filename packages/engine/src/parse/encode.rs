@@ -179,8 +179,16 @@ fn extraction_fields(this: &Extraction) -> [Entry<'_>; 8] {
 }
 
 entries!(Extraction, |this| {
-    let [protocol_version, schema, vocabularies, missing_inputs, presence, metadata, volatile, presentation] =
-        extraction_fields(this);
+    let [
+        protocol_version,
+        schema,
+        vocabularies,
+        missing_inputs,
+        presence,
+        metadata,
+        volatile,
+        presentation,
+    ] = extraction_fields(this);
     [
         protocol_version,
         schema,

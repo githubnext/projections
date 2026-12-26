@@ -373,7 +373,7 @@ paired with the declaration's `path`, it keys the runner's
 Some `data` only shows facts the item holds elsewhere, such as text formatted
 from them. A difference in such a field on a matched pair is never a change,
 whether both versions have it or only one does
-([decision 0052](../../.decisions/0052-presentation-data.md)). It names a whole
+([decision 0074](../../.decisions/0074-presentation-data.md)). It names a whole
 top-level `data` field, never a path inside one, and it is declared by whoever
 owns the field:
 

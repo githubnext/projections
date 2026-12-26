@@ -79,7 +79,7 @@ function fieldsSchema(fields: Readonly<Record<string, FieldRule>>, schema: Domai
   }
 }
 
-/** How a published schema marks a presentation field (decision 0052). */
+/** How a published schema marks a presentation field (decision 0074). */
 const presentationNote = 'Presentation: a difference in it is never a change.'
 
 /** What one rule requires of an item's `data`. */

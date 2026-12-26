@@ -54,7 +54,7 @@ export type Shape =
 /**
  * A field's type, whether every item must carry it, and what it means. Nullable fields are optional. A top-level field
  * marked `presentation` only shows facts the item holds elsewhere, so a difference in it is never a change (decision
- * 0052); a record's own fields can't be marked.
+ * 0074); a record's own fields can't be marked.
  */
 export type FieldRule =
   | (Exclude<Shape, {type: 'nullable-string'}> & {required?: true; presentation?: true; description: string})

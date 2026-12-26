@@ -62,7 +62,7 @@ pub struct Field {
     pub field_type: FieldType,
     pub required: bool,
     /// Whether the field only shows facts the item holds elsewhere, so a
-    /// difference in it is never a change (decision 0052). Only a rule's
+    /// difference in it is never a change (decision 0074). Only a rule's
     /// top-level fields are marked.
     pub presentation: bool,
 }

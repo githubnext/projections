@@ -1468,7 +1468,7 @@ extraction), by the Engine's rule: a field is presentation for a pair when it is
 interface PresentationFields
 ```
 
-Which `data` fields a comparison never counts as changed (decision 0052): those that only show facts the item holds
+Which `data` fields a comparison never counts as changed (decision 0074): those that only show facts the item holds
 elsewhere. Read them like any data; just don't report a difference in one as a change.
 
 | Member | Signature | Description |

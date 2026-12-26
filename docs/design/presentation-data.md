@@ -2,7 +2,7 @@
 
 Status: accepted, including the owner's sign-off on the new SDK concept
 (decision [0035](../../.decisions/0035-sdk-functions-for-built-ins.md)).
-Decision: [0052](../../.decisions/0052-presentation-data.md).
+Decision: [0074](../../.decisions/0074-presentation-data.md).
 
 ## The problem
 
@@ -249,7 +249,7 @@ Once this lands, #1360 rebases onto it:
   (`an_api_declarations_written_form_is_never_a_change_of_its_own` and the
   comparator's `a_declarations_written_form_is_presentation_never_a_change`).
   They now exercise the schema flag.
-- 0049 and `signature-pieces.md` point to 0052 instead of saying "change
+- 0049 and `signature-pieces.md` point to 0074 instead of saying "change
   detection ignores it".
 - The api renderer's `drawnByRow` keeps `signature` and `attributes`, which are
   drawn elsewhere and aren't presentation. It gets `written` from
@@ -263,7 +263,7 @@ Once this lands, #1360 rebases onto it:
      skips in comparison, integrity and rerun.
    - SDK types in all five SDKs, and the renderer SDK helper.
    - Kit data rows.
-   - Decision 0052, docs and a changelog fragment.
+   - Decision 0074, docs and a changelog fragment.
    - A failing-input test for every rule, and for the semantics: a both-sided
      difference, a one-sided difference, a rerun reported as beyond, and the
      digest including presentation.

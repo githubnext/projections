@@ -1,4 +1,4 @@
-//! Presentation data (decision 0052): whole top-level `data` fields that only
+//! Presentation data (decision 0074): whole top-level `data` fields that only
 //! show facts the item holds elsewhere, such as `api/v0`'s `written`. A
 //! difference in one on a matched item is never a change, on both sides or one.
 //!

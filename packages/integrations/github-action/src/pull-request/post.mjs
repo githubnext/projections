@@ -12,7 +12,7 @@ import {prArtifactLinks} from './artifacts.mjs'
 import {missingReason} from './base-state.mjs'
 import {checkIndex, comparisonComment, comparisonMarker, shownState} from './comment.mjs'
 import {comparisonIdentity, shownIdentity} from './identity.mjs'
-import {baseRunPages, comparisonIndex, notable, stackedRuns} from './lib.mjs'
+import {baseRunPages, comparisonIndex, headRunPages, notable, stackedRuns} from './lib.mjs'
 import {commentAction, comparisonRank, newerInput, shownRank} from './ranking.mjs'
 
 const environment = process.env
@@ -112,7 +112,8 @@ async function currentInputs(current) {
   const ownRuns = await readable(() =>
     client.list(`/actions/workflows/${workflowId}/runs?head_sha=${current.head.sha}&event=pull_request`, {
       key: 'workflow_runs',
-      limit: baseRunPages,
+      // As many as compare looks through for the pull request's newest run with an artifact (run-artifacts.mjs).
+      limit: headRunPages,
     }),
   )
   const own = {

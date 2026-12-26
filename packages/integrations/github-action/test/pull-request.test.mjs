@@ -539,6 +539,57 @@ test("a late re-run of an older base commit reads the branch's runs back to its 
   }
 })
 
+test("a base branch run's completion finds a pull request's run in its window behind a page of newer ones", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+  try {
+    const own = {full_name: repository}
+    const [pushed, next] = [sha('b'), sha('d')]
+    api.state.commits.set(pushed, [])
+    api.state.commits.set(next, [pushed])
+    const push = (id, head) => ({
+      id,
+      event: 'push',
+      head_sha: head,
+      head_branch: 'main',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+    })
+    api.state.runs.push(push(400, next))
+    const head = 'ab'.repeat(20)
+    const merge = 'cd'.repeat(20)
+    api.state.commits.set(merge, [next, head])
+    api.state.pulls.set(5, {number: 5, head: {sha: head, ref: 'change-5', repo: own}, base: {ref: 'main'}, merge_commit_sha: merge})
+    const run = id => ({
+      id,
+      event: 'pull_request',
+      head_sha: head,
+      head_branch: 'change-5',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      pull_requests: [{number: 5}],
+    })
+    // Run 250 was made while the branch was at the pushed commit; 100 newer runs, made once it had moved on, failed.
+    api.state.runs.push(run(250), ...Array.from({length: 100}, (_, index) => run(1000 + index)))
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...push(200, pushed)}}))
+    const planned = await script('pull-request/plan.mjs', {
+      GITHUB_API_URL: api.url,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_EVENT_PATH: eventPath,
+      GH_TOKEN: 'read-token',
+      RUNNER_TEMP: directory,
+    })
+    assert.equal(planned.status, 0, planned.stderr)
+    assert.deepEqual(JSON.parse(planned.outputs.runs), [{run: 1099, number: 5}])
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 test("a pull request run's completion plans itself and, up to the cap, the pull requests stacked on it", async () => {
   const api = await fakeGitHub(repository)
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))

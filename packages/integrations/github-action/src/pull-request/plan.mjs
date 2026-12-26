@@ -21,7 +21,7 @@
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
-import {annotation, baseRunPages, branchRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
+import {annotation, baseRunPages, branchRunPages, headRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
 import {listsOnly} from './workflow-runs.mjs'
 
 const environment = process.env
@@ -162,7 +162,8 @@ async function waiting() {
       `/actions/workflows/${triggering.workflow_id}/runs?head_sha=${head}&event=pull_request&status=completed`,
       {
         key: 'workflow_runs',
-        limit: 1,
+        // As many as compare looks through for its newest with an artifact (run-artifacts.mjs).
+        limit: headRunPages,
       },
     )
     // This pull request's: its head repository and branch, and its number alone where the run lists its pull requests

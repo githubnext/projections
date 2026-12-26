@@ -420,11 +420,10 @@ Each shared concept has a name in every SDK. A `—` cell is a deliberate gap an
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
 name the table gives it, a cell is empty, or an SDK column has no sources to
-check. It is generated, with each SDK's shared constants and messages, from the
-SDK contract
+check. `tools/sdkgen` generates it, with each SDK's shared constants and
+messages, from the SDK contract
 ([`contract.json`](../../packages/schemas/fixtures/sdk/contract.json), written
-from `packages/schemas/src/sdk.ts`) by `tools/sdkgen`, so edit the contract
-rather than the table:
+from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 
 <!-- generated: sdk-concepts -->
 <!-- prettier-ignore -->

@@ -1104,23 +1104,33 @@ function overBound(text) {
 }
 /**
  * Publishes `text`, the extractor's one document: whole, before it returns, as the process may exit next. In a file,
- * it is written to `<file>.tmp`, which must not exist, closed, then renamed to the file the runner reads.
+ * it is written to `<file>.tmp`, which must not exist, closed, then renamed to the file the runner reads; when it can't
+ * be (Node's permission model may deny writing there), it goes to stdout, as from an extractor that publishes none.
  */
 function publish(text) {
   const target = shared.result
-  if (target === void 0) {
-    writeAll(1, text)
-    return
+  if (target === void 0 || !publishedTo(target.file, text)) writeAll(1, text)
+}
+/** Whether `text` was published to `file`; nothing is left beside it when it wasn't. */
+function publishedTo(file, text) {
+  const temporary = `${file}.tmp`
+  let fd
+  try {
+    fd = openSync(temporary, 'wx', 420)
+  } catch {
+    return false
   }
-  const temporary = `${target.file}.tmp`
-  const fd = openSync(temporary, 'wx', 420)
   try {
     fchmodSync(fd, 420)
     writeAll(fd, text)
-  } finally {
+  } catch {
     closeSync(fd)
+    rmSync(temporary, {force: true})
+    return false
   }
-  renameSync(temporary, target.file)
+  closeSync(fd)
+  renameSync(temporary, file)
+  return true
 }
 // src/extractor/report.ts
 const reported = []

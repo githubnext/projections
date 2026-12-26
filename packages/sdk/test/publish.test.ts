@@ -9,7 +9,7 @@ import {test} from 'node:test'
 const sdk = JSON.stringify(new URL('../src/extractor.ts', import.meta.url).href)
 
 /** Runs `script` as an extractor given a request naming a result file of at most `maxBytes`: what it did and published. */
-function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => unknown) {
+function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => unknown, flags: string[] = []) {
   const directory = fs.mkdtempSync(join(tmpdir(), 'projections-result-'))
   const file = join(directory, 'extraction.json')
   try {
@@ -17,6 +17,7 @@ function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => 
     const child = spawnSync(
       process.execPath,
       [
+        ...flags,
         '--input-type=module',
         '-e',
         `import fs from 'node:fs'\nimport path from 'node:path'\nimport {fail, log, readRequest, result} from ${sdk}\nconst given = readRequest()\n${script}`,
@@ -58,12 +59,20 @@ test('the result file is readable by the runner, whatever the umask', {skip: pro
   assert.equal(ran.inspected, 0o644)
 })
 
-test('a failure report that cannot be published still ends the extractor, saying why on stderr', () => {
+test('a failure report that cannot be published to its file goes to stdout, and the extractor still fails', () => {
   // Its directory is gone, so its temporary file can't be created.
   const ran = extract(`fs.rmSync(path.dirname(given.toJSON().result.file), {recursive: true})\nfail('The schema has no tables')`)
   assert.equal(ran.status, 1)
-  assert.match(ran.stderr, /error: the failure report could not be published/u)
+  assert.deepEqual(JSON.parse(ran.stdout), {protocolVersion: 0, failure: {summary: 'The schema has no tables'}})
   assert.match(ran.stderr, /error: The schema has no tables/u)
+})
+
+test('an extractor that may not write the result file writes its extraction to stdout, as before', () => {
+  const ran = extract(`result({entities: [${JSON.stringify(entity)}]})`, 10_000, undefined, ['--permission', '--allow-fs-read=*'])
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.equal(ran.published, undefined)
+  assert.deepEqual(JSON.parse(ran.stdout), {protocolVersion: 0, schema: 'graph/v0', entities: [entity], relationships: []})
+  assert.deepEqual(ran.left, [])
 })
 
 test('a failure is published to the result file', () => {

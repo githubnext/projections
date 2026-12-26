@@ -69,8 +69,29 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test('the .NET packages gate packs each .NET solution with a pack check, after publishing the helper', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-dotnet-packages-'))
+  try {
+    mkdirSync(join(root, 'sdk/scripts'), {recursive: true})
+    writeFileSync(join(root, 'sdk/scripts/check-pack.mjs'), '')
+    const units = [unit('sdk', {kinds: ['dotnet']}), unit('other', {kinds: ['dotnet']})]
+    assert.equal(
+      skipOf(plan('dotnet-packages', {root, units, affected: affected(['other'], [], ['dotnet'])})),
+      'no packed .NET solution changed',
+    )
+    assert.equal(skipOf(plan('dotnet-packages', {root, units: [unit('other', {kinds: ['dotnet']})]})), 'no packed .NET solution')
+    const planned = plan('dotnet-packages', {root, units})
+    // Without a .NET SDK the gate is skipped, or a problem in CI; the commands are what runs with one.
+    if ('commands' in planned) {
+      assert.deepEqual(argvs(planned), ['node packages/extractors/dotnet-support/scripts/publish.mjs', 'node sdk/scripts/check-pack.mjs'])
+    } else assert.ok('skip' in planned || 'internal' in planned)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
 })
 
 test("the structural rules gate enforces the repository's own rules with the built CLI, except for documentation alone", () => {
@@ -469,6 +490,20 @@ test('test --filter narrows each runner to the matching tests, and needs a targe
   )
   assert.match(runs[0]?.env?.NODE_OPTIONS ?? '', /--test-name-pattern="parses"/u)
   assert.throws(() => testPlan(fixture, {filter: 'parses'}), /needs a target/u)
+})
+
+test("test runs the built-in extractors' end-to-end cases through the CLI it builds first: all of them, or one extractor's", () => {
+  const planned = (target: string) =>
+    testPlan(workspaceRoot, {target, filter: 'chi'}).runs.map(run => [run.command.argv.join(' '), run.prepares ?? ''])
+  const [runnerTests, cases] = planned('extractor-cases')
+  assert.match(runnerTests?.[0] ?? '', /^node --test tools\/scripts\/extractor-cases\/\S+\.test\.mjs/u)
+  assert.deepEqual(cases, ['node tools/scripts/extractor-cases.mjs --filter chi', 'packages/cli'])
+  assert.deepEqual(planned('packages/extractors/go-request-flows'), [
+    ['cargo test --locked -p projections-extractor-go-request-flows chi', ''],
+    ['node tools/scripts/extractor-cases.mjs --extractor go-request-flows --allow-none --filter chi', 'packages/cli'],
+  ])
+  // An extractor without cases runs its crate's tests alone.
+  assert.equal(planned('packages/extractors/sql-schema').length, 1)
 })
 
 test("test: a failed build of out-of-date output fails the run with the build's problems, and the tests never run", async () => {

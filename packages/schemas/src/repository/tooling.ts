@@ -111,7 +111,7 @@ const SdkCommand = Closed({
  * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
  */
 export const SdkSchema = Closed({
-  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet']),
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java']),
   title: Text,
   root: RepositoryPath,
   packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
@@ -193,6 +193,25 @@ export const NoticesSchema = Closed({
     }),
   ),
 })
+
+/**
+ * `packages/extractors/sdk-dotnet/packages.json`: what each NuGet package the .NET extractor SDK packs holds, by package
+ * ID, with the release version and the commit as placeholders (docs/maintainers/nuget-publishing.md).
+ */
+export const DotnetPackagesSchema = Dictionary(
+  Closed({
+    files: Type.Array(Text, {
+      minItems: 1,
+      uniqueItems: true,
+      description: "Every file in the package, by its path in the package's archive.",
+    }),
+    nuspec: Type.Array(Type.String(), {
+      minItems: 1,
+      description: "The package's nuspec, line by line, with {version} and {commit} for the release's.",
+    }),
+  }),
+  {propertyNames: {pattern: '^GitHubNext\\.Projections\\.[A-Za-z0-9.]+$'}, description: 'Each package, by its ID.'},
+)
 
 /** `tools/scripts/check-machines/baseline.json`: the lifecycle findings each file may still have, which only shrink. */
 export const MachinesBaselineSchema = Dictionary(Type.Integer({minimum: 1}), {

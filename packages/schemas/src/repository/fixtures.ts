@@ -19,6 +19,33 @@ export const VscodeThemeSchema = Closed({
   variables: Dictionary(Type.String(), {propertyNames: {pattern: '^--vscode-'}, minProperties: 1}),
 })
 
+/** A built-in extractor's end-to-end case's repository, or its two (packages/extractors/<id>/tests/cases/<case>/). */
+const CaseRepository = Type.String({minLength: 1, description: "A path relative to the case's directory, inside the extractor's tests/."})
+
+/**
+ * `packages/extractors/<id>/tests/cases/<case>/case.yaml`: a built-in extractor's end-to-end case, which
+ * tools/scripts/extractor-cases.mjs runs through the CLI (packages/extractors/README.md#end-to-end-cases).
+ */
+export const ExtractorCaseSchema = Closed({
+  description: Text,
+  requires: Type.Optional(
+    Type.Array(Type.String({pattern: '^(go|python|java|dotnet|node)(\\s*>=\\s*[0-9]+(\\.[0-9]+)*)?$'}), {
+      description: 'The toolchains it needs, each alone or with its oldest version (go>=1.24).',
+    }),
+  ),
+  trust: Type.Optional(Type.Boolean({description: 'Run it with --trust.'})),
+  inputs: Type.Optional(published('definition', '#/properties/inputs')),
+  execution: Type.Optional(published('definition', '#/properties/execution')),
+  repository: Type.Optional(Type.Union([CaseRepository, Closed({before: CaseRepository, after: CaseRepository})])),
+  expected: Type.Optional(Type.Union([Closed({extraction: Text}), Closed({before: Text, after: Text})])),
+})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-failure.json`: the failure a case expects. */
+export const ExtractorCaseFailureSchema = Closed({code: Text, summary: Type.String(), first: Type.Optional(Type.String())})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-warnings.json`: the warnings a case expects. */
+export const ExtractorCaseWarningsSchema = Type.Array(Type.String(), {minItems: 1})
+
 /** `examples/extractors/*\/test/cases.json`: each fixture a sample extractor runs on, with the definition inputs. */
 export const ExampleCasesSchema = Type.Array(
   Closed({name: Type.String({pattern: '^[a-z0-9][a-z0-9-]*$'}), inputs: published('definition', '#/properties/inputs')}),
@@ -333,7 +360,7 @@ export const ExtractorHelpersSchema = Closed({
 
 const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
 const Kebab = Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'})
-const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet'])
+const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java'])
 const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
 
 /**
@@ -357,7 +384,7 @@ export const SdkContractSchema = Closed({
   ),
   concepts: Type.Array(
     Type.Union([
-      Closed({concept: Text, cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell})}),
+      Closed({concept: Text, cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell, java: Cell})}),
       Closed({
         concept: Text,
         constants: Type.Array(Camel, {minItems: 1}),
@@ -368,6 +395,7 @@ export const SdkContractSchema = Closed({
             rust: Type.Optional(Text),
             go: Type.Optional(Text),
             dotnet: Type.Optional(Text),
+            java: Type.Optional(Text),
           }),
         ),
       }),
@@ -406,6 +434,7 @@ export const SdkGapsSchema = Closed({
     rust: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     go: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     dotnet: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    java: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
   }),
 })
 
@@ -418,4 +447,25 @@ export const SdkCasesSchema = Closed({
   version: Type.Literal(0),
   description: Text,
   cases: Type.Array(Type.Object({id: Id}, {additionalProperties: true}), {minItems: 1}),
+})
+
+/**
+ * `packages/schemas/fixtures/pep440-versions.json`: PEP 440 versions, whose changes the CLI's sweep
+ * (`sweep::versions::version_only`) takes as only moving versions and the dependencies renderer (`compareVersions` and
+ * `versionBump`) orders alike. `order` runs from oldest to newest; each change expects its `direction` and `bump`.
+ */
+export const Pep440VersionsSchema = Closed({
+  version: Type.Literal(0),
+  description: Text,
+  order: Type.Array(Text, {minItems: 2}),
+  changes: Type.Array(
+    Closed({
+      id: Id,
+      before: Text,
+      after: Text,
+      direction: Type.Enum(['upgraded', 'downgraded']),
+      bump: Type.Enum(['major', 'minor', 'patch', 'prerelease']),
+    }),
+    {minItems: 1},
+  ),
 })

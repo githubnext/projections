@@ -210,6 +210,8 @@ impl Runner {
             }
             thread::sleep(Duration::from_millis(5));
         };
+        // Stopped by the runner, it never published: a container's processes may still be writing until it is removed.
+        let stopped = child.1;
         if !child.1 {
             stop_child_group(&mut child)?;
             child.1 = true;
@@ -219,7 +221,8 @@ impl Runner {
         let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
-        let (printed, unpublished) = super::result_file::settle(bounds.result, &mut read, bounds.log, succeeded, || program_name(argv));
+        let result = bounds.result.filter(|_| !stopped);
+        let (printed, unpublished) = super::result_file::settle(result, &mut read, bounds.log, succeeded, || program_name(argv));
         if let Some(error) = unpublished {
             failure.get_or_insert(error);
         }

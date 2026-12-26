@@ -272,6 +272,31 @@ fn a_revision_before_the_manifest_a_glob_scope_declares_is_absent() {
 }
 
 #[test]
+fn named_packages_with_the_manifest_outside_the_scope_fail_rather_than_read_as_absent() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::create_dir_all(root.join("lib/acme")).unwrap();
+    fs::write(root.join("lib/acme/__init__.py"), "X = 1\n").unwrap();
+    // The scope holds the package but not the manifest, so the revision's manifest can't be told missing.
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "api", "definition": {"id": "api", "extractor": ID, "inputs": {"packages": ["acme"]}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root,
+            "project": "",
+            "scope": ["lib"],
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap();
+    let error = testing::extract(&cx, collect).unwrap_err();
+    assert!(format!("{error:#}").contains("outside its declared scope"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn an_application_without_a_package_fails_and_names_the_input_that_fixes_it() {
     let root = scratch();
     fs::write(root.join(PYPROJECT), "[project]\nname = \"site\"\n").unwrap();

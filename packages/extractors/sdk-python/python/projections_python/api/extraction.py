@@ -81,7 +81,7 @@ class Api:
         manifest_path = _join(self.root, PYPROJECT)
         files = self.files()
         # The manifest is the subject: a revision without it (before the project was added) has no API.
-        exists = self.request.subject_exists(manifest_path) if not self.names else _exists(manifest_path, files)
+        exists = self.request.subject_exists(manifest_path) if not self.names else _exists_in_scope(self.request, manifest_path, files)
         if exists:
             try:
                 text = self.request.read_text(manifest_path)
@@ -273,6 +273,22 @@ def _signed(entity: dict[str, Any]) -> bool:
     """Whether the declaration `entity` has its signature, as `api/v0` requires."""
     data = entity.get("data")
     return isinstance(data, dict) and isinstance(data.get("signature"), str)
+
+
+def _exists_in_scope(request: Any, path: str, files: list[str]) -> bool:
+    """Whether `path` is one of `files` or a folder holding some, failing when it is outside the declared scope, whose
+    files aren't listed, so it can't be told missing (as the Rust SDK's `exists` fails)."""
+    scope = request.repository.get("scope")
+    normalized = request.repository_path(path)
+    if scope is not None and not any(
+        entry == "" or normalized == entry or normalized.startswith(f"{entry}/") for entry in scope
+    ):
+        raise Failure(
+            f"The extractor read {normalized}, outside its declared scope ({', '.join(scope)}); declare it in the "
+            "definition's scope",
+            {"message": "The revision's files outside the scope aren't listed, so it can't be told missing", "path": path},
+        )
+    return _exists(path, files)
 
 
 def _exists(path: str, files: list[str]) -> bool:

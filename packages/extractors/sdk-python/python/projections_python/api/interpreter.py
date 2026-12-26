@@ -82,7 +82,24 @@ def _on_path(program: str, path: str | None) -> list[str]:
         names.append(f"{program}.exe")
     return [
         candidate
-        for directory in path.split(os.pathsep)
+        for directory in _split_path(path, os.name == "nt")
         for candidate in (os.path.abspath(os.path.join(directory, name)) for name in names)
         if os.path.isfile(candidate)
     ]
+
+
+def _split_path(path: str, windows: bool) -> list[str]:
+    """The directories of the search path `path`, as Rust's `std::env::split_paths` reads them: on Windows, separated by
+    `;` outside double quotes, which are removed (`"C:\\Program Files\\Python"`); elsewhere, by `:`."""
+    if not windows:
+        return path.split(":")
+    directories, current, quoted = [], "", False
+    for character in path:
+        if character == '"':
+            quoted = not quoted
+        elif character == ";" and not quoted:
+            directories.append(current)
+            current = ""
+        else:
+            current += character
+    return [*directories, current]

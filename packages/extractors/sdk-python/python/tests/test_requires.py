@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, resolve
+from projections_python.api.interpreter import InterpreterError, _split_path, resolve
 from projections_python.api.requires import Requirement, declared, oldest, unmet
 
 
@@ -115,6 +115,13 @@ class InterpreterTest(unittest.TestCase):
                 os.symlink(repository, os.path.join(scratch, "alias"))
                 with self.assertRaises(InterpreterError):
                     resolve("python3", os.path.join(scratch, "alias", ".venv", "bin"), repositories)
+
+    def test_a_windows_search_path_drops_its_quotes_as_rust_does(self):
+        self.assertEqual(
+            _split_path('C:\\Windows;"C:\\Program Files\\Python";"D:\\a;b";', True),
+            ["C:\\Windows", "C:\\Program Files\\Python", "D:\\a;b", ""],
+        )
+        self.assertEqual(_split_path('/usr/bin:"/opt/x"', False), ["/usr/bin", '"/opt/x"'])
 
     def test_a_relative_path_entry_is_checked_and_returned_as_the_absolute_file_it_names(self):
         with tempfile.TemporaryDirectory() as scratch:

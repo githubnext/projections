@@ -47,6 +47,9 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
     // `@=<version>`, its `%` and `#` percent-encoded.
     ("workspace-dependencies", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).

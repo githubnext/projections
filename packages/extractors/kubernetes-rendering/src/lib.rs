@@ -336,7 +336,9 @@ fn values_files(cx: &Context, given: &str) -> Result<Vec<String>> {
     }
     let pattern = given.trim_start_matches("./");
     let glob = projections_extractor_sdk::glob(pattern).map_err(|error| invalid("inputs.helm.values", error))?;
-    let matched: Vec<String> = cx.files()?.iter().filter(|file| glob.is_match(file)).cloned().collect();
+    let mut matched: Vec<String> = cx.files()?.iter().filter(|file| glob.is_match(file)).cloned().collect();
+    // In byte order, whatever order the revision lists its files in: Helm's precedence follows it.
+    matched.sort();
     if matched.is_empty() {
         cx.missing_input(given);
     }
@@ -443,6 +445,17 @@ mod tests {
     fn values_globs_are_relevance_globs() {
         let hints = relevance(&json!({"helm": {"chart": "charts/app", "values": ["envs/*-values.yaml"]}}));
         assert!(hints.contains(&"envs/*-values.yaml".to_owned()), "{hints:?}");
+    }
+
+    #[test]
+    fn a_values_glob_names_its_files_in_byte_order() {
+        let root = Scratch::temporary("values-order").unwrap();
+        let definition = json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {}});
+        let cx = testing::context(&root.0, definition).with_files(vec!["ci/b-values.yaml".into(), "ci/a-values.yaml".into()]);
+        assert_eq!(
+            values_files(&cx, "ci/*-values.yaml").unwrap(),
+            ["ci/a-values.yaml", "ci/b-values.yaml"]
+        );
     }
 
     #[test]

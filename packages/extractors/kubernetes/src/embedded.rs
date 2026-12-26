@@ -40,15 +40,16 @@ pub(crate) fn embedded(name: &str, text: &str) -> Option<Value> {
     (mapping && depth(&parsed) <= DEEPEST_EMBEDDED).then(|| redacted(parsed))
 }
 
-/// `value` with each mapping or list under a secret-sounding key ([`sensitive_name`]: `credentials`, `tokens`) replaced
-/// by [`SENSITIVE`] whole, so neither what it holds nor the names of its fields and items is read as fields.
+/// `value` with each mapping, list or boolean under a secret-sounding key ([`sensitive_name`]: `credentials`, `tokens`,
+/// `clientSecret`) replaced by [`SENSITIVE`] whole, so neither what it holds nor the names of its fields and items is read as fields.
 fn redacted(value: Value) -> Value {
     match value {
         Value::Object(fields) => Value::Object(
             fields
                 .into_iter()
                 .map(|(key, value)| {
-                    let hidden = sensitive_name(&key) && (value.is_object() || value.is_array());
+                    // A boolean too, which the fields read later keep as it is, unlike a string or a number.
+                    let hidden = sensitive_name(&key) && (value.is_object() || value.is_array() || value.is_boolean());
                     let value = if hidden { json!(SENSITIVE) } else { redacted(value) };
                     (key, value)
                 })
@@ -109,6 +110,10 @@ mod tests {
             "{nested:?}"
         );
         assert!(nested.values().all(|value| value != "hunter2" && value != "abc"), "{nested:?}");
+        // So is a boolean under one, which is read as it is otherwise.
+        let flagged = config(json!({"config": "sso:\n  clientSecret: true\n  enabled: true\n"}));
+        assert_eq!(flagged["data.config.sso.clientSecret"], SENSITIVE);
+        assert_eq!(flagged["data.config.sso.enabled"], true);
         assert_eq!(read["data[app.json].retries"], 3);
         assert_eq!(read["data[app.json].servers[a].port"], 80);
         assert!(!read.contains_key("data.config"), "{read:?}");

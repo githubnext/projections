@@ -225,15 +225,16 @@ fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
     found
 }
 
-/// The version the lock `locked` pins each of `listing` at. Helm writes a lock in the order the chart lists its
-/// dependencies, so they're paired in order where the names agree, which tells apart two aliases of one chart at
-/// different versions; otherwise by name.
-fn pins<'a>(listing: &[Dependency], locked: &'a [Dependency]) -> Vec<Option<&'a String>> {
+/// The lock `locked`'s entry for each of `listing`: the version it pins, and the repository Helm builds it from, which
+/// is the lock's, whatever `Chart.yaml` says. Helm writes a lock in the order the chart lists its dependencies, so
+/// they're paired in order where the names agree, which tells apart two aliases of one chart at different versions;
+/// otherwise by name.
+fn pins<'a>(listing: &[Dependency], locked: &'a [Dependency]) -> Vec<Option<&'a Dependency>> {
     let in_order = locked.len() == listing.len() && locked.iter().zip(listing).all(|(pin, dependency)| pin.name == dependency.name);
     if in_order {
-        return locked.iter().map(|pin| Some(&pin.version)).collect();
+        return locked.iter().map(Some).collect();
     }
-    let by_name: BTreeMap<&str, &String> = locked.iter().map(|pin| (pin.name.as_str(), &pin.version)).collect();
+    let by_name: BTreeMap<&str, &Dependency> = locked.iter().map(|pin| (pin.name.as_str(), pin)).collect();
     listing
         .iter()
         .map(|dependency| by_name.get(dependency.name.as_str()).copied())
@@ -261,12 +262,16 @@ pub fn needs(directory: &Path) -> Needs {
     };
     for (mut dependency, pin) in listing.clone().into_iter().zip(pins) {
         if let Some(pin) = pin {
-            dependency.version.clone_from(pin);
+            dependency.version.clone_from(&pin.version);
+            // Helm builds from where the lock says, so that is what fetching and the repository's bounds are about.
+            if !pin.repository.is_empty() {
+                dependency.repository.clone_from(&pin.repository);
+            }
         }
         needs.listed.push(dependency.clone());
         match vendored.get(&dependency.name) {
             None => needs.absent.push(dependency),
-            Some(versions) if pin.is_some_and(|pin| !versions.contains(pin)) => needs.outdated.push(dependency),
+            Some(versions) if pin.is_some_and(|pin| !versions.contains(&pin.version)) => needs.outdated.push(dependency),
             Some(_) => {}
         }
     }
@@ -383,6 +388,24 @@ mod tests {
             needs.outdated.iter().map(Dependency::described).collect::<Vec<_>>(),
             ["redis 1.0.0"]
         );
+    }
+
+    #[test]
+    fn a_dependency_is_fetched_from_where_its_lock_says() {
+        // Helm builds from the lock's repository, so a local one in Chart.yaml locked to a registry is a remote fetch.
+        let chart = chart_of(&[
+            (
+                "Chart.yaml",
+                "name: app\ndependencies:\n  - name: common\n    version: 1.0.0\n    repository: file://../common\n",
+            ),
+            (
+                "Chart.lock",
+                "dependencies:\n  - name: common\n    version: 1.0.0\n    repository: oci://registry.example/charts\n",
+            ),
+        ]);
+        let listed = needs(&chart.0).listed;
+        assert_eq!(listed[0].repository, "oci://registry.example/charts");
+        assert!(listed[0].remote() && !listed[0].local());
     }
 
     #[test]

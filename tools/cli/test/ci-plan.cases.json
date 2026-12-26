@@ -438,6 +438,23 @@
       }
     },
     {
+      "name": "The Java libraries that read a revision run the platforms without a label, macOS's checks among them, where the SDK refuses their reads before Java 24 and their tests assert it",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-java/spring/src/test/java/com/githubnext/projections/extractors/spring/GoldenTest.java",
+        "packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/SpringDi.java",
+        "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java"
+      ],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "windows-node": true
+        }
+      }
+    },
+    {
       "name": "A changed code file with OS-conditional code runs the platforms",
       "each": true,
       "files": ["packages/cli/src/footprint.rs", "packages/cli/test/binary.mjs"],
@@ -456,7 +473,8 @@
         "packages/cli/src/main.rs",
         "packages/cli/src/doctor.rs",
         "packages/engine/src/lib.rs",
-        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/Json.java"
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/Json.java",
+        "packages/extractors/sdk-java/spring/README.md"
       ],
       "expect": {
         "platforms": false,

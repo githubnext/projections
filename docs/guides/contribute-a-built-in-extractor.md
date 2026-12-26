@@ -362,6 +362,13 @@ ecosystem's tool would fetch something, run it in a mode that doesn't. When what
 it would fetch isn't installed, fail with a message that names it and says to
 run the projection after the project's install step.
 
+URLs read from a repository are inert text: never fetch, open or resolve them,
+and never render them as links or resource references. This is separate from
+explicitly remote actions. A loopback canary exercises files-only built-ins, and
+the network check rejects network and process dependencies and source APIs in
+those extractors and their libraries. Exceptions need a documented reason in the
+check.
+
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
 Azure what a deployment would change. A mode like that runs only with `--trust`
 and a definition that says `"execution": {"network": true}`, so the repository
@@ -474,15 +481,9 @@ revisions (`v1/` and `v2/`) so a comparison exercises each kind of change.
   subject is present), the missing-input case in
   `packages/cli/tests/extractors.rs`, and the extractor list in
   `packages/cli/test/cli.test.mjs`.
-- **Native tests**, when it runs a toolchain. Ordinary tests never run ecosystem
-  tools. An opt-in native suite does, and fails rather than skips when a tool is
-  missing ([runner coverage](../maintainers/runner-coverage.md)).
-- **The real thing**, when it re-implements what a tool does rather than running
-  it. A suite that runs the same input through the tool and compares its result
-  with the model finds the cases nobody thought to write a golden for, as
-  `sql-schema`'s real-database suite does with PostgreSQL and SQLite
-  ([its README](../../packages/extractors/sql-schema/README.md#against-real-databases)).
-  Run it before review when you change what the model does.
+- **Native tests**, when it runs or re-implements a tool (as `sql-schema`'s
+  database suite does): only opt-in suites run tools, failing, not skipping,
+  when one is missing ([runner coverage](../maintainers/runner-coverage.md)).
 
 No line or branch coverage threshold applies to extractor crates today. The
 built-in rules comparators (comparators written as rule files) do have one: if

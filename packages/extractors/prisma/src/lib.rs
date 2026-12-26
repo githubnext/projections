@@ -9,8 +9,8 @@
 //! ([`STAGE_ENTITIES`]) draws it and [`conventions()`] ([`STAGE_CONVENTIONS`]) draws the definition's
 //! [`conventions`](mod@conventions) on it ([`Options::conventions`]). Each block, field
 //! and enum value keeps its documentation comments (`/// text`), where teams write their conventions, since Prisma
-//! accepts no attributes of their own. A team's conventions are data in the definition (tier 1), CEL hooks (tier 2) or
-//! stages of its own (tier 3): one after [`STAGE_ENTITIES`] can read the model's docs and annotate the entities they
+//! accepts no attributes of their own. A team's conventions are data in the definition or stages of its
+//! own: one after [`STAGE_ENTITIES`] can read the model's docs and annotate the entities they
 //! are drawn as ([`table_id`], [`column_id`], [`enum_id`]). [`main`] runs a composition as an extractor.
 //!
 //! ```no_run
@@ -176,11 +176,6 @@ pub struct Database<'c> {
     pub relationships: Vec<Value>,
     /// More metadata of the extraction, beside its framework, authority, sources and limitations.
     pub metadata: Map<String, Value>,
-    /// The cost budget the extraction's convention hooks share, whether the definition's or stages of the library's.
-    pub budget: std::sync::Arc<conventions::Meter>,
-    /// The entities as the stages before the conventions drew them, which every hook sees as `entity`, so one
-    /// convention's data never changes another's: kept by the first convention that runs.
-    pub drawn: Option<Vec<Value>>,
     /// Whether [`Database::sources`] is a Prisma 8 project's contract, found by the files stage for its schema.
     prisma_8: bool,
     /// The Prisma 8 contract, parsed by the parse stage.
@@ -198,8 +193,6 @@ impl<'c> Database<'c> {
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
-            budget: conventions::Meter::new(conventions::DEFAULT_BUDGET),
-            drawn: None,
             prisma_8: false,
             contract: None,
         }

@@ -257,12 +257,12 @@ func (r *resolver) resolve(file *File, qualifier, name string) (Key, bool) {
 
 // packageDirectory is the directory of the package an import path names, with r's modules and directories.
 func (r *resolver) packageDirectory(path string) (string, bool) {
-	return packageDirectory(path, r.modules, r.sortedDirectories())
+	return packageDirectory(path, r.modules, r.directories)
 }
 
 // packageDirectory is the directory of the package an import path names: under the module of modules whose path it
-// starts with (the longest such), else the directory of directories (in byte order) the import path ends with, the
-// longest such.
+// starts with (the longest such), else the directory of directories the import path ends with, the longest such (one
+// of a length, so their order doesn't matter).
 func packageDirectory(path string, modules []Module, directories []string) (string, bool) {
 	var module *Module
 	for i := range modules {
@@ -289,11 +289,4 @@ func packageDirectory(path string, modules []Module, directories []string) (stri
 		}
 	}
 	return found, ok
-}
-
-// sortedDirectories are the directories of the files read, in byte order.
-func (r *resolver) sortedDirectories() []string {
-	directories := slices.Clone(r.directories)
-	slices.Sort(directories)
-	return directories
 }

@@ -2,7 +2,7 @@ import type {ReactNode} from 'react'
 import {fieldLines, type ComparisonModel} from '@githubnext/projections-sdk/kit'
 import {EntityCard, Fact, Facts, Swatch, ValueChange} from '@githubnext/projections-sdk/kit/react'
 import {OTHER_KIND_WORDS, OTHER_NOTE_KINDS, SEGMENTS, type Segment} from './constants.js'
-import {breakdownOf, lines, percent, type Breakdown} from './data.js'
+import {breakdownOf, drawnChanged, lines, percent, type Breakdown} from './data.js'
 import {StackedBar} from './bar.js'
 
 type Count = 'product' | 'test' | 'other' | 'proved' | 'mutationChecked' | 'propertyTested'
@@ -37,6 +37,8 @@ export interface CardProps {
   /** Diff mode: the change the card marks, and the Before bar drawn over the After one. */
   mark?: Parameters<typeof EntityCard>[0]['mark']
   label: string
+  /** The project's totals rather than an area: named in words, not as a path, its bars captioned Before and After. */
+  whole?: boolean
   emphasis: number
   presence?: number
   selected: boolean
@@ -54,6 +56,13 @@ function otherNote(b: Breakdown): string | undefined {
     .join(', ')
 }
 
+/** A bar's name beside it, on the project's card, where the two bars it draws need telling apart. */
+const BarCaption = ({children}: {children: string}) => (
+  <span className="cb-caption" aria-hidden="true">
+    {children}
+  </span>
+)
+
 /** A field line's count, written as the card writes counts. */
 const countText = (text: string | undefined) => (text === undefined ? undefined : lines(Number(text)))
 
@@ -62,9 +71,10 @@ const swatch = (key: Segment['key']) => <Swatch category={key} color={`var(--pro
 
 /**
  * One area's card (or the project's): the stacked bar of its product (by verification) and test lines, then its
- * counts in a line, and how much of its product code is proved or tested beyond examples in another. A changed count
- * shows its old and new value (`ValueChange`), and so does any other changed field, by name (its languages, its other
- * lines' kinds), so a modified card always says what changed.
+ * counts in a line, its languages, and how much of its product code is proved or tested beyond examples. The languages
+ * follow the counts rather than sit under the name, so a long list never pushes a card's bar below its neighbors' in
+ * a row. A changed count shows its old and new value (`ValueChange`), and so do its languages, in their line, and any
+ * other changed field, by name (its other lines' kinds), so a modified card always says what changed.
  */
 export function BreakdownCard(props: CardProps) {
   const {row, shows, changes} = props
@@ -88,61 +98,73 @@ export function BreakdownCard(props: CardProps) {
   const languagesChanged = showsChange && before.languages.join(',') !== after.languages.join(',')
   // An area of only docs, fixtures or tooling (in both revisions) has no bar and no product or test counts to draw.
   const code = [before, after, shows].some(b => b.product || b.test)
+  // Diff mode draws the Before bar over the After one only where a drawn count changed: elsewhere the two are the same.
+  const redrawn = props.mark !== undefined && both && drawnChanged(before, after)
+  // Every count is keyed by its dot, unless it is none on both sides: a dot keys what the bar (or the legend) draws.
+  const keyed = (key: Count, segment: Segment['key']) => (before[key] || after[key] || shows[key] ? swatch(segment) : undefined)
+  const captioned = redrawn && props.whole === true
   return (
     <EntityCard
       id={props.id}
       label={props.label}
-      titleFont="code"
-      subtitle={shows.languages.join(' · ') || undefined}
+      titleFont={props.whole ? 'text' : 'code'}
       selected={props.selected}
       onSelect={props.onSelect}
       change={row}
+      statusPlacement="name"
       emphasis={props.emphasis}
       presence={props.presence}
       mark={props.mark}
     >
       <div className="cb-body" data-reserve-line={verified.length > 0 && named.length === 0 ? '' : undefined}>
         {code && (
-          <span className="cb-bars">
-            {props.mark !== undefined && both && <StackedBar breakdown={before} quiet />}
-            <StackedBar breakdown={shows} />
+          <span className="cb-bars" data-captioned={captioned ? '' : undefined}>
+            {captioned && <BarCaption>Before</BarCaption>}
+            {redrawn && <StackedBar breakdown={before} quiet label="Before" />}
+            {captioned && <BarCaption>After</BarCaption>}
+            <StackedBar breakdown={shows} label={redrawn ? 'After' : undefined} />
           </span>
         )}
         <p className="cb-line">
           {code && (
             <>
               <span className="cb-count">
-                <strong>{value('product')}</strong> product
+                {keyed('product', 'unverified')}
+                <span className="cb-figure">{value('product')}</span> product
               </span>
               <span className="cb-count">
-                {swatch('test')}
-                <strong>{value('test')}</strong> test
+                {keyed('test', 'test')}
+                <span className="cb-figure">{value('test')}</span> test
               </span>
             </>
           )}
           <span className="cb-count cb-quiet">
-            {swatch('other')}
+            {keyed('other', 'other')}
             {value('other')} other{note && ` (${note})`}
           </span>
         </p>
+        {(languagesChanged || shows.languages.length > 0) && (
+          <p className="cb-line cb-quiet cb-languages">
+            {languagesChanged ? (
+              <ValueChange variant="text" before={before.languages} after={after.languages} />
+            ) : (
+              shows.languages.join(' · ')
+            )}
+          </p>
+        )}
         {named.length > 0 && (
           <p className="cb-line cb-reserved">
             {named.map(level => (
               <span key={level.key} className="cb-count">
                 {swatch(level.key)}
-                <strong>{value(level.key)}</strong> {level.words}
+                <span className="cb-figure">{value(level.key)}</span> {level.words}
                 <span className="cb-quiet"> {percent(shows[level.key], shows.product)}</span>
               </span>
             ))}
           </p>
         )}
-        {(languagesChanged || kinds.length > 0 || rest.length > 0) && (
+        {(kinds.length > 0 || rest.length > 0) && (
           <Facts>
-            {languagesChanged && (
-              <Fact label="Languages">
-                <ValueChange variant="text" before={before.languages} after={after.languages} />
-              </Fact>
-            )}
             {kinds.map(line => (
               <Fact key={`other:${line.key}`} label={`Other, ${OTHER_KIND_WORDS[line.key] ?? line.key}`}>
                 <ValueChange variant="text" layout="inline" before={countText(line.before)} after={countText(line.after)} />

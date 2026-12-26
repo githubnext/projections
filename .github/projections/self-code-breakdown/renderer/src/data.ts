@@ -1,6 +1,6 @@
 // The code breakdown extraction's entity data, read with defaults so a partial or older extraction still draws.
 import type {Entity} from '@githubnext/projections-sdk/kit'
-import {DECIMAL_BELOW_PERCENT, HALFWAY, PER_HUNDRED, PERCENT, type Segment} from './constants.js'
+import {DECIMAL_BELOW_PERCENT, HALFWAY, PER_HUNDRED, PERCENT, SEGMENTS, type Segment} from './constants.js'
 
 export interface Breakdown {
   path: string
@@ -45,6 +45,10 @@ export const unverified = (b: Breakdown) => Math.max(0, b.product - b.proved - b
 export function segmentLines(b: Breakdown, segment: Segment): number {
   return segment.key === 'unverified' ? unverified(b) : b[segment.key]
 }
+
+/** Whether any count a bar draws (a segment's lines) differs between two breakdowns. */
+export const drawnChanged = (before: Breakdown, after: Breakdown) =>
+  SEGMENTS.some(segment => segment.key !== 'other' && segmentLines(before, segment) !== segmentLines(after, segment))
 
 /** Mixes two breakdowns' counts by `t` (0 Before, 1 After), for a bar that grows through its step. */
 export function mix(before: Breakdown, after: Breakdown, t: number): Breakdown {

@@ -156,3 +156,36 @@ test('a single extraction reserves no room for change status: no card footer ban
   assert.doesNotMatch(card(false), /pk-frame/u)
   assert.doesNotMatch(group(false), /pk-group-status/u)
 })
+
+test('a card that states its status in its name row has no footer band, is drawn neutral, and reserves its status cell', async () => {
+  const {Comparing, EntityCard} = await import('../dist/react.js')
+  const card = (state, mark) =>
+    renderToStaticMarkup(
+      createElement(
+        Comparing,
+        {value: true},
+        createElement(
+          'ul',
+          null,
+          createElement(EntityCard, {
+            id: 'a',
+            label: 'A',
+            onSelect: () => undefined,
+            change: {id: 'a', status: state},
+            mark,
+            statusPlacement: 'name',
+            emphasis: 1,
+          }),
+        ),
+      ),
+    )
+  assert.doesNotMatch(card('modified'), /pk-entity-card-foot/u)
+  assert.match(card('modified'), /class="[^"]*pk-status-in-name/u)
+  assert.match(card('modified'), /pk-entity-card-top.*pk-entity-card-status"[^>]*data-change-footer.*Modified/su)
+  // While a transition plays, an unchanged card reserves the same cell, so it lays out as a changed one does at either
+  // end; in the diff, where its change is fixed, it reserves none, and its name keeps the line.
+  assert.doesNotMatch(card('unchanged'), /pk-entity-card-foot/u)
+  assert.match(card('unchanged'), /pk-entity-card-status"[^>]*data-change-footer/u)
+  assert.doesNotMatch(card('unchanged', 'unchanged'), /pk-entity-card-status/u)
+  assert.match(card('modified', 'modified'), /pk-entity-card-status/u)
+})

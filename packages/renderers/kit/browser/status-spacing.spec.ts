@@ -134,6 +134,33 @@ test('the spacing check lets spacing beside text off whole pixels, and holds spa
   expect.soft(of('trimmed-label')).toEqual(['span.trimmed-label padding-top 3px', 'span.trimmed-label padding-bottom 3px'])
 })
 
+for (const [where, show, selector] of [
+  ["a card's name row", 'showCardStatus', '.pk-entity-card-status'],
+  ['a status cell of its own', 'showLineStatus', '.pk-change-status-line'],
+] as const) {
+  test(`a status kept to one line in ${where} stays on it, its words cut short with the whole status in its tooltip`, async ({
+    page: target,
+  }) => {
+    await target.setContent(await statusPage())
+    await target.evaluate(name => globalThis[name](), show)
+    await target.evaluate(() => document.fonts.ready)
+    await expectOneLine(target.locator(selector))
+  })
+}
+
+async function expectOneLine(cell: ReturnType<Page['locator']>) {
+  const text = cell.locator('.pk-status-text')
+  await expect(text).toHaveAttribute('title', 'Renamed, Modified')
+  const measured = await cell.evaluate(element => {
+    const parts = [...element.querySelectorAll('.pk-status-part')].map(part => part.getBoundingClientRect())
+    const box = element.getBoundingClientRect()
+    return {tops: [...new Set(parts.map(part => Math.round(part.top)))], overflows: parts.some(part => part.bottom > box.bottom + 0.5)}
+  })
+  // Both parts on one line, inside the cell: neither wraps below it.
+  expect(measured.tops).toHaveLength(1)
+  expect(measured.overflows).toBe(false)
+}
+
 /** Themes for the group meta test: the default, and one whose band gap (`space-3`) isn't three of its `space-1`. */
 const metaThemes = [
   {name: 'the default theme', css: ''},

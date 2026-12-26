@@ -136,6 +136,7 @@ export function View(props: RendererProps) {
       changes={changes}
       mark={diff ? item.mark : undefined}
       label={item.label}
+      whole={item.id === PROJECT}
       emphasis={props.emphasis(item.row)}
       presence={item.presence}
       selected={selectedId === item.id}

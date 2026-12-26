@@ -6,11 +6,14 @@ import {createElement as h} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
 import {ChangeGlyph, ChangeStatus} from '../src/react/components.js'
-import {ContentView, Group} from '../src/react/layout-components.js'
+import {ContentView, EntityCard, Group} from '../src/react/layout-components.js'
+import {Comparing} from '../src/react/shell/frame.js'
 import '../react.css'
 
 declare global {
   var showStatuses: (fontSize: string, inherit?: boolean) => void
+  var showCardStatus: () => void
+  var showLineStatus: () => void
   var showGroupMeta: () => void
 }
 
@@ -37,6 +40,48 @@ globalThis.showStatuses = (fontSize, inherit = false) => {
             ),
           ),
         }),
+      ),
+    )
+  })
+}
+
+// A narrow card renamed and changed, its status in its name row (`statusPlacement="name"`): more words than its cell holds.
+globalThis.showCardStatus = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison', style: {width: '220px'}},
+        h(Comparing, {
+          value: true,
+          children: h(
+            'ul',
+            {className: 'pk-card-grid'},
+            h(EntityCard, {
+              id: 'card',
+              label: 'engine/verified',
+              titleFont: 'code',
+              selected: false,
+              onSelect: () => undefined,
+              change: {status: 'modified', renamed: true},
+              statusPlacement: 'name',
+              emphasis: 1,
+            }),
+          ),
+        }),
+      ),
+    )
+  })
+}
+
+// A status kept to one line on its own (`ChangeStatus` `line`), renamed and changed, in a cell narrower than its words.
+globalThis.showLineStatus = () => {
+  flushSync(() => {
+    root.render(
+      h(
+        'div',
+        {className: 'pk', 'data-mode': 'comparison'},
+        h(ChangeStatus, {change: {status: 'modified', renamed: true}, emphasis: 1, line: true}),
       ),
     )
   })

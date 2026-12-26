@@ -14,6 +14,7 @@ keywords:
   - Python
   - PyPI
   - django-schema
+  - django-migrations
   - python-public-api
   - projections_django
   - githubnext-projections-django
@@ -29,6 +30,8 @@ paths:
   - "packages/extractors/django-schema/**"
   - "packages/extractors/python-public-api/**"
   - "packages/extractors/python-api/**"
+  - "packages/extractors/django-migrations/**"
+  - "packages/extractors/django/**"
   - "packages/extractors/sdk-python/**"
   - "packages/cli/build.rs"
 links:
@@ -88,8 +91,13 @@ definition twice.
   project's packages are, their modules, the Python it requires and which
   interpreter may parse it), and a test runs them and the library's copy over
   the same layouts so the two never drift.
-- `django-migrations` reads migrations without Python today, so it stays in Rust
-  until moving it, and so requiring Python, is decided.
+- `django-migrations` moves too, though it reads migrations without importing
+  them: built-ins move to their ecosystem's SDK even when that adds a runtime
+  requirement ([0067](https://github.com/githubnext/projections/pull/1844)). Its
+  core is the module `projections_django.migrations`; it runs the program with
+  the machine's Python alone and needs no `--trust`, and the Rust `django` crate
+  keeps only the rules `projections explore` finds apps with, which a test runs
+  beside the library's copy.
 
 ## Rejected alternatives
 

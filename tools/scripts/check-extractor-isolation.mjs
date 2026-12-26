@@ -34,6 +34,11 @@ const exceptions = new Map([
     'python-public-api:packages/extractors/python-support/src/lib.rs',
     "Its one tool run is the machine's Python, found outside the repository, running the built-in's program (projections_python.api), which ships with Projections: run isolated (-I -S -B) with only the granted environment, it reads the revision's files through the request and parses them with the standard library. The loopback canary skips it for the same reason.",
   ],
+  [
+    'django-migrations:packages/extractors/python-support/src/lib.rs',
+    "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
+      'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
+  ],
 ])
 
 export function filesOnly(source) {

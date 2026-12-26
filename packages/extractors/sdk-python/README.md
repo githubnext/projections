@@ -10,10 +10,10 @@ is a distribution a team installs to compose its own conventions on top of a
 built-in, rather than fork it
 ([built-ins from public parts](../../../docs/design/built-ins-from-public-parts.md)):
 
-| Directory                    | Distribution, module                                  | Built-ins                                                                        |
-| ---------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- |
-| [`django`](django/README.md) | `githubnext-projections-django`, `projections_django` | [`django-schema`](../django-schema/README.md) (`projections_django.schema`)      |
-| [`python`](python/README.md) | `githubnext-projections-python`, `projections_python` | [`python-public-api`](../python-public-api/README.md) (`projections_python.api`) |
+| Directory                    | Distribution, module                                  | Built-ins                                                                                                                                                            |
+| ---------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`django`](django/README.md) | `githubnext-projections-django`, `projections_django` | [`django-schema`](../django-schema/README.md) (`projections_django.schema`), [`django-migrations`](../django-migrations/README.md) (`projections_django.migrations`) |
+| [`python`](python/README.md) | `githubnext-projections-python`, `projections_python` | [`python-public-api`](../python-public-api/README.md) (`projections_python.api`)                                                                                     |
 
 Each built-in is a program, `cmd/<id>/main.py`, that runs its library's default
 composition, as a team's own extractor runs it with stages of its own.

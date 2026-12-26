@@ -89,11 +89,12 @@ pub(super) enum Assigned {
     Literal(Vec<Step>),
 }
 
-/// A declaration of the names from `at` by assignment, `x := …`, `x, err := …`, `var x = …`, or `x = …` beginning a
-/// line of a `var (…)` group (when `grouped`): the names, and what the first is assigned (an expression's steps or a
-/// composite literal's type, `&Store{…}`), `None` when it's neither. Not an assignment to a name declared before
-/// (`x = …`), a field (`s.db = …`), nor a later name of a list.
-pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(Vec<String>, Option<Assigned>)> {
+/// A declaration of the names from `at` by assignment, `x := …`, `x, err := …`, `a, b := x, y`, `var x = …`, or `x = …`
+/// beginning a line of a `var (…)` group (when `grouped`): the names, and what each is assigned, by position (an
+/// expression's steps or a composite literal's type, `&Store{…}`; `None` when it's neither). One expression for several
+/// names (`x, err := f()`) is the first's. Not an assignment to a name declared before (`x = …`), a field
+/// (`s.db = …`), nor a later name of a list.
+pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(Vec<String>, Vec<Option<Assigned>>)> {
     let before = previous(tokens, at);
     if before.is_some_and(|before| tokens[before].is('.') || tokens[before].is(',')) {
         return None;
@@ -115,19 +116,36 @@ pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(
     if !declared || !assigns {
         return None;
     }
-    let mut start = next(tokens, index + 1);
-    if tokens.get(start).is_some_and(|token| token.is('&')) {
-        start += 1;
-    }
-    let assigned = chain(tokens, start).map(|(steps, after)| {
-        let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
-        if literal {
-            Assigned::Literal(steps)
-        } else {
-            Assigned::Expression(steps)
+    let mut values = Vec::new();
+    let mut start = index + 1;
+    loop {
+        let (value, end) = assigned(tokens, next(tokens, start));
+        values.push(value);
+        // Another expression follows only when this one ends at a comma: one the reader can't follow ends the list.
+        match end {
+            Some(end) if values.len() < names.len() && tokens.get(end).is_some_and(|token| token.is(',')) => start = end + 1,
+            _ => break,
         }
-    });
-    Some((names, assigned))
+    }
+    Some((names, values))
+}
+
+/// What the expression from `at` assigns, and the index after it when the reader followed it to its end.
+fn assigned(tokens: &[Token], at: usize) -> (Option<Assigned>, Option<usize>) {
+    let start = if tokens.get(at).is_some_and(|token| token.is('&')) {
+        at + 1
+    } else {
+        at
+    };
+    let Some((steps, after)) = chain(tokens, start) else {
+        return (None, None);
+    };
+    let literal = tokens.get(after).is_some_and(|token| token.is('{')) && steps.len() <= 2 && steps.iter().all(|step| !step.called);
+    if literal {
+        (Some(Assigned::Literal(steps)), Some(closing(tokens, after)))
+    } else {
+        (Some(Assigned::Expression(steps)), Some(after))
+    }
 }
 
 #[cfg(test)]
@@ -171,10 +189,10 @@ mod tests {
     #[test]
     fn declarations_by_assignment() {
         let source = tokens(
-            "sess, err := a.NewSession()\ns.x = y\nz = w\nok := n == 1\nstore := &models.Store{DB: db}\nvar v = f()\nc := new(Cache)\nfor _, item := range items {}\n",
+            "sess, err := a.NewSession()\ns.x = y\nz = w\nok := n == 1\nstore := &models.Store{DB: db}\nvar v = f()\nc := new(Cache)\nfor _, item := range items {}\np, q, r := u, &Store{}, t.Get()\nm, o := k + 1, w\n",
         );
         let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
-        let expression = |names: &[(&str, bool)]| Some(Assigned::Expression(steps(names)));
+        let expression = |names: &[(&str, bool)]| vec![Some(Assigned::Expression(steps(names)))];
         assert_eq!(
             assignment(&source, at("sess"), false),
             Some((
@@ -193,7 +211,7 @@ mod tests {
             assignment(&source, at("store"), false),
             Some((
                 vec!["store".to_owned()],
-                Some(Assigned::Literal(steps(&[("models", false), ("Store", false)])))
+                vec![Some(Assigned::Literal(steps(&[("models", false), ("Store", false)])))]
             ))
         );
         assert_eq!(
@@ -208,13 +226,25 @@ mod tests {
             assignment(&source, at("_"), false).map(|(names, _)| names),
             Some(vec!["_".to_owned(), "item".to_owned()])
         );
+        // Each of several expressions is its name's; one the reader can't follow to its end, the last it reads.
+        let (names, values) = assignment(&source, at("p"), false).unwrap();
+        assert_eq!(names, ["p", "q", "r"]);
+        assert_eq!(
+            values,
+            [
+                Some(Assigned::Expression(steps(&[("u", false)]))),
+                Some(Assigned::Literal(steps(&[("Store", false)]))),
+                Some(Assigned::Expression(steps(&[("t", false), ("Get", true)]))),
+            ]
+        );
+        assert_eq!(assignment(&source, at("m"), false).unwrap().1.len(), 1);
     }
 
     #[test]
     fn a_var_group_s_specs_declare() {
         let source = tokens("var (\n\tdb, err = gorm.Open(d)\n)\nx = y\n");
         let at = |name: &str| source.iter().position(|token| token.is_ident(name)).unwrap();
-        let open = Some(Assigned::Expression(steps(&[("gorm", false), ("Open", true)])));
+        let open = vec![Some(Assigned::Expression(steps(&[("gorm", false), ("Open", true)])))];
         assert_eq!(
             assignment(&source, at("db"), true),
             Some((vec!["db".to_owned(), "err".to_owned()], open))

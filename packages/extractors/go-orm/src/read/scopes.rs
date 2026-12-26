@@ -23,7 +23,7 @@ pub(super) struct Scopes {
     /// Each block's enclosing block, by its index: `None` for the package.
     pub(super) parents: Vec<Option<usize>>,
     open: Vec<usize>,
-    /// The blocks opened at a `func` or statement keyword, by the index of the brace that opens their bodies.
+    /// The blocks opened at a `func` or statement keyword, by the index of the brace that opens their bodies, until it.
     bodies: BTreeMap<usize, usize>,
     /// The blocks of `switch` and `select` bodies, and of their clauses.
     switches: BTreeSet<usize>,
@@ -40,8 +40,10 @@ impl Scopes {
     /// Visits the token at `at`.
     pub(super) fn visit(&mut self, tokens: &[Token], at: usize) {
         match &tokens[at].kind {
+            // A function's or statement's body: its block is open since its keyword.
+            Kind::Punct('{') if self.bodies.remove(&at).is_some() => {}
             Kind::Punct('{') => {
-                let block = self.bodies.remove(&at).unwrap_or_else(|| self.block());
+                let block = self.block();
                 let after_else = at > 0 && tokens[at - 1].is_ident(ELSE);
                 if self.branch_braces.remove(&at) || after_else {
                     self.branches.insert(block);
@@ -82,12 +84,13 @@ impl Scopes {
         }
     }
 
-    /// Opens a block now, for the body whose brace is at `brace`.
+    /// Opens a block now, for the body whose brace is at `brace`: a brace in the header before it (`interface{}` among
+    /// a function's parameters) opens a block within it.
     fn opens(&mut self, brace: Option<usize>) {
         if let Some(brace) = brace {
             let block = self.block();
             self.bodies.insert(brace, block);
-            self.current = Some(block);
+            self.enter(block);
         }
     }
 

@@ -56,21 +56,29 @@ pub(super) fn names(tokens: &[Token], at: usize, scope: Scope, grouped: bool, fi
         });
         file.bindings.extend(bindings);
     }
-    let Some((names, assigned)) = assignment(tokens, at, grouped) else {
+    let Some((names, values)) = assignment(tokens, at, grouped) else {
         return;
     };
-    let first = match assigned {
+    let several = names.len() > 1;
+    let bounds = values.into_iter().map(|value| match value {
         Some(Assigned::Expression(steps)) => Bound::Assigned(steps),
         Some(Assigned::Literal(steps)) => literal_type(&steps, &file.imports).map_or(Bound::Opaque, Bound::Typed),
         None => Bound::Opaque,
-    };
-    let bounds = std::iter::once(first).chain(std::iter::repeat(Bound::Opaque));
-    let bindings = names.into_iter().zip(bounds).map(|(name, bound)| Binding {
-        scope,
-        name,
-        bound,
-        position: at,
     });
+    let mut bindings = Vec::new();
+    for (name, bound) in names.into_iter().zip(bounds.chain(std::iter::repeat(Bound::Opaque))) {
+        // A name of several already declared in the same block (`ready, db := refresh(db)`) is reused, not declared
+        // again: it keeps its type.
+        let reused = several && file.bindings.iter().any(|binding| binding.scope == scope && binding.name == name);
+        if !reused {
+            bindings.push(Binding {
+                scope,
+                name,
+                bound,
+                position: at,
+            });
+        }
+    }
     file.bindings.extend(bindings);
 }
 

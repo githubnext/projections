@@ -101,9 +101,10 @@ attaches it (`scripts/check-maven.mjs`).
   operating system's own calls do it (the jar's Java 22 classes, through the
   foreign function API: `openat` on macOS, and `NtCreateFile` relative to each
   directory's handle on Windows), and on Windows and macOS with Java 17 to 21 a
-  read is refused rather than risked
-  ([0060](../../../.decisions/0060-java-sdk-native-reads-from-java-22.md)). From
-  Java 22 the JDK warns once that the SDK calls the operating system:
+  read is refused rather than risked, unless the runner gives a
+  [copy with no links in it](#reading-on-windows-and-macos-with-java-17-to-21)
+  ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)). From Java
+  22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and
   the items they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`);
   canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);

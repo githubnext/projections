@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::serve::repository_options;
 use super::view_process::{
-    matching, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
+    kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket, usable,
 };
 use super::{FocusOn, ImageMode, Sources, Theme};
 use crate::{
@@ -383,8 +383,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
         // is one that holds the extractor fixed when this command doesn't, or the other way round.
         (Some(record), Some((trust, _))) if replaces(&record, trust) => start_viewer(root, trust || record.trust, None).await?,
-        // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on.
-        (Some(record), None) => matching(record)?,
+        // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on; asking
+        // what it shows extracts nothing.
+        (Some(record), None) => usable(record, name)?,
         (Some(record), Some(_)) => record,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
@@ -499,14 +500,15 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         }
         None => {}
     }
+    let trust = kept_trust(args.trust, replace.as_ref());
     let replaced = take_socket(replace).await?;
     let signals = crate::signals::Shutdown::new().context("Failed to register shutdown signals")?;
     let client_assets = assets::inspector_assets()?;
     let options = match repository {
-        Ok(_) => repository_options(directory, args.trust, &client_assets.path, &args.sources)?,
+        Ok(_) => repository_options(directory, trust, &client_assets.path, &args.sources)?,
         Err(error) => {
             ensure!(
-                !args.trust && args.definition_revision.is_none(),
+                !trust && args.definition_revision.is_none(),
                 "{error:#}: --trust and --definition-revision apply to a repository's projections"
             );
             service::InspectorOptions::offline(root.clone(), Value::Null, None, client_assets.path.clone())
@@ -539,7 +541,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             url: url.clone(),
             control: Some(viewer.control_key().to_owned()),
             pid: std::process::id(),
-            trust: args.trust,
+            trust,
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
         },

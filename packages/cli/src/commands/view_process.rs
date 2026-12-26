@@ -121,7 +121,25 @@ fn mismatch(record: &registry::Record) -> Option<String> {
 
 /// The running viewer `record` names, for a command that uses it as it is: a failure, saying why, when it differs from
 /// this command's switches ([`mismatch`]).
-pub(super) fn matching(record: registry::Record) -> Result<registry::Record> {
+/// Whether the viewer's tool `tool` extracts, with the switches the viewer was started with, so the command asking
+/// mustn't differ on them: every one but `current_view`, which only says what the viewer shows.
+fn extracts(tool: &str) -> bool {
+    tool != "current_view"
+}
+
+/// The trust a viewer starts with that replaces `replaced`: asked for, or the replaced one's, so one replaced for a
+/// switch alone (`--offline`) keeps the trust it was started with.
+pub(super) fn kept_trust(trust: bool, replaced: Option<&registry::Record>) -> bool {
+    trust || replaced.is_some_and(|record| record.trust)
+}
+
+/// The running viewer `record` for its tool `tool`: as it is, unless the tool extracts ([`extracts`]) with switches this
+/// command differs on ([`matching`]).
+pub(super) fn usable(record: registry::Record, tool: &str) -> Result<registry::Record> {
+    if extracts(tool) { matching(record) } else { Ok(record) }
+}
+
+fn matching(record: registry::Record) -> Result<registry::Record> {
     match mismatch(&record) {
         Some(mismatch) => bail!("{mismatch}"),
         None => Ok(record),
@@ -258,5 +276,9 @@ mod tests {
         let offline = mismatch(&record(false, true)).unwrap();
         assert!(offline.contains("started with --offline"), "{offline}");
         assert!(replaces(&record(false, true), false));
+        // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.
+        assert!(!extracts("current_view") && extracts("refresh") && extracts("screenshot"));
+        assert!(kept_trust(false, Some(&record(true, false))));
+        assert!(!kept_trust(false, None));
     }
 }

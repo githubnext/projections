@@ -98,8 +98,8 @@ impl Runner {
                 if let Some(output) = error.downcast_ref::<ProcessFailure>() {
                     self.record_output(
                         self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
-                        &String::from_utf8_lossy(output.recorded_stdout()),
-                        &String::from_utf8_lossy(&output.stderr),
+                        &String::from_utf8_lossy(&output.stdout),
+                        &super::recorded_stderr(&output.stderr(), &String::from_utf8_lossy(&output.printed)),
                     );
                 }
                 return Err(error);

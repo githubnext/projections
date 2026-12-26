@@ -20,11 +20,12 @@ request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
   `/result/extraction.json`; the repository stays read-only.
 - The extractor publishes its document, the extraction or a
   [failure report](extractors.md#failures-and-warnings), once: it writes
-  `<file>.tmp`, closes it and renames it to `file`. Every SDK does this when the
-  request has `result`; a hand-written extractor does the same.
+  `<file>.tmp`, closes it and renames it to `file`. Every SDK does this once it
+  has read a request with `result`; a hand-written extractor does the same.
 - `maxBytes` is the definition's `execution.maxOutputBytes`. A document over it
   isn't published: the extractor publishes a failure report saying so instead,
-  with the SDKs' shared `resultTooLarge` message, and exits 1.
+  with the SDKs' shared `resultTooLarge` message, and exits 1. A failure report
+  may be larger than `maxBytes`, up to 1 MiB.
 - The path is in the request, never in an environment variable, so the processes
   the extractor starts don't inherit it.
 
@@ -39,9 +40,10 @@ reported in the extraction.
 Once the extractor and every process it started have ended, the runner reads the
 file: a regular file (never a link), at most `maxBytes`, exactly one JSON
 document. An extractor that exits 0 must have published an extraction; one that
-exits nonzero, times out or is cancelled never has its extraction accepted,
-though a failure report is read as one. Each of these fails the run, saying
-which:
+exits nonzero never has its extraction accepted, though its failure report is
+read as one. Nothing is read from one the runner stopped (a timeout, a
+cancellation, too much memory): it published nothing it finished. Each of these
+fails the run, saying which:
 
 - it exited without publishing a result (exit 0, an empty stdout, no file);
 - it left an incomplete result (`<file>.tmp` was never renamed);

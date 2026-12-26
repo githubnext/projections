@@ -96,3 +96,7 @@ pub(super) const PATH_ARGUMENT_OVERHEAD: usize = 16;
 /// How many of its paths the note on a copy of only a projection's scope names before saying how many more: a scope can
 /// match tens of thousands of files, and the note is one line of the extraction's limitations.
 pub(super) const NOTED_PATHS: usize = 20;
+
+/// The most bytes a failure report an extractor publishes may hold, however little its extraction may: a report saying
+/// the extraction was too large is larger than the smallest `execution.maxOutputBytes`.
+pub(super) const MAX_FAILURE_REPORT_BYTES: u64 = 1024 * 1024;

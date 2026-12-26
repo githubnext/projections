@@ -68,6 +68,13 @@ impl ProcessFailure {
         shown(self.stderr(), maximum)
     }
 
+    /// What it wrote to stdout as log, beside a result it published in a file: its start and end, saying how much was
+    /// left out between them, without the credentials of its URLs (already cut at lines or words, so none is left
+    /// without its `@host`). Empty when it published none.
+    pub fn printed(&self) -> String {
+        projections_extractor_sdk::redaction::without_credentials(&String::from_utf8_lossy(&self.printed)).into_owned()
+    }
+
     /// [`Self::stderr_shown`] without the credentials of the URLs in it, removed from all of it before it is cut, so a
     /// cut can't keep a password without the `@host` that marks it as one.
     pub fn stderr_without_credentials(&self, maximum: usize) -> String {
@@ -129,14 +136,9 @@ impl std::fmt::Display for ProcessFailure {
         if !String::from_utf8_lossy(&self.stderr).trim().is_empty() {
             write!(formatter, ": {}", self.stderr_without_credentials(SHOWN_BYTES))?;
         }
-        // Already cut at lines or words ([`crate::runtime::output::as_log`]), so no password is left without its `@host`.
-        let printed = String::from_utf8_lossy(&self.printed);
+        let printed = self.printed();
         if !printed.trim().is_empty() {
-            write!(
-                formatter,
-                "\n[stdout]\n{}",
-                projections_extractor_sdk::redaction::without_credentials(&printed)
-            )?;
+            write!(formatter, "\n[stdout]\n{printed}")?;
         }
         Ok(())
     }

@@ -126,11 +126,14 @@ fn read(directory: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
     } else if !metadata.is_file() {
         return Err(anyhow!("The extractor's result is not a regular file"));
     }
+    // A failure report may be larger than an extraction may: one saying the extraction was too large, for one.
+    let limit = max_bytes.max(super::constants::MAX_FAILURE_REPORT_BYTES);
     let mut bytes = Vec::new();
     fs::File::open(&path)
-        .and_then(|file| file.take(max_bytes.saturating_add(1)).read_to_end(&mut bytes))
+        .and_then(|file| file.take(limit.saturating_add(1)).read_to_end(&mut bytes))
         .map_err(|error| anyhow!("The extractor's result can't be read: {error}"))?;
-    if bytes.len() as u64 > max_bytes {
+    let over = bytes.len() as u64 > max_bytes;
+    if bytes.len() as u64 > limit || (over && !is_failure_report(&bytes)) {
         let size = fs::metadata(&path).map_or(bytes.len() as u64, |metadata| metadata.len());
         return Err(anyhow!(
             "The extractor's result exceeds execution.maxOutputBytes ({max_bytes} bytes): it is {size} bytes"
@@ -138,6 +141,11 @@ fn read(directory: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
     }
     one_document(&bytes)?;
     Ok(Some(bytes))
+}
+
+/// Whether `bytes` are a failure report: one JSON object with the `failure` the protocol reserves.
+fn is_failure_report(bytes: &[u8]) -> bool {
+    serde_json::from_slice::<Value>(bytes).is_ok_and(|document| document.get("failure").is_some())
 }
 
 /// Whether `bytes` are exactly one JSON document, surrounded by nothing but whitespace.
@@ -247,6 +255,22 @@ mod tests {
             )
         );
         assert!(read_text(directory.path(), bound + 1).is_ok());
+    }
+
+    #[test]
+    fn a_failure_report_may_be_larger_than_an_extraction_may_within_its_own_bound() {
+        let directory = tempfile::tempdir().unwrap();
+        let report = r#"{"protocolVersion":0,"failure":{"summary":"The extraction is 120 bytes, more than the 20 the runner reads"}}"#;
+        fs::write(file_in(directory.path()), report).unwrap();
+        assert_eq!(read_text(directory.path(), 20), Ok(Some(report.to_owned())));
+        // Past its own bound, it is too large too.
+        let summary = "x".repeat(super::super::constants::MAX_FAILURE_REPORT_BYTES as usize);
+        fs::write(file_in(directory.path()), format!(r#"{{"failure":{{"summary":"{summary}"}}}}"#)).unwrap();
+        assert!(
+            read_text(directory.path(), 20)
+                .unwrap_err()
+                .contains("exceeds execution.maxOutputBytes (20 bytes)")
+        );
     }
 
     #[test]

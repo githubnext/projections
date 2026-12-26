@@ -112,7 +112,12 @@ attaches it (`scripts/check-maven.mjs`).
   canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);
   token estimates (`Tokens.estimate`, `Request.estimateTokens`); normalizing an
   extraction as the runner reads it (`Extractor.normalize`); and the contract's
-  constants (`Contract`).
+  constants (`Contract`). A commit the runner gives as Git objects, with nothing
+  on disk (`repository.mode` `git-objects`, for a built-in that declares
+  `access: files`), is listed from its tree and read with `git`, as the Rust SDK
+  reads it: a symbolic link is listed but never read, a submodule isn't a file,
+  and `Request.root` and `Request.resolvePath` say the request has no
+  `repository.root`.
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as
@@ -171,8 +176,9 @@ fails before any stage runs.
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
-`spring-di` built-in's library, `conformance/` the suite's driver, and
-`extractor/src/test/` the SDK's own tests.
+`spring-di` built-in's library, `jpa/` a port of the `jpa-schema` built-in's
+library (not published; the built-in is still Rust), `conformance/` the suite's
+driver, and `extractor/src/test/` the SDK's own tests.
 
 ## Built-ins in Java
 

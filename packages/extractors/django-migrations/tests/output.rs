@@ -165,4 +165,32 @@ fn django_migrations_output_is_pinned() {
     let empty = scratch.path().join("empty");
     write(&empty, "README.md", "No Django yet\n");
     check("absent", &empty, json!({}));
+
+    // Each fixture project with the inputs it's read with: many operations, fields and forms of Python at once
+    // (`kitchen`), and one behavior each.
+    for (name, fixture, inputs) in [
+        ("kitchen", "kitchen", json!({})),
+        ("kitchen-mysql", "kitchen", json!({"backend": "mysql", "userModel": "people.Person"})),
+        (
+            "kitchen-sqlite",
+            "kitchen",
+            json!({"backend": "sqlite", "swappable": {"PEOPLE_LEAD_MODEL": "people.Person"}, "fields": {"store.fields.MoneyField": "DecimalField"}}),
+        ),
+        ("kitchen-everything", "kitchen", json!({"exclude": "nothing/**"})),
+        ("twins", "twins", json!({})),
+        ("labels", "labels", json!({})),
+        ("labels-broken", "labels", json!({"apps": "blog/*"})),
+        ("generated", "generated", json!({})),
+        ("swapper", "swapper", json!({})),
+        ("swapper-swapped", "swapper", json!({"swappable": {"PAGES_PAGE_MODEL": "cms.Page"}})),
+        ("helpers", "helpers", json!({})),
+        ("helpers-unread", "helpers-unread", json!({})),
+        ("cycle", "cycle", json!({})),
+    ] {
+        let root = scratch.path().join(fixture);
+        if !root.exists() {
+            copy(&fixtures().join(fixture), &root);
+        }
+        check(name, &root, inputs);
+    }
 }

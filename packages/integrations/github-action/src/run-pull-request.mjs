@@ -45,19 +45,29 @@ export async function associatedPullRequests(request, run) {
 }
 
 /**
- * The pull request run a comparison compared (`id`, from its index), on a workflow_run `event`: the triggering run when
- * it is that run, else as GitHub's API has it. A pull request run that triggered the comparison of another run must be
- * `repository`'s own: its completion also compares the pull requests stacked on it (their base branch is its head),
- * while a fork's run compares only itself. `{problem}` says why the comparison isn't of a run this event compares.
+ * The pull request run a comparison of pull request `number` compared (`id`, from its index), on a workflow_run `event`:
+ * the triggering run when it is that run, else as GitHub's API has it. A pull request run that triggered the comparison
+ * of another run must be `repository`'s own (its completion also compares the pull requests stacked on it, whose base
+ * branch is its head), or one GitHub associates with pull request `number` alone: compare takes the pull request's
+ * newest run in place of the one whose completion triggered it. A fork's run never triggers the comparison of another
+ * pull request's run, and a fork's branch doesn't say which pull request a run is of (it can target two bases, or be
+ * reused for another), so the triggering run must resolve to `number` alone; callers bind the compared run to `number`
+ * and its head (runPullRequest). `{problem}` says why the comparison isn't of a run this event compares.
  * @param {(route: string) => Promise<any>} request
  * @param {any} event
  * @param {number} id
  * @param {string} repository
+ * @param {number} number
  * @returns {Promise<{run?: any, problem?: string}>}
  */
-export async function comparedRun(request, event, id, repository) {
+export async function comparedRun(request, event, id, repository, number) {
   const triggering = event?.workflow_run?.event === 'pull_request' ? event.workflow_run : undefined
   if (triggering?.id === id) return {run: triggering}
-  if (triggering && triggering.head_repository?.full_name !== repository) return {problem: 'it is not of the run that triggered this one'}
-  return {run: await request(`/actions/runs/${id}`)}
+  const run = await request(`/actions/runs/${id}`)
+  if (!triggering || triggering.head_repository?.full_name === repository) return {run}
+  const triggered = await associatedPullRequests(request, triggering)
+  if (run?.event !== 'pull_request' || triggered.length !== 1 || triggered[0] !== number) {
+    return {problem: 'it is not of the run that triggered this one'}
+  }
+  return {run}
 }

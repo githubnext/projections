@@ -79,6 +79,18 @@ final class PathsTest {
         java.io.IOException absent = assertThrows(java.io.IOException.class, () -> request.readText("src/left-out.txt"));
         assertTrue(absent.getMessage().contains("isn't in the runner's copy"), absent.getMessage());
         assertThrows(java.io.IOException.class, () -> request.readBytes("src/a.txt", 1));
+        // What the checkout holds now doesn't matter: a file a tool removed after the copy was made still reads.
+        Files.delete(root.resolve("app/src/a.txt"));
+        assertEqual("in the copy", request(root, "app", null, ",\"files\":{\"file\":" + Json.quote(listing(
+                "app/src/a.txt", "app/src/left-out.txt").toString()) + "},\"linkFree\":{\"root\":" + Json.quote(copy.toString())
+                + "}").readText("src/a.txt"));
+    }
+
+    /** A file listing the revision's {@code files}, as the runner writes {@code repository.files.file}. */
+    private static Path listing(String... files) throws java.io.IOException {
+        Path listing = Files.createTempFile("projections-java-files", ".json");
+        Files.writeString(listing, "[" + String.join(",", java.util.Arrays.stream(files).map(Json::quote).toList()) + "]");
+        return listing;
     }
 
     @Test

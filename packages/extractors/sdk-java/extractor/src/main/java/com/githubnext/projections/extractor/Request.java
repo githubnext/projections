@@ -320,18 +320,13 @@ public final class Request {
     public byte[] readBytes(String relative, int maxBytes) throws IOException {
         String normalized = RequestPaths.inScope(repositoryPath(relative), relative, repository().scope());
         Path root = RequestPaths.revisionRoot(repositoryRoot());
-        // A symlink is refused before the listing is read, so the refusal says why.
-        RepositoryPaths.resolve(root, normalized, false, false);
+        Path copy = RequestPaths.linkFreeRoot(repository().linkFree());
+        RequestPaths.refuseLinks(root, copy, normalized);
         if (!revisionFiles().contains(normalized)) {
             throw new ExtractorInputException(
                     normalized + " is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative);
         }
-        // Where the runner gave a copy with no links in it, a read there needs no walk that refuses them.
-        Path copy = RequestPaths.linkFreeRoot(repository().linkFree());
-        if (copy != null) {
-            return RepositoryPaths.readCopied(copy, normalized, maxBytes);
-        }
-        return RepositoryPaths.readBeneath(root, normalized, maxBytes);
+        return RequestPaths.read(root, copy, normalized, maxBytes);
     }
 
     /**

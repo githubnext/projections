@@ -1,6 +1,7 @@
 package com.githubnext.projections.extractor;
 
 import com.githubnext.projections.extractor.schema.LinkFreeCopy;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,29 @@ final class RequestPaths {
             throw new IllegalStateException("The extractor request's repository.linkFree.root must be absolute, not " + copy.root());
         }
         return path.normalize();
+    }
+
+    /**
+     * Refuses {@code normalized}, a path in the revision under {@code root}, when it is or passes a symlink, before the
+     * listing is read, so the refusal says why: unless the runner gave a copy with no links in it ({@code copy}), where
+     * the file is read whatever the checkout holds now.
+     */
+    static void refuseLinks(Path root, Path copy, String normalized) throws IOException {
+        if (copy == null) {
+            RepositoryPaths.resolve(root, normalized, false, false);
+        }
+    }
+
+    /**
+     * The bytes of {@code normalized}, a file of the revision, at most {@code maxBytes}: from the runner's copy with no
+     * links in it ({@code copy}) when it gave one, which needs no walk that refuses them, else from under {@code root},
+     * never through a link.
+     */
+    static byte[] read(Path root, Path copy, String normalized, int maxBytes) throws IOException {
+        if (copy != null) {
+            return RepositoryPaths.readCopied(copy, normalized, maxBytes);
+        }
+        return RepositoryPaths.readBeneath(root, normalized, maxBytes);
     }
 
     /**

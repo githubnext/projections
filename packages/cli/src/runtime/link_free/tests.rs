@@ -125,3 +125,41 @@ fn junctions_are_left_out_and_named() {
     assert!(!copied.root().join("linked").exists());
     assert_eq!(copied.omitted, ["linked/secret.txt"]);
 }
+
+#[test]
+fn a_path_whose_name_an_earlier_one_holds_is_left_out_never_written_over() {
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("A.txt"), "upper").unwrap();
+    let ignores_case = root.path().join("a.txt").exists();
+    let copied = copy(root.path(), paths(&["A.txt", "a.txt"]), &never_cancelled).unwrap();
+    assert_eq!(fs::read_to_string(copied.root().join("A.txt")).unwrap(), "upper");
+    if ignores_case {
+        assert_eq!(copied.collided, ["a.txt"]);
+        assert!(
+            copied
+                .limitation()
+                .ends_with("another path has the same name on this file system: a.txt.")
+        );
+    } else {
+        assert!(copied.collided.is_empty());
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failure_that_is_no_link_fails_the_copy_rather_than_leaving_the_file_out() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("locked")).unwrap();
+    fs::write(root.path().join("locked/a.txt"), "a").unwrap();
+    fs::set_permissions(root.path().join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+    let copied = copy(root.path(), paths(&["locked/a.txt"]), &never_cancelled);
+    fs::set_permissions(root.path().join("locked"), fs::Permissions::from_mode(0o700)).unwrap();
+    // Root reads through any permission, so there is nothing to refuse.
+    // SAFETY: geteuid has no preconditions.
+    if unsafe { libc::geteuid() } != 0 {
+        let error = format!("{:#}", copied.err().expect("the copy fails"));
+        assert!(error.contains("Cannot copy locked/a.txt"), "{error}");
+    }
+}

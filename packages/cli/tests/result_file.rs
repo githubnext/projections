@@ -155,7 +155,7 @@ fn stdout_as_log_is_never_stopped_for_its_length() {
     .unwrap_err();
     assert!(error.contains("It broke"), "{error}");
     assert!(error.contains("[stdout]\nfirst line\n") && error.contains("last line"), "{error}");
-    assert!(error.contains(" bytes omitted]"), "{error}");
+    assert!(error.contains(" bytes omitted"), "{error}");
     // A result it failed to publish is the failure, however much it printed: stdout was only log.
     let error = extract(
         r#"head -c 300000 /dev/zero | tr '\0' 'x'; printf '{' > "$file.tmp";"#,

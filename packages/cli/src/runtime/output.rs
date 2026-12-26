@@ -85,7 +85,7 @@ pub(super) fn read_bounded(
 /// many bytes it left out between its start and its end, for the run's log; and of that, its start and end in at most
 /// about `keep` bytes, each cut at a line (or, without one, a word) so a URL's credentials are never cut from the `@host`
 /// that marks them, saying how many bytes were left out, to show.
-pub(super) fn as_log(read: &Bounded, keep: usize) -> (Vec<u8>, Vec<u8>) {
+pub(super) fn as_log(read: &Bounded, keep: usize, log: Option<&std::path::Path>) -> (Vec<u8>, Vec<u8>) {
     let omitted = |count: u64| format!("[{count} bytes omitted]\n").into_bytes();
     let between = read.written - read.kept.len() as u64 - read.tail.len() as u64;
     let mut whole = read.kept.clone();
@@ -111,7 +111,12 @@ pub(super) fn as_log(read: &Bounded, keep: usize) -> (Vec<u8>, Vec<u8>) {
     if !shown.is_empty() && !shown.ends_with(b"\n") {
         shown.push(b'\n');
     }
-    shown.extend(omitted(read.written - start.len() as u64 - end.len() as u64));
+    let left_out = read.written - start.len() as u64 - end.len() as u64;
+    // As stderr's end does, it says where the run's log holds what was left out.
+    match log {
+        Some(log) => shown.extend(format!("[{left_out} bytes omitted; the run's log, {}, has more]\n", log.display()).into_bytes()),
+        None => shown.extend(omitted(left_out)),
+    }
     shown.extend_from_slice(end);
     (whole, shown)
 }
@@ -215,19 +220,28 @@ mod tests {
         };
         let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
         // Short, it is all there is.
-        let (whole, shown) = super::as_log(&read("one\ntwo\n", 100, 100), 64);
+        let (whole, shown) = super::as_log(&read("one\ntwo\n", 100, 100), 64, None);
         assert_eq!((text(whole), text(shown)), ("one\ntwo\n".to_owned(), "one\ntwo\n".to_owned()));
         // Past what the reader kept, the log says how much it left out between its start and its end.
         let long = format!("first\n{}\nlast\n", "x".repeat(1000));
         let read_long = read(&long, 10, 20);
         assert_eq!(read_long.written, long.len() as u64);
-        let (whole, shown) = super::as_log(&read_long, 32);
+        let (whole, shown) = super::as_log(&read_long, 32, None);
         assert_eq!(
             text(whole),
             format!("first\nxxxx\n[{} bytes omitted]\n{}\nlast\n", long.len() - 30, "x".repeat(14))
         );
         // What is shown is cut at lines, never inside a word.
         assert_eq!(text(shown), format!("first\n[{} bytes omitted]\nlast\n", long.len() - 11));
+        // With a log, it says where to find more.
+        let (_, shown) = super::as_log(&read_long, 32, Some(std::path::Path::new("/logs/run.log")));
+        assert_eq!(
+            text(shown),
+            format!(
+                "first\n[{} bytes omitted; the run's log, /logs/run.log, has more]\nlast\n",
+                long.len() - 11
+            )
+        );
     }
 
     /// What [`super::read_tail`] keeps of `written`, at most `keep` bytes of it, with no log.

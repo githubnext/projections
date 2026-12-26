@@ -13,11 +13,15 @@ request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
 "result": {"file": "/tmp/projections-extraction-4242-1/extraction.json", "maxBytes": 67108864}
 ```
 
-- `file` is an absolute path in a private directory (`0700`) the runner makes
-  for this attempt, outside the analyzed tree, and removes once it has read the
-  result. The file doesn't exist when the extractor starts. Under container
-  isolation the directory is mounted read-write at `/result`, and `file` is
-  `/result/extraction.json`; the repository stays read-only.
+- `file` is an absolute path in a directory inside a private one (`0700`) the
+  runner makes for this attempt, outside the analyzed tree, and removes once it
+  has read the result. The file doesn't exist when the extractor starts. Under
+  container isolation the inner directory is mounted read-write at `/result`,
+  and `file` is `/result/extraction.json`; the repository stays read-only. The
+  inner directory is writable, and the SDKs write the file readable (`0644`), by
+  anyone who reaches them, which the private directory limits to the runner's
+  user: a container engine may map the extractor's user away from it, as
+  rootless Podman does.
 - The extractor publishes its document, the extraction or a
   [failure report](extractors.md#failures-and-warnings), once: it writes
   `<file>.tmp`, closes it and renames it to `file`. Every SDK does this once it
@@ -25,7 +29,7 @@ request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
 - `maxBytes` is the definition's `execution.maxOutputBytes`. A document over it
   isn't published: the extractor publishes a failure report saying so instead,
   with the SDKs' shared `resultTooLarge` message, and exits 1. A failure report
-  may be larger than `maxBytes`, up to 1 MiB.
+  has a bound of its own, 256 KiB, whatever `maxBytes` is.
 - The path is in the request, never in an environment variable, so the processes
   the extractor starts don't inherit it.
 

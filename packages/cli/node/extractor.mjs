@@ -1110,7 +1110,7 @@ function publish(text) {
     return
   }
   const temporary = `${target.file}.tmp`
-  const fd = openSync(temporary, 'wx', 384)
+  const fd = openSync(temporary, 'wx', 420)
   try {
     writeAll(fd, text)
   } finally {

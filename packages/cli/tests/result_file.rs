@@ -75,10 +75,10 @@ fn a_published_result_is_read_and_stdout_beside_it_is_only_log() {
     )
     .unwrap();
     assert_eq!(entities(&published)[0]["id"], "one");
-    // The request names a file that doesn't exist yet, in a private directory removed once it was read.
+    // The request names a file that doesn't exist yet, inside a private directory removed once it was read.
     let published = extract(
         &format!(
-            r#"test -n "$file" && test ! -e "$file" && test "$(stat -f %Lp "$(dirname "$file")" 2>/dev/null || stat -c %a "$(dirname "$file")")" = 700 || exit 3; {}"#,
+            r#"mode() {{ stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }}; test -n "$file" && test ! -e "$file" && test "$(mode "$(dirname "$(dirname "$file")")")" = 700 || exit 3; {}"#,
             publish(EXTRACTION)
         ),
         json!({"maxOutputBytes": 4096}),
@@ -156,4 +156,14 @@ fn stdout_as_log_is_never_stopped_for_its_length() {
     assert!(error.contains("It broke"), "{error}");
     assert!(error.contains("[stdout]\nfirst line\n") && error.contains("last line"), "{error}");
     assert!(error.contains(" bytes omitted]"), "{error}");
+    // A result it failed to publish is the failure, however much it printed: stdout was only log.
+    let error = extract(
+        r#"head -c 300000 /dev/zero | tr '\0' 'x'; printf '{' > "$file.tmp";"#,
+        json!({"maxOutputBytes": 4096}),
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("left an incomplete result") && !error.contains("to stdout"),
+        "{error}"
+    );
 }

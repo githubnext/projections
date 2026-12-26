@@ -14,21 +14,41 @@ const NAME: &str = "extraction.json";
 /// What an extractor writes before it renames it to [`NAME`]: still there, the result was never committed.
 const TEMPORARY: &str = "extraction.json.tmp";
 
+/// The directory a result is published in, inside its private one.
+const DIRECTORY: &str = "result";
+
+/// The inner directory's mode: anyone who reaches it, which the private one around it limits to its owner, may write it.
+#[cfg(unix)]
+const SHARED_MODE: u32 = 0o777;
+
 /// Where a container sees the result's directory, mounted read-write.
 pub(super) const CONTAINER_DIRECTORY: &str = "/result";
 
-/// One attempt's result: its private directory, removed when this is dropped, and the most bytes it may hold.
+/// One attempt's result: the directory it is published in, inside a private one, both removed when this is dropped, and
+/// the most bytes it may hold.
 pub(super) struct ResultFile {
-    directory: super::temporary::Temporary,
+    _private: super::temporary::Temporary,
+    directory: std::path::PathBuf,
     max_bytes: u64,
 }
 
 impl ResultFile {
-    /// A fresh private directory in `parent` for a result of at most `max_bytes`, or `None` when none can be made: the
-    /// extractor then writes its document to stdout, as one that doesn't read `result` does.
+    /// A fresh private directory (`0700`) in `parent`, holding the one a result of at most `max_bytes` is published in,
+    /// or `None` when they can't be made: the extractor then writes its document to stdout, as one that doesn't read
+    /// `result` does. The inner directory is open to anyone who reaches it, which only its owner can: a container
+    /// engine whose user namespace maps the extractor's user away from the owner, as rootless Podman's does, writes it.
     pub(super) fn new(parent: &Path, max_bytes: u64) -> Option<Self> {
+        let private = super::temporary::Temporary::new(parent)?;
+        let directory = private.path().join(DIRECTORY);
+        fs::create_dir(&directory).ok()?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&directory, fs::Permissions::from_mode(SHARED_MODE)).ok()?;
+        }
         Some(Self {
-            directory: super::temporary::Temporary::new(parent)?,
+            _private: private,
+            directory,
             max_bytes,
         })
     }
@@ -39,8 +59,9 @@ impl ResultFile {
         Self::new(&super::temporary::parent(environment), super::limits::output_bytes(definition))
     }
 
+    /// The directory the result is published in, which a container mounts.
     pub(super) fn directory(&self) -> &Path {
-        self.directory.path()
+        &self.directory
     }
 
     /// The request's `result`, naming the file by its path on this machine.
@@ -101,7 +122,17 @@ pub(super) fn settle(
             (Vec::new(), Some(anyhow!("{} exited without publishing a result", program())))
         }
         Ok(None) => (Vec::new(), None),
-        Err(error) => (Vec::new(), Some(error)),
+        Err(error) => {
+            // It meant to publish, so stdout was only log: its length is no failure, and it is never the document.
+            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES);
+            if let Some(log) = log {
+                super::output::append_to_log(log, &whole);
+            }
+            read.kept = Vec::new();
+            read.failure = None;
+            read.overflow = None;
+            (shown, Some(error))
+        }
     }
 }
 
@@ -126,36 +157,96 @@ fn read(directory: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
     } else if !metadata.is_file() {
         return Err(anyhow!("The extractor's result is not a regular file"));
     }
-    // A failure report may be larger than an extraction may: one saying the extraction was too large, for one.
-    let limit = max_bytes.max(super::constants::MAX_FAILURE_REPORT_BYTES);
+    // A failure report has a bound of its own: one saying the extraction was too large is larger than the smallest.
+    let reports = super::constants::MAX_FAILURE_REPORT_BYTES;
     let mut bytes = Vec::new();
     fs::File::open(&path)
-        .and_then(|file| file.take(limit.saturating_add(1)).read_to_end(&mut bytes))
+        .and_then(|file| file.take(max_bytes.max(reports).saturating_add(1)).read_to_end(&mut bytes))
         .map_err(|error| anyhow!("The extractor's result can't be read: {error}"))?;
-    let over = bytes.len() as u64 > max_bytes;
-    if bytes.len() as u64 > limit || (over && !is_failure_report(&bytes)) {
-        let size = fs::metadata(&path).map_or(bytes.len() as u64, |metadata| metadata.len());
-        return Err(anyhow!(
-            "The extractor's result exceeds execution.maxOutputBytes ({max_bytes} bytes): it is {size} bytes"
-        ));
+    let size = || fs::metadata(&path).map_or(bytes.len() as u64, |metadata| metadata.len());
+    let too_large = |size: u64| anyhow!("The extractor's result exceeds execution.maxOutputBytes ({max_bytes} bytes): it is {size} bytes");
+    if bytes.len() as u64 > max_bytes.max(reports) {
+        return Err(too_large(size()));
     }
-    one_document(&bytes)?;
+    let report = one_document(&bytes)?;
+    if report && bytes.len() as u64 > reports {
+        return Err(anyhow!(
+            "The extractor's failure report exceeds {reports} bytes, the most one may hold: it is {} bytes",
+            size()
+        ));
+    } else if !report && bytes.len() as u64 > max_bytes {
+        return Err(too_large(size()));
+    }
     Ok(Some(bytes))
 }
 
-/// Whether `bytes` are a failure report: one JSON object with the `failure` the protocol reserves.
-fn is_failure_report(bytes: &[u8]) -> bool {
-    serde_json::from_slice::<Value>(bytes).is_ok_and(|document| document.get("failure").is_some())
-}
-
-/// Whether `bytes` are exactly one JSON document, surrounded by nothing but whitespace.
-fn one_document(bytes: &[u8]) -> Result<()> {
-    serde_json::from_slice::<serde::de::IgnoredAny>(bytes).map(|_| ()).map_err(|error| {
+/// Whether `bytes`, exactly one JSON document surrounded by nothing but whitespace, are a failure report: an object with
+/// the `failure` the protocol reserves, however its key is spelled. Read in one pass, its values ignored.
+fn one_document(bytes: &[u8]) -> Result<bool> {
+    serde_json::from_slice::<Shape>(bytes).map(|Shape(report)| report).map_err(|error| {
         anyhow!(
             "The extractor's result is truncated or invalid JSON at byte {}",
             offset(bytes, &error)
         )
     })
+}
+
+/// Any JSON value, and whether it is an object with a `failure`.
+struct Shape(bool);
+
+impl<'de> serde::Deserialize<'de> for Shape {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        deserializer.deserialize_any(ShapeVisitor)
+    }
+}
+
+/// Reads any JSON value as a [`Shape`].
+struct ShapeVisitor;
+
+impl<'de> serde::de::Visitor<'de> for ShapeVisitor {
+    type Value = Shape;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a JSON value")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> std::result::Result<Shape, A::Error> {
+        let mut report = false;
+        while let Some(key) = map.next_key::<std::borrow::Cow<'de, str>>()? {
+            report |= key == "failure";
+            map.next_value::<serde::de::IgnoredAny>()?;
+        }
+        Ok(Shape(report))
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> std::result::Result<Shape, A::Error> {
+        while seq.next_element::<serde::de::IgnoredAny>()?.is_some() {}
+        Ok(Shape(false))
+    }
+
+    fn visit_bool<E>(self, _: bool) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
+
+    fn visit_i64<E>(self, _: i64) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
+
+    fn visit_u64<E>(self, _: u64) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
+
+    fn visit_f64<E>(self, _: f64) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
+
+    fn visit_str<E>(self, _: &str) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
+
+    fn visit_unit<E>(self) -> std::result::Result<Shape, E> {
+        Ok(Shape(false))
+    }
 }
 
 /// The byte of `bytes` where `error` was found, from its line and column, both counted in bytes from 1; a document cut
@@ -258,19 +349,30 @@ mod tests {
     }
 
     #[test]
-    fn a_failure_report_may_be_larger_than_an_extraction_may_within_its_own_bound() {
+    fn a_failure_report_has_a_bound_of_its_own_whatever_the_extraction_s() {
         let directory = tempfile::tempdir().unwrap();
         let report = r#"{"protocolVersion":0,"failure":{"summary":"The extraction is 120 bytes, more than the 20 the runner reads"}}"#;
         fs::write(file_in(directory.path()), report).unwrap();
         assert_eq!(read_text(directory.path(), 20), Ok(Some(report.to_owned())));
-        // Past its own bound, it is too large too.
-        let summary = "x".repeat(super::super::constants::MAX_FAILURE_REPORT_BYTES as usize);
-        fs::write(file_in(directory.path()), format!(r#"{{"failure":{{"summary":"{summary}"}}}}"#)).unwrap();
-        assert!(
-            read_text(directory.path(), 20)
-                .unwrap_err()
-                .contains("exceeds execution.maxOutputBytes (20 bytes)")
-        );
+        // The largest a report may be is one the SDK's reader reads, so it keeps its reason.
+        let bound = super::super::constants::MAX_FAILURE_REPORT_BYTES as usize;
+        let frame = r#"{"protocolVersion":0,"failure":{"summary":""}}"#.len();
+        let largest = |extra: usize| {
+            format!(
+                r#"{{"protocolVersion":0,"failure":{{"summary":"{}"}}}}"#,
+                "x".repeat(bound - frame + extra)
+            )
+        };
+        assert_eq!(largest(0).len(), bound);
+        assert!(projections_extractor_sdk::read_failure_report(largest(0).as_bytes()).is_some());
+        fs::write(file_in(directory.path()), largest(0)).unwrap();
+        assert!(read_text(directory.path(), 20).is_ok());
+        // Past it, a report is too large whether the extraction's bound is smaller or larger.
+        fs::write(file_in(directory.path()), largest(1)).unwrap();
+        let error = read_text(directory.path(), 20).unwrap_err();
+        assert!(error.contains("exceeds execution.maxOutputBytes (20 bytes)"), "{error}");
+        let error = read_text(directory.path(), 64 * 1024 * 1024).unwrap_err();
+        assert!(error.contains(&format!("failure report exceeds {bound} bytes")), "{error}");
     }
 
     #[test]
@@ -295,16 +397,18 @@ mod tests {
     }
 
     #[test]
-    fn the_directory_is_private_and_removed_with_its_result() {
+    fn the_directory_is_inside_a_private_one_and_removed_with_its_result() {
         let parent = tempfile::tempdir().unwrap();
         let result = ResultFile::new(parent.path(), 10).unwrap();
         let directory = result.directory().to_owned();
-        assert!(directory.starts_with(parent.path()) && directory.is_dir());
+        let private = directory.parent().unwrap().to_owned();
+        assert!(private.starts_with(parent.path()) && directory.is_dir());
         assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(&directory).unwrap().permissions().mode() & 0o777, 0o700);
+            let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+            assert_eq!((mode(&private), mode(&directory)), (0o700, 0o777));
         }
         assert_eq!(result.on_host()["file"], directory.join(NAME).to_string_lossy().as_ref());
         assert_eq!(
@@ -313,6 +417,6 @@ mod tests {
         );
         fs::write(directory.join(NAME), EXTRACTION).unwrap();
         drop(result);
-        assert!(!directory.exists());
+        assert!(!private.exists());
     }
 }

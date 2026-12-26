@@ -124,9 +124,10 @@ line.
   - `SubjectExists(path)` and `SubjectMatches(glob)`: whether an anchor of what
     the projection describes (a workflow, a manifest, a schema file) is in the
     revision. `Main` then reports the extraction's `presence` (`absent` when no
-    anchor checked exists, which must leave it without items) and adds the
-    missing anchors to `missingInputs`, so a revision from before the subject
-    existed extracts as absent rather than failing;
+    anchor checked exists, which must leave it without items, and adds those
+    anchors to `missingInputs`), so a revision from before the subject existed
+    extracts as absent rather than failing. Once one exists, those checked
+    beside it, such as a fallback location, aren't missing;
   - `Inputs()` and `DecodeInputs(&v)`: the definition's inputs, as a map or
     decoded into your own type; `Definition()` and `ID()`;
   - `Checkout()`: where the project's dependencies are installed, if anywhere;

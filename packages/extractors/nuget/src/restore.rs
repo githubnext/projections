@@ -61,6 +61,9 @@ pub fn import(cx: &Context, declared: &[String]) -> Result<Vec<Project>> {
                 "An assets file in inputs.assetsPaths is ignored by Git, so it isn't part of the revision: commit it, or omit inputs.assetsPaths to restore each revision with the repository's dotnet (requires --trust)",
                 Some(Diagnostic::new("Ignored by Git").at(&filename, None)),
             ));
+        } else {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(&filename);
         }
     }
     // Whichever order they are listed in, assets files of one project are each told apart by where they are.
@@ -112,8 +115,14 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             for project in declared {
                 // The project's identity, however it is spelled (`./src/App/App.csproj`).
                 let project = normalized(cx, project).map_err(|error| failing(PROJECTS, None, error))?;
-                if !present.contains(&project) && cx.subject_exists(&project)? {
+                if present.contains(&project) {
+                    continue;
+                }
+                if cx.subject_exists(&project)? {
                     present.push(project);
+                } else {
+                    // A declared one the revision lacks is a missing input even when another is there.
+                    cx.missing_input(&project);
                 }
             }
             present

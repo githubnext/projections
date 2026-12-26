@@ -69,11 +69,13 @@ final class Sources {
     }
 
     /** The files one selection names: a glob's matches, a folder's sources, or a file. */
-    private static List<String> selected(Request request, List<String> files, String selection) {
+    private static List<String> selected(Request request, List<String> files, String selection, List<String> missing) {
         String trimmed = trimEndSlashes(trimStart(selection, "./"));
         List<String> chosen = new ArrayList<>();
         if (glob(trimmed)) {
             if (!Subjects.matches(request, trimmed, files)) {
+                // A declared one the revision lacks is a missing input even when another is there.
+                missing.add(trimmed);
                 return chosen;
             }
             Glob pattern = Glob.of(trimmed);
@@ -86,6 +88,7 @@ final class Sources {
         }
         // A revision without the file or folder (one before it was added) has no sources there.
         if (!Subjects.exists(request, trimmed)) {
+            missing.add(trimmed);
             return chosen;
         }
         if (Subjects.isDirectory(request, trimmed)) {
@@ -112,6 +115,15 @@ final class Sources {
      * {@code inputs.sources} and {@code inputs.exclude} are.
      */
     static List<String> select(Request request, List<String> files, List<String> sources, List<String> exclude) {
+        return select(request, files, sources, exclude, new ArrayList<>());
+    }
+
+    /**
+     * {@link #select}, adding to {@code missing} each selection the revision lacks, which is a missing input even when
+     * another selection is there.
+     */
+    static List<String> select(
+            Request request, List<String> files, List<String> sources, List<String> exclude, List<String> missing) {
         Predicate<String> excluded = JpaSchemaOptions.checkExclude(exclude);
         List<String> chosen = new ArrayList<>();
         if (sources == null) {
@@ -125,7 +137,7 @@ final class Sources {
         } else {
             JpaSchemaOptions.checkSources(sources);
             for (String selection : sources) {
-                chosen.addAll(selected(request, files, selection));
+                chosen.addAll(selected(request, files, selection, missing));
             }
         }
         chosen.removeIf(excluded);

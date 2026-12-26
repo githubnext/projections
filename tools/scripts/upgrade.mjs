@@ -19,7 +19,7 @@ import {dirname, join, resolve as absolute, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
-import {applicableKnown, coverage, unknownSelectors} from './upgrade/suite.mjs'
+import {applicableKnown, coverage, missingSources, unknownSelectors} from './upgrade/suite.mjs'
 import {hostTarget, latestTag, pinOf, readPin, releasedExecutable, scratch, writePin} from './upgrade/release.mjs'
 import {
   beforeIds,
@@ -322,7 +322,7 @@ async function main() {
   const from = options.from === undefined ? await releasedExecutable(pin, hostTarget()) : commandPath(options.from)
   const tag = options.from ? 'given' : pin.tag
   const suite = parse(readFileSync(files.cases, 'utf8'))
-  const unknown = unknownSelectors(suite, options.extractor)
+  const unknown = [...unknownSelectors(suite, options.extractor), ...missingSources(suite, root)]
   if (unknown.length > 0) throw new Error(unknown.join('\n'))
   const applicable = applicableKnown(readJson(files.known), pin.tag, {given: options.from !== undefined, record: options.record})
   const known = applicable.known

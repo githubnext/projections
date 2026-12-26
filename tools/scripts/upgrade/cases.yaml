@@ -278,13 +278,13 @@ cases:
       'go': packages/extractors/go-public-api/tests/fixtures/compatibility/before
   - extractor: go-request-flows
     toolchains: ['go']
-    inputs: {'module': 'go/shop/app'}
+    inputs: {'module': 'go/cases/shop/app'}
     after:
-      'go/shop/app': packages/extractors/go-request-flows/tests/fixtures/shop/after
-      'go/stubs': packages/extractors/go-request-flows/tests/fixtures/stubs
+      'go/cases/shop/app': packages/extractors/go-request-flows/tests/cases/shop/after
+      'go/fixtures/stubs': packages/extractors/go-request-flows/tests/fixtures/stubs
     before:
-      'go/shop/app': packages/extractors/go-request-flows/tests/fixtures/shop/before
-      'go/stubs': packages/extractors/go-request-flows/tests/fixtures/stubs
+      'go/cases/shop/app': packages/extractors/go-request-flows/tests/cases/shop/before
+      'go/fixtures/stubs': packages/extractors/go-request-flows/tests/fixtures/stubs
   - extractor: command-output
     toolchains: ['sh']
     inputs: {'commands': [{'id': 'greeting', 'label': 'Greeting', 'command': ['/bin/sh', '-c', "printf 'hello\\n'"]}]}

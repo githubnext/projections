@@ -1,4 +1,7 @@
-// The upgrade test's cases (cases.yaml) checked against the CLI's built-ins and the command line, before anything runs.
+// The upgrade test's cases (cases.yaml) checked against the CLI's built-ins, the repository and the command line, before
+// anything runs.
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
 
 /** The coverage problems: a built-in that is neither a case nor uncovered, or an entry for one the CLI doesn't list. */
 export function coverage(suite, ids) {
@@ -33,4 +36,15 @@ export function applicableKnown(knownFile, pinTag, {given = false, record = fals
   if (knownFile.from === pinTag || record) return {known: knownFile.known, problems: []}
   const problem = `known.json was recorded against ${knownFile.from}, but release.json pins ${pinTag}: run with --record`
   return {known: knownFile.known, problems: [problem]}
+}
+
+/** Each case source that doesn't exist under `root`, as a problem: a fixture moved, so the case must follow it. */
+export function missingSources(suite, root) {
+  return suite.cases.flatMap(testCase =>
+    ['after', 'before'].flatMap(revision =>
+      Object.values(testCase[revision] ?? {})
+        .filter(source => !existsSync(join(root, source)))
+        .map(source => `cases.yaml: ${testCase.extractor}'s ${revision} copies ${source}, which doesn't exist`),
+    ),
+  )
 }

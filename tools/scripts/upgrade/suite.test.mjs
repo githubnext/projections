@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {applicableKnown, coverage, unknownSelectors} from './suite.mjs'
+import {applicableKnown, coverage, missingSources, unknownSelectors} from './suite.mjs'
 
 const suite = {cases: [{extractor: 'kubernetes-resources'}], uncovered: [{extractor: 'command-output', reason: 'r'}]}
 
@@ -26,4 +26,13 @@ test('known failures belong to the release they were recorded against: none for 
     'known.json was recorded against v0.12.0, but release.json pins v0.13.0: run with --record',
   ])
   assert.deepEqual(applicableKnown(file, 'v0.13.0', {record: true}).problems, [])
+})
+
+test('a case source that moved is named before anything runs', () => {
+  const root = new URL('../../..', import.meta.url).pathname
+  const moved = {
+    cases: [{extractor: 'x', after: {a: 'tools/scripts/upgrade/cases.yaml'}, before: {a: 'tools/scripts/upgrade/gone'}}],
+    uncovered: [],
+  }
+  assert.deepEqual(missingSources(moved, root), ["cases.yaml: x's before copies tools/scripts/upgrade/gone, which doesn't exist"])
 })

@@ -94,15 +94,17 @@ checkout's CLI, then compares them with this checkout's:
   change, and nothing `unknown`.
 - **Pair.** A fixture's before and after revisions, with real changes: the
   released before against the new after gives every change the same verdict
-  (status, and the comparator's classification) as new against new.
+  (status, correspondence, and the comparator's level and each finding's level
+  and rule) as new against new.
 
-A failure names each disagreeing item and the data paths that differ, so a fact
-an older extractor didn't record shows as `absent` on one side. Failures on
-`main` are listed in [`known.json`](../../tools/scripts/upgrade/known.json),
-each with a reason; the list only shrinks
-([0011](../../.decisions/0011-debt-only-steps-down.md)). Both CLIs extract the
-fixtures the run checked out, so it checks out and extracts no other commit
-([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+A failure names each disagreeing item and the data paths in which the two CLIs'
+extractions differ, so a fact an older extractor didn't record shows as `absent`
+on one side. A CLI that can't extract or compare is always a failure, never a
+known one. Failures on `main` are listed in
+[`known.json`](../../tools/scripts/upgrade/known.json), each with a reason; the
+list only shrinks ([0011](../../.decisions/0011-debt-only-steps-down.md)). Both
+CLIs extract the fixtures the run checked out, so it checks out and extracts no
+other commit ([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
 
 The release is downloaded from its GitHub Release once per pin, checked against
 the pinned SHA-256 and cached (`PROJECTIONS_UPGRADE_CACHE`, else

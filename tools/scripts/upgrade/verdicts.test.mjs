@@ -1,21 +1,49 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {describeDifferences, differences, disagreements, ratchet, verdicts} from './verdicts.mjs'
+import {describe, describeDifferences, differences, disagreements, ratchet, verdicts} from './verdicts.mjs'
 
-const change = (id, status, collection = 'entities') => ({id, collection, status, correspondence: 'exact', before: [id], after: [id]})
+const change = (id, status, collection = 'entities', correspondence = 'exact') => ({
+  id,
+  collection,
+  status,
+  correspondence,
+  before: [id],
+  after: [id],
+})
 
-test('verdicts keep the changes that change, and what the comparator classifies', () => {
+/** api-compatibility's classification of a change: its level, and each finding's. */
+const classified = (level, ...rules) => ({level, reason: 'r', findings: rules.map(rule => ({level, rule, reason: 'r'}))})
+
+test('verdicts keep the changes that change, renames, and every finding the comparator classifies them by', () => {
   const document = {
     comparison: {
-      changes: [change('a', 'unchanged'), change('b', 'modified'), change('c', 'unchanged'), change('r', 'added', 'relationships')],
-      metadata: {compatibility: {changes: {b: {level: 'unknown', rule: 'printed'}, c: {level: 'compatible', rule: 'x'}}}},
+      changes: [
+        change('a', 'unchanged'),
+        change('b', 'modified'),
+        change('c', 'unchanged'),
+        change('d', 'unchanged', 'relationships', 'declared'),
+        change('r', 'added', 'relationships'),
+      ],
+      metadata: {compatibility: {changes: {b: classified('unknown', 'printed', 'attributes'), c: classified('compatible', 'x')}}},
     },
   }
-  assert.deepEqual(verdicts(document), {
-    'entities b': {status: 'modified', correspondence: 'exact', level: 'unknown', rule: 'printed'},
-    'entities c': {status: 'unchanged', correspondence: 'exact', level: 'compatible', rule: 'x'},
+  const found = verdicts(document)
+  assert.deepEqual(found, {
+    'entities b': {status: 'modified', correspondence: 'exact', level: 'unknown', findings: ['unknown attributes', 'unknown printed']},
+    'entities c': {status: 'unchanged', correspondence: 'exact', level: 'compatible', findings: ['compatible x']},
+    'relationships d': {status: 'unchanged', correspondence: 'declared'},
     'relationships r': {status: 'added', correspondence: 'exact'},
   })
+  assert.equal(describe(found['entities b']), 'modified (unknown: unknown attributes, unknown printed)')
+})
+
+test('a rule that changes under the same level is a disagreement', () => {
+  const at = rule =>
+    verdicts({comparison: {changes: [change('b', 'modified')], metadata: {compatibility: {changes: {b: classified('breaking', rule)}}}}})
+  assert.deepEqual(
+    disagreements(at('CP0002'), at('type-changed')).map(found => found.key),
+    ['entities b'],
+  )
 })
 
 test('disagreements name each change whose verdict differs, including one only a side has', () => {
@@ -46,9 +74,12 @@ test('the ratchet wants every failure listed with a reason, and drops a listed o
     {extractor: 'x', check: 'identity'},
     {extractor: 'new', check: 'pair'},
     {extractor: 'z', check: 'pair'},
+    {extractor: 'x', check: 'pair', error: "the new CLI couldn't compare"},
   ]
-  const ran = new Set(['x identity', 'y pair', 'z pair', 'new pair'])
-  assert.deepEqual(ratchet(failures, known, ran), [
+  const known2 = [...known, {extractor: 'x', check: 'pair', reason: 'listed, yet it must run'}]
+  const ran = new Set(['x identity', 'y pair', 'z pair', 'new pair', 'x pair'])
+  assert.deepEqual(ratchet(failures, known2, ran), [
+    "x pair didn't run: the new CLI couldn't compare",
     'known.json: z pair has no reason: say why it fails',
     "new pair fails and isn't in known.json",
     'y pair passes now: remove it from known.json (the list only shrinks)',

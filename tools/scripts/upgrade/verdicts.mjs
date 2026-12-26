@@ -7,10 +7,15 @@ export const PATHS_PER_ITEM = 6
 /** The characters of a value a report shows, at most. */
 const VALUE_LENGTH = 60
 
+/** A classification's findings as `level rule` strings, in a stable order. */
+const findingsOf = classification => (classification.findings ?? []).map(finding => `${finding.level} ${finding.rule}`).toSorted()
+
 /**
- * The verdict of every change that isn't `unchanged` in a comparison document (`projections compare --json`), keyed
- * `<collection> <id>`: its status and correspondence, and, when the comparator classifies it (`api-compatibility`'s
- * `metadata.compatibility.changes`), its level and rule. Two comparisons with the same verdicts agree on every change.
+ * The verdict of every change in a comparison document (`projections compare --json`) but an unclassified, exactly
+ * corresponding `unchanged` one, keyed `<collection> <id>`: its status and correspondence (an `unchanged` change that
+ * corresponds by declaration is a rename), and, when the comparator classifies it (`api-compatibility`'s
+ * `metadata.compatibility.changes`), its level and each finding's level and rule. Two comparisons with the same verdicts
+ * agree on every change.
  */
 export function verdicts(document) {
   const comparison = document.comparison
@@ -18,23 +23,32 @@ export function verdicts(document) {
   const result = {}
   for (const change of comparison.changes) {
     const classification = classified[change.id]
-    if (change.status === 'unchanged' && classification === undefined) continue
+    const same = change.status === 'unchanged' && change.correspondence === 'exact'
+    if (same && classification === undefined) continue
     const verdict = {status: change.status, correspondence: change.correspondence}
     if (classification !== undefined) {
       verdict.level = classification.level
-      verdict.rule = classification.rule
+      verdict.findings = findingsOf(classification)
     }
     result[`${change.collection} ${change.id}`] = verdict
   }
   return result
 }
 
-/** A verdict in words: `modified (unknown, printed)`, or `no change` for none. */
+/** Each change's before IDs, by `<collection> <id>`, to find the items a disagreement is about. */
+export function beforeIds(document) {
+  return new Map(document.comparison.changes.map(change => [`${change.collection} ${change.id}`, change.before]))
+}
+
+/** A verdict in words: `modified (unknown: unknown printed)`, or `no change` for none. */
 export function describe(verdict) {
   if (verdict === undefined) return 'no change'
-  if (verdict.level === undefined) return verdict.status
-  if (verdict.rule === undefined) return `${verdict.status} (${verdict.level})`
-  return `${verdict.status} (${verdict.level}, ${verdict.rule})`
+  // A correspondence other than exact or none (an addition's or removal's) is a rename, split or merge, worth naming.
+  const plain = ['exact', 'none'].includes(verdict.correspondence)
+  const shown = plain ? verdict.status : `${verdict.status} (${verdict.correspondence})`
+  if (verdict.level === undefined) return shown
+  if (!verdict.findings?.length) return `${shown} (${verdict.level})`
+  return `${shown} (${verdict.level}: ${verdict.findings.join(', ')})`
 }
 
 /** The keys whose verdicts differ between `expected` and `actual`, with both verdicts, in key order. */
@@ -76,6 +90,32 @@ export function describeDifferences(found) {
   return lines
 }
 
+/** Each differing item of the identity check, with the data paths that differ. */
+export function identityDetails(found, older, newer) {
+  const before = items(older)
+  const after = items(newer)
+  return Object.entries(found).map(([key, verdict]) => ({
+    item: key,
+    verdict: describe(verdict),
+    paths: describeDifferences(differences(before.get(key), after.get(key))),
+  }))
+}
+
+/**
+ * The data paths in which the released and new extractions of the before revision differ, for the items a pair
+ * disagreement is about: the change's before IDs, from whichever comparison has the change.
+ */
+export function pairPaths(key, ids, olderBefore, newerBefore) {
+  const collection = key.slice(0, key.indexOf(' '))
+  const before = ids.map(map => map.get(key)).find(found => found !== undefined) ?? []
+  const older = items(olderBefore)
+  const newer = items(newerBefore)
+  return before.flatMap(id => {
+    const item = `${collection} ${id}`
+    return describeDifferences(differences(older.get(item), newer.get(item))).map(line => `${id}: ${line}`)
+  })
+}
+
 /** A saved extraction document's items by `<collection> <id>`. */
 export function items(document) {
   const extraction = document.extraction
@@ -86,24 +126,32 @@ export function items(document) {
   return result
 }
 
+const failureKey = ({extractor, check}) => `${extractor} ${check}`
+
+/** The failures whose CLI couldn't extract or compare, each a problem: never a known incompatibility. */
+export function errored(failures) {
+  return failures.filter(failure => failure.error !== undefined).map(failure => `${failureKey(failure)} didn't run: ${failure.error}`)
+}
+
 /**
  * The known failures' ratchet: each failure must be listed and each listed failure must still fail. `failures` and
  * `known` are `{extractor, check}` lists (`known`'s with a `reason`); `ran` holds the `<extractor> <check>` keys that
- * ran, so a known failure whose case was skipped (a missing toolchain) is neither confirmed nor stale. Returns the
- * problems, each a sentence.
+ * ran, so a known failure whose case was skipped (a missing toolchain) is neither confirmed nor stale. A failure with an
+ * `error` (a CLI that couldn't extract or compare) is a problem whether or not it is listed: only a comparison that
+ * completed can be a known incompatibility. Returns the problems, each a sentence.
  */
 export function ratchet(failures, known, ran) {
-  const key = ({extractor, check}) => `${extractor} ${check}`
+  const key = failureKey
   const listed = new Set(known.map(key))
   const failed = new Set(failures.map(key))
-  const problems = []
+  const problems = errored(failures)
   for (const entry of known) {
     if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
       problems.push(`known.json: ${key(entry)} has no reason: say why it fails`)
     }
   }
   for (const failure of failures) {
-    if (!listed.has(key(failure))) problems.push(`${key(failure)} fails and isn't in known.json`)
+    if (failure.error === undefined && !listed.has(key(failure))) problems.push(`${key(failure)} fails and isn't in known.json`)
   }
   for (const entry of known) {
     if (ran.has(key(entry)) && !failed.has(key(entry))) {

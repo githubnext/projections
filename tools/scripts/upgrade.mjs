@@ -20,7 +20,7 @@ import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
 import {hostTarget, latestTag, pinOf, readPin, releasedExecutable, scratch, writePin} from './upgrade/release.mjs'
-import {describe, describeDifferences, differences, disagreements, items, ratchet, verdicts} from './upgrade/verdicts.mjs'
+import {beforeIds, describe, disagreements, errored, identityDetails, pairPaths, ratchet, verdicts} from './upgrade/verdicts.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const here = join(root, 'tools/scripts/upgrade')
@@ -147,17 +147,6 @@ async function compare(executable, directory, before, after) {
   return JSON.parse(result.stdout)
 }
 
-/** Each differing item of the identity check, with the data paths that differ. */
-function identityDetails(found, older, newer) {
-  const before = items(older)
-  const after = items(newer)
-  return Object.entries(found).map(([key, verdict]) => ({
-    item: key,
-    verdict: describe(verdict),
-    paths: describeDifferences(differences(before.get(key), after.get(key))),
-  }))
-}
-
 /** Runs one case's checks in `directory`, returning a result per check. */
 async function runCase(testCase, directory, cli) {
   const results = []
@@ -183,12 +172,13 @@ async function runCase(testCase, directory, cli) {
   mkdirSync(before)
   repository(before, testCase, testCase.before, cli.templates.get(testCase.extractor))
   try {
-    await older(before, 'old-before')
-    await newer(before, 'new-before')
+    const olderBefore = await older(before, 'old-before')
+    const newerBefore = await newer(before, 'new-before')
     if (!existsSync(path('new-after'))) await newer(after, 'new-after')
-    const expected = verdicts(await compare(cli.to, after, path('new-before'), path('new-after')))
-    const actual = verdicts(await compare(cli.to, after, path('old-before'), path('new-after')))
-    const found = disagreements(expected, actual)
+    const reference = await compare(cli.to, after, path('new-before'), path('new-after'))
+    const mixed = await compare(cli.to, after, path('old-before'), path('new-after'))
+    const expected = verdicts(reference)
+    const found = disagreements(expected, verdicts(mixed))
     results.push({
       check: PAIR,
       failed: found.length > 0,
@@ -196,6 +186,7 @@ async function runCase(testCase, directory, cli) {
       details: found.map(({key, expected: wanted, actual: got}) => ({
         item: key,
         verdict: `${describe(got)}, where new → new gives ${describe(wanted)}`,
+        paths: pairPaths(key, [beforeIds(mixed), beforeIds(reference)], olderBefore, newerBefore),
       })),
     })
   } catch (error) {
@@ -315,7 +306,9 @@ const key = ({extractor, check}) => `${extractor} ${check}`
 function record(failures, known, ran, tag) {
   const reasons = new Map(known.map(entry => [key(entry), entry.reason]))
   const kept = known.filter(entry => !ran.has(key(entry)))
-  const recorded = failures.map(({extractor, check}) => ({extractor, check, reason: reasons.get(key({extractor, check})) ?? ''}))
+  const recorded = failures
+    .filter(failure => failure.error === undefined)
+    .map(({extractor, check}) => ({extractor, check, reason: reasons.get(key({extractor, check})) ?? ''}))
   const all = [...kept, ...recorded].toSorted((a, b) => key(a).localeCompare(key(b)))
   writeFileSync(files.known, `${JSON.stringify({from: tag, known: all}, null, 2)}\n`)
 }
@@ -346,9 +339,14 @@ async function main() {
   const failures = outcomes.filter(outcome => outcome.failed)
   const ran = new Set(outcomes.map(key))
   const listed = new Set(known.map(key))
-  for (const outcome of outcomes) outcome.known = listed.has(key(outcome))
-  if (options.record) record(failures, known, ran, pin.tag)
-  else problems.push(...ratchet(failures, known, ran))
+  for (const outcome of outcomes) outcome.known = outcome.error === undefined && listed.has(key(outcome))
+  if (options.record) {
+    record(failures, known, ran, pin.tag)
+    // Only a comparison that completed is recorded: a CLI that couldn't run is a problem still.
+    problems.push(...errored(failures))
+  } else {
+    problems.push(...ratchet(failures, known, ran))
+  }
   const report = {from: tag, known: failures.filter(failure => failure.known).length, outcomes, skipped, problems}
   if (options.json) console.log(JSON.stringify(report, null, 2))
   else print(report)

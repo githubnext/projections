@@ -636,14 +636,22 @@
     {
       "name": "With the platforms, macOS doesn't run for other code, though Windows does",
       "each": true,
-      "files": [
-        "packages/sdk/src/extractor.ts",
-        "packages/cli/src/headless.js",
-        "packages/extractors/agentic-workflows/vendor/gh-aw/fields.json"
-      ],
+      "files": ["packages/cli/src/headless.js"],
       "expect": {
         "jobs": {
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "windows-node": true
+        }
+      },
+      "labels": ["ci:platforms"]
+    },
+    {
+      "name": "With the platforms, macOS doesn't run for other code that extracts, though Windows and the upgrade test do",
+      "each": true,
+      "files": ["packages/sdk/src/extractor.ts", "packages/extractors/agentic-workflows/vendor/gh-aw/fields.json"],
+      "expect": {
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "ubuntu-latest, upgrade"],
           "windows-node": true
         }
       },

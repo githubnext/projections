@@ -47,7 +47,7 @@ struct Avoid {
     renamed_predicates: bool,
     /// An unnamed key or check alike another unnamed key, check or index: it's given a name instead.
     identical_constraints: bool,
-    /// An unnamed index on the columns of another unnamed index, whatever their predicates: it's given a name.
+    /// An unnamed index on the columns of another unnamed index, whatever their order or predicates: it's given a name.
     unnamed_indexes: bool,
     /// Changing a serial column's type or default.
     serial_defaults: bool,
@@ -75,7 +75,7 @@ impl Avoid {
                 renamed_checks: any(&["cases/postgresql-renamed-column-in-an-expression"]),
                 renamed_predicates: any(&["cases/postgresql-renamed-column-in-an-expression"]),
                 identical_constraints: any(&["cases/postgresql-identical-unnamed-constraints"]),
-                unnamed_indexes: any(&["cases/postgresql-unnamed-partial-index"]),
+                unnamed_indexes: any(&["cases/postgresql-unnamed-indexes-on-the-same-columns"]),
                 serial_defaults: any(&["cases/postgresql-serial-defaults"]),
                 implicit_names: any(&["cases/postgresql-implicit-constraint-names"]),
                 renamed_key: any(&["cases/postgresql-renamed-table-keeps-its-key-name"]),
@@ -633,7 +633,8 @@ impl Generator {
             false => None,
         };
         let names: Vec<&str> = listed.iter().map(String::as_str).collect();
-        // The model tells unnamed indexes apart by their columns alone, not their order or predicate.
+        // The model gives unnamed indexes on the same columns one ID unless their predicates differ (it ignores their
+        // order); steering around it doesn't look at predicates.
         let covers = self.covers(table, if unique { "unique" } else { "index" }, &names, "");
         // SQLite names every index; PostgreSQL makes one up for an index without one, unless one alike has no name.
         let alike = self.tables[table].unnamed.iter().any(|(item, index)| {

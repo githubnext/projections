@@ -28,9 +28,9 @@ import java.util.List;
  * @param parameterTypes the method's parameter types, erased, which tell it from its overloads
  * @param declaringClass the class or interface that declares the method: the controller's, unless it inherits it
  * @param sourceFile the name of the file that declares {@code declaringClass}, without its directory, or null when the
- *     class file doesn't say
+ *     class file doesn't say or can't be read
  * @param line the first line of the method's body that has code, which is usually below its annotations and signature,
- *     or null when the class file doesn't say or the method has no body
+ *     or null when the class file doesn't say or can't be read, or the method has no body
  * @param application whether the controller's class is in or below a package that Spring Boot auto-configures the
  *     application from, or that a component scan found a class in. Spring doesn't say whose a controller is, so its
  *     package does. It is false for Spring Boot's {@code /error}, Actuator's endpoints and a library's controllers, and

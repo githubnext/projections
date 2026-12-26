@@ -11,6 +11,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.springframework.aop.framework.autoproxy.AutoProxyUtils;
@@ -28,6 +30,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.ScannedGenericBeanDefinition;
 import org.springframework.util.ClassUtils;
+import org.springframework.util.ObjectUtils;
 
 /**
  * Reads the routes of a started application's Spring MVC controllers from the handler mappings in its context. It reads
@@ -43,10 +46,21 @@ public final class RouteReader {
     private static final String CONTROLLER_MAPPING =
             "org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping";
 
+    /**
+     * What {@code Object.toString} says: the name of the object's class, which may be an array's, and its hash code.
+     * The hash code is new in every run, and so are the number and the address in the name of a lambda's class.
+     */
+    private static final Pattern DEFAULT_TEXT = Pattern.compile("""
+            ( \\[+ (?: L [^;]+ ; | [BCDFIJSZ] )
+            | (?<! [\\p{javaJavaIdentifierPart}.] ) [\\p{javaJavaIdentifierPart}.]+? )
+            ( (?: \\$ \\d+ )? /0x [0-9a-f]+ )?
+            @ [0-9a-f]{1,8} \\b""", Pattern.COMMENTS);
+
     private RouteReader() {}
 
     /**
-     * Every route in {@code context}, sorted by path, then by method, then by everything else.
+     * Every route in {@code context}, sorted by path, then by method, then by everything else. Two are equal when they
+     * differ only in conditions of the application's own whose text is the same.
      *
      * @param context the application's context, started
      * @throws Failure when the context has no handler mapping of Spring MVC's
@@ -62,16 +76,17 @@ public final class RouteReader {
         Set<String> packages = applicationPackages(beans);
         List<Route> routes = new ArrayList<>();
         for (Object mapping : mappings) {
+            List<Route> mapped = new ArrayList<>();
             ((Map<?, ?>) properties(mapping).getPropertyValue("handlerMethods")).forEach((info, handler) -> {
                 Method method = (Method) properties(handler).getPropertyValue("method");
                 Class<?> type = handlerClass(beans, properties(handler).getPropertyValue("bean"), method);
-                addRoutes(routes, properties(info), type, AopUtils.getMostSpecificMethod(method, type),
+                addRoutes(mapped, properties(info), type, AopUtils.getMostSpecificMethod(method, type),
                         packages.stream().anyMatch(name -> (type.getPackageName() + ".").startsWith(name + ".")));
             });
+            mapped.removeAll(routes); // Two mappings may have the same route.
+            routes.addAll(mapped);
         }
-        // Two mappings may have the same route.
-        return routes.stream().distinct().sorted(Comparator.comparing(Route::path).thenComparing(Route::toString))
-                .toList();
+        return routes.stream().sorted(Comparator.comparing(Route::path).thenComparing(Route::toString)).toList();
     }
 
     private static List<?> controllerMappings(ConfigurableApplicationContext context) {
@@ -97,10 +112,10 @@ public final class RouteReader {
 
     /** The class the application wrote for {@code handler}, which is a bean's name or an object. */
     private static Class<?> handlerClass(ConfigurableListableBeanFactory beans, Object handler, Method method) {
-        // Spring knows the class it made a bean's proxy for. The type it mapped the handler with may be less than that:
-        // the proxy, or the type a @Bean method declares.
+        // Spring knows the class it made a proxy for. The type it mapped the handler with may be less than that: the
+        // proxy, or the type a @Bean method declares.
         Class<?> type = handler instanceof String name
-                ? AutoProxyUtils.determineTargetClass(beans, name) : handler.getClass();
+                ? AutoProxyUtils.determineTargetClass(beans, name) : AopUtils.getTargetClass(handler);
         // A lambda's class has another name in every run: the top-level class that it is in stands for it.
         if (type.isHidden()) type = type.getNestHost();
         // Behind a proxy that the application made itself there may be no class, only the interface.
@@ -138,7 +153,12 @@ public final class RouteReader {
     private static String custom(Object condition) {
         if (condition == null) return null;
         String name = condition.getClass().getName();
-        String text = condition.toString().replaceAll("@[0-9a-f]+\\b", "");
+        ClassLoader loader = condition.getClass().getClassLoader();
+        String text = condition.toString().replace("@" + ObjectUtils.getIdentityHexString(condition), "");
+        // The rest may be the application's own, such as "tenant@123": only after a class's name is it a hash code.
+        text = DEFAULT_TEXT.matcher(text).replaceAll(found -> Matcher.quoteReplacement(
+                found.group(2) != null || ClassUtils.isPresent(found.group(1), loader)
+                        ? found.group(1) : found.group()));
         return text.equals(name) ? name : name + " " + text;
     }
 
@@ -158,8 +178,8 @@ public final class RouteReader {
             Class<?> type = method.getDeclaringClass();
             try (InputStream bytes = type.getResourceAsStream(ClassUtils.getClassFileName(type))) {
                 new ClassReader(bytes).accept(this, ClassReader.SKIP_FRAMES);
-            } catch (IOException absent) {
-                // A class made at run time has no class file to say.
+            } catch (IOException | RuntimeException unreadable) {
+                // A class made at run time has no class file, and Spring can't read that of a Java newer than it knows.
             }
         }
 

@@ -304,10 +304,8 @@ public final class Check {
         command.addAll(List.of(arguments));
         Process process = new ProcessBuilder(command)
                 .redirectOutput(output.toFile()).redirectError(log.toFile()).start();
-        if (!process.waitFor(1, TimeUnit.MINUTES)) {
-            process.destroyForcibly();
-            expect(String.join(" ", arguments) + " ends by itself", true, false);
-        }
+        if (!process.waitFor(1, TimeUnit.MINUTES)) process.destroyForcibly().waitFor();
+        expect(String.join(" ", arguments) + " ends by itself, with 0", 0, process.exitValue());
         return new Run(Files.readString(output).replace("com.example.", "").lines().toList(), Files.readString(log));
     }
 

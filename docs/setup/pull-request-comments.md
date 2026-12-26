@@ -137,13 +137,17 @@ that reads only the revision's files and runs no tool (determinism `pure`), with
 the base commit's tree, and no build outputs, prepare steps or granted
 variables. Any other projection is listed as not compared, because only a push
 run of the base branch can compare it. Of the artifacts that pull request's runs
-uploaded, each attempt's, compare takes the newest that compares every
-projection, else the newest that compares some. The comment names the pull
-request whose run supplied the base. So projections that read only the
-repository's files no longer need the workflow to run on `push` to every branch.
-The rest are listed as not compared until the stack below merges, unless you
-keep a `push: branches: ['**']` trigger for them, which runs the Projections job
-a second time on every push to a pull request branch.
+uploaded, compare takes the newest that compares every projection, else the
+newest that compares some. A re-run replaces its run's earlier artifact, so if a
+re-run of the pull request below leaves projections uncompared that its first
+attempt compared, comparisons from then on are partial, and the comment lists
+those projections as not compared, even when an earlier complete comparison had
+found no change and removed it. The comment names the pull request whose run
+supplied the base. So projections that read only the repository's files no
+longer need the workflow to run on `push` to every branch. The rest are listed
+as not compared until the stack below merges, unless you keep a
+`push: branches: ['**']` trigger for them, which runs the Projections job a
+second time on every push to a pull request branch.
 
 If the trees differ, the comment keeps waiting and names the pull request below:
 rebase the stack (or update that pull request with its base), then push to this

@@ -76,10 +76,10 @@ the whole class: a later comparison can only replace a worse one.
   tries the base's runs in it, the rank compares by it, and the comment step
   defers by it. A comparison that deferred to an artifact compare would never
   take would wait forever. In a stack, compare takes the newest artifact of the
-  pull request below's runs (each attempt's) that compares every projection
-  before one that compares some: a later comparison sees every artifact an
-  earlier one saw, so it is never less complete, and a comparison only ever
-  defers to one that outranks it.
+  pull request below's runs that compares every projection before one that
+  compares some: a later comparison sees every artifact an earlier one saw, so
+  it is never less complete, and a comparison only ever defers to one that
+  outranks it.
 - Every completed run is compared, a cancelled one included (the caller has no
   condition on the run's conclusion): a run can upload its artifact before it is
   cancelled, and a comparison that saw that artifact defers to its comparison.
@@ -98,3 +98,10 @@ the whole class: a later comparison can only replace a worse one.
   show an older comparison: a known bound, like the one below.
 - A head none of whose runs uploaded an artifact can't be compared, so the
   comment stays as the previous head's comparison left it.
+- A re-run replaces its run's earlier artifact (the Action uploads with
+  `overwrite`). In a stack, if a re-run of the pull request below withholds
+  projections its first attempt compared, a complete comparison that deleted the
+  comment leaves no rank, and the partial comparison that follows creates one,
+  though it ranks lower: a known bound. Closing it would need every attempt's
+  artifact kept under its own name, or a record kept when the best comparison
+  has nothing to show instead of deleting the comment.

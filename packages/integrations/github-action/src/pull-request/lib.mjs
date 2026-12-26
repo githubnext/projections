@@ -24,6 +24,11 @@ export const maxArtifactBytes = 1024 * 1024 * 1024
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
 export const baseRunPages = 1
 /**
+ * Pages of a base branch's runs since its commit's first run read, to find when the branch moved on from it: the next
+ * commit's run is usually on the first, but a late re-run of an older commit reads back further.
+ */
+export const branchRunPages = 10
+/**
  * The most finished base runs a comparison records: every run on those pages, of the base branch's push runs and of the
  * pull request runs of the pull request below in a stack (stackedRuns).
  */

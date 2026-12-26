@@ -133,14 +133,21 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       return response.end()
     }
     if (request.method === 'GET' && (match = /^\/actions\/workflows\/(\d+)\/runs$/u.exec(route))) {
-      // Each filter the query gives: the head commit, the event and the head branch.
+      // Each filter the query gives: the head commit, the event, the head branch and when it was made (`>=`), newest first,
+      // a page at a time.
       const filters = {head_sha: 'head_sha', event: 'event', branch: 'head_branch'}
+      const created = /^>=(.+)$/u.exec(url.searchParams.get('created') ?? '')?.[1]
+      const perPage = Number(url.searchParams.get('per_page') ?? Infinity)
+      const page = Number(url.searchParams.get('page') ?? 1)
       const runs = state.runs
         .filter(
           run =>
             run.workflow_id === Number(match[1]) &&
-            Object.entries(filters).every(([name, field]) => !url.searchParams.has(name) || run[field] === url.searchParams.get(name)),
+            Object.entries(filters).every(([name, field]) => !url.searchParams.has(name) || run[field] === url.searchParams.get(name)) &&
+            (!created || !run.created_at || Date.parse(run.created_at) >= Date.parse(created)),
         )
+        .toSorted((a, b) => b.id - a.id)
+        .slice((page - 1) * perPage, page * perPage)
         .map(({artifacts, ...run}) => run)
       return reply(200, {total_count: runs.length, workflow_runs: runs})
     }

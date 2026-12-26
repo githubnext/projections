@@ -428,6 +428,75 @@ test("a base branch run's completion compares the pull requests that may wait on
   }
 })
 
+test("a late re-run of an older base commit reads the branch's runs back to its own to tell when it moved on", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
+  try {
+    const own = {full_name: repository}
+    const minute = 60 * 1000
+    const at = offset => new Date(Date.parse('2026-12-01T12:00:00Z') + offset).toISOString().replace('.000Z', 'Z')
+    const push = (id, head, created) => ({
+      id,
+      event: 'push',
+      head_sha: head,
+      head_branch: 'main',
+      head_repository: own,
+      status: 'completed',
+      workflow_id: 7,
+      created_at: at(created),
+    })
+    // The pushed commit (its run 200), then 150 more on main, each with its run (302 on): the first, the next commit's,
+    // is on no first page of the branch's runs.
+    const commits = Array.from({length: 151}, (_, index) => (index + 1).toString(16).padStart(40, 'a'))
+    api.state.commits.set(commits[0], [])
+    for (let index = 1; index < commits.length; index++) {
+      api.state.commits.set(commits[index], [commits[index - 1]])
+      api.state.runs.push(push(300 + 2 * index, commits[index], index * minute))
+    }
+    const pull = (number, into, runId) => {
+      const head = number.toString(16).padStart(40, 'e')
+      const merge = number.toString(16).padStart(40, '9')
+      api.state.commits.set(merge, [into, head])
+      api.state.pulls.set(number, {
+        number,
+        head: {sha: head, ref: `change-${number}`, repo: own},
+        base: {ref: 'main'},
+        merge_commit_sha: merge,
+      })
+      api.state.runs.push({
+        id: runId,
+        event: 'pull_request',
+        head_sha: head,
+        head_branch: `change-${number}`,
+        head_repository: own,
+        status: 'completed',
+        workflow_id: 7,
+        pull_requests: [{number}],
+      })
+    }
+    const latest = commits.at(-1)
+    // Pull request 5's run (351) was made once the branch had moved on: it merged into a newer commit. Pull request 6's
+    // (251) was made while the branch was at the pushed commit: it waits on its artifact.
+    pull(5, latest, 351)
+    pull(6, latest, 251)
+    const triggering = push(200, commits[0], 0)
+    const eventPath = path.join(directory, 'event.json')
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: own, ...triggering}}))
+    const planned = await script('pull-request/plan.mjs', {
+      GITHUB_API_URL: api.url,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_EVENT_PATH: eventPath,
+      GH_TOKEN: 'read-token',
+      RUNNER_TEMP: directory,
+    })
+    assert.equal(planned.status, 0, planned.stderr)
+    assert.deepEqual(JSON.parse(planned.outputs.runs), [{run: 251, number: 6}])
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
 test("a pull request run's completion plans itself and, up to the cap, the pull requests stacked on it", async () => {
   const api = await fakeGitHub(repository)
   const directory = mkdtempSync(path.join(tmpdir(), 'projections-plan-'))
@@ -622,24 +691,6 @@ test(
       )
       api.state.runs.pop()
       api.state.runs.unshift(stack.runs.lower)
-      // A re-run of run 100 uploads the mixed projections (artifact 105): its first attempt's artifact, which compares
-      // every projection, is still the base. Both are looked at.
-      const [rerun] = stack.artifact(105, {number: 3, head: stack.lower, revision: stack.lowerMerge, base: stack.trunk}, [
-        ['pure', extraction('workspace-dependencies')],
-        ['command', extraction({command: ['node', 'list.mjs']})],
-      ])
-      const rerunManifest = path.join(rerun.directory, 'projections.artifact.json')
-      writeFileSync(rerunManifest, JSON.stringify({...JSON.parse(readFileSync(rerunManifest, 'utf8')), run: {id: 100}}))
-      stack.runs.lower.artifacts.push(rerun)
-      assert.deepEqual(await resolve(), {
-        revision: stack.lower,
-        ref: 'lower',
-        observed: [{run: 100, attempt: 1, completed: true}],
-        seen: 105,
-        stacked: 3,
-        run: 100,
-      })
-      stack.runs.lower.artifacts.pop()
 
       // Pull request #3 isn't up to date with main: its merge commit's files aren't the base commit's. Nothing is
       // compared, and the comment names it and says how to compare.

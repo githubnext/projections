@@ -21,7 +21,7 @@
 import {appendFileSync, readFileSync} from 'node:fs'
 import {gitHub} from '../github.mjs'
 import {commitSha} from '../lib.mjs'
-import {annotation, baseRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
+import {annotation, baseRunPages, branchRunPages, maxFanOut, mergeParents, openPullPages, runLagMs} from './lib.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -69,11 +69,11 @@ async function mergesInto(pull, commit) {
   }
 }
 
-/** This workflow's runs of the branch from this repository, by event (`kind`) and query, as many as resolve.mjs reads. */
-async function branchRuns(kind, query) {
+/** This workflow's runs of the branch from this repository, by event (`kind`) and query, up to `pages` of them. */
+async function branchRuns(kind, query, pages = baseRunPages) {
   const runs = await client.list(`/actions/workflows/${triggering.workflow_id}/runs?${query}&event=${kind}`, {
     key: 'workflow_runs',
-    limit: baseRunPages,
+    limit: pages,
   })
   return runs.filter(
     run =>
@@ -119,12 +119,15 @@ async function cameAfter(other) {
 async function baseWindow() {
   const here = [...(await commitRuns('push')), ...(await commitRuns('pull_request'))]
   const since = Math.min(triggering.id, ...here.map(run => run.id))
+  // When the first run was made (NaN when GitHub doesn't say), and the branch's runs since, back to it.
+  const createdAt = [triggering, ...here].find(run => run.id === since)?.created_at
+  const opened = Date.parse(createdAt)
+  const sinceOpened = Number.isNaN(opened) ? '' : `&created=${encodeURIComponent(`>=${createdAt}`)}`
   const later = []
   for (const kind of ['push', 'pull_request']) {
-    later.push(...(await branchRuns(kind, `branch=${encodeURIComponent(branch)}`)).filter(run => run.head_sha !== base && run.id > since))
+    const runs = await branchRuns(kind, `branch=${encodeURIComponent(branch)}${sinceOpened}`, branchRunPages)
+    later.push(...runs.filter(run => run.head_sha !== base && run.id > since))
   }
-  // When the first run was made (NaN when GitHub doesn't say).
-  const opened = Date.parse([triggering, ...here].find(run => run.id === since)?.created_at)
   const checked = new Map()
   for (const run of later.toSorted((a, b) => a.id - b.id)) {
     if (!checked.has(run.head_sha)) checked.set(run.head_sha, await cameAfter(run.head_sha))

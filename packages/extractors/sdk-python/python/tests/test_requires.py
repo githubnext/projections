@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, _checkouts, _split_path, resolve
+from projections_python.api.interpreter import InterpreterError, _checkouts, _config_value, _split_path, resolve
 from projections_python.api.requires import Requirement, declared, oldest, unmet
 
 
@@ -136,6 +136,17 @@ class InterpreterTest(unittest.TestCase):
             self.assertEqual(
                 _checkouts(module), [parent, os.path.join(module, "../../../child"), os.fsdecode(elsewhere)]
             )
+
+    def test_a_config_value_is_read_as_git_reads_it(self):
+        for raw, read in [
+            (b"../../../child", b"../../../child"),
+            (b'"../project #one"', b"../project #one"),
+            (b'../a\\"b\\\\c ; comment', b'../a"b\\c'),
+            (b'  "../spaced  " # comment', b"../spaced  "),
+            (b"../tab\\there", b"../tab\there"),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(_config_value(raw), read)
 
     def test_a_windows_search_path_drops_its_quotes_as_rust_does(self):
         self.assertEqual(

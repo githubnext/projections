@@ -255,10 +255,44 @@ fn core_worktree(config: &[u8]) -> Option<PathBuf> {
             && let Some((key, value)) = line.split(|byte| *byte == b'=').collect::<Vec<_>>().split_first()
             && key.trim_ascii().eq_ignore_ascii_case(b"worktree")
         {
-            return Some(os_path(value.join(&b'=').trim_ascii()));
+            return Some(os_path(&config_value(&value.join(&b'='))));
         }
     }
     None
+}
+
+/// A Git config value as Git reads it: double quotes removed, `\\`, `\"`, `\n`, `\t` and `\b` unescaped, ended by
+/// `#` or `;` outside quotes, and trimmed of the whitespace outside quotes at its ends.
+fn config_value(raw: &[u8]) -> Vec<u8> {
+    let (mut value, mut kept, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
+    for &byte in raw {
+        if escaped {
+            value.push(match byte {
+                b'n' => b'\n',
+                b't' => b'\t',
+                b'b' => 0x08,
+                other => other,
+            });
+            escaped = false;
+            kept = value.len();
+        } else if byte == b'\\' {
+            escaped = true;
+        } else if byte == b'"' {
+            quoted = !quoted;
+            kept = value.len();
+        } else if !quoted && (byte == b'#' || byte == b';') {
+            break;
+        } else if !quoted && byte.is_ascii_whitespace() && value.is_empty() {
+            continue;
+        } else {
+            value.push(byte);
+            if quoted || !byte.is_ascii_whitespace() {
+                kept = value.len();
+            }
+        }
+    }
+    value.truncate(kept);
+    value
 }
 
 /// A path from the bytes Git wrote for it: as they are on Unix, where a path may be any bytes, else as UTF-8.

@@ -98,8 +98,36 @@ def _core_worktree(config: bytes | None) -> str | None:
         elif core and b"=" in line:
             key, value = line.split(b"=", 1)
             if key.strip().lower() == b"worktree":
-                return os.fsdecode(value.strip())
+                return os.fsdecode(_config_value(value))
     return None
+
+
+_ESCAPES = {ord("n"): ord("\n"), ord("t"): ord("\t"), ord("b"): 0x08}
+
+
+def _config_value(raw: bytes) -> bytes:
+    """A Git config value as Git reads it: double quotes removed, `\\`, `\"`, `\n`, `\t` and `\b` unescaped, ended by `#`
+    or `;` outside quotes, and trimmed of the whitespace outside quotes at its ends."""
+    value, kept, quoted, escaped = bytearray(), 0, False, False
+    for byte in raw:
+        if escaped:
+            value.append(_ESCAPES.get(byte, byte))
+            escaped = False
+            kept = len(value)
+        elif byte == ord("\\"):
+            escaped = True
+        elif byte == ord('"'):
+            quoted = not quoted
+            kept = len(value)
+        elif not quoted and byte in b"#;":
+            break
+        elif not quoted and byte in b" \t\r" and not value:
+            continue
+        else:
+            value.append(byte)
+            if quoted or byte not in b" \t\r":
+                kept = len(value)
+    return bytes(value[:kept])
 
 
 def _inside(file: str, repositories: list[str]) -> bool:

@@ -305,3 +305,16 @@ fn a_git_directorys_checkouts_are_its_superprojects_its_core_worktree_and_its_li
     let found = checkouts(&module);
     assert_eq!(found, [parent.clone(), module.join("../../../child"), elsewhere]);
 }
+
+#[test]
+fn a_config_value_is_read_as_git_reads_it() {
+    for (raw, read) in [
+        (r#"../../../child"#, "../../../child"),
+        (r#""../project #one""#, "../project #one"),
+        (r#"../a\"b\\c ; comment"#, "../a\"b\\c"),
+        (r#"  "../spaced  " # comment"#, "../spaced  "),
+        (r#"../tab\there"#, "../tab\there"),
+    ] {
+        assert_eq!(config_value(raw.as_bytes()), read.as_bytes(), "{raw}");
+    }
+}

@@ -292,7 +292,13 @@ export type { Only } from './types';
         .collect();
     assert_eq!(
         constants,
-        [("PREFIX", Some("'api'")), ("A", Some("'a'")), ("B", Some("Base.Rest")), ("C", None)]
+        [
+            ("PREFIX", Some("'api'")),
+            ("A", Some("'a'")),
+            ("B", Some("Base.Rest")),
+            ("C", None),
+            ("destructured", None)
+        ]
     );
     assert_eq!(scanned.enums.len(), 1);
     assert_eq!(

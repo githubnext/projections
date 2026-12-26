@@ -816,6 +816,24 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
     files.push(("src/public.ts", "export const PATH = 'orders';\n"));
     files.push(("src/c.controller.ts", source));
     assert_eq!(routes(&files), ["GET /orders A.list", "GET /orders B.list"]);
+    // A module's own exported generator or destructured `const` is what it exports by that name; a destructuring
+    // declarator doesn't end its declaration; and a line starting with `*` goes on multiplying.
+    for barrel in [
+        "export function* PATH() {}\nexport * from './public';\n",
+        "export const { PATH } = config;\nexport * from './public';\n",
+    ] {
+        let source = controller("import { PATH } from './barrel';", "PATH");
+        let files = [
+            ("src/barrel.ts", barrel),
+            ("src/public.ts", "export const PATH = 'orders';\n"),
+            ("src/c.controller.ts", &source),
+        ];
+        assert!(routes(&files).is_empty(), "{barrel}");
+    }
+    let destructured = controller("const { ignored } = config, ORDERS = 'orders';", "ORDERS");
+    assert_eq!(routes(&[("src/c.controller.ts", &destructured)]), orders);
+    let multiplied = controller("const BASE: any = '2';\nconst PATH = BASE\n* 3;", "PATH as any");
+    assert!(routes(&[("src/c.controller.ts", &multiplied)]).is_empty());
 }
 
 #[test]

@@ -36,7 +36,13 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
             found.constants[first..].iter_mut().for_each(|declared| declared.value = None);
             Some(next)
         } else if (token.is_word("function") || token.is_word("class")) && exported(tokens, at) {
-            if let Some(name) = tokens.get(at + 1).filter(|name| name.kind == Kind::Ident) {
+            // A generator's `*` comes before its name.
+            let name = if tokens.get(at + 1).is_some_and(|star| star.is("*")) {
+                at + 2
+            } else {
+                at + 1
+            };
+            if let Some(name) = tokens.get(name).filter(|name| name.kind == Kind::Ident) {
                 found.constants.push(Constant {
                     name: name.text.clone(),
                     value: None,
@@ -99,14 +105,21 @@ fn operand(tokens: &[Token], at: usize) -> Option<(usize, usize)> {
 }
 
 /// The declarators of the `const` declaration whose first name is at `at`, each with its value as written when it is
-/// one [`operand`] reads (`exported` when the declaration is); returns where reading stopped. A destructuring pattern
-/// declares nothing read.
+/// one [`operand`] reads (`exported` when the declaration is); returns where reading stopped. A destructuring pattern's
+/// names are declared without a value read.
 fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Constant>) -> usize {
     loop {
-        let Some(name) = tokens.get(at).filter(|name| name.kind == Kind::Ident) else {
+        let Some(first) = tokens.get(at) else {
             return at;
         };
-        at += 1;
+        let (names, after) = if first.kind == Kind::Ident {
+            (vec![first], at + 1)
+        } else if let Some(close) = closing(tokens, at).filter(|_| first.is("{") || first.is("[")) {
+            (bound_names(&tokens[at + 1..close]), close + 1)
+        } else {
+            return at;
+        };
+        at = after;
         if tokens.get(at).is_some_and(|colon| colon.is(":")) {
             at = annotation_end(tokens, at + 1);
         }
@@ -114,22 +127,33 @@ fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Co
         if tokens.get(at).is_some_and(|equals| equals.is("=")) {
             at += 1;
             match operand(tokens, at).filter(|(_, end)| value_ends(tokens, *end)) {
-                Some((kept, end)) => {
+                Some((kept, end)) if first.kind == Kind::Ident => {
                     value = Some(written(&tokens[at..kept]));
                     at = end;
                 }
-                None => at = declarator_end(tokens, at),
+                _ => at = declarator_end(tokens, at),
             }
         }
-        found.push(Constant {
+        found.extend(names.into_iter().map(|name| Constant {
             name: name.text.clone(),
-            value,
+            value: value.clone(),
             exported,
             line: name.line,
-        });
+        }));
         if !tokens.get(at).is_some_and(|comma| comma.is(",")) {
             return at;
         }
         at += 1;
     }
+}
+
+/// The names a destructuring pattern's `tokens` (inside its braces or brackets) binds: each name a `,`, `=` or the
+/// pattern's end follows, so not a property a `:` renames (`{ key: name }`).
+fn bound_names(tokens: &[Token]) -> Vec<&Token> {
+    let binds = |next: Option<&Token>| next.is_none_or(|next| [",", "=", "}", "]"].iter().any(|end| next.is(end)));
+    let names = tokens
+        .iter()
+        .enumerate()
+        .filter(|(index, token)| token.kind == Kind::Ident && binds(tokens.get(index + 1)));
+    names.map(|(_, name)| name).collect()
 }

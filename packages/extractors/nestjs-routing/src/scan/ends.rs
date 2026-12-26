@@ -71,13 +71,14 @@ pub(super) fn property_end(tokens: &[Token], from: usize) -> usize {
 }
 
 /// Whether a declarator's value ends at `end`: a `,` or `;` follows, nothing does, or a line break the next line
-/// doesn't continue.
+/// doesn't continue. In a value, unlike among a class's members, a line starting with `*` multiplies.
 pub(super) fn value_ends(tokens: &[Token], end: usize) -> bool {
     let Some(next) = tokens.get(end) else {
         return true;
     };
     let previous = &tokens[end - 1];
-    next.is(",") || next.is(";") || (next.line > previous.line && ends_expression(previous) && !continues(next))
+    let continued = continues(next) || next.is("*");
+    next.is(",") || next.is(";") || (next.line > previous.line && ends_expression(previous) && !continued)
 }
 
 /// Where a value that starts at `from` ends: at a `,` or `;` outside its brackets, or a line break where the statement

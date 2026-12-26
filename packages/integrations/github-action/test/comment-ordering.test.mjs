@@ -35,6 +35,9 @@ test('one order ranks comparisons: current head, newer base, more complete, newe
   // A partial comparison with a newer base outranks a complete one with the older base (#1476's first bug).
   assert.ok(outranks(rank({base: sha('c'), run: 11, withheld: ['q']}), rank({run: 10}), head))
   assert.ok(!outranks(rank({run: 10}), rank({base: sha('c'), run: 11, withheld: ['q']}), head))
+  // Two attempts of one run with different bases: the newer attempt's.
+  assert.ok(outranks(rank({base: sha('c'), attempt: 2}), rank({attempt: 1}), head))
+  assert.ok(!outranks(rank({attempt: 1}), rank({base: sha('c'), attempt: 2}), head))
   // Of one base, a complete comparison outranks a partial one, and a partial one one that waits for the base.
   assert.ok(outranks(rank({run: 10}), rank({run: 11, withheld: ['q']}), head))
   assert.ok(outranks(rank({withheld: ['q']}), rank({missing: 'waiting'}), head))

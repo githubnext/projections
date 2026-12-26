@@ -74,8 +74,8 @@ const keys = rank => [rank.completeness, rank.run, rank.attempt, rank.moved, ran
 /**
  * Whether rank `a` outranks rank `b` (undefined: no comparison). Of two comparisons of different heads, the current
  * head's wins (`head`). One that records its base outranks a comment's from before ranks that didn't. Of two with
- * different bases, the newer pull request run's, whose base is the newer: a run merges into the base branch as it is
- * when the run starts, and the branch only moves on. Otherwise the keys decide in
+ * different bases, the newer pull request run's (or attempt's), whose base is the newer: a run merges into the base
+ * branch as it is when the run starts, and the branch only moves on. Otherwise the keys decide in
  * order; equal ranks are the same comparison, which never outranks itself.
  * @param {ReturnType<typeof comparisonRank>} a
  * @param {ReturnType<typeof comparisonRank> | undefined} b
@@ -86,7 +86,8 @@ export function outranks(a, b, head) {
   if (a.head !== b.head) return a.head === head
   // A comment from before ranks that waited for its base, or compared part of it, didn't record that base.
   if (!a.base !== !b.base) return Boolean(a.base)
-  if (a.base !== b.base) return a.run > b.run
+  // Of one run's attempts, the newer's (a re-run reuses its run's merge commit, so its base is the same as a rule).
+  if (a.base !== b.base) return a.run > b.run || (a.run === b.run && a.attempt > b.attempt)
   const [x, y] = [keys(a), keys(b)]
   const at = x.findIndex((value, position) => value !== y[position])
   return at >= 0 && x[at] > y[at]

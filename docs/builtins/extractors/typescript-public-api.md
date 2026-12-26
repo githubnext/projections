@@ -82,15 +82,20 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. Once a declared prepare step builds the package, the
-need is met for every revision and explore no longer lists it. A step builds it
-when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
-`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
-the package's directory or above it, or for a selection (`--filter`,
-`--workspace`, `--scope`, `--projects`) that names the package or a pattern
-matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
-and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
-need stays listed.
+`compilerOptions.paths`. The same goes for an entry of the tsconfig's
+`compilerOptions.types` (or one under its `typeRoots`) that names such a
+package, imported or not: the compiler fails the whole program when it can't
+find it (TS2688), and `compilerOptions.paths` doesn't map it, so only a build
+meets that need. When an extraction fails because it couldn't find a package's
+build output, its error says it needs a build rather than an install. Once a
+declared prepare step builds the package, the need is met for every revision and
+explore no longer lists it. A step builds it when its argument list runs `tsc`
+without `--noEmit`, or runs a `build` or `compile` task through npm, pnpm, Yarn,
+Bun, Turborepo, Nx or Lerna, either from the package's directory or above it, or
+for a selection (`--filter`, `--workspace`, `--scope`, `--projects`) that names
+the package or a pattern matching it. A selection by dependency (`pkg...`) or by
+change isn't resolved, and explore doesn't read a shell script (`sh -c`,
+`cmd /c`), so for those the need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from
@@ -199,10 +204,11 @@ its tsconfig, and so does one that runs out of time.
   doesn't bundle a compiler, so run your package manager install (`npm ci`)
   first. Third-party declarations come from your checkout's installed packages,
   while workspace source files always come from the revision being extracted.
-  With `--trust`, a past commit whose JavaScript lockfile differs from your
-  checkout's installs its own packages in a workspace, with scripts disabled, so
-  a package it imports that you no longer install still resolves; if that
-  install fails, it borrows your checkout's and is labelled approximate (see
+  With `--trust` and `--remote`, a past commit whose JavaScript lockfile differs
+  from your checkout's installs its own packages in a workspace, with scripts
+  disabled, so a package it imports that you no longer install still resolves;
+  without `--remote`, or if that install fails, it borrows your checkout's and
+  is labeled approximate (see
   [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
@@ -211,6 +217,18 @@ members, constructors, and index, call, or construct signatures. Overloads
 preserve the checker's order. Private members, `#private` fields, and function
 bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
+
+When your tsconfig sets `stripInternal`, exports and members marked `@internal`
+are left out as the compiler leaves them out of the declaration files it emits
+(each by the `stripInternal` of the project emitting it), so removing one isn't
+a change: an export, or the `export { … }`, `export * as`, `export *` or
+`export import` statement that alone exports it, a class's or interface's
+member, signature or parameter property, and everything in a class, interface or
+namespace so marked. A subpath that still exports one publicly still reports it.
+Classes, namespaces of types and enums are described by what their declaration
+files keep. Merged declarations and overloads beside unmarked ones stay, as do
+members of type literals, object literals and declaration files. Without
+`stripInternal`, `@internal` declarations are part of the API.
 
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any
@@ -492,12 +510,12 @@ for how the compiler is located.
 The built-in is composable: it is composed from the public library
 `@githubnext/projections-sdk/extractors/typescript-public-api`. When your
 packages follow a convention about what is public that TypeScript doesn't
-record, such as a release tag policy (`@internal`, `@beta`), a barrel that is
-the only public way in, or generated clients that aren't your API, write it as a
-pass of your own and assemble it with the built-in's passes in a small typed
-program, run as a custom extractor, without forking the built-in. The items it
-keeps have the built-in's IDs, so `api-compatibility` compares them as it does
-the built-in's. See
+record, such as a release tag policy (`@beta`, or `@internal` without
+`stripInternal`), a barrel that is the only public way in, or generated clients
+that aren't your API, write it as a pass of your own and assemble it with the
+built-in's passes in a small typed program, run as a custom extractor, without
+forking the built-in. The items it keeps have the built-in's IDs, so
+`api-compatibility` compares them as it does the built-in's. See
 [Extending](../../../packages/extractors/typescript-public-api/README.md#extending).
 
 ## Build your own

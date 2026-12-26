@@ -71,6 +71,44 @@ fn fail_printing(output: Output) -> String {
 }
 
 #[test]
+fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::write(root.join("package-lock.json"), "{}").unwrap();
+    fs::write(root.join("bun.lock"), "{}").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let needs = || {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == "workspace-dependencies")
+            .unwrap_or_else(|| panic!("{listed}"))["needs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let found = needs();
+    assert!(
+        found.iter().any(|need| {
+            let message = need["message"].as_str().unwrap();
+            need["kind"] == "configuration"
+                && need["blocking"] == true
+                && message.contains("inputs.packageManager")
+                && message.contains("package-lock.json")
+                && message.contains("bun.lock")
+        }),
+        "{found:?}"
+    );
+    fs::write(root.join("package.json"), r#"{"packageManager":"npm@10.0.0"}"#).unwrap();
+    assert!(needs().is_empty());
+    fs::write(root.join("package.json"), "{}").unwrap();
+    fs::remove_file(root.join("bun.lock")).unwrap();
+    assert!(needs().is_empty());
+}
+
+#[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
     let root = repo.path();
@@ -809,10 +847,14 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
     .unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
-    // Only SDK 11 is installed.
+    // Only SDK 11 is installed, with its runtime, which runs the built-in's program.
     let tools = tempfile::tempdir().unwrap();
     let dotnet = tools.path().join("dotnet");
-    fs::write(&dotnet, "#!/bin/sh\necho '11.0.100 [/opt/dotnet/sdk]'\n").unwrap();
+    fs::write(
+        &dotnet,
+        "#!/bin/sh\ncase \"$1\" in\n--list-runtimes) echo 'Microsoft.NETCore.App 11.0.0 [/opt/dotnet/shared]';;\n*) echo '11.0.100 [/opt/dotnet/sdk]';;\nesac\n",
+    )
+    .unwrap();
     fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
     let path =
         std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
@@ -1126,6 +1168,15 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::create_dir_all(root.join("services/billing")).unwrap();
     fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
     fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
+    // Fixture and test data directories in any case: Kotlin's golden `testData`, a capitalized `Fixtures`.
+    fs::create_dir_all(root.join("compiler-plugin/testData/openapi")).unwrap();
+    fs::write(
+        root.join("compiler-plugin/testData/openapi/basic.expected.json"),
+        "{\"openapi\": \"3.1.0\", \"paths\": {}}",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("Fixtures")).unwrap();
+    fs::write(root.join("Fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -1178,6 +1229,52 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
         .unwrap()
         .clone();
     assert_eq!(prisma["adopted"], "data");
+}
+
+#[test]
+fn explore_excludes_prisma_8_contracts_from_proposals() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(root.join("db/contract.prisma"), "// use prisma-8\ncapabilities { +postgres18 }\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Prisma 8"]);
+
+    let list = || -> Value { serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap() };
+    let only_new = list();
+    assert!(
+        only_new["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item["extractor"] != "prisma-schema"),
+        "{only_new}"
+    );
+    let omitted = only_new["notProposed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "prisma-schema")
+        .unwrap();
+    assert!(omitted["reason"].as_str().unwrap().contains("which explore doesn't propose yet"));
+
+    fs::write(
+        root.join("db/schema.prisma"),
+        "datasource db {\n  provider = \"postgresql\"\n}\nmodel User {\n  id Int @id\n}\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Classic schema"]);
+    let mixed = list();
+    let candidate = mixed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "prisma-schema")
+        .unwrap();
+    assert_eq!(candidate["definition"]["inputs"]["schema"], "db/schema.prisma");
+    assert_eq!(candidate["basis"]["examples"], json!(["db/schema.prisma"]));
+    assert_eq!(candidate["basis"]["count"], 1);
 }
 
 #[test]

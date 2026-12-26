@@ -187,6 +187,8 @@ impl Runner {
         let mut failure = None;
         let mut timed_out = false;
         let mut watch = crate::footprint::Watch::new(bounds.memory);
+        // A result directory written past what a result may hold stops the run.
+        let mut overrun = super::result_file::Watch::new(bounds.result);
         let status = loop {
             if let Ok(message) = receiver.try_recv() {
                 failure = Some(anyhow!(message));
@@ -201,6 +203,7 @@ impl Runner {
             if failure.is_none() {
                 failure = watch.check(&child.0, || program_name(argv));
             }
+            failure = failure.or(overrun.check(argv));
             if let Some(status) = child.0.try_wait()? {
                 break status;
             }
@@ -454,7 +457,7 @@ fn stop_child_group(child: &mut ChildGuard) -> Result<()> {
 
 /// How a failure names a process: a built-in extractor by its ID, anything else
 /// by its file name, never by the absolute path it ran from.
-fn program_name(argv: &[String]) -> String {
+pub(super) fn program_name(argv: &[String]) -> String {
     if argv.get(1).map(String::as_str) == Some(crate::extractors::ENTRYPOINT)
         && let Some(id) = argv.get(2)
     {

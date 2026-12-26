@@ -93,6 +93,15 @@ every SDK moves to the file.
   regular file, no link, at most `maxBytes`, exactly one JSON document. Exit 0
   needs an extraction there; a nonzero exit, a timeout or a cancellation never
   accepts one.
+- While the extractor runs, the runner watches the result directory and stops
+  the run once it holds anything but the result and its temporary file, or more
+  than they may hold together. In a container, the kernel also bounds each file
+  the extractor writes (`--ulimit fsize`, at least the 64 MiB its `/tmp`
+  allows). That per-file limit and the watch are the container's bound on the
+  host's disk, not a hard cap on the directory's total: a fast writer can pass
+  it by what it writes before the watch stops it. A size-limited tmpfs would be
+  a hard cap, but container engines discard a tmpfs's contents when the
+  container stops, before the runner could read the result.
 - Each SDK publishes through its one output writer, without redirecting stdout
   or moving file descriptors. A document over `maxBytes` is replaced by a
   failure report with the shared `resultTooLarge` message, and the extractor

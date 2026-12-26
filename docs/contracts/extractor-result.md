@@ -40,6 +40,15 @@ your SDK's `log` helper (TypeScript `log()`), which always writes to stderr, or
 write to stderr yourself. A warning that should be shown with the projection is
 `warn()`'s, reported in the extraction.
 
+While the extractor runs, the runner watches the directory and stops the run as
+soon as it holds anything but `extraction.json` and `extraction.json.tmp`, each
+a regular file, or more than twice the larger of `maxBytes` and 256 KiB. Under
+container isolation the kernel also limits each file the extractor writes to
+that size, or to 64 MiB if that is larger, which its `/tmp` already allows
+(`--ulimit fsize`). The two bound what an extractor writes to the host's disk,
+but not exactly: a fast writer can pass the total by what it writes before the
+watch stops it.
+
 Once the extractor and every process it started have ended, the runner reads the
 file: a regular file (never a link), at most `maxBytes`, exactly one JSON
 document. An extractor that exits 0 must have published an extraction; one that

@@ -12,6 +12,7 @@ from . import _fields
 from ._fields import Backend
 from ._swappable import Models, path, setting
 from .constants import JSON_INTEGER_BITS
+from ._expr import bounded_int
 from .python import (
     Attribute,
     Bool,
@@ -32,10 +33,6 @@ from .python import (
     render,
 )
 from .state import Field, Origin
-
-# The bounds of a 64-bit signed integer, the numbers a value writes as JSON integers.
-_INT_MIN = -(1 << (JSON_INTEGER_BITS - 1))
-_INT_MAX = (1 << (JSON_INTEGER_BITS - 1)) - 1
 
 # A decimal integer, and a float, as Rust parses them.
 _INTEGER = re.compile(r"[+-]?[0-9]+")
@@ -140,8 +137,9 @@ def value(expr: Expr) -> Any:
 def _number(text: str) -> Any:
     """A number as JSON: an integer that fits in 64 bits, else a finite float, else its text as an expression."""
     plain = text.replace("_", "")
-    if _INTEGER.fullmatch(plain) and _INT_MIN <= int(plain) <= _INT_MAX:
-        return int(plain)
+    integer = bounded_int(plain, JSON_INTEGER_BITS) if _INTEGER.fullmatch(plain) else None
+    if integer is not None:
+        return integer
     if _FLOAT.fullmatch(plain):
         number = float(plain)
         if math.isfinite(number):

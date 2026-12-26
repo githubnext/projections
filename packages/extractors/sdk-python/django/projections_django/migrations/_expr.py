@@ -14,9 +14,18 @@ from .constants import JSON_INTEGER_BITS
 # An integer as Python writes one without a base: an optional sign and decimal digits.
 _DECIMAL = re.compile(r"[+-]?[0-9]+")
 
-# The bounds of a 64-bit signed integer, the integers `Expr.as_int` reads.
-_INT_MIN = -(1 << (JSON_INTEGER_BITS - 1))
-_INT_MAX = (1 << (JSON_INTEGER_BITS - 1)) - 1
+
+
+def bounded_int(text: str, bits: int) -> Optional[int]:
+    """The decimal integer `text` (an optional sign, then digits) when it fits a signed integer of `bits` bits, else
+    `None`: one with more digits than any that fits is refused before it is converted, so Python's limit on converting
+    long decimal text never applies."""
+    sign = -1 if text.startswith("-") else 1
+    digits = text.lstrip("+-").lstrip("0") or "0"
+    if len(digits) > len(str(1 << bits)):
+        return None
+    value = sign * int(digits)
+    return value if -(1 << (bits - 1)) <= value < (1 << (bits - 1)) else None
 
 
 class Expr:
@@ -61,10 +70,7 @@ class Number(Expr):
 
     def as_int(self) -> Optional[int]:
         plain = self.text.replace("_", "")
-        if not _DECIMAL.fullmatch(plain):
-            return None
-        value = int(plain)
-        return value if _INT_MIN <= value <= _INT_MAX else None
+        return bounded_int(plain, JSON_INTEGER_BITS) if _DECIMAL.fullmatch(plain) else None
 
 
 @dataclass

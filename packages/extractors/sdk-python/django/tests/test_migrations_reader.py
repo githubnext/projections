@@ -3,9 +3,11 @@ dependencies ordered, its apps found and labelled, and Django's column types. Th
 tests, ported with it, so the reader reads as it did. Run them with the SDK and the library on `PYTHONPATH`, as
 `cargo test -p projections-extractor-django-migrations --test library` does."""
 
+import time
 import unittest
 
 from projections_django.migrations import DEFAULT_EXCLUDE, Dependency, Globs, discover, label, loader
+from projections_django.migrations._drawing import value as draw_value
 from projections_django.migrations._fields import Backend, database_type, django_class, known, related_type
 from projections_django.migrations._lists import Unreadable, read
 from projections_django.migrations.constants import HELPER_BUDGET, HELPER_DEPTH
@@ -233,6 +235,23 @@ class M:
         for unread in ["takes", "decorated", "computed", "rebound", "redefined", "imported", "chosen", "named"]:
             self.assertIsNone(called(unread), unread)
         self.assertEqual(module.classes[0].get("x"), Number("1"))
+
+    def test_reads_long_numbers_in_linear_time_and_never_converts_one_too_long_to_fit(self):
+        digits = "9" * 200_000
+        started = time.monotonic()
+        self.assertEqual(value(digits), Number(digits))
+        self.assertEqual(value(f"0x{digits}"), Number(f"0x{digits}"))
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertIsNone(Number(digits).as_int())
+        self.assertEqual(Number("-9223372036854775808").as_int(), -(1 << 63))
+        self.assertIsNone(Number("9223372036854775808").as_int())
+        self.assertEqual(Number("000042").as_int(), 42)
+        # As data, a number too long to fit is its text.
+        self.assertEqual(draw_value(Number(digits)), {"expression": digits})
+        self.assertEqual(
+            unreadable(f"class Migration:\n    operations = [op(m) for m in (1,) if m == {digits}]\n"),
+            f"{digits} isn't a literal",
+        )
 
     def test_renders_strings_as_the_rust_built_in_did(self):
         self.assertEqual(render(Str('a"b\\c\n\u00e9\u0301\x7f')), '"a\\"b\\\\c\\n\u00e9\\u{301}\\u{7f}"')

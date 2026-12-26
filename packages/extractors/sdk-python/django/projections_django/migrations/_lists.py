@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, replace
 from typing import Optional, Union
 
+from ._expr import bounded_int
 from .constants import EXACT_FLOAT_INTEGER, LIST_BUDGET, LIST_DEPTH, LIST_LIMIT, LITERAL_INTEGER_BITS
 from .python import (
     Attribute,
@@ -222,13 +223,17 @@ def _literal(expr: Expr) -> Optional[Union[str, int, float, object]]:
             rest = rest[1:] if rest[:1] in ("+", "-") else rest
             if not rest or any(digit not in allowed for digit in rest):
                 return None
+            # A power of two's base converts in linear time; one longer than any that fits is refused unread.
+            if len(rest.lstrip("0")) > LITERAL_INTEGER_BITS:
+                return None
             parsed = _bounded(own * int(rest, radix))
             return None if parsed is None else sign * parsed
     if any(mark in digits for mark in (".", "e", "inf", "nan")):
         return float(plain) if _FLOAT.fullmatch(plain) else None
     if digits.endswith("j") or not _DECIMAL.fullmatch(digits):
         return None
-    return _bounded(sign * int(digits))
+    parsed = bounded_int(digits, LITERAL_INTEGER_BITS)
+    return None if parsed is None else sign * parsed
 
 
 def _bounded(value: int) -> Optional[int]:

@@ -147,12 +147,13 @@ def _indentation(source: str, i: int) -> tuple[int, int]:
 
 def _number_end(source: str, i: int) -> int:
     """The index after the number starting at `i`: its digits, letters, `_`, `.` and an exponent's sign."""
-    start = i
+    # Whether an `x` or `X` came before, read once per character rather than again from the number's start.
+    hexadecimal = False
     while i < len(source):
         c = source[i]
-        hexadecimal = any(letter in "xX" for letter in source[start:i])
         exponent_sign = c in "+-" and source[i - 1] in "eE" and not hexadecimal
         if (c.isascii() and c.isalnum()) or c in "_." or exponent_sign:
+            hexadecimal = hexadecimal or c in "xX"
             i += 1
         else:
             break

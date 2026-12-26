@@ -117,12 +117,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "arraydeque"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
-
-[[package]]
 name = "atomic-waker"
 version = "1.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -556,6 +550,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlmalloc"
+version = "0.2.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad5208a115eaba24916f7456929832e310a81518c641f93fee4f89aa93aa3675"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -654,12 +659,6 @@ name = "foldhash"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
-
-[[package]]
-name = "foldhash"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "form_urlencoded"
@@ -764,6 +763,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "granit-parser"
+version = "3.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0c0c9c8d86604ffb2ea33fd74af1c56902afeabd6570996f27088cd56cbcdaec"
+dependencies = [
+ "smallvec",
+]
+
+[[package]]
 name = "grep-matcher"
 version = "0.1.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -799,7 +807,7 @@ version = "0.15.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
 dependencies = [
- "foldhash 0.1.5",
+ "foldhash",
 ]
 
 [[package]]
@@ -807,18 +815,6 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
-dependencies = [
- "foldhash 0.2.0",
-]
-
-[[package]]
-name = "hashlink"
-version = "0.12.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a596f1b20ed2cc5ecac41a164aaebc7258057060f06c0cf7a2ba3991ee7990fb"
-dependencies = [
- "hashbrown 0.17.1",
-]
 
 [[package]]
 name = "hcl-edit"
@@ -1141,16 +1137,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
-name = "mime_guess"
-version = "2.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f7c44f8e672c00fe5308fa235f821cb4198414e1c77935c1ab6948d3fd78550e"
-dependencies = [
- "mime",
- "unicase",
-]
-
-[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1439,7 +1425,6 @@ dependencies = [
  "flate2",
  "globset",
  "libc",
- "mime_guess",
  "png",
  "projections-comparator-default",
  "projections-comparator-runtime",
@@ -1481,11 +1466,14 @@ dependencies = [
  "projections-comparator-default",
  "projections-comparator-runtime",
  "projections-engine",
+ "projections-extractor-graphql-schema",
+ "projections-extractor-sdk",
  "projections-rules-yaml",
  "projections-tokens",
  "proptest",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -1503,6 +1491,7 @@ dependencies = [
 name = "projections-engine"
 version = "0.12.0"
 dependencies = [
+ "dlmalloc",
  "projections-engine-verified",
  "proptest",
  "serde",
@@ -1653,6 +1642,7 @@ dependencies = [
  "projections-extractor-command-output",
  "projections-extractor-composer-dependencies",
  "projections-extractor-conventions",
+ "projections-extractor-django",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
@@ -1667,6 +1657,7 @@ dependencies = [
  "projections-extractor-go-orm-schema",
  "projections-extractor-go-public-api",
  "projections-extractor-go-request-flows",
+ "projections-extractor-go-support",
  "projections-extractor-graphql-schema",
  "projections-extractor-jpa-schema",
  "projections-extractor-kubernetes-resources",
@@ -1684,7 +1675,9 @@ dependencies = [
  "projections-extractor-php-public-api",
  "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
+ "projections-extractor-python-api",
  "projections-extractor-python-dependencies",
+ "projections-extractor-python-packages",
  "projections-extractor-python-public-api",
  "projections-extractor-rails-routes",
  "projections-extractor-rails-schema",
@@ -1789,7 +1782,6 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -1797,20 +1789,9 @@ name = "projections-extractor-django-migrations"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-engine",
- "projections-extractor-django",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-django-models"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde",
+ "regex",
  "serde_json",
  "tempfile",
 ]
@@ -1820,7 +1801,7 @@ name = "projections-extractor-django-schema"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-django-models",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -1984,25 +1965,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-go-orm"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "projections-extractor-conventions",
- "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-go-orm-schema"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-go-orm",
+ "projections-extractor-conventions",
+ "projections-extractor-go-support",
  "projections-extractor-sdk",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -2250,6 +2220,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -2367,6 +2338,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-conventions",
  "projections-extractor-sdk",
+ "ryu-js",
  "serde_json",
  "tempfile",
 ]
@@ -2388,9 +2360,7 @@ name = "projections-extractor-python-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-sdk",
  "serde_json",
- "tempfile",
  "toml",
 ]
 
@@ -2421,9 +2391,19 @@ name = "projections-extractor-python-public-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-python-api",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-python-support"
+version = "0.12.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2567,15 +2547,14 @@ version = "0.12.0"
 dependencies = [
  "anyhow",
  "globset",
+ "granit-parser",
  "libc",
- "projections-comparator-rules",
  "projections-engine",
  "projections-tokens",
  "regex",
  "serde",
  "serde_json",
  "tempfile",
- "yaml-rust2",
 ]
 
 [[package]]
@@ -2817,9 +2796,9 @@ dependencies = [
 name = "projections-rules-yaml"
 version = "0.12.0"
 dependencies = [
+ "granit-parser",
  "projections-engine",
  "serde_json",
- "yaml-rust2",
 ]
 
 [[package]]
@@ -3276,6 +3255,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92e0d273b4f8ddd14a35ed36862acbc9cc96cec578e36ee1881a9d42e0e0f2c8"
 dependencies = [
  "log",
+ "sqlparser_derive",
+]
+
+[[package]]
+name = "sqlparser_derive"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fa4939c717eaef717f244768d35a5f93c62e1d440865097d2edef7d86ddb7e0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -3642,12 +3633,6 @@ name = "unarray"
 version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eaea85b334db583fe3274d12b4cd1880032beab409c0d774be044d4480ab9a94"
-
-[[package]]
-name = "unicase"
-version = "2.10.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
 name = "unicode-ident"
@@ -4155,16 +4140,6 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
-
-[[package]]
-name = "yaml-rust2"
-version = "0.13.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57e5b818a27a4cd30884ea380857a5e56f7ec3ba24a3990a3cc0b95af3238e18"
-dependencies = [
- "arraydeque",
- "hashlink",
-]
 
 [[package]]
 name = "zerocopy"

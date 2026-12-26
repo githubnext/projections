@@ -336,8 +336,9 @@ export const maxArtifactVerificationBytes = 32 * mebibyte
 
 /**
  * The bounds of a definition's `inputs.conventions` (docs/contracts/conventions.md), as the built-ins check them
- * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries, the longest hook, and the longest
- * data key, tag, prefix or suffix, in characters.
+ * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries and the longest data key, tag, prefix
+ * or suffix, in characters. The longest hook bounds only the schema's removed hooks, which it keeps so it stays
+ * additive until they're removed before 1.0.
  */
 export const maxConventionFields = 256
 export const maxConventionHookLength = 4096

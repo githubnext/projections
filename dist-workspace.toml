@@ -42,7 +42,9 @@ plan-jobs = ["./release-inputs"]
 github-build-setup = "../release-build-setup.yml"
 # Each native executable is proved on its own platform and published under its gh
 # precompiled-extension name; @githubnext/projections-sdk is packed, proved and attached
-# as githubnext-projections-sdk-<version>.tgz, which renderers depend on by URL.
+# as githubnext-projections-sdk-<version>.tgz, which renderers depend on by URL; and the .NET
+# extractor SDK's packages are packed, proved and attached as GitHubNext.Projections.*.<version>.nupkg,
+# which teams add as a local folder source.
 global-artifacts-jobs = ["./release-proof"]
 # Once every artifact is proved, the release waits for a person to approve the `release` environment, which
 # attests the assets; dist announces only then (release-approval.yml, docs/maintainers/releasing.md).
@@ -51,10 +53,12 @@ publish-jobs = ["./release-approval"]
 # (schemas-pages.yml, which dispatches itself on the default branch, hence actions: write) and Azure can serve instead
 # (publish-schemas.yml; both in docs/maintainers/schema-publishing.md), @githubnext/projections-sdk to npm
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
-# itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the Go extractor SDK is tagged
+# itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the .NET packages the release attached
+# to NuGet.org (publish-nuget.yml, docs/maintainers/nuget-publishing.md; inert until NuGet.org publishing is approved,
+# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Go extractor SDK is tagged
 # packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), and a stable release moves its major
 # version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
-post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./tag-go-module", "./move-major-tag"]
+post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]
 
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
@@ -62,6 +66,7 @@ release-approval = { actions = "read", attestations = "write", contents = "write
 schemas-pages = { actions = "write", contents = "read", deployments = "read", id-token = "write", pages = "write" }
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
+publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 tag-go-module = { contents = "write" }
 move-major-tag = { contents = "read" }
 

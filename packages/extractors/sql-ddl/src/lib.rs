@@ -21,7 +21,7 @@
 //! [`types_stage`] ([`STAGE_TYPES`]) reports columns of types nothing declares and [`tables`] ([`STAGE_TABLES`]) draws
 //! the tables. A team's conventions are stages of its own: a statement only it writes is a
 //! [`Handler`] it gives the apply stage ([`Apply`]); what its comments or names mean is a stage after it that reads
-//! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
+//! [`Database::schema`]. [`run`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
 //!
 //! ```no_run
@@ -38,7 +38,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [owners]))
+//!     projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [owners]))
 //! }
 //! ```
 
@@ -46,6 +46,7 @@ pub mod apply;
 mod batches;
 pub mod constants;
 pub mod dialect;
+mod expressions;
 mod files;
 pub mod layout;
 pub mod model;
@@ -57,6 +58,7 @@ pub mod schema;
 pub mod script;
 pub mod text;
 pub mod types;
+mod unchosen;
 pub mod values;
 
 pub use apply::{Rules, apply, ignorable, is_data};
@@ -68,9 +70,12 @@ pub use pipeline::{
     Databases, Pipeline, STAGE_APPLY, STAGE_DIALECT, STAGE_FILES, STAGE_TABLES, STAGE_TYPES, Stage, apply_stage, defaults, dialect_stage,
     files, tables, types_stage,
 };
-pub use schema::{Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, Table};
+pub use schema::{
+    Column, Constraint, Default, ForeignKey, Generated, Identity, Named, Origin, Schema, Skipped, TABLE_KINDS, Table, defines_table,
+};
 pub use script::{Comment, Script, Statement, SyntaxError};
 pub use sqlparser;
+pub use unchosen::{discovered_schema, unchosen_migrations, unchosen_schemas};
 
 use anyhow::Result;
 use constants::{MAX_DIAGNOSTICS, MAX_LISTED_UNKNOWN_TYPES};
@@ -315,7 +320,9 @@ impl<'c> Database<'c> {
     fn extraction(self) -> Result<Value> {
         let cx = self.cx;
         let skipped = &self.schema.skipped;
-        for item in skipped.iter().take(MAX_DIAGNOSTICS) {
+        // Those that define a table first, so a missing table is reported however many procedures aren't read.
+        let (tables, others): (Vec<&Skipped>, Vec<&Skipped>) = skipped.iter().partition(|item| defines_table(&item.kind));
+        for item in tables.into_iter().chain(others).take(MAX_DIAGNOSTICS) {
             cx.diagnose(&format!(
                 "{}:{}: not a schema statement Projections reads ({}): {}",
                 item.origin.source, item.origin.line, item.kind, item.text
@@ -447,7 +454,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

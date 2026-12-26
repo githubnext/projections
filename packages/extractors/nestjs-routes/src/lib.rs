@@ -7,11 +7,25 @@
 //! describes it.
 
 use anyhow::Result;
-use projections_extractor_nestjs_routing::{defaults, extract};
+use projections_extractor_nestjs_routing::{application, defaults, extract};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
+pub use projections_extractor_nestjs_routing::sources::{discovered as discovered_source, source_file};
+
 pub const ID: &str = "nestjs-routes";
+
+/// Whether a TypeScript source contains a global prefix whose value the route reader cannot infer: a computed
+/// `setGlobalPrefix` argument, unless the call is proven to configure no application (NestJS's own
+/// `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`).
+pub fn computed_global_prefix(source: &str) -> Result<bool> {
+    let scanned = projections_extractor_nestjs_routing::scan(source)?;
+    Ok(scanned.calls.iter().any(|call| {
+        call.method() == "setGlobalPrefix"
+            && application::global_prefix(call).is_err()
+            && !application::not_on_an_application(&scanned, call)
+    }))
+}
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -60,4 +74,39 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// The default pipeline of the `nestjs-routing` library's stages.
 pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn computed_prefix_detection_uses_the_route_scanner() {
+        for (source, computed) in [
+            ("app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']})", true),
+            ("app.setGlobalPrefix('api' + suffix)", true),
+            ("app.setGlobalPrefix(`api/${version}`)", true),
+            ("app.setGlobalPrefix('api', {exclude: ['/']})", false),
+            (
+                "// app.setGlobalPrefix(config.value)\nconst text = 'app.setGlobalPrefix(value)'",
+                false,
+            ),
+        ] {
+            assert_eq!(computed_global_prefix(source).unwrap(), computed, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_computed_prefix_proven_on_no_application_is_not_one_to_configure() {
+        // NestJS's own implementation of the method forwards it to its configuration.
+        let framework = "export class NestApplication {\n  setGlobalPrefix(prefix: string): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\n";
+        assert!(!computed_global_prefix(framework).unwrap());
+        // An application a factory returns, or a helper named as the method, may be the deployed one.
+        for source in [
+            "const app = await createApp();\napp.setGlobalPrefix(prefix);\n",
+            "export function setGlobalPrefix(app) {\n  app.setGlobalPrefix(prefix);\n}\n",
+        ] {
+            assert!(computed_global_prefix(source).unwrap(), "{source}");
+        }
+    }
 }

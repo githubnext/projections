@@ -614,8 +614,8 @@ export interface ProjectionEngine {
   /** Normalizes an extraction and returns its canonical bytes and digest. */
   canonicalize: (extraction: unknown) => Promise<CanonicalExtraction>
   /**
-   * Normalizes an extraction and returns it with its digest, in one request: `normalize` and `canonicalize`'s `digest`
-   * for about half the work, as a host that checks a saved extraction's digest needs. Optional, so an engine written
+   * Normalizes an extraction and returns it with its digest: `normalize` and `canonicalize`'s `digest` in one request,
+   * without the canonical bytes, as a host that checks a saved extraction's digest needs. Optional, so an engine written
    * before it still implements this interface; without it, call `normalize` and then `canonicalize`.
    */
   digest?: (extraction: unknown) => Promise<DigestedExtraction>

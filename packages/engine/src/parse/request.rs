@@ -48,7 +48,7 @@ fn execute(request: &Value) -> Result<Value, Failure> {
                     Ok(json!({"canonical": canonical, "digest": digest}))
                 }
                 // The normalized extraction and its digest in one pass, without the canonical bytes: what a host that
-                // verifies a saved extraction's digest needs, for half the work of `normalize` then `canonicalize`.
+                // verifies a saved extraction's digest needs, in one request rather than `normalize` then `canonicalize`.
                 _ => {
                     let (_, digest) = canonicalize(&extraction)?;
                     Ok(json!({"extraction": extraction, "digest": digest}))

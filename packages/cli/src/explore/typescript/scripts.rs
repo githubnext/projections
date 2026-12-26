@@ -14,7 +14,7 @@ use super::tsconfig;
 
 mod resolution;
 
-use resolution::{Packages, loaded, module_path, own_targets, package_directory};
+use resolution::{Packages, loaded, module_path, own_targets, package_directory, under};
 
 /// Path segments and file name endings of tests, which an application never loads.
 const TESTS: [&str; 4] = ["test", "tests", "__tests__", "e2e"];
@@ -164,7 +164,7 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
         let mode = packages.mode(&file, Some(&text));
         let directory = package_directory(listed, &file);
         for (specifier, loaded_as) in Reader::loads(mode, &text) {
-            let candidates = if specifier.starts_with("./") || specifier.starts_with("../") {
+            let candidates = if relative(&specifier) {
                 let Some(specifier) = module_path(&specifier, loaded_as) else {
                     continue;
                 };
@@ -204,7 +204,12 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
                 None => {
                     // The output is the package's that holds it (`../shared/dist`), whose build writes it.
                     let Some(path) = candidates.first() else { continue };
-                    let owner = package_directory(listed, path);
+                    // A directory with its own committed manifest (`./impl`) is that package.
+                    let owner = if listed.contains(under(path, "package.json").as_str()) {
+                        path.clone()
+                    } else {
+                        package_directory(listed, path)
+                    };
                     if let std::collections::btree_map::Entry::Vacant(slot) = traversal.missing.entry(owner.clone()) {
                         let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
                         slot.insert(MissingImport {
@@ -219,6 +224,11 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
         }
     }
     traversal
+}
+
+/// Whether `specifier` is relative, as Node reads it: `./x`, `../x`, or `.` or `..` themselves.
+fn relative(specifier: &str) -> bool {
+    matches!(specifier, "." | "..") || specifier.starts_with("./") || specifier.starts_with("../")
 }
 
 /// Adds what a source loads in `mode` (its own module system) of `text` to `imports`: each bare specifier
@@ -686,5 +696,25 @@ mod tests {
         let found = all(&files, "server.cjs", false);
         assert!(found[0].contains("needs the project built first"), "{found:#?}");
         assert!(!found.iter().any(|message| message.contains("@acme/docs")), "{found:#?}");
+    }
+
+    #[test]
+    fn require_of_a_directory_reaches_its_package_and_the_root() {
+        // `require('..')` from bin/ loads the package at the project's root, whose index requires its build output.
+        let files = [
+            ("packages/cli/package.json", r#"{"name": "cli"}"#),
+            ("packages/cli/bin/cli.cjs", "require('..')\n"),
+            ("packages/cli/index.js", "require('./dist/main.js')\n"),
+        ];
+        let found = all(&files, "packages/cli/bin/cli.cjs", false);
+        assert!(found[0].contains("which imports packages/cli/dist/main.js"), "{found:#?}");
+        // A directory that is its own package (`./impl`) is the one whose output is missing.
+        let files = [
+            ("packages/server/package.json", r#"{"name": "@acme/server"}"#),
+            ("packages/server/entry.cjs", "require('./impl')\n"),
+            ("packages/server/impl/package.json", r#"{"name": "impl", "main": "dist/start.cjs"}"#),
+        ];
+        let found = all(&files, "packages/server/entry.cjs", false);
+        assert!(found[0].contains("needs packages/server/impl built first"), "{found:#?}");
     }
 }

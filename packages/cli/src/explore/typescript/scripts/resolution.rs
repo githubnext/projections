@@ -138,12 +138,16 @@ fn decoded(path: &str) -> Option<String> {
 /// source (`x.ts`), `remapped`, the sources first.
 pub(super) fn loaded(project: &Path, listed: &BTreeSet<&str>, path: &str, remapped: bool) -> Vec<String> {
     let (extensions, indexes): (Vec<&str>, Vec<&str>) = PROBES.iter().partition(|probe| !probe.starts_with('/'));
+    // The project's root (`require('..')` from `bin/`) is a directory: no file of its own to probe.
     let probed = |path: &str| -> Vec<String> {
+        if path.is_empty() {
+            return Vec::new();
+        }
         std::iter::once(path.to_owned())
             .chain(extensions.iter().map(|probe| format!("{path}{probe}")))
             .collect()
     };
-    let manifest = format!("{path}/package.json");
+    let manifest = under(path, "package.json");
     let main = listed
         .contains(manifest.as_str())
         .then(|| read(project, &manifest))
@@ -159,8 +163,17 @@ pub(super) fn loaded(project: &Path, listed: &BTreeSet<&str>, path: &str, remapp
     // A `main` that names a directory loads its index.
     if let Some(main) = main {
         found.extend(probed(&main));
-        found.extend(indexes.iter().map(|index| format!("{main}{index}")));
+        found.extend(indexes.iter().map(|index| under(&main, index.trim_start_matches('/'))));
     }
-    found.extend(indexes.iter().map(|index| format!("{path}{index}")));
+    found.extend(indexes.iter().map(|index| under(path, index.trim_start_matches('/'))));
     found
+}
+
+/// `name` in the project-relative directory `directory`, `""` being the project's root.
+pub(super) fn under(directory: &str, name: &str) -> String {
+    if directory.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{directory}/{name}")
+    }
 }

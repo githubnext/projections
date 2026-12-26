@@ -294,17 +294,25 @@ pub(super) fn runs_a_project(command: &str, arguments: &[&str], directory: &str,
 /// `package.json` names (read with `read`), probed the same way, then its index ([`REQUIRE_INDEXES`]). `None` for a
 /// package's (`dotenv/config`), one that leaves the project, or one that is data.
 fn required(part: &str, directory: &str, files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    if !(part.starts_with("./") || part.starts_with("../") || part.starts_with("${workspaceFolder}")) {
+    if !(matches!(part, "." | "..") || ["./", "../", "${workspaceFolder}"].iter().any(|start| part.starts_with(start))) {
         return None;
     }
     let path = normalized(&project_path(part, directory))?;
+    // The project's root (`--require ..` from a subdirectory) is a directory: its manifest and index, no file of its own.
     let probed = |path: &str| -> Vec<String> {
-        std::iter::once(path.to_owned())
-            .chain(REQUIRE_EXTENSIONS.iter().map(|probe| format!("{path}{probe}")))
+        (!path.is_empty())
+            .then(|| std::iter::once(path.to_owned()).chain(REQUIRE_EXTENSIONS.iter().map(|probe| format!("{path}{probe}"))))
+            .into_iter()
+            .flatten()
             .collect()
     };
-    let indexes = |path: &str| -> Vec<String> { REQUIRE_INDEXES.iter().map(|index| format!("{path}{index}")).collect() };
-    let manifest = format!("{path}/package.json");
+    let indexes = |path: &str| -> Vec<String> {
+        REQUIRE_INDEXES
+            .iter()
+            .map(|index| format!("{path}{index}").trim_start_matches('/').to_owned())
+            .collect()
+    };
+    let manifest = format!("{path}/package.json").trim_start_matches('/').to_owned();
     let main = files
         .contains(&manifest)
         .then(|| read(&manifest))
@@ -357,6 +365,13 @@ mod tests {
         let arguments = ["--conditions=development", "-C", "edge", "server.mjs", "--conditions", "test"];
         assert_eq!(node_conditions("node", &arguments), ["development", "edge"]);
         assert!(node_conditions("deno", &arguments).is_empty());
+    }
+
+    #[test]
+    fn a_require_preload_of_a_directory_loads_its_index() {
+        let files = ["index.js".to_owned(), "server/main.mjs".to_owned()];
+        let scripts = node_scripts("node", &["--require", "..", "main.mjs"], "server/", &files, &|_| None);
+        assert_eq!(scripts, ["index.js", "server/main.mjs"]);
     }
 
     #[test]

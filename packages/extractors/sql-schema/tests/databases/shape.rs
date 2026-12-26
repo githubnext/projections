@@ -1,7 +1,7 @@
 //! Shape: a schema as either side reads it, before it's normalized; [`Shape::facts`] brings it to [`Facts`] the same
 //! way for both, so the model and a database are compared by the same paths.
 
-use crate::expressions::{canonical, canonical_default, canonical_list};
+use crate::expressions::{Types, canonical, canonical_default, canonical_list};
 use crate::facts::{Facts, NAME, action, identifier, postgres_type, qualified, spelled};
 
 /// The database engine a schema is in.
@@ -102,6 +102,16 @@ fn names(names: &[String]) -> String {
 }
 
 impl Shape {
+    /// The column types of `table`, which its expressions are read against ([`canonical`]).
+    fn types(&self, table: &str) -> Types {
+        self.tables
+            .iter()
+            .filter(|candidate| candidate.name == table)
+            .flat_map(|candidate| &candidate.columns)
+            .map(|column| (column.name.to_lowercase(), column.data_type.clone()))
+            .collect()
+    }
+
     /// The facts this schema states, in `engine`; its items in the order of `reference`'s, the other side's, where two
     /// share a path ([`align`]).
     pub fn facts(&self, engine: Engine, reference: Option<&Shape>) -> Facts {
@@ -119,6 +129,7 @@ impl Shape {
             }
             let columns: Vec<String> = table.columns.iter().map(|column| column.name.clone()).collect();
             facts.set(format!("{name} / columns"), names(&columns));
+            let types = self.types(&table.name);
             for column in &table.columns {
                 let data_type = match engine {
                     Engine::Postgres => postgres_type(&column.data_type),
@@ -136,7 +147,7 @@ impl Shape {
                     let how = if *stored { "stored" } else { "virtual" };
                     let value = generated
                         .as_deref()
-                        .map_or_else(|| how.to_owned(), |e| format!("{} {how}", canonical(e, engine)));
+                        .map_or_else(|| how.to_owned(), |e| format!("{} {how}", canonical(e, engine, &types)));
                     facts.set(format!("{at} / generated"), value);
                 }
             }
@@ -161,8 +172,9 @@ impl Shape {
     fn items(&self, engine: Engine) -> Vec<Item> {
         let mut items = Vec::new();
         for index in &self.indexes {
+            let types = self.types(&index.table);
             let covers = match &index.expression {
-                Some(text) => format!("({})", canonical_list(text, engine)),
+                Some(text) => format!("({})", canonical_list(text, engine, &types)),
                 None => index
                     .columns
                     .iter()
@@ -176,7 +188,7 @@ impl Shape {
                 kind => format!("{table} / {kind} ({covers})"),
             };
             if let Some(predicate) = &index.predicate {
-                path = format!("{path} where {}", canonical(predicate, engine));
+                path = format!("{path} where {}", canonical(predicate, engine, &types));
             }
             // A primary key is its columns; their order is its index's, which a rowid key has none of.
             let value = match index.kind {
@@ -202,7 +214,7 @@ impl Shape {
                 path: format!(
                     "{} / check {}",
                     qualified(&check.table, engine),
-                    canonical(&check.expression, engine)
+                    canonical(&check.expression, engine, &self.types(&check.table))
                 ),
                 value: "check".to_owned(),
                 name: check.name.clone(),

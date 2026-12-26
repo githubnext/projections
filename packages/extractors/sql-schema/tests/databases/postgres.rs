@@ -11,6 +11,7 @@ use serde_json::Value;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// `postgresql://` URLs of throwaway servers to run the cases in as well, separated by spaces.
 pub const URL: &str = "PROJECTIONS_SQL_POSTGRES_URL";
@@ -66,6 +67,10 @@ fn gone(pid: &str) -> bool {
         .is_ok_and(|status| !status.success())
 }
 
+/// The databases this process has made, to name the next: one count for every server, since tests in one process can
+/// share a server a URL names.
+static DATABASES: AtomicUsize = AtomicUsize::new(0);
+
 /// The superuser `initdb` makes.
 const SUPERUSER: &str = "postgres";
 
@@ -86,8 +91,6 @@ enum Server {
 
 pub struct Postgres {
     server: Server,
-    /// The databases made so far, to name the next.
-    count: usize,
     /// The database [`Postgres::run_in_public`] reuses, once it's made.
     scratch: Option<String>,
 }
@@ -109,7 +112,6 @@ impl Postgres {
             .split_whitespace()
             .map(|url| Postgres {
                 server: Server::Url(url.to_owned()),
-                count: 0,
                 scratch: None,
             })
             .collect();
@@ -153,7 +155,6 @@ impl Postgres {
         // Owned before it starts, so a failure to start still stops it and removes what initdb wrote.
         let postgres = Postgres {
             server: Server::Owned { directory },
-            count: 0,
             scratch: None,
         };
         let started = Command::new(program("pg_ctl"))
@@ -206,8 +207,8 @@ impl Postgres {
 
     /// A new database of the test's own: its name.
     fn create(&mut self) -> String {
-        self.count += 1;
-        let database = format!("projections_sql_schema_{}_{}", std::process::id(), self.count);
+        let number = DATABASES.fetch_add(1, Ordering::Relaxed);
+        let database = format!("projections_sql_schema_{}_{number}", std::process::id());
         let sql = format!("CREATE DATABASE {database} TEMPLATE template0");
         output(self.psql(self.maintenance()).args(["-c", &sql]));
         // Never another database: what a connection reaches is checked before any statement runs in it.

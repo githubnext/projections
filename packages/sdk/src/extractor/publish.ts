@@ -42,16 +42,18 @@ function publishedTo(file: string, text: string): boolean {
   } catch {
     return false
   }
+  let open = true
   try {
     // Its mode as said, whatever the umask took from it.
     fchmodSync(fd, RESULT_FILE_MODE)
     writeAll(fd, text)
-  } catch {
+    open = false
     closeSync(fd)
+    renameSync(temporary, file)
+    return true
+  } catch {
+    if (open) closeSync(fd)
     rmSync(temporary, {force: true})
     return false
   }
-  closeSync(fd)
-  renameSync(temporary, file)
-  return true
 }

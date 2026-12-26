@@ -28,6 +28,19 @@
     },
     {
       "after": [
+        "breaksMarked"
+      ],
+      "before": [
+        "breaksMarked"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "breaksMarked",
+      "status": "modified",
+      "summary": "Breaking: Parameter `port` is now required."
+    },
+    {
+      "after": [
         "dropped"
       ],
       "before": [
@@ -38,6 +51,19 @@
       "id": "dropped",
       "status": "modified",
       "summary": "Compatible: Only the presentation of the signature changed."
+    },
+    {
+      "after": [
+        "newlyMarked"
+      ],
+      "before": [
+        "newlyMarked"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "newlyMarked",
+      "status": "modified",
+      "summary": "Unknown: Types it uses didn't resolve (`Config`), so the rules can't tell what changed."
     },
     {
       "after": [
@@ -77,6 +103,19 @@
       "id": "same",
       "status": "modified",
       "summary": "Compatible: Is no longer `readonly`."
+    },
+    {
+      "after": [
+        "widened"
+      ],
+      "before": [
+        "widened"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "widened",
+      "status": "modified",
+      "summary": "Unknown: Types it uses didn't resolve (`Hono`), so the rules can't tell what changed."
     }
   ],
   "groups": [],
@@ -110,6 +149,17 @@
           "level": "breaking",
           "reason": "Its type changed from `string` to `number`; it is both read and written, so it must stay the same"
         },
+        "breaksMarked": {
+          "findings": [
+            {
+              "level": "breaking",
+              "reason": "Parameter `port` is now required",
+              "rule": "required-parameter-added"
+            }
+          ],
+          "level": "breaking",
+          "reason": "Parameter `port` is now required"
+        },
         "dropped": {
           "findings": [
             {
@@ -120,6 +170,17 @@
           ],
           "level": "compatible",
           "reason": "Only the presentation of the signature changed"
+        },
+        "newlyMarked": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Types it uses didn't resolve (`Config`), so the rules can't tell what changed",
+              "rule": "unresolved"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Types it uses didn't resolve (`Config`), so the rules can't tell what changed"
         },
         "oneSided": {
           "findings": [
@@ -153,13 +214,24 @@
           ],
           "level": "compatible",
           "reason": "Is no longer `readonly`"
+        },
+        "widened": {
+          "findings": [
+            {
+              "level": "unknown",
+              "reason": "Types it uses didn't resolve (`Hono`), so the rules can't tell what changed",
+              "rule": "unresolved"
+            }
+          ],
+          "level": "unknown",
+          "reason": "Types it uses didn't resolve (`Hono`), so the rules can't tell what changed"
         }
       },
       "counts": {
         "additive": 0,
-        "breaking": 1,
+        "breaking": 2,
         "compatible": 3,
-        "unknown": 2
+        "unknown": 4
       },
       "ecosystem": "typescript",
       "notices": [],
@@ -176,10 +248,13 @@
       "changes": [
         "beside",
         "breaks",
+        "breaksMarked",
         "dropped",
+        "newlyMarked",
         "oneSided",
         "only",
-        "same"
+        "same",
+        "widened"
       ],
       "kind": "restructure"
     }

@@ -13,10 +13,16 @@ import {textOrder} from './printing.js'
 /**
  * Every symbol an entry point exports, resolved through aliases: these are spelled by name in signatures. So are the
  * exported members of an exported namespace of types, by the namespace's name (`API.Left`), which `qualified` gives.
+ * `names` gives the name an entry point exports each by, the first in name order where several do (`export {Socket as
+ * Connection}` is `Connection`).
  */
-export function exportedSymbols(project: Project, entries: Entry[]): {exported: Set<ts.Symbol>; qualified: Map<ts.Symbol, string>} {
+export function exportedSymbols(
+  project: Project,
+  entries: Entry[],
+): {exported: Set<ts.Symbol>; qualified: Map<ts.Symbol, string>; names: Map<ts.Symbol, string>} {
   const exported = new Set<ts.Symbol>()
   const qualified = new Map<ts.Symbol, string>()
+  const names = new Map<ts.Symbol, string>()
   const namespaces: [ts.TypeChecker, ts.Symbol, string][] = []
   for (const entry of entries) {
     const {checker} = entrySource(project, entry)
@@ -25,6 +31,8 @@ export function exportedSymbols(project: Project, entries: Entry[]): {exported: 
       const resolved = resolve(checker, symbol)
       if (!resolved) continue
       exported.add(resolved)
+      const known = names.get(resolved)
+      if (known === undefined || textOrder(symbol.name, known) < 0) names.set(resolved, symbol.name)
       if (typesOnlyNamespace(resolved)) namespaces.push([checker, resolved, symbol.name])
     }
   }
@@ -42,7 +50,7 @@ export function exportedSymbols(project: Project, entries: Entry[]): {exported: 
       if (typesOnlyNamespace(resolved)) namespaces.push([checker, resolved, `${name}.${member.name}`])
     }
   }
-  return {exported, qualified}
+  return {exported, qualified, names}
 }
 
 /**

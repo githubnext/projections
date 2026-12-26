@@ -23,6 +23,8 @@ mod go;
 mod rust;
 #[path = "api/shared.rs"]
 mod shared;
+#[path = "api/syntax_first.rs"]
+mod syntax_first;
 #[path = "api/testing.rs"]
 mod testing;
 #[path = "api/typescript.rs"]

@@ -2,8 +2,8 @@
 // once its expansion runs past the budget. A type an expansion names is often named again, from every declaration that
 // uses it and from inside other expansions, and expanding it again each time grows exponentially with how deeply such
 // types nest. So every attempt is remembered, its text or that it ran past the budget, and the next attempt in the
-// same context reuses it without expanding again. What it met (an unresolved type, a file it names) is recorded for the
-// whole extraction already, so nothing is lost by not expanding again.
+// same context reuses it without expanding again. The unresolved types it met are recorded again for whoever is
+// rendering then (see `Met`), and everything else it met is recorded for the whole extraction already.
 //
 // An attempt's context is everything its text depends on besides the type:
 // - how deep it starts: the depth limit cuts a deeper one sooner, which can make it shorter or, by letting a type it
@@ -16,7 +16,9 @@
 //   not one it renders, isn't remembered, since elsewhere it would record others.
 // The text is then exactly what expanding it again would give.
 import type ts from 'typescript'
+import type {Met} from './met.js'
 import type {Trail} from './text.js'
+import type {Unresolved} from './unresolved.js'
 import {EXPANSION_BUDGET} from '../constants.js'
 
 /** A type or declared symbol an expansion checks for among those around it. */
@@ -37,6 +39,7 @@ interface Remembered {
   readonly around: ReadonlySet<Item>
   /** Its text, or nothing when it ran past the budget, so the type is written by name. */
   readonly text: string | undefined
+  readonly unresolved: readonly Unresolved[]
 }
 
 /** Where an expansion was attempted: its declaration, type-parameter scopes and depth, as `Budgets.attempt` keys it. */
@@ -49,6 +52,11 @@ export class Budgets {
   readonly #numbers = new Map<ts.Node | ts.Symbol | undefined, number>()
   /** The attempts in progress, outermost first. */
   readonly #attempts: Attempt[] = []
+  readonly #met: Met
+
+  constructor(met: Met) {
+    this.#met = met
+  }
 
   /**
    * Whether `item` is among the types around (`trail`), so it is written by name where it recurs. Every attempt in
@@ -90,20 +98,21 @@ export class Budgets {
     if (known) {
       // What the remembered attempt checked, the attempts around this one depend on too.
       for (const attempt of this.#attempts) for (const item of known.checked) attempt.checked.add(item)
+      for (const item of known.unresolved) this.#met.record(item)
       return known.text ?? name()
     }
     const attempt: Attempt = {frames: frames.length, checked: new Set(), local: true}
     this.#attempts.push(attempt)
-    let expanded: string
+    let expanded: {value: string; unresolved: Unresolved[]}
     try {
-      expanded = expand()
+      expanded = this.#met.capture(expand)
     } finally {
       this.#attempts.pop()
     }
-    const text = expanded.length <= EXPANSION_BUDGET ? expanded : undefined
+    const text = expanded.value.length <= EXPANSION_BUDGET ? expanded.value : undefined
     if (attempt.local) {
       const around = new Set([...attempt.checked].filter(item => seen.has(item)))
-      this.#remember(value, named, place, {checked: attempt.checked, around, text})
+      this.#remember(value, named, place, {checked: attempt.checked, around, text, unresolved: expanded.unresolved})
     }
     return text ?? name()
   }

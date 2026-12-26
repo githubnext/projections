@@ -1,8 +1,9 @@
 import ts from 'typescript'
-import {memberName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
+import {displayName, modifiers, privateMember, uniqueSymbolName} from './symbols.js'
 import {
   acceptedReference,
-  declarationName,
+  implicitAnyOf,
+  unresolvedDeclaration,
   implicitInference,
   judgedNames,
   recordUnresolved,
@@ -13,6 +14,9 @@ import {
 import {implicitDeclaration} from './implicit.js'
 import {annotation, writtenOf} from './written.js'
 import {memberWriting} from './mapped.js'
+import {syntaxWrittenOf} from './syntax.js'
+import {Met} from './met.js'
+import {Budgets} from './budgets.js'
 import {canonicalTypeText, enumValue, parameterName, propertyKey, textOrder, withoutOptionality} from './printing.js'
 import {enumsOf} from './enums.js'
 import {namedConstituents, parametersOf, withoutDefaults} from './aliases.js'
@@ -20,7 +24,6 @@ import {ARRAY_NAMES, arrayKind} from './arrays.js'
 import {typeParameterScopes} from './type-parameters.js'
 import type {UntypedModule} from './untyped.js'
 import {MAX_TYPE_DEPTH} from '../constants.js'
-import {Budgets} from './budgets.js'
 
 /** What a type's text is being rendered inside: the types and the declared symbols around it, outermost first. */
 export type Trail = ReadonlySet<ts.Type | ts.Symbol>
@@ -44,6 +47,11 @@ function givenArguments(checker: ts.TypeChecker, value: ts.Type, named: ts.Symbo
  * `local` says whether a source file belongs to the package whose API this is, `qualified` names the exported
  * members of namespaces by their namespace (`API.Left`), and `untyped` says whether a module specifier resolved to
  * JavaScript the compiler types as an implicit `any`.
+ *
+ * `syntaxFirst` writes each annotation from its syntax (`syntaxWrittenOf`), the checker filling in only what syntax
+ * can't say, and records every type that didn't resolve the same way, with no exceptions for implicit `any` or ignored
+ * errors: a name as written, a type the checker couldn't infer as {@link UNRESOLVED_TEXT}. Whoever renders a declaration
+ * learns what it met with `collect`, so the type is marked on that declaration rather than failing the extraction.
  */
 export function typeText(
   checker: ts.TypeChecker,
@@ -51,6 +59,9 @@ export function typeText(
   local: (file: string) => boolean = () => true,
   qualified: ReadonlyMap<ts.Symbol, string> = new Map(),
   untyped?: UntypedModule,
+  syntaxFirst = false,
+  exportNames: ReadonlyMap<ts.Symbol, string> = new Map(),
+  read: (fileName: string) => string | undefined = () => undefined,
 ) {
   /** Unresolved types met, by name and place. */
   const unresolved = new Map<string, Unresolved>()
@@ -58,10 +69,14 @@ export function typeText(
   const ignored = new Map<string, Unresolved>()
   /** The declarations being rendered, outermost first: where an unresolved type met while rendering them is written. */
   const frames: ts.Node[] = []
-  /** Expansions known to run past the budget, so they're written by name without expanding again (see `Budgets`). */
-  const budgets = new Budgets()
   const scopes = typeParameterScopes(checker)
   const scanned = new Map<ts.Node, Unresolved[]>()
+  /** Syntax first, every unresolved type met, and what each declaration being rendered met (see `Met`). */
+  const met = new Met()
+  /** Whether an inferred type the checker couldn't give is an implicit `any` (syntax first). */
+  const implicitAny = implicitAnyOf(checker, untyped)
+  /** Expansions known to run past the budget, so they're written by name without expanding again (see `Budgets`). */
+  const budgets = new Budgets(met)
   const within = <T>(node: ts.Node | undefined, render: () => T): T => {
     if (!node) return render()
     frames.push(node)
@@ -71,15 +86,7 @@ export function typeText(
       frames.pop()
     }
   }
-  /** An unresolved type no name explains, by the declaration whose type it is. */
-  const whole = (node: ts.Node | undefined): Unresolved => {
-    const source = node?.getSourceFile()
-    return {
-      name: node ? `the type of ${declarationName(node)}` : 'a type',
-      file: source?.fileName ?? '',
-      line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
-    }
-  }
+  const whole = unresolvedDeclaration
   /** The names `frame` writes that didn't resolve, read once. */
   const namesIn = (frame: ts.Node): Unresolved[] => {
     const names = scanned.get(frame) ?? unresolvedIn(checker, frame, untyped)
@@ -91,28 +98,38 @@ export function typeText(
    * declaration. One whose names all come from untyped modules is an implicit `any`, as the compiler types it, where
    * nothing else can give its type (`implicitDeclaration`); otherwise it is recorded by the declaration. Names whose
    * errors the compiler is told to ignore are recorded apart, as accepted, when they are all the declaration names.
+   * Nothing writes it in place of the checker's text.
    */
-  const unresolvedHere = (): void => {
+  const checkedUnresolvedHere = (): undefined => {
     const index = frames.findLastIndex(frame => namesIn(frame).length > 0)
     // The expansions under way depend on every declaration read, the outermost too (see `Budgets.reached`).
     budgets.reached(Math.max(index, 0))
     const frame = frames[index]
     if (frame) {
-      const genuine = namesIn(frame).filter(item => !item.implicit)
+      const names = namesIn(frame)
+      const genuine = names.filter(item => !item.implicit)
       // Only the innermost declaration's own names explain it: one around a declaration that names nothing doesn't.
       const innermost = frames.at(-1)
-      if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return
+      if (!genuine.length && frame === innermost && untyped && implicitDeclaration(checker, frame, untyped)) return undefined
       const {failing, accepted: allowed} = judgedNames(genuine, () => whole(innermost))
       recordUnresolved(unresolved, failing)
       recordUnresolved(ignored, allowed)
-      return
+      return undefined
     }
     // A type inferred from a value that writes no unresolved name may be an implicit `any` (an index the type lacks).
     const innermost = frames.at(-1)
-    if (untyped && innermost && implicitInference(checker, innermost, untyped)) return
+    if (untyped && innermost && implicitInference(checker, innermost, untyped)) return undefined
     const item = whole(innermost)
     unresolved.set(`${item.file}:${item.line}:${item.name}`, item)
+    return undefined
   }
+  /**
+   * Record an unresolved type met while rendering, and the text that stands for it, if not the checker's. Syntax first,
+   * one rule: what the innermost declaration that names one writes, else its own type (see `Met.declared`).
+   */
+  const unresolvedHere = syntaxFirst
+    ? () => met.declared(frames, namesIn, implicitAny, index => budgets.reached(index))
+    : checkedUnresolvedHere
   const namedFiles = new Set<string>()
   const DECLARED = ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.Enum
   /** A type a declaration writes (`node`), by reference where the checker would resolve it away, else as `value` is. */
@@ -251,6 +268,8 @@ export function typeText(
   const enums = enumsOf(checker, spelled)
   /** Whether a symbol is a type alias, interface, class or enum this package declares without exporting. */
   const hidden = (named: ts.Symbol): boolean => !spelled(named) && Boolean(named.flags & DECLARED)
+  /** The name a symbol spelled by name is spelled by: its own, or by its namespace's (`API.Left`). */
+  const spelledAs = (named: ts.Symbol): string => qualified.get(named) ?? displayName(named)
   const reference = (value: ts.Type, named: ts.Symbol, next: Trail, recurring = false): string => {
     // A type spelled by name is still the API's: the files declaring it are judged as the API's own.
     for (const declaration of named.declarations ?? []) namedFiles.add(declaration.getSourceFile().fileName)
@@ -261,7 +280,7 @@ export function typeText(
     // A recurring type's arguments that are recurring too (a type that is its own argument) are spelled by name alone.
     const argument = (item: ts.Type): string =>
       recurring && budgets.has(next, item) ? (item.aliasSymbol?.name ?? symbolOf(item)?.name ?? 'recursive') : type(item, next)
-    return `${qualified.get(named) ?? displayName(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
+    return `${spelledAs(named)}${arguments_.length ? `<${arguments_.map(argument).join(', ')}>` : ''}`
   }
   const object = (value: ts.Type, next: Trail): string => {
     const parts = value
@@ -328,7 +347,11 @@ export function typeText(
    */
   function type(value: ts.Type, seen: Trail = new Set(), expand?: ts.Symbol): string {
     // What the checker gives an unresolved name or module: never published as if it were `any`.
-    if (unresolvedType(value)) unresolvedHere()
+    if (unresolvedType(value)) return unresolvedHere() ?? resolvedType(value, seen, expand)
+    return resolvedType(value, seen, expand)
+  }
+  /** A type's text past whether it resolved (see `type`). */
+  function resolvedType(value: ts.Type, seen: Trail, expand: ts.Symbol | undefined): string {
     const next = new Set(seen).add(value)
     if (budgets.has(seen, value) || seen.size > MAX_TYPE_DEPTH) return cut(value, next)
     const unique = value.flags & ts.TypeFlags.UniqueESSymbol ? symbolOf(value) : undefined
@@ -414,9 +437,21 @@ export function typeText(
     return acceptedReference(checker, node, untyped, write, place => recordUnresolved(ignored, [place]))
   }
   /** A type a declaration writes by reference (`ClientOptions['options']`), as it writes it (see `writtenOf`). */
-  let writer: ReturnType<typeof writtenOf> | undefined
+  let writer: Pick<ReturnType<typeof writtenOf>, 'written'> | undefined
+  /** Syntax first, as `syntaxWrittenOf` writes annotations: a name by the name `reference` spells it by. */
+  const syntaxWriter = (): Pick<ReturnType<typeof writtenOf>, 'written'> =>
+    syntaxWrittenOf(checker, {
+      type,
+      spelled,
+      nameOf: spelledAs,
+      operand,
+      unresolved: (node: ts.Node, name: string) => met.recordAt(node, name),
+      recorded: () => met.recorded,
+      exportedName: (symbol: ts.Symbol) => exportNames.get(symbol),
+      read,
+    })
   function written(node: ts.TypeNode | undefined, seen: Trail): string | undefined {
-    writer ??= writtenOf(checker, {type, operand, byName, accepted})
+    writer ??= syntaxFirst ? syntaxWriter() : writtenOf(checker, {type, operand, byName, accepted})
     return writer.written(node, seen)
   }
   return {
@@ -428,16 +463,16 @@ export function typeText(
     typeParameters,
     returns,
     within,
+    collect: <T>(render: (take: () => Unresolved[]) => T) => met.collect(render),
+    quietly: <T>(render: () => T) => met.quietly(render),
+    syntaxFirst,
     withTypeParameters: scopes.withScope,
-    unresolved: (): Unresolved[] => [...unresolved.values()],
+    /** Syntax first, record a name written at `node` that didn't resolve, for whoever is rendering (see `Met`). */
+    markAt: (node: ts.Node, name: string): void => met.recordAt(node, name),
+    unresolved: (): Unresolved[] => [...unresolved.values(), ...met.all.values()],
     ignored: (): Unresolved[] => [...ignored.values()],
     named: () => namedFiles,
   }
-}
-
-/** A symbol's name as code writes it: a member keyed by a unique symbol by that symbol, never the compiler's id for it. */
-function displayName(symbol: ts.Symbol): string {
-  return String(symbol.escapedName).startsWith('__@') ? memberName(symbol) : symbol.name
 }
 
 export type TypeText = ReturnType<typeof typeText>

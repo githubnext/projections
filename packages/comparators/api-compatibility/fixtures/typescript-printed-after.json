@@ -141,6 +141,123 @@
           "printed": "same: string;"
         }
       }
+    },
+    {
+      "id": "widened",
+      "kind": "member",
+      "label": "widened",
+      "data": {
+        "signature": "widened: Hono | undefined",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "Hono | undefined",
+            "union": [
+              {
+                "text": "Hono"
+              },
+              {
+                "text": "undefined",
+                "primitive": "undefined"
+              }
+            ]
+          },
+          "native": {
+            "unresolved": [
+              "Hono"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "newlyMarked",
+      "kind": "member",
+      "label": "newlyMarked",
+      "data": {
+        "signature": "newlyMarked: Config",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "Config",
+            "union": [
+              {
+                "text": "Config"
+              }
+            ]
+          },
+          "native": {
+            "unresolved": [
+              "Config"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "breaksMarked",
+      "kind": "export",
+      "label": "breaksMarked",
+      "data": {
+        "signature": "breaksMarked(app: Hono, port: number): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "app",
+                  "type": {
+                    "text": "Hono",
+                    "union": [
+                      {
+                        "text": "Hono"
+                      }
+                    ]
+                  },
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value"
+                },
+                {
+                  "name": "port",
+                  "type": {
+                    "text": "number",
+                    "union": [
+                      {
+                        "text": "number"
+                      }
+                    ]
+                  },
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value"
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ],
+          "native": {
+            "unresolved": [
+              "Hono"
+            ]
+          }
+        }
+      }
     }
   ],
   "relationships": []

@@ -213,10 +213,19 @@ pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMa
 
 /// Data paths that never make a change when only one side has them, because an
 /// older extraction, or an extractor that leaves their stage out, doesn't write
-/// them: `api/v0`'s `contract.printed` (decision 0043), and .NET's
+/// them: `api/v0`'s `contract.printed` (decision 0043), .NET's
 /// `contract.native.placed`, the place of each generic parameter a member's
-/// types name. When both sides have one, it compares like any other fact.
-const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"], &["contract", "native", "placed"]];
+/// types name, and typescript-public-api's syntax-first evidence,
+/// `contract.native.incomplete` (the bases a declaration's members come from
+/// that didn't resolve) and `contract.native.origins` (where an export that
+/// didn't resolve comes from). When both sides have one, it compares like any
+/// other fact.
+const ONE_SIDED: &[&[&str]] = &[
+    &["contract", "printed"],
+    &["contract", "native", "placed"],
+    &["contract", "native", "incomplete"],
+    &["contract", "native", "origins"],
+];
 
 /// Lists of declarations nested in an item's data, whose `data` can hold the
 /// [`ONE_SIDED`] paths too: a .NET record's compiler-generated members
@@ -271,8 +280,9 @@ fn owned(path: &[&str]) -> Vec<String> {
 }
 
 /// How much of a one-sided path to skip: all of it, or the shortest prefix that,
-/// on the side with the path, holds nothing else and, on the other, is missing,
-/// as a `native` holding only `placed` is beside no `native` at all.
+/// on the side with the path, holds nothing else (or only other one-sided
+/// facts) and, on the other, is missing, as a `native` holding only `placed`,
+/// or only `incomplete` and `origins`, is beside no `native` at all.
 fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
     (1..keys.len())
         .rev()
@@ -281,10 +291,20 @@ fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
         .unwrap_or(keys.len())
 }
 
-/// Whether the object at `parent` holds a single key on the side that has it,
-/// and is missing on the other.
+/// Whether the object at `parent` holds a single key, or only [`ONE_SIDED`]
+/// facts, on the side that has it, and is missing on the other.
 fn holds_only(present: &Fields, absent: &Fields, parent: &[String]) -> bool {
-    matches!(lookup(present, parent), Some(Datum::Object(fields)) if fields.len() == 1) && lookup(absent, parent).is_none()
+    matches!(lookup(present, parent), Some(Datum::Object(fields))
+        if fields.len() == 1 || fields.keys().all(|key| one_sided_below(parent, key)))
+        && lookup(absent, parent).is_none()
+}
+
+/// Whether `parent` and then `key` is one of the [`ONE_SIDED`] paths.
+fn one_sided_below(parent: &[String], key: &str) -> bool {
+    ONE_SIDED.iter().any(|path| {
+        path.split_last()
+            .is_some_and(|(last, head)| *last == key && head.iter().copied().eq(parent.iter().map(String::as_str)))
+    })
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

@@ -57,9 +57,13 @@ export function writtenOf(checker: ts.TypeChecker, render: Renderer) {
   return {written, indexed}
 }
 
-/** A declaration's own type annotation: a parameter's, a property's, or a signature's return type. */
+/**
+ * A declaration's own type annotation: a parameter's, a property's, or a signature's return type. A JSDoc signature's
+ * (`@overload`) is its `@return` tag, not a type, so it is none: the checker gives it.
+ */
 export function annotation(node: ts.Node | undefined): ts.TypeNode | undefined {
   if (!node) return undefined
   if (ts.isParameter(node) || ts.isPropertySignature(node) || ts.isPropertyDeclaration(node)) return node.type
-  return ts.isFunctionLike(node) ? node.type : undefined
+  const type = ts.isFunctionLike(node) ? node.type : undefined
+  return type && ts.isTypeNode(type) ? type : undefined
 }

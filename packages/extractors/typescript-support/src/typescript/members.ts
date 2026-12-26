@@ -4,8 +4,11 @@ import {child, evidence, id, native, type Project} from './model.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
 import {authoredValueMember, constVariable, declares, getterOnly, hasModifier, memberName, privateMember} from './symbols.js'
 import {signatureDeclaration} from './text.js'
+import {unresolvedType} from './errors.js'
 import {annotation} from './written.js'
 import {memberWriting} from './mapped.js'
+import {unresolvedKeys, type UnresolvedKey} from './unresolved-keys.js'
+import {unresolvedBases} from './bases.js'
 
 interface Member {
   symbol: ts.Symbol
@@ -92,8 +95,14 @@ export class MemberNodes {
       })
     }
     if (isAlias) return
+    const keyed = this.render.syntaxFirst ? unresolvedKeys(this.checker, symbol) : []
+    for (const item of keyed) this.unresolvedKey(exportId, declaration, item, named)
+    const unknownShape = (): boolean => keyed.length > 0 || unresolvedBases(this.checker, symbol).length > 0
     for (const index of this.checker.getIndexInfosOfType(declared)) {
-      if (!callableValue || this.authored(index.declaration)) this.index(exportId, declaration, index)
+      // Syntax first, a base that didn't resolve gives every key an index (of no type, or of a mapped type's value), and
+      // a key that didn't resolve one of its member's type: no source declares any.
+      const invented = this.render.syntaxFirst && index.declaration === undefined && (unresolvedType(index.type) || unknownShape())
+      if (!invented && (!callableValue || this.authored(index.declaration))) this.index(exportId, declaration, index)
     }
     const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
     const signatureGroups = structuredType
@@ -237,6 +246,48 @@ export class MemberNodes {
             hasModifier(member.symbol, ts.SyntaxKind.ReadonlyKeyword) || Boolean(getterOnly(member.symbol)) || constVariable(member.symbol),
           type: this.render.fact(value, undefined, written),
         })
+  }
+
+  /** Syntax first, a member keyed by a value that didn't resolve, by its key as written, marked (see `unresolvedKeys`). */
+  private unresolvedKey(exportId: string, declaration: ts.Declaration, item: UnresolvedKey, named: Map<string, number>): void {
+    const {member, label} = item
+    const side = item.static ? 'static' : 'instance'
+    const count = (named.get(`${side} ${label}`) ?? 0) + 1
+    named.set(`${side} ${label}`, count)
+    const optional = 'questionToken' in member && member.questionToken !== undefined
+    const common = {
+      optional,
+      static: item.static,
+      abstract: declares(member, ts.SyntaxKind.AbstractKeyword),
+      visibility: declares(member, ts.SyntaxKind.ProtectedKeyword) ? 'protected' : 'public',
+    }
+    const prefix = `${item.static ? 'static ' : ''}${label}${optional ? '?' : ''}`
+    this.render.within(member, () => {
+      this.render.markAt(item.name, item.key)
+      const {written} = item
+      const call =
+        ts.isMethodSignature(member) || ts.isMethodDeclaration(member) ? this.checker.getSignatureFromDeclaration(member) : undefined
+      const value = written ? this.checker.getTypeFromTypeNode(written) : this.checker.getTypeAtLocation(member)
+      const data = call
+        ? {
+            signature: `${prefix}${this.render.signature(call)}`,
+            contract: facts({...apiKind('method'), ...common, signatures: [this.render.signatureFact(call)]}),
+          }
+        : {
+            signature: `${item.readonly ? 'readonly ' : ''}${prefix}: ${this.render.written(written, new Set()) ?? this.render.type(value)}`,
+            contract: facts({
+              ...apiKind('property'),
+              ...common,
+              readonly: item.readonly,
+              type: this.render.fact(value, undefined, written),
+            }),
+          }
+      this.node(exportId, child(exportId, side, count > 1 ? `${label} #${count}` : label), undefined, {
+        label,
+        data,
+        evidence: evidence(this.project, member, declaration),
+      })
+    })
   }
 
   private index(exportId: string, declaration: ts.Declaration, index: ts.IndexInfo): void {

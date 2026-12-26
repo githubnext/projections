@@ -125,6 +125,11 @@ function spaced(text: string): string {
   return tokens.join(' ')
 }
 
+/** A computed key's name as written, spaced as a member keyed by a unique symbol is (`[ key ]`). */
+export function computedName(name: ts.ComputedPropertyName): string {
+  return spaced(ts.createPrinter({removeComments: true}).printNode(ts.EmitHint.Unspecified, name, name.getSourceFile()))
+}
+
 /**
  * A member's name. A member keyed by a unique symbol is named by its key as written (`[ Symbol . iterator ]`), or, when
  * no declaration writes it (a mapped type's member), by the symbol the key is; the compiler's own name for it
@@ -135,12 +140,15 @@ export function memberName(symbol: ts.Symbol): string {
   const escaped = String(symbol.escapedName)
   if (!escaped.startsWith('__@')) return symbol.name
   const name = ts.getNameOfDeclaration(symbol.declarations?.[0])
-  if (name && ts.isComputedPropertyName(name)) {
-    return spaced(ts.createPrinter({removeComments: true}).printNode(ts.EmitHint.Unspecified, name, name.getSourceFile()))
-  }
+  if (name && ts.isComputedPropertyName(name)) return computedName(name)
   const key = keyType(symbol)
   const unique: ts.Symbol | undefined = key && key.flags & ts.TypeFlags.UniqueESSymbol ? key.symbol : undefined
   if (unique) return spaced(`[${uniqueSymbolName(unique)}]`)
   const written = /^__@(.+)@\d+$/u.exec(symbol.name)?.[1] ?? symbol.name
   return spaced(`[${WELL_KNOWN.has(written) ? `Symbol.${written}` : written}]`)
+}
+
+/** A symbol's name as code writes it: a member keyed by a unique symbol by that symbol, never the compiler's id for it. */
+export function displayName(symbol: ts.Symbol): string {
+  return String(symbol.escapedName).startsWith('__@') ? memberName(symbol) : symbol.name
 }

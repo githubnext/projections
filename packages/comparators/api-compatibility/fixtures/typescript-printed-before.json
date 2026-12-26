@@ -143,6 +143,100 @@
           "printed": "same: string;"
         }
       }
+    },
+    {
+      "id": "widened",
+      "kind": "member",
+      "label": "widened",
+      "data": {
+        "signature": "widened: Hono",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "Hono",
+            "union": [
+              {
+                "text": "Hono"
+              }
+            ]
+          },
+          "native": {
+            "unresolved": [
+              "Hono"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "newlyMarked",
+      "kind": "member",
+      "label": "newlyMarked",
+      "data": {
+        "signature": "newlyMarked: Config",
+        "contract": {
+          "declaration": "property",
+          "term": "property",
+          "visibility": "public",
+          "type": {
+            "text": "Config",
+            "union": [
+              {
+                "text": "Config"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "breaksMarked",
+      "kind": "export",
+      "label": "breaksMarked",
+      "data": {
+        "signature": "breaksMarked(app: Hono): void",
+        "contract": {
+          "declaration": "function",
+          "term": "function",
+          "visibility": "public",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "app",
+                  "type": {
+                    "text": "Hono",
+                    "union": [
+                      {
+                        "text": "Hono"
+                      }
+                    ]
+                  },
+                  "optional": false,
+                  "variadic": false,
+                  "passing": "value"
+                }
+              ],
+              "returns": {
+                "text": "void",
+                "union": [
+                  {
+                    "text": "void",
+                    "primitive": "void"
+                  }
+                ]
+              }
+            }
+          ],
+          "native": {
+            "unresolved": [
+              "Hono"
+            ]
+          }
+        }
+      }
     }
   ],
   "relationships": []

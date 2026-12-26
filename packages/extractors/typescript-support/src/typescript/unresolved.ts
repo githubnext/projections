@@ -98,6 +98,16 @@ export function judgedNames(names: readonly Unresolved[], fallback: () => Unreso
   return {failing, accepted}
 }
 
+/** An unresolved type no name explains, by the declaration whose type it is (`node`), else as `a type`. */
+export function unresolvedDeclaration(node: ts.Node | undefined): Unresolved {
+  const source = node?.getSourceFile()
+  return {
+    name: node ? `the type of ${declarationName(node)}` : 'a type',
+    file: source?.fileName ?? '',
+    line: node && source ? source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 : 0,
+  }
+}
+
 /** A declaration's name, for a failure that can't name the type itself. */
 export function declarationName(node: ts.Node): string {
   const name = ts.forEachChild(node, child => ('name' in node && node.name === child ? child : undefined))
@@ -114,4 +124,15 @@ export function implicitInference(checker: ts.TypeChecker, frame: ts.Node, untyp
     (ts.isFunctionLike(frame) || ts.isVariableDeclaration(frame) || ts.isPropertyDeclaration(frame) || ts.isParameter(frame)) &&
     frame.type !== undefined
   return !annotated && implicitDeclaration(checker, frame, untyped)
+}
+
+/** No module is untyped: an implicit `any` is then only one from an index a type has no signature for. */
+const NOTHING_UNTYPED: UntypedModule = () => false
+
+/**
+ * Whether an inferred type the checker couldn't give is an implicit `any` (see `implicitInference`), whether or not
+ * `noImplicitAny` is set: syntax first, an index a type has no signature for gives `any`, as the compiler types it.
+ */
+export function implicitAnyOf(checker: ts.TypeChecker, untyped: UntypedModule | undefined): (frame: ts.Node) => boolean {
+  return frame => implicitInference(checker, frame, untyped ?? NOTHING_UNTYPED)
 }

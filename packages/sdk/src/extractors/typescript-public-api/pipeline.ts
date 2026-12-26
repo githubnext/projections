@@ -4,45 +4,45 @@ import {
   analysisFailure,
   code,
   describeExport,
-  entryModule,
-  entrySource,
   evidence,
-  exportedSymbols,
   extraction,
   ExtractorError,
   foundPackage,
-  hasRuntimeSurface,
-  id,
-  isTypeOnlyExport,
   MemberNodes,
   native,
-  resolve,
   selectTypeScript,
   slash,
-  sort,
   ignoredTypes,
   ignoredWarning,
   toleratedErrors,
   toleratedErrorsText,
   toleratedWarning,
   apiEntries,
-  wildcardReporters,
   type Diagnostic,
   type Entity,
   type Extraction,
   type ExtractorContext,
-  type Json,
   type Warned,
 } from '@githubnext/projections-typescript-support/api'
 import {Context, Pipeline, type Stage, type StageName, stageNames} from '../../extractor/pipeline.ts'
 import {inTurn} from '../turns.ts'
-import {analyzeNow, type Analysis} from './analysis.ts'
+import {ANALYSIS, analyzeNow, type Analysis, type AnalysisMode} from './analysis.ts'
 import {options, type Options} from './options.ts'
-import {Api, ENTITY, NAMESPACE, RESERVED, type ApiContext, type Export} from './api.ts'
+import {Api, ENTITY, RESERVED, type ApiContext, type Export} from './api.ts'
+import {builtInLimitations, CHECKED_ANALYSIS, ECOSYSTEM, SCHEMA, written} from './outcome.ts'
+import {declareUnresolved, localized} from './syntax-first.ts'
+import {markExport} from './syntax-first-exports.ts'
+import {exportsOf, reporting} from './exports-of.ts'
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
 import {newReporters, strippedExport} from './internal-exports.ts'
 import {withoutInternalEnumMembers} from './internal-enums.ts'
+
+export {ECOSYSTEM, SCHEMA} from './outcome.ts'
+export {UNRESOLVED_FACT} from './syntax-first.ts'
+export {INCOMPLETE_FACT} from './syntax-first-exports.ts'
+export {ORIGINS_FACT} from './syntax-first-origins.ts'
+export {exportId, exportsOf} from './exports-of.ts'
 
 /** A named step of typescript-public-api's composition. */
 export type ApiStage = Stage<Api>
@@ -68,16 +68,6 @@ export const TYPESCRIPT_PUBLIC_API = stageNames('typescript-public-api', {
    */
   PRINTED: 'printed',
 })
-
-/** The extraction's schema. */
-export const SCHEMA = 'api/v0'
-/** The ecosystem the extraction declares in its metadata. */
-export const ECOSYSTEM = 'typescript'
-
-/** An export's entity ID: its package, public subpath and exported name. */
-export function exportId(pkg: string, subpath: string, name: string): string {
-  return id(NAMESPACE, pkg, subpath, name)
-}
 
 /** What the built-in's own stages threw, as they threw it, whichever stage ran them. */
 const ownFailures = new WeakSet<object>()
@@ -118,49 +108,6 @@ export function exportsStage(): ApiStage {
   })
 }
 
-/**
- * Every name the entry points export, in their order, with the symbols spelled by name in signatures (`api.exported`
- * and `api.qualified`), which they set, and the entry points that export any (`api.listed`).
- */
-export function exportsOf(api: Api): Export[] {
-  const {project} = api.analysis
-  const {exported, qualified} = exportedSymbols(project, api.entries)
-  api.exported = exported
-  api.qualified = qualified
-  const found = api.entries.flatMap(entry => {
-    const {checker} = entrySource(project, entry)
-    const module = entryModule(project, entry)
-    const aliases = checker.getExportsOfModule(module)
-    if (aliases.length) api.listed.add(entry)
-    return aliases.map((alias): Omit<Export, 'reported'> => {
-      const symbol = resolve(checker, alias)
-      const typeOnly = hasRuntimeSurface(symbol) && isTypeOnlyExport(checker, module, alias.name)
-      return {
-        entry,
-        name: alias.name,
-        id: exportId(entry.pkg.name, entry.subpath, alias.name),
-        checker,
-        symbol,
-        declaration: symbol?.valueDeclaration ?? symbol?.declarations?.[0],
-        ...(typeOnly ? {typeOnly: true} : {}),
-      }
-    })
-  })
-  return reporting(found)
-}
-
-/**
- * `found`, each export with whether its entry reports it among them alone (`Export.reported`): an export a stage left out
- * reports nothing, so the declaration it reported is reported by another that it kept.
- */
-function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
-  const reports = wildcardReporters(found)
-  return found.map(item => ({
-    ...item,
-    reported: item.declaration === undefined || reports(item.entry, item.name, item.declaration, item.typeOnly),
-  }))
-}
-
 /** The declarations stage (`TYPESCRIPT_PUBLIC_API.DECLARATIONS`): each export's declaration, drawn (`declare`). */
 export function declarations(): ApiStage {
   return own(TYPESCRIPT_PUBLIC_API.DECLARATIONS, context => {
@@ -181,13 +128,18 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   const {symbol, entry} = item
   const declaration = item.declaration ?? symbol?.declarations?.[0]
   if (symbol?.declarations === undefined || symbol.declarations.length === 0 || declaration === undefined) {
+    // Syntax first, an export whose target didn't resolve is drawn, marked, where its entry point exports it.
+    if (api.analysis.mode === ANALYSIS.syntaxFirst && item.site) {
+      declareUnresolved(api, item, item.site, surfaces)
+      return
+    }
     throw new Error(`Cannot resolve public export ${code(`${entry.pkg.name}:${item.name}`)}; fix module diagnostics`)
   }
   const render = api.renderer(entry)
   const sources = new Set(api.analysis.project.sources.map(({source}) => native(source.fileName)))
   // An unresolved type met while rendering an export is looked for in its declaration.
-  const described = render.within(declaration, () =>
-    describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly), sources),
+  const {value: described, unresolved} = render.collect(() =>
+    render.within(declaration, () => describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly), sources)),
   )
   const surface = surfaces.get(item.id)
   if (surface !== undefined && surface !== described.surface) {
@@ -206,6 +158,7 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
     confidence: 'authoritative',
   }
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
+  markExport(api, item.id, item.checker, symbol, unresolved)
 }
 
 /** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */
@@ -223,10 +176,16 @@ export function drawMembers(api: Api, parent: string): void {
   if (!drawn) throw new Error(`No drawn export ${code(parent)}`)
   const {exported, description} = drawn
   const render = api.renderer(exported.entry)
-  const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => api.member(from, member, symbol))
-  render.within(exported.declaration, () =>
-    nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
-  )
+  // Each member is drawn once it is rendered, so what it met is what was met since the one before it.
+  render.collect(take => {
+    const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => {
+      api.member(from, member, symbol)
+      api.mark(member.id, take())
+    })
+    render.within(exported.declaration, () =>
+      nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
+    )
+  })
 }
 
 /**
@@ -305,11 +264,12 @@ async function runStages(context: ApiContext, pipeline: Pipeline<Api>): Promise<
 /**
  * What the compiler reported explains most failures of the built-in's stages to find the API: such a failure is
  * reported as the analysis failure it is, with why the API couldn't be found ahead of its explanation. An extension's
- * stage fails as it threw.
+ * stage fails as it threw. Syntax first, the compiler's errors fail nothing, so a stage's failure is its own.
  */
 function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
-  if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure) return error
+  const asThrown = analysis.mode === ANALYSIS.syntaxFirst || error instanceof StageFailure
+  if (!project.errors.length || !(error instanceof Error) || asThrown) return error
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }
@@ -317,13 +277,13 @@ function failed(analysis: Analysis, error: unknown): unknown {
 /**
  * The extraction of what the stages drew, judged against the programs' errors: one in a file that declares the API, a
  * type it names or an entry point, a configuration or global error, or an unresolved type in it, fails the extraction,
- * since its types may be wrong; any other error is recorded as a limitation, as it doesn't reach them.
+ * since its types may be wrong; any other error is recorded as a limitation, as it doesn't reach them. Syntax first,
+ * judged by `localized` instead.
  */
 function judged(api: Api, context: ApiContext): Warned<Extraction> {
+  if (api.analysis.mode === ANALYSIS.syntaxFirst) return localized(api, context)
   const {project, scoped} = api.analysis
   const drawn = api.entities()
-  const entities = sort([...drawn, ...context.graph.entities()])
-  const relationships = sort([...api.relationships(), ...context.graph.relationships()])
   const relative = (file: string): string => slash(path.relative(project.root, native(file)))
   // An entry point whose every export a stage left out declares none of the API.
   const kept = new Set(api.exports.map(item => item.entry))
@@ -340,15 +300,7 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
   if (unresolved.length || fatal.length) {
     throw analysisFailure(project, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved, fatal)
   }
-  const limitations = [
-    'Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.',
-    'Declaration merging and structural types use checker-visible public shape.',
-  ]
-  if (api.entries.some(entry => entry.wildcard)) {
-    limitations.push(
-      'A wildcard subpath (`./*`) reaches every module it matches, except tests and tooling directories under its pattern, but each declaration is reported once: under a subpath of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first that re-exports it.',
-    )
-  }
+  const limitations = builtInLimitations(api)
   const warnings: Diagnostic[] = []
   // A type the compiler accepts unresolved, as an optional dependency's, is extracted by name, with what that misses.
   const ignored = api.ignored()
@@ -362,16 +314,7 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
     limitations.push(toleratedErrors(project.root, project.errors))
     warnings.push(toleratedWarning(project.root, project.errors))
   }
-  // A stage's own limitations are added to the built-in's, never in place of them.
-  const added = context.metadata.limitations
-  const metadata: Record<string, Json> = {
-    ecosystem: ECOSYSTEM,
-    analysis: 'TypeScript checker public exports; implementation bodies and private members excluded',
-    ...context.metadata,
-    limitations: [...limitations, ...[added ?? []].flat()],
-  }
-  const result = extraction(SCHEMA, entities, relationships, metadata)
-  return warnings.length ? {...result, warnings} : result
+  return written(api, context, limitations, warnings, CHECKED_ANALYSIS)
 }
 
 /** Run a composition over one analysis: the extraction, with the errors it tolerates as warnings beside it. */
@@ -398,17 +341,27 @@ export function emptyExtraction(): Extraction {
   return extraction(SCHEMA, [], [], {ecosystem: ECOSYSTEM})
 }
 
+/** How `extract` reads the project. */
+export interface ExtractOptions {
+  /** How the project is read (`ANALYSIS`): checked as a whole, the default, or syntax first. */
+  readonly mode?: AnalysisMode
+}
+
 /**
  * Analyze and run: the definition's inputs are read once (`options`), and `compose` gets them and returns the
- * composition, the default one unless given.
+ * composition, the default one unless given. `mode` says how the project is read (`ANALYSIS`).
  * A grouped definition's tsconfig read alone (`context.only`) says which packages it read.
  */
-export function extract(context: ExtractorContext, compose: (options: Options) => Pipeline<Api> = defaults): Promise<Warned<Extraction>> {
+export function extract(
+  context: ExtractorContext,
+  compose: (options: Options) => Pipeline<Api> = defaults,
+  {mode = ANALYSIS.checked}: ExtractOptions = {},
+): Promise<Warned<Extraction>> {
   return inTurn(async () => {
     const given = options(context.input.projection.definition)
     let analysis: Analysis
     try {
-      analysis = await analyzeNow(context, given)
+      analysis = await analyzeNow(context, given, mode)
     } catch (error) {
       // A tsconfig of a group read alone that holds none of its API adds nothing to it.
       if (error instanceof AddsNothingAlone) return emptyExtraction()

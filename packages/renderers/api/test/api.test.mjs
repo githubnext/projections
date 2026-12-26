@@ -1438,6 +1438,19 @@ test('a printed declaration that changed shows the lines it lost and gained, and
   ])
 })
 
+test('syntax-first evidence recorded on one side only shows nothing, and on both sides shows what changed', () => {
+  const recorded = (native, signature = 'Client: <unresolved>') => ({
+    ...declaration('Client', signature),
+    data: {signature, contract: {declaration: 're-export', term: 're-export', visibility: 'public', ...(native ? {native} : {})}},
+  })
+  const origin = name => [{module: './missing.js', name, file: 'src/index.ts', typeOnly: false}]
+  assert.deepEqual(dataChanges(recorded(undefined), recorded({origins: origin('Original'), incomplete: ['Base']})), [])
+  assert.deepEqual(
+    [...new Set(dataChanges(recorded({origins: origin('Original')}), recorded({origins: origin('Other')})).map(change => change.path))],
+    ['contract.native.origins'],
+  )
+})
+
 test('a modified declaration shows what changed besides its signature', async () => {
   const tool = (description, attributes, signature = 'search(query: string)') => ({
     ...declaration('search', signature),

@@ -3,7 +3,7 @@
 // composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
 export {UNRESOLVED_TEXT} from '../constants.js'
-export {ExtractorFailure, failureOf} from '../report.js'
+export {ExtractorError, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'
 export {extraction} from '../shared.js'
 export type {ExtractorContext} from '../shared.js'

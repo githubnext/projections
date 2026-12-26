@@ -211,39 +211,92 @@ pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMa
     residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()
 }
 
-/// Data paths that never make a change when only one side has them: `api/v0`'s
-/// `contract.printed`, which an older extraction, or an extractor that leaves its
-/// stage out, doesn't write (decision 0043), and typescript-public-api's
-/// syntax-first evidence, `contract.native.incomplete` (the bases a declaration's
-/// members come from that didn't resolve) and `contract.native.origins` (where an
-/// export that didn't resolve comes from), which an extraction from before they
-/// were recorded doesn't write. When both sides have one, it compares like any
+/// Data paths that never make a change when only one side has them, because an
+/// older extraction, or an extractor that leaves their stage out, doesn't write
+/// them: `api/v0`'s `contract.printed` (decision 0043), .NET's
+/// `contract.native.placed`, the place of each generic parameter a member's
+/// types name, and typescript-public-api's syntax-first evidence,
+/// `contract.native.incomplete` (the bases a declaration's members come from
+/// that didn't resolve) and `contract.native.origins` (where an export that
+/// didn't resolve comes from). When both sides have one, it compares like any
 /// other fact.
 const ONE_SIDED: &[&[&str]] = &[
     &["contract", "printed"],
+    &["contract", "native", "placed"],
     &["contract", "native", "incomplete"],
     &["contract", "native", "origins"],
 ];
 
-/// The [`ONE_SIDED`] paths only one of a pair has, to skip, and an object
-/// around them only one side has that holds nothing else (`contract.native`
-/// written only for them), so a pair differs only where it would without them.
+/// Lists of declarations nested in an item's data, whose `data` can hold the
+/// [`ONE_SIDED`] paths too: a .NET record's compiler-generated members
+/// (`contract.native.generated`), each as a declaration would be.
+const NESTED: &[&[&str]] = &[&["contract", "native", "generated"]];
+
+/// The [`ONE_SIDED`] paths only one of a pair has, to skip: in the item's data,
+/// and in the `data` of each [`NESTED`] declaration that has the same `id` at
+/// the same position on both sides (one that doesn't is a change anyway).
 fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
     let mut skip = Skip::new();
-    for path in ONE_SIDED {
-        let keys: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
-        if lookup(before.data, &keys).is_some() != lookup(after.data, &keys).is_some() {
-            skip.insert(&keys);
-        }
-        let parent = &keys[..keys.len() - 1];
-        let around = [lookup(before.data, parent), lookup(after.data, parent)];
-        if let [Some(Datum::Object(only)), None] | [None, Some(Datum::Object(only))] = around
-            && only.keys().all(|key| one_sided_below(parent, key))
-        {
-            skip.insert(parent);
+    one_sided_in(before.data, after.data, &[], &mut skip);
+    for list in NESTED {
+        let keys = owned(list);
+        let (Some(Datum::Array(olds)), Some(Datum::Array(news))) = (lookup(before.data, &keys), lookup(after.data, &keys)) else {
+            continue;
+        };
+        for (index, (old, new)) in olds.iter().zip(news).enumerate() {
+            if let (Some(old_data), Some(new_data)) = (data_of(old), data_of(new))
+                && old.child("id").is_some()
+                && old.child("id") == new.child("id")
+            {
+                let prefix = [keys.clone(), vec![index.to_string(), "data".to_owned()]].concat();
+                one_sided_in(old_data, new_data, &prefix, &mut skip);
+            }
         }
     }
     skip
+}
+
+/// Adds to `skip`, under `prefix`, the [`ONE_SIDED`] paths only one of
+/// `before` and `after` has.
+fn one_sided_in(before: &Fields, after: &Fields, prefix: &[String], skip: &mut Skip) {
+    for path in ONE_SIDED {
+        let keys = owned(path);
+        let (present, absent) = match (lookup(before, &keys).is_some(), lookup(after, &keys).is_some()) {
+            (true, false) => (before, after),
+            (false, true) => (after, before),
+            _ => continue,
+        };
+        skip.insert(&[prefix, &keys[..alone(present, absent, &keys)]].concat());
+    }
+}
+
+/// A nested declaration's `data`, when it is an object.
+fn data_of(declaration: &Datum) -> Option<&Fields> {
+    declaration.child("data").and_then(Datum::as_object)
+}
+
+fn owned(path: &[&str]) -> Vec<String> {
+    path.iter().map(|key| (*key).to_owned()).collect()
+}
+
+/// How much of a one-sided path to skip: all of it, or the shortest prefix that,
+/// on the side with the path, holds nothing else (or only other one-sided
+/// facts) and, on the other, is missing, as a `native` holding only `placed`,
+/// or only `incomplete` and `origins`, is beside no `native` at all.
+fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
+    (1..keys.len())
+        .rev()
+        .take_while(|&depth| holds_only(present, absent, &keys[..depth]))
+        .last()
+        .unwrap_or(keys.len())
+}
+
+/// Whether the object at `parent` holds a single key, or only [`ONE_SIDED`]
+/// facts, on the side that has it, and is missing on the other.
+fn holds_only(present: &Fields, absent: &Fields, parent: &[String]) -> bool {
+    matches!(lookup(present, parent), Some(Datum::Object(fields))
+        if fields.len() == 1 || fields.keys().all(|key| one_sided_below(parent, key)))
+        && lookup(absent, parent).is_none()
 }
 
 /// Whether `parent` and then `key` is one of the [`ONE_SIDED`] paths.

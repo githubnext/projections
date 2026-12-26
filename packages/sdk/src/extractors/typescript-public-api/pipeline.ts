@@ -6,7 +6,7 @@ import {
   describeExport,
   evidence,
   extraction,
-  ExtractorFailure,
+  ExtractorError,
   foundPackage,
   MemberNodes,
   native,
@@ -271,7 +271,7 @@ function failed(analysis: Analysis, error: unknown): unknown {
   const asThrown = analysis.mode === ANALYSIS.syntaxFirst || error instanceof StageFailure
   if (!project.errors.length || !(error instanceof Error) || asThrown) return error
   const failure = analysisFailure(project, project.errors, scoped)
-  return new ExtractorFailure(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
+  return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }
 
 /**

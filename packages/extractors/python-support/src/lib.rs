@@ -205,12 +205,22 @@ fn version(output: &str) -> Option<(u64, u64)> {
 }
 
 /// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-/// on disk. No interpreter inside them runs ([`interpreter::resolve`]).
+/// on disk, and, for a commit read from Git objects, its Git directory and the working tree holding it. No interpreter
+/// inside them runs ([`interpreter::resolve`]).
 fn repositories(cx: &Context) -> Vec<PathBuf> {
+    let repository = &cx.request()["repository"];
+    // A commit read from Git objects has no root or checkout: its Git directory, and the working tree holding it, are
+    // the repository's.
+    let git = repository["git"]["directory"].as_str().map(Path::new);
+    let working = git
+        .filter(|directory| directory.file_name().is_some_and(|name| name == ".git"))
+        .and_then(Path::parent);
     ["root", "checkout"]
         .iter()
-        .filter_map(|key| cx.request()["repository"][*key].as_str())
-        .filter_map(|directory| Path::new(directory).canonicalize().ok())
+        .filter_map(|key| repository[*key].as_str().map(Path::new))
+        .chain(git)
+        .chain(working)
+        .filter_map(|directory| directory.canonicalize().ok())
         .collect()
 }
 

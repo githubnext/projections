@@ -5,6 +5,7 @@
 use projections_extractor_python_public_api::{ID, collect};
 use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -103,5 +104,37 @@ fn a_commit_read_from_git_objects_extracts_as_its_files_on_disk_do() {
     // A commit without the project has no API.
     let cx = objects(&root, &tree, json!({"root": "lib"}));
     assert_eq!(testing::extract(&cx, collect).unwrap(), golden("no-manifest"));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// The directory of the machine's `python3` on this process's PATH.
+#[cfg(unix)]
+fn machine_python() -> PathBuf {
+    std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .find(|directory| directory.join("python3").is_file())
+        .expect("Python 3 is on PATH")
+}
+
+#[cfg(unix)]
+#[test]
+fn an_interpreter_in_the_working_tree_of_the_git_directory_never_runs() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (root, tree) = committed("working-tree", &fixtures().join("ledgerkit").join("v2"), ".");
+    // The working tree that holds the Git directory puts a python3 on PATH, which leaves a mark if it runs.
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let script = root.join("bin/python3");
+    fs::write(&script, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", root.join("ran").display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    // Before the machine's PATH, which has the Python and Git the run needs.
+    let machine = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(std::iter::once(root.join("bin")).chain(std::env::split_paths(&machine))).unwrap();
+    let python = machine_python().join("python3").display().to_string();
+    for inputs in [json!({}), json!({"python": python})] {
+        let cx = objects(&root, &tree, inputs.clone())
+            .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]));
+        assert_eq!(testing::extract(&cx, collect).unwrap(), golden("ledgerkit-v2"), "{inputs}");
+        assert!(!root.join("ran").exists(), "{inputs}");
+    }
     fs::remove_dir_all(&root).unwrap();
 }

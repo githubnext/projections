@@ -47,14 +47,16 @@ def resolve(program: str, path: str | None, repositories: list[str]) -> str:
 
 def repositories(request: dict) -> list[str]:
     """The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-    on disk. No interpreter inside them runs (`resolve`)."""
+    on disk, and, for a commit read from Git objects, which has neither, its Git directory and the working tree holding
+    it. No interpreter inside them runs (`resolve`)."""
     repository = request.get("repository") or {}
-    found = []
-    for key in ("root", "checkout"):
-        directory = repository.get(key)
-        if isinstance(directory, str) and os.path.exists(directory):
-            found.append(os.path.realpath(directory))
-    return found
+    directories = [repository.get(key) for key in ("root", "checkout")]
+    git = (repository.get("git") or {}).get("directory")
+    if isinstance(git, str):
+        directories.append(git)
+        if os.path.basename(os.path.normpath(git)) == ".git":
+            directories.append(os.path.dirname(os.path.normpath(git)))
+    return [os.path.realpath(directory) for directory in directories if isinstance(directory, str) and os.path.exists(directory)]
 
 
 def _inside(file: str, repositories: list[str]) -> bool:

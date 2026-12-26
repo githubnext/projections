@@ -37,7 +37,7 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
-/// Conventions are data and CEL hooks, which read nothing but names: none needs trust.
+/// Conventions are data, which reads nothing but names: none needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }

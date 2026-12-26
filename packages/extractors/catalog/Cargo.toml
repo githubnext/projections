@@ -4,7 +4,6 @@ publish = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-# The rules interpreter its conventions' hooks run on requires Rust 1.86.
 rust-version.workspace = true
 
 [dependencies]
@@ -16,6 +15,7 @@ projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
 projections-extractor-container-images = { path = "../container-images" }
 projections-extractor-conventions = { path = "../conventions" }
+projections-extractor-django = { path = "../django" }
 projections-extractor-django-migrations = { path = "../django-migrations" }
 projections-extractor-django-schema = { path = "../django-schema" }
 projections-extractor-dotnet-di = { path = "../dotnet-di" }
@@ -50,6 +50,7 @@ projections-extractor-phoenix-routes = { path = "../phoenix-routes" }
 projections-extractor-php-support = { path = "../php-support" }
 projections-extractor-prisma-schema = { path = "../prisma-schema" }
 projections-extractor-python-dependencies = { path = "../python-dependencies" }
+projections-extractor-python-packages = { path = "../python-packages" }
 projections-extractor-php-public-api = { path = "../php-public-api" }
 projections-extractor-python-public-api = { path = "../python-public-api" }
 projections-extractor-rails-routes = { path = "../rails-routes" }

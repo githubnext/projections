@@ -29,15 +29,14 @@ model**, not the actual database, migrations, drift or generated SQL.
   Select explicitly when a repository contains independent schemas.
 - `inputs.snapshot`: a pre-exported `database/v0` extraction; see below.
 
-- `inputs.conventions`: data fields from documentation tags or CEL hooks; see
+- `inputs.conventions`: data fields from documentation tags; see
   [Conventions](#conventions).
 
 The built-in is composable: it is the default composition of the public
 [`prisma`](../prisma/README.md) library's stages, and this crate only describes
 it. A team's conventions, written in documentation comments such as `/// @pii`,
 are data in its definition ([Conventions](#conventions)) or, beyond what data
-and hooks can say, stages it adds in a small custom extractor
-([Extending](#extending)).
+can say, stages it adds in a small custom extractor ([Extending](#extending)).
 
 ## How schemas are read
 
@@ -124,6 +123,33 @@ schema files, comments, and renaming a model or field while keeping its
 Each item's evidence names its schema file and line. Metadata records the schema
 files and the extraction's limitations.
 
+## Prisma 8
+
+A Prisma 8 schema, marked `// use prisma-8` (or the legacy `// use prisma-next`)
+on its first line, is read from the `contract.json` Prisma emits from it
+(`prisma contract emit`), which the project commits: the one beside it, where
+Prisma writes it by default, else the revision's only `contract.json` outside
+`migrations/` and `node_modules/`. The contract is deterministic and versioned
+(`formatVersion` 1), so reading it runs nothing: no Node, no Prisma, no
+`--trust`. Its tables, columns, keys and enums get the IDs and data the same
+model gets from a Prisma 7 schema, so a project moving from Prisma 7 keeps its
+history: a codec reads as its Prisma scalar, a database type other than the
+scalar's default as a native type, a key with Prisma 7's conventional name as an
+unnamed one, and an implicit many-to-many relation's join table as the relation.
+The late-bound namespace (`unbound`) is the default database schema. An index
+Prisma 8 named itself is identified by its content, as Prisma tells its indexes
+apart: its columns with their orders (or an expression index's SQL), its type,
+its options and its predicate (`index/["placed_at" desc nulls last]`,
+`index/["slug"] using hash`, `unique/"lower(handle)"`), as
+`@githubnext/projections-prisma` identifies it, with its SQL and option values
+compared as Prisma compares them. Evidence names the contract without a line,
+and metadata the contract as its source.
+
+It reads SQL contracts (PostgreSQL, MySQL and SQLite) and refuses a MongoDB one,
+one of a newer format version, and a Prisma 8 schema without its contract,
+saying what to commit. It reads what is committed: if `contract.json` is out of
+date with its schema source, so is the extraction.
+
 ## Pre-exported extractions
 
 `inputs.snapshot` names a repository-relative, pre-exported `database/v0`
@@ -138,9 +164,9 @@ Prisma accepts no attributes of your own, so a team's conventions live in
 documentation comments: `/// @pii` above a field that holds personal data,
 `/// @owner payments` above a model. The built-in draws no comments, but
 `inputs.conventions` turns them into data on the entities, with no code and no
-`--trust` ([Conventions](../../../docs/contracts/conventions.md)). Use the first
-that says what you mean: data, then a CEL hook (an option of this built-in),
-then [a pass of your own](#extending).
+`--trust` ([Conventions](../../../docs/contracts/conventions.md)). For what a
+tag can't say, such as `@retention 30` as a number of days, write
+[a pass of your own](#extending).
 
 **Data: a documentation tag.** `fields` names a data key, the kinds of item it
 is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.
@@ -178,38 +204,13 @@ model Customer {
 The `Customer` table gets `data.audited: true` and `data.owner: "payments"`, and
 its `email` column `data.pii: true`.
 
-**An expression: a CEL hook.** `value` is an expression that returns the field's
-value, or `null` to leave it out. Here `@retention 30` becomes a number of days:
+A field can't replace data the built-in draws (a column's `type`, say). Prisma
+names tables and columns only with `@@map` and `@map`, so the shared `naming`
+convention doesn't apply.
 
-```json
-{
-  "retentionDays": {
-    "on": ["column"],
-    "value": "has(field.tags.retention) ? int(field.tags.retention) : null"
-  }
-}
-```
-
-A hook sees, by the kind it runs on:
-
-| Variable | On                     | Fields                                                                                                                                                                             |
-| -------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`  | tables, views, columns | `kind` (`prisma.model`), `id` (`model:<Name>`), `name`, `dbName` (the table or view), `view`, `namespace` (`@@schema`, or null), `docs`, `tags`                                    |
-| `field`  | columns                | `kind` (`prisma.field`), `id` (`field:<Model>.<field>`), `model` (its model's ID), `name`, `dbName` (the column), `type` (scalar or enum name), `optional`, `list`, `docs`, `tags` |
-| `enum`   | enums                  | `kind` (`prisma.enum`), `id` (`enum:<Name>`), `name`, `dbName`, `namespace`, `values` (database names), `docs`, `tags`                                                             |
-| `entity` | every kind             | the entity as the built-in draws it: `id`, `kind`, `label`, `data` and the rest                                                                                                    |
-
-`docs` are the documentation lines without `///`; `tags` maps each tag's name to
-its text (`""` for a tag alone), so `has(field.tags.pii)` asks whether it has
-one. A field can't replace data the built-in draws (a column's `type`, say), a
-hook is type-checked when the definition loads, and a hook that fails when it
-runs fails the extraction, naming the item and its line. Prisma names tables and
-columns only with `@@map` and `@map`, so the shared `naming` convention doesn't
-apply.
-
-Each convention is a stage the library exports, `conventions::tag` and
-`conventions::hook`, run by the default composition's `conventions` stage. A
-team that outgrows one moves it into its own extractor with the same result.
+Each convention is a stage the library exports, `conventions::tag`, run by the
+default composition's `conventions` stage. A team that outgrows one moves it
+into its own extractor with the same result.
 
 ## Extending
 

@@ -8,6 +8,7 @@ import (
 	"maps"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -129,7 +130,7 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if !found {
 		return absent, nil
 	}
-	present, err := presentPatterns(request, options)
+	present, missing, err := presentPatterns(request, options)
 	if err != nil {
 		return extractor.Extraction{}, err
 	}
@@ -147,7 +148,20 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if err != nil {
 		return extractor.Extraction{}, failing("Go can't load the packages inputs.patterns names: fix the patterns, or the problem the first error names", err)
 	}
-	return Run(analysis, directory, composed, stages)
+	extraction, err := Run(analysis, directory, composed, stages)
+	// A declared directory the revision lacks is a missing input even when another pattern's is there.
+	extraction.MissingInputs = sortedUnion(extraction.MissingInputs, missing)
+	return extraction, err
+}
+
+// sortedUnion is the inputs of given and missing, each once, in byte order.
+func sortedUnion(given, missing []string) []string {
+	if len(missing) == 0 {
+		return given
+	}
+	union := slices.Concat(given, missing)
+	slices.Sort(union)
+	return slices.Compact(union)
 }
 
 // failing is err reported as failing for summary, its message the first error's, unless it already reports a failure,
@@ -160,9 +174,10 @@ func failing(summary string, err error) error {
 	return extractor.Fail(summary, &extractor.Diagnostic{Message: err.Error()})
 }
 
-// presentPatterns are the patterns whose directories the revision has, as written. `./pkg/...` and `./pkg` name a
-// directory; a revision without it (before it was added) has no packages there. Import paths aren't checked.
-func presentPatterns(request *extractor.Request, options Options) ([]string, error) {
+// presentPatterns are the patterns whose directories the revision has, as written, and the directories it lacks.
+// `./pkg/...` and `./pkg` name a directory; a revision without it (before it was added) has no packages there. Import
+// paths aren't checked.
+func presentPatterns(request *extractor.Request, options Options) (present, missing []string, err error) {
 	// The directory, repository-relative and cleaned (`./api/.` is `api`), as the project's file list names it.
 	inRepository := func(relative string) string {
 		if options.Module != "" {
@@ -170,7 +185,6 @@ func presentPatterns(request *extractor.Request, options Options) ([]string, err
 		}
 		return path.Clean(relative)
 	}
-	var present []string
 	for _, pattern := range options.Patterns {
 		directory := strings.TrimSuffix(pattern, "/...")
 		local := directory == "." || strings.HasPrefix(directory, "./")
@@ -180,13 +194,15 @@ func presentPatterns(request *extractor.Request, options Options) ([]string, err
 		}
 		exists, err := request.SubjectExists(inRepository(directory))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if exists {
 			present = append(present, pattern)
+		} else {
+			missing = append(missing, inRepository(directory))
 		}
 	}
-	return present, nil
+	return present, missing, nil
 }
 
 // Main runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout

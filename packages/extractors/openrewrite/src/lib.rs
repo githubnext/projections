@@ -133,6 +133,8 @@ pub fn table_paths(cx: &Context, declared: Option<&[String]>, drawing: &Drawing)
     for path in declared {
         let path = path.trim_start_matches("./").trim_end_matches('/').to_owned();
         if !cx.subject_exists(&path)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(&path);
             continue;
         }
         any = true;

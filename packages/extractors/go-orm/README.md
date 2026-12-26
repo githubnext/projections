@@ -59,8 +59,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 A `Stage` is a named step over the `Database` stages share: the extractor's
 context (`cx`), the Go `sources` read and the `registering` ones, the `modules`,
 whether to `infer` foreign keys, the `models` and the `unresolved` references,
-the `entities`, `relationships` and more `metadata`, and the `budget` its
-conventions' hooks share. `defaults(options)` is, in order:
+the `entities`, `relationships` and more `metadata`. `defaults(options)` is, in
+order:
 
 | Stage                       | What it does                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------- |
@@ -76,8 +76,8 @@ Each stage has a factory that makes it: `files(paths, exclude)`,
 foreign keys), which `options(definition)` reads once from the definition's
 inputs, conventions included; no stage reads the inputs while it runs. The files
 stage checks its paths as the inputs' are, and the conventions stage and
-`conventions::tables`, `table_prefix` and `table_hook` check a naming rule as
-the definition's is checked (`Rule::check`).
+`conventions::tables` and `table_prefix` check a naming rule as the definition's
+is checked (`Rule::check`).
 
 Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
@@ -86,14 +86,13 @@ fails, naming the stages it has. Rename tables, or change their columns, after
 
 ## Conventions
 
-The built-in's tier 1 and 2 conventions (`inputs.conventions`; see the
+The built-in's conventions (`inputs.conventions`; see the
 [`go-orm-schema` README](../go-orm-schema/README.md#conventions)) are the
 `conventions` module: `conventions::read` checks a definition's, and each rule
-builds a stage, `conventions::table_prefix(prefix, suffix, case)` for data and
-`conventions::table_hook(source)` for a CEL hook, which a custom extractor
-composes as it would its own. The `conventions` stage runs a definition's. The
-extension conformance test checks each against the hand-written stage it stands
-for.
+builds a stage, `conventions::table_prefix(prefix, suffix, case)`, which a
+custom extractor composes as it would its own. The `conventions` stage runs a
+definition's. The extension conformance test checks each against the
+hand-written stage it stands for.
 
 ## Extending
 

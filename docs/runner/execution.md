@@ -428,11 +428,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead.
-It's what bounds a built-in's [conventions](../contracts/conventions.md): their
-CEL hooks run in that process, where a cost budget bounds the work they do and
-this ceiling bounds the memory. A custom extractor isn't measured: it relies on
-its own limits.
+.NET or Node helpers some built-ins run, which their timeout bounds instead. A
+custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
@@ -488,7 +485,11 @@ enforced or verified:
   could read that source from your working tree, so `check` warns and names the
   package rather than verifying the scope, and drops any earlier verification.
   Its "Reads through repository.root" step warns the same way when such a
-  package is outside the extractor's own code. CI runs `check` as well.
+  package is outside the extractor's own code and that code (with what its
+  command evaluates or preloads) imports it, or a package it imports depends on
+  it; executables count when it names `npx`, `yarn` or `.bin`. What it can't
+  read (`import(name)`, `require.resolve`, a shell, a path through
+  `node_modules`, Node run another way) counts every such package. CI runs it.
 
 When a scope is enforced (a built-in reading through the SDK) or verified, the
 [extraction cache](caches.md#extraction-cache) keys the extraction by the

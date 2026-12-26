@@ -30,8 +30,11 @@ a glance.
 It needs Python 3.9 or newer to parse with, and nothing else: no virtual
 environment, no installed dependencies and no `--trust`. Applications, such as a
 Django site or a service, usually publish no package to import, so
-`projections explore` doesn't propose it for them. For TypeScript use
-[`typescript-public-api`](typescript-public-api.md), for Go use
+`projections explore` doesn't propose it for them. Nor does it yet propose a
+setuptools project whose packages only `setup.py` lists
+(`packages=find_packages()`), which these rules don't read: it lists it under
+`notProposed`, naming the `setup.py` line, and `packages` reads it. For
+TypeScript use [`typescript-public-api`](typescript-public-api.md), for Go use
 [`go-public-api`](go-public-api.md), and for Rust use
 [`rust-public-api`](rust-public-api.md).
 
@@ -96,8 +99,8 @@ typing specification's library interface):
   (`from .app import Flask as Flask`), or, in a package's `__init__`, anything
   it imports from its own submodules (`from .views import View`). Other imports
   (`import typing as t`, `from os import path`) are for the module's own use. A
-  computed `__all__` is reported as a warning and the naming rule is applied
-  instead.
+  computed or conditional `__all__` is reported as a warning and the naming rule
+  is applied instead.
 - **Re-exports**: a declaration reachable by several public paths is shown once,
   at the shortest (`flask.Flask` rather than `flask.app.Flask`), with every path
   in `contract.native.paths`. A name re-exported from another distribution is a
@@ -130,7 +133,10 @@ parser, so reformatting the source (quotes, line breaks) changes nothing:
   or `read and write`.
 - **Constants and variables**: `NAME: type = value`. A module name in capitals,
   or a `Final` annotation, makes a constant. The value is written whole, however
-  long, so a change anywhere in it shows; `contract.value` records a constant's.
+  long, so a change anywhere in it shows; `contract.value` records a constant's,
+  and a module's metadata's (`__version__`), which
+  `presentation.versionAttributes` names so `explore --sweep` reads a release
+  that only moves the version as a version bump, not an API change.
 - **Type aliases**: `TypeAlias` annotations, `type` statements, subscripted
   generics assigned at module level (`Headers = dict[str, str]`), `TypeVar`s and
   `NewType`s.
@@ -188,6 +194,11 @@ shares.
 {
   "extractor": "python-public-api",
   "id": "python-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Python public API"
 }
@@ -198,9 +209,9 @@ shares.
 ## Limitations
 
 - Names are read statically. A module `__getattr__` that serves names lazily, an
-  `__all__` computed at import time, and names created by `exec`, `globals()` or
-  decorators that replace a function aren't seen; the first two are reported as
-  warnings.
+  `__all__` computed or set conditionally at import time, and names created by
+  `exec`, `globals()` or decorators that replace a function aren't seen; the
+  first two are reported as warnings.
 - Markers your team gives its API (an `@internal` decorator, an `experimental`
   subpackage) don't change what is public, unless you add them as a convention
   (see [Extending](#extending-it-with-your-conventions)).

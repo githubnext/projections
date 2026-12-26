@@ -15,6 +15,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::read'],
       go: ['ReadRequest'],
       dotnet: ['Request.ReadStdin()', 'Request.Read()'],
+      java: ['Request.readStdin()', 'Request.read()'],
     },
   },
   {
@@ -25,6 +26,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::root'],
       go: ['Request.Root'],
       dotnet: ['Request.Root'],
+      java: ['Request.root()'],
     },
   },
   {
@@ -35,6 +37,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::repository_root'],
       go: ['Request.RepositoryRoot'],
       dotnet: ['Request.RepositoryRoot'],
+      java: ['Request.repositoryRoot()'],
     },
   },
   {
@@ -45,6 +48,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::project'],
       go: ['Request.Project'],
       dotnet: ['Request.Project'],
+      java: ['Request.project()'],
     },
   },
   {
@@ -55,6 +59,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::files'],
       go: ['Request.Files'],
       dotnet: ['Request.Files()'],
+      java: ['Request.files()'],
     },
   },
   {
@@ -65,6 +70,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::definition'],
       go: ['Request.Definition'],
       dotnet: ['Request.Definition'],
+      java: ['Request.definition()'],
     },
   },
   {
@@ -75,6 +81,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['input'],
       go: ['Request.Inputs', 'Request.DecodeInputs'],
       dotnet: ['Request.Inputs'],
+      java: ['Request.inputs()'],
     },
   },
   {
@@ -85,6 +92,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::checkout'],
       go: ['Request.Checkout'],
       dotnet: ['Request.Checkout'],
+      java: ['Request.checkout()'],
     },
   },
   {
@@ -95,6 +103,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::cache_directory'],
       go: ['Request.CacheDirectory'],
       dotnet: ['Request.CacheDirectory'],
+      java: ['Request.cacheDirectory()'],
     },
   },
   {
@@ -105,6 +114,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::trusted'],
       go: ['Request.Trusted'],
       dotnet: ['Request.Trusted'],
+      java: ['Request.trusted()'],
     },
   },
   {
@@ -115,6 +125,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::tool', 'ToolCommand'],
       go: ['Request.Run'],
       dotnet: ['Request.Run()'],
+      java: ['Request.run()', 'ToolCommand'],
     },
   },
   {
@@ -125,6 +136,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::subject_exists'],
       go: ['Request.SubjectExists'],
       dotnet: ['Request.SubjectExists()'],
+      java: ['Request.subjectExists()'],
     },
   },
   {
@@ -135,6 +147,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::subject_matches'],
       go: ['Request.SubjectMatches'],
       dotnet: ['Request.SubjectMatches()'],
+      java: ['Request.subjectMatches()'],
     },
   },
   {
@@ -145,6 +158,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::finish'],
       go: ['Request.Finish'],
       dotnet: ['Request.Finish()'],
+      java: ['Request.finish()'],
     },
   },
   {
@@ -155,11 +169,19 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['extraction', 'normalize_extraction'],
       go: ['Extraction', 'Normalize'],
       dotnet: ['Request.Finish()'],
+      java: ['Request.finish()'],
     },
   },
   {
     concept: 'Write it, once',
-    cells: {typescript: ['result()'], python: ['result()'], rust: ['main'], go: ['Result', 'Write'], dotnet: ['Request.Write()']},
+    cells: {
+      typescript: ['result()'],
+      python: ['result()'],
+      rust: ['main'],
+      go: ['Result', 'Write'],
+      dotnet: ['Request.Write()'],
+      java: ['Request.write()'],
+    },
   },
   {
     concept: 'Run the extractor process',
@@ -169,13 +191,14 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['main', 'serve'],
       go: ['Main'],
       dotnet: ['Extractor.Main()', 'Extractor.MainAsync()'],
+      java: ['Extractor.main()', 'Extractor.run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
   {concept: 'The default schema', constants: ['defaultSchema']},
   {
     concept: "A generated value's basis",
-    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()']},
+    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
   },
   {
     concept: 'Its digest',
@@ -185,6 +208,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['basis_digest'],
       go: ['BasisDigest'],
       dotnet: ['Basis.Digest()'],
+      java: ['Basis.digest()'],
     },
   },
   {
@@ -195,6 +219,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::generations'],
       go: ['LoadGenerations'],
       dotnet: ['Generations.Read()'],
+      java: ['Generations.read()'],
     },
   },
   {
@@ -205,6 +230,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Generations::generate'],
       go: ['Generate'],
       dotnet: ['Generations.Generate()'],
+      java: ['Generations.generate()'],
     },
   },
   {
@@ -215,12 +241,20 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['canonical_json'],
       go: ['CanonicalJSON'],
       dotnet: ['CanonicalJson.Write()'],
+      java: ['CanonicalJson.write()'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
   {
     concept: 'Compose a pipeline of stages',
-    cells: {typescript: ['Pipeline'], python: ['Pipeline'], rust: ['pipeline::Pipeline'], go: ['pipeline.Pipeline'], dotnet: ['Pipeline']},
+    cells: {
+      typescript: ['Pipeline'],
+      python: ['Pipeline'],
+      rust: ['pipeline::Pipeline'],
+      go: ['pipeline.Pipeline'],
+      dotnet: ['Pipeline'],
+      java: ['Pipeline'],
+    },
   },
   {
     concept: "Check an extension preserves the built-in's items",
@@ -230,11 +264,19 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['testing::compose'],
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
+      java: ['Preservation.compose()'],
     },
   },
   {
     concept: 'Report a warning',
-    cells: {typescript: ['warn()'], python: ['warn()'], rust: ['Context::warn'], go: ['Request.Warn'], dotnet: ['Request.Warn()']},
+    cells: {
+      typescript: ['warn()'],
+      python: ['warn()'],
+      rust: ['Context::warn'],
+      go: ['Request.Warn'],
+      dotnet: ['Request.Warn()'],
+      java: ['Request.warn()'],
+    },
   },
   {
     concept: 'A located message',
@@ -244,16 +286,31 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Diagnostic'],
       go: ['Diagnostic'],
       dotnet: ['Diagnostic'],
+      java: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
   {
     concept: 'Report a failure',
-    cells: {typescript: ['fail()'], python: ['fail()'], rust: ['fail'], go: ['Fail'], dotnet: ['Extractor.Fail()']},
+    cells: {
+      typescript: ['fail()'],
+      python: ['fail()'],
+      rust: ['fail'],
+      go: ['Fail'],
+      dotnet: ['Extractor.Fail()'],
+      java: ['Extractor.fail()'],
+    },
   },
   {
     concept: 'The failure, as an error',
-    cells: {typescript: scriptFail, python: scriptFail, rust: ['Failed'], go: ['Failed'], dotnet: ['ExtractorFailedException']},
+    cells: {
+      typescript: scriptFail,
+      python: scriptFail,
+      rust: ['Failed'],
+      go: ['Failed'],
+      dotnet: ['ExtractorFailedException'],
+      java: ['ExtractorFailedException'],
+    },
   },
   {
     concept: "Estimate tokens, with the definition's estimator",
@@ -263,6 +320,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['Context::estimate_tokens'],
       go: ['Request.EstimateTokens'],
       dotnet: ['Request.EstimateTokens()'],
+      java: ['Request.estimateTokens()'],
     },
   },
   {
@@ -273,6 +331,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['estimate_tokens'],
       go: ['EstimateTokens'],
       dotnet: ['Tokens.Estimate()'],
+      java: ['Tokens.estimate()'],
     },
   },
   {
@@ -283,6 +342,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       rust: ['token_estimators'],
       go: ['TokenEstimators'],
       dotnet: ['Tokens.Estimators'],
+      java: ['Tokens.ESTIMATORS'],
     },
   },
 ]

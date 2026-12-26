@@ -184,23 +184,36 @@ repository (a user's `~/.npmrc`, environment variables) aren't read.
 |---|---|---|---|
 | Workspace root | `workspace-root` | `package` | `workspaceMember: true`, `path` (`.`), `name` and `version` from its manifest; labelled with its name, or `(workspace root)` |
 | Workspace member | `workspace:./<path>` | `package` | as above; labelled with its name, or its path when it has none |
-| Installed package | `package:<name>`; when several versions are installed at once, one copy keeps it and each other copy is `package:<name>@<line>` (see below) | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
-| Unresolved package | `package:<name>` | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
+| Installed package | `package:<name>`; when several versions are installed at once, each copy is `package:<name>@<line>` (see below) | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
+| Unresolved package | `package:<name>`, or `package:<name>@unresolved` when the name is installed at several versions and the lockfile doesn't say which copy a declaration (such as a Yarn workspace's peer dependency) is; at one version, it's that copy | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
 
-When a name is installed at several versions at once, the copy hoisted to the
-root keeps `package:<name>`: npm's `node_modules/<name>`, or Bun's `<name>` key.
-The package manager keeps that copy where it is while other entries come and go,
-so adding or removing other packages never moves the plain ID to another copy.
-pnpm and Yarn lockfiles record no hoisting, so there the copy the root or a
-workspace package depends on directly (other than as a peer dependency) keeps
-it, and adding or removing an installed package that depends on one of the
-copies doesn't move it either. When several copies are declared directly, the
-copy of those most packages depend on keeps it (the lowest version of those
-tied), and the copy already installed keeps its ID when another version appears
-beside it. When none is declared directly, the lowest version keeps it: which
-installed packages depend on which copy changes with unrelated updates, so the
-plain ID follows only which versions are installed, and a name whose versions
-stay the same keeps its IDs.
+When a name is installed at several versions at once, each copy is
+`package:<name>@<line>` by semver-compatible line (`4`, `0.52`; a `0.0.x`
+version is its own line), or `package:<name>@<version>` for copies that share a
+line, and none keeps `package:<name>`. Only a full semantic version
+(`MAJOR.MINOR.PATCH`) has a line. Any other version (a Git or tarball URL, a
+bare `4`) is its own, written `=` and its text with `%` and `#` percent-encoded
+(`package:isobject@=github:jonschlinkert/isobject%234b84330`). So no version can
+spell a line, a semantic version, the `unresolved` placeholder or a numbered
+copy: copies whose versions read the same, which only credentials in their URLs
+told apart, are numbered `#2`, `#3` in the lockfile's order. Which copy would
+keep it can't follow from one revision alone: whether the workspace declares a
+copy, which copy the package manager hoists and which versions sit beside it all
+change while that copy's lockfile entry doesn't, so a plain ID that moved with
+them would compare as a false upgrade or downgrade, such as a removed direct
+dependency read as a downgrade to an older copy another package still uses.
+`package:<name>` only ever names a package's one installed version, so a change
+to it is always that version's.
+
+Each copy claims, as `previousIds`, the IDs it would have beside other copies
+than it has: a package installed at one version claims `package:<name>@<line>`
+and `package:<name>@<version>`, and a copy named by its line claims
+`package:<name>@<version>`. Its relationship to each of its dependencies claims
+its ID under those. When a copy gains or loses a sibling, the default comparator
+pairs it with itself under its other ID: it's unchanged, and only the copy that
+arrived or left is added or removed. Its ID still moved, so reviews and playback
+list it as an unchanged item whose ID changed, with its relationships. A
+projection's own `correspondence` for a package takes the place of these claims.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).
@@ -230,13 +243,15 @@ its manifest changes nothing.
 | `resolved` | The locked version, or the linked workspace package's version (declarations only). |
 | `alias` | The installed name, when an alias installs a package under another name: `npm:<name>@<range>`, or pnpm's and Bun's `workspace:<name>@<range>`. |
 
-Identities never contain versions, so an upgrade changes data rather than
-identity and compares as a modification. When a name is installed at several
-versions at once (`is-number` 3, 6 and 7), each ID adds the semver-compatible
-line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`), or the full
-version if two share a line; an upgrade within a line is still one modified
-package. An `npm:` alias points at the real package
-(`"number-check": "npm:is-number@^6"` targets `package:is-number`). A
+A package installed at one version has no version in its ID, so an upgrade
+changes data rather than identity and compares as a modification. When a name is
+installed at several versions at once (`is-number` 3, 6 and 7), each ID adds the
+semver-compatible line the versions unify within (`@3`, `@6`, `@0.4`, `@0.0.3`),
+so an upgrade within a line is still one modified package. Copies that share a
+line are the exception: each ID adds its full version instead, so changing one
+of those versions compares as one copy removed and another added. An `npm:`
+alias points at the real package (`"number-check": "npm:is-number@^6"` targets
+`package:is-number`, or `package:is-number@6` beside other versions). A
 `workspace:` dependency must name a workspace package. pnpm and Bun also accept
 a **workspace alias**, `workspace:<name>@<range>`, which installs the workspace
 package `<name>` under the dependency's key: `"app": "workspace:@scope/app@*"`

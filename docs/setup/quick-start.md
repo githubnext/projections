@@ -118,8 +118,10 @@ rest of the application. A projection without hints, such as one of a custom
 extractor that may read any file, sweeps every change. The sweep says how many
 changes it sampled of those touching each one (`sampled 5 of 49 touching`), and
 judges it by both: a projection that changes whenever its rarely touched files
-do is still rare. A projection that no change touched is quiet, unless every
-extraction the sweep made of it failed: then it is `blocked` (below).
+do is still rare, and its note says why
+(`changes on every change to its files, and only 18 of 296 changes touch them`).
+A projection that no change touched is quiet, unless every extraction the sweep
+made of it failed: then it is `blocked` (below).
 
 Relevance hints are only hints: they never limit what an extractor reads. So a
 projection sampled by them is also tried on a few changes that touch none of
@@ -152,8 +154,10 @@ It can't run here as defined, whether or not explore predicted what it needs, so
 it is never `ready` and `quiet`, and `adopt` skips it, as it skips a candidate
 with a need explore marks blocking: it adopts the others, names each it skipped
 and why, and exits with status 1. A projection that fails the same way on 3
-consecutive revisions has the rest of its revisions skipped, by the sweep and by
-`adopt` alike, and each says so in a note.
+consecutive revisions, or whose comparisons fail the same way on 3 consecutive
+changes (its comparator running out of memory, say), has the rest of its
+revisions skipped, by the sweep and by `adopt` alike, and each says so in a
+note.
 
 Explore also proposes a projection as `blocked`, without sweeping it, when it
 can tell the projection can't read what it should as proposed, and its blocking

@@ -134,6 +134,32 @@ func TestACompositionThatChangesItsOptionsDoesntChangeWhatLoads(t *testing.T) {
 	}
 }
 
+func TestAPatternsMissingDirectoryIsNamedAsItsAnchor(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("testdata", "tools"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := json.Marshal(map[string]any{"protocolVersion": 0,
+		"projection":   map[string]any{"id": "flows", "definition": map[string]any{"id": "flows", "inputs": map[string]any{"patterns": []string{"./...", "./missing/..."}}}},
+		"repository":   map[string]any{"mode": "materialized", "root": root, "revision": map[string]any{"kind": "working-tree"}},
+		"capabilities": map[string]any{"trusted": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := extractor.ReadRequest(strings.NewReader(string(text)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	extraction, err := requestflows.Extract(request, requestflows.Default)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As SubjectExists names it when no pattern's directory is there, so a comparison matches the two.
+	if extraction.Presence != extractor.Present || strings.Join(extraction.MissingInputs, " ") != "missing" {
+		t.Errorf("%s: missing inputs %q, want [missing]", extraction.Presence, extraction.MissingInputs)
+	}
+}
+
 func TestExtractChecksTheCompositionBeforeTheModuleLoads(t *testing.T) {
 	root := t.TempDir()
 	for name, text := range map[string]string{"go.mod": "module example.com/broken\n\ngo 1.21\n", "broken.go": "package broken\n\nfunc {\n"} {

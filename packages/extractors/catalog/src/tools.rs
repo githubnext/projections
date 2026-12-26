@@ -65,6 +65,11 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_python_public_api::programs,
         reaches_nothing,
     ),
+    (
+        projections_extractor_django_migrations::ID,
+        projections_extractor_django_migrations::programs,
+        reaches_nothing,
+    ),
     // Importing the project runs whatever it does on import, which rarely reaches the network: offline, it gets the
     // offline variables like any other.
     (

@@ -304,7 +304,14 @@ impl<'c> Schema<'c> {
                 .filter(|f| directories.iter().any(|d| in_directory(f, d)) && !laravel::ignored(f.strip_prefix(root.as_str()).unwrap_or(f)))
                 .collect();
             let dump = match dump {
-                Some(path) => cx.subject_exists(path)?.then(|| path.to_owned()),
+                Some(path) => {
+                    let exists = cx.subject_exists(path)?;
+                    // A declared dump the revision lacks is a missing input even when migrations are there.
+                    if !exists {
+                        cx.missing_input(path);
+                    }
+                    exists.then(|| path.to_owned())
+                }
                 None => dump_file(cx, files, root)?,
             };
             listed.extend(paths.iter().map(|p| (*p).clone()));

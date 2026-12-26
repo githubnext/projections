@@ -29,13 +29,57 @@ pub fn open_beneath(root: &Path, relative: &str) -> io::Result<File> {
 }
 
 /// The target of the symlink `relative` below the directory `root`, read relative to the directory holding it, which
-/// is reached as [`open_beneath`] reaches a file's: without following a link at any component below `root`. Only on
-/// Unix; elsewhere it fails with `Unsupported`.
+/// is reached as [`open_beneath`] reaches a file's: without following a link at any component below `root`. On Windows
+/// a symbolic link's or junction's target reads as [`std::fs::read_link`] reads it.
 pub fn read_link_beneath(root: &Path, relative: &str) -> io::Result<PathBuf> {
+    link_beneath(root, relative).map(|link| link.target)
+}
+
+/// [`read_link_beneath`], with the identity of the link the target was read from, so a caller can tell it is the link
+/// it inspected earlier. On Unix the link's metadata is read relative to the same held directory before and after its
+/// target, and the read fails when they differ.
+pub fn link_beneath(root: &Path, relative: &str) -> io::Result<Link> {
     let (names, path) = names(root, relative)?;
     let (name, directories) = names.split_last().expect("names are never empty");
     let parent = walk(root, directories, &path)?;
     platform::link(&parent, name, &path)
+}
+
+/// A link read below a root ([`link_beneath`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    /// The link's target, as the link holds it.
+    pub target: PathBuf,
+    /// On Unix, which link it is; elsewhere `None`.
+    pub identity: Option<LinkIdentity>,
+}
+
+/// Which link a [`Link`] was read from: its device and inode, and its change time, which a rename or a replacement
+/// changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkIdentity {
+    /// The device holding the link.
+    pub device: u64,
+    /// The link's inode on that device.
+    pub inode: u64,
+    /// When the link last changed, in seconds since the Unix epoch.
+    pub changed: i64,
+    /// The nanoseconds of [`LinkIdentity::changed`].
+    pub changed_nanoseconds: i64,
+}
+
+#[cfg(unix)]
+impl From<&std::fs::Metadata> for LinkIdentity {
+    /// The identity of the link `metadata` describes, as [`std::fs::symlink_metadata`] read it.
+    fn from(metadata: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+            changed: metadata.ctime(),
+            changed_nanoseconds: metadata.ctime_nsec(),
+        }
+    }
 }
 
 /// The components of `relative`, without empty and `.` ones, and the path they name below `root`, for errors.
@@ -124,7 +168,7 @@ mod platform {
     use std::os::unix::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
 
-    use super::{cannot_open, not_a_directory, not_regular};
+    use super::{Link, LinkIdentity, cannot_open, not_a_directory, not_regular};
 
     /// A directory held open to open the next component in: never through a link.
     const DIRECTORY: libc::c_int = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
@@ -200,8 +244,30 @@ mod platform {
         }
     }
 
-    pub(super) fn link(parent: &File, name: &str, path: &Path) -> io::Result<PathBuf> {
-        let name = CString::new(name).map_err(io::Error::other)?;
+    /// The identity of `name` in `parent`, not following it.
+    fn identity(parent: &File, name: &CString, path: &Path) -> io::Result<LinkIdentity> {
+        let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: `name` is NUL-terminated, `stat` has room for the result, and `parent` is open.
+        if unsafe { libc::fstatat(parent.as_raw_fd(), name.as_ptr(), stat.as_mut_ptr(), libc::AT_SYMLINK_NOFOLLOW) } < 0 {
+            let error = io::Error::last_os_error();
+            return Err(io::Error::new(
+                error.kind(),
+                format!("Cannot read the link {}: {error}", path.display()),
+            ));
+        }
+        // SAFETY: `fstatat` succeeded, so it filled `stat`.
+        let stat = unsafe { stat.assume_init() };
+        // As the standard library's `MetadataExt` widens them, so they compare with its values.
+        #[allow(clippy::cast_sign_loss, clippy::unnecessary_cast, clippy::useless_conversion)]
+        Ok(LinkIdentity {
+            device: stat.st_dev as u64,
+            inode: stat.st_ino as u64,
+            changed: stat.st_ctime as i64,
+            changed_nanoseconds: stat.st_ctime_nsec as i64,
+        })
+    }
+
+    fn target(parent: &File, name: &CString, path: &Path) -> io::Result<PathBuf> {
         let mut room = LINK_BYTES;
         loop {
             let mut buffer = vec![0u8; room];
@@ -222,14 +288,28 @@ mod platform {
             room *= 2;
         }
     }
+
+    pub(super) fn link(parent: &File, name: &str, path: &Path) -> io::Result<Link> {
+        let name = CString::new(name).map_err(io::Error::other)?;
+        let before = identity(parent, &name, path)?;
+        let target = target(parent, &name, path)?;
+        if identity(parent, &name, path)? == before {
+            Ok(Link {
+                target,
+                identity: Some(before),
+            })
+        } else {
+            Err(io::Error::other(format!("The link {} changed while it was read", path.display())))
+        }
+    }
 }
 
 #[cfg(windows)]
 mod platform {
-    use std::ffi::OsStr;
+    use std::ffi::{OsStr, OsString};
     use std::fs::{File, OpenOptions};
     use std::io;
-    use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::os::windows::io::{AsRawHandle, FromRawHandle};
     use std::path::{Path, PathBuf};
@@ -239,17 +319,17 @@ mod platform {
         FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
     };
     use windows_sys::Win32::Foundation::{
-        HANDLE, NTSTATUS, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, RtlNtStatusToDosError, STATUS_FILE_IS_A_DIRECTORY,
-        STATUS_NOT_A_DIRECTORY, STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
+        HANDLE, NTSTATUS, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, OBJECT_ATTRIBUTE_FLAGS, RtlNtStatusToDosError,
+        STATUS_FILE_IS_A_DIRECTORY, STATUS_NOT_A_DIRECTORY, STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
     };
     use windows_sys::Win32::Storage::FileSystem::{
         FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
         FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE,
         FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
     };
-    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
+    use windows_sys::Win32::System::IO::{DeviceIoControl, IO_STATUS_BLOCK};
 
-    use super::{cannot_open, not_a_directory, not_regular};
+    use super::{Link, cannot_open, not_a_directory, not_regular};
 
     /// What a directory held open needs: to open names in it and read its attributes, not to list it, so a directory
     /// one may traverse but not list is walked as a lookup by path walks it.
@@ -257,6 +337,10 @@ mod platform {
 
     /// A directory held open may be read and written by others, but not renamed or deleted while the walk holds it.
     const DIRECTORY_SHARE: FILE_SHARE_MODE = FILE_SHARE_READ | FILE_SHARE_WRITE;
+
+    /// How a component on the way is opened: case-insensitively, as Windows' own path opens are, and failing rather
+    /// than following a reparse point.
+    const OPENING: OBJECT_ATTRIBUTE_FLAGS = OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE;
 
     /// The file at the end is shared as the standard library shares the files it opens.
     const FILE_SHARE: FILE_SHARE_MODE = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
@@ -270,8 +354,15 @@ mod platform {
     }
 
     /// Opens `name`, one component, relative to the directory `parent` has open, as itself: a reparse point is opened,
-    /// never followed, or the open fails with `STATUS_REPARSE_POINT_ENCOUNTERED`.
-    fn relative(parent: &File, name: &str, access: FILE_ACCESS_RIGHTS, share: FILE_SHARE_MODE, kind: u32) -> Result<File, NTSTATUS> {
+    /// never followed, or, with `OBJ_DONT_REPARSE` among `flags`, the open fails with `STATUS_REPARSE_POINT_ENCOUNTERED`.
+    fn relative(
+        parent: &File,
+        name: &str,
+        access: FILE_ACCESS_RIGHTS,
+        share: FILE_SHARE_MODE,
+        kind: u32,
+        flags: OBJECT_ATTRIBUTE_FLAGS,
+    ) -> Result<File, NTSTATUS> {
         let wide: Vec<u16> = OsStr::new(name).encode_wide().collect();
         let Ok(bytes) = u16::try_from(wide.len() * 2) else {
             return Err(STATUS_OBJECT_NAME_INVALID);
@@ -285,8 +376,7 @@ mod platform {
             Length: u32::try_from(size_of::<OBJECT_ATTRIBUTES>()).expect("OBJECT_ATTRIBUTES is small"),
             RootDirectory: parent.as_raw_handle() as HANDLE,
             ObjectName: &unicode,
-            // Case-insensitive, as Windows' own path opens are.
-            Attributes: OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE,
+            Attributes: flags,
             SecurityDescriptor: std::ptr::null(),
             SecurityQualityOfService: std::ptr::null(),
         };
@@ -328,7 +418,7 @@ mod platform {
     }
 
     pub(super) fn directory(parent: &File, name: &str, path: &Path, component: &Path) -> io::Result<File> {
-        match relative(parent, name, DIRECTORY_ACCESS, DIRECTORY_SHARE, FILE_DIRECTORY_FILE) {
+        match relative(parent, name, DIRECTORY_ACCESS, DIRECTORY_SHARE, FILE_DIRECTORY_FILE, OPENING) {
             Ok(directory)
                 if attributes(&directory)? & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_DIRECTORY =>
             {
@@ -343,7 +433,7 @@ mod platform {
     }
 
     pub(super) fn file(parent: &File, name: &str, path: &Path) -> io::Result<File> {
-        let file = match relative(parent, name, FILE_GENERIC_READ, FILE_SHARE, FILE_NON_DIRECTORY_FILE) {
+        let file = match relative(parent, name, FILE_GENERIC_READ, FILE_SHARE, FILE_NON_DIRECTORY_FILE, OPENING) {
             Ok(file) => file,
             Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED || status == STATUS_FILE_IS_A_DIRECTORY => {
                 return Err(not_regular(path));
@@ -360,11 +450,96 @@ mod platform {
         }
     }
 
-    pub(super) fn link(_: &File, _: &str, path: &Path) -> io::Result<PathBuf> {
-        Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!("Cannot read the link {}: links are read only on Unix", path.display()),
-        ))
+    /// `IO_REPARSE_TAG_SYMLINK`: a symbolic link's reparse point.
+    const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
+
+    /// `IO_REPARSE_TAG_MOUNT_POINT`: a junction's reparse point.
+    const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
+
+    /// `FSCTL_GET_REPARSE_POINT`.
+    const GET_REPARSE_POINT: u32 = 0x0009_00A8;
+
+    /// `MAXIMUM_REPARSE_DATA_BUFFER_SIZE`: the most a reparse point's data holds.
+    const REPARSE_BYTES: usize = 16 * 1024;
+
+    /// `SYMLINK_FLAG_RELATIVE`: a symbolic link whose target is relative to its directory.
+    const RELATIVE: u32 = 1;
+
+    /// `\??\`, the namespace prefix of an absolute target, as UTF-16.
+    const NT_PREFIX: [u16; 4] = [b'\\' as u16, b'?' as u16, b'?' as u16, b'\\' as u16];
+
+    fn u16_at(bytes: &[u8], at: usize) -> Option<u16> {
+        Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?))
+    }
+
+    fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+        Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+    }
+
+    /// The target a reparse point's data (`REPARSE_DATA_BUFFER`) names, as [`std::fs::read_link`] reads it: a
+    /// symbolic link's or junction's substitute name, its `\??\` prefix made a plain path where that is the same path.
+    fn reparse_target(data: &[u8]) -> Option<PathBuf> {
+        let (names, relative) = match u32_at(data, 0)? {
+            IO_REPARSE_TAG_SYMLINK => (20, u32_at(data, 16)? & RELATIVE != 0),
+            IO_REPARSE_TAG_MOUNT_POINT => (16, false),
+            _ => return None,
+        };
+        let (offset, length) = (usize::from(u16_at(data, 8)?), usize::from(u16_at(data, 10)?));
+        let start = names + offset;
+        let name: Vec<u16> = data
+            .get(start..start + length)?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u16::from_le_bytes(*pair))
+            .collect();
+        if !relative && name.starts_with(&NT_PREFIX) {
+            let mut verbatim = name;
+            verbatim[1] = u16::from(b'\\');
+            Some(crate::paths::simplified(PathBuf::from(OsString::from_wide(&verbatim))))
+        } else {
+            Some(PathBuf::from(OsString::from_wide(&name)))
+        }
+    }
+
+    pub(super) fn link(parent: &File, name: &str, path: &Path) -> io::Result<Link> {
+        let cannot_read = |error: io::Error| io::Error::new(error.kind(), format!("Cannot read the link {}: {error}", path.display()));
+        // The link itself, by its name in the held directory, whether it names a file or a directory.
+        let link = relative(
+            parent,
+            name,
+            FILE_READ_ATTRIBUTES | SYNCHRONIZE,
+            FILE_SHARE,
+            0,
+            OBJ_CASE_INSENSITIVE,
+        )
+        .map_err(|status| cannot_read(error(status)))?;
+        let mut data = vec![0u8; REPARSE_BYTES];
+        let mut returned = 0u32;
+        // SAFETY: `data` holds `REPARSE_BYTES` bytes, and the handle is open for as long as `link` is.
+        let read = unsafe {
+            DeviceIoControl(
+                link.as_raw_handle() as HANDLE,
+                GET_REPARSE_POINT,
+                std::ptr::null(),
+                0,
+                data.as_mut_ptr().cast(),
+                u32::try_from(REPARSE_BYTES).expect("the reparse data size fits"),
+                &mut returned,
+                std::ptr::null_mut(),
+            )
+        };
+        if read == 0 {
+            return Err(cannot_read(io::Error::last_os_error()));
+        }
+        data.truncate(usize::try_from(returned).unwrap_or(0));
+        let target = reparse_target(&data).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("Not a symbolic link or junction: {}", path.display()),
+            )
+        })?;
+        Ok(Link { target, identity: None })
     }
 }
 
@@ -393,7 +568,7 @@ mod platform {
         Err(unsupported())
     }
 
-    pub(super) fn link(_: &File, _: &str, _: &Path) -> io::Result<PathBuf> {
+    pub(super) fn link(_: &File, _: &str, _: &Path) -> io::Result<super::Link> {
         Err(unsupported())
     }
 }

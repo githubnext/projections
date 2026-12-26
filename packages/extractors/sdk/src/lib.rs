@@ -35,7 +35,7 @@ mod tools;
 mod values;
 mod yaml;
 
-pub use beneath::{open_beneath, read_link_beneath};
+pub use beneath::{Link, LinkIdentity, link_beneath, open_beneath, read_link_beneath};
 pub use context::{ComparisonRequest, Context, EXTRACTOR_CACHE, Invocation, MAX_REQUEST_BYTES, TOOLCHAIN_CACHES};
 pub use contract::{DEFAULT_SCHEMA, PROTOCOL_VERSION};
 pub use descriptor::{Access, Descriptor, Determinism, Program, Trust};

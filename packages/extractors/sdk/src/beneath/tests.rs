@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
-use super::{AFTER_DIRECTORY_CHECKED, open_beneath};
+use super::{AFTER_DIRECTORY_CHECKED, open_beneath, read_link_beneath};
 
 fn read(root: &Path, relative: &str) -> std::io::Result<String> {
     let mut text = String::new();
@@ -45,7 +45,7 @@ fn opens_regular_files_below_the_root_only() {
 
 #[cfg(unix)]
 mod unix {
-    use super::super::read_link_beneath;
+    use super::super::{LinkIdentity, link_beneath};
     use super::*;
     use std::os::unix::fs::symlink;
 
@@ -131,6 +131,25 @@ mod unix {
                 .unwrap_err()
                 .to_string()
                 .starts_with("Cannot read the link")
+        );
+    }
+
+    #[test]
+    fn a_link_read_says_which_link_it_was() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        let path = root.path().join("a").join("link");
+        symlink("target", &path).unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        let link = link_beneath(root.path(), "a/link").unwrap();
+        assert_eq!(link.target, Path::new("target"));
+        assert_eq!(link.identity, Some(LinkIdentity::from(&before)));
+        // Another link with the same target in its place is a different link.
+        fs::remove_file(&path).unwrap();
+        symlink("target", &path).unwrap();
+        assert_ne!(
+            link_beneath(root.path(), "a/link").unwrap().identity,
+            Some(LinkIdentity::from(&before))
         );
     }
 
@@ -260,6 +279,33 @@ mod windows {
         }
         fs::remove_dir(root.path().join("linked")).unwrap();
         fs::remove_dir(root.path().join("a").join("nested")).unwrap();
+    }
+
+    #[test]
+    fn reads_link_targets_as_the_standard_library_does() {
+        use std::os::windows::fs::symlink_file;
+        let outside = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        fs::write(a.join("file.txt"), "inside").unwrap();
+        symlink_file(Path::new("file.txt"), a.join("relative")).unwrap();
+        symlink_file(a.join("file.txt"), a.join("absolute")).unwrap();
+        junction(&a.join("junction"), outside.path());
+        for name in ["relative", "absolute", "junction"] {
+            assert_eq!(
+                read_link_beneath(root.path(), &format!("a/{name}")).unwrap(),
+                fs::read_link(a.join(name)).unwrap(),
+                "{name}"
+            );
+        }
+        let error = read_link_beneath(root.path(), "a/file.txt").unwrap_err();
+        assert!(error.to_string().contains("file.txt"), "{error}");
+        junction(&root.path().join("linked"), &a);
+        let error = read_link_beneath(root.path(), "linked/relative").unwrap_err();
+        assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
+        fs::remove_dir(a.join("junction")).unwrap();
+        fs::remove_dir(root.path().join("linked")).unwrap();
     }
 
     #[test]

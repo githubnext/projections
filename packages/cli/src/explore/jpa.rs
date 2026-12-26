@@ -62,7 +62,7 @@ fn configured(project: &Path, files: &[String]) -> Physical {
             let name = file.rsplit('/').next().unwrap_or(file);
             name.starts_with("application") && [".properties", ".yml", ".yaml"].iter().any(|extension| name.ends_with(extension))
         })
-        .filter_map(|file| Some(settings::physical(file, &super::files::read(&project.join(file))?)))
+        .filter_map(|file| Some(settings::physical(file, &super::files::read(project, file)?)))
         .max()
         .unwrap_or(Physical::Unset)
 }

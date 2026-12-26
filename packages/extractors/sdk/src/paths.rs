@@ -319,7 +319,7 @@ pub fn canonical(path: &Path) -> std::io::Result<PathBuf> {
     Ok(simplified(fs::canonicalize(path)?))
 }
 
-fn simplified(path: PathBuf) -> PathBuf {
+pub(crate) fn simplified(path: PathBuf) -> PathBuf {
     let Some(text) = path.to_str() else {
         return path;
     };

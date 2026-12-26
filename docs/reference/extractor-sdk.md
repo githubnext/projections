@@ -749,6 +749,16 @@ returns it: the label is the runs joined. Empty runs are dropped and
 neighbours in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
+### `link_beneath`
+
+```rust
+pub fn link_beneath(root: &Path, relative: &str) -> Result<Link>
+```
+
+`read_link_beneath`, with the identity of the link the target was read from, so a caller can tell it is the link
+it inspected earlier. On Unix the link's metadata is read relative to the same held directory before and after its
+target, and the read fails when they differ.
+
 ### `main`
 
 ```rust
@@ -946,8 +956,8 @@ pub fn read_link_beneath(root: &Path, relative: &str) -> Result<PathBuf>
 ```
 
 The target of the symlink `relative` below the directory `root`, read relative to the directory holding it, which
-is reached as `open_beneath` reaches a file's: without following a link at any component below `root`. Only on
-Unix; elsewhere it fails with `Unsupported`.
+is reached as `open_beneath` reaches a file's: without following a link at any component below `root`. On Windows
+a symbolic link's or junction's target reads as `std::fs::read_link` reads it.
 
 ### `read_source`
 
@@ -2318,6 +2328,35 @@ declares neither is code.
 | `Code` | `Code` |  |
 | `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
 | `Text` | `Text` |  |
+
+### `Link`
+
+```rust
+pub struct Link { .. }
+```
+
+A link read below a root (`link_beneath`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `identity` | `pub identity: Option<LinkIdentity>` | On Unix, which link it is; elsewhere `None`. |
+| `target` | `pub target: PathBuf` | The link's target, as the link holds it. |
+
+### `LinkIdentity`
+
+```rust
+pub struct LinkIdentity { .. }
+```
+
+Which link a `Link` was read from: its device and inode, and its change time, which a rename or a replacement
+changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `changed` | `pub changed: i64` | When the link last changed, in seconds since the Unix epoch. |
+| `changed_nanoseconds` | `pub changed_nanoseconds: i64` | The nanoseconds of `LinkIdentity::changed`. |
+| `device` | `pub device: u64` | The device holding the link. |
+| `inode` | `pub inode: u64` | The link's inode on that device. |
 
 ### `Network`
 

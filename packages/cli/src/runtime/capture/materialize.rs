@@ -215,11 +215,14 @@ fn parent_missing(repository: &Path, filename: &str) -> Result<bool> {
 fn read_unchanged(repository: &Path, before: &fs::Metadata, filename: &str) -> Result<Vec<u8>> {
     let source = repository.join(filename);
     let bytes = if before.is_symlink() {
-        projections_extractor_sdk::read_link_beneath(repository, filename)?
-            .to_str()
-            .context("Symlink target is not UTF8")?
-            .as_bytes()
-            .to_vec()
+        let link = projections_extractor_sdk::link_beneath(repository, filename)?;
+        // The link read must be the one `before` describes, read in the same held directory.
+        #[cfg(unix)]
+        ensure!(
+            link.identity == Some(projections_extractor_sdk::LinkIdentity::from(before)),
+            WorkingTreeChanged(format!("Working file replaced during capture: {filename}"))
+        );
+        link.target.to_str().context("Symlink target is not UTF8")?.as_bytes().to_vec()
     } else {
         let file = projections_extractor_sdk::open_beneath(repository, filename)?;
         #[cfg(unix)]
@@ -275,5 +278,20 @@ mod tests {
             let error = read_unchanged(repository.path(), before, filename).unwrap_err();
             assert!(error.to_string().contains("is a symlink or not a directory"), "{filename}: {error}");
         }
+    }
+
+    #[test]
+    fn a_link_replaced_by_another_with_a_target_of_the_same_length_is_never_taken_for_it() {
+        let repository = tempfile::tempdir().unwrap();
+        fs::create_dir(repository.path().join("a")).unwrap();
+        let path = repository.path().join("a").join("link");
+        symlink("first", &path).unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        // Between the checks and the read, `a` is a real directory holding another link of the same length.
+        fs::rename(repository.path().join("a"), repository.path().join("moved")).unwrap();
+        fs::create_dir(repository.path().join("a")).unwrap();
+        symlink("other", &path).unwrap();
+        let error = read_unchanged(repository.path(), &before, "a/link").unwrap_err();
+        assert!(error.to_string().contains("replaced during capture"), "{error}");
     }
 }

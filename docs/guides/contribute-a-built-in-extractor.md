@@ -362,6 +362,13 @@ ecosystem's tool would fetch something, run it in a mode that doesn't. When what
 it would fetch isn't installed, fail with a message that names it and says to
 run the projection after the project's install step.
 
+URLs read from a repository are inert text: never fetch, open or resolve them,
+and never render them as links or resource references. This is separate from
+explicitly remote actions. A loopback canary exercises files-only built-ins, and
+the network check rejects network and process dependencies and source APIs in
+those extractors and their libraries. Exceptions need a documented reason in the
+check.
+
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
 Azure what a deployment would change. A mode like that runs only with `--trust`
 and a definition that says `"execution": {"network": true}`, so the repository
@@ -455,14 +462,10 @@ state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
 
 ### What the tests cover
 
-- **End-to-end cases**, pinned byte for byte, for every fixture, input and
-  error: a repository (`repo/`, or `before/` and `after/`), a `case.yaml` and
-  the outcome (`expected.json`, or `expected-failure.json`) in
-  `tests/cases/<case>/`
-  ([format](../../packages/extractors/README.md#end-to-end-cases)). Add the
-  directory and `case.yaml`, write the outcome with
-  `PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>`,
-  which builds the CLI first, and review it.
+- **End-to-end cases**, pinned byte for byte, for every fixture, input and error
+  ([format](../../packages/extractors/README.md#end-to-end-cases)). Write and
+  review a case's outcome with
+  `PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>`.
 - **Focused tests** for each rule the reading code applies, in the extractor's
   or the library's tests.
 - **The conformance test** in the library, composing a sample convention.
@@ -478,10 +481,9 @@ state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
   subject is present), the missing-input case in
   `packages/cli/tests/extractors.rs`, and the extractor list in
   `packages/cli/test/cli.test.mjs`.
-- **Native tests**, in Rust, only for what a case can't express
-  ([0065](../../.decisions/0065-end-to-end-tests-are-data-cases.md)): an opt-in
-  suite that fails rather than skips when a tool is missing
-  ([runner coverage](../maintainers/runner-coverage.md)).
+- **Native tests** in Rust only for what a case can't express
+  ([0065](../../.decisions/0065-end-to-end-tests-are-data-cases.md)), failing
+  rather than skipping without their tool.
 
 No line or branch coverage threshold applies to extractor crates today. The
 built-in rules comparators (comparators written as rule files) do have one: if

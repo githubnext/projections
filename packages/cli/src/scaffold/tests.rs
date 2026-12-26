@@ -1083,6 +1083,34 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         assert!(init(options(root, Some(".github/skills/projections"))).is_err());
         assert!(!root.join(".github/projections").exists());
         assert!(!root.join(".github/skills/projections/projections").exists());
+        // Nor one that leads through a file, even by a `..` out of it: nothing is below a file.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::write(root.join("blocker"), "").unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../blocker/../.agents/skills", root.join(".claude/skills")).unwrap();
+        let mut claude = options(root, Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        assert!(init(claude).is_err());
+        assert!(!root.join(".github").exists());
+        assert!(!root.join(".agents").exists());
+        // One that leads to the skills directory only in letter case is that directory only where the filesystem
+        // ignores case: elsewhere it leads nowhere, so init rejects it before writing anything.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../.AGENTS/skills", root.join(".claude/skills")).unwrap();
+        let ignores_case = root.join(".CLAUDE").exists();
+        let mut claude = options(root, Some(".agents/skills"));
+        claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+        match init(claude) {
+            Ok(_) => assert!(ignores_case, "a dangling .claude/skills was accepted"),
+            Err(error) => {
+                assert!(!ignores_case, "{error}");
+                assert!(!root.join(".github").exists());
+                assert!(!root.join(".agents").exists());
+            }
+        }
         // Claude Code's directory a symlink loop.
         let repository = tempfile::tempdir().unwrap();
         fs::create_dir(repository.path().join(".claude")).unwrap();
@@ -1113,6 +1141,14 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
     inside.skills.claude = Some(crate::skill::install::Claude::Copy);
     assert!(init(inside).is_err());
     assert!(unchanged(repository.path()).is_empty());
+    // A skills directory `.CLAUDE/skills` with a file at `.claude`: Claude Code's copy can't be made where the
+    // filesystem tells them apart, nor the skill where it doesn't.
+    let repository = tempfile::tempdir().unwrap();
+    fs::write(repository.path().join(".claude"), "").unwrap();
+    let mut claude = options(repository.path(), Some(".CLAUDE/skills"));
+    claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+    assert!(init(claude).is_err());
+    assert!(!repository.path().join(".github").exists());
     // A skills directory inside a file init writes.
     let repository = tempfile::tempdir().unwrap();
     let error = init(options(repository.path(), Some(".github/projections/demo/projection.json")))

@@ -75,12 +75,56 @@ fn inside(path: &str, directory: &str) -> bool {
     path.to_lowercase().starts_with(&format!("{}/", directory.to_lowercase()))
 }
 
-/// Whether two resolved paths are one place: the same once both exist, else the same letter case aside.
+/// Whether two resolved paths are one place: the same once both exist; else their deepest existing ancestors are one
+/// directory and the rest of each, still to be made, is the same, in letter case too unless that directory's
+/// filesystem ignores it.
 fn same_place(one: &Path, other: &Path) -> bool {
-    match (one.canonicalize(), other.canonicalize()) {
-        (Ok(one), Ok(other)) => one == other,
-        _ => one.to_string_lossy().to_lowercase() == other.to_string_lossy().to_lowercase(),
+    if let (Ok(one), Ok(other)) = (one.canonicalize(), other.canonicalize()) {
+        return one == other;
     }
+    let (Some((base, rest)), Some((other_base, other_rest))) = (existing(one), existing(other)) else {
+        return false;
+    };
+    base == other_base && (rest == other_rest || (ignores_case(&base) && rest.to_lowercase() == other_rest.to_lowercase()))
+}
+
+/// `path`'s deepest ancestor that exists, canonical, and the rest of `path` below it.
+fn existing(path: &Path) -> Option<(PathBuf, String)> {
+    path.ancestors().find_map(|ancestor| {
+        let base = ancestor.canonicalize().ok()?;
+        Some((base, path.strip_prefix(ancestor).ok()?.to_string_lossy().into_owned()))
+    })
+}
+
+/// Whether the filesystem holding `directory` (a canonical path) takes names that differ only in letter case for one:
+/// whether `directory`, spelled with one of its names' case swapped, is `directory`. Where none of its names has a
+/// letter, as the system usually does (Windows and macOS ignore case, Linux doesn't).
+fn ignores_case(directory: &Path) -> bool {
+    for ancestor in directory.ancestors() {
+        let (Some(parent), Some(name)) = (ancestor.parent(), ancestor.file_name()) else {
+            break;
+        };
+        let name = name.to_string_lossy();
+        let swapped: String = name
+            .chars()
+            .map(|letter| {
+                if letter.is_ascii_lowercase() {
+                    letter.to_ascii_uppercase()
+                } else {
+                    letter.to_ascii_lowercase()
+                }
+            })
+            .collect();
+        if swapped != name {
+            let mut probe = parent.join(swapped);
+            let below = directory.strip_prefix(ancestor).unwrap_or(Path::new(""));
+            if !below.as_os_str().is_empty() {
+                probe.push(below);
+            }
+            return probe.canonicalize().is_ok_and(|probe| probe == directory);
+        }
+    }
+    cfg!(any(windows, target_os = "macos"))
 }
 
 /// Whether Claude Code will read `directory` once the skill is in it: it is
@@ -91,7 +135,7 @@ fn same_place(one: &Path, other: &Path) -> bool {
 /// rejected; a symlink loop, or more links than the system follows, is an
 /// error, since install can't read through it either.
 fn claude_reads(root: &Path, directory: &str) -> Result<bool> {
-    if directory.eq_ignore_ascii_case(CLAUDE) {
+    if directory == CLAUDE {
         return Ok(true);
     }
     let Some(directory) = resolved(&root.join(directory), None)? else {
@@ -131,7 +175,7 @@ fn parts(path: &Path) -> Vec<Part> {
 /// with one budget of links ([`MAX_SYMLINKS`]) for all of them. A `..` step
 /// resolves only out of a directory that exists, or that install makes (an
 /// ancestor of `created`, or `created` itself). `None` where it won't lead
-/// anywhere (through a file, say); an error for a symlink loop or more links
+/// anywhere (below a file, even by a `..` out of it); an error for a symlink loop or more links
 /// than the system follows.
 fn resolved(path: &Path, created: Option<&Path>) -> Result<Option<PathBuf>> {
     let mut pending: std::collections::VecDeque<Part> = parts(path).into();
@@ -174,6 +218,8 @@ fn resolved(path: &Path, created: Option<&Path>) -> Result<Option<PathBuf>> {
                             pending.push_front(part);
                         }
                     }
+                    // Nothing is below a file, not even a `..` out of it.
+                    Ok(metadata) if !metadata.is_dir() && !pending.is_empty() => return Ok(None),
                     Ok(_) => current = next,
                     Err(error) if error.kind() == io::ErrorKind::NotFound => {
                         missing = true;

@@ -183,7 +183,12 @@ fn listed(file: Option<Value>) -> Option<Vec<Dependency>> {
 /// `Chart.yaml`) and each archive's (`name-1.2.3.tgz`, whose name `names` tells from its version).
 fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
     let mut found = BTreeMap::<String, Vec<String>>::new();
-    let Ok(entries) = std::fs::read_dir(directory.join("charts")) else {
+    // `charts/` itself is read only as a real directory, never through a link to one elsewhere.
+    let charts = directory.join("charts");
+    if !std::fs::symlink_metadata(&charts).is_ok_and(|metadata| metadata.is_dir()) {
+        return found;
+    }
+    let Ok(entries) = std::fs::read_dir(&charts) else {
         return found;
     };
     for entry in entries.flatten() {
@@ -320,6 +325,19 @@ mod tests {
             needs.absent.iter().map(|dependency| dependency.name.as_str()).collect::<Vec<_>>(),
             ["common", "vendored"]
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_or_at_charts_is_never_followed() {
+        // Vendored charts elsewhere, reached through links: neither `charts/` nor a chart in it is read.
+        let elsewhere = chart_of(&[("charts/vendored/Chart.yaml", "name: vendored\nversion: 2.0.0\n")]);
+        let linked = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK)]);
+        std::os::unix::fs::symlink(elsewhere.0.join("charts"), linked.0.join("charts")).unwrap();
+        assert!(needs(&linked.0).absent.iter().any(|dependency| dependency.name == "vendored"));
+        let inside = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK), ("charts/.keep", "")]);
+        std::os::unix::fs::symlink(elsewhere.0.join("charts/vendored"), inside.0.join("charts/vendored")).unwrap();
+        assert!(needs(&inside.0).absent.iter().any(|dependency| dependency.name == "vendored"));
     }
 
     #[test]

@@ -1,9 +1,9 @@
 //! A ConfigMap's value that holds a YAML or JSON mapping, such as a controller's configuration, read as the fields it
 //! sets ([`embedded`]) rather than as its size and digest, within bounds a hostile value can't get past.
 
-use crate::values::{digested, refers, sensitive_name};
+use crate::values::{SENSITIVE, digested, refers, sensitive_name};
 use projections_extractor_sdk::parse_yaml_within;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The longest ConfigMap value, in bytes, read as the YAML or JSON configuration it holds; a longer one reads as its size
 /// and digest, unparsed.
@@ -37,7 +37,26 @@ pub(crate) fn embedded(name: &str, text: &str) -> Option<Value> {
     };
     let parsed = parsed.or_else(|| parse_yaml_within(text, name, MOST_EMBEDDED_NODES, MOST_EMBEDDED_BYTES).ok())?;
     let mapping = parsed.as_object().is_some_and(|fields| !fields.is_empty());
-    (mapping && depth(&parsed) <= DEEPEST_EMBEDDED).then_some(parsed)
+    (mapping && depth(&parsed) <= DEEPEST_EMBEDDED).then(|| redacted(parsed))
+}
+
+/// `value` with each mapping or list under a secret-sounding key ([`sensitive_name`]: `credentials`, `tokens`) replaced
+/// by [`SENSITIVE`] whole, so neither what it holds nor the names of its fields and items is read as fields.
+fn redacted(value: Value) -> Value {
+    match value {
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(key, value)| {
+                    let hidden = sensitive_name(&key) && (value.is_object() || value.is_array());
+                    let value = if hidden { json!(SENSITIVE) } else { redacted(value) };
+                    (key, value)
+                })
+                .collect(),
+        ),
+        Value::Array(items) => Value::Array(items.into_iter().map(redacted).collect()),
+        value => value,
+    }
 }
 
 /// How many nodes `value` has, each key counted with its value, as [`parse_yaml_within`] counts them.
@@ -81,6 +100,15 @@ mod tests {
         assert_eq!(read["data.config.metricsConfig.temporality"], "Cumulative");
         assert_eq!(read["data.config.metricsConfig.port"], 9090);
         assert_eq!(read["data.config.sso.clientSecret"], SENSITIVE);
+        // A secret-sounding mapping or list is one sensitive value: neither its values nor its fields' names are read.
+        let nested = config(json!({"config": "credentials:\n  admin: hunter2\ntokens:\n  - name: ci\n    value: abc\nport: 1\n"}));
+        assert_eq!(nested["data.config.credentials"], SENSITIVE);
+        assert_eq!(nested["data.config.tokens"], SENSITIVE);
+        assert!(
+            nested.keys().all(|key| !key.contains("admin") && !key.contains("[ci]")),
+            "{nested:?}"
+        );
+        assert!(nested.values().all(|value| value != "hunter2" && value != "abc"), "{nested:?}");
         assert_eq!(read["data[app.json].retries"], 3);
         assert_eq!(read["data[app.json].servers[a].port"], 80);
         assert!(!read.contains_key("data.config"), "{read:?}");

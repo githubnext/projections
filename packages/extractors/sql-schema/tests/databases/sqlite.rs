@@ -1,0 +1,358 @@
+//! SQLite: each case run by the `sqlite3` shell into a database file of its own, then read back from its catalog
+//! (`sqlite_master` and the `table_xinfo`, `index_list`, `index_xinfo` and `foreign_key_list` pragmas) and from the
+//! `CREATE` statements SQLite keeps, as it has rewritten them.
+
+use crate::run::{Ran, output};
+use crate::shape::{Check, Column, ForeignKey, Index, Shape, Table};
+use projections_extractor_sql_ddl::sqlparser::ast::{ColumnOption, CreateIndex, CreateTable, Statement, TableConstraint};
+use projections_extractor_sql_ddl::sqlparser::dialect::SQLiteDialect;
+use projections_extractor_sql_ddl::sqlparser::parser::Parser;
+use serde_json::Value;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// The `sqlite3` shell.
+pub const PROGRAM: &str = "sqlite3";
+
+/// A database file of its own for each case, in a directory removed when it's dropped.
+pub struct Sqlite {
+    directory: tempfile::TempDir,
+    count: usize,
+}
+
+impl Sqlite {
+    /// Whether the `sqlite3` shell runs.
+    pub fn available() -> bool {
+        Command::new(PROGRAM)
+            .arg("--version")
+            .output()
+            .is_ok_and(|out| out.status.success())
+    }
+
+    pub fn new() -> Self {
+        Sqlite {
+            directory: tempfile::tempdir().expect("a temporary directory"),
+            count: 0,
+        }
+    }
+
+    /// The engine's version, for the report.
+    pub fn version() -> String {
+        Command::new(PROGRAM)
+            .arg("--version")
+            .output()
+            .map(|out| {
+                String::from_utf8_lossy(&out.stdout)
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .unwrap_or_default()
+    }
+
+    /// Runs `files` in order, each as one script that goes on past a statement SQLite rejects, as the model does, into a
+    /// new database, and reads its schema back.
+    pub fn run(&mut self, files: &[(String, String)]) -> Ran {
+        self.count += 1;
+        let database = self.directory.path().join(format!("case-{}.sqlite", self.count));
+        let mut errors = Vec::new();
+        for (path, sql) in files {
+            let mut child = Command::new(PROGRAM)
+                .arg("-batch")
+                // SQLite's own default, which Apple's build changes: a rename rewrites the references to it.
+                .args(["-cmd", "PRAGMA legacy_alter_table = OFF"])
+                .arg(&database)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("sqlite3 runs");
+            child
+                .stdin
+                .take()
+                .expect("its input")
+                .write_all(sql.as_bytes())
+                .expect("sqlite3 reads the script");
+            let out = child.wait_with_output().expect("sqlite3 finishes");
+            errors.extend(
+                String::from_utf8_lossy(&out.stderr)
+                    .lines()
+                    .filter(|line| !line.trim().is_empty())
+                    .map(|line| format!("{path}: {line}")),
+            );
+        }
+        let shape = read(&database);
+        let _ = std::fs::remove_file(&database);
+        Ran { shape, errors }
+    }
+}
+
+/// The rows a query returns, by `sqlite3 -json`.
+fn query(database: &Path, sql: &str) -> Vec<Value> {
+    let out = output(Command::new(PROGRAM).arg("-json").arg(database).arg(sql));
+    match out.trim().is_empty() {
+        true => vec![],
+        false => serde_json::from_str::<Value>(&out)
+            .unwrap_or_else(|error| panic!("sqlite3 -json: {error}: {out}"))
+            .as_array()
+            .cloned()
+            .unwrap_or_default(),
+    }
+}
+
+fn text(row: &Value, key: &str) -> Option<String> {
+    row.get(key).and_then(Value::as_str).map(str::to_owned)
+}
+
+fn number(row: &Value, key: &str) -> i64 {
+    row.get(key).and_then(Value::as_i64).unwrap_or_default()
+}
+
+/// The user's tables: not SQLite's own (`sqlite_sequence`, `sqlite_stat1`).
+const USER: &str = "m.name NOT LIKE 'sqlite\\_%' ESCAPE '\\'";
+
+/// What a `CREATE TABLE` SQLite keeps says that the pragmas don't: its checks, and each column's `AUTOINCREMENT` and
+/// generation expression.
+#[derive(Default)]
+struct Declared {
+    checks: Vec<(Option<String>, String)>,
+    autoincrement: Vec<String>,
+    generated: Vec<(String, String)>,
+}
+
+fn declared(sql: &str) -> Declared {
+    let mut found = Declared::default();
+    let Ok(statements) = Parser::parse_sql(&SQLiteDialect {}, sql) else {
+        return found;
+    };
+    let Some(Statement::CreateTable(CreateTable { columns, constraints, .. })) = statements.into_iter().next() else {
+        return found;
+    };
+    for column in &columns {
+        if column.to_string().to_ascii_uppercase().contains("AUTOINCREMENT") {
+            found.autoincrement.push(column.name.value.clone());
+        }
+        for option in &column.options {
+            match &option.option {
+                ColumnOption::Check(check) => found.checks.push((
+                    option.name.as_ref().or(check.name.as_ref()).map(|n| n.value.clone()),
+                    check.expr.to_string(),
+                )),
+                ColumnOption::Generated {
+                    generation_expr: Some(expression),
+                    ..
+                } => found.generated.push((column.name.value.clone(), expression.to_string())),
+                _ => {}
+            }
+        }
+    }
+    for constraint in &constraints {
+        if let TableConstraint::Check(check) = constraint {
+            found
+                .checks
+                .push((check.name.as_ref().map(|n| n.value.clone()), check.expr.to_string()));
+        }
+    }
+    found
+}
+
+/// What a `CREATE INDEX` SQLite keeps says that the pragmas don't: its predicate, and its column list when it indexes
+/// an expression.
+fn index_statement(sql: &str) -> (Option<String>, String) {
+    let parsed = Parser::parse_sql(&SQLiteDialect {}, sql)
+        .ok()
+        .and_then(|statements| statements.into_iter().next());
+    match parsed {
+        Some(Statement::CreateIndex(CreateIndex { predicate, columns, .. })) => (
+            predicate.map(|p| p.to_string()),
+            columns.iter().map(ToString::to_string).collect::<Vec<_>>().join(", "),
+        ),
+        _ => (None, String::new()),
+    }
+}
+
+fn read(database: &PathBuf) -> Shape {
+    let mut shape = Shape::default();
+    let objects = query(
+        database,
+        &format!("SELECT m.type, m.name, m.tbl_name, m.sql FROM sqlite_master m WHERE {USER} ORDER BY m.name"),
+    );
+    let columns = query(
+        database,
+        &format!(
+            "SELECT m.name AS tbl, p.cid, p.name, p.type, p.\"notnull\", p.dflt_value, p.pk, p.hidden \
+             FROM sqlite_master m JOIN pragma_table_xinfo(m.name) p WHERE m.type = 'table' AND {USER} ORDER BY m.name, p.cid"
+        ),
+    );
+    let indexes = query(
+        database,
+        &format!(
+            "SELECT m.name AS tbl, il.name, il.\"unique\", il.origin, il.partial \
+             FROM sqlite_master m JOIN pragma_index_list(m.name) il WHERE m.type = 'table' AND {USER} ORDER BY m.name, il.name"
+        ),
+    );
+    let index_columns = query(
+        database,
+        &format!(
+            "SELECT il.name AS idx, ix.seqno, ix.cid, ix.name, ix.\"desc\", ix.key \
+             FROM sqlite_master m JOIN pragma_index_list(m.name) il JOIN pragma_index_xinfo(il.name) ix \
+             WHERE m.type = 'table' AND {USER} ORDER BY il.name, ix.seqno"
+        ),
+    );
+    let keys = query(
+        database,
+        &format!(
+            "SELECT m.name AS tbl, fk.id, fk.seq, fk.\"table\" AS target, fk.\"from\", fk.\"to\", fk.on_update, fk.on_delete \
+             FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) fk WHERE m.type = 'table' AND {USER} \
+             ORDER BY m.name, fk.id, fk.seq"
+        ),
+    );
+    let sql_of = |kind: &str, name: &str| {
+        objects
+            .iter()
+            .find(|o| text(o, "type").as_deref() == Some(kind) && text(o, "name").as_deref() == Some(name))
+            .and_then(|o| text(o, "sql"))
+            .unwrap_or_default()
+    };
+    let primary_key = |table: &str| -> Vec<String> {
+        let mut key: Vec<(i64, String)> = columns
+            .iter()
+            .filter(|c| text(c, "tbl").as_deref() == Some(table) && number(c, "pk") > 0)
+            .map(|c| (number(c, "pk"), text(c, "name").unwrap_or_default()))
+            .collect();
+        key.sort();
+        key.into_iter().map(|(_, name)| name).collect()
+    };
+    for object in &objects {
+        let (kind, name) = (text(object, "type").unwrap_or_default(), text(object, "name").unwrap_or_default());
+        match kind.as_str() {
+            "view" => shape.tables.push(Table {
+                name,
+                kind: "view",
+                columns: vec![],
+            }),
+            "table" => {
+                let sql = sql_of("table", &name);
+                let declared = declared(&sql);
+                let key = primary_key(&name);
+                // A primary key column can't be null in a table without a rowid, nor when it's the rowid itself (an
+                // `INTEGER PRIMARY KEY`), though `table_info` says it can.
+                let without_rowid = sql
+                    .rsplit(')')
+                    .next()
+                    .is_some_and(|rest| rest.to_ascii_uppercase().contains("WITHOUT ROWID"));
+                let rowid = |c: &Value| {
+                    key.len() == 1
+                        && text(c, "name") == key.first().cloned()
+                        && text(c, "type").is_some_and(|t| t.eq_ignore_ascii_case("INTEGER"))
+                };
+                let table_columns = columns
+                    .iter()
+                    .filter(|c| text(c, "tbl").as_deref() == Some(name.as_str()))
+                    .map(|c| {
+                        let column = text(c, "name").unwrap_or_default();
+                        // table_xinfo's `hidden`: 2 a virtual generated column, 3 a stored one.
+                        let hidden = number(c, "hidden");
+                        let generated = (hidden == 2 || hidden == 3).then(|| {
+                            let expression = declared
+                                .generated
+                                .iter()
+                                .find(|(n, _)| n.eq_ignore_ascii_case(&column))
+                                .map(|(_, e)| e.clone());
+                            (expression, hidden == 3)
+                        });
+                        Column {
+                            auto: declared.autoincrement.iter().any(|n| n.eq_ignore_ascii_case(&column)),
+                            data_type: text(c, "type").unwrap_or_default(),
+                            nullable: number(c, "notnull") == 0 && !(number(c, "pk") > 0 && without_rowid) && !rowid(c),
+                            default: text(c, "dflt_value"),
+                            generated,
+                            name: column,
+                        }
+                    })
+                    .collect();
+                for (check_name, expression) in declared.checks {
+                    shape.checks.push(Check {
+                        table: name.clone(),
+                        name: check_name,
+                        expression,
+                        not_valid: false,
+                    });
+                }
+                if !key.is_empty() {
+                    shape.indexes.push(Index {
+                        table: name.clone(),
+                        kind: "primary-key",
+                        name: None,
+                        columns: key.into_iter().map(|c| (c, false)).collect(),
+                        expression: None,
+                        predicate: None,
+                        using: None,
+                        nulls_not_distinct: false,
+                    });
+                }
+                shape.tables.push(Table {
+                    name,
+                    kind: "table",
+                    columns: table_columns,
+                });
+            }
+            _ => {}
+        }
+    }
+    for index in indexes.iter().filter(|i| text(i, "origin").as_deref() != Some("pk")) {
+        let (table, name) = (text(index, "tbl").unwrap_or_default(), text(index, "name").unwrap_or_default());
+        let keyed: Vec<&Value> = index_columns
+            .iter()
+            .filter(|c| text(c, "idx").as_deref() == Some(name.as_str()) && number(c, "key") == 1)
+            .collect();
+        // index_xinfo's `cid`: -2 for an expression.
+        let expression_index = keyed.iter().any(|c| number(c, "cid") == -2);
+        let (predicate, list) = match text(index, "origin").as_deref() {
+            Some("c") => index_statement(&sql_of("index", &name)),
+            _ => (None, String::new()),
+        };
+        shape.indexes.push(Index {
+            table,
+            kind: if number(index, "unique") == 1 { "unique" } else { "index" },
+            // A unique constraint's index is SQLite's own (`sqlite_autoindex_<table>_<n>`), not the constraint's name.
+            name: (text(index, "origin").as_deref() == Some("c")).then_some(name),
+            columns: keyed
+                .iter()
+                .map(|c| (text(c, "name").unwrap_or_default(), number(c, "desc") == 1))
+                .collect(),
+            expression: expression_index.then_some(list),
+            predicate: predicate.filter(|_| number(index, "partial") == 1),
+            using: None,
+            nulls_not_distinct: false,
+        });
+    }
+    let mut at = 0;
+    while at < keys.len() {
+        let (table, id) = (text(&keys[at], "tbl").unwrap_or_default(), number(&keys[at], "id"));
+        let rows: Vec<&Value> = keys[at..]
+            .iter()
+            .take_while(|k| text(k, "tbl").as_deref() == Some(table.as_str()) && number(k, "id") == id)
+            .collect();
+        at += rows.len();
+        let target = text(rows[0], "target").unwrap_or_default();
+        // A key that names no columns references the target's primary key.
+        let references = match rows.iter().all(|r| text(r, "to").is_some()) {
+            true => rows.iter().map(|r| text(r, "to").unwrap_or_default()).collect(),
+            false => primary_key(&target),
+        };
+        shape.foreign_keys.push(ForeignKey {
+            table,
+            name: None,
+            columns: rows.iter().map(|r| text(r, "from").unwrap_or_default()).collect(),
+            target,
+            references,
+            on_delete: text(rows[0], "on_delete"),
+            on_update: text(rows[0], "on_update"),
+            not_valid: false,
+        });
+    }
+    shape
+}

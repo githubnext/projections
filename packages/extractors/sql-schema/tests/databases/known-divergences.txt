@@ -1,0 +1,21 @@
+# Where sql-schema's model and a real database are known to disagree (tests/databases/main.rs). One line each:
+#
+#   case | engine | path | why
+#
+# The engine is postgresql or sqlite, or one with a major version (postgresql 16) for a divergence only it has. The
+# list only shrinks: the test fails on a divergence it doesn't list, and on one it lists that no longer diverges.
+
+# The fixture misspells two types on purpose (orders-types): PostgreSQL rejects each ADD COLUMN, and the model keeps
+# the column, listing its type in metadata.unknownTypes.
+orders | postgresql | customers / column tier | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | customers / columns | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / column colum | the fixture's misspelt type (oops): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / column shipping_tier | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / columns | the fixture's misspelt types: PostgreSQL rejects the ADD COLUMNs, the model keeps the columns
+
+# Found in review, not yet fixed.
+cases/postgresql-foreign-key-keeps-its-index | postgresql | children / foreign key (parent_id) references parents (id) | a foreign key depends on the index it bound to when declared (pg_constraint.conindid), so DROP CONSTRAINT parents_pkey CASCADE drops it; the model keeps it
+cases/postgresql-renamed-table-keeps-its-key-name | postgresql | guardians / primary key | a renamed table's unnamed primary key keeps its old name (parents_pkey); the model looks for guardians_pkey and doesn't drop it
+cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where plan<>'free' | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old>0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed>0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name

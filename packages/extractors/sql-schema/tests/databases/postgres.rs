@@ -317,7 +317,7 @@ impl Postgres {
             let expression = keys
                 .iter()
                 .any(|key| key["attnum"].as_i64() == Some(0))
-                .then(|| keys.iter().map(|key| text(key, "definition")).collect::<Vec<_>>().join(", "));
+                .then(|| keys.iter().map(ordered).collect::<Vec<_>>().join(", "));
             let kind = match (index["primary"].as_bool(), index["unique"].as_bool()) {
                 (Some(true), _) => "primary-key",
                 (_, Some(true)) => "unique",
@@ -468,6 +468,18 @@ fn text(row: &Value, key: &str) -> String {
     row[key].as_str().unwrap_or_default().to_owned()
 }
 
+/// An expression index's item as SQL writes it, with its order, which `pg_get_indexdef` leaves out of one column's:
+/// `lower(email) DESC NULLS LAST`.
+fn ordered(key: &Value) -> String {
+    let direction = if key["desc"].as_bool() == Some(true) { "DESC" } else { "ASC" };
+    let nulls = if key["nulls_first"].as_bool() == Some(true) {
+        "FIRST"
+    } else {
+        "LAST"
+    };
+    format!("{} {direction} NULLS {nulls}", text(key, "definition"))
+}
+
 /// A check's expression from its definition: `CHECK ((a > 0)) NOT VALID` is `(a > 0)`.
 fn check_expression(definition: &str) -> String {
     let expression = definition.trim().strip_prefix("CHECK").unwrap_or(definition);
@@ -538,7 +550,7 @@ const INDEXES: &str = concat!(
     'primary', i.indisprimary, 'unique', i.indisunique, 'nnd', i.indnullsnotdistinct, 'method', am.amname, \
     'predicate', pg_get_expr(i.indpred, i.indrelid), 'keys', (SELECT json_agg(json_build_object('attnum', i.indkey[k - 1], \
     'column', (SELECT attname FROM pg_attribute WHERE attrelid = i.indrelid AND attnum = i.indkey[k - 1]), \
-    'desc', (i.indoption[k - 1] & 1) = 1, 'definition', pg_get_indexdef(i.indexrelid, k, true)) ORDER BY k) \
+    'desc', (i.indoption[k - 1] & 1) = 1, 'nulls_first', (i.indoption[k - 1] & 2) = 2, 'definition', pg_get_indexdef(i.indexrelid, k, true)) ORDER BY k) \
     FROM generate_series(1, i.indnkeyatts) k)) ORDER BY c.oid, ic.relname), '[]') \
     FROM pg_index i JOIN pg_class ic ON ic.oid = i.indexrelid JOIN pg_am am ON am.oid = ic.relam \
     JOIN pg_class c ON c.oid = i.indrelid JOIN pg_namespace n ON n.oid = c.relnamespace \

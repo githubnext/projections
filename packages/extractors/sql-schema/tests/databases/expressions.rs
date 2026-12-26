@@ -37,9 +37,48 @@ pub fn canonical(text: &str, engine: Engine) -> String {
 pub fn canonical_list(text: &str, engine: Engine) -> String {
     split_top_level(text)
         .iter()
-        .map(|item| canonical(item, engine))
+        .map(|item| {
+            let (expression, order) = ordering(item);
+            format!("{}{order}", canonical(expression, engine))
+        })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// An index item's expression and its order, as both sides compare it: ` desc` when descending, and where its NULLs
+/// go only when that isn't the direction's own (last ascending, first descending). `(a - b) DESC NULLS FIRST` is
+/// `(a - b)` and ` desc`.
+fn ordering(item: &str) -> (&str, String) {
+    let mut rest = item.trim();
+    let mut strip = |word: &str| {
+        let upper = rest.to_ascii_uppercase();
+        let found = upper.ends_with(word) && upper[..upper.len() - word.len()].ends_with(char::is_whitespace);
+        if found {
+            rest = rest[..rest.len() - word.len()].trim_end();
+        }
+        found
+    };
+    let nulls = match (strip("FIRST"), strip("LAST")) {
+        (true, _) => Some(true),
+        (_, true) => Some(false),
+        _ => None,
+    };
+    if nulls.is_some() {
+        strip("NULLS");
+    }
+    let descending = strip("DESC");
+    if !descending {
+        strip("ASC");
+    }
+    let nulls_first = nulls.unwrap_or(descending);
+    let mut order = String::new();
+    if descending {
+        order.push_str(" desc");
+    }
+    if nulls_first != descending {
+        order.push_str(if nulls_first { " nulls first" } else { " nulls last" });
+    }
+    (rest, order)
 }
 
 /// `text` split at its commas outside parentheses, brackets (`ARRAY[a, b]`) and quotes.
@@ -252,6 +291,15 @@ mod tests {
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
         assert_ne!(sqlite("typeof('1')"), sqlite("typeof(1)"));
         assert_ne!(sqlite("typeof(CAST('1' AS INTEGER))"), sqlite("typeof('1')"));
+    }
+
+    #[test]
+    fn an_index_s_items_compare_one_by_one_with_their_order() {
+        let list = |text| canonical_list(text, Engine::Postgres);
+        assert_ne!(list("(a - (b - c)) DESC"), list("(a - b - c) DESC"));
+        assert_eq!(list("lower(email) DESC"), list("lower((email)::text) DESC NULLS FIRST"));
+        assert_ne!(list("lower(email) DESC"), list("lower(email) DESC NULLS LAST"));
+        assert_eq!(list("lower(email)"), list("lower(email) ASC NULLS LAST"));
     }
 
     #[test]

@@ -96,3 +96,11 @@ Rust SDK and the runner in line, with the same errors.
   committed-file reader, among others): those reads follow links and aren't
   covered yet. Moving them to `explore::files` is follow-up work, and new
   discovery code uses `explore::files`.
+- The SDK's free readers (`read_source`, `read_json`, `read_beneath`) protect
+  components below the root they're given and open that root as given. The
+  context's reads (`Context::read_source`, `read_json`, `read_bytes`) open from
+  the repository's root, so a nested project's own directories are protected
+  too. Some built-in extractors still pass the project's directory to the free
+  readers (Tetragon, ARM, Terraform plan, NestJS and Spring snapshots, .NET,
+  Rust API and Cargo packages); moving them to the context's reads is follow-up
+  work.

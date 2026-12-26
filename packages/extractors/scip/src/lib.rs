@@ -340,8 +340,12 @@ impl<'c> Database<'c> {
                     self.present = false;
                     return Ok(());
                 }
+                // Read from the repository's root, so a link in the project's own directories is refused too.
                 path(root, index, false, false)
-                    .and_then(|_| read_beneath(root, index, MAX_INDEX_BYTES))
+                    .and_then(|_| {
+                        let repository = cx.repository_root().unwrap_or(root);
+                        read_beneath(repository, &cx.repository_path(index)?, MAX_INDEX_BYTES)
+                    })
                     .map_err(|error| {
                         failure::failing(
                             "The SCIP index can't be read: fix it, or set inputs.index to another",

@@ -932,6 +932,9 @@ pub fn read_beneath(root: &Path, relative: &str, max_bytes: usize) -> Result<Vec
 Reads the bounded regular file `relative` below `root` without following a symlink or junction at any component
 below `root`: each directory is opened relative to the one before it (`crate::open_beneath`), so one swapped for
 a link after the path was checked can't redirect the read. Check the path first with `path` for its errors.
+`root` itself is opened as given: for a project below the repository's root, pass
+`crate::Context::repository_root` and `crate::Context::repository_path` so the project's own directories are
+protected too, as the context's reads (`crate::Context::read_bytes`) are.
 
 ### `read_failure_report`
 
@@ -973,6 +976,9 @@ a symbolic link's or junction's target reads as `std::fs::read_link` reads it.
 ```rust
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
+
+A UTF-8 file below `root`, at most 32 MiB, read as `read_beneath` reads one: no link is followed below `root`,
+which is itself opened as given. `crate::Context::read_source` reads from the repository's root instead.
 
 ### `redaction::template_element_end`
 

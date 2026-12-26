@@ -17,10 +17,10 @@ use windows_sys::Win32::Foundation::{
     STATUS_NOT_A_DIRECTORY, STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
-    FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS, FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE, FILE_TYPE_DISK, FileAttributeTagInfo, GetFileInformationByHandle,
-    GetFileInformationByHandleEx, GetFileType, SYNCHRONIZE,
+    FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_GENERIC_READ, FILE_ID_INFO, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FILE_TRAVERSE, FILE_TYPE_DISK, FileAttributeTagInfo, FileIdInfo, GetFileInformationByHandleEx, GetFileType,
+    SYNCHRONIZE,
 };
 use windows_sys::Win32::System::IO::{DeviceIoControl, IO_STATUS_BLOCK};
 
@@ -156,14 +156,24 @@ fn kind(file: &File) -> io::Result<Kind> {
     }
 }
 
-/// Which file `file` is: its volume's serial number and its index on that volume.
-fn identity(file: &File) -> io::Result<(u32, u32, u32)> {
-    let mut info = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: `info` has room for the result, and the handle is open for as long as `file` is.
-    if unsafe { GetFileInformationByHandle(file.as_raw_handle() as HANDLE, &raw mut info) } == 0 {
+/// Which file `file` is: its volume's serial number and its 128-bit file ID, which is unique on ReFS as well as NTFS
+/// (the 64-bit index `GetFileInformationByHandle` gives isn't on ReFS). Fails when it can't be read, so a file whose
+/// identity is unknown is never taken for another.
+fn identity(file: &File) -> io::Result<(u64, [u8; 16])> {
+    let mut info = FILE_ID_INFO::default();
+    // SAFETY: `info` has room for the class asked for, and the handle is open for as long as `file` is.
+    let read = unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle() as HANDLE,
+            FileIdInfo,
+            (&raw mut info).cast(),
+            u32::try_from(size_of::<FILE_ID_INFO>()).expect("the file ID information is small"),
+        )
+    };
+    if read == 0 {
         Err(io::Error::last_os_error())
     } else {
-        Ok((info.dwVolumeSerialNumber, info.nFileIndexHigh, info.nFileIndexLow))
+        Ok((info.VolumeSerialNumber, info.FileId.Identifier))
     }
 }
 

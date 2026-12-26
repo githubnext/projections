@@ -195,6 +195,9 @@ pub fn read_file(path: &Path, max_bytes: usize) -> Result<Vec<u8>> {
 /// Reads the bounded regular file `relative` below `root` without following a symlink or junction at any component
 /// below `root`: each directory is opened relative to the one before it ([`crate::open_beneath`]), so one swapped for
 /// a link after the path was checked can't redirect the read. Check the path first with [`path`] for its errors.
+/// `root` itself is opened as given: for a project below the repository's root, pass
+/// [`crate::Context::repository_root`] and [`crate::Context::repository_path`] so the project's own directories are
+/// protected too, as the context's reads ([`crate::Context::read_bytes`]) are.
 pub fn read_beneath(root: &Path, relative: &str, max_bytes: usize) -> Result<Vec<u8>> {
     let file = crate::open_beneath(root, relative)?;
     bounded(file, &root.join(relative_path(relative)?), max_bytes)
@@ -214,6 +217,8 @@ fn bounded(file: fs::File, path: &Path, max_bytes: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
+/// A UTF-8 file below `root`, at most 32 MiB, read as [`read_beneath`] reads one: no link is followed below `root`,
+/// which is itself opened as given. [`crate::Context::read_source`] reads from the repository's root instead.
 pub fn read_source(root: &Path, relative: &str) -> Result<String> {
     path(root, relative, false, false)?;
     let content = read_beneath(root, relative, 32 * 1024 * 1024)?;

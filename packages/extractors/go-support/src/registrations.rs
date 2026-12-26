@@ -1,39 +1,48 @@
-//! Whether a Go file registers models, read as the Go SDK's `goorm` package reads its registrations
-//! (`goorm.RegistersModels`): `projections explore` proposes `go-orm-schema` only where some file does, without running
-//! Go. The calls that register models are xorm's `RegisterModel`, `Sync` and `Sync2`, and GORM's `AutoMigrate`, called
-//! on anything, naming a model as `new(T)`, `&T{}` or `T{}`; a `RegisterModel` call naming none (a slice or a variable)
-//! still keeps the application's list. A function's declared name and an interface's or type's methods aren't calls.
+//! Whether a Go file may register models, a cheap check for `projections explore`, which proposes `go-orm-schema` only
+//! where some file may, without running Go. The calls that register models are xorm's `RegisterModel`, `Sync` and
+//! `Sync2`, and GORM's `AutoMigrate`, naming a model as `new(T)`, `&T{}` or `T{}`; a `RegisterModel` call naming none
+//! (a slice or a variable) still keeps the application's list. A `Sync`, `Sync2` or `AutoMigrate` counts only in a file
+//! that imports xorm or GORM, and a `RegisterModel` in any (it's usually an application's own wrapper of xorm's). A
+//! function's declared name and an interface's or type's methods aren't calls. The check may propose where the
+//! extraction finds nothing (a call on something other than the ORM, in a file that imports it): the Go SDK's `goorm`
+//! package decides which calls are made on the ORM when it extracts.
 
 use crate::lex::{Kind, Token, tokens};
 
 /// The calls that register models.
 const REGISTRATIONS: [&str; 4] = ["RegisterModel", "Sync", "Sync2", "AutoMigrate"];
 
+/// The import paths of xorm's and GORM's packages.
+const ORM_PACKAGES: [&str; 4] = ["xorm.io/xorm", "github.com/go-xorm/xorm", "gorm.io/gorm", "github.com/jinzhu/gorm"];
+
 /// The registration call that keeps the application's list of xorm models, which registers whether or not it names
 /// one.
 const REGISTRY: &str = "RegisterModel";
 
-/// Whether Go `source` registers a model with xorm or GORM.
+/// Whether Go `source` may register a model with xorm or GORM.
 pub fn registers_models(source: &str) -> bool {
     let tokens: Vec<Token> = tokens(source);
+    let mut orm = false;
+    let mut synced = false;
     let mut at = 0;
     while at < tokens.len() {
         match tokens[at].ident() {
-            Some("import") => at = imports(&tokens, at + 1),
+            Some("import") => at = imports(&tokens, at + 1, &mut orm),
             Some("type") => at = types(&tokens, at + 1),
             // An interface type's methods are declared, not called.
             Some("interface") if tokens.get(at + 1).is_some_and(|next| next.is('{')) => at = closing(&tokens, at + 1),
             Some("func") => at = declared_name(&tokens, at + 1),
             Some(name) if is_call(&tokens, at) && REGISTRATIONS.contains(&name) => {
-                if name == REGISTRY || registers(&tokens, at + 2) {
+                if name == REGISTRY {
                     return true;
                 }
+                synced = synced || registers(&tokens, at + 2);
                 at += 1;
             }
             _ => at += 1,
         }
     }
-    false
+    orm && synced
 }
 
 /// The index after a function declaration's name, from the token after `func` at `at` (past a method's receiver), so
@@ -73,13 +82,17 @@ fn closing(tokens: &[Token], at: usize) -> usize {
     tokens.len()
 }
 
-/// The index after an import declaration starting at `at`, single or grouped.
-fn imports(tokens: &[Token], at: usize) -> usize {
-    let spec = |at: usize| -> usize {
+/// The index after an import declaration starting at `at`, single or grouped, setting `orm` when it imports xorm or
+/// GORM.
+fn imports(tokens: &[Token], at: usize, orm: &mut bool) -> usize {
+    let mut spec = |at: usize| -> usize {
         let at = match tokens.get(at).map(|token| &token.kind) {
             Some(Kind::Ident(_) | Kind::Punct('.' | '_')) => at + 1,
             _ => at,
         };
+        if let Some(Kind::Str(path)) = tokens.get(at).map(|token| &token.kind) {
+            *orm = *orm || ORM_PACKAGES.contains(&path.as_str());
+        }
         at + 1
     };
     if tokens.get(at).is_some_and(|token| token.is('(')) {
@@ -189,11 +202,28 @@ mod tests {
 
     #[test]
     fn bare_literals_register_and_nested_ones_do_not() {
-        assert!(registers_models("package main\nfunc migrate() {\n\tdb.AutoMigrate(User{})\n}\n"));
-        assert!(registers_models("package main\nfunc migrate() {\n\tx.Sync2(new(models.User))\n}\n"));
-        assert!(!registers_models("package main\nfunc migrate() {\n\tdb.AutoMigrate(users...)\n}\n"));
+        assert!(registers_models(
+            "package main\nimport \"gorm.io/gorm\"\nfunc migrate() {\n\tdb.AutoMigrate(User{})\n}\n"
+        ));
+        assert!(registers_models(
+            "package main\nimport (\n\tx \"xorm.io/xorm\"\n)\nfunc migrate() {\n\te.Sync2(new(models.User))\n}\n"
+        ));
         assert!(!registers_models(
-            "package main\nfunc migrate() {\n\tdb.AutoMigrate(f(User{}))\n}\n"
+            "package main\nimport \"gorm.io/gorm\"\nfunc migrate() {\n\tdb.AutoMigrate(users...)\n}\n"
+        ));
+        assert!(!registers_models(
+            "package main\nimport \"gorm.io/gorm\"\nfunc migrate() {\n\tdb.AutoMigrate(f(User{}))\n}\n"
+        ));
+    }
+
+    #[test]
+    fn a_sync_counts_only_where_the_file_imports_an_orm() {
+        // A package function of the application's own named Sync, called with composite literals.
+        let agent = "package agent\n\nimport (\n\t\"example.com/app/lib\"\n\tlocalproxycfg \"example.com/app/proxycfg/local\"\n)\n\nfunc (a *Agent) Start() {\n\tgo localproxycfg.Sync(&lib.StopChannelContext{StopCh: a.shutdownCh})\n}\n";
+        assert!(!registers_models(agent));
+        // A RegisterModel wrapper's caller needn't import xorm itself.
+        assert!(registers_models(
+            "package user\n\nimport \"example.com/forge/models/db\"\n\nfunc init() { db.RegisterModel(new(User)) }\n"
         ));
     }
 }

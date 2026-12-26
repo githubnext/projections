@@ -39,27 +39,26 @@ func TestInterpretedStringsAreUnquoted(t *testing.T) {
 	}
 }
 
-func TestDeclarationsOfRegisterModelAreNotCalls(t *testing.T) {
-	file := Read("main.go", "package main\n\nvar registry interface {\n\tRegisterModel(beans ...any)\n}\n\nfunc RegisterModel(beans ...any) {}\n\nfunc (r *Registry) RegisterModel(beans ...any) {}\n\nfunc init() { x.Sync(new(User)) }\n")
-	if file.ListsModels() || len(file.Registrations) != 1 || file.Registrations[0].Name != "User" {
-		t.Errorf("%+v", file)
-	}
-	called := Read("main.go", "package main\n\nfunc init() { RegisterModel(models...) }\n")
-	if !called.ListsModels() || !reflect.DeepEqual(called.UnnamedRegistries, []int{3}) {
-		t.Errorf("%+v", called)
-	}
+// proven is source read as path, with its calls made on an ORM kept.
+func proven(path, source string) File {
+	files := []File{Read(path, source)}
+	prove(files, nil)
+	return files[0]
 }
 
-func TestAnySyncCallIsReadAsXorms(t *testing.T) {
-	// Every call named Sync or Sync2 registers its models with xorm, whatever it is called on, as the reader always has.
-	file := Read("main.go", "package main\n\nfunc init() { cache.Sync(new(Entry)); Sync2(&Other{}) }\n")
-	if len(file.Registrations) != 2 || file.Registrations[0].ORM != Xorm || file.Registrations[1].Name != "Other" {
+func TestDeclarationsOfRegisterModelAreNotCalls(t *testing.T) {
+	file := proven("main.go", "package main\n\nimport \"xorm.io/xorm\"\n\nvar x *xorm.Engine\n\nvar registry interface {\n\tRegisterModel(beans ...any)\n}\n\nfunc RegisterModel(beans ...any) {}\n\nfunc (r *Registry) RegisterModel(beans ...any) {}\n\nfunc init() { x.Sync(new(User)) }\n")
+	if file.ListsModels() || len(file.Registrations) != 1 || file.Registrations[0].Name != "User" {
 		t.Errorf("%+v", file.Registrations)
+	}
+	called := proven("main.go", "package main\n\nimport \"xorm.io/xorm\"\n\nfunc RegisterModel(beans ...any) {}\n\nfunc init() { RegisterModel(models...) }\n")
+	if !called.ListsModels() || !reflect.DeepEqual(called.UnnamedRegistries, []int{7}) {
+		t.Errorf("%+v", called.UnnamedRegistries)
 	}
 }
 
 func TestBareLiteralsRegisterAndNestedOnesDoNot(t *testing.T) {
-	file := Read("main.go", "package main\nfunc migrate() {\n\tdb.AutoMigrate(User{}, models.Order{}, &Cart{Cache: &Cache{}})\n\tx.SetTableMapper(names.SameMapper{})\n\tx.SetColumnMapper(names.GonicMapper{})\n}\n")
+	file := proven("main.go", "package main\n\nimport (\n\t\"gorm.io/gorm\"\n\t\"xorm.io/xorm\"\n)\n\nfunc migrate(db *gorm.DB, x *xorm.Engine) {\n\tdb.AutoMigrate(User{}, models.Order{}, &Cart{Cache: &Cache{}})\n\tx.SetTableMapper(names.SameMapper{})\n\tx.SetColumnMapper(names.GonicMapper{})\n\tcache.SetMapper(names.SameMapper{})\n}\n")
 	var names [][2]string
 	for _, registration := range file.Registrations {
 		names = append(names, [2]string{registration.Qualifier, registration.Name})
@@ -67,8 +66,18 @@ func TestBareLiteralsRegisterAndNestedOnesDoNot(t *testing.T) {
 	if !reflect.DeepEqual(names, [][2]string{{"", "User"}, {"models", "Order"}, {"", "Cart"}}) {
 		t.Errorf("%v", names)
 	}
+	// A mapper set on anything but an xorm value is someone else's.
 	if !reflect.DeepEqual(file.Mappers, []MapperCall{{MapperTables, "SameMapper"}, {MapperColumns, "GonicMapper"}}) {
 		t.Errorf("%v", file.Mappers)
+	}
+}
+
+func TestSingularTablesOnlyInGormsNamingStrategy(t *testing.T) {
+	gorm := "package main\n\nimport \"gorm.io/gorm/schema\"\n\nvar config = gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: \"t_\", SingularTable: true}}\n"
+	nested := "package main\n\nimport \"gorm.io/gorm/schema\"\n\nvar config = schema.NamingStrategy{TablePrefix: prefix(Options{SingularTable: true}), SingularTable: false}\n"
+	other := "package main\n\nimport \"example.com/app/schema\"\n\nvar config = schema.NamingStrategy{SingularTable: true}\nvar options = Options{SingularTable: true}\n"
+	if !Read("main.go", gorm).SingularTables || Read("main.go", nested).SingularTables || Read("main.go", other).SingularTables {
+		t.Error("SingularTable counts only in GORM's schema.NamingStrategy literal")
 	}
 }
 
@@ -124,15 +133,24 @@ func init() {
 	if file.TableNames["ActionRunnerGroup"].Table != "action_runner_group" {
 		t.Errorf("%+v", file.TableNames)
 	}
+	// The calls read, each with what it's called on; which are made on the ORM is decided across files.
 	var names [][2]string
-	for _, registration := range file.Registrations {
-		names = append(names, [2]string{registration.Qualifier, registration.Name})
+	for _, found := range file.calls {
+		for _, registration := range found.models {
+			names = append(names, [2]string{registration.Qualifier, registration.Name})
+		}
 	}
 	if !reflect.DeepEqual(names, [][2]string{{"", "ActionRunnerGroup"}, {"repo_model", "Repository"}, {"", "Kind"}}) {
 		t.Errorf("%v", names)
 	}
-	if !reflect.DeepEqual(file.Mappers, []MapperCall{{MapperBoth, "GonicMapper"}}) {
-		t.Errorf("%v", file.Mappers)
+	if !reflect.DeepEqual(file.calls[0].receiver, []step{{"db", false}}) {
+		t.Errorf("%+v", file.calls[0])
+	}
+	if !reflect.DeepEqual(file.calls[2].mappers, []MapperCall{{MapperBoth, "GonicMapper"}}) {
+		t.Errorf("%v", file.calls[2].mappers)
+	}
+	if len(file.Registrations) > 0 || len(file.Mappers) > 0 {
+		t.Errorf("unproven: %v, %v", file.Registrations, file.Mappers)
 	}
 }
 

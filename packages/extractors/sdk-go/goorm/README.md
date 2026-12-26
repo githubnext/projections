@@ -34,9 +34,14 @@ go get github.com/githubnext/projections/packages/extractors/sdk-go@latest
 - `Read(path, source)` reads a Go file into a `File`: its package directory,
   imports, `Struct`s and their `Field`s, `TableName()` methods, `Registration`s
   and the ORM naming it configures (`MapperCall`s, `SingularTables`).
-  `Declares(files)` says which registrations declare models, and
-  `RegistersModels(source)` whether a file registers any. A stage after `files`
-  can add the registrations a house wrapper makes to `Database.Sources`.
+  `Declares(files)` says which registrations declare models. A registration
+  counts only once the `files` stage has proven, across the sources it reads,
+  that its call is made on the ORM: `Sync`, `Sync2`, `AutoMigrate` and the
+  mapper setters on a value of xorm's or GORM's types (or one obtained from
+  one), and `RegisterModel` as a function of a package that imports xorm.
+  `SingularTables` is read only from GORM's `schema.NamingStrategy`. A stage
+  after `files` can add the registrations a house wrapper makes to
+  `Database.Sources`.
 - `TagValue(tag, key)` reads a struct tag's key as Go's `reflect.StructTag.Get`
   does, `TagORM(tag)` the ORM it is written for, and `TagSpec(tag, orm)` the
   `Spec` it declares.

@@ -205,6 +205,69 @@ func TestARevisionThatRegistersNoModelsIsAbsent(t *testing.T) {
 	}
 }
 
+// proxyAgent calls a function of the application's own named Sync with composite literals, as xorm's would be, in code
+// that imports no ORM.
+const proxyAgent = `package agent
+
+import (
+	"example.com/proxy/lib"
+	localproxycfg "example.com/proxy/agent/proxycfg-sources/local"
+)
+
+func (a *Agent) Start() {
+	go localproxycfg.Sync(&lib.StopChannelContext{StopCh: a.shutdownCh}, localproxycfg.SyncConfig{Manager: a.proxyConfig, NodeName: a.config.NodeName})
+}
+`
+
+const proxySync = `package local
+
+import "context"
+
+type SyncConfig struct {
+	Manager  any
+	NodeName string
+}
+
+func Sync(ctx context.Context, cfg SyncConfig) {}
+`
+
+const proxyLib = "package lib\n\ntype StopChannelContext struct {\n\tStopCh <-chan struct{}\n}\n"
+
+func proxy(files map[string]string) map[string]string {
+	files["go.mod"] = "module example.com/proxy\n"
+	files["agent/agent.go"] = proxyAgent
+	files["agent/proxycfg-sources/local/sync.go"] = proxySync
+	files["lib/stop.go"] = proxyLib
+	return files
+}
+
+func TestAFunctionNamedSyncThatIsntTheORMsRegistersNoModels(t *testing.T) {
+	root := t.TempDir()
+	writeFiles(t, root, proxy(map[string]string{}))
+	extraction := extract(t, root, map[string]any{})
+	if extraction["presence"] != "absent" || len(items(extraction, "entities")) > 0 {
+		t.Errorf("%v", extraction)
+	}
+}
+
+func TestAnXormEnginesSyncStillRegistersItsModels(t *testing.T) {
+	main := "package main\n\nimport \"xorm.io/xorm\"\n\ntype User struct {\n\tID   int64 `xorm:\"pk autoincr\"`\n\tName string\n}\n\nfunc main() {\n\tengine, err := xorm.NewEngine(\"sqlite3\", \"app.db\")\n\tif err != nil {\n\t\treturn\n\t}\n\tengine.Sync(new(User))\n}\n"
+	root := t.TempDir()
+	writeFiles(t, root, map[string]string{"go.mod": "module example.com/app\n", "main.go": main})
+	extraction := extract(t, root, map[string]any{})
+	if !reflect.DeepEqual(labels(extraction, "table"), []string{"user"}) || extraction["metadata"].(map[string]any)["framework"] != "xorm" {
+		t.Errorf("%v", extraction)
+	}
+	// The application's own Sync beside it still registers nothing.
+	root = t.TempDir()
+	writeFiles(t, root, proxy(map[string]string{"main.go": main}))
+	extraction = extract(t, root, map[string]any{})
+	sources := extraction["metadata"].(map[string]any)["sources"]
+	if !reflect.DeepEqual(labels(extraction, "table"), []string{"user"}) || !reflect.DeepEqual(sources, []any{"main.go"}) {
+		t.Errorf("%v %v", labels(extraction, "table"), sources)
+	}
+}
+
 // scratch is a copy of the fixture, below prefix, with changes (path to text) written over it.
 func scratch(t *testing.T, fixture, prefix string, changes map[string]string) string {
 	t.Helper()

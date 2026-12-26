@@ -1,8 +1,9 @@
 package goorm
 
 // What a Go file says about its models: its package and imports, its struct types and their fields, the TableName()
-// methods that name their tables, the calls that register models with an ORM, and the naming the ORM is configured
-// with.
+// methods that name their tables, the calls that may register models with an ORM or configure its naming, each with
+// the expression it's called on, and the names it gives the ORM's values. Which of those calls are made on the ORM is
+// decided across files, by the proof (proof.go).
 
 import (
 	"strings"
@@ -25,8 +26,8 @@ func (o ORM) Name() string {
 }
 
 // registrations are the calls that register models, and the ORM each is: xorm's RegisterModel (Gitea's
-// db.RegisterModel wraps it), Sync and Sync2, and GORM's AutoMigrate. Any call of one of these names is read as one,
-// whatever it is called on.
+// db.RegisterModel wraps it), Sync and Sync2, and GORM's AutoMigrate. A call counts only when the proof shows it's made
+// on that ORM.
 var registrations = map[string]ORM{
 	"RegisterModel": Xorm,
 	"Sync":          Xorm,
@@ -105,15 +106,57 @@ type File struct {
 	Imports map[string]string
 	Structs []Struct
 	// TableNames are the TableName() methods returning a string literal, by receiver type.
-	TableNames    map[string]TableName
+	TableNames map[string]TableName
+	// Registrations are the models of the calls made on the ORM, by the files stage's proof.
 	Registrations []Registration
 	// UnnamedRegistries are the lines of RegisterModel calls whose arguments name no model as new(T), &T{} or T{} (a
-	// slice or a variable): the code still keeps its list of models.
+	// slice or a variable): the code still keeps its list of models. By the proof, as Registrations are.
 	UnnamedRegistries []int
-	// Mappers are the xorm name mappers it configures, in order.
+	// Mappers are the xorm name mappers it configures on an xorm engine or session, in order, by the proof.
 	Mappers []MapperCall
-	// SingularTables is whether it configures GORM's naming with SingularTable: true.
+	// SingularTables is whether it configures GORM's naming with a schema.NamingStrategy{SingularTable: true}.
 	SingularTables bool
+
+	// calls are the calls that may register models or set xorm's mappers, made on the ORM or not.
+	calls []call
+	// bindings are the names it binds, each in its scope: variables, parameters and receivers declared with a type
+	// (`x *xorm.Engine`, `s *Store`), and names assigned (`db, err := gorm.Open(…)`, `sess := x.NewSession()`).
+	bindings []binding
+	// blocks are each block's enclosing block (packageScope for the package), by the block's index: where a name bound
+	// in a block is seen, and which bindings hide which.
+	blocks []int
+	// functions and methods are the first result type of each function it declares, by name, and of each method, by
+	// its receiver's type and its name.
+	functions map[string]goType
+	methods   map[[2]string]goType
+	// fields are the type of each struct field it declares, by its struct and its name (an embedded field's is its
+	// type's name).
+	fields map[[2]string]goType
+	// embeds are the ORM type each struct that embeds one embeds, by the struct's name: its methods are the struct's.
+	embeds map[string]ORM
+	// declaresRegistry is whether it declares a RegisterModel function, as a wrapper that keeps the list of xorm
+	// models does.
+	declaresRegistry bool
+}
+
+// call is a call that may register models or set xorm's mappers, as the reader finds it: the proof keeps it only when
+// it's made on the ORM.
+type call struct {
+	// receiver is the expression it's called on, step by step: none for a plain function call (`RegisterModel(…)`);
+	// unfollowed when the reader can't follow it (an index or a type assertion).
+	receiver   []step
+	unfollowed bool
+	// name is the function or method called, and orm the ORM it belongs to.
+	name string
+	orm  ORM
+	// models are the models a registration call names, and mappers the mappers a mapper call names.
+	models  []Registration
+	mappers []MapperCall
+	// scope is the block it's in, and position its name's index in the file's tokens: where the names its receiver
+	// may be are seen.
+	scope    int
+	position int
+	line     int
 }
 
 // ListsModels is whether it calls RegisterModel, keeping a list of its models, whether or not the call names them.
@@ -143,22 +186,41 @@ func Declares(files []File) func(Registration) bool {
 	}
 }
 
-// Read is what the Go source at path declares.
+// Read is what the Go source at path declares. Its Registrations, UnnamedRegistries and Mappers are left to the
+// files stage, which keeps the calls made on the ORM, across the files read.
 func Read(path, source string) File {
 	tokens := tokenize(source)
 	directory := ""
 	if slash := strings.LastIndexByte(path, '/'); slash >= 0 {
 		directory = path[:slash]
 	}
-	file := File{Path: path, Directory: directory, Imports: map[string]string{}, TableNames: map[string]TableName{}}
+	file := File{Path: path, Directory: directory, Imports: map[string]string{}, TableNames: map[string]TableName{},
+		functions: map[string]goType{}, methods: map[[2]string]goType{}, fields: map[[2]string]goType{}, embeds: map[string]ORM{}}
+	visited := newScopes()
+	// groupEnd is the end of the `var (…)` group the tokens are in, whose lines each declare.
+	groupEnd := 0
+	// local are the structs declared inside a function, by their index in file.Structs, with the block each is in and
+	// where.
+	local := map[int]localType{}
 	for index := 0; index < len(tokens); {
 		current := tokens[index]
+		visited.visit(tokens, index)
+		scope := visited.current
+		if current.isIdent("var") && followedBy(tokens, index, '(') {
+			groupEnd = closing(tokens, index+1)
+		}
 		name := current.ident()
 		switch {
 		case name == "import":
 			index = imports(tokens, index+1, file.Imports)
 		case name == "type":
+			first, declared := len(file.Structs), index
 			index = types(tokens, index+1, &file.Structs)
+			if scope != packageScope {
+				for structIndex := first; structIndex < len(file.Structs); structIndex++ {
+					local[structIndex] = localType{block: scope, position: declared}
+				}
+			}
 		// An interface type's methods are declared, not called.
 		case name == "interface" && followedBy(tokens, index, '{'):
 			index = closing(tokens, index+1)
@@ -166,35 +228,43 @@ func Read(path, source string) File {
 			if receiver, table, ok := tableName(tokens, index+1); ok {
 				file.TableNames[receiver] = table
 			}
+			declaredFunction(tokens, index+1, scope, &file)
 			index = declaredName(tokens, index+1)
 		case name != "" && isCall(tokens, index):
-			if orm, ok := registrations[name]; ok {
-				models := registered(tokens, index+2, orm, name == registry)
-				if name == registry && len(models) == 0 {
-					file.UnnamedRegistries = append(file.UnnamedRegistries, current.line)
-				}
-				file.Registrations = append(file.Registrations, models...)
-			} else if target, ok := mapperCalls[name]; ok {
-				for _, mapper := range mappers(tokens, index+2) {
-					file.Mappers = append(file.Mappers, MapperCall{target, mapper})
-				}
+			if found, ok := callAt(tokens, index, name, scope); ok {
+				file.calls = append(file.calls, found)
 			}
 			index++
-		case name == "SingularTable" && isTrueField(tokens, index):
-			file.SingularTables = true
+		case name != "":
+			names(tokens, index, scope, index < groupEnd, &file)
 			index++
 		default:
 			index++
 		}
 	}
+	structFields(&file, local)
+	file.blocks = visited.parents
+	hideLocalTypes(&file, local)
 	return file
 }
 
-// RegistersModels is whether Go source registers a model with xorm or GORM, as this library reads registrations:
-// explore proposes the built-in only where some file does.
-func RegistersModels(source string) bool {
-	file := Read("", source)
-	return len(file.Registrations) > 0 || len(file.UnnamedRegistries) > 0
+// callAt is the call named at at, in scope, when it may register models or set xorm's mappers, with the expression
+// it's called on.
+func callAt(tokens []token, at int, name string, scope int) (call, bool) {
+	found := call{name: name, scope: scope, position: at, line: tokens[at].line}
+	if orm, ok := registrations[name]; ok {
+		found.orm, found.models = orm, registered(tokens, at+2, orm, name == registry)
+	} else if target, ok := mapperCalls[name]; ok {
+		found.orm = Xorm
+		for _, mapper := range mappers(tokens, at+2) {
+			found.mappers = append(found.mappers, MapperCall{target, mapper})
+		}
+	} else {
+		return call{}, false
+	}
+	receiver, followed := receiverOf(tokens, at)
+	found.receiver, found.unfollowed = receiver, !followed
+	return found, true
 }
 
 // followedBy is whether the token after index is the punctuation character.
@@ -222,7 +292,7 @@ func isCall(tokens []token, index int) bool {
 	return followedBy(tokens, index, '(')
 }
 
-// isTrueField is whether SingularTable at index is set to true in a composite literal.
+// isTrueField is whether the field at index is set to true in a composite literal.
 func isTrueField(tokens []token, index int) bool {
 	value, ok := tokenAt(tokens, index+2)
 	return followedBy(tokens, index, ':') && ok && value.isIdent("true")

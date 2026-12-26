@@ -255,12 +255,18 @@ func (r *resolver) resolve(file *File, qualifier, name string) (Key, bool) {
 	return Key{directory, name}, ok
 }
 
-// packageDirectory is the directory of the package an import path names: under the module whose path it starts with
-// (the longest such), else the directory the import path ends with, the longest such.
+// packageDirectory is the directory of the package an import path names, with r's modules and directories.
 func (r *resolver) packageDirectory(path string) (string, bool) {
+	return packageDirectory(path, r.modules, r.sortedDirectories())
+}
+
+// packageDirectory is the directory of the package an import path names: under the module of modules whose path it
+// starts with (the longest such), else the directory of directories (in byte order) the import path ends with, the
+// longest such.
+func packageDirectory(path string, modules []Module, directories []string) (string, bool) {
 	var module *Module
-	for i := range r.modules {
-		candidate := &r.modules[i]
+	for i := range modules {
+		candidate := &modules[i]
 		if (path == candidate.Path || strings.HasPrefix(path, candidate.Path+"/")) && (module == nil || len(candidate.Path) >= len(module.Path)) {
 			module = candidate
 		}
@@ -277,7 +283,7 @@ func (r *resolver) packageDirectory(path string) (string, bool) {
 		}
 	}
 	found, ok := "", false
-	for _, directory := range r.sortedDirectories() {
+	for _, directory := range directories {
 		if directory != "" && (path == directory || strings.HasSuffix(path, "/"+directory)) && (!ok || len(directory) >= len(found)) {
 			found, ok = directory, true
 		}

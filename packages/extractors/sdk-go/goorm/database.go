@@ -106,8 +106,8 @@ func modulePath(text string) (string, bool) {
 }
 
 // ReadFiles is the files stage: the Go sources paths selects (nil for every application source) but those exclude
-// names ([Options], each checked as its input is), and the modules go.mod files declare. A revision that registers no
-// models has no schema.
+// names ([Options], each checked as its input is), the modules go.mod files declare, and which of the sources' calls
+// are made on an ORM. A revision that registers no models has no schema.
 func (d *Database) ReadFiles(paths, exclude []string) error {
 	if paths != nil {
 		if err := checkPaths(paths); err != nil {
@@ -140,6 +140,20 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 		}
 		d.Sources = append(d.Sources, Read(path, source))
 	}
+	for _, path := range files {
+		if path != goMod && !strings.HasSuffix(path, "/"+goMod) {
+			continue
+		}
+		text, err := readSource(d.Request, path)
+		if err != nil {
+			return failing(unreadableSource, path, err)
+		}
+		if module, ok := moduleOf(path, text); ok {
+			d.Modules = append(d.Modules, module)
+		}
+	}
+	// Which of the sources' calls are made on an ORM, across them.
+	prove(d.Sources, d.Modules)
 	d.Registering = registering(d.Sources)
 	// A revision that registers no models (before the application had any) has no schema: decided once every stage
 	// ran, since a stage of a team's own may add the registrations a house wrapper makes.
@@ -162,20 +176,16 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 			}
 		}
 	}
-	for _, path := range files {
-		if path != goMod && !strings.HasSuffix(path, "/"+goMod) {
-			continue
-		}
-		text, err := readSource(d.Request, path)
-		if err != nil {
-			return failing(unreadableSource, path, err)
-		}
-		if module, ok := modulePath(text); ok {
-			directory := strings.TrimRight(strings.TrimSuffix(path, goMod), "/")
-			d.Modules = append(d.Modules, Module{Directory: directory, Path: module})
-		}
-	}
 	return nil
+}
+
+// moduleOf is the module a go.mod file at path declares, and whether it declares one.
+func moduleOf(path, text string) (Module, bool) {
+	module, ok := modulePath(text)
+	if !ok {
+		return Module{}, false
+	}
+	return Module{Directory: strings.TrimRight(strings.TrimSuffix(path, goMod), "/"), Path: module}, true
 }
 
 // ResolveModels is the models stage: each registered model, resolved through its file's imports, as a table named by

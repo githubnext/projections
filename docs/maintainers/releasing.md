@@ -29,6 +29,12 @@ the rule is automatic and needs no manual allowlist:
 - The `[project] version` of the Python extractor SDK, `githubnext-projections`
   (`packages/cli/python/pyproject.toml`): each `pyproject.toml` in `packages/`
   that `.sdks/` names as an SDK's manifest.
+- The `<Version>` of the .NET extractor SDK's packages,
+  `GitHubNext.Projections.*`
+  (`packages/extractors/sdk-dotnet/Directory.Build.props`): each
+  `Directory.Build.props` in `packages/` that `.sdks/` names as an SDK's
+  manifest, which every package under it packs with
+  ([NuGet publishing](nuget-publishing.md)).
 - Every internal dependency between those packages. Workspaces pin each other to
   the exact release version (`"@githubnext/projections-schemas": "0.1.0"`), as
   do versioned Cargo path dependencies.
@@ -232,11 +238,12 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk`. Once all checks pass, it pauses at **Release
-   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
-   until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and draft the `v0.2.0` GitHub release with its
-   [notes](#release-notes), which dist's announce job publishes containing:
+   `@githubnext/projections-sdk` and the .NET extractor SDK's packages. Once all
+   checks pass, it pauses at **Release approval / Approve and attest**
+   (`release-approval.yml`, a dist publish job) until a `release` environment
+   reviewer approves it. Only after approval does it attest the assets and draft
+   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
+   announce job publishes containing:
 
    | Asset                                                           | What                                                                      |
    | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -246,6 +253,7 @@ first release:
    | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API      |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
+   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
 
    Every asset receives an attestation in the approved job, and dist also
@@ -286,6 +294,11 @@ first release:
    with Vite alone (confirming React isn't bundled), and a renderer scaffolded
    by the release CLI against the release URL.
 
+   The `.nupkg` files are packed deterministically from the release's commit
+   with the .NET helper the CLI embeds, held to the contents and metadata
+   `packages/extractors/sdk-dotnet/packages.json` records, and installed from a
+   local folder source by a project outside the repository before they are
+   attached ([NuGet publishing](nuget-publishing.md)).
    `githubnext-projections-maven-<version>.zip` holds the Java extractor SDK's
    artifacts (`com.githubnext.projections:projections-extractor`,
    `projections-extractor-testing` and `projections-spring`) in a Maven
@@ -298,9 +311,10 @@ first release:
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
-   ([npm publishing](npm-publishing.md)), tag the Go extractor SDK, and — for
-   stable releases — advance the major-version tag (`v0`) that
-   `uses: githubnext/projections@v0` tracks.
+   ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
+   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
+   extractor SDK, and — for stable releases — advance the major-version tag
+   (`v0`) that `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

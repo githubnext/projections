@@ -111,11 +111,12 @@ impl Postgres {
                 count: 0,
             })
             .collect();
-        assert!(
-            servers.is_empty() || runs(&program("psql")),
-            "{URL} names a server, but psql isn't found (on PATH, or in {BIN})"
-        );
         servers
+    }
+
+    /// Whether `psql`, which a server a URL names needs alone, runs.
+    pub fn psql_runs() -> bool {
+        runs(&program("psql"))
     }
 
     /// A server of the test's own, started in a temporary directory.

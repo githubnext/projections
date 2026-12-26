@@ -120,16 +120,33 @@ fn name(ident: &Ident) -> String {
     format!("\"{}\"", ident.value.to_lowercase().replace('"', "\"\""))
 }
 
-/// Whether a cast in `engine` is a coercion PostgreSQL adds as it deparses (`(status)::text`, `'a'::character
-/// varying`, `ARRAY[...]::text[]`), which is dropped: a cast to a type without modifiers. One with modifiers
-/// (`::char(1)`, `::numeric(5,2)`) can change the value, so it stays and is compared, as does every cast in SQLite
-/// (`CAST('1' AS INTEGER)` is an integer, `'1'` text). An explicit cast without modifiers (`::integer`) is taken for a
-/// coercion too, so a model that loses one isn't caught.
-fn coercion(data_type: &DataType, engine: Engine) -> bool {
+/// Whether a PostgreSQL cast of `operand` is a coercion PostgreSQL adds as it deparses, which is dropped: a cast of a
+/// string (`'a'::text`, `'2020-01-01'::date`, how it writes a constant of a type), or to one of the types it coerces
+/// to on its own (`(status)::text`, `(amount)::numeric`, `ARRAY[...]::text[]`). Either way, a cast with modifiers
+/// (`::char(1)`, `::numeric(5,2)`) can change the value, so it stays and is compared, as does an explicit cast to
+/// another type (`value::integer`) and every cast in SQLite (`CAST('1' AS INTEGER)` is an integer, `'1'` text).
+fn coercion(operand: &Expr, data_type: &DataType, engine: Engine) -> bool {
     // `char` and `bit` alone are one long: a cast to one truncates.
     const SIZED: [&str; 3] = ["char", "character", "bit"];
+    // The types PostgreSQL casts an operand to on its own, to compare or combine it.
+    const IMPLICIT: [&str; 9] = [
+        "text",
+        "character varying",
+        "bpchar",
+        "name",
+        "numeric",
+        "double precision",
+        "timestamp with time zone",
+        "timestamp without time zone",
+        "regclass",
+    ];
     let written = data_type.to_string().to_lowercase();
-    engine == Engine::Postgres && !written.contains('(') && !SIZED.contains(&written.as_str())
+    if engine != Engine::Postgres || written.contains('(') || SIZED.contains(&written.as_str()) {
+        return false;
+    }
+    let string = matches!(operand, Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)));
+    let element = written.trim_end_matches("[]");
+    string || IMPLICIT.contains(&postgres_type(element).as_str()) || IMPLICIT.contains(&element)
 }
 
 /// Whether a PostgreSQL type is a number's, so a quoted number cast to it (`'-1'::integer`, which is how PostgreSQL
@@ -155,7 +172,7 @@ fn number(text: &str) -> Option<String> {
 fn bare(expression: &Expr, engine: Engine) -> &Expr {
     match expression {
         Expr::Nested(inner) => bare(inner, engine),
-        Expr::Cast { expr, data_type, .. } if coercion(data_type, engine) => bare(expr, engine),
+        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, engine), data_type, engine) => bare(expr, engine),
         other => other,
     }
 }
@@ -173,7 +190,7 @@ fn print(expression: &Expr, engine: Engine) -> String {
         {
             quoted_number(bare(expr, engine)).unwrap_or_default()
         }
-        Expr::Cast { data_type, .. } if coercion(data_type, engine) => print(bare(expression, engine), engine),
+        Expr::Cast { expr, data_type, .. } if coercion(bare(expr, engine), data_type, engine) => print(bare(expression, engine), engine),
         Expr::Cast { expr, data_type, .. } => {
             let data_type = match engine {
                 Engine::Postgres => postgres_type(&data_type.to_string()),
@@ -342,6 +359,9 @@ mod tests {
         assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
         assert_ne!(postgres("length(code::char(1))"), postgres("length(code::text)"));
         assert_ne!(postgres("length(code::char)"), postgres("length(code::text)"));
+        assert_ne!(postgres("(value)::integer > 0"), postgres("value > 0"));
+        same("((value)::integer > 0)", "value::integer > 0");
+        same("((code)::text = 'a'::text)", "code = 'a'");
         assert_ne!(postgres("'1'::text"), postgres("1"));
         assert_eq!(
             canonical_default("'001'", Engine::Postgres, "integer"),

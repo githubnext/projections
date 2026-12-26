@@ -1,14 +1,14 @@
 //! Expressions (checks, defaults, generated columns, index predicates and expressions) as both sides compare them:
 //! parsed, then printed with every operation in parentheses, so grouping that changes the meaning stays and grouping
-//! that doesn't (PostgreSQL's parentheses around each operation it deparses) goes. Casts are dropped, PostgreSQL's
-//! `x = ANY (ARRAY[...])` is `x IN (...)` and its `x >= a AND x <= b` stands for `BETWEEN`, a quoted number is the
-//! number, and names are lower-cased; a string (`'renamed'`) stays apart from a name (`"renamed"`). Text that doesn't
-//! parse falls back to [`loose`].
+//! that doesn't (PostgreSQL's parentheses around each operation it deparses) goes. PostgreSQL's casts to a type without
+//! modifiers are dropped ([`coercion`]), PostgreSQL's `x = ANY (ARRAY[...])` is `x IN (...)` and its `x >= a AND x <= b`
+//! stands for `BETWEEN`, a quoted number is the number, and names are lower-cased; a string (`'renamed'`) stays apart
+//! from a name (`"renamed"`). Text that doesn't parse falls back to [`loose`].
 
-use crate::facts::loose;
+use crate::facts::{loose, postgres_type};
 use crate::shape::Engine;
 use projections_extractor_sql_ddl::sqlparser::ast::{
-    BinaryOperator, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, InTarget, UnaryOperator, Value,
+    BinaryOperator, DataType, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, InTarget, UnaryOperator, Value,
 };
 use projections_extractor_sql_ddl::sqlparser::dialect::{Dialect, PostgreSqlDialect, SQLiteDialect};
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
@@ -68,12 +68,21 @@ fn name(ident: &Ident) -> String {
     ident.value.to_lowercase()
 }
 
-/// `expression` without the parentheses around it, and in PostgreSQL its casts, which it adds as it deparses; a cast
-/// in SQLite stays, since it changes what the expression is (`CAST('1' AS INTEGER)` is an integer, `'1'` text).
+/// Whether a cast in `engine` is a coercion PostgreSQL adds as it deparses (`(status)::text`, `'a'::character
+/// varying`, `ARRAY[...]::text[]`), which is dropped: a cast to a type without modifiers. One with modifiers
+/// (`::char(1)`, `::numeric(5,2)`) can change the value, so it stays and is compared, as does every cast in SQLite
+/// (`CAST('1' AS INTEGER)` is an integer, `'1'` text). An explicit cast without modifiers (`::integer`) is taken for a
+/// coercion too, so a model that loses one isn't caught.
+fn coercion(data_type: &DataType, engine: Engine) -> bool {
+    engine == Engine::Postgres && !data_type.to_string().contains('(')
+}
+
+/// `expression` without the parentheses around it, or the coercions ([`coercion`]).
 fn bare(expression: &Expr, engine: Engine) -> &Expr {
-    match (expression, engine) {
-        (Expr::Nested(inner), _) | (Expr::Cast { expr: inner, .. }, Engine::Postgres) => bare(inner, engine),
-        (other, _) => other,
+    match expression {
+        Expr::Nested(inner) => bare(inner, engine),
+        Expr::Cast { expr, data_type, .. } if coercion(data_type, engine) => bare(expr, engine),
+        other => other,
     }
 }
 
@@ -84,10 +93,14 @@ fn binary(left: &str, op: &str, right: &str) -> String {
 fn print(expression: &Expr, engine: Engine) -> String {
     match expression {
         Expr::Nested(_) => print(bare(expression, engine), engine),
-        Expr::Cast { expr, data_type, .. } => match engine {
-            Engine::Postgres => print(bare(expression, engine), engine),
-            Engine::Sqlite => format!("cast({} as {})", print(expr, engine), data_type.to_string().to_lowercase()),
-        },
+        Expr::Cast { expr, data_type, .. } if coercion(data_type, engine) => print(bare(expression, engine), engine),
+        Expr::Cast { expr, data_type, .. } => {
+            let data_type = match engine {
+                Engine::Postgres => postgres_type(&data_type.to_string()),
+                Engine::Sqlite => data_type.to_string().to_lowercase(),
+            };
+            format!("cast({} as {data_type})", print(expr, engine))
+        }
         Expr::Array(array) => {
             let items: Vec<String> = array.elem.iter().map(|item| print(item, engine)).collect();
             format!("array[{}]", items.join(", "))
@@ -214,6 +227,7 @@ mod tests {
         same("'-1'::integer", "-1");
         same("'It''s'::text", "'It''s'");
         same("CURRENT_TIMESTAMP", "current_timestamp");
+        same("length((code)::character(1))", "length(code::char(1))");
         assert_eq!(
             canonical_list("ARRAY[a, b]", Engine::Postgres),
             canonical_list("(ARRAY[a, b])", Engine::Postgres)
@@ -225,6 +239,7 @@ mod tests {
         let postgres = |text| canonical(text, Engine::Postgres);
         assert_ne!(postgres("(a OR b) AND c"), postgres("a OR (b AND c)"));
         assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
+        assert_ne!(postgres("length(code::char(1))"), postgres("length(code::text)"));
         assert_ne!(
             postgres("CASE WHEN (a OR b) AND c THEN 1 ELSE 0 END"),
             postgres("CASE WHEN a OR (b AND c) THEN 1 ELSE 0 END")

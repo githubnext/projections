@@ -42,3 +42,6 @@ export const MEBIBYTE = KIBIBYTE * KIBIBYTE
  * inside the 4,096 characters of an extractor's stderr that the runner shows.
  */
 export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
+
+/** The mode of the result file an extractor publishes ([publish.ts](./publish.ts)): read and written by its owner alone. */
+export const RESULT_FILE_MODE = 0o600

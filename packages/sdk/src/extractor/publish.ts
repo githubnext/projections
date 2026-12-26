@@ -3,6 +3,7 @@
 // prints can mix with it; else to stdout, as the runner reads it from an extractor that doesn't publish one.
 import {closeSync, openSync, renameSync} from 'node:fs'
 import {isAbsolute} from 'node:path'
+import {RESULT_FILE_MODE} from './constants.ts'
 import {shared} from './shared.ts'
 import {writeAll} from './stdout.ts'
 
@@ -33,7 +34,7 @@ export function publish(text: string): void {
     return
   }
   const temporary = `${target.file}.tmp`
-  const fd = openSync(temporary, 'wx', 0o600)
+  const fd = openSync(temporary, 'wx', RESULT_FILE_MODE)
   try {
     writeAll(fd, text)
   } finally {

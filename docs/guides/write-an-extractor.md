@@ -397,13 +397,12 @@ schema, `database/v0` drawn by the
 [`database` renderer](../builtins/renderers/database.md#the-extraction-it-reads),
 with tables, their columns, keys, foreign keys and enums. Last, `main` runs
 `extract` as the process Projections starts: the request on stdin, the
-extraction published to the file the request names (on stdout, for an older
-runner), or a failure report that Projections shows as the reason.
+extraction or failure report to a file (stdout is only log; use `log()`).
 
 ```ts
 import {request as stdinRequest, result} from '@githubnext/projections-sdk/extractor'
 
-/** Runs as an extractor process: the request on stdin, the extraction (or a failure report) published as the request says. */
+/** Runs as an extractor process: the request on stdin, the extraction (or a failure report) published. */
 export async function main(compose: Compose = defaults, request: Request = stdinRequest): Promise<void> {
   result(await extract(request, compose))
 }
@@ -415,16 +414,6 @@ import {main} from './turbo.ts'
 
 await main()
 ```
-
-### Print what you like, and log with `log`
-
-`result()` publishes the extraction to a file the request names, not to stdout,
-so a `console.log()` in your code or in a module the schema imports can't break
-the JSON Projections reads. Stdout is just log now, kept in the run's log beside
-stderr. To write diagnostics on purpose, use `log`, which always writes to
-stderr: `log('Read %d task files', files.length)`. Something the person reading
-the projection should see is a warning: `warn('turbo.json has no tasks')`, which
-travels in the extraction and is shown with it.
 
 ### Say why it failed
 

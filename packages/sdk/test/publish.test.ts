@@ -20,7 +20,7 @@ function extract(script: string, maxBytes = 10_000) {
       {encoding: 'utf8', input: JSON.stringify(request), timeout: 10_000},
     )
     const published: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
-    return {status: child.status, stdout: child.stdout, stderr: child.stderr, published, left: fs.readdirSync(directory).sort()}
+    return {status: child.status, stdout: child.stdout, stderr: child.stderr, published, left: fs.readdirSync(directory).toSorted()}
   } finally {
     fs.rmSync(directory, {recursive: true, force: true})
   }
@@ -46,8 +46,9 @@ test('a failure is published to the result file', () => {
 test('an extraction over the bound is published as a failure saying so', () => {
   const ran = extract(`result({entities: [${JSON.stringify(entity)}]})`, 20)
   assert.equal(ran.status, 1)
-  const summary = (ran.published as {failure: {summary: string}}).failure.summary
-  assert.match(summary, /^The extraction is \d+ bytes, more than the 20 the runner reads; raise execution\.maxOutputBytes/u)
+  const published: unknown = ran.published
+  const summary = typeof published === 'object' && published !== null && 'failure' in published ? JSON.stringify(published.failure) : ''
+  assert.match(summary, /^\{"summary":"The extraction is \d+ bytes, more than the 20 the runner reads; raise execution\.maxOutputBytes/u)
   assert.deepEqual(ran.left, ['extraction.json'])
 })
 

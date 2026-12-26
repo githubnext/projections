@@ -58,8 +58,9 @@ function messagePattern(name, maxBytes) {
 /** The document the extractor published in the case's result file, or why there is none to read. */
 function published(file) {
   const left = readdirSync(dirname(file)).toSorted()
-  if (!isDeepStrictEqual(left, [RESULT_NAME]))
+  if (!isDeepStrictEqual(left, [RESULT_NAME])) {
     return {why: `expected only ${RESULT_NAME} in the result's directory, got ${JSON.stringify(left)}`}
+  }
   if (!lstatSync(file).isFile()) return {why: 'expected the result to be a regular file'}
   const text = readFileSync(file, 'utf8')
   try {

@@ -21,8 +21,7 @@ function referenced(node: ts.Node): {node: ts.TypeReferenceNode | ts.ExpressionW
 }
 
 /** Type nodes that don't give a base its members: a type literal's or function type's own members, which have theirs. */
-const ownShape = (node: ts.Node): boolean =>
-  ts.isTypeLiteralNode(node) || ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node) || ts.isMappedTypeNode(node)
+const ownShape = (node: ts.Node): boolean => ts.isTypeLiteralNode(node) || ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node)
 
 /** The type nodes a declaration's members come from: a class's or interface's `extends`, a type alias's right side. */
 function shapeNodes(declaration: ts.Declaration): readonly ts.Node[] {
@@ -54,6 +53,9 @@ class Reach {
   /** What a type node and the types it names reach that didn't resolve. */
   within(node: ts.Node): Unresolved[] {
     if (ownShape(node)) return []
+    // A mapped type's keys come from its constraint (and `as` clause): one that didn't resolve leaves its members
+    // missing. Its value type is each member's own, marked where it's written.
+    if (ts.isMappedTypeNode(node)) return [node.typeParameter.constraint, node.nameType].flatMap(part => (part ? this.within(part) : []))
     const reference = referenced(node)
     const here = reference ? this.at(reference.node, reference.name) : []
     const below: Unresolved[] = []

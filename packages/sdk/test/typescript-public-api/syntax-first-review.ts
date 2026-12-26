@@ -58,6 +58,11 @@ export function make(box: Box, label${required ? '' : '?'}: string): void {}
 
 const keyed = `import {key} from '@fixture/base'
 export interface API { [key](): void; name: string }
+export interface Reader { get [key](): string }
+export class Store {
+  get [key](): string { return '' }
+  set [key](value: string) {}
+}
 `
 
 /** `export {… as Client} from './missing.js'`, as `clause` writes it. */
@@ -114,10 +119,41 @@ export const REVIEW_FIXTURES: readonly Fixture[] = [
     files: pkg('@fixture/keyed', keyed),
     checked: 'fails',
     syntaxFirst: 'extracts',
-    // By its key as written, as with the dependency, never an index signature.
-    ids: {'.': ['API', 'API:instance:[ key ]', 'API:instance:name']},
-    marked: {'API:instance:[ key ]': ['key']},
-    signatures: {'API:instance:[ key ]': '[ key ](): void'},
+    // By its key as written, as with the dependency, never an index signature; a getter as a property it reads, a
+    // setter beside it making it writable.
+    ids: {
+      '.': [
+        'API',
+        'API:instance:[ key ]',
+        'API:instance:name',
+        'Reader',
+        'Reader:instance:[ key ]',
+        'Store',
+        'Store:constructor',
+        'Store:instance:[ key ]',
+      ],
+    },
+    marked: {'API:instance:[ key ]': ['key'], 'Reader:instance:[ key ]': ['key'], 'Store:instance:[ key ]': ['key']},
+    signatures: {
+      'API:instance:[ key ]': '[ key ](): void',
+      'Reader:instance:[ key ]': 'readonly [ key ]: string',
+      'Store:instance:[ key ]': '[ key ]: string',
+    },
+  },
+  {
+    id: 'mapped-base-from-a-missing-dependency',
+    title: "An interface extends a mapped type whose keys come from a dependency that isn't installed",
+    files: pkg(
+      '@fixture/labels',
+      `import type {Names} from '@fixture/base'
+type Mapped = { [K in Names]: string }
+export interface Labels extends Mapped { own: string }
+`,
+    ),
+    checked: 'fails',
+    syntaxFirst: 'extracts',
+    ids: {'.': ['Labels', 'Labels:instance:own']},
+    marked: {Labels: ['Names']},
   },
   {
     id: 'renamed-re-export-from-a-missing-module',
@@ -197,7 +233,7 @@ export const COMPARISONS: readonly Comparison[] = [
     title: 'The dependency that supplies a unique symbol key goes missing: the member is uncertain, no index is added',
     before: pkg('@fixture/keyed', keyed, dependency),
     after: pkg('@fixture/keyed', keyed),
-    changes: {'.:API:instance:[ key ]': 'unknown'},
+    changes: {'.:API:instance:[ key ]': 'unknown', '.:Reader:instance:[ key ]': 'unknown', '.:Store:instance:[ key ]': 'unknown'},
   },
   {
     id: 'requested-name-changed',

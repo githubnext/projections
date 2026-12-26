@@ -17,6 +17,17 @@ export interface UnresolvedKey {
   /** What didn't resolve: the key's expression as written (`key`, `symbols.key`). */
   readonly key: string
   readonly static: boolean
+  /** Whether it can only be read: `readonly`, or a getter no setter beside it pairs with. */
+  readonly readonly: boolean
+  /** The type its value is written with: a property's annotation, a getter's return, a setter's parameter's. */
+  readonly written: ts.TypeNode | undefined
+}
+
+/** The type a member's value is written with, if it writes one (a method's is its signature, read apart). */
+function writtenType(member: ts.ClassElement | ts.TypeElement): ts.TypeNode | undefined {
+  if (ts.isPropertySignature(member) || ts.isPropertyDeclaration(member) || ts.isGetAccessor(member)) return member.type
+  else if (ts.isSetAccessor(member)) return member.parameters[0]?.type
+  else return undefined
 }
 
 /** The members of a declaration's own body, a class's or an interface's. */
@@ -27,12 +38,23 @@ function ownMembers(declaration: ts.Declaration): readonly (ts.ClassElement | ts
 
 /** The members `symbol`'s declarations key by a value whose type didn't resolve. */
 export function unresolvedKeys(checker: ts.TypeChecker, symbol: ts.Symbol): readonly UnresolvedKey[] {
-  return (symbol.declarations ?? []).flatMap(ownMembers).flatMap((member): UnresolvedKey[] => {
+  const keyed = (symbol.declarations ?? []).flatMap(ownMembers).flatMap(member => {
     const {name} = member
     if (name === undefined || !ts.isComputedPropertyName(name)) return []
     if (!unresolvedType(checker.getTypeAtLocation(name.expression))) return []
-    return [
-      {member, name, label: computedName(name), key: entityText(name.expression), static: declares(member, ts.SyntaxKind.StaticKeyword)},
-    ]
+    return [{member, name, label: computedName(name), static: declares(member, ts.SyntaxKind.StaticKeyword)}]
   })
+  // A getter and a setter for one key are one member, as the checker reads them: by the getter, which a setter makes
+  // writable.
+  const side = (item: (typeof keyed)[number]): string => `${item.static ? 'static' : 'instance'} ${item.label}`
+  const getters = new Set(keyed.filter(item => ts.isGetAccessor(item.member)).map(side))
+  const setters = new Set(keyed.filter(item => ts.isSetAccessor(item.member)).map(side))
+  return keyed
+    .filter(item => !ts.isSetAccessor(item.member) || !getters.has(side(item)))
+    .map(item => ({
+      ...item,
+      key: entityText(item.name.expression),
+      readonly: declares(item.member, ts.SyntaxKind.ReadonlyKeyword) || (ts.isGetAccessor(item.member) && !setters.has(side(item))),
+      written: writtenType(item.member),
+    }))
 }

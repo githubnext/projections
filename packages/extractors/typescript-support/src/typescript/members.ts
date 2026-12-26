@@ -8,6 +8,7 @@ import {unresolvedType} from './errors.js'
 import {annotation} from './written.js'
 import {memberWriting} from './mapped.js'
 import {unresolvedKeys, type UnresolvedKey} from './unresolved-keys.js'
+import {unresolvedBases} from './bases.js'
 
 interface Member {
   symbol: ts.Symbol
@@ -96,10 +97,11 @@ export class MemberNodes {
     if (isAlias) return
     const keyed = this.render.syntaxFirst ? unresolvedKeys(this.checker, symbol) : []
     for (const item of keyed) this.unresolvedKey(exportId, declaration, item, named)
+    const unknownShape = (): boolean => keyed.length > 0 || unresolvedBases(this.checker, symbol).length > 0
     for (const index of this.checker.getIndexInfosOfType(declared)) {
-      // Syntax first, a base that didn't resolve gives every key an index of no type, and a key that didn't resolve one
-      // of its member's type: no source declares either.
-      const invented = this.render.syntaxFirst && index.declaration === undefined && (unresolvedType(index.type) || keyed.length > 0)
+      // Syntax first, a base that didn't resolve gives every key an index (of no type, or of a mapped type's value), and
+      // a key that didn't resolve one of its member's type: no source declares any.
+      const invented = this.render.syntaxFirst && index.declaration === undefined && (unresolvedType(index.type) || unknownShape())
       if (!invented && (!callableValue || this.authored(index.declaration))) this.index(exportId, declaration, index)
     }
     const constructors = declared.getConstructSignatures().filter(call => !callableValue || this.authored(signatureDeclaration(call)))
@@ -262,7 +264,7 @@ export class MemberNodes {
     const prefix = `${item.static ? 'static ' : ''}${label}${optional ? '?' : ''}`
     this.render.within(member, () => {
       this.render.markAt(item.name, item.key)
-      const written = ts.isPropertySignature(member) || ts.isPropertyDeclaration(member) ? member.type : undefined
+      const {written} = item
       const call =
         ts.isMethodSignature(member) || ts.isMethodDeclaration(member) ? this.checker.getSignatureFromDeclaration(member) : undefined
       const value = written ? this.checker.getTypeFromTypeNode(written) : this.checker.getTypeAtLocation(member)
@@ -272,11 +274,11 @@ export class MemberNodes {
             contract: facts({...apiKind('method'), ...common, signatures: [this.render.signatureFact(call)]}),
           }
         : {
-            signature: `${prefix}: ${this.render.written(written, new Set()) ?? this.render.type(value)}`,
+            signature: `${item.readonly ? 'readonly ' : ''}${prefix}: ${this.render.written(written, new Set()) ?? this.render.type(value)}`,
             contract: facts({
               ...apiKind('property'),
               ...common,
-              readonly: declares(member, ts.SyntaxKind.ReadonlyKeyword),
+              readonly: item.readonly,
               type: this.render.fact(value, undefined, written),
             }),
           }

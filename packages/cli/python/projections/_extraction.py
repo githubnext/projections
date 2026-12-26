@@ -77,9 +77,11 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     `fields` adds the extraction's optional `metadata`, `volatile`,
     `vocabularies`, `presence` and `missingInputs` (or `missing_inputs`).
     When the extractor checked its subject (`request.subject_exists()`,
-    `request.subject_matches()`), the anchors it lacks are added to
-    `missingInputs`, and `presence` is filled in unless given: `absent` when
-    none exists, which fails if there are items, else `present`.
+    `request.subject_matches()`), `presence` is filled in unless given:
+    `absent` when none of the anchors exists, which fails if there are items,
+    else `present`. The anchors it lacks are added to `missingInputs` when
+    none exists, or when `presence` is given as `absent`: once one exists,
+    those checked beside it aren't missing.
     """
     schema = DEFAULT_SCHEMA if schema is None else schema
     if not isinstance(schema, str) or "/" not in schema:

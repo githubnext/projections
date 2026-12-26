@@ -28,7 +28,7 @@ use projections_extractor_sdk::{Context, extraction, key, read_source, relations
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_sdk::main("flags", |cx: &Context| {
+    projections_extractor_sdk::run("flags", |cx: &Context| {
         let mut entities = vec![];
         let mut relationships = vec![];
         for file in cx.files()?.iter().filter(|file| file.ends_with("flags.txt")) {
@@ -61,7 +61,7 @@ example with tests.
 
 ## What it provides
 
-- `main` and `serve` run the extractor process: read the request, call your
+- `run` and `serve` run the extractor process: read the request, call your
   function, write its extraction, or its error first and then diagnostics on
   stderr with a nonzero exit.
 - `Context`, one invocation built from the request and this process:
@@ -120,8 +120,8 @@ example with tests.
   `run_reporting` leaves out the generic installation advice and `run_json`
   parses its stdout. A failure's summary leads with the `purpose`, which you
   keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. The positional `execute`, `execute_reporting`, `run` and `Context::run`
-  are deprecated and run through it.
+  own. The positional `execute`, `execute_reporting` and `Context::run` are
+  deprecated and run through it.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers.
@@ -147,13 +147,6 @@ example with tests.
   may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
-- With the `hooks` feature, `hooks`: CEL hooks for an extractor's conventions,
-  on the rules interpreter that runs comparator files, linked natively.
-  `hooks::Environment::compile` checks a hook against the declared types of what
-  it sees, and `Hook::evaluate` runs it under a cost budget. A hook can call
-  CEL's functions, the standard library's pure ones and helpers you declare, and
-  nothing that reads files, runs programs or reaches the network. It needs Rust
-  1.86.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a
   golden file. `Context::with_tools`, `with_environment` and `with_files`

@@ -4,6 +4,7 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {
   analyze,
+  build,
   declarations,
   type Definition,
   defaults,
@@ -14,7 +15,7 @@ import {
   members,
   type Options,
   options,
-  run,
+  stripInternal,
   TYPESCRIPT_PUBLIC_API,
   withOptions,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
@@ -62,9 +63,10 @@ test('each stage is made by its factory, and the default composition is made of 
     TYPESCRIPT_PUBLIC_API.EXPORTS,
     TYPESCRIPT_PUBLIC_API.DECLARATIONS,
     TYPESCRIPT_PUBLIC_API.MEMBERS,
+    TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL,
   ]
   assert.deepEqual(
-    [entries(), exportsStage(), declarations(), members()].map(stage => stage.name),
+    [entries(), exportsStage(), declarations(), members(), stripInternal()].map(stage => stage.name),
     names,
   )
   assert.deepEqual(
@@ -97,7 +99,7 @@ test('analyze reads options given by hand as the project reader reads the inputs
 
 test('analyze reads the entry points its options name, as the definition naming them does', async () => {
   const entrypoints = {'.': 'src/ledger.ts'}
-  const named = await run(await analyze(context({}), {entrypoints}), defaults())
+  const named = await build(await analyze(context({}), {entrypoints}), defaults())
   const declared = await extract(context({entrypoints}), defaults)
   assert.deepEqual(named, declared)
   assert.notDeepEqual(named, await extract(context({}), defaults))

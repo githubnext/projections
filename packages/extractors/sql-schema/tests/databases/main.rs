@@ -10,11 +10,11 @@
 //!
 //! SQLite needs the `sqlite3` shell. PostgreSQL needs `initdb`, `pg_ctl` and `psql` (on `PATH`, or in
 //! `PROJECTIONS_SQL_POSTGRES_BIN`): the test starts a server of its own in a temporary directory, listening only on a
-//! Unix socket there, and stops and removes it when it ends. `PROJECTIONS_SQL_POSTGRES_URL` names a throwaway server to
-//! run the cases in as well (another version, say), or alone where the programs to start one are missing; it needs
-//! only `psql`. A missing program skips the test with a message, but with `PROJECTIONS_SQL_DATABASES=1` fails it: CI's
-//! Linux Rust suites set it, with the runner's PostgreSQL and SQLite and the newest PostgreSQL in a container, and its
-//! other jobs, which have no databases, leave the test to that one.
+//! Unix socket there, and stops and removes it when it ends. `PROJECTIONS_SQL_POSTGRES_URL` names throwaway servers,
+//! separated by spaces, to run the cases in as well (other versions, say), or alone where the programs to start one are
+//! missing; they need only `psql`. A missing program skips the test with a message, but with
+//! `PROJECTIONS_SQL_DATABASES=1` fails it: CI's Linux Rust suites set it, with the runner's SQLite and PostgreSQL and
+//! PostgreSQL 16 and 19 in containers, and its other jobs, which have no databases, leave the test to that one.
 
 mod expressions;
 mod facts;
@@ -183,7 +183,7 @@ struct Database {
 }
 
 /// The databases to run `engine`'s cases in: none when the test skips. PostgreSQL's are a server of the test's own and
-/// the one `PROJECTIONS_SQL_POSTGRES_URL` names, each in turn.
+/// those `PROJECTIONS_SQL_POSTGRES_URL` names, each in turn.
 fn databases(engine: Engine) -> Vec<Database> {
     if left_to_another_job(engine) {
         return vec![];
@@ -208,7 +208,7 @@ fn databases(engine: Engine) -> Vec<Database> {
                 None => true,
                 Some(missing) if required() => panic!("postgresql: {missing}, and {REQUIRED}=1 requires it"),
                 Some(missing) if url => {
-                    eprintln!("postgresql: no server of its own ({missing}); only {}'s", postgres::URL);
+                    eprintln!("postgresql: no server of its own ({missing}); only those {} names", postgres::URL);
                     false
                 }
                 Some(missing) => {
@@ -216,9 +216,9 @@ fn databases(engine: Engine) -> Vec<Database> {
                     return vec![];
                 }
             };
-            [own.then(Postgres::start), Postgres::from_url()]
+            own.then(Postgres::start)
                 .into_iter()
-                .flatten()
+                .chain(Postgres::from_urls())
                 .map(|server| {
                     let version = server.version();
                     Database {

@@ -3,7 +3,7 @@
 //! The server is one the test starts and owns (`initdb` and `pg_ctl` in a temporary directory, listening only on a Unix
 //! socket in that directory, never TCP, and stopped and removed when the test ends, a panic included; one left by a test
 //! process that ended without stopping it is stopped and removed by the next run), or a throwaway server [`URL`] names,
-//! on which the test only creates and drops databases of its own; or both, one after the other.
+//! on which the test only creates and drops databases of its own; or several, one after another.
 
 use crate::run::{Ran, output, runs};
 use crate::shape::{Check, Column, Enum, ForeignKey, Index, Shape, Table};
@@ -12,7 +12,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// A `postgresql://` URL of a throwaway server to use instead of starting one.
+/// `postgresql://` URLs of throwaway servers to run the cases in as well, separated by spaces.
 pub const URL: &str = "PROJECTIONS_SQL_POSTGRES_URL";
 
 /// The directory of the PostgreSQL programs (`initdb`, `pg_ctl`, `psql`), when they aren't on `PATH`.
@@ -102,18 +102,22 @@ impl Postgres {
         (!missing.is_empty()).then(|| format!("{} not found (on PATH, or in {BIN}); install PostgreSQL", missing.join(", ")))
     }
 
-    /// The server [`URL`] names, if it names one.
-    pub fn from_url() -> Option<Self> {
-        let url = std::env::var(URL).ok().filter(|url| !url.is_empty())?;
+    /// The servers [`URL`] names, in order.
+    pub fn from_urls() -> Vec<Self> {
+        let urls = std::env::var(URL).unwrap_or_default();
+        let servers: Vec<Self> = urls
+            .split_whitespace()
+            .map(|url| Postgres {
+                server: Server::Url(url.to_owned()),
+                count: 0,
+                scratch: None,
+            })
+            .collect();
         assert!(
-            runs(&program("psql")),
+            servers.is_empty() || runs(&program("psql")),
             "{URL} names a server, but psql isn't found (on PATH, or in {BIN})"
         );
-        Some(Postgres {
-            server: Server::Url(url),
-            count: 0,
-            scratch: None,
-        })
+        servers
     }
 
     /// A server of the test's own, started in a temporary directory.

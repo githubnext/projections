@@ -360,17 +360,18 @@ npm run tools -- test projections-extractor-sql-schema --filter agrees_with_the_
 
 It needs the `sqlite3` shell and PostgreSQL's `initdb`, `pg_ctl` and `psql` on
 `PATH` (or `PROJECTIONS_SQL_POSTGRES_BIN` naming their directory, such as
-`/usr/lib/postgresql/16/bin`). It starts a PostgreSQL server of its own in a
+`/usr/lib/postgresql/18/bin`). It starts a PostgreSQL server of its own in a
 temporary directory, listening only on a Unix socket there, never on a TCP port,
 and stops and removes it when it ends (or, if the test process is killed first,
 on its next run); it never touches another server or database.
-`PROJECTIONS_SQL_POSTGRES_URL` names a throwaway server to run the cases in as
-well, such as another version in a container; the test only creates and drops
-databases of its own in it. A missing program skips the test with a message;
-`PROJECTIONS_SQL_DATABASES=1` makes it fail instead.
+`PROJECTIONS_SQL_POSTGRES_URL` names throwaway servers, separated by spaces, to
+run the cases in as well, such as other versions in containers; the test only
+creates and drops databases of its own in them. A missing program skips the test
+with a message; `PROJECTIONS_SQL_DATABASES=1` makes it fail instead.
 
-In CI, the Linux Rust suites run it on the runner's SQLite and PostgreSQL 16 and
-on PostgreSQL 19, the newest, in a container. The other jobs skip it.
+In CI, the Linux Rust suites run it on the runner's SQLite and PostgreSQL (a
+server the test starts), and on PostgreSQL 16 and 19, the oldest it pins and the
+newest, in containers. The other jobs skip it.
 
 `tests/databases/known-divergences.txt` lists where the model and a database are
 known to disagree, each with why. The list only shrinks: a difference it doesn't

@@ -381,7 +381,8 @@ fn another_package_of_the_repository_is_none_of_the_packages() {
         .collect();
     files.sort();
     let definition = json!({"id": "api", "extractor": ID, "inputs": {
-        "packagePath": "reexports/package",
+        // As the definition may spell it.
+        "packagePath": "./reexports/package/.",
         "symbolGraphPath": "reexports/package.symbols",
         "modules": ["Facade"],
     }});

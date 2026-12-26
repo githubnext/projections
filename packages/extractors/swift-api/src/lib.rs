@@ -101,6 +101,9 @@ impl<'c> Database<'c> {
     /// or the graphs has none.
     pub fn read_graphs(&mut self, package: &str, graphs: &Graphs, modules: Option<&[String]>) -> Result<()> {
         options::check(package, graphs, modules)?;
+        // As the project's files are written (`./package/` is `package`), so it is compared with them.
+        let package = normalized_package(package);
+        let package = package.as_str();
         let (cx, root) = (self.cx, self.cx.root());
         let (imported, declared) = match graphs {
             Graphs::Imported(path) => (true, path.as_str()),
@@ -416,6 +419,12 @@ fn dumped(
         wanted.iter().cloned().collect::<Vec<_>>().join(", ")
     ));
     Ok((graphs, libraries))
+}
+
+/// `package` (`inputs.packagePath`) as the project's files are written: no `.` or empty segment, and `"."` for the root.
+fn normalized_package(package: &str) -> String {
+    let segments: Vec<&str> = package.split('/').filter(|segment| !matches!(*segment, "" | ".")).collect();
+    if segments.is_empty() { ".".to_owned() } else { segments.join("/") }
 }
 
 /// Whether a project file is Swift source: a `.swift` file other than a package manifest (`Package.swift`, or a

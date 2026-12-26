@@ -137,22 +137,67 @@ fn machine_go(cx: &Context, extractor: &str, helper: &Path, environment: &BTreeM
     }
 }
 
-/// The directories holding the examined repository, canonical, which no `go` inside runs ([`resolve`]): its root and
-/// the working checkout, where there are any on disk; with a commit read from Git objects, which has neither, every
-/// working tree of the repository whose objects they are; and the directory the extractor runs in, which is the
-/// repository's in that mode.
-fn repositories(cx: &Context) -> Vec<PathBuf> {
+/// The examined repository, which no `go` or `git` inside runs ([`resolve`]): the directories holding it, canonical
+/// (its root and the working checkout, where there are any on disk; with a commit read from Git objects, which has
+/// neither, the repository's working trees its Git directory names; and the directory the extractor runs in, which is the
+/// repository's in that mode), and in that mode its common Git directory, which every working tree of it leads to.
+fn repositories(cx: &Context) -> Repository {
     let repository = &cx.request()["repository"];
     let mut directories: Vec<PathBuf> = ["root", "checkout"]
         .iter()
         .filter_map(|key| repository[*key].as_str())
         .map(PathBuf::from)
         .collect();
-    if let Some(git) = repository["git"]["directory"].as_str() {
-        directories.extend(working_trees(Path::new(git)));
+    let common = repository["git"]["directory"].as_str().map(PathBuf::from);
+    if let Some(common) = &common {
+        directories.extend(working_trees(common));
     }
     directories.extend(std::env::current_dir());
-    directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect()
+    Repository {
+        directories: directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect(),
+        common: common.and_then(|common| common.canonicalize().ok()),
+    }
+}
+
+/// What holds the examined repository: directories, canonical, and its common Git directory, canonical, when the
+/// revision is read from Git objects.
+struct Repository {
+    directories: Vec<PathBuf>,
+    common: Option<PathBuf>,
+}
+
+impl Repository {
+    /// Whether `file` (as named, or resolved) is in one of its directories, or in a working tree of its Git
+    /// directory: one of the file's directories holds a `.git` that leads there, whatever the working tree is called
+    /// or wherever its Git directory is kept.
+    fn holds(&self, file: &Path) -> bool {
+        if self.directories.iter().any(|directory| file.starts_with(directory)) {
+            return true;
+        }
+        let Some(common) = &self.common else {
+            return false;
+        };
+        file.ancestors()
+            .skip(1)
+            .any(|directory| common_directory(directory).is_some_and(|found| found == *common))
+    }
+}
+
+/// The common Git directory, canonical, that `directory`'s `.git` leads to, if it has one: the directory itself, or
+/// the one a `gitdir:` file names, and then the one its `commondir` names, for a linked working tree.
+fn common_directory(directory: &Path) -> Option<PathBuf> {
+    let dot_git = directory.join(".git");
+    let git_directory = if dot_git.is_dir() {
+        dot_git
+    } else {
+        let text = std::fs::read_to_string(&dot_git).ok()?;
+        directory.join(text.trim().strip_prefix("gitdir:")?.trim())
+    };
+    let common = match std::fs::read_to_string(git_directory.join("commondir")) {
+        Ok(text) => git_directory.join(text.trim()),
+        Err(_) => git_directory,
+    };
+    common.canonicalize().ok()
 }
 
 /// The working trees of the repository whose common Git directory is `common`: the main one, which holds it as its
@@ -187,17 +232,17 @@ fn program_failure(extractor: &str, error: anyhow::Error) -> anyhow::Error {
     )
 }
 
-/// The first file named `program` on `path` outside `repositories` (canonical directories), as an absolute path. One
+/// The first file named `program` on `path` outside `repository`, as an absolute path. One
 /// inside, or linking into one, is passed over, so a `go` the repository holds never runs. As `python-support` resolves
 /// the machine's Python.
-fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
-    resolve_from(program, path, repositories, &std::env::current_dir()?)
+fn resolve(program: &str, path: Option<&str>, repository: &Repository) -> Result<PathBuf> {
+    resolve_from(program, path, repository, &std::env::current_dir()?)
 }
 
 /// [`resolve`], with `path`'s relative directories found from `base`.
-fn resolve_from(program: &str, path: Option<&str>, repositories: &[PathBuf], base: &Path) -> Result<PathBuf> {
+fn resolve_from(program: &str, path: Option<&str>, repository: &Repository, base: &Path) -> Result<PathBuf> {
     let found = on_path(program, path, base);
-    match found.iter().find(|file| !inside(file, repositories)) {
+    match found.iter().find(|file| !inside(file, repository)) {
         Some(file) => Ok(file.clone()),
         None if found.is_empty() => bail!("{program} isn't on PATH"),
         None => bail!(
@@ -207,9 +252,9 @@ fn resolve_from(program: &str, path: Option<&str>, repositories: &[PathBuf], bas
     }
 }
 
-/// Whether `file`, as it is named, as its directory resolves through links or as it resolves itself, is inside one of
-/// `repositories`.
-fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
+/// Whether `file`, as it is named, as its directory resolves through links or as it resolves itself, is in
+/// `repository`.
+fn inside(file: &Path, repository: &Repository) -> bool {
     let canonical = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
     let directory = file
         .parent()
@@ -219,7 +264,7 @@ fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
     [Some(file.to_path_buf()), directory, Some(canonical)]
         .iter()
         .flatten()
-        .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
+        .any(|file| repository.holds(file))
 }
 
 /// Every file named `program` (or, on Windows, `program.exe`) that may run in the directories of `path`, in order, a
@@ -287,6 +332,38 @@ mod tests {
     }
 
     #[test]
+    fn every_working_tree_of_a_separate_git_directory_is_the_repositorys() {
+        let scratch = Scratch::temporary("go-separate").unwrap();
+        let base = scratch.0.canonicalize().unwrap();
+        // A Git directory kept apart from its main checkout, and a linked working tree of it.
+        let store = base.join("store.git");
+        fs::create_dir_all(store.join("worktrees/linked")).unwrap();
+        fs::write(store.join("worktrees/linked/commondir"), "../..\n").unwrap();
+        for (tree, gitdir) in [("checkout", store.clone()), ("linked", store.join("worktrees/linked"))] {
+            fs::create_dir_all(base.join(tree)).unwrap();
+            fs::write(base.join(tree).join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
+        }
+        for directory in ["checkout/bin", "checkout/app/bin", "linked/bin", "elsewhere"] {
+            fs::create_dir_all(base.join(directory)).unwrap();
+            script(&base.join(directory).join("go"));
+        }
+        let repository = Repository {
+            directories: vec![],
+            common: Some(store.canonicalize().unwrap()),
+        };
+        // The main checkout, a nested project in it and the linked working tree hold the repository's `go`.
+        for directory in ["checkout/bin", "checkout/app/bin", "linked/bin"] {
+            assert!(inside(&base.join(directory).join("go"), &repository), "{directory}");
+        }
+        assert!(!inside(&base.join("elsewhere/go"), &repository));
+        let path = std::env::join_paths([base.join("checkout/bin"), base.join("linked/bin"), base.join("elsewhere")]).unwrap();
+        assert_eq!(
+            resolve_from("go", path.to_str(), &repository, &base).unwrap(),
+            base.join("elsewhere/go")
+        );
+    }
+
+    #[test]
     fn a_go_inside_the_repository_is_passed_over() {
         let scratch = Scratch::temporary("go-resolve").unwrap();
         let base = scratch.0.canonicalize().unwrap();
@@ -296,7 +373,10 @@ mod tests {
         fs::create_dir_all(&tools).unwrap();
         script(&repository.join("bin/go"));
         script(&tools.join("go"));
-        let repositories = [repository.clone()];
+        let repositories = Repository {
+            directories: vec![repository.clone()],
+            common: None,
+        };
         let path = std::env::join_paths([repository.join("bin"), tools.clone()]).unwrap();
         assert_eq!(resolve_from("go", path.to_str(), &repositories, &base).unwrap(), tools.join("go"));
         let only = std::env::join_paths([repository.join("bin")]).unwrap();

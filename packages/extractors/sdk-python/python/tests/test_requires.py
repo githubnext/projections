@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, _split_path, resolve
+from projections_python.api.interpreter import InterpreterError, _checkouts, _split_path, resolve
 from projections_python.api.requires import Requirement, declared, oldest, unmet
 
 
@@ -119,6 +119,23 @@ class InterpreterTest(unittest.TestCase):
                 os.symlink(repository, os.path.join(scratch, "alias"))
                 with self.assertRaises(InterpreterError):
                     resolve("python3", os.path.join(scratch, "alias", ".venv", "bin"), repositories)
+
+    def test_a_git_directorys_checkouts_are_its_superprojects_its_core_worktree_and_its_linked_worktrees(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            parent = os.path.join(scratch, "parent")
+            # A submodule's Git directory, in its superproject's .git, names its own checkout as core.worktree.
+            module = os.path.join(parent, ".git", "modules", "child")
+            os.makedirs(os.path.join(module, "worktrees", "linked"))
+            with open(os.path.join(module, "config"), "wb") as file:
+                file.write(b"[core]\n\tbare = false\n\tworktree = ../../../child\n")
+            # A linked worktree, whose path Git writes as it is, any bytes on Unix.
+            name = b"else\xffwhere" if os.name != "nt" else b"elsewhere"
+            elsewhere = os.path.join(os.fsencode(scratch), name)
+            with open(os.path.join(module, "worktrees", "linked", "gitdir"), "wb") as file:
+                file.write(os.path.join(elsewhere, b".git") + b"\n")
+            self.assertEqual(
+                _checkouts(module), [parent, os.path.join(module, "../../../child"), os.fsdecode(elsewhere)]
+            )
 
     def test_a_windows_search_path_drops_its_quotes_as_rust_does(self):
         self.assertEqual(

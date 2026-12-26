@@ -47,32 +47,59 @@ def resolve(program: str, path: str | None, repositories: list[str]) -> str:
 
 def repositories(request: dict) -> list[str]:
     """The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-    on disk, and, for a commit read from Git objects, which has neither, its Git directory, the working tree holding it
-    and its linked worktrees, one of which the run may have started in. No interpreter inside them runs (`resolve`)."""
+    on disk, and, for a commit read from Git objects, which has neither, its Git directory and every checkout of it, one
+    of which the run may have started in. No interpreter inside them runs (`resolve`)."""
     repository = request.get("repository") or {}
     directories = [repository.get(key) for key in ("root", "checkout")]
     git = (repository.get("git") or {}).get("directory")
     if isinstance(git, str):
         directories.append(git)
-        if os.path.basename(os.path.normpath(git)) == ".git":
-            directories.append(os.path.dirname(os.path.normpath(git)))
-        directories.extend(_linked_worktrees(git))
+        directories.extend(_checkouts(git))
     return [os.path.realpath(directory) for directory in directories if isinstance(directory, str) and os.path.exists(directory)]
 
 
-def _linked_worktrees(git: str) -> list[str]:
-    """The working trees of the Git directory `git`'s linked worktrees: each `worktrees/<name>/gitdir` names the `.git`
-    file at the top of one."""
-    worktrees = os.path.join(git, "worktrees")
+def _checkouts(git: str) -> list[str]:
+    """The checkouts of the Git directory `git`: the one holding the `.git` it is in or under (a submodule's is in its
+    superproject's `.git/modules`), the one its `core.worktree` names (a submodule's own), and its linked worktrees (each
+    `worktrees/<name>/gitdir` names the `.git` file at the top of one). Paths are read as bytes, which on Unix may be any."""
     found = []
+    at = os.path.normpath(git)
+    while os.path.basename(at) and os.path.basename(at) != ".git":
+        at = os.path.dirname(at)
+    if os.path.basename(at) == ".git":
+        found.append(os.path.dirname(at))
+    worktree = _core_worktree(_read(os.path.join(git, "config")))
+    if worktree is not None:
+        found.append(os.path.join(git, worktree))
+    worktrees = os.path.join(git, "worktrees")
     for name in sorted(os.listdir(worktrees)) if os.path.isdir(worktrees) else []:
-        try:
-            with open(os.path.join(worktrees, name, "gitdir"), encoding="utf-8") as file:
-                named = file.read().strip()
-        except OSError:
-            continue
-        found.append(os.path.dirname(os.path.join(worktrees, name, named)))
+        named = _read(os.path.join(worktrees, name, "gitdir"))
+        if named is not None:
+            found.append(os.path.dirname(os.path.join(worktrees, name, os.fsdecode(named.strip()))))
     return found
+
+
+def _read(path: str) -> bytes | None:
+    """The bytes of the file `path`, or `None` when it can't be read."""
+    try:
+        with open(path, "rb") as file:
+            return file.read()
+    except OSError:
+        return None
+
+
+def _core_worktree(config: bytes | None) -> str | None:
+    """The `worktree` of the `[core]` section of a Git config's bytes, as Git writes it for a submodule."""
+    core = False
+    for line in (config or b"").split(b"\n"):
+        line = line.strip()
+        if line.startswith(b"["):
+            core = line.lower() == b"[core]"
+        elif core and b"=" in line:
+            key, value = line.split(b"=", 1)
+            if key.strip().lower() == b"worktree":
+                return os.fsdecode(value.strip())
+    return None
 
 
 def _inside(file: str, repositories: list[str]) -> bool:

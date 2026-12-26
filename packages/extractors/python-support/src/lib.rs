@@ -205,41 +205,73 @@ fn version(output: &str) -> Option<(u64, u64)> {
 }
 
 /// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-/// on disk, and, for a commit read from Git objects, its Git directory, the working tree holding it and its linked
-/// worktrees. No interpreter inside them runs ([`interpreter::resolve`]).
+/// on disk, and, for a commit read from Git objects, its Git directory and every checkout of it. No interpreter inside
+/// them runs ([`interpreter::resolve`]).
 fn repositories(cx: &Context) -> Vec<PathBuf> {
     let repository = &cx.request()["repository"];
     let mut directories: Vec<PathBuf> = ["root", "checkout"]
         .iter()
         .filter_map(|key| repository[*key].as_str().map(PathBuf::from))
         .collect();
-    // A commit read from Git objects has no root or checkout: its (common) Git directory, the working tree holding it
-    // and every linked worktree, one of which the run may have started in, are the repository's.
+    // A commit read from Git objects has no root or checkout: its Git directory and its checkouts, one of which the
+    // run may have started in, are the repository's.
     if let Some(git) = repository["git"]["directory"].as_str().map(Path::new) {
         directories.push(git.to_path_buf());
-        if git.file_name().is_some_and(|name| name == ".git")
-            && let Some(working) = git.parent()
-        {
-            directories.push(working.to_path_buf());
-        }
-        directories.extend(linked_worktrees(git));
+        directories.extend(checkouts(git));
     }
     directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect()
 }
 
-/// The working trees of the Git directory `git`'s linked worktrees: each `worktrees/<name>/gitdir` names the `.git`
-/// file at the top of one.
-fn linked_worktrees(git: &Path) -> Vec<PathBuf> {
-    let Ok(entries) = std::fs::read_dir(git.join("worktrees")) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let named = std::fs::read_to_string(entry.path().join("gitdir")).ok()?;
-            entry.path().join(named.trim_end()).parent().map(Path::to_path_buf)
-        })
-        .collect()
+/// The checkouts of the Git directory `git`: the one holding the `.git` it is in or under (a submodule's is in its
+/// superproject's `.git/modules`), the one its `core.worktree` names (a submodule's own), and its linked worktrees
+/// (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
+fn checkouts(git: &Path) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = git
+        .ancestors()
+        .find(|directory| directory.file_name().is_some_and(|name| name == ".git"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+        .into_iter()
+        .collect();
+    if let Some(worktree) = std::fs::read(git.join("config")).ok().as_deref().and_then(core_worktree) {
+        found.push(git.join(worktree));
+    }
+    if let Ok(entries) = std::fs::read_dir(git.join("worktrees")) {
+        found.extend(entries.flatten().filter_map(|entry| {
+            let named = std::fs::read(entry.path().join("gitdir")).ok()?;
+            entry.path().join(os_path(named.trim_ascii_end())).parent().map(Path::to_path_buf)
+        }));
+    }
+    found
+}
+
+/// The `worktree` of the `[core]` section of a Git config's bytes, as Git writes it for a submodule.
+fn core_worktree(config: &[u8]) -> Option<PathBuf> {
+    let mut core = false;
+    for line in config.split(|byte| *byte == b'\n').map(<[u8]>::trim_ascii) {
+        if line.starts_with(b"[") {
+            core = line.eq_ignore_ascii_case(b"[core]");
+        } else if core
+            && let Some((key, value)) = line.split(|byte| *byte == b'=').collect::<Vec<_>>().split_first()
+            && key.trim_ascii().eq_ignore_ascii_case(b"worktree")
+        {
+            return Some(os_path(value.join(&b'=').trim_ascii()));
+        }
+    }
+    None
+}
+
+/// A path from the bytes Git wrote for it: as they are on Unix, where a path may be any bytes, else as UTF-8.
+fn os_path(bytes: &[u8]) -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        PathBuf::from(std::ffi::OsStr::from_bytes(bytes))
+    }
+    #[cfg(not(unix))]
+    {
+        PathBuf::from(String::from_utf8_lossy(bytes).into_owned())
+    }
 }
 
 /// Why `id`'s program failed: the failure it reported, else that it failed, its error the first one, whose whole text

@@ -61,6 +61,14 @@ fn python_toolchain() -> bool {
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
+/// Whether Go is on PATH, which runs `go-orm-schema`'s program.
+fn go() -> bool {
+    Command::new("go")
+        .arg("version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
 fn node() -> bool {
     Command::new("node")
         .arg("--version")
@@ -226,7 +234,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("laravel-schema", json!({"application": "laravel"})),
         ("laravel-routes", json!({"application": "laravel"})),
         ("nestjs-routes", json!({"sources": "nestjs/src"})),
-        ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
@@ -277,6 +284,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         // The fixture server, a dependency-free Node script, started by its own command.
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
+    }
+    if go() {
+        cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));
+    } else {
+        eprintln!("go-orm-schema is not compared: it needs Go on PATH, which runs its program");
     }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
@@ -361,6 +373,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
+        .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| node() || *id != "mcp-server")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

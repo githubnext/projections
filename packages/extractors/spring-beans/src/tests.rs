@@ -52,6 +52,8 @@ fn builds_are_detected_and_wrappers_preferred() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/spring-beans-unit-tests")
         .join(format!("{}-detect", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let root = fs::canonicalize(&root).unwrap();
     let (gradle, maven) = (root.join("gradle"), root.join("maven"));
     for (directory, file) in [(&gradle, "settings.gradle.kts"), (&maven, "pom.xml")] {
         fs::create_dir_all(directory).unwrap();
@@ -76,13 +78,16 @@ fn the_wrapper_search_stops_at_the_repository_root_however_it_is_spelled() {
     let parent = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/spring-beans-unit-tests")
         .join(format!("{}-boundary", std::process::id()));
+    fs::create_dir_all(parent.join("repo").join("services").join("shop")).unwrap();
+    let parent = fs::canonicalize(&parent).unwrap();
     let repository = parent.join("repo");
     let project = repository.join("services").join("shop");
-    fs::create_dir_all(&project).unwrap();
     let wrapper = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
     fs::write(parent.join(wrapper), "").unwrap();
-    for spelled in [repository.clone(), repository.join(".")] {
-        assert_eq!(launcher(&spelled, &project, "gradlew", "gradle"), "gradle", "{spelled:?}");
+    let spellings = [repository.clone(), repository.join("."), repository.join("services").join("..")];
+    for spelled in &spellings {
+        assert_eq!(launcher(spelled, &project, "gradlew", "gradle"), "gradle", "{spelled:?}");
+        assert_eq!(launcher(spelled, &project.join("."), "gradlew", "gradle"), "gradle", "{spelled:?}");
     }
     assert_eq!(
         launcher(&repository, &parent, "gradlew", "gradle"),
@@ -90,11 +95,13 @@ fn the_wrapper_search_stops_at_the_repository_root_however_it_is_spelled() {
         "a project outside the repository"
     );
     fs::write(repository.join(wrapper), "").unwrap();
-    assert_eq!(
-        launcher(&repository.join("."), &project, "gradlew", "gradle"),
-        repository.join(wrapper).to_string_lossy(),
-        "the repository root's wrapper serves a project directories below it"
-    );
+    for spelled in &spellings {
+        assert_eq!(
+            launcher(spelled, &project, "gradlew", "gradle"),
+            repository.join(wrapper).to_string_lossy(),
+            "the repository root's wrapper serves a project directories below it: {spelled:?}"
+        );
+    }
     let _ = fs::remove_dir_all(&parent);
 }
 

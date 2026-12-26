@@ -9,6 +9,7 @@ import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -170,14 +171,7 @@ public final class Extractor {
      * @param args what to write, each as {@link String#valueOf(Object)} says
      */
     public static void log(Object... args) {
-        StringBuilder line = new StringBuilder();
-        for (Object arg : args) {
-            if (!line.isEmpty()) {
-                line.append(' ');
-            }
-            line.append(arg);
-        }
-        System.err.println(line);
+        System.err.println(String.join(" ", Arrays.stream(args).map(String::valueOf).toList()));
     }
 
     /**

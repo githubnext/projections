@@ -102,6 +102,17 @@ fn separate(graph: &mut Value, package: &BTreeSet<String>, located: &impl Fn(&st
         .collect();
     let in_package = |usr: &str| own.contains(usr) || declared_in(usr, false).is_some_and(|module| package.contains(&module));
     let mut blocks = Blocks::default();
+    // The blocks the package's members make first, so a conformance finds its type's block, the module it is in
+    // included, whatever order the relationships come in.
+    for relationship in graph["relationships"].as_array().into_iter().flatten() {
+        if relationship["kind"] == "memberOf"
+            && let (Some(source), Some(target)) = (relationship["source"].as_str(), relationship["target"].as_str())
+            && !foreign.contains_key(source)
+            && let Some(extended) = foreign.get(target)
+        {
+            blocks.of(extended, extending.get(source).copied());
+        }
+    }
     let mut relationships = Vec::new();
     for relationship in graph["relationships"].as_array().into_iter().flatten() {
         let (Some(source), Some(target)) = (relationship["source"].as_str(), relationship["target"].as_str()) else {
@@ -196,5 +207,50 @@ impl Blocks {
     /// The blocks' symbols and their `extensionTo` relationships.
     fn finish(self) -> (Vec<Value>, Vec<Value>) {
         self.blocks.into_values().unzip()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::leave_out_reexported;
+    use serde_json::{Value, json};
+    use std::collections::BTreeSet;
+
+    fn symbol(usr: &str, path: &[&str], kind: &str) -> Value {
+        json!({"identifier": {"precise": usr}, "pathComponents": path, "kind": {"identifier": kind}, "names": {"title": path.last()}})
+    }
+
+    #[test]
+    fn a_conformance_before_the_members_of_a_c_type_still_moves_to_its_block() {
+        // A C type's identifier names no module: its block takes the module from the member the package adds to it.
+        let mut member = symbol("s:So6WidgetV6FacadeE4nameSSvp", &["Widget", "name"], "swift.property");
+        member["swiftExtension"] = json!({"extendedModule": "CWidgets", "typeKind": "swift.struct"});
+        let mut graph = json!({
+            "module": {"name": "Facade"},
+            "symbols": [
+                symbol("c:@S@Widget", &["Widget"], "swift.struct"),
+                symbol("s:6Facade5NamedP", &["Named"], "swift.protocol"),
+                member,
+            ],
+            "relationships": [
+                {"kind": "conformsTo", "source": "c:@S@Widget", "target": "s:6Facade5NamedP"},
+                {"kind": "memberOf", "source": "s:So6WidgetV6FacadeE4nameSSvp", "target": "c:@S@Widget"},
+            ],
+        });
+        let package = BTreeSet::from(["Facade".to_owned()]);
+        leave_out_reexported(std::slice::from_mut(&mut graph), &package, |_| false);
+        let relationships = graph["relationships"].as_array().unwrap();
+        assert!(
+            relationships
+                .iter()
+                .any(|r| r["kind"] == "conformsTo" && r["source"] == "s:e:c:@S@Widget" && r["target"] == "s:6Facade5NamedP"),
+            "{relationships:#?}"
+        );
+        assert!(
+            relationships
+                .iter()
+                .any(|r| r["kind"] == "memberOf" && r["target"] == "s:e:c:@S@Widget"),
+            "{relationships:#?}"
+        );
     }
 }

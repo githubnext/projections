@@ -370,6 +370,46 @@ fn modules_reexported_from_outside_the_package_are_a_reexport_not_its_api() {
 }
 
 #[test]
+fn a_module_of_the_package_whose_graph_isnt_imported_stays_folded_in() {
+    // Only Facade's graphs: Core, which Facade re-exports, is still the package's, since its declarations are located
+    // in the project's files.
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    let from = fixture("reexports");
+    let copy = |from: &Path, to: &Path| {
+        for entry in walk(from) {
+            let target = to.join(entry.strip_prefix(from).unwrap());
+            std::fs::create_dir_all(target.parent().unwrap()).unwrap();
+            std::fs::copy(&entry, target).unwrap();
+        }
+    };
+    copy(&from.join("package"), &root.join("package"));
+    copy(&from.join("package.symbols"), &root.join("package.symbols"));
+    std::fs::remove_file(root.join("package.symbols/Core.symbols.json")).unwrap();
+    let extraction = import(&root, "package", "Facade");
+    entity(&extraction, "swift:Facade.Amount.cents");
+    assert!(
+        !ids(&extraction, "swift:Facade/import ").contains(&"swift:Facade/import Core"),
+        "{:?}",
+        ids(&extraction, "swift:Facade/import ")
+    );
+}
+
+/// Every file under `directory`.
+fn walk(directory: &Path) -> Vec<PathBuf> {
+    let mut files = vec![];
+    for entry in std::fs::read_dir(directory).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            files.extend(walk(&path));
+        } else {
+            files.push(path);
+        }
+    }
+    files
+}
+
+#[test]
 fn graphs_imported_without_the_projects_sources_keep_the_packages_extensions() {
     let root = fixture("constrained-extensions");
     let files = ["Repro.symbols.json", "Repro@Swift.symbols.json"].map(|file| format!("package.symbols/{file}"));

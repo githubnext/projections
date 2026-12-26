@@ -429,6 +429,7 @@ fn identity_versions_name_registered_extractors() {
     assert_eq!(identity_version("dotnet-public-api"), "3");
     assert_eq!(identity_version("dotnet-di"), "3");
     assert_eq!(identity_version("aspire-app-model"), "2");
+    assert_eq!(identity_version("swift-public-api"), "2");
     assert_eq!(identity_version("workspace-dependencies"), "1");
 }
 

@@ -43,6 +43,9 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).

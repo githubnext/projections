@@ -143,8 +143,9 @@ impl<'c> Database<'c> {
     /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
     /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
     /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
-    /// the modules read and those that declare something in the project's files; graphs imported without the
-    /// project's sources can't tell, so every graph's module is the package's and every location is in it.
+    /// the modules read and those that declare something in the project's files; graphs none of whose symbols is
+    /// located in the project's files (imported without its sources) can't tell, so every graph's module is the
+    /// package's and every location is in it.
     pub fn separate_reexports(&mut self) -> Result<()> {
         if self.graphs.is_empty() {
             return Ok(());
@@ -157,20 +158,23 @@ impl<'c> Database<'c> {
             .iter()
             .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
             .collect();
-        let sourced: BTreeSet<String> = self
+        // The modules that declare something the compiler located in the project's files, whichever graph holds it (a
+        // module whose own graph wasn't imported included), and whether any symbol is located there at all.
+        let mut sourced = BTreeSet::new();
+        let mut located = false;
+        for symbol in self
             .graphs
             .iter()
-            .filter(|graph| {
-                graph["symbols"].as_array().into_iter().flatten().any(|symbol| {
-                    declaring_module(symbol).is_some_and(|module| graph["module"]["name"] == module.as_str())
-                        && symbol["location"]["uri"].as_str().is_some_and(&in_files)
-                })
-            })
-            .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
-            .collect();
+            .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
+        {
+            if symbol["location"]["uri"].as_str().is_some_and(&in_files) {
+                located = true;
+                sourced.extend(declaring_module(symbol));
+            }
+        }
         let (package, anywhere) = if sources.absolute.is_some() {
             (graphed, false)
-        } else if sourced.is_empty() {
+        } else if !located {
             (graphed, true)
         } else {
             (self.modules.union(&sourced).cloned().collect(), false)

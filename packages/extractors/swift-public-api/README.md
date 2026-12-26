@@ -76,8 +76,9 @@ the package's symbols is the package's too, as an implicit `init(rawValue:)` is.
 The package's modules are every graph's when they were dumped
 (`dump-symbol-graph` writes none for dependencies); imported graphs can include
 dependencies' (`swift build -emit-symbol-graph` writes them all), so theirs are
-the modules read and those that declare something in the project's files, or,
-for graphs imported without the project's sources, every graph's, with every
+the modules read and those that declare something located in the project's
+files, whichever graph holds it, or, for graphs none of whose symbols is located
+there (imported without the project's sources), every graph's, with every
 location counting as the project's. Everything else is left out: on Linux,
 `@_exported import FoundationNetworking` puts all of `FoundationNetworking` in
 the module's graph, and a source-built dependency's module comes with locations
@@ -89,7 +90,10 @@ own, so it goes with the type). Its default implementation of a requirement left
 out is a declaration of its own. Each module left out is a `re-export` entity
 (`swift:Facade/import FoundationNetworking`, `source` the module), as
 `rust-public-api` and `python-public-api` draw another package's re-exports,
-including one that holds only extensions.
+including one that holds only extensions. A known gap: a module re-exported from
+outside the package whose re-exported declarations are all members of
+constrained extensions gets no `re-export` entity, since their identifiers name
+their module only after the extension's generic signature, which isn't decoded.
 
 Declarations that share a path share an ID and form a single entity. This
 includes overloads, a static and an instance property with the same name, and

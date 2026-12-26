@@ -39,6 +39,8 @@ export interface Run {
   command: Command
   /** Measure the run's coverage: its Node processes record it (NODE_V8_COVERAGE) for `measure` to read. */
   coverage?: boolean
+  /** The workspace to build first when it isn't the target itself, as the upgrade test builds the CLI it runs. */
+  builds?: string
 }
 
 export interface TestRun {
@@ -114,6 +116,9 @@ function javaTest(unit: Unit, filter: string | undefined): Run {
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
 export const SDK_CONFORMANCE = 'sdk-conformance'
 
+/** The target that runs the upgrade test (tools/scripts/upgrade.mjs): the latest release's extractions, compared by this checkout. */
+export const UPGRADE = 'upgrade'
+
 /**
  * A .NET solution's tests (dotnet test on Microsoft.Testing.Platform, which its global.json selects), restored with its
  * lock files enforced, the test methods whose name contains `filter` when there is one.
@@ -161,6 +166,17 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       runs: [
         {target: SDK_CONFORMANCE, command: {argv: tests}},
         {target: SDK_CONFORMANCE, command: {argv}},
+      ],
+      notes,
+    }
+  }
+  if (options.target === UPGRADE) {
+    // The runner's own tests, then the runner, on the CLI this checkout builds first; --filter picks one extractor.
+    const argv = ['node', 'tools/scripts/upgrade.mjs', ...(filter === undefined ? [] : ['--extractor', filter])]
+    return {
+      runs: [
+        {target: UPGRADE, command: {argv: ['node', '--test', 'tools/scripts/upgrade/verdicts.test.mjs']}},
+        {target: UPGRADE, command: {argv}, builds: 'packages/cli'},
       ],
       notes,
     }
@@ -281,13 +297,13 @@ export async function testReport(root: string, options: TestOptions, progress?: 
   // Every run's workspace is built before any test runs: a suite may read another selected workspace's output, as the
   // renderer SDK's notices test reads each built-in renderer's.
   const prepared = []
-  for (const {target} of runs) {
+  for (const {target, builds: workspace} of runs) {
     prepared.push(
       options.browser
         ? undefined
         : await prepare(
             root,
-            units.find(unit => unit.path === target),
+            units.find(unit => unit.path === (workspace ?? target)),
             options,
             progress,
           ),

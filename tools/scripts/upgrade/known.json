@@ -1,0 +1,10 @@
+{
+  "from": "v0.12.0",
+  "known": [
+    {
+      "extractor": "workspace-dependencies",
+      "check": "identity",
+      "reason": "Deliberate ID changes since v0.12.0 (#1669, #1689, #1734): which of a package's installed versions keeps the plain package ID. With two versions of is-number in the fixture, v0.12.0 and this checkout give package:is-number to different versions, so the same lockfile compares as modified, added and removed packages. Leaves the list when the pin moves past them."
+    }
+  ]
+}

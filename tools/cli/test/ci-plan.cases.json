@@ -29,6 +29,16 @@
       }
     },
     {
+      "name": "A change to a built-in extractor runs the upgrade test",
+      "files": ["packages/extractors/kubernetes-resources/src/lib.rs"],
+      "expect": {"productIncludes": ["ubuntu-latest, upgrade"]}
+    },
+    {
+      "name": "A change to a renderer alone leaves the upgrade test out",
+      "files": ["packages/renderers/graph/src/constants.ts"],
+      "expect": {"jobs": {"public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]}}
+    },
+    {
       "name": "A change to the .NET extractor SDK runs the .NET job",
       "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
       "expect": {
@@ -146,7 +156,13 @@
       "expect": {
         "full": false,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "ubuntu-latest, Rust offline"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, Rust offline",
+            "ubuntu-latest, upgrade"
+          ],
           "windows": false,
           "windows-node": false,
           "windows-integration": [],

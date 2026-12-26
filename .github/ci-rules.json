@@ -254,6 +254,35 @@
           }
         },
         {
+          "name": "ubuntu-latest, upgrade",
+          "description": "The upgrade test (tools/scripts/upgrade.mjs): the release tools/scripts/upgrade/release.json pins and this checkout's CLI extract each built-in's fixtures, and this checkout's compares them. A change to the code or data that extracts or compares (the extractors and their fixtures, the Engine, comparators, schemas, the SDK and the CLI's Rust) or to the test",
+          "when": {
+            "changes": [
+              "packages/extractors/**/*.rs",
+              "packages/extractors/**/*.ts",
+              "packages/extractors/**/*.mjs",
+              "packages/extractors/**/*.go",
+              "packages/extractors/**/*.py",
+              "packages/extractors/**/*.cs",
+              "packages/extractors/**/*.csproj",
+              "packages/extractors/**/Cargo.toml",
+              "packages/extractors/**/tests/fixtures/**",
+              "packages/extractors/typescript-support/test/fixtures/**",
+              "packages/engine/**/*.rs",
+              "packages/comparators/**/*.rs",
+              "packages/comparators/**/*.yaml",
+              "packages/schemas/schemas/**",
+              "packages/schemas/src/**",
+              "packages/sdk/src/extractor/**",
+              "packages/sdk/src/extractors/**",
+              "packages/cli/src/**/*.rs",
+              "tools/scripts/upgrade.mjs",
+              "tools/scripts/upgrade/**"
+            ]
+          },
+          "with": {"os": "ubuntu-latest", "part": "upgrade"}
+        },
+        {
           "name": "macos-latest, Rust 1/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
           "when": {"if": "os-specific"},

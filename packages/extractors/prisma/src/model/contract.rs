@@ -162,7 +162,12 @@ pub(super) fn field(
     // `@updatedAt` generates the same value on create as on update: it is no default.
     let created = on_create.filter(|create| on_update.is_none_or(|update| update != *create));
     let default = match value.get("default").and_then(Value::as_object) {
-        Some(stored) => defaults::stored(&scalar, many, stored),
+        Some(stored) => defaults::stored(
+            &scalar,
+            many,
+            reader.target == "postgres" && data_type == Some("pg/timestamp"),
+            stored,
+        ),
         None => created.map(defaults::generated),
     };
     let native_type = match enumeration {
@@ -255,4 +260,92 @@ pub(crate) fn resolve_contract(contract: &Value) -> Result<Schema, String> {
     }
     enums::domain_defaults(&mut schema);
     Ok(schema)
+}
+
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn review_postgres_timestamp_defaults_match_the_psl_reader() {
+        let contract = json!({"target": "postgres", "storage": {"namespaces": {"public": {"entries": {}}}}});
+        let reader = Reader::new(&contract);
+        let place = ("public".to_owned(), "events".to_owned());
+        let column = |data_type, value| {
+            let data = json!({
+                "codecId": "pg/timestamp@1", "dataType": data_type,
+                "default": {"kind": "literal", "value": value}
+            });
+            field(&reader, &BTreeMap::new(), &place, None, "created", &data).default
+        };
+        assert_eq!(
+            column("pg/timestamp", "2024-01-02T03:04:05"),
+            Some(json!(super::super::datetime::rfc3339("2024-01-02T03:04:05Z").unwrap()))
+        );
+        assert_eq!(
+            column("pg/timestamp", "2024-01-02T03:04:05.123"),
+            Some(json!("2024-01-02T03:04:05.123+00:00"))
+        );
+        assert_eq!(
+            column("pg/timestamp", "2024-01-02T03:04:05-07:00"),
+            Some(json!("2024-01-02T03:04:05-07:00"))
+        );
+        assert_eq!(column("pg/timestamptz", "2024-01-02T03:04:05"), Some(json!("2024-01-02T03:04:05")));
+    }
+
+    #[test]
+    fn review_enum_values_preserve_non_string_types_in_drawn_output() {
+        let contract = json!({
+            "target": "postgres",
+            "storage": {"namespaces": {"public": {"entries": {
+                "valueSet": {"Mixed": {"values": [1, "1", true, null, 1.0]}}
+            }}}}
+        });
+        let schema = resolve_contract(&contract).unwrap();
+        let (entities, _) = crate::extract::contract_extraction(&schema, &["contract.json".to_owned()]).unwrap();
+        assert_eq!(
+            entities[0]["data"]["values"],
+            json!([
+                {"name": "1", "value": 1}, "1", {"name": "true", "value": true}, {"name": "null", "value": null},
+                {"name": "1", "value": 1.0}
+            ])
+        );
+    }
+
+    #[test]
+    fn review_timestamp_default_matches_an_actual_prisma_schema() {
+        let source = r#"
+            datasource db {
+                provider = "postgresql"
+            }
+            model Event {
+                id Int @id
+                created DateTime @default("2024-01-02T03:04:05Z")
+            }
+        "#;
+        let file = super::super::File {
+            path: "schema.prisma".to_owned(),
+            blocks: crate::parse::parse(source, "schema.prisma", 0).unwrap(),
+        };
+        let schema = super::super::resolve(&[file]).unwrap();
+        let expected = schema.models[0]
+            .fields
+            .iter()
+            .find(|field| field.name == "created")
+            .unwrap()
+            .default
+            .clone();
+        let contract = json!({
+            "target": "postgres",
+            "storage": {"namespaces": {"public": {"entries": {"table": {"Event": {
+                "columns": {"created": {
+                    "codecId": "pg/timestamp@1", "dataType": "pg/timestamp",
+                    "default": {"kind": "literal", "value": "2024-01-02T03:04:05"}
+                }}
+            }}}}}}
+        });
+        let actual = resolve_contract(&contract).unwrap();
+        assert_eq!(actual.models[0].fields[0].default, expected);
+    }
 }

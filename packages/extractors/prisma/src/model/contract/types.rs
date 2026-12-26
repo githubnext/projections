@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 /// `pg/timestamptz-temporal@1`). `None` for a codec without one.
 fn scalar_of(base: &str) -> Option<&'static str> {
     Some(match base {
-        "int2" | "int4" | "int" | "integer" | "smallint" | "mediumint" | "tinyint" | "serial" | "year" => "Int",
+        "int2" | "int4" | "int" | "integer" | "smallint" | "mediumint" | "tinyint" | "serial" | "year" | "oid" => "Int",
         "int8" | "bigint" | "bigserial" => "BigInt",
         "float4" | "float8" | "float" | "double" | "real" => "Float",
         "numeric" | "decimal" | "money" => "Decimal",
@@ -157,6 +157,16 @@ pub(super) fn native_type(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn review_oid_is_a_prisma_int() {
+        assert_eq!(scalar("pg/oid@1", Some("pg/oid")), "Int");
+        assert_eq!(scalar("unknown", Some("pg/oid")), "Int");
+        assert_eq!(
+            native_type("postgres", "Int", Some("pg/oid"), None),
+            Some(("Oid".to_owned(), vec![]))
+        );
+    }
 
     #[test]
     fn codecs_read_as_prisma_scalars_and_a_scalars_default_type_as_no_native_type() {

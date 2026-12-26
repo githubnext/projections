@@ -21,7 +21,21 @@ pub fn enum_id(schema: &Schema, index: usize) -> String {
 
 pub(super) fn enums(builder: &mut Builder, schema: &Schema) -> Result<()> {
     for (index, enumeration) in schema.enums.iter().enumerate() {
-        let values: Vec<&str> = enumeration.values.iter().map(|(name, db)| db.as_deref().unwrap_or(name)).collect();
+        let values: Vec<Value> = match &enumeration.stored_values {
+            Some(values) => values
+                .iter()
+                .map(|value| match value {
+                    Value::String(_) => value.clone(),
+                    Value::Number(_) => json!({"name": super::canonical::canonical(value), "value": value}),
+                    _ => json!({"name": value.to_string(), "value": value}),
+                })
+                .collect(),
+            None => enumeration
+                .values
+                .iter()
+                .map(|(name, db)| json!(db.as_deref().unwrap_or(name)))
+                .collect(),
+        };
         let mut data = json!({"values":values});
         if let Some(namespace) = &enumeration.namespace {
             data["namespace"] = json!(namespace);

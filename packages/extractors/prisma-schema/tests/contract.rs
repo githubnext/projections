@@ -293,6 +293,28 @@ fn an_index_prisma_8_named_itself_keeps_its_id_however_its_sql_and_options_are_s
 }
 
 #[test]
+fn nested_integer_option_keys_give_the_typescript_readers_index_id() {
+    let extraction = edited("qualified-indexes", |contract| {
+        let indexes = contract
+            .pointer_mut("/storage/namespaces/public/entries/table/articles/indexes")
+            .unwrap()
+            .as_array_mut()
+            .unwrap();
+        indexes.retain(|index| index.get("options").is_none());
+        indexes.push(json!({
+            "columns": ["slug"], "name": "articles_slug_idx_0b7c2e11", "prefix": "articles_slug_idx",
+            "type": "btree", "unique": false, "options": {"config": {"10": "ten", "2": "two"}}
+        }));
+    });
+    let qualifier = r#"["slug"] using btree with {"config":"{\"2\":\"two\",\"10\":\"ten\"}"}"#;
+    let id = format!("constraint:table%3A%2Farticles/index/{}", percent(qualifier));
+    assert_eq!(
+        entity(&extraction, &id)["data"]["options"],
+        json!({"config": {"10": "ten", "2": "two"}})
+    );
+}
+
+#[test]
 fn a_prisma_7_name_beside_an_unqualified_index_prisma_8_named_on_the_same_columns_keeps_the_first() {
     let mut contract: Value =
         serde_json::from_str(&fs::read_to_string(contracts().join("qualified-indexes/prisma/contract.json")).unwrap()).unwrap();

@@ -18,6 +18,9 @@ pub struct Enum {
     pub namespace: Option<String>,
     /// Value names and their database names.
     pub values: Vec<(String, Option<String>)>,
+    /// Original contract values when any member is non-string, in `values` order. When present, drawing uses these
+    /// values; a stage changing the members must keep both lists in sync. `None` for schema enums.
+    pub stored_values: Option<Vec<Value>>,
     pub span: Span,
     /// Its documentation comments.
     pub docs: Vec<String>,

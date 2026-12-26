@@ -28,18 +28,19 @@ pub(super) fn value_sets(reader: &Reader) -> (Vec<Enum>, BTreeMap<Place, usize>)
         }
     }
     let (mut result, mut by_place) = (Vec::new(), BTreeMap::new());
-    let mut push = |namespace: &str, name: &str, db_name: Option<&str>, members: Vec<String>, by_place: &mut BTreeMap<Place, usize>| {
+    let mut push = |namespace: &str, name: &str, db_name: Option<&str>, members: Vec<Value>, by_place: &mut BTreeMap<Place, usize>| {
         let names = reader
             .contract
             .pointer(&format!("/domain/namespaces/{}/enum/{}/members", pointer(namespace), pointer(name)));
         let values = members
-            .into_iter()
+            .iter()
             .map(|member| {
                 let named = names
                     .and_then(Value::as_array)
                     .into_iter()
                     .flatten()
-                    .find(|m| m.get("value").map(stored_text).as_deref() == Some(&member));
+                    .find(|m| m.get("value") == Some(member));
+                let member = stored_text(member);
                 match named.and_then(|m| text(m, "name")) {
                     Some(name) if name != member => (name.to_owned(), Some(member)),
                     _ => (member, None),
@@ -52,6 +53,7 @@ pub(super) fn value_sets(reader: &Reader) -> (Vec<Enum>, BTreeMap<Place, usize>)
             db_name: db_name.filter(|db| *db != name).map(str::to_owned),
             namespace: reader.namespace(namespace),
             values,
+            stored_values: members.iter().any(|member| !member.is_string()).then_some(members),
             span: SPAN,
             docs: vec![],
         });
@@ -68,7 +70,7 @@ pub(super) fn value_sets(reader: &Reader) -> (Vec<Enum>, BTreeMap<Place, usize>)
                 .and_then(Value::as_array)
                 .into_iter()
                 .flatten()
-                .map(stored_text)
+                .cloned()
                 .collect();
             push(namespace, set.unwrap_or(type_name), Some(type_name), members, &mut by_place);
         }
@@ -76,13 +78,7 @@ pub(super) fn value_sets(reader: &Reader) -> (Vec<Enum>, BTreeMap<Place, usize>)
             if by_place.contains_key(&(namespace.clone(), name.clone())) {
                 continue;
             }
-            let members = set
-                .get("values")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .map(stored_text)
-                .collect();
+            let members = set.get("values").and_then(Value::as_array).into_iter().flatten().cloned().collect();
             push(namespace, name, None, members, &mut by_place);
         }
     }
@@ -97,13 +93,18 @@ pub(super) fn domain_defaults(schema: &mut Schema) {
         let (Kind::Enum(index), Some(default)) = (&field.kind, field.default.as_mut()) else {
             continue;
         };
-        let values = &enums[*index].values;
+        let enumeration = &enums[*index];
         let member = |value: &mut Value| {
             let named = value.as_str().and_then(|stored| {
-                values
+                enumeration
+                    .values
                     .iter()
-                    .find(|(name, db_name)| db_name.as_deref().unwrap_or(name) == stored)
-                    .map(|(name, _)| name.clone())
+                    .enumerate()
+                    .find(|(index, (name, db_name))| match &enumeration.stored_values {
+                        Some(values) => values.get(*index) == Some(&Value::String(stored.to_owned())),
+                        None => db_name.as_deref().unwrap_or(name) == stored,
+                    })
+                    .map(|(_, (name, _))| name.clone())
             });
             if let Some(name) = named {
                 *value = Value::String(name);

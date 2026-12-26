@@ -124,8 +124,13 @@ pub(crate) fn parse(path: &str, text: &str) -> Result<Value> {
     if !value.get("target").and_then(Value::as_str).is_some_and(|target| !target.is_empty()) {
         return Err(unreadable(path, "It names no target database"));
     }
-    if !value.pointer("/storage/namespaces").is_some_and(Value::is_object) {
+    let Some(namespaces) = value.pointer("/storage/namespaces").and_then(Value::as_object) else {
         return Err(unreadable(path, "It has no storage namespaces"));
+    };
+    for (name, namespace) in namespaces {
+        if !namespace.get("entries").is_some_and(Value::is_object) {
+            return Err(unreadable(path, format!("Storage namespace {name:?} has no entries object")));
+        }
     }
     Ok(value)
 }
@@ -144,6 +149,17 @@ pub(crate) fn read(cx: &Context, path: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn review_namespace_requires_object_entries() {
+        for namespace in [serde_json::json!({}), serde_json::json!({"entries": []})] {
+            let contract = serde_json::json!({
+                "formatVersion": 1, "targetFamily": "sql", "target": "postgres",
+                "storage": {"namespaces": {"public": namespace}}
+            });
+            assert!(parse("contract.json", &contract.to_string()).is_err());
+        }
+    }
 
     #[test]
     fn a_schemas_contract_is_beside_it_as_prisma_writes_it() {

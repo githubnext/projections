@@ -9,11 +9,17 @@ const PLAIN_MAX_EXPONENT: i32 = 21;
 /// The smallest decimal exponent JavaScript writes a number with in plain notation (`0.000001`; `1e-7` isn't).
 const PLAIN_MIN_EXPONENT: i32 = -5;
 
-/// `value` as JSON with every object's keys in JavaScript's order (by UTF-16 code unit), at every depth.
+/// `value` as JSON with array-index keys first and other keys ordered by UTF-16, at every depth.
 pub(super) fn canonical(value: &Value) -> String {
     let mut out = String::new();
     write(value, &mut out);
     out
+}
+
+/// JavaScript's array-index property names are canonical decimal integers below 2^32 - 1.
+fn array_index(key: &str) -> Option<u32> {
+    let index = key.parse::<u32>().ok()?;
+    (index != u32::MAX && index.to_string() == key).then_some(index)
 }
 
 fn write(value: &Value, out: &mut String) {
@@ -32,7 +38,12 @@ fn write(value: &Value, out: &mut String) {
         }
         Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            keys.sort_by(|a, b| match (array_index(a), array_index(b)) {
+                (Some(a), Some(b)) => a.cmp(&b),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => a.encode_utf16().cmp(b.encode_utf16()),
+            });
             out.push('{');
             for (at, key) in keys.into_iter().enumerate() {
                 if at > 0 {
@@ -146,6 +157,19 @@ fn number_text(number: f64) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn review_array_index_keys_precede_other_keys_at_every_depth() {
+        let value = json!({"config": {"10": "ten", "2": "two", "01": 1, "4294967294": 2, "4294967295": 3, "0": 0}});
+        assert_eq!(
+            canonical(&value),
+            r#"{"config":{"0":0,"2":"two","10":"ten","4294967294":2,"01":1,"4294967295":3}}"#
+        );
+        assert_eq!(
+            identified_options(&json!({"config": {"10": "ten", "2": "two"}})),
+            r#"{"config":"{\"2\":\"two\",\"10\":\"ten\"}"}"#
+        );
+    }
 
     #[test]
     fn numbers_are_written_as_javascript_writes_them() {

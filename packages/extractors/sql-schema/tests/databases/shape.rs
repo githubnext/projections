@@ -107,10 +107,12 @@ impl Shape {
     pub fn facts(&self, engine: Engine, reference: Option<&Shape>) -> Facts {
         let mut facts = Facts::default();
         for item in &self.enums {
-            facts.set(format!("enum {}", qualified(&item.name)), item.values.join(", "));
+            // The labels as a JSON array: `a, b` and `a`, `b` are two enums.
+            let labels = serde_json::to_string(&item.values).unwrap_or_default();
+            facts.set(format!("enum {}", qualified(&item.name, engine)), labels);
         }
         for table in &self.tables {
-            let name = qualified(&table.name);
+            let name = qualified(&table.name, engine);
             facts.set(name.clone(), table.kind);
             if table.kind != "table" {
                 continue;
@@ -171,7 +173,7 @@ impl Shape {
                     .collect::<Vec<_>>()
                     .join(", "),
             };
-            let table = qualified(&index.table);
+            let table = qualified(&index.table, engine);
             let mut path = match index.kind {
                 "primary-key" => format!("{table} / primary key"),
                 kind => format!("{table} / {kind} ({covers})"),
@@ -200,7 +202,11 @@ impl Shape {
         }
         for check in &self.checks {
             items.push(Item {
-                path: format!("{} / check {}", qualified(&check.table), canonical(&check.expression, engine)),
+                path: format!(
+                    "{} / check {}",
+                    qualified(&check.table, engine),
+                    canonical(&check.expression, engine)
+                ),
                 value: "check".to_owned(),
                 name: check.name.clone(),
                 parts: if check.not_valid {
@@ -221,9 +227,9 @@ impl Shape {
             items.push(Item {
                 path: format!(
                     "{} / foreign key ({}) references {} ({})",
-                    qualified(&key.table),
+                    qualified(&key.table, engine),
                     names(&key.columns),
-                    qualified(&key.target),
+                    qualified(&key.target, engine),
                     names(&key.references)
                 ),
                 value: "foreign key".to_owned(),

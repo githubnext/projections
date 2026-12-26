@@ -29,3 +29,6 @@ ALTER TABLE teams RENAME TO squads;
 ALTER INDEX people_team_idx RENAME TO people_squad_idx;
 ALTER TABLE people RENAME CONSTRAINT people_email_key TO people_email_unique;
 CREATE VIEW squad_sizes AS SELECT squad_id, count(*) AS size FROM people GROUP BY squad_id;
+CREATE SCHEMA main;
+CREATE TABLE main.ledgers (id int PRIMARY KEY, total numeric(10));
+CREATE TYPE tone AS ENUM ('a, b', 'c');

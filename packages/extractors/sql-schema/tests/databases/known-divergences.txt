@@ -1,9 +1,9 @@
 # Where sql-schema's model and a real database are known to disagree (tests/databases/main.rs). One line each:
 #
-#   case | engine | path | why
+#   case | engine | path: model <value>, database <value> | why
 #
 # The engine is postgresql or sqlite, or one with a major version (postgresql 16) for a divergence only it has. The
-# test fails on a divergence it doesn't list, and on one it lists that no longer diverges.
+# test fails on a divergence it doesn't list, and on one it lists that no longer diverges as listed.
 #
 # It's recorded debt (decision 0011): a line records a gap main's model already has, added with the case or
 # generator that first finds it. A change never adds a line for a divergence it introduces; it fixes it. A fix removes
@@ -11,41 +11,41 @@
 
 # The fixture misspells two types on purpose (orders-types): PostgreSQL rejects each ADD COLUMN, and the model keeps
 # the column, listing its type in metadata.unknownTypes.
-orders | postgresql | customers / column tier | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
-orders | postgresql | customers / columns | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
-orders | postgresql | orders / column colum | the fixture's misspelt type (oops): PostgreSQL rejects the ADD COLUMN, the model keeps the column
-orders | postgresql | orders / column shipping_tier | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
-orders | postgresql | orders / columns | the fixture's misspelt types: PostgreSQL rejects the ADD COLUMNs, the model keeps the columns
+orders | postgresql | customers / column tier: model "varchr(20)", database (none) | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | customers / columns: model "id, email, created_at, tier", database "id, email, created_at" | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / column colum: model "oops", database (none) | the fixture's misspelt type (oops): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / column shipping_tier: model "varchr(20)", database (none) | the fixture's misspelt type (varchr): PostgreSQL rejects the ADD COLUMN, the model keeps the column
+orders | postgresql | orders / columns: model "id, customer_id, total_cents, status, created_at, notes, colum, refund, shipping_tier", database "id, customer_id, total_cents, status, created_at, notes, refund" | the fixture's misspelt types: PostgreSQL rejects the ADD COLUMNs, the model keeps the columns
 
 # Found in review, not yet fixed.
-cases/postgresql-foreign-key-keeps-its-index | postgresql | children / foreign key (parent_id) references parents (id) | a foreign key depends on the index it bound to when declared (pg_constraint.conindid), so DROP CONSTRAINT parents_pkey CASCADE drops it; the model keeps it
-cases/postgresql-renamed-table-keeps-its-key-name | postgresql | guardians / primary key | a renamed table's unnamed primary key keeps its old name (parents_pkey); the model looks for guardians_pkey and doesn't drop it
-cases/postgresql-renamed-table-keeps-its-key-name | postgresql | journals / primary key | a renamed table's unnamed primary key keeps its old name (ledgers_pkey), so DROP CONSTRAINT IF EXISTS journals_pkey drops nothing; the model drops it
-cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where (plan <> 'free') | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
-cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
-cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
-cases/sqlite-nullable-primary-keys | sqlite | descending / column id / nullable | INTEGER PRIMARY KEY DESC isn't the rowid, so its column can hold NULL; the model calls a primary key's column not nullable
+cases/postgresql-foreign-key-keeps-its-index | postgresql | children / foreign key (parent_id) references parents (id): model "foreign key", database (none) | a foreign key depends on the index it bound to when declared (pg_constraint.conindid), so DROP CONSTRAINT parents_pkey CASCADE drops it; the model keeps it
+cases/postgresql-renamed-table-keeps-its-key-name | postgresql | guardians / primary key: model "id", database (none) | a renamed table's unnamed primary key keeps its old name (parents_pkey); the model looks for guardians_pkey and doesn't drop it
+cases/postgresql-renamed-table-keeps-its-key-name | postgresql | journals / primary key: model (none), database "id" | a renamed table's unnamed primary key keeps its old name (ledgers_pkey), so DROP CONSTRAINT IF EXISTS journals_pkey drops nothing; the model drops it
+cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where (plan <> 'free'): model (none), database "unique" | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old > 0): model "check", database (none) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed > 0): model (none), database "check" | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/sqlite-nullable-primary-keys | sqlite | descending / column id / nullable: model "no", database "yes" | INTEGER PRIMARY KEY DESC isn't the rowid, so its column can hold NULL; the model calls a primary key's column not nullable
 
 # Found by the generated DDL; the generator steers around each (generate.rs, AVOIDED).
-cases/postgresql-renamed-column-in-an-expression | postgresql | readings / check (amount > 0) | RENAME COLUMN renames the column in a check (PostgreSQL keeps the expression by column number); the model keeps the old name
-cases/postgresql-renamed-column-in-an-expression | postgresql | readings / check (level > 0) | RENAME COLUMN renames the column in a check (PostgreSQL keeps the expression by column number); the model keeps the old name
-cases/postgresql-renamed-column-in-an-expression | postgresql | readings / index (id) where (scale <> '') | RENAME COLUMN renames the column in an index's predicate; the model keeps the old name
-cases/postgresql-renamed-column-in-an-expression | postgresql | readings / index (id) where (unit <> '') | RENAME COLUMN renames the column in an index's predicate; the model keeps the old name
-cases/sqlite-renamed-column-in-an-index-predicate | sqlite | readings / index (id) where (scale <> '') | RENAME COLUMN rewrites the column's name in an index's predicate; the model keeps the old name
-cases/sqlite-renamed-column-in-an-index-predicate | sqlite | readings / index (id) where (unit <> '') | RENAME COLUMN rewrites the column's name in an index's predicate; the model keeps the old name
-cases/postgresql-identical-unnamed-constraints | postgresql | codes / check (level > 0)#2 | two unnamed checks alike are two (codes_level_check, codes_level_check1); they get one ID, so the model keeps one
-cases/postgresql-identical-unnamed-constraints | postgresql | codes / unique (code)#2 | two unnamed unique keys alike are two (codes_code_key, codes_code_key1); they get one ID, so the model keeps one
-cases/sqlite-identical-unnamed-checks | sqlite | codes / check (level > 0)#2 | two unnamed checks alike are two; they get one ID, so the model keeps one
-cases/postgresql-serial-defaults | postgresql | counters / column id / auto | ALTER COLUMN TYPE keeps a serial's sequence default; the model stops calling the column auto-incrementing once its type isn't serial
-cases/postgresql-serial-defaults | postgresql | counters / column other / auto | SET DEFAULT replaces a serial's sequence default; the model still calls the column auto-incrementing
-cases/postgresql-serial-defaults | postgresql | counters / column last / auto | DROP DEFAULT drops a serial's sequence default; the model still calls the column auto-incrementing
-cases/postgresql-serial-defaults | postgresql | counters / column other / nullable | a serial column is NOT NULL; the model calls it nullable unless it says NOT NULL or is a key
-cases/postgresql-serial-defaults | postgresql | counters / column last / nullable | a serial column is NOT NULL; the model calls it nullable unless it says NOT NULL or is a key
-cases/postgresql-implicit-constraint-names | postgresql | people / check (age > 0) | an unnamed check is named <table>_<column>_check, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
-cases/postgresql-implicit-constraint-names | postgresql | people / foreign key (team_id) references teams (id) | an unnamed foreign key is named <table>_<column>_fkey, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
-cases/postgresql-implicit-constraint-names | postgresql | people / unique (email) | an unnamed unique key is named <table>_<column>_key, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
-cases/postgresql-implicit-constraint-names | postgresql | badges / primary key | an unnamed primary key is named <table>_pkey, which RENAME CONSTRAINT renames it by; the model doesn't rename it, so it doesn't drop it by its new name
-cases/sqlite-references-by-name | sqlite | people / foreign key (team_id) references teams (id) | a foreign key names the table it references, so dropping that table leaves the key to it; the model keeps the key but loses its target
-cases/sqlite-references-by-name | sqlite | people / foreign key (team_id) references  (id) | a foreign key names the table it references, so dropping that table leaves the key to it; the model keeps the key but loses its target
-cases/sqlite-references-by-name | sqlite | notes / foreign key (owner_id) references owners (id) | a key to a table that doesn't exist loses its target in the model when its own table changes (RENAME COLUMN)
-cases/sqlite-references-by-name | sqlite | notes / foreign key (owner_id) references  (id) | a key to a table that doesn't exist loses its target in the model when its own table changes (RENAME COLUMN)
+cases/postgresql-renamed-column-in-an-expression | postgresql | readings / check (amount > 0): model (none), database "check" | RENAME COLUMN renames the column in a check (PostgreSQL keeps the expression by column number); the model keeps the old name
+cases/postgresql-renamed-column-in-an-expression | postgresql | readings / check (level > 0): model "check", database (none) | RENAME COLUMN renames the column in a check (PostgreSQL keeps the expression by column number); the model keeps the old name
+cases/postgresql-renamed-column-in-an-expression | postgresql | readings / index (id) where (scale <> ''): model (none), database "index" | RENAME COLUMN renames the column in an index's predicate; the model keeps the old name
+cases/postgresql-renamed-column-in-an-expression | postgresql | readings / index (id) where (unit <> ''): model "index", database (none) | RENAME COLUMN renames the column in an index's predicate; the model keeps the old name
+cases/sqlite-renamed-column-in-an-index-predicate | sqlite | readings / index (id) where (scale <> ''): model (none), database "index" | RENAME COLUMN rewrites the column's name in an index's predicate; the model keeps the old name
+cases/sqlite-renamed-column-in-an-index-predicate | sqlite | readings / index (id) where (unit <> ''): model "index", database (none) | RENAME COLUMN rewrites the column's name in an index's predicate; the model keeps the old name
+cases/postgresql-identical-unnamed-constraints | postgresql | codes / check (level > 0)#2: model (none), database "check" | two unnamed checks alike are two (codes_level_check, codes_level_check1); they get one ID, so the model keeps one
+cases/postgresql-identical-unnamed-constraints | postgresql | codes / unique (code)#2: model (none), database "unique" | two unnamed unique keys alike are two (codes_code_key, codes_code_key1); they get one ID, so the model keeps one
+cases/sqlite-identical-unnamed-checks | sqlite | codes / check (level > 0)#2: model (none), database "check" | two unnamed checks alike are two; they get one ID, so the model keeps one
+cases/postgresql-serial-defaults | postgresql | counters / column id / auto: model (none), database "yes" | ALTER COLUMN TYPE keeps a serial's sequence default; the model stops calling the column auto-incrementing once its type isn't serial
+cases/postgresql-serial-defaults | postgresql | counters / column other / auto: model "yes", database (none) | SET DEFAULT replaces a serial's sequence default; the model still calls the column auto-incrementing
+cases/postgresql-serial-defaults | postgresql | counters / column last / auto: model "yes", database (none) | DROP DEFAULT drops a serial's sequence default; the model still calls the column auto-incrementing
+cases/postgresql-serial-defaults | postgresql | counters / column other / nullable: model "yes", database "no" | a serial column is NOT NULL; the model calls it nullable unless it says NOT NULL or is a key
+cases/postgresql-serial-defaults | postgresql | counters / column last / nullable: model "yes", database "no" | a serial column is NOT NULL; the model calls it nullable unless it says NOT NULL or is a key
+cases/postgresql-implicit-constraint-names | postgresql | people / check (age > 0): model "check", database (none) | an unnamed check is named <table>_<column>_check, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
+cases/postgresql-implicit-constraint-names | postgresql | people / foreign key (team_id) references teams (id): model "foreign key", database (none) | an unnamed foreign key is named <table>_<column>_fkey, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
+cases/postgresql-implicit-constraint-names | postgresql | people / unique (email): model "unique", database (none) | an unnamed unique key is named <table>_<column>_key, which DROP CONSTRAINT drops it by; the model only knows <table>_pkey
+cases/postgresql-implicit-constraint-names | postgresql | badges / primary key: model "id", database (none) | an unnamed primary key is named <table>_pkey, which RENAME CONSTRAINT renames it by; the model doesn't rename it, so it doesn't drop it by its new name
+cases/sqlite-references-by-name | sqlite | people / foreign key (team_id) references teams (id): model (none), database "foreign key" | a foreign key names the table it references, so dropping that table leaves the key to it; the model keeps the key but loses its target
+cases/sqlite-references-by-name | sqlite | people / foreign key (team_id) references  (id): model "foreign key", database (none) | a foreign key names the table it references, so dropping that table leaves the key to it; the model keeps the key but loses its target
+cases/sqlite-references-by-name | sqlite | notes / foreign key (owner_id) references owners (id): model (none), database "foreign key" | a key to a table that doesn't exist loses its target in the model when its own table changes (RENAME COLUMN)
+cases/sqlite-references-by-name | sqlite | notes / foreign key (owner_id) references  (id): model "foreign key", database (none) | a key to a table that doesn't exist loses its target in the model when its own table changes (RENAME COLUMN)

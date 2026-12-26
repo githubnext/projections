@@ -167,6 +167,12 @@ fn action(action: Option<&ReferentialAction>) -> String {
     action.map_or_else(|| "no action".to_owned(), |action| action.to_string().to_lowercase())
 }
 
+/// A name from SQLite's catalog, which has it unquoted, quoted as SQL writes it: `main.users` is one name, not a table
+/// in `main`.
+fn quoted(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
 /// The names of `columns`, lower-cased, to match a declaration with what the catalog says.
 fn lowered(columns: impl IntoIterator<Item = String>) -> Vec<String> {
     columns
@@ -351,7 +357,7 @@ fn read(database: &Path) -> Shape {
         let (kind, name) = (text(object, "type").unwrap_or_default(), text(object, "name").unwrap_or_default());
         match kind.as_str() {
             "view" => shape.tables.push(Table {
-                name,
+                name: quoted(&name),
                 kind: "view",
                 columns: vec![],
             }),
@@ -401,7 +407,7 @@ fn read(database: &Path) -> Shape {
                     .collect();
                 for (check_name, expression) in declared.checks {
                     shape.checks.push(Check {
-                        table: name.clone(),
+                        table: quoted(&name),
                         name: check_name,
                         expression,
                         not_valid: false,
@@ -409,7 +415,7 @@ fn read(database: &Path) -> Shape {
                 }
                 if !key.is_empty() {
                     shape.indexes.push(Index {
-                        table: name.clone(),
+                        table: quoted(&name),
                         kind: "primary-key",
                         name: declared.key_name.clone(),
                         columns: key.into_iter().map(|c| (c, false)).collect(),
@@ -420,7 +426,7 @@ fn read(database: &Path) -> Shape {
                     });
                 }
                 shape.tables.push(Table {
-                    name,
+                    name: quoted(&name),
                     kind: "table",
                     columns: table_columns,
                 });
@@ -443,7 +449,7 @@ fn read(database: &Path) -> Shape {
             _ => (None, String::new()),
         };
         shape.indexes.push(Index {
-            table: table.clone(),
+            table: quoted(&table),
             kind: if number(index, "unique") == 1 { "unique" } else { "index" },
             // A unique constraint's index is SQLite's own (`sqlite_autoindex_<table>_<n>`): its name is the one the
             // constraint is declared with, if any.
@@ -511,10 +517,10 @@ fn read(database: &Path) -> Shape {
         });
         let named = at.map(|at| declared.foreign_key_names.remove(at).name);
         shape.foreign_keys.push(ForeignKey {
-            table,
+            table: quoted(&table),
             name: named,
             columns,
-            target,
+            target: quoted(&target),
             references,
             on_delete,
             on_update,

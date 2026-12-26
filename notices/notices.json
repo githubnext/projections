@@ -30,7 +30,7 @@
       "repository": "https://github.com/A1-Triard/utf8-chars",
       "tag": "0e55991d94f1c35e3a61d6ff4eca0a647e8af937",
       "files": {"LICENSE-MIT": "LICENSE-MIT"},
-      "note": "A dependency of `brush-parser`, which `containerfile` reads `RUN` lines with. Its Cargo.toml declares `MIT OR Apache-2.0`, but the crate ships no license file, and the repository removed `LICENSE-MIT` and `LICENSE-APACHE` in `9e5efd4`; this is the MIT text from the commit before. 3.0.7 is published from `9e35858`, which has no tag."
+      "note": "A dependency of `brush-parser`. It declares `MIT OR Apache-2.0` but ships no license file; the repository removed both in `9e5efd4`, so this is the MIT text from the commit before. 3.0.7 is `9e35858`, untagged."
     },
     {
       "directory": "verus_builtin_macros",

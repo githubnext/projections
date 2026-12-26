@@ -159,6 +159,14 @@ public final class OptionsTest {
         assertTrue(refused.getMessage().contains("--trust"), refused.getMessage());
     }
 
+    @Test
+    void anApplicationKeepsItsProjectAsAnAbsolutePath() {
+        java.nio.file.Path relative = java.nio.file.Path.of("app");
+        assertEqual(
+                relative.toAbsolutePath().normalize(),
+                new Application(relative, BuildTool.MAVEN, null, Map.of()).project());
+    }
+
     private static void assertDoesNotThrow(com.githubnext.projections.extractor.TestRunner.Throwing run) {
         try {
             run.run();

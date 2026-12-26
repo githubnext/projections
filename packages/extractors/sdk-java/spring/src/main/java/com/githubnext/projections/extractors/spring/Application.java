@@ -17,7 +17,7 @@ import java.util.TreeMap;
  * What an extraction runs: the application's project directory, its build, the main class and every property the
  * application starts with, resolved from {@link SpringDiOptions} for the revision a run examines ({@link #read}).
  *
- * @param project the application's project directory, on disk
+ * @param project the application's project directory, on disk, made absolute
  * @param build the project's build: the options', or detected ({@link BuildTool#detect})
  * @param mainClass the main class, or null to find the one {@code @SpringBootApplication} class with a main method
  * @param properties every property the application starts with ({@link SpringDiOptions#effectiveProperties}), in
@@ -39,6 +39,8 @@ public record Application(Path project, BuildTool build, String mainClass, Map<S
     public Application {
         Objects.requireNonNull(project, "project");
         Objects.requireNonNull(build, "build");
+        // Builds run in the project directory and also name it, so a relative path would resolve twice.
+        project = project.toAbsolutePath().normalize();
         SortedMap<String, String> named = new TreeMap<>(Models.CODE_POINTS);
         named.putAll(properties == null ? Map.of() : properties);
         properties = Collections.unmodifiableSortedMap(named);

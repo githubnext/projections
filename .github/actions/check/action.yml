@@ -202,7 +202,11 @@ runs:
           export PROJECTIONS_SQL_DATABASES=1 PROJECTIONS_SQL_POSTGRES_BIN
           export PROJECTIONS_SQL_POSTGRES_URL="postgresql://postgres@127.0.0.1:55416/postgres postgresql://postgres@127.0.0.1:55419/postgres"
           for port in 55416 55419; do
-            for _ in $(seq 60); do pg_isready --quiet --host 127.0.0.1 --port "$port" && break; sleep 1; done
+            for _ in $(seq 60); do
+              "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --quiet --host 127.0.0.1 --port "$port" && break
+              sleep 1
+            done
+            "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --host 127.0.0.1 --port "$port"
           done
         fi
         if part rust; then

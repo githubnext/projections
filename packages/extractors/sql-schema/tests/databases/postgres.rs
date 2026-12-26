@@ -207,6 +207,10 @@ impl Postgres {
         let database = format!("projections_sql_schema_{}_{}", std::process::id(), self.count);
         let sql = format!("CREATE DATABASE {database} TEMPLATE template0");
         output(self.psql(self.maintenance()).args(["-c", &sql]));
+        let created = Created {
+            postgres: self,
+            database: Some(database.clone()),
+        };
         // Never another database: what a connection reaches is checked before any statement runs in it.
         let reached = output(self.psql(&database).args(["-At", "-c", "SELECT current_database()"]));
         assert_eq!(
@@ -239,8 +243,7 @@ impl Postgres {
             );
         }
         let shape = self.read(&database);
-        let sql = format!("DROP DATABASE {database}");
-        output(self.psql(self.maintenance()).args(["-c", &sql]));
+        created.drop_database();
         Ran { shape, errors }
     }
 
@@ -338,6 +341,33 @@ impl Postgres {
             });
         }
         shape
+    }
+}
+
+/// A database the test created, dropped when this is, so a panic while it's in use (on a server a URL names, which
+/// outlives the test) doesn't leave it behind.
+struct Created<'p> {
+    postgres: &'p Postgres,
+    /// The database, until it's dropped.
+    database: Option<String>,
+}
+
+impl Created<'_> {
+    /// Drops the database, failing the test when it can't.
+    fn drop_database(mut self) {
+        if let Some(database) = self.database.take() {
+            let sql = format!("DROP DATABASE {database}");
+            output(self.postgres.psql(self.postgres.maintenance()).args(["-c", &sql]));
+        }
+    }
+}
+
+impl Drop for Created<'_> {
+    fn drop(&mut self) {
+        if let Some(database) = self.database.take() {
+            let sql = format!("DROP DATABASE IF EXISTS {database}");
+            let _ = self.postgres.psql(self.postgres.maintenance()).args(["-c", &sql]).output();
+        }
     }
 }
 

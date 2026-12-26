@@ -204,3 +204,34 @@ func TestTheLargestLimitReadsTheWholeFile(t *testing.T) {
 		t.Errorf("%q, %v", data, err)
 	}
 }
+
+func TestGoroutinesReadingAGitObjectsCommitAtOnceEachGetTheirWholeFile(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	repository := t.TempDir()
+	git(t, repository, "init", "-q")
+	// Larger than a pipe's buffer, so interleaved reads of the one `cat-file` stream would tear or deadlock.
+	contents := map[string]string{}
+	for _, name := range []string{"a.txt", "b.txt", "c.txt"} {
+		contents[name] = strings.Repeat(name[:1], 200*1024)
+	}
+	write(t, repository, contents)
+	git(t, repository, "add", "-A")
+	tree := git(t, repository, "write-tree")
+	request := readRequest(t, map[string]any{"mode": "git-objects",
+		"git": map[string]any{"directory": filepath.Join(repository, ".git"), "tree": tree}})
+	var group sync.WaitGroup
+	for range 8 {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			for name, want := range contents {
+				if got, err := request.ReadText(name); err != nil || got != want {
+					t.Errorf("%s: %d bytes, %v", name, len(got), err)
+				}
+			}
+		}()
+	}
+	group.Wait()
+}

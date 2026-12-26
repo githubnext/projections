@@ -116,14 +116,14 @@ impl<'r> Values<'r> {
     }
 
     /// The value of the name or member `names` (`PREFIX`, `ApiPath.Rest`, `paths.ApiPath.Rest`) in `file`. A value found
-    /// before is reused only `depth` references in where reading it again would stay within
-    /// [`crate::constants::MAX_REFERENCES`], so each is read once, whatever the order paths are read in.
+    /// before is reused `depth` references in where the references reading it took stay within
+    /// [`crate::constants::MAX_REFERENCES`], so each is read once however often it's repeated; deeper in, it's read
+    /// again, as some of those references may have been to modules that didn't have it.
     fn named(&mut self, file: &str, names: &[String], within: Option<&str>, depth: usize, seen: &Seen) -> Option<String> {
         let key = (file.to_owned(), lookup(names, within));
-        if let Some((value, height)) = self.known.get(&key) {
-            if depth + height > MAX_REFERENCES {
-                return None;
-            }
+        if let Some((value, height)) = self.known.get(&key)
+            && depth + height <= MAX_REFERENCES
+        {
             self.deepest = self.deepest.max(depth + height);
             return Some(value.clone());
         }
@@ -131,7 +131,9 @@ impl<'r> Values<'r> {
         let value = self.local(file, names, within, depth, &mut seen.clone());
         let height = self.deepest - depth;
         self.deepest = self.deepest.max(outer);
-        if let Some(value) = &value {
+        if let Some(value) = &value
+            && self.known.get(&key).is_none_or(|(_, known)| height < *known)
+        {
             self.known.insert(key, (value.clone(), height));
         }
         value

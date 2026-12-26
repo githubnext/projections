@@ -806,6 +806,16 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
     let enums = format!("enum E {{ {} }}\nenum F {{ {} }}", members.join(", "), empty.join(", "));
     let path = "`${E.P5}${F.Q5}`";
     assert_eq!(routes(&[("src/c.controller.ts", &controller(&enums, path))]), orders);
+    // A value read first through a long search of modules without it still reads as an alias's, deeper in.
+    let source = "import { Controller, Get } from '@nestjs/common';\nimport { PATH } from './barrel';\nconst ALIAS = PATH;\n@Controller(PATH)\nexport class A {\n  @Get()\n  list() {}\n}\n@Controller(ALIAS)\nexport class B {\n  @Get()\n  list() {}\n}\n";
+    let chain: Vec<(String, String)> = (1..=20)
+        .map(|level| (format!("src/d{level}.ts"), format!("export * from './d{}';\n", level + 1)))
+        .collect();
+    let mut files: Vec<(&str, &str)> = chain.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+    files.push(("src/barrel.ts", "export * from './d1';\nexport * from './public';\n"));
+    files.push(("src/public.ts", "export const PATH = 'orders';\n"));
+    files.push(("src/c.controller.ts", source));
+    assert_eq!(routes(&files), ["GET /orders A.list", "GET /orders B.list"]);
 }
 
 #[test]

@@ -43,6 +43,9 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line.
+    ("workspace-dependencies", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).

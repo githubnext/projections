@@ -174,10 +174,13 @@ fn apply_correspondence(extraction: &mut Value, aliases: &serde_json::Map<String
                 .filter(|id| id.as_str().is_none_or(|id| !current.contains(id)))
                 .cloned()
                 .collect();
-            if previous.is_empty() {
-                continue;
+            // Even when the revision has every previous ID, the entry decides: the item claims none of its own.
+            match item.as_object_mut() {
+                Some(fields) if previous.is_empty() => {
+                    fields.remove("previousIds");
+                }
+                _ => item["previousIds"] = Value::Array(previous),
             }
-            item["previousIds"] = Value::Array(previous);
         }
     }
     Ok(())
@@ -228,6 +231,15 @@ mod tests {
         let aliases = json!({"new": ["old"]});
         apply_correspondence(&mut extraction, aliases.as_object().unwrap()).unwrap();
         assert_eq!(extraction["entities"][0]["previousIds"], json!(["old"]));
+    }
+
+    #[test]
+    fn an_entry_whose_previous_ids_the_revision_has_still_takes_the_place_of_the_extractor_s() {
+        let mut extraction = json!({"entities": [entity("new"), entity("old")], "relationships": []});
+        extraction["entities"][0]["previousIds"] = json!(["new@1", "new@1.0.0"]);
+        let aliases = json!({"new": ["old"]});
+        apply_correspondence(&mut extraction, aliases.as_object().unwrap()).unwrap();
+        assert_eq!(extraction["entities"], json!([entity("new"), entity("old")]));
     }
 
     #[test]

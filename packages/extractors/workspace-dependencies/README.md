@@ -205,8 +205,9 @@ and `package:<name>@<version>`, and a copy named by its line claims
 `package:<name>@<version>`. Its relationship to each of its dependencies claims
 its ID under those. When a copy gains or loses a sibling, the default comparator
 pairs it with itself under its other ID: it's unchanged, and only the copy that
-arrived or left is added or removed. A projection's own `correspondence` for a
-package takes the place of these claims.
+arrived or left is added or removed. Its ID still moved, so reviews and playback
+list it as an unchanged item whose ID changed, with its relationships. A
+projection's own `correspondence` for a package takes the place of these claims.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).

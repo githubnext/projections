@@ -2002,39 +2002,59 @@ fn a_copy_that_arrives_or_leaves_beside_others_changes_no_other_copy() {
     ] {
         let (old, new) = (lib_workspace(before), lib_workspace(after));
         let added = after.iter().find(|version| !before.contains(version)).unwrap();
-        // Of lib's copies and their has-flag edges, only the copy that arrives and its edge change.
+        // Of lib's copies and their has-flag edges, only the copy that arrives and its edge change; those that stay keep
+        // their data, their IDs re-keyed (`unchanged` rows whose IDs differ, which reviews and playback show).
         let changed = |from: &Value, to: &Value| -> Vec<String> {
             let comparison = projections_comparator_default::compare(from, to, &json!({})).unwrap();
             comparison["changes"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .filter(|change| change["status"] != "unchanged")
+                .filter(|change| change["status"] != "unchanged" || change["before"] != change["after"])
                 .map(|change| format!("{} {} {}", change["status"], change["before"], change["after"]))
                 .filter(|change| change.contains("package:lib"))
                 .collect()
         };
-        let lib = |extraction: &Value| -> String {
+        let lib = |extraction: &Value, version: &str| -> String {
             let id = extraction["entities"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|e| e["data"]["name"] == "lib" && e["data"]["version"] == *added)
+                .find(|e| e["data"]["name"] == "lib" && e["data"]["version"] == version)
                 .unwrap()["id"]
                 .clone();
             id.as_str().unwrap().to_owned()
         };
-        let id = lib(&new);
-        let edge = format!(r#"dependency:[\"{id}\",\"dependencies\",\"has-flag\"]"#);
-        assert_eq!(
-            changed(&old, &new),
-            [format!(r#""added" [] ["{id}"]"#), format!(r#""added" [] ["{edge}"]"#)],
-            "{before:?} -> {after:?}"
-        );
-        assert_eq!(
-            changed(&new, &old),
-            [format!(r#""removed" ["{id}"] []"#), format!(r#""removed" ["{edge}"] []"#)],
-            "{after:?} -> {before:?}"
-        );
+        let edge = |id: &str| format!(r#"dependency:[\"{id}\",\"dependencies\",\"has-flag\"]"#);
+        let id = lib(&new, added);
+        // A copy that stays is the same package under the ID it has beside the new one: unchanged, its ID alone moved.
+        let rekeyed: Vec<(String, String)> = before
+            .iter()
+            .map(|version| (lib(&old, version), lib(&new, version)))
+            .filter(|(old, new)| old != new)
+            .collect();
+        let sorted = |mut changes: Vec<String>| {
+            changes.sort();
+            changes
+        };
+        let expected = |status: &str, forward: bool| {
+            let mut changes = vec![];
+            for item in [id.clone(), edge(&id)] {
+                changes.push(if forward {
+                    format!(r#""{status}" [] ["{item}"]"#)
+                } else {
+                    format!(r#""{status}" ["{item}"] []"#)
+                });
+            }
+            for (old_id, new_id) in &rekeyed {
+                let (from, to) = if forward { (old_id, new_id) } else { (new_id, old_id) };
+                changes.push(format!(r#""unchanged" ["{from}"] ["{to}"]"#));
+                changes.push(format!(r#""unchanged" ["{}"] ["{}"]"#, edge(from), edge(to)));
+            }
+            sorted(changes)
+        };
+        assert!(!rekeyed.is_empty(), "{before:?} -> {after:?}");
+        assert_eq!(sorted(changed(&old, &new)), expected("added", true), "{before:?} -> {after:?}");
+        assert_eq!(sorted(changed(&new, &old)), expected("removed", false), "{after:?} -> {before:?}");
     }
 }

@@ -450,6 +450,13 @@ fn a_facade_of_reexports_alone_with_its_sources_reexports_an_imported_dependency
     assert!(!all.contains(&"swift:Facade.Widget"), "{all:?}");
 }
 
+/// `path` as a `file://` URI's path, as Swift writes it into a graph: `/`-separated, a Windows drive's after a `/`
+/// (`/C:/dev/package`), so it is valid JSON whatever the platform.
+fn uri_path(path: &Path) -> String {
+    let slashed = projections_extractor_sdk::slashed(path);
+    if slashed.starts_with('/') { slashed } else { format!("/{slashed}") }
+}
+
 /// Every file under `directory`.
 fn walk(directory: &Path) -> Vec<PathBuf> {
     let mut files = vec![];
@@ -479,7 +486,8 @@ fn graphs_imported_without_the_projects_sources_keep_the_packages_extensions() {
 fn dumped_graphs_tell_the_packages_extensions_by_its_files() {
     // The graphs as dumped in a copy of the package, its dependency checked out in the package's build directory.
     let scratch = tempfile::tempdir().unwrap();
-    let package = scratch.path().canonicalize().unwrap().join("package");
+    // Without Windows' `\\?\` prefix, as the extractor reads the package's directory.
+    let package = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("package");
     let graphs = package.join(".build/out/symbolgraph");
     std::fs::create_dir_all(&graphs).unwrap();
     let mut files = Vec::new();
@@ -503,8 +511,8 @@ fn dumped_graphs_tell_the_packages_extensions_by_its_files() {
         }
         let text = std::fs::read_to_string(entry.path()).unwrap();
         let text = text
-            .replace("/fixtures/reexports/package", &package.to_string_lossy())
-            .replace("/fixtures/reexports-dependency", &dependency.to_string_lossy());
+            .replace("/fixtures/reexports/package", &uri_path(&package))
+            .replace("/fixtures/reexports-dependency", &uri_path(&dependency));
         std::fs::write(graphs.join(entry.file_name()), text).unwrap();
     }
     let definition = json!({"id": "api", "extractor": ID, "inputs": {"swiftPath": "swift"}});

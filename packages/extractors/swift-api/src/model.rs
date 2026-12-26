@@ -320,7 +320,7 @@ impl Builder<'_> {
     fn evidence(&self, symbol: &Value) -> Option<Value> {
         let uri = symbol["location"]["uri"].as_str()?;
         let absolute = self.sources.absolute.as_deref()?;
-        let relative = uri.strip_prefix("file://")?.strip_prefix(absolute)?.strip_prefix('/')?;
+        let relative = crate::locations::uri_path(uri)?.strip_prefix(absolute)?.strip_prefix('/')?;
         let source = if self.sources.base.is_empty() || self.sources.base == "." {
             relative.to_owned()
         } else {

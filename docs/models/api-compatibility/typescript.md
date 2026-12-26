@@ -26,6 +26,7 @@ Contract (`typescript`):
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
 | `typeParameters` | classes, interfaces, aliases; signatures | Each generic parameter in order: its name, its constraint and its default (`T extends object = {}`), from whichever merged declaration gives them. A declaration from an extraction before they were recorded has none though its signature writes them, which says nothing about them |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
+| `native.privateMembers`, `native.staticPrivateMembers` | nominal classes | Its private instance (static) members' names as its declaration file lists them, sorted: each `private` member's name, and `#private` for any number of `#private` members. Never their types or values |
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 | `printed` | all, with the `printed` stage | The declaration as declaration emit prints it: an export's re-export hops, then every declaration merged into it, without the members drawn as entities of their own (a merged value's statics too) or, exported only as a type, its values other than those its types reach (`typeof k`). The built-in doesn't write it yet |
 
@@ -82,6 +83,8 @@ mutable arrays. Everything else stays undecided.
 | `parameter-rest` | A parameter becomes, or stops being, a rest parameter, so it takes its arguments differently | `unknown` |
 | `abstract`, `static`, `protected` | A class becomes abstract, a member changes static-ness or becomes protected | `breaking` |
 | `heritage` | A base or implemented type is removed; added: `additive` | `breaking` |
+| `private-member-added` | A class gains a `private` (static) member's name its declaration file lists: a consumer's subclass that declares a member of that name fails (TS2415, TS2417 for the static side). Gaining `#private` members while it stays nominal: `compatible`, as their names never reach a consumer | `breaking` |
+| `private-member-removed` | A class loses a `private` (static) member's name: code reading it with bracket access (`value['name']`), which `private` allows, fails (TS7053). Losing its `#private` members while it stays nominal: `compatible`. A class with the brand but no names (an extraction from before they were recorded) says nothing | `breaking` |
 | `type-parameter-default` | A generic parameter's default changes or goes: code leaving the argument out gets another type or fails. Gaining one: `additive`, or `unknown` for a class, where `new` may infer the default. Changed while naming a renamed parameter: `unknown`, as the rename may be all that changed (`U = T` to `U = V`) | `breaking` |
 | `type-parameter-added` | A generic parameter is added without a default: code naming the type without it fails. With a default: `additive` | `breaking` |
 | `type-parameter-removed` | A generic parameter is removed: code passing it fails | `breaking` |

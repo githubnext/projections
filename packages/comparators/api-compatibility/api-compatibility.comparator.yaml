@@ -769,7 +769,8 @@ functions:
         expression: >-
           changedFacts(facts(before), facts(after)).filter(name, !(name in ['printed', 'native.placed'])
           && !(name == 'typeParameters' && unrecordedTypeParameters(before, after))
-          && !(name == 'native.generated' && dotnetGeneratedPlacedOnly(before, after)))
+          && !(name == 'native.generated' && dotnetGeneratedPlacedOnly(before, after))
+          && !(name in ['native.privateMembers', 'native.staticPrivateMembers'] && oneSidedNative(before, after, name.substring(size('native.')))))
       - name: printed
         expression: printedChanged(before, after)
     body: |-
@@ -785,6 +786,12 @@ functions:
         size(variables.facts) == 0: [presentation(ecosystem, before, after)],
       }, [unknown('unclassified', template("Its contract changed ({facts}) in a way the rules don't classify",
         {'facts': codes(variables.facts)}))])
+  oneSidedNative:
+    description: >-
+      Whether only one side has a native fact that an older extraction doesn't write, which says
+      nothing about the declaration.
+    params: ['before', 'after', 'key']
+    body: '(nativeFact(before, key) == null) != (nativeFact(after, key) == null)'
   unrecordedTypeParameters:
     description: >-
       Whether one side has no `typeParameters` while its signature's header writes generic
@@ -2155,6 +2162,55 @@ functions:
           variables.owner == 'interface' && !is(before, 'static') ? 'optional-interface' : 'optional'])
         + typescriptByDeclaration(before, after, kind(after), variables.owner)
         + toggles('typescript', before, after, kind(after) == 'class' ? ['nominal'] : [])
+        + (kind(after) == 'class' ? typescriptPrivateMembers(before, after) : [])
+  typescriptPrivateMembers:
+    description: >-
+      The private members a class's declaration file lists by name (`native.privateMembers`, and
+      `native.staticPrivateMembers` for its static side). One gained breaks a consumer's subclass
+      that declares a member of that name; one lost breaks code that reads it with bracket access,
+      which `private` allows. `#private` stands for any number of `#private` members, whose names
+      never reach a consumer and which bracket access can't reach, so gaining or losing it while the
+      class stays nominal changes nothing a consumer compiles (the `nominal` toggle reports a brand
+      gained or lost).
+    params: ['before', 'after']
+    body: |-
+      [['privateMembers', 'nominalBrand', ''], ['staticPrivateMembers', 'staticNominalBrand', 'static ']].map(side,
+        typescriptPrivateNames(typescriptPrivates(before, side), typescriptPrivates(after, side),
+          holds(before, side[1]) && holds(after, side[1]), side[2])).flatten()
+  typescriptPrivates:
+    description: >-
+      One side's private member names (`side`: the list's fact, the brand's fact, the scope's word):
+      none for a class without the brand, whichever extractor wrote it; null when it has the brand
+      but no list, an extraction from before the names were recorded, which says nothing.
+    params: ['d', 'side']
+    body: |-
+      cond({
+        type(nativeFact(d, side[0])) == list: nativeFact(d, side[0]),
+        holds(d, side[1]): null,
+      }, [])
+  typescriptPrivateNames:
+    description: "One side's private member names, gained and lost; nothing unless both revisions list them."
+    params: ['olds', 'news', 'nominal', 'scope']
+    body: |-
+      olds == null || news == null ? []
+        : missing(news, olds).filter(name, nominal || name != '#private').map(name, typescriptPrivateGained(name, scope))
+          + missing(olds, news).filter(name, nominal || name != '#private').map(name, typescriptPrivateLost(name, scope))
+  typescriptPrivateGained:
+    params: ['name', 'scope']
+    body: |-
+      name == '#private'
+        ? compatible('private-member-added', template('Gained {scope}`#private` members; it was already nominal, and their names never reach consumers',
+          {'scope': scope}))
+        : breaking('private-member-added', template('Gained the private {scope}member {name}; a subclass declaring a {scope}member named {name} fails',
+          {'scope': scope, 'name': prose.code(name)}))
+  typescriptPrivateLost:
+    params: ['name', 'scope']
+    body: |-
+      name == '#private'
+        ? compatible('private-member-removed', template('Lost its {scope}`#private` members; its other private members keep it nominal',
+          {'scope': scope}))
+        : breaking('private-member-removed', template('Lost the private {scope}member {name}; code reading it with bracket access, which `private` allows, fails',
+          {'scope': scope, 'name': prose.code(name)}))
   typescriptByDeclaration:
     params: ['before', 'after', 'declaration', 'owner']
     body: |-

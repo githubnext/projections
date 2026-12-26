@@ -276,3 +276,93 @@ fn static_companion_members_on_interfaces_do_not_trigger_implementer_rules() {
     // A static optional companion property becoming required is compatible (not an implementer obligation).
     assert_eq!(verdict(&comparison, "Companion.mode").0, "compatible");
 }
+
+#[test]
+fn private_member_names_of_nominal_classes() {
+    // Declaration emit lists private members by name: a consumer's subclass that declares a
+    // member of a name the class gains no longer compiles (TS2415; TS2417 on the static side),
+    // and code reading one it loses with bracket access fails (TS7053). `#private` stands for
+    // any number of `#private` members, whose names never reach a consumer.
+    let class = |id: &str, signature: &str, native: Value| {
+        entity(
+            id,
+            "export",
+            signature,
+            json!({"declaration": "class", "term": "class", "native": native}),
+        )
+    };
+    let named = |names: &[&str]| json!({"nominalBrand": true, "privateMembers": names});
+    let comparison = pair(
+        vec![
+            class("Added", "class Added", named(&["other"])),
+            class("Removed", "class Removed", named(&["other", "secret"])),
+            class("Renamed", "class Renamed", named(&["secret"])),
+            class("Hashed", "class Hashed", named(&["other"])),
+            class("Unhashed", "class Unhashed", named(&["#private", "other"])),
+            class(
+                "Static",
+                "class Static",
+                json!({"staticNominalBrand": true, "staticPrivateMembers": ["shared"]}),
+            ),
+            class("Branded", "class Branded", json!({})),
+            class("HashBranded", "class HashBranded", json!({})),
+            class("Unbranded", "class Unbranded", named(&["secret"])),
+            class("Older", "class Older", json!({"nominalBrand": true})),
+        ],
+        vec![
+            class("Added", "class Added", named(&["other", "secret"])),
+            class("Removed", "class Removed", named(&["other"])),
+            class("Renamed", "class Renamed", named(&["hidden"])),
+            class("Hashed", "class Hashed", named(&["#private", "other"])),
+            class("Unhashed", "class Unhashed", named(&["other"])),
+            class(
+                "Static",
+                "class Static",
+                json!({"staticNominalBrand": true, "staticPrivateMembers": ["count", "shared"]}),
+            ),
+            class("Branded", "class Branded", named(&["secret"])),
+            class("HashBranded", "class HashBranded", named(&["#private"])),
+            class("Unbranded", "class Unbranded", json!({})),
+            // An extraction from before the names were recorded says nothing about them.
+            class("Older", "class  Older", named(&["secret"])),
+        ],
+    );
+    assert_eq!(
+        verdict(&comparison, "Added"),
+        (
+            "breaking".into(),
+            vec!["private-member-added".into()],
+            "Gained the private member `secret`; a subclass declaring a member named `secret` fails".into()
+        )
+    );
+    assert_eq!(
+        verdict(&comparison, "Removed"),
+        (
+            "breaking".into(),
+            vec!["private-member-removed".into()],
+            "Lost the private member `secret`; code reading it with bracket access, which `private` allows, fails".into()
+        )
+    );
+    assert_eq!(
+        verdict(&comparison, "Renamed").1,
+        ["private-member-added", "private-member-removed"]
+    );
+    assert_eq!(verdict(&comparison, "Hashed").0, "compatible");
+    assert_eq!(verdict(&comparison, "Unhashed").0, "compatible");
+    assert_eq!(
+        verdict(&comparison, "Static").2,
+        "Gained the private static member `count`; a subclass declaring a static member named `count` fails"
+    );
+    // A brand gained or lost is the `nominal` toggle's, beside the names it gained or lost.
+    assert_eq!(verdict(&comparison, "Branded").1, ["nominal", "private-member-added"]);
+    assert_eq!(verdict(&comparison, "HashBranded").1, ["nominal"]);
+    assert_eq!(verdict(&comparison, "Unbranded").1, ["private-member-removed"]);
+    assert_eq!(
+        verdict(&comparison, "Older"),
+        (
+            "compatible".into(),
+            vec!["presentation".into()],
+            "Only the presentation of the signature changed".into()
+        )
+    );
+}

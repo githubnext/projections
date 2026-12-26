@@ -1,7 +1,7 @@
 import ts from 'typescript'
 import type {Json} from '../types.js'
 import {apiKind, facts, literalValue, type Renderer} from './contracts.js'
-import {authoredValueMember, declares, privateMember} from './symbols.js'
+import {authoredValueMember, declares, privateNames} from './symbols.js'
 import {enumDeclaration} from './enums.js'
 import {textOrder} from './printing.js'
 import {native} from './model.js'
@@ -204,13 +204,16 @@ export function describeExport(
     value: () => `${valuePrefix}${enumOnly(symbol) ? enumDeclaration(checker, symbol, name) : `${name}: ${typeText()}`}`,
   }
   const signature = signatures[form]()
-  // Private members make a class nominal: only its instances are assignable to it.
+  // Private members make a class nominal: only its instances are assignable to it, and a subclass can't declare a member
+  // with one's name, so their names are listed as its declaration file lists them (never their types or values).
+  const privates = isClass ? privateNames(declared.getProperties()) : []
+  const staticPrivates =
+    isClass && !typeOnlyValue ? privateNames(checker.getTypeOfSymbolAtLocation(symbol, declaration).getProperties()) : []
   const branding: Record<string, Json> = isClass
     ? {
-        nominalBrand: declared.getProperties().some(privateMember),
-        ...(typeOnlyValue
-          ? {}
-          : {staticNominalBrand: checker.getTypeOfSymbolAtLocation(symbol, declaration).getProperties().some(privateMember)}),
+        nominalBrand: privates.length > 0,
+        privateMembers: privates,
+        ...(typeOnlyValue ? {} : {staticNominalBrand: staticPrivates.length > 0, staticPrivateMembers: staticPrivates}),
       }
     : {}
   const supers = supertypes(checker, render, genericDeclaration)

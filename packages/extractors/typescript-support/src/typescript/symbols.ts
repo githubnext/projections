@@ -24,6 +24,24 @@ export function privateMember(symbol: ts.Symbol): boolean {
   })
 }
 
+/** Whether a member is named by a `#private` identifier. */
+function hashPrivate(symbol: ts.Symbol): boolean {
+  return (symbol.declarations ?? []).some(declaration => {
+    const name = (declaration as ts.NamedDeclaration).name
+    return name !== undefined && ts.isPrivateIdentifier(name)
+  })
+}
+
+/**
+ * The private members a class's declaration file lists, by name, sorted: each `private` member's name, and `#private`
+ * for any number of `#private` members, which declaration emit writes as that one line. Only names: a consumer's subclass
+ * that declares a member of one of them doesn't compile. `kept` picks the private members to list.
+ */
+export function privateNames(properties: readonly ts.Symbol[], kept: (symbol: ts.Symbol) => boolean = privateMember): string[] {
+  const names = properties.filter(kept).map(symbol => (hashPrivate(symbol) ? '#private' : symbol.getName()))
+  return [...new Set(names)].toSorted()
+}
+
 export function hasModifier(symbol: ts.Symbol, kind: ts.SyntaxKind): boolean {
   return (symbol.declarations ?? []).some(declaration => declares(declaration, kind))
 }

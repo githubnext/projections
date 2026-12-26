@@ -35,7 +35,7 @@ export {
   toleratedWarning,
 } from '../typescript/programs.js'
 export {projectFor} from '../typescript/project.js'
-export {resolve} from '../typescript/symbols.js'
+export {privateNames, resolve} from '../typescript/symbols.js'
 export {hasRuntimeSurface, isTypeOnlyExport} from '../typescript/type-only.js'
 export type {Unresolved} from '../typescript/unresolved.js'
 export {untypedModules} from '../typescript/untyped.js'

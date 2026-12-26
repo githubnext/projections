@@ -377,3 +377,23 @@ known to disagree, each with why. The list only shrinks: a difference it doesn't
 list fails, with the line to add if it's a known gap, and a listed one that no
 longer differs fails until its line is removed. Add a script to `cases/` for a
 divergence you find, so it stays fixed.
+
+`tests/databases/generate.rs` also generates short random sequences of the
+statements migrations write (tables, columns, keys, checks, indexes, partial
+indexes and foreign keys created, altered, renamed and dropped) and runs each
+through the model and the databases, to find what nobody wrote a case for. Only
+a sequence the database runs without rejecting a statement counts. A sequence
+the two disagree on fails the test with its seed and a minimized script; turn it
+into a script in `cases/`. Every run explores a fixed set of seeds and a few new
+ones:
+
+```sh
+npm run tools -- test projections-extractor-sql-schema --filter generated_ddl
+PROJECTIONS_SQL_GENERATED_SEED=<seed> cargo test -p projections-extractor-sql-schema --test databases generated_ddl
+PROJECTIONS_SQL_GENERATED_RANDOM=1000 cargo test -p projections-extractor-sql-schema --test databases generated_ddl
+```
+
+The second runs one seed again; the third explores a thousand new seeds rather
+than a few. The generator steers around each gap `known-divergences.txt` lists,
+while its case is listed: once a gap is fixed and its lines go, it generates
+that again.

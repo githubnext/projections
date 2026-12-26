@@ -102,8 +102,9 @@ fn names(names: &[String]) -> String {
 }
 
 impl Shape {
-    /// The facts this schema states, in `engine`.
-    pub fn facts(&self, engine: Engine) -> Facts {
+    /// The facts this schema states, in `engine`; its items in the order of `reference`'s, the other side's, where two
+    /// share a path ([`align`]).
+    pub fn facts(&self, engine: Engine, reference: Option<&Shape>) -> Facts {
         let mut facts = Facts::default();
         for item in &self.enums {
             facts.set(format!("enum {}", qualified(&item.name)), item.values.join(", "));
@@ -138,6 +139,25 @@ impl Shape {
                 }
             }
         }
+        let mut items = self.items(engine);
+        if let Some(reference) = reference {
+            items = align(items, &reference.items(engine));
+        }
+        for item in items {
+            let path = facts.set(item.path, item.value);
+            if let Some(name) = &item.name {
+                facts.set(format!("{path}{NAME}"), identifier(name));
+            }
+            for (part, value) in item.parts {
+                facts.set(format!("{path} / {part}"), value);
+            }
+        }
+        facts
+    }
+
+    /// Its keys, indexes, checks and foreign keys, each at its path.
+    fn items(&self, engine: Engine) -> Vec<Item> {
+        let mut items = Vec::new();
         for index in &self.indexes {
             let covers = match &index.expression {
                 Some(text) => format!("({})", canonical_list(text, engine)),
@@ -163,46 +183,107 @@ impl Shape {
                 "primary-key" => covers,
                 kind => kind.to_owned(),
             };
-            let path = facts.set(path, value);
-            name(&mut facts, &path, index.name.as_deref());
+            let mut parts = Vec::new();
             if let Some(using) = &index.using {
-                facts.set(format!("{path} / using"), using.to_lowercase());
+                parts.push(("using", using.to_lowercase()));
             }
             if index.nulls_not_distinct {
-                facts.set(format!("{path} / nulls not distinct"), YES);
+                parts.push(("nulls not distinct", YES.to_owned()));
             }
+            items.push(Item {
+                path,
+                value,
+                name: index.name.clone(),
+                parts,
+            });
         }
         for check in &self.checks {
-            let path = format!("{} / check {}", qualified(&check.table), canonical(&check.expression, engine));
-            let path = facts.set(path, "check");
-            name(&mut facts, &path, check.name.as_deref());
-            if check.not_valid {
-                facts.set(format!("{path} / not valid"), YES);
-            }
+            items.push(Item {
+                path: format!("{} / check {}", qualified(&check.table), canonical(&check.expression, engine)),
+                value: "check".to_owned(),
+                name: check.name.clone(),
+                parts: if check.not_valid {
+                    vec![("not valid", YES.to_owned())]
+                } else {
+                    vec![]
+                },
+            });
         }
         for key in &self.foreign_keys {
-            let path = format!(
-                "{} / foreign key ({}) references {} ({})",
-                qualified(&key.table),
-                names(&key.columns),
-                qualified(&key.target),
-                names(&key.references)
-            );
-            let path = facts.set(path, "foreign key");
-            name(&mut facts, &path, key.name.as_deref());
-            facts.set(format!("{path} / on delete"), action(key.on_delete.as_deref()));
-            facts.set(format!("{path} / on update"), action(key.on_update.as_deref()));
+            let mut parts = vec![
+                ("on delete", action(key.on_delete.as_deref())),
+                ("on update", action(key.on_update.as_deref())),
+            ];
             if key.not_valid {
-                facts.set(format!("{path} / not valid"), YES);
+                parts.push(("not valid", YES.to_owned()));
             }
+            items.push(Item {
+                path: format!(
+                    "{} / foreign key ({}) references {} ({})",
+                    qualified(&key.table),
+                    names(&key.columns),
+                    qualified(&key.target),
+                    names(&key.references)
+                ),
+                value: "foreign key".to_owned(),
+                name: key.name.clone(),
+                parts,
+            });
         }
-        facts
+        items
     }
 }
 
-/// The name fact of the item at `path`, when the side names it.
-fn name(facts: &mut Facts, path: &str, name: Option<&str>) {
-    if let Some(name) = name {
-        facts.set(format!("{path}{NAME}"), identifier(name));
+/// A key, index, check or foreign key, before it's set: its path, its value, its name and its other parts.
+struct Item {
+    path: String,
+    value: String,
+    name: Option<String>,
+    parts: Vec<(&'static str, String)>,
+}
+
+/// `items` in the order of the `reference` side's items at the same path: two items can share a path (an inline
+/// `UNIQUE` and a unique index on the same column), and the second takes `<path>#2`, so each side's must be in the
+/// same order. An item the reference names goes where the reference has it; the others fill the remaining places in
+/// their own order.
+fn align(items: Vec<Item>, reference: &[Item]) -> Vec<Item> {
+    let mut groups: Vec<(String, Vec<Item>)> = Vec::new();
+    for item in items {
+        match groups.iter_mut().find(|(path, _)| *path == item.path) {
+            Some((_, group)) => group.push(item),
+            None => groups.push((item.path.clone(), vec![item])),
+        }
     }
+    let mut aligned = Vec::new();
+    for (path, group) in groups {
+        let names: Vec<Option<String>> = reference
+            .iter()
+            .filter(|item| item.path == path)
+            .map(|item| item.name.as_deref().map(identifier))
+            .collect();
+        let mut rest: Vec<Option<Item>> = group.into_iter().map(Some).collect();
+        let mut placed: Vec<Option<Item>> = names
+            .iter()
+            .map(|name| {
+                let at = rest.iter().position(|item| {
+                    item.as_ref()
+                        .is_some_and(|item| name.is_some() && item.name.as_deref().map(identifier) == *name)
+                })?;
+                rest[at].take()
+            })
+            .collect();
+        let mut rest = rest.into_iter().flatten();
+        for slot in &mut placed {
+            if slot.is_none() {
+                *slot = rest.next();
+            }
+        }
+        aligned.extend(placed.into_iter().flatten().chain(rest));
+    }
+    aligned
+}
+
+/// Where the model's `model` and a database's `database` differ, in `engine`.
+pub fn compare(model: &Shape, database: &Shape, engine: Engine) -> Vec<crate::facts::Divergence> {
+    crate::facts::diff(&model.facts(engine, None), &database.facts(engine, Some(model)))
 }

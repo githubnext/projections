@@ -48,15 +48,12 @@ fn extract(script: &str, execution: serde_json::Value) -> Result<serde_json::Val
     run(root.path())
 }
 
-/// What `probe` extracts with `script`, and the stdout its run recorded.
-fn extract_recorded(script: &str) -> (serde_json::Value, String) {
+/// What `probe` extracts with `script`, and the output its run recorded.
+fn extract_recorded(script: &str) -> (serde_json::Value, serde_json::Value) {
     let root = repository(script, json!({}));
     let runner = support::runner(root.path().into(), true);
     let shown = runner.show("probe", "working-tree", None).unwrap();
-    let recorded = runner.outputs.lock().unwrap().last().unwrap()["stdout"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let recorded = runner.outputs.lock().unwrap().last().unwrap().clone();
     (shown, recorded)
 }
 
@@ -100,10 +97,12 @@ fn a_published_result_is_read_and_stdout_beside_it_is_only_log() {
 }
 
 #[test]
-fn what_an_extractor_printed_beside_its_result_is_its_recorded_stdout() {
-    let (published, recorded) = extract_recorded(&format!("echo 'Loading the schema'; {}", publish(EXTRACTION)));
+fn what_an_extractor_printed_beside_its_result_is_recorded_after_its_stderr() {
+    let (published, recorded) = extract_recorded(&format!("echo 'Loading the schema'; echo 'a note' >&2; {}", publish(EXTRACTION)));
     assert_eq!(entities(&published)[0]["id"], "one");
-    assert_eq!(recorded, "Loading the schema\n");
+    // Its stdout, as every extractor's, is its document; what it printed follows stderr, as in the run's log.
+    assert_eq!(recorded["stdout"], EXTRACTION);
+    assert_eq!(recorded["stderr"], "a note\n\n[stdout]\nLoading the schema\n");
 }
 
 #[test]

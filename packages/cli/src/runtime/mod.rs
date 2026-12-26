@@ -285,6 +285,23 @@ pub struct ProcessOutput {
     pub printed: Option<String>,
 }
 
+impl ProcessOutput {
+    /// What the record keeps as its stderr: stderr, then what it printed to stdout as only log, as the run's log has
+    /// them. Its stdout, recorded as it is, is its document.
+    pub fn recorded_stderr(&self) -> String {
+        recorded_stderr(&self.stderr, self.printed.as_deref().unwrap_or_default())
+    }
+}
+
+/// `stderr`, then `printed`, what a process wrote to stdout as only log, after `[stdout]` when there is any.
+pub(crate) fn recorded_stderr(stderr: &str, printed: &str) -> String {
+    if printed.trim().is_empty() {
+        stderr.to_owned()
+    } else {
+        format!("{stderr}\n[stdout]\n{printed}")
+    }
+}
+
 impl Runner {
     pub fn new(repo: PathBuf, trust: bool) -> Self {
         Self {

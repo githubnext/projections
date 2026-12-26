@@ -164,35 +164,42 @@ fn ignored(cx: &Context, relative: &str, directory: &Path, listed: &[Dependency]
     })
 }
 
-/// `path` in the chart at `relative` (`""` for the root's), from the root.
+/// `path` in the chart at `relative` (`""` for the root's), from the root; `relative` itself when `path` is empty.
 fn within_chart(relative: &str, path: &str) -> String {
     if relative.is_empty() {
         path.to_owned()
+    } else if path.is_empty() {
+        relative.to_owned()
     } else {
         format!("{relative}/{path}")
     }
 }
 
 /// A copy of the chart at `relative`, the directories of its `listed` dependencies in the repository (`file://`) and
-/// its `values` files, each where it is in the revision, so the chart's own relative paths still lead to them.
+/// its `values` files, each where it is in the revision, so the chart's own relative paths still lead to them. It is
+/// copied from the repository's root, so a dependency beside a nested project's directory (`file://../common` from
+/// `apps/app`) is copied too, and Helm runs in the project's directory in the copy.
 fn copied(cx: &Context, relative: &str, listed: &[Dependency], values: &[String]) -> Result<Built> {
     let copy = Scratch::temporary("helm-chart")?;
-    let root = cx.root();
-    copy_tree(root, &copy.0, relative)?;
+    let (root, project) = match cx.repository_root() {
+        Some(root) => (root, cx.project()),
+        None => (cx.root(), ""),
+    };
+    let chart = within_chart(project, relative);
+    copy_tree(root, &copy.0, &chart)?;
     for dependency in listed.iter().filter(|dependency| dependency.local()) {
         let path = dependency.repository.trim_start_matches(dependencies::LOCAL_SCHEME);
         // One outside the repository isn't copied, and `helm dependency build` says it is missing.
-        if let Some(local) = joined(relative, path) {
+        if let Some(local) = joined(&chart, path) {
             copy_tree(root, &copy.0, &local)?;
         }
     }
     for file in values {
-        copy_tree(root, &copy.0, file)?;
+        copy_tree(root, &copy.0, &within_chart(project, file))?;
     }
-    Ok(Built {
-        dir: copy.0.clone(),
-        copy: Some(copy),
-    })
+    let dir = copy.0.join(project);
+    std::fs::create_dir_all(&dir).with_context(|| format!("Cannot create {}", dir.display()))?;
+    Ok(Built { dir, copy: Some(copy) })
 }
 
 /// `path`, relative to the directory `base`, as a path from the root: `None` when it leaves the root.
@@ -245,10 +252,35 @@ fn copy_tree(from: &Path, to: &Path, relative: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{copy_tree, joined, repositories};
+    use super::{copied, copy_tree, joined, repositories};
     use crate::dependencies::Dependency;
-    use projections_extractor_sdk::Scratch;
+    use projections_extractor_sdk::{Context, Scratch, testing};
+    use serde_json::json;
     use std::fs;
+
+    #[test]
+    fn a_nested_projects_chart_is_copied_with_a_dependency_beside_its_directory() {
+        let root = Scratch::temporary("copy-nested").unwrap();
+        for file in ["apps/app/Chart.yaml", "apps/common/Chart.yaml", "apps/app/values/ci.yaml"] {
+            fs::create_dir_all(root.0.join(file).parent().unwrap()).unwrap();
+            fs::write(root.0.join(file), "name: x\n").unwrap();
+        }
+        let definition = json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {"helm": {"chart": "."}}});
+        let mut request = testing::request(&root.0, definition, true);
+        request["repository"]["project"] = json!("apps/app");
+        let cx = Context::new("kubernetes-resources", request).unwrap();
+        let common = Dependency {
+            name: "common".into(),
+            version: "1.0.0".into(),
+            repository: "file://../common".into(),
+        };
+        let built = copied(&cx, "", &[common], &["values/ci.yaml".into()]).unwrap();
+        // Helm runs in the project's directory, and the chart's relative paths lead where they do in the revision.
+        assert!(built.dir.ends_with("apps/app"), "{}", built.dir.display());
+        assert!(built.dir.join("Chart.yaml").is_file());
+        assert!(built.dir.join("../common/Chart.yaml").is_file());
+        assert!(built.dir.join("values/ci.yaml").is_file());
+    }
 
     #[test]
     fn a_copy_of_the_root_holds_its_files_and_no_link_out_of_it_or_in_a_circle() {

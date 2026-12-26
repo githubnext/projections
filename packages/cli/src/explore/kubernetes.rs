@@ -11,7 +11,7 @@
 
 use super::policies::{Match, Outcome, Policy, Scan};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 pub(super) const EXTRACTOR: &str = "kubernetes-resources";
@@ -42,8 +42,13 @@ const MAX_MANIFEST: u64 = 32 * 1024 * 1024;
 /// The largest chart-testing values file compared with the chart's others; a larger one is rendered on its own.
 const MAX_VALUES: u64 = 1024 * 1024;
 
-/// The most nodes a chart-testing values file compared with the others may have.
+/// The most nodes a chart-testing values file compared with the others, or a chart's `Chart.yaml` read for its name,
+/// may have, the copies its YAML aliases make included.
 const MAX_VALUES_NODES: usize = 100_000;
+
+/// The most bytes of text the scalars of such a file may hold once its aliases are expanded: a few aliases of one long
+/// scalar would otherwise copy it many times over.
+const MAX_VALUES_EXPANDED: usize = 4 * 1024 * 1024;
 
 /// The file that makes a directory a Helm chart.
 const CHART_FILE: &str = "Chart.yaml";
@@ -176,7 +181,7 @@ fn chart_name(project: &Path, directory: &str) -> String {
         return name.to_owned();
     }
     super::files::whole(project, CHART_FILE, MAX_VALUES)
-        .and_then(|text| projections_extractor_sdk::parse_yaml(&text, CHART_FILE).ok())
+        .and_then(|text| projections_extractor_sdk::parse_yaml_within(&text, CHART_FILE, MAX_VALUES_NODES, MAX_VALUES_EXPANDED).ok())
         .and_then(|chart| chart["name"].as_str().map(str::to_owned))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "chart".to_owned())
@@ -232,23 +237,24 @@ fn ci_values(project: &Path, files: &[String], directory: &str) -> Values {
 /// one sets that another sets differently, or one sets where another sets a mapping. `None` when they don't, so
 /// rendering them together sets each value as each file alone does.
 fn conflict(project: &Path, files: &[String]) -> Option<String> {
-    let mut merged = std::collections::BTreeMap::<String, (Value, &str)>::new();
+    let mut merged = BTreeMap::<Vec<String>, (Value, &str)>::new();
     for file in files {
         let Some(values) = super::files::whole(project, file, MAX_VALUES)
-            .and_then(|text| projections_extractor_sdk::parse_yaml_within(&text, file, MAX_VALUES_NODES).ok())
+            .and_then(|text| projections_extractor_sdk::parse_yaml_within(&text, file, MAX_VALUES_NODES, MAX_VALUES_EXPANDED).ok())
         else {
             return Some(format!("{file} couldn't be read to compare"));
         };
         let mut leaves = vec![];
-        leaves_of(String::new(), &values, &mut leaves);
+        leaves_of(vec![], &values, &mut leaves);
         for (path, value) in leaves {
+            let shown = dotted(&path);
             if let Some((set, by)) = merged.get(&path)
                 && *set != value
             {
-                return Some(format!("{file} sets {path} differently from {by}"));
+                return Some(format!("{file} sets {shown} differently from {by}"));
             }
             if let Some((key, by)) = nested(&merged, &path) {
-                return Some(format!("{file} sets {path} where {by} sets {key}"));
+                return Some(format!("{file} sets {shown} where {by} sets {}", dotted(key)));
             }
             merged.insert(path, (value, file));
         }
@@ -256,24 +262,34 @@ fn conflict(project: &Path, files: &[String]) -> Option<String> {
     None
 }
 
-/// A value of `merged` set under `path` (`x.y` for `x`), or above it (`x` for `x.y`), and the file that set it: found
-/// by looking each up, not by reading every value.
-fn nested<'a>(merged: &'a std::collections::BTreeMap<String, (Value, &'a str)>, path: &str) -> Option<(&'a str, &'a str)> {
-    let under = format!("{path}.");
-    let below = merged
-        .range::<String, _>(under.clone()..)
-        .next()
-        .filter(|(key, _)| key.starts_with(&under));
-    let above = path.match_indices('.').find_map(|(at, _)| merged.get_key_value(&path[..at]));
-    below.or(above).map(|(key, (_, by))| (key.as_str(), *by))
+/// A path of keys as a message names it: dotted, each key that has a `.` of its own quoted (`config."a.b"`).
+fn dotted(path: &[String]) -> String {
+    path.iter()
+        .map(|key| if key.contains('.') { format!("{key:?}") } else { key.clone() })
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
-/// Each value `value` sets, by its dotted path from `path`: an empty mapping sets none, as Helm merges nothing from it.
-fn leaves_of(path: String, value: &Value, out: &mut Vec<(String, Value)>) {
+/// A value of `merged` set under `path` (`[x, y]` for `[x]`), or above it (`[x]` for `[x, y]`), and the file that set
+/// it: found by looking each up, not by reading every value. Paths are keys, so a key with a `.` in it (`"a.b"`) is
+/// never read as two (`a`, then `b`).
+fn nested<'a>(merged: &'a BTreeMap<Vec<String>, (Value, &'a str)>, path: &[String]) -> Option<(&'a [String], &'a str)> {
+    // Every path that extends `path` sorts right after it.
+    let below = merged
+        .range::<[String], _>((std::ops::Bound::Excluded(path), std::ops::Bound::Unbounded))
+        .next()
+        .filter(|(key, _)| key.starts_with(path));
+    let above = (1..path.len()).find_map(|length| merged.get_key_value(&path[..length]));
+    below.or(above).map(|(key, (_, by))| (key.as_slice(), *by))
+}
+
+/// Each value `value` sets, by its path of keys from `path`: an empty mapping sets none, as Helm merges nothing from it.
+fn leaves_of(path: Vec<String>, value: &Value, out: &mut Vec<(Vec<String>, Value)>) {
     match value {
         Value::Object(fields) => {
             for (key, value) in fields {
-                let path = if path.is_empty() { key.clone() } else { format!("{path}.{key}") };
+                let mut path = path.clone();
+                path.push(key.clone());
                 leaves_of(path, value, out);
             }
         }
@@ -288,7 +304,11 @@ fn dependency_needs(project: &Path, directory: &str) -> Vec<Value> {
     use projections_extractor_catalog::candidacy::{chart_advice, chart_needs};
 
     let chart = if directory.is_empty() { "." } else { directory };
-    let Some(advice) = chart_advice(chart, &chart_needs(&project.join(chart))) else {
+    // Only a chart in the project, reached through no link: explore runs untrusted, and reads nothing elsewhere.
+    let Ok(path) = projections_extractor_sdk::path(project, chart, false, false) else {
+        return vec![];
+    };
+    let Some(advice) = chart_advice(chart, &chart_needs(&path)) else {
         return vec![];
     };
     if advice.remote {
@@ -472,6 +492,15 @@ mod tests {
         );
         assert!(super::conflict(root.path(), &files(&["a.yaml", "list.yaml"])).is_some());
         assert!(super::conflict(root.path(), &files(&["a.yaml", "absent.yaml"])).is_some());
+        // A key with a dot in it is one key, not a path: `"a.b"` and `a: {b}` are different values.
+        write("dotted.yaml", "config:\n  \"a.b\": 1\n");
+        write("nested.yaml", "config:\n  a:\n    b: 2\n");
+        assert_eq!(super::conflict(root.path(), &files(&["dotted.yaml", "nested.yaml"])), None);
+        write("dotted-other.yaml", "config:\n  \"a.b\": 2\n");
+        assert_eq!(
+            super::conflict(root.path(), &files(&["dotted.yaml", "dotted-other.yaml"])).unwrap(),
+            "dotted-other.yaml sets config.\"a.b\" differently from dotted.yaml"
+        );
     }
 
     #[test]

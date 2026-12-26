@@ -2,13 +2,20 @@
 //! (`Chart.lock`, `requirements.lock`), and which of them its `charts/` directory lacks: what `helm template` fails
 //! without, and what `helm dependency build` puts there. Read from the chart's directory on disk, never run.
 
-use projections_extractor_sdk::parse_yaml;
+use projections_extractor_sdk::parse_yaml_within;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
 
 /// The largest `Chart.yaml`, `Chart.lock` or requirements file read, in bytes; a larger one is read as listing nothing.
 const LARGEST_CHART_FILE: u64 = 1024 * 1024;
+
+/// The most nodes such a file may have, the copies its YAML aliases make included: one read without `--trust` (by
+/// `explore` and `doctor`) can't take more memory than these. A file past them is read as listing nothing.
+const MOST_CHART_NODES: usize = 100_000;
+
+/// The most bytes of text such a file's scalars may hold once its aliases are expanded, each copy counted again.
+const MOST_CHART_BYTES: usize = 4 * 1024 * 1024;
 
 /// The scheme of a dependency in another directory of the repository, which `helm dependency build` packages without
 /// the network.
@@ -97,6 +104,17 @@ pub struct Advice {
 /// repository, which are built without the network. `helm dependency build` fetches every dependency from a
 /// repository again, so a chart that lists one needs `--remote` to build any it lacks.
 pub fn advice(chart: &str, needs: &Needs) -> Option<Advice> {
+    advise(chart, needs, true)
+}
+
+/// [`advice`] for a chart rendered without fetching ([`crate::render_chart_without_fetching`]), as `tetragon-policies`
+/// renders one beside a kustomization: `--remote` can't help, so it says to commit them or render the chart in a
+/// projection of its own.
+pub fn advice_without_fetching(chart: &str, needs: &Needs) -> Option<Advice> {
+    advise(chart, needs, false)
+}
+
+fn advise(chart: &str, needs: &Needs, fetching: bool) -> Option<Advice> {
     let remote = needs.listed.iter().any(Dependency::remote);
     if needs.absent.is_empty() || (!remote && needs.absent.iter().all(Dependency::local)) {
         return None;
@@ -104,6 +122,11 @@ pub fn advice(chart: &str, needs: &Needs) -> Option<Advice> {
     let listed = needs.absent.iter().map(Dependency::described).collect::<Vec<_>>().join(", ");
     let (fix, remote) = if needs.absent.iter().any(|dependency| !dependency.fetchable()) {
         ("commit them in charts/, or name their repositories' URLs in Chart.yaml", false)
+    } else if !fetching {
+        (
+            "they're never fetched for a chart rendered beside a kustomization, so commit them in charts/, or render the chart in a projection of its own",
+            false,
+        )
     } else if !needs.locked {
         (
             "run helm dependency update and commit Chart.lock, so --remote can fetch the versions it pins, or commit them",
@@ -129,7 +152,13 @@ fn read(directory: &Path, name: &str) -> Option<Value> {
         return None;
     }
     let text = std::fs::read_to_string(&path).ok()?;
-    parse_yaml(projections_extractor_sdk::without_bom(&text), name).ok()
+    parse_yaml_within(
+        projections_extractor_sdk::without_bom(&text),
+        name,
+        MOST_CHART_NODES,
+        MOST_CHART_BYTES,
+    )
+    .ok()
 }
 
 /// The `dependencies` list of `file`, each `{name, version, repository}` with a name.
@@ -160,7 +189,9 @@ fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
     for entry in entries.flatten() {
         let path = entry.path();
         let file = entry.file_name().to_string_lossy().into_owned();
-        if path.is_dir() {
+        // A link is never followed, so nothing outside `charts/` is read.
+        let directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if directory {
             if let Some(chart) = read(&path, "Chart.yaml")
                 && let Some(name) = chart.get("name").and_then(Value::as_str)
             {

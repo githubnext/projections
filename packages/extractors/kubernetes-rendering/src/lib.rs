@@ -10,7 +10,7 @@ mod dependencies;
 mod failure;
 
 use anyhow::{Context as _, Result, anyhow};
-pub use dependencies::{Advice, Dependency, Needs, advice, needs};
+pub use dependencies::{Advice, Dependency, Needs, advice, advice_without_fetching, needs};
 use failure::{Tool, failing, invalid, outside};
 use projections_extractor_sdk::{Context, Network, Program, Scratch, path, relevance, strings, text};
 use serde_json::Value;
@@ -413,13 +413,14 @@ fn program(inputs: &Value, name: &str, path: &str, input: &'static str, install:
     })
 }
 
-/// The relevance hints of what `inputs` render: the chart or kustomization, and the chart's values files.
+/// The relevance hints of what `inputs` render: the chart or kustomization, and the chart's values files, which may be
+/// globs (`envs/*-values.yaml`).
 pub fn relevance(inputs: &Value) -> Vec<String> {
     let mut hints: Vec<String> = [("helm", "chart"), ("kustomize", "path")]
         .iter()
         .filter_map(|(tool, directory)| relevance::path(&inputs[*tool], directory))
         .collect();
-    hints.extend(relevance::named(&inputs["helm"], &["values"]));
+    hints.extend(relevance::globs(&inputs["helm"], &["values"]));
     hints
 }
 
@@ -431,6 +432,12 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn values_globs_are_relevance_globs() {
+        let hints = relevance(&json!({"helm": {"chart": "charts/app", "values": ["envs/*-values.yaml"]}}));
+        assert!(hints.contains(&"envs/*-values.yaml".to_owned()), "{hints:?}");
+    }
 
     #[test]
     fn helm_runs_with_empty_homes_of_its_own_that_are_removed_after_it() {

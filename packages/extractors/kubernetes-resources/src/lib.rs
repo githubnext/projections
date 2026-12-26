@@ -16,7 +16,8 @@ pub use projections_extractor_kubernetes::declares_object;
 /// What a chart's `charts/` directory lacks of the dependencies it lists, which rendering it builds
 /// ([`network`]), for `projections doctor` and `explore` to say without running anything.
 pub use projections_extractor_kubernetes_rendering::{
-    Advice as ChartAdvice, Dependency as ChartDependency, Needs as ChartNeeds, advice as chart_advice, needs as chart_needs,
+    Advice as ChartAdvice, Dependency as ChartDependency, Needs as ChartNeeds, advice as chart_advice,
+    advice_without_fetching as chart_advice_without_fetching, needs as chart_needs,
 };
 
 pub const ID: &str = "kubernetes-resources";

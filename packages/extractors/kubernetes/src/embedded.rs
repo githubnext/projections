@@ -14,13 +14,18 @@ const LONGEST_EMBEDDED: usize = 256 * 1024;
 /// a great many.
 const MOST_EMBEDDED_NODES: usize = 5_000;
 
+/// The most bytes of text a ConfigMap value's configuration may hold once its YAML aliases are expanded, each copy
+/// counted again: a few aliases of one long scalar would otherwise copy it many times over.
+const MOST_EMBEDDED_BYTES: usize = 1024 * 1024;
+
 /// The deepest a ConfigMap value's configuration may nest to be read as fields.
 const DEEPEST_EMBEDDED: usize = 24;
 
-/// The configuration a ConfigMap's value `text`, under the key `name`, holds: a YAML or JSON mapping, read as fields so a
-/// change shows the setting that changed (`data.config.metricsConfig.temporality`). Only a text that would otherwise
-/// read as its size and digest is parsed, and only one within [`LONGEST_EMBEDDED`], [`MOST_EMBEDDED_NODES`] and
-/// [`DEEPEST_EMBEDDED`]. A value under a secret-sounding key stays [`crate::SENSITIVE`], and other text stays as it reads.
+/// The configuration a ConfigMap's value `text`, under the key `name`, holds: a YAML or JSON mapping, read as fields so
+/// a change shows the setting that changed (`data.config.metricsConfig.temporality`). Only a text that would otherwise
+/// read as its size and digest is parsed, and only one within [`LONGEST_EMBEDDED`], [`MOST_EMBEDDED_NODES`],
+/// [`MOST_EMBEDDED_BYTES`] and [`DEEPEST_EMBEDDED`]. A value under a secret-sounding key stays [`crate::SENSITIVE`],
+/// and other text stays as it reads.
 pub(crate) fn embedded(name: &str, text: &str) -> Option<Value> {
     if sensitive_name(name) || refers(text) || !digested(text) || text.len() > LONGEST_EMBEDDED {
         return None;
@@ -30,7 +35,7 @@ pub(crate) fn embedded(name: &str, text: &str) -> Option<Value> {
     } else {
         None
     };
-    let parsed = parsed.or_else(|| parse_yaml_within(text, name, MOST_EMBEDDED_NODES).ok())?;
+    let parsed = parsed.or_else(|| parse_yaml_within(text, name, MOST_EMBEDDED_NODES, MOST_EMBEDDED_BYTES).ok())?;
     let mapping = parsed.as_object().is_some_and(|fields| !fields.is_empty());
     (mapping && depth(&parsed) <= DEEPEST_EMBEDDED).then_some(parsed)
 }

@@ -92,13 +92,26 @@ fn bounds_the_values_a_document_within_a_limit_builds() {
     let copies = vec!["*w"; 40].join(", ");
     let source = format!("w: &w [{wide}]\ncopies: [{copies}]\n");
     assert_eq!(parse(&source)["copies"][39][49], json!(49));
-    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 1000).unwrap_err());
+    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 1000, usize::MAX).unwrap_err());
     assert!(error.contains("node limit exceeded"), "{error}");
     assert_eq!(
-        parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 7).unwrap(),
+        parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 7, usize::MAX).unwrap(),
         json!({"a": {"b": [1, 2]}})
     );
-    assert!(parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 6).is_err());
+    assert!(parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 6, usize::MAX).is_err());
+}
+
+#[test]
+fn bounds_the_text_a_document_within_a_limit_copies() {
+    // One long scalar copied by a few aliases stays within any budget of values, but not of bytes.
+    let long = "x".repeat(1000);
+    let source = format!("w: &w {long}\ncopies: [*w, *w, *w, *w]\n");
+    assert_eq!(
+        parse_yaml_within(&source, "test.yaml", 100, 5_100).unwrap()["copies"][3],
+        json!(long)
+    );
+    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 100, 4_000).unwrap_err());
+    assert!(error.contains("size limit exceeded"), "{error}");
 }
 
 #[test]

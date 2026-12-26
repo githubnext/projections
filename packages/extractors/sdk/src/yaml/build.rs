@@ -133,11 +133,12 @@ impl Document {
 
     /// The document's root node; an empty document is null.
     pub(super) fn root(&self) -> Result<Node> {
-        self.root_within(usize::MAX)
+        self.root_within(usize::MAX, usize::MAX)
     }
 
-    /// [`Document::root`], failing once it has built more than `nodes` nodes, the copies aliases make included.
-    pub(super) fn root_within(&self, nodes: usize) -> Result<Node> {
+    /// [`Document::root`], failing once it has built more than `nodes` nodes, or scalars holding more than `bytes` bytes
+    /// of text, the copies aliases make included.
+    pub(super) fn root_within(&self, nodes: usize, bytes: usize) -> Result<Node> {
         if self.events.is_empty() {
             return Ok(Node::Scalar(Scalar::Null));
         }
@@ -147,6 +148,8 @@ impl Document {
             depth: 0,
             nodes: 0,
             budget: nodes,
+            bytes: 0,
+            byte_budget: bytes,
         };
         builder.node(&mut 0)
     }
@@ -249,6 +252,9 @@ struct Builder<'a> {
     /// Nodes built so far, and how many may be.
     nodes: usize,
     budget: usize,
+    /// Bytes of scalar text built so far, and how many may be.
+    bytes: usize,
+    byte_budget: usize,
 }
 
 impl<'a> Builder<'a> {
@@ -282,6 +288,14 @@ impl<'a> Builder<'a> {
                 self.node(&mut target)
             }
             Event::Scalar { text, plain, tag, .. } => {
+                // Counted before the text is copied, so an alias of a long scalar fails rather than copy it.
+                self.bytes = self.bytes.saturating_add(text.len());
+                if self.bytes > self.byte_budget {
+                    bail!(
+                        "size limit exceeded: the document's values hold more than {} bytes",
+                        self.byte_budget
+                    );
+                }
                 let tag = global(tag.as_deref(), marker)?;
                 let scalar = scalar::resolve(text.clone(), *plain, tag.as_deref()).map_err(|error| anyhow!("{error} at {}", at(marker)))?;
                 if let Scalar::Float(float) = scalar

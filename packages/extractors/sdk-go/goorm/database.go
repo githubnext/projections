@@ -55,6 +55,8 @@ type Database struct {
 	// discoveredNone is whether the files stage discovered the sources and none registers models: the subject is then
 	// absent, its anchor the glob it discovers them by.
 	discoveredNone bool
+	// missingPaths are the paths of inputs.paths the revision lacks: missing inputs even when another is there.
+	missingPaths []string
 }
 
 // NewDatabase is what stages start from for the revision request examines.
@@ -156,8 +158,13 @@ func (d *Database) ReadFiles(paths, exclude []string) error {
 		}
 	} else {
 		for _, path := range paths {
-			if _, err := d.Request.SubjectExists(path); err != nil {
+			exists, err := d.Request.SubjectExists(path)
+			if err != nil {
 				return failing(unreadablePath, "", err)
+			}
+			// A declared one the revision lacks is a missing input even when another is there.
+			if !exists {
+				d.missingPaths = append(d.missingPaths, anchorOf(path))
 			}
 		}
 	}
@@ -194,4 +201,12 @@ func (d *Database) Draw(infer bool) error {
 	d.Entities = append(d.Entities, entities...)
 	d.Relationships = append(d.Relationships, relationships...)
 	return nil
+}
+
+// anchorOf is path as a missing input names it: without leading `./` or trailing `/`, as every SDK writes one.
+func anchorOf(path string) string {
+	for strings.HasPrefix(path, "./") {
+		path = path[2:]
+	}
+	return strings.TrimRight(path, "/")
 }

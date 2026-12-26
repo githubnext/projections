@@ -62,6 +62,11 @@ func (d *Database) extraction() extractor.Extraction {
 		extraction.Presence = extractor.Absent
 		extraction.MissingInputs = []string{discovered}
 	}
+	if len(d.missingPaths) > 0 {
+		missing := slices.Concat(extraction.MissingInputs, d.missingPaths)
+		slices.Sort(missing)
+		extraction.MissingInputs = slices.Compact(missing)
+	}
 	return extraction
 }
 

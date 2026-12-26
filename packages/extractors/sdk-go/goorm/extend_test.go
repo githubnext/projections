@@ -305,3 +305,14 @@ func TestATableNamedBeyondASCIIIsFoundByItsName(t *testing.T) {
 		t.Errorf("references %v", got)
 	}
 }
+
+func TestADeclaredPathTheRevisionLacksIsMissingBesideOneItHas(t *testing.T) {
+	inputs := map[string]any{"paths": []any{"models", "./server/models/"}}
+	extraction := decode(t, []byte(extractionOf(t, renamedUsers(), goorm.Default, inputs)))
+	if got := extraction["missingInputs"]; !reflect.DeepEqual(got, []any{"server/models"}) {
+		t.Errorf("missingInputs %v", got)
+	}
+	if extraction["presence"] != "present" {
+		t.Errorf("presence %v", extraction["presence"])
+	}
+}

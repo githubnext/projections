@@ -160,7 +160,6 @@ function artifactProblems(repository, artifact, version) {
   }
   const pom = join(directory, `${base}.pom`)
   if (existsSync(pom)) problems.push(...pomProblems(readFileSync(pom, 'utf8'), artifact, version))
-  const jar = join(directory, `${base}.jar`)
   if (existsSync(jar)) problems.push(...resourceProblems(jar, artifact))
   return problems
 }

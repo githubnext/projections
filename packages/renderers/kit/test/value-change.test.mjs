@@ -241,6 +241,30 @@ test("a modified entity's picker is given its presentation fields, and a line sh
     lines.get('a')?.map(line => line.key),
     ['license'],
   )
+  // Each line by the data field it shows, not by a relationship's key: a presentation `data.label` is left out, a
+  // `data['data.kind']` beside a presentation `kind` and the entity's own confidence beside a presentation
+  // `data.confidence` are changes of their own.
+  const presenting = fields => ({...declaring, presentation: fields.map(field => ({field, collection: 'entities'}))})
+  const entity = (label, confidence, data) => ({
+    id: 'a',
+    kind: 'service',
+    label: 'a',
+    confidence,
+    data: {label, 'data.kind': data, kind: data, confidence: data},
+  })
+  const changed = {id: 'a', status: 'modified', before: entity('x', 'inferred', 1), after: entity('y', 'authoritative', 2)}
+  const keys = (presented, pick) =>
+    entityFieldLines({entities: [changed], before: presenting(presented), after: presenting(presented)}, pick)
+      .get('a')
+      ?.map(line => line.key)
+  assert.deepEqual(
+    keys(['label', 'kind', 'confidence'], picked => fieldLines(picked)),
+    ['data.kind'],
+  )
+  assert.deepEqual(
+    keys(['confidence'], picked => fieldLines(picked, {fields: ['confidence']})),
+    ['confidence'],
+  )
 })
 
 test('relationships of different kinds between the same two cards name their kind', () => {

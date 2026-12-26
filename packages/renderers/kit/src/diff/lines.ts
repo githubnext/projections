@@ -1,6 +1,6 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {fieldChanges, fieldStatus, sameValue} from './fields.js'
+import {fieldChanges, fieldStatus, namedDataField, sameValue} from './fields.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
 
@@ -42,8 +42,9 @@ export interface FieldLine {
    */
   field?: string
   /**
-   * The relationship `data` field a line keyed `data.label` or `data.kind` shows (`relationshipLines`): `kind`, the data
-   * field named like the relationship's own kind, or `data.kind`, one literally named so.
+   * The `data` field a line shows, where its key doesn't say: one named like the item's own field (`fieldLines`' `label`,
+   * `kind` or `confidence`, `relationshipLines`' `data.label` or `data.kind`, which can also be one literally named
+   * `data.kind`), or the object field a leaf's path is within (`fieldLines`' `object`).
    */
   dataField?: string
   /**
@@ -201,7 +202,9 @@ export function leafChanges(a: unknown, b: unknown, path: string): {key: string;
  * that changed (see `leafChanges`), so a nested setting reads as its own path
  * (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
  * Pass `presentation` (the row's fields from `presentationFields`) to leave
- * out `data` fields whose differences are never a change.
+ * out `data` fields whose differences are never a change. A line says which
+ * `data` field it shows (`FieldLine.dataField`) where its key doesn't: a leaf's,
+ * and one named like the entity's own label, kind or confidence.
  */
 export function fieldLines(
   row: EntityChange<Entity>,
@@ -210,15 +213,16 @@ export function fieldLines(
   const {before, after} = row
   if (!before || !after) return []
   const exclude = new Set(options.exclude ?? [])
-  if (options.object) {
-    if (options.presentation?.has(options.object)) return []
+  const {object} = options
+  if (object) {
+    if (options.presentation?.has(object)) return []
     const of = (entity: Entity) => {
-      const value = entity.data?.[options.object!]
+      const value = entity.data?.[object]
       return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
     }
     return leafChanges(of(before), of(after), '')
       .filter(change => !exclude.has(change.key.split(/[.[]/u)[0]!))
-      .map(change => fieldLine(change.key, change.before, change.after))
+      .map(change => ({...fieldLine(change.key, change.before, change.after), dataField: object}))
   }
   // Only `data` fields unless `fields` names the entity's own: a `data.label` stays a field, never the entity's label.
   const compared = options.fields
@@ -226,5 +230,5 @@ export function fieldLines(
     : {data: [...new Set([...Object.keys(before.data ?? {}), ...Object.keys(after.data ?? {})])].toSorted()}
   return fieldChanges(before, after, {...compared, ...(options.presentation ? {presentation: options.presentation} : {})})
     .filter(change => !exclude.has(change.key))
-    .map(change => fieldLine(change.key, change.before, change.after))
+    .map(change => ({...fieldLine(change.key, change.before, change.after), ...namedDataField(change)}))
 }

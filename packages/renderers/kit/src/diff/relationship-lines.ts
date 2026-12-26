@@ -3,6 +3,9 @@ import type {Relationship} from '@githubnext/projections-schemas'
 import {sameValue} from './fields.js'
 import {fieldLine, type FieldLine} from './lines.js'
 
+/** The label line `relationshipLines` left out, by each line it gave that repeats the label's change. */
+const repeatedLabels = new WeakMap<FieldLine, FieldLine>()
+
 /**
  * A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
  * then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
@@ -55,9 +58,6 @@ export function relationshipLines(
   for (const line of kept) if (repeats(line)) repeatedLabels.set(line, label)
   return kept
 }
-
-/** The label line `relationshipLines` left out, by each line it gave that repeats the label's change. */
-const repeatedLabels = new WeakMap<FieldLine, FieldLine>()
 
 /**
  * The relationship's label line `relationshipLines` left out because `line`, one of the lines it gave, repeats that

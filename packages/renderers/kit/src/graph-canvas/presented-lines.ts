@@ -6,14 +6,22 @@ import type {ComparisonModel} from '../model.js'
 import type {FieldLine} from '../diff/lines.js'
 import {repeatedLabel} from '../diff/relationship-lines.js'
 
+/** An entity's own fields, besides its `data`. */
+const ownFields: ReadonlySet<string> = new Set(['label', 'kind', 'confidence'])
+
 /**
  * A relationship's data field named by a line's key (`relationshipLines`): the key, or `label` and `kind` after `data.`
  * (a data field named like the relationship's own label or kind, `data.kind`); `undefined` for its own label and kind,
  * which aren't data fields. Any other key is a data field's name as written, `data.version` included.
  */
 function dataField(key: string): string | undefined {
-  if (key === 'data.label' || key === 'data.kind') return key.slice('data.'.length)
-  return key === 'label' || key === 'kind' ? undefined : key
+  if (key === 'data.label' || key === 'data.kind') {
+    return key.slice('data.'.length)
+  } else if (key === 'label' || key === 'kind') {
+    return undefined
+  } else {
+    return key
+  }
 }
 
 /**
@@ -69,9 +77,29 @@ export function entityFieldLines(
   for (const row of model.entities) {
     if (row.status !== 'modified') continue
     const skipped = presentation?.of('entities', row.before, row.after)
-    const found = pick(row, skipped?.size ? {presentation: skipped} : {})
-    const shown = found && withoutPresentation(found, skipped)
+    const found = pick(row, skipped !== undefined && skipped.size > 0 ? {presentation: skipped} : {})
+    const shown = found?.filter(line => {
+      const field = entityLineField(line)
+      return field === undefined || !skipped?.has(field)
+    })
     if (shown !== undefined && shown.length > 0) lines.set(row.id, shown)
   }
   return lines
+}
+
+/**
+ * The entity `data` field a line shows: the one it names (`FieldLine.dataField`, as `fieldLines` names it), else the
+ * field a summary line names, else its key as written, unless that is one of the entity's own fields (its label, kind
+ * or confidence), which aren't `data`.
+ */
+function entityLineField(line: FieldLine): string | undefined {
+  if (line.dataField !== undefined) {
+    return line.dataField
+  } else if (line.summary && line.field !== undefined) {
+    return line.field
+  } else if (ownFields.has(line.key)) {
+    return undefined
+  } else {
+    return line.key
+  }
 }

@@ -50,6 +50,15 @@ export function sameValue(a: unknown, b: unknown): boolean {
 const entityFields = ['label', 'kind', 'confidence'] as const
 
 /**
+ * The `data` field a change shows (`FieldLine.dataField`), where its key, named like one of the entity's own fields,
+ * doesn't say: `{dataField: 'label'}` for a `data.label`, nothing for any other.
+ */
+export function namedDataField(change: FieldChange): {dataField?: string} {
+  const named = change.source === 'data' && (entityFields as readonly string[]).includes(change.key)
+  return named ? {dataField: change.key} : {}
+}
+
+/**
  * What differs between two versions of an entity: its label, kind and
  * confidence, then each `data` field (by name, so the order is stable), each
  * with its `source`. Pass `fields` to compare only those, in that order: the

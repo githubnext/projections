@@ -181,9 +181,9 @@ test('field changes compare values structurally and show them verbatim', () => {
     {key: 'action', source: 'data', before: 'update', after: 'replace', status: 'modified'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {object: 'values'}), [
-    {key: 'extra', after: 'true'},
-    {key: 'name', before: 'x', after: 'y'},
-    {key: 'tags', before: '{ a: 1 }'},
+    {key: 'extra', after: 'true', dataField: 'values'},
+    {key: 'name', before: 'x', after: 'y', dataField: 'values'},
+    {key: 'tags', before: '{ a: 1 }', dataField: 'values'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {exclude: ['values']}), [
     {key: 'action', before: 'update', after: 'replace'},
@@ -325,7 +325,8 @@ test("a data field named like the entity's own is kept apart from it", () => {
   assert.deepEqual(fieldChanges(field.before, field.after), [
     {key: 'label', source: 'data', before: 'Save file', after: 'Save as', status: 'modified'},
   ])
-  assert.deepEqual(fieldLines(field), [{key: 'label', before: 'Save file', after: 'Save as'}])
+  // The line says it shows the `data` field, which its key alone doesn't.
+  assert.deepEqual(fieldLines(field), [{key: 'label', before: 'Save file', after: 'Save as', dataField: 'label'}])
   const renamed = {id: 'e', status: 'modified', before: card('Save', {label: 'Save'}), after: card('Store', {label: 'Save'})}
   assert.deepEqual(fieldChanges(renamed.before, renamed.after), [
     {key: 'label', source: 'entity', before: 'Save', after: 'Store', status: 'modified'},

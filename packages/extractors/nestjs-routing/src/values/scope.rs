@@ -12,6 +12,7 @@ impl Values<'_> {
         if depth > MAX_REFERENCES || !seen.insert((file.to_owned(), lookup(names, within))) {
             return None;
         }
+        self.deepest = self.deepest.max(depth);
         let module = self.module(file)?;
         let (first, rest) = names.split_first()?;
         if let (Some(within), []) = (within, rest)
@@ -46,6 +47,7 @@ impl Values<'_> {
         if depth > MAX_REFERENCES || !seen.insert((path.to_owned(), format!("export {}", names.join(".")))) {
             return None;
         }
+        self.deepest = self.deepest.max(depth);
         let module = self.module(path)?;
         if let Some(export) = module.exports.iter().find(|export| &export.exported == first) {
             return match &export.source {

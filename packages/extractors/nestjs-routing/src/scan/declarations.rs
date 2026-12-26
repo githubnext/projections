@@ -1,7 +1,8 @@
 //! What a module declares at its top level that a path may be built from: its `const` declarations, its enums and its
-//! exports. Values are kept as written, for [`crate::values`] to read; nothing is evaluated.
+//! exports (an exported `let`, `var`, function or class too, whose value is never read). Values are kept as written,
+//! for [`crate::values`] to read; nothing is evaluated.
 
-use super::ends::{continues, ends_expression};
+use super::ends::{annotation_end, declarator_end, value_ends};
 use super::enums::enumeration;
 use super::exports::exports;
 use super::{Constant, Enum, Export};
@@ -28,6 +29,22 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
             None
         } else if token.is_word("const") && !tokens.get(at + 1).is_some_and(|next| next.is_word("enum")) {
             Some(constants(tokens, at + 1, exported(tokens, at), &mut found.constants))
+        } else if (token.is_word("let") || token.is_word("var")) && exported(tokens, at) {
+            // Its value may change, so it's never read; that the module exports it is still what it exports by its name.
+            let first = found.constants.len();
+            let next = constants(tokens, at + 1, true, &mut found.constants);
+            found.constants[first..].iter_mut().for_each(|declared| declared.value = None);
+            Some(next)
+        } else if (token.is_word("function") || token.is_word("class")) && exported(tokens, at) {
+            if let Some(name) = tokens.get(at + 1).filter(|name| name.kind == Kind::Ident) {
+                found.constants.push(Constant {
+                    name: name.text.clone(),
+                    value: None,
+                    exported: true,
+                    line: name.line,
+                });
+            }
+            None
         } else if token.is_word("enum") {
             enumeration(tokens, at, exported(tokens, at), &mut found.enums)
         } else if token.is_word("export") {
@@ -44,11 +61,13 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
     found
 }
 
-/// Whether the declaration whose keyword is at `at` (`const`, `enum`) is exported: `export` before it, past `declare`
-/// and a `const enum`'s `const`.
+/// Whether the declaration whose keyword is at `at` (`const`, `enum`, `let`, `function`...) is exported: `export`
+/// before it, past `declare`, a `const enum`'s `const`, an `async` function's `async` and an `abstract` class's
+/// `abstract`.
 fn exported(tokens: &[Token], at: usize) -> bool {
+    const MODIFIERS: [&str; 4] = ["declare", "const", "async", "abstract"];
     let mut before = at;
-    while before > 0 && (tokens[before - 1].is_word("declare") || tokens[before - 1].is_word("const")) {
+    while before > 0 && MODIFIERS.iter().any(|modifier| tokens[before - 1].is_word(modifier)) {
         before -= 1;
     }
     before > 0 && tokens[before - 1].is_word("export")
@@ -79,16 +98,6 @@ fn operand(tokens: &[Token], at: usize) -> Option<(usize, usize)> {
     Some((kept, end))
 }
 
-/// Whether a declarator's value ends at `end`: a `,` or `;` follows, nothing does, or a line break the next line
-/// doesn't continue.
-fn ends(tokens: &[Token], end: usize) -> bool {
-    let Some(next) = tokens.get(end) else {
-        return true;
-    };
-    let previous = &tokens[end - 1];
-    next.is(",") || next.is(";") || (next.line > previous.line && ends_expression(previous) && !continues(next))
-}
-
 /// The declarators of the `const` declaration whose first name is at `at`, each with its value as written when it is
 /// one [`operand`] reads (`exported` when the declaration is); returns where reading stopped. A destructuring pattern
 /// declares nothing read.
@@ -104,7 +113,7 @@ fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Co
         let mut value = None;
         if tokens.get(at).is_some_and(|equals| equals.is("=")) {
             at += 1;
-            match operand(tokens, at).filter(|(_, end)| ends(tokens, *end)) {
+            match operand(tokens, at).filter(|(_, end)| value_ends(tokens, *end)) {
                 Some((kept, end)) => {
                     value = Some(written(&tokens[at..kept]));
                     at = end;
@@ -123,36 +132,4 @@ fn constants(tokens: &[Token], mut at: usize, exported: bool, found: &mut Vec<Co
         }
         at += 1;
     }
-}
-
-/// Where a value that starts at `from` ends: at a `,` or `;` outside its brackets, or a line break where the statement
-/// can't go on.
-fn declarator_end(tokens: &[Token], from: usize) -> usize {
-    let mut at = from;
-    loop {
-        at = closing(tokens, at).map_or(at + 1, |close| close + 1);
-        if at >= tokens.len() || ends(tokens, at) {
-            return at;
-        }
-    }
-}
-
-/// Where a type annotation starting at `from` ends: at the `=`, `,` or `;` outside its brackets and type arguments.
-fn annotation_end(tokens: &[Token], from: usize) -> usize {
-    let mut angle = 0usize;
-    let mut at = from;
-    while let Some(token) = tokens.get(at) {
-        if let Some(close) = closing(tokens, at) {
-            at = close + 1;
-            continue;
-        }
-        match token.text.as_str() {
-            "<" if token.kind == Kind::Punct => angle += 1,
-            ">" if token.kind == Kind::Punct => angle = angle.saturating_sub(1),
-            "=" | "," | ";" if token.kind == Kind::Punct && angle == 0 => return at,
-            _ => {}
-        }
-        at += 1;
-    }
-    at
 }

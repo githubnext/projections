@@ -764,6 +764,51 @@ fn a_tsconfig_maps_module_specifiers_as_typescript_does() {
 }
 
 #[test]
+fn static_values_are_read_as_typescript_declares_and_exports_them() {
+    let controller = |before: &str, path: &str| {
+        format!(
+            "import {{ Controller, Get }} from '@nestjs/common';\n{before}\n@Controller({path})\nexport class C {{\n  @Get()\n  list() {{}}\n}}\n"
+        )
+    };
+    let routes = |files: &[(&str, &str)]| table(&extract_files(files, json!({})));
+    let orders = ["GET /orders C.list"];
+    // An ambient `const` without a semicolon ends at its line: it has no value, and the next declaration is read.
+    let ambient = "declare const PREFIX: string\nconst ORDERS = 'orders';";
+    assert_eq!(routes(&[("src/c.controller.ts", &controller(ambient, "ORDERS"))]), orders);
+    assert!(routes(&[("src/c.controller.ts", &controller(ambient, "PREFIX"))]).is_empty());
+    // A module's own exported `let` is what it exports by that name, not a re-exported module's `const`.
+    let source = controller("import { PATH } from './barrel';", "PATH");
+    let files = [
+        ("src/barrel.ts", "export let PATH = 'dynamic';\nexport * from './public';\n"),
+        ("src/public.ts", "export const PATH = 'orders';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert!(routes(&files).is_empty());
+    // Of `paths` patterns with prefixes as long, the first written is TypeScript's.
+    let source = controller("import { ORDERS } from '@app/orders/special';", "ORDERS");
+    let tsconfig = "{ \"compilerOptions\": { \"paths\": { \"@app/*/special\": [\"right/*\"], \"@app/*\": [\"wrong/*\"] } } }\n";
+    let files = [
+        ("tsconfig.json", tsconfig),
+        ("right/orders.ts", "export const ORDERS = 'orders';\n"),
+        ("wrong/orders/special.ts", "export const ORDERS = 'wrong';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert_eq!(routes(&files), orders);
+    // An enum member that repeats a sibling, nested, is read once per member however often it's repeated.
+    let mut members = vec!["P0 = 'orders'".to_owned()];
+    for level in 1..=5 {
+        members.push(format!("P{level} = `${{P{}}}`", level - 1));
+    }
+    let mut empty = vec!["Q0 = ''".to_owned()];
+    for level in 1..=5 {
+        empty.push(format!("Q{level} = `{}`", format!("${{Q{}}}", level - 1).repeat(100)));
+    }
+    let enums = format!("enum E {{ {} }}\nenum F {{ {} }}", members.join(", "), empty.join(", "));
+    let path = "`${E.P5}${F.Q5}`";
+    assert_eq!(routes(&[("src/c.controller.ts", &controller(&enums, path))]), orders);
+}
+
+#[test]
 fn static_values_are_read_only_inside_the_checkout_and_never_through_a_symlink() {
     let parent = tempfile::tempdir().unwrap();
     let (root, outside) = (parent.path().join("repo"), parent.path().join("outside"));

@@ -2,7 +2,7 @@
 //! `baseUrl` maps, to a TypeScript file of the revision. A package's specifier leads nowhere: its files aren't read.
 
 use super::Values;
-use super::jsonc::jsonc;
+use super::jsonc::{path_order, plain};
 use crate::constants::{MAX_TSCONFIG_EXTENDS, MODULE_FILES, SCRIPT_EXTENSIONS, TSCONFIG};
 use crate::sources::source_file;
 use serde_json::Value;
@@ -126,7 +126,8 @@ impl Values<'_> {
 
     /// The tsconfig at `path`, read: what [`Self::tsconfig`] returns.
     fn read_tsconfig(&mut self, path: &str, budget: usize, reading: &mut Reading) -> Option<Mapping> {
-        let value = jsonc(&self.cx.read_source(path).ok()?)?;
+        let json = plain(&self.cx.read_source(path).ok()?);
+        let value: Value = serde_json::from_str(&json).ok()?;
         let directory = parent(path);
         let mut mapping = Mapping::default();
         let extends = match &value["extends"] {
@@ -151,12 +152,17 @@ impl Values<'_> {
             mapping.base_url = Some(join(directory, base_url));
         }
         if let Some(paths) = options["paths"].as_object() {
-            let patterns = paths.iter().map(|(pattern, targets)| {
-                let targets = targets.as_array().into_iter().flatten().filter_map(Value::as_str);
-                (pattern.clone(), targets.map(str::to_owned).collect())
-            });
+            let mut patterns: Vec<(String, Vec<String>)> = paths
+                .iter()
+                .map(|(pattern, targets)| {
+                    let targets = targets.as_array().into_iter().flatten().filter_map(Value::as_str);
+                    (pattern.clone(), targets.map(str::to_owned).collect())
+                })
+                .collect();
+            let order = path_order(&json);
+            patterns.sort_by_key(|(pattern, _)| order.iter().position(|written| written == pattern));
             mapping.paths = Some(Rc::new(PathMap {
-                patterns: patterns.collect(),
+                patterns,
                 directory: directory.to_owned(),
             }));
         }

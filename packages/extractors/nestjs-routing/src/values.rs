@@ -7,7 +7,7 @@ mod jsonc;
 mod modules;
 mod scope;
 
-use crate::constants::MAX_VALUE_CHARS;
+use crate::constants::{MAX_REFERENCES, MAX_VALUE_CHARS};
 use crate::controllers::Paths;
 use crate::lexer::{Kind, Token, template, tokenize};
 use crate::scan::{Scanned, scan};
@@ -53,8 +53,11 @@ pub struct Values<'r> {
     mappings: BTreeMap<String, Option<Rc<Mapping>>>,
     /// Each tsconfig read, with the `extends` budget it was read with.
     tsconfigs: BTreeMap<String, (usize, Option<Mapping>)>,
-    /// The values found, by module and name, as a module's value never depends on where it is read from.
-    known: BTreeMap<(String, String), String>,
+    /// The values found, by module and lookup (an enum member's sibling included), as a module's value never depends on
+    /// where it is read from: each with how many references deeper than its own lookup reading it went.
+    known: BTreeMap<(String, String), (String, usize)>,
+    /// The deepest reference the lookups being made have gone to.
+    deepest: usize,
 }
 
 impl<'r> Values<'r> {
@@ -68,6 +71,7 @@ impl<'r> Values<'r> {
             mappings: BTreeMap::new(),
             tsconfigs: BTreeMap::new(),
             known: BTreeMap::new(),
+            deepest: 0,
         })
     }
 
@@ -111,17 +115,24 @@ impl<'r> Values<'r> {
         }
     }
 
-    /// The value of the name or member `names` (`PREFIX`, `ApiPath.Rest`, `paths.ApiPath.Rest`) in `file`.
+    /// The value of the name or member `names` (`PREFIX`, `ApiPath.Rest`, `paths.ApiPath.Rest`) in `file`. A value found
+    /// before is reused only `depth` references in where reading it again would stay within
+    /// [`crate::constants::MAX_REFERENCES`], so each is read once, whatever the order paths are read in.
     fn named(&mut self, file: &str, names: &[String], within: Option<&str>, depth: usize, seen: &Seen) -> Option<String> {
         let key = (file.to_owned(), lookup(names, within));
-        if within.is_none()
-            && let Some(value) = self.known.get(&key)
-        {
+        if let Some((value, height)) = self.known.get(&key) {
+            if depth + height > MAX_REFERENCES {
+                return None;
+            }
+            self.deepest = self.deepest.max(depth + height);
             return Some(value.clone());
         }
+        let outer = std::mem::replace(&mut self.deepest, depth);
         let value = self.local(file, names, within, depth, &mut seen.clone());
-        if let (None, Some(value)) = (within, &value) {
-            self.known.insert(key, value.clone());
+        let height = self.deepest - depth;
+        self.deepest = self.deepest.max(outer);
+        if let Some(value) = &value {
+            self.known.insert(key, (value.clone(), height));
         }
         value
     }

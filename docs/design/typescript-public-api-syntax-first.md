@@ -282,7 +282,7 @@ in both modes. TypeScript 5.9.3.
 Where both extract, both draw the same IDs, and every fixture syntax first
 extracts lists every entity it draws. Nine more fixtures, added for what the
 measurements on public repositories found, are listed under
-[Measured on public repositories](#measured-on-public-repositories), and seven
+[Measured on public repositories](#measured-on-public-repositories), and eight
 more, with nine comparisons, under [Review](#review).
 
 ## Measurements
@@ -622,7 +622,12 @@ that failed before, and the comparisons in it run through `api-compatibility`
   keyed by a value that didn't resolve (`[key](): void`, `key` a unique symbol
   from a missing dependency) was drawn as a numeric index signature, which code
   using `key` can't call; it is now drawn by its key as written, `[ key ]`, as
-  with the dependency installed, and marked (`key-from-a-missing-dependency`).
+  with the dependency installed, and marked (`key-from-a-missing-dependency`); a
+  getter keyed so is the property it reads, read-only without a setter. A base
+  that is a mapped type whose keys didn't resolve (`{ [K in Names]: string }`)
+  is reached through its key constraint and `as` clause, so the declaration is
+  marked and incomplete, and the index signature the checker would invent for it
+  isn't drawn (`mapped-base-from-a-missing-dependency`).
 - **An export's origin is kept apart from its public name.**
   `export {Original as Client} from './missing.js'` keeps the ID `Client` but
   was marked `import("./missing.js").Client`, and changing `Original` or making

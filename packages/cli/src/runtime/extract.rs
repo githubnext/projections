@@ -347,12 +347,8 @@ impl Runner {
             (false, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
-        // Where the extractor publishes its document instead of stdout (`.decisions/0070`): a private directory for this
-        // attempt, removed once it has been read. Without one, the extractor writes its document to stdout.
-        let result = super::result_file::ResultFile::new(
-            &super::temporary::parent(&environment),
-            super::limits::output_bytes(definition),
-        );
+        // Where the extractor publishes its document instead of stdout (`.decisions/0070`), removed once read.
+        let result = super::result_file::ResultFile::for_extractor(definition, &environment);
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
@@ -362,13 +358,6 @@ impl Runner {
             result: result.as_ref(),
         };
         let output = if let Some((engine, image)) = &self.isolation {
-            if let Some(result) = &result {
-                request["result"] = result.field(Some(&format!(
-                    "{}/{}",
-                    super::result_file::CONTAINER_DIRECTORY,
-                    super::result_file::NAME
-                )));
-            }
             self.run_container(
                 engine,
                 image,
@@ -407,9 +396,7 @@ impl Runner {
             // Toolchains build into Projections' own caches, never the user's.
             let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
             // Added last, once nothing reads the request to key anything by it.
-            if let Some(result) = &result {
-                request["result"] = result.field(None);
-            }
+            super::result_file::name_in(&mut request, result.as_ref());
             self.run_bounded(
                 argv,
                 &directory,
@@ -445,19 +432,6 @@ impl Runner {
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))
-    }
-
-    /// The `projections` Python module's directory, unpacked in this runner's
-    /// cache. A cache that can't hold it never fails an extraction: the module
-    /// is then missing, and an extractor that imports it says so.
-    fn python_module(&self) -> Option<PathBuf> {
-        crate::python::directory_in(&self.cache_base().ok()?).ok()
-    }
-
-    /// The directory of `@githubnext/projections-sdk/extractor` for Node, unpacked
-    /// in this runner's cache; like [`Self::python_module`], never a failure.
-    fn node_module(&self) -> Option<PathBuf> {
-        crate::node::directory_in(&self.cache_base().ok()?).ok()
     }
 
     /// Extraction documents for several supplied extractions, each with the

@@ -3,13 +3,13 @@
 //! extractor and every process it started have ended. An extractor that publishes nothing is read from stdout, as
 //! before.
 
-use std::{fs, io::Read, path::Path};
+use std::{collections::BTreeMap, fs, io::Read, path::Path};
 
 use anyhow::{Result, anyhow};
 use serde_json::{Value, json};
 
 /// The result's name in its directory; the extractor writes [`TEMPORARY`] beside it and renames it.
-pub(super) const NAME: &str = "extraction.json";
+const NAME: &str = "extraction.json";
 
 /// What an extractor writes before it renames it to [`NAME`]: still there, the result was never committed.
 const TEMPORARY: &str = "extraction.json.tmp";
@@ -33,14 +33,27 @@ impl ResultFile {
         })
     }
 
+    /// [`ResultFile::new`] for an extractor of `definition` run with `environment`: in its temporary directory's
+    /// parent, outside the analyzed tree, bounded by the definition's `execution.maxOutputBytes`.
+    pub(super) fn for_extractor(definition: &Value, environment: &BTreeMap<String, String>) -> Option<Self> {
+        Self::new(&super::temporary::parent(environment), super::limits::output_bytes(definition))
+    }
+
     pub(super) fn directory(&self) -> &Path {
         self.directory.path()
     }
 
-    /// The request's `result`, naming the file as the extractor sees it: `file`, or the host's path when `None`.
-    pub(super) fn field(&self, file: Option<&str>) -> Value {
-        let host = self.directory().join(NAME);
-        let file = file.map_or_else(|| host.to_string_lossy().into_owned(), str::to_owned);
+    /// The request's `result`, naming the file by its path on this machine.
+    fn on_host(&self) -> Value {
+        self.field(&self.directory().join(NAME).to_string_lossy())
+    }
+
+    /// The request's `result`, naming the file where a container sees it, its directory mounted at [`CONTAINER_DIRECTORY`].
+    pub(super) fn in_container(&self) -> Value {
+        self.field(&format!("{CONTAINER_DIRECTORY}/{NAME}"))
+    }
+
+    fn field(&self, file: &str) -> Value {
         json!({"file": file, "maxBytes": self.max_bytes})
     }
 
@@ -49,6 +62,46 @@ impl ResultFile {
     /// isn't exactly one JSON document.
     pub(super) fn take(&self) -> Result<Option<Vec<u8>>> {
         read(self.directory(), self.max_bytes)
+    }
+}
+
+/// Names `result`, if there is one, in `request`, by its path on this machine.
+pub(super) fn name_in(request: &mut Value, result: Option<&ResultFile>) {
+    if let Some(result) = result {
+        request["result"] = result.on_host();
+    }
+}
+
+/// What a process that was given `result` comes to once it and its descendants have ended: with a published result,
+/// that document becomes what `read` kept, and what it wrote to stdout is only log, added to the run's `log` and returned
+/// to show; without one, `read` is stdout as before, except that one that `succeeded` writing nothing there failed to
+/// publish its result. Returns what to show of stdout, and why the process failed, if publishing failed it.
+pub(super) fn settle(
+    result: Option<&ResultFile>,
+    read: &mut super::output::Bounded,
+    log: Option<&Path>,
+    succeeded: bool,
+    program: impl Fn() -> String,
+) -> (Vec<u8>, Option<anyhow::Error>) {
+    let Some(result) = result else {
+        return (Vec::new(), None);
+    };
+    match result.take() {
+        Ok(Some(document)) => {
+            let (whole, shown) = super::output::as_log(read, super::process::SHOWN_BYTES);
+            if let Some(log) = log {
+                super::output::append_to_log(log, &whole);
+            }
+            read.kept = document;
+            read.failure = None;
+            read.overflow = None;
+            (shown, None)
+        }
+        Ok(None) if succeeded && read.failure.is_none() && read.kept.trim_ascii().is_empty() => {
+            (Vec::new(), Some(anyhow!("{} exited without publishing a result", program())))
+        }
+        Ok(None) => (Vec::new(), None),
+        Err(error) => (Vec::new(), Some(error)),
     }
 }
 
@@ -89,9 +142,12 @@ fn read(directory: &Path, max_bytes: u64) -> Result<Option<Vec<u8>>> {
 
 /// Whether `bytes` are exactly one JSON document, surrounded by nothing but whitespace.
 fn one_document(bytes: &[u8]) -> Result<()> {
-    serde_json::from_slice::<serde::de::IgnoredAny>(bytes)
-        .map(|_| ())
-        .map_err(|error| anyhow!("The extractor's result is truncated or invalid JSON at byte {}", offset(bytes, &error)))
+    serde_json::from_slice::<serde::de::IgnoredAny>(bytes).map(|_| ()).map_err(|error| {
+        anyhow!(
+            "The extractor's result is truncated or invalid JSON at byte {}",
+            offset(bytes, &error)
+        )
+    })
 }
 
 /// The byte of `bytes` where `error` was found, from its line and column, both counted in bytes from 1; a document cut
@@ -226,8 +282,11 @@ mod tests {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(fs::metadata(&directory).unwrap().permissions().mode() & 0o777, 0o700);
         }
-        assert_eq!(result.field(None)["file"], directory.join(NAME).to_string_lossy().as_ref());
-        assert_eq!(result.field(Some("/result/extraction.json"))["maxBytes"], 10);
+        assert_eq!(result.on_host()["file"], directory.join(NAME).to_string_lossy().as_ref());
+        assert_eq!(
+            result.in_container(),
+            serde_json::json!({"file": "/result/extraction.json", "maxBytes": 10})
+        );
         fs::write(directory.join(NAME), EXTRACTION).unwrap();
         drop(result);
         assert!(!directory.exists());

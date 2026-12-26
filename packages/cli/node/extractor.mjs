@@ -3,12 +3,24 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {inspect} from 'node:util'
+import {format, inspect} from 'node:util'
+import {
+  closeSync,
+  fstatSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from 'node:fs'
 import {isNativeError} from 'node:util/types'
 import {constants, tmpdir} from 'node:os'
-import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
+import {isAbsolute, join, sep} from 'node:path'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 // src/extractor/constants/contract.generated.ts
 /** The extractor protocol's version, of requests and extractions. */
@@ -68,6 +80,9 @@ const messages$1 = {
   extractionUnknownField: 'An extraction has no field {field}; besides its entities and relationships it may have {fields}',
   /** Said when the extraction was written a second time. */
   resultWrittenTwice: "{function} already wrote this extractor's extraction; call it once, with everything",
+  /** Said when the extraction is larger than the request's `result.maxBytes`. */
+  resultTooLarge:
+    'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
   /** Said when a subject anchor is empty or not a path. */
   anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
   /** Said when a subject anchor leaves the project. */
@@ -561,7 +576,38 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/log.ts
+/**
+ * Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+ * write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+ * shown with the projection is `warn()`'s, which reports it in the extraction.
+ */
+function log(...args) {
+  writeAll(2, `${format(...args)}\n`)
+}
 /**
  * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
  * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
@@ -1030,28 +1076,47 @@ function failureSummary(error, chosen = shared.summaries) {
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
-// src/extractor/stdout.ts
-/** Whether `error` says the pipe is full for now and the write should be tried again. */
-const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
-/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
-const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+// src/extractor/publish.ts
+/** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
+function publishTo(result) {
+  if (typeof result !== 'object' || result === null) return
+  const {file, maxBytes} = result
+  if (typeof file !== 'string' || !isAbsolute(file)) return
+  if (typeof maxBytes !== 'number' || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return
+  shared.result = {
+    file,
+    maxBytes,
+  }
+}
+/** How large `text` is, and the most the runner reads, when it asked for the document in a file and it is larger. */
+function overBound(text) {
+  const maxBytes = shared.result?.maxBytes
+  const bytes = Buffer.byteLength(text, 'utf8')
+  return maxBytes !== void 0 && bytes > maxBytes
+    ? {
+        bytes,
+        maxBytes,
+      }
+    : void 0
+}
 /**
- * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
- * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ * Publishes `text`, the extractor's one document: whole, before it returns, as the process may exit next. In a file,
+ * it is written to `<file>.tmp`, which must not exist, closed, then renamed to the file the runner reads.
  */
-function writeAll(fd, text) {
-  const bytes = Buffer.from(text, 'utf8')
-  let offset = 0
-  let wait = 1
-  while (offset < bytes.length)
-    try {
-      offset += writeSync(fd, bytes, offset)
-      wait = 1
-    } catch (error) {
-      if (!busy(error)) throw error
-      Atomics.wait(pause, 0, 0, wait)
-      wait = Math.min(wait * 2, 64)
-    }
+function publish(text) {
+  const target = shared.result
+  if (target === void 0) {
+    writeAll(1, text)
+    return
+  }
+  const temporary = `${target.file}.tmp`
+  const fd = openSync(temporary, 'wx', 384)
+  try {
+    writeAll(fd, text)
+  } finally {
+    closeSync(fd)
+  }
+  renameSync(temporary, target.file)
 }
 // src/extractor/report.ts
 const reported = []
@@ -1156,7 +1221,7 @@ function fail(summary, first) {
     ...(reported.length ? {warnings: reported} : {}),
   }
   if (shared.stdout === void 0) {
-    writeAll(1, reportJson(report))
+    publish(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -1170,6 +1235,15 @@ function fail(summary, first) {
  */
 function reportJson(report) {
   return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/**
+ * Publishes `text`, the extraction: one larger than the runner reads ends the extractor instead, with the failure
+ * saying so in the shared words.
+ */
+function publishExtraction(text) {
+  const over = overBound(text)
+  if (over) fail(say('resultTooLarge', over))
+  publish(text)
 }
 /** Whether stdout holds its one document: the extraction, or a failure report. */
 const stdoutTaken = () => shared.stdout !== void 0
@@ -1191,8 +1265,7 @@ function exitNow() {
 function reportUncaught(error) {
   const summary = failureSummary(error)
   if (shared.stdout === void 0) {
-    writeAll(
-      1,
+    publish(
       reportJson({
         protocolVersion: 0,
         failure: {summary},
@@ -1402,7 +1475,7 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
  * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
@@ -1429,7 +1502,7 @@ function result(fields = {}) {
     return value
   })
   if (stdoutTaken()) return document
-  writeAll(1, text)
+  publishExtraction(text)
   written = true
   wroteExtraction()
   return document
@@ -3190,6 +3263,7 @@ function readRequest(fd = 0) {
             protocolVersion: 0,
           }),
     )
+  publishTo(value.result)
   return new Request(value)
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
@@ -3619,6 +3693,7 @@ export {
   extraction,
   fail,
   generations,
+  log,
   readRequest,
   relationshipId,
   request,

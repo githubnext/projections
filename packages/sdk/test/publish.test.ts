@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import fs from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {test} from 'node:test'
+
+// A module specifier: a file URL, which a Windows path (D:\...) is not.
+const sdk = JSON.stringify(new URL('../src/extractor.ts', import.meta.url).href)
+
+/** Runs `script` as an extractor given a request naming a result file of at most `maxBytes`: what it did and published. */
+function extract(script: string, maxBytes = 10_000) {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'projections-result-'))
+  const file = join(directory, 'extraction.json')
+  try {
+    const request = {protocolVersion: 0, result: {file, maxBytes}}
+    const child = spawnSync(
+      process.execPath,
+      ['--input-type=module', '-e', `import {fail, log, readRequest, result} from ${sdk}\nreadRequest()\n${script}`],
+      {encoding: 'utf8', input: JSON.stringify(request), timeout: 10_000},
+    )
+    const published: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
+    return {status: child.status, stdout: child.stdout, stderr: child.stderr, published, left: fs.readdirSync(directory).sort()}
+  } finally {
+    fs.rmSync(directory, {recursive: true, force: true})
+  }
+}
+
+const entity = {id: 'a', kind: 'k', label: 'A'}
+
+test('the extraction is published to the result file, and stdout beside it is only log', () => {
+  const ran = extract(`console.log('Loading the schema')\nresult({entities: [${JSON.stringify(entity)}]})\nconsole.log('done')`)
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.deepEqual(ran.published, {protocolVersion: 0, schema: 'graph/v0', entities: [entity], relationships: []})
+  assert.equal(ran.stdout, 'Loading the schema\ndone\n')
+  assert.deepEqual(ran.left, ['extraction.json'])
+})
+
+test('a failure is published to the result file', () => {
+  const ran = extract(`console.log('printed first')\nfail('The schema has no tables')`)
+  assert.equal(ran.status, 1)
+  assert.deepEqual(ran.published, {protocolVersion: 0, failure: {summary: 'The schema has no tables'}})
+  assert.equal(ran.stdout, 'printed first\n')
+})
+
+test('an extraction over the bound is published as a failure saying so', () => {
+  const ran = extract(`result({entities: [${JSON.stringify(entity)}]})`, 20)
+  assert.equal(ran.status, 1)
+  const summary = (ran.published as {failure: {summary: string}}).failure.summary
+  assert.match(summary, /^The extraction is \d+ bytes, more than the 20 the runner reads; raise execution\.maxOutputBytes/u)
+  assert.deepEqual(ran.left, ['extraction.json'])
+})
+
+test('log writes to stderr as console.log formats, never to stdout', () => {
+  const ran = extract(`log('Read %d files', 3, {from: 'src'})\nresult()`)
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.equal(ran.stdout, '')
+  assert.equal(ran.stderr, "Read 3 files { from: 'src' }\n")
+})

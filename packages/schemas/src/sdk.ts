@@ -246,8 +246,7 @@ export const sdkMessages: readonly SdkMessage[] = [
   {
     name: 'resultTooLarge',
     when: "the extraction is larger than the request's `result.maxBytes`",
-    template:
-      'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
+    template: 'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
     placeholders: {bytes: "the extraction's size, in UTF-8 bytes", maxBytes: "the request's `result.maxBytes`"},
   },
   {

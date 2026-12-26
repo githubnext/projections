@@ -75,6 +75,9 @@ impl Runner {
         if request["repository"]["files"]["file"].is_string() {
             request["repository"]["files"]["file"] = json!("/files.json");
         }
+        if let Some(result) = run.bounds.result {
+            request["result"] = result.in_container();
+        }
         // The working checkout is not mounted into the container.
         request["repository"]
             .as_object_mut()

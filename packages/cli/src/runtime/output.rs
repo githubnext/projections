@@ -222,7 +222,10 @@ mod tests {
         let read_long = read(&long, 10, 20);
         assert_eq!(read_long.written, long.len() as u64);
         let (whole, shown) = super::as_log(&read_long, 32);
-        assert_eq!(text(whole), format!("first\nxxxx\n[{} bytes omitted]\n{}\nlast\n", long.len() - 30, "x".repeat(14)));
+        assert_eq!(
+            text(whole),
+            format!("first\nxxxx\n[{} bytes omitted]\n{}\nlast\n", long.len() - 30, "x".repeat(14))
+        );
         // What is shown is cut at lines, never inside a word.
         assert_eq!(text(shown), format!("first\n[{} bytes omitted]\nlast\n", long.len() - 11));
     }

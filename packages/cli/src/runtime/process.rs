@@ -18,8 +18,11 @@ use super::{ProcessOutput, Runner};
 use crate::supervision::Group;
 use program::found_from;
 
+mod failure;
 mod paths;
 mod permitted;
+pub use failure::ProcessFailure;
+pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
 
 /// How long one Git command may run.
@@ -28,9 +31,6 @@ pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
 /// How much of a process's stderr is kept in memory: its end, as a tool says
 /// why it failed last. The rest goes to the run's log, when it has one.
 pub(super) const STDERR_TAIL: usize = 1024 * 1024;
-
-/// About how much of a failed process's stderr, and of what it wrote to stdout as log, its error shows.
-const SHOWN_BYTES: usize = 4096;
 
 /// What a process may write: up to `stdout` bytes on stdout, counting on past
 /// that to `drain` bytes to say how much it wrote, and stderr of any length,
@@ -217,28 +217,11 @@ impl Runner {
         child.2.drain()?;
         let mut read = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
         let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
-        // Read once the process and every one it started have ended, so nothing writes the result any more.
-        let mut printed = Vec::new();
-        match bounds.result.map(super::result_file::ResultFile::take).transpose() {
-            Ok(Some(Some(document))) => {
-                let (whole, shown) = super::output::as_log(&read, SHOWN_BYTES);
-                if let Some(log) = bounds.log {
-                    super::output::append_to_log(log, &whole);
-                }
-                printed = shown;
-                read.kept = document;
-                read.failure = None;
-                read.overflow = None;
-            }
-            Ok(Some(None)) => {
-                if status.success() && failure.is_none() && read.failure.is_none() && read.kept.trim_ascii().is_empty() {
-                    failure = Some(anyhow!("{} exited without publishing a result", program_name(argv)));
-                }
-            }
-            Ok(None) => {}
-            Err(error) => {
-                failure.get_or_insert(error);
-            }
+        // Once the process and every one it started have ended, nothing writes its result any more.
+        let succeeded = status.success() && failure.is_none();
+        let (printed, unpublished) = super::result_file::settle(bounds.result, &mut read, bounds.log, succeeded, || program_name(argv));
+        if let Some(error) = unpublished {
+            failure.get_or_insert(error);
         }
         let output = read.kept;
         let overflow = read.overflow;
@@ -447,144 +430,6 @@ pub fn which_in(program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
         None
     })
 }
-
-/// A process that failed: what went wrong, and what it wrote.
-#[derive(Debug)]
-pub struct ProcessFailure {
-    pub(super) message: String,
-    pub(super) stdout: Vec<u8>,
-    pub(super) stderr: Vec<u8>,
-    /// Whether it was stopped for running past its timeout.
-    pub(super) timed_out: bool,
-    /// When it wrote more to stdout than it may, how much it wrote, if no more
-    /// than the runner counted.
-    pub(super) overflow: Option<Option<u64>>,
-    /// Whether it was Git the runner ran itself ([`Runner::git`]), set where it does: never a process a definition
-    /// named, whatever its executable is called.
-    pub(super) runner_git: bool,
-    /// The file the CLI wrote its whole error to, outside CI ([`super::failure_log`]), which its failure names.
-    pub(super) log: Option<PathBuf>,
-    /// What it wrote to stdout as log, beside a result it published in a file ([`super::result_file`]): its start and
-    /// end, saying how much was left out between them.
-    pub(super) printed: Vec<u8>,
-}
-
-impl ProcessFailure {
-    /// A process `program` stopped at its timeout, for tests.
-    #[cfg(test)]
-    pub(crate) fn timeout(program: &str) -> Self {
-        Self {
-            message: format!("{program} timed out"),
-            stdout: Vec::new(),
-            stderr: Vec::new(),
-            timed_out: true,
-            overflow: None,
-            runner_git: false,
-            log: None,
-            printed: Vec::new(),
-        }
-    }
-    /// Whether the process was Git that the runner ran itself, rather than an extractor or tool a definition named:
-    /// known from where it ran, never from the executable's name, so an extractor called `git` is an extractor.
-    pub fn is_git(&self) -> bool {
-        self.runner_git
-    }
-    /// What went wrong, for example `node exited with exit status: 1`.
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-    /// Whether it was stopped for running past its timeout.
-    pub fn timed_out(&self) -> bool {
-        self.timed_out
-    }
-
-    /// The process's stderr, as text.
-    pub fn stderr(&self) -> String {
-        String::from_utf8_lossy(&self.stderr).into_owned()
-    }
-
-    /// The process's stderr in at most about `maximum` bytes: all of it, or its
-    /// start (where the runner names the log holding all of it, and a built-in
-    /// extractor puts its error) and its end (where a tool says why it failed),
-    /// each cut at a line.
-    pub fn stderr_shown(&self, maximum: usize) -> String {
-        shown(self.stderr(), maximum)
-    }
-
-    /// [`Self::stderr_shown`] without the credentials of the URLs in it, removed from all of it before it is cut, so a
-    /// cut can't keep a password without the `@host` that marks it as one.
-    pub fn stderr_without_credentials(&self, maximum: usize) -> String {
-        let stderr = self.stderr();
-        shown(
-            projections_extractor_sdk::redaction::without_credentials(&stderr).into_owned(),
-            maximum,
-        )
-    }
-
-    /// A process that exited (or timed out) with `message`, having written `stderr`, for tests.
-    #[cfg(test)]
-    pub(crate) fn exited(message: &str, stderr: &str, timed_out: bool) -> Self {
-        Self {
-            message: message.into(),
-            stdout: Vec::new(),
-            stderr: stderr.as_bytes().to_vec(),
-            timed_out,
-            overflow: None,
-            runner_git: false,
-            log: None,
-            printed: Vec::new(),
-        }
-    }
-
-    /// This failure as Git's that the runner ran itself ([`Runner::git`]), for tests.
-    #[cfg(test)]
-    pub(crate) fn of_runner_git(self) -> Self {
-        Self { runner_git: true, ..self }
-    }
-}
-/// `stderr` in at most about `maximum` bytes ([`ProcessFailure::stderr_shown`]).
-fn shown(stderr: String, maximum: usize) -> String {
-    if stderr.len() <= maximum {
-        return stderr;
-    }
-    let half = maximum / 2;
-    let mut head = half;
-    while !stderr.is_char_boundary(head) {
-        head -= 1;
-    }
-    let head = stderr[..head].rfind('\n').map_or(&stderr[..head], |newline| &stderr[..=newline]);
-    let mut tail = stderr.len() - half;
-    while !stderr.is_char_boundary(tail) {
-        tail += 1;
-    }
-    let tail = &stderr[tail..];
-    let tail = tail
-        .split_once('\n')
-        .filter(|(_, rest)| !rest.is_empty())
-        .map_or(tail, |(_, rest)| rest);
-    format!("{head}[…]\n{tail}")
-}
-
-impl std::fmt::Display for ProcessFailure {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{}", self.message)?;
-        // Credentials are removed from all of it before it is cut, which could keep a password without its `@host`.
-        if !String::from_utf8_lossy(&self.stderr).trim().is_empty() {
-            write!(formatter, ": {}", self.stderr_without_credentials(SHOWN_BYTES))?;
-        }
-        // Already cut at lines or words ([`super::output::as_log`]), so no password is left without its `@host`.
-        let printed = String::from_utf8_lossy(&self.printed);
-        if !printed.trim().is_empty() {
-            write!(
-                formatter,
-                "\n[stdout]\n{}",
-                projections_extractor_sdk::redaction::without_credentials(&printed)
-            )?;
-        }
-        Ok(())
-    }
-}
-impl std::error::Error for ProcessFailure {}
 
 struct ChildGuard(std::process::Child, bool, Group);
 impl Drop for ChildGuard {

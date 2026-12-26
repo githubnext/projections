@@ -73,16 +73,16 @@ stdout as before, and that fallback is removed before 1.0.
 
 Stdout carried the extraction and anything else that reached it: a
 `console.log()` in a module the extractor imports, a library's banner, a child
-process that inherits the stream. Any of them broke the JSON the runner read.
-No framing inside one stream separates them, because other writers can
-interleave with the marker itself and a child process writes to the same file
-descriptor. A file only the SDK writes, committed by a rename, can't be
-interleaved with, and an incomplete one is never mistaken for a result.
+process that inherits the stream. Any of them broke the JSON the runner read. No
+framing inside one stream separates them, because other writers can interleave
+with the marker itself and a child process writes to the same file descriptor. A
+file only the SDK writes, committed by a rename, can't be interleaved with, and
+an incomplete one is never mistaken for a result.
 
-The path is in the request rather than an environment variable, so the
-processes the extractor starts don't inherit it. Keeping the field optional
-within version 0 lets an older extractor, or one written without an SDK, run
-unchanged while every SDK moves to the file.
+The path is in the request rather than an environment variable, so the processes
+the extractor starts don't inherit it. Keeping the field optional within version
+0 lets an older extractor, or one written without an SDK, run unchanged while
+every SDK moves to the file.
 
 ## Implications
 
@@ -93,9 +93,9 @@ unchanged while every SDK moves to the file.
   regular file, no link, at most `maxBytes`, exactly one JSON document. Exit 0
   needs an extraction there; a nonzero exit, a timeout or a cancellation never
   accepts one.
-- Each SDK publishes through its one output writer, without redirecting
-  stdout or moving file descriptors. A document over `maxBytes` is replaced by
-  a failure report with the shared `resultTooLarge` message, and the extractor
+- Each SDK publishes through its one output writer, without redirecting stdout
+  or moving file descriptors. A document over `maxBytes` is replaced by a
+  failure report with the shared `resultTooLarge` message, and the extractor
   exits 1.
 - Each SDK has a `log` helper that writes to stderr: the way to write
   diagnostics. Warnings stay in the extraction, where they are shown.
@@ -106,7 +106,7 @@ unchanged while every SDK moves to the file.
 - A marker or length prefix framing the document on stdout: other writers can
   still interleave with it, and a child process writes to the same stream.
 - Redirecting stdout to stderr inside the SDK: it changes process-wide state the
-  extractor's own code relies on, and doesn't reach child processes that
-  already hold the descriptor.
-- A new protocol version: the field is additive, and old extractors keep
-  working through the fallback.
+  extractor's own code relies on, and doesn't reach child processes that already
+  hold the descriptor.
+- A new protocol version: the field is additive, and old extractors keep working
+  through the fallback.

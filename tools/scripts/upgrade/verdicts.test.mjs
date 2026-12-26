@@ -109,6 +109,24 @@ test("--record keeps a listed failure whose check couldn't run, and drops one th
   assert.deepEqual(recordedKnown(failures, known, ran), [
     {extractor: 'a', check: 'identity', reason: 'IDs changed'},
     {extractor: 'c', check: 'pair', reason: 'skipped here'},
-    {extractor: 'd', check: 'identity', reason: ''},
+    {extractor: 'd', check: 'identity', reason: '', items: {}},
+  ])
+})
+
+test('a known failure hides only the items it lists, with their verdicts', () => {
+  const entry = {extractor: 'w', check: 'identity', reason: 'IDs changed', items: {'entities a': 'removed', 'entities b': 'added'}}
+  const failing = details => [{extractor: 'w', check: 'identity', details}]
+  const ran = new Set(['w identity'])
+  const same = [
+    {item: 'entities a', verdict: 'removed'},
+    {item: 'entities b', verdict: 'added'},
+  ]
+  assert.deepEqual(ratchet(failing(same), [entry], ran), [])
+  assert.deepEqual(ratchet(failing([...same, {item: 'entities c', verdict: 'modified (unknown)'}]), [entry], ran), [
+    "w identity also fails for entities c (modified (unknown)), which known.json doesn't list",
+  ])
+  assert.deepEqual(ratchet(failing([{item: 'entities a', verdict: 'modified'}]), [entry], ran), [
+    "w identity's entities a is now modified, where known.json lists removed",
+    'w identity no longer fails for entities b: remove it from known.json (the list only shrinks)',
   ])
 })

@@ -310,6 +310,10 @@ export const UpgradeKnownSchema = Closed({
       extractor: ExtractorId,
       check: Type.Union([Type.Literal('identity'), Type.Literal('pair')]),
       reason: Text,
+      items: Dictionary(Text, {
+        minProperties: 1,
+        description: 'Each item that fails, by `<collection> <id>`, with its verdict in words: any other fails the test.',
+      }),
     }),
   ),
 })

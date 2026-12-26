@@ -143,7 +143,7 @@ export function errored(failures) {
  */
 export function ratchet(failures, known, ran) {
   const key = failureKey
-  const listed = new Set(known.map(key))
+  const listed = new Map(known.map(entry => [key(entry), entry]))
   const failed = new Set(failures.map(key))
   const problems = errored(failures)
   for (const entry of known) {
@@ -152,7 +152,10 @@ export function ratchet(failures, known, ran) {
     }
   }
   for (const failure of failures) {
-    if (failure.error === undefined && !listed.has(key(failure))) problems.push(`${key(failure)} fails and isn't in known.json`)
+    if (failure.error !== undefined) continue
+    const entry = listed.get(key(failure))
+    if (entry === undefined) problems.push(`${key(failure)} fails and isn't in known.json`)
+    else problems.push(...itemProblems(key(failure), itemsOf(failure), entry.items ?? {}))
   }
   for (const entry of known) {
     if (ran.has(key(entry)) && !failed.has(key(entry))) {
@@ -163,15 +166,42 @@ export function ratchet(failures, known, ran) {
 }
 
 /**
- * known.json's entries after a `--record` run: each completed failure, its reason kept (a new one's empty, to fill
- * in), and each listed entry this run didn't disprove: its check was skipped, or couldn't run.
+ * known.json's entries after a `--record` run: each completed failure with its failing items and their verdicts, its
+ * reason kept (a new one's empty, to fill in), and each listed entry this run didn't disprove: its check was skipped,
+ * or couldn't run.
  */
+/** A failure's disagreeing items, each with its verdict in words: what known.json records for it. */
+export function itemsOf(failure) {
+  return Object.fromEntries((failure.details ?? []).map(detail => [detail.item, detail.verdict]))
+}
+
+/**
+ * The difference between a known failure's items and what fails now: an item it doesn't list, or lists with another
+ * verdict, is a new regression the known failure mustn't hide; a listed item that no longer fails must be removed.
+ */
+function itemProblems(name, failing, listed) {
+  const problems = []
+  for (const [item, verdict] of Object.entries(failing)) {
+    if (listed[item] === undefined) problems.push(`${name} also fails for ${item} (${verdict}), which known.json doesn't list`)
+    else if (listed[item] !== verdict) problems.push(`${name}'s ${item} is now ${verdict}, where known.json lists ${listed[item]}`)
+  }
+  for (const item of Object.keys(listed)) {
+    if (failing[item] === undefined) problems.push(`${name} no longer fails for ${item}: remove it from known.json (the list only shrinks)`)
+  }
+  return problems
+}
+
 export function recordedKnown(failures, known, ran) {
   const reasons = new Map(known.map(entry => [failureKey(entry), entry.reason]))
   const unproven = new Set(failures.filter(failure => failure.error !== undefined).map(failureKey))
   const kept = known.filter(entry => !ran.has(failureKey(entry)) || unproven.has(failureKey(entry)))
   const recorded = failures
     .filter(failure => failure.error === undefined)
-    .map(({extractor, check}) => ({extractor, check, reason: reasons.get(failureKey({extractor, check})) ?? ''}))
+    .map(failure => ({
+      extractor: failure.extractor,
+      check: failure.check,
+      reason: reasons.get(failureKey(failure)) ?? '',
+      items: itemsOf(failure),
+    }))
   return [...kept, ...recorded].toSorted((a, b) => failureKey(a).localeCompare(failureKey(b)))
 }

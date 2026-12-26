@@ -219,8 +219,9 @@ impl Runner {
             }
             thread::sleep(Duration::from_millis(5));
         };
-        // Stopped by the runner, it never published: a container's processes may still be writing until it is removed.
-        let stopped = child.1;
+        // Stopped by the runner, or due to be when it ended (a timeout or a cancellation seen as it exited), it published
+        // nothing it finished: a container's processes may still be writing until it is removed.
+        let stopped = child.1 || failure.is_some();
         if !child.1 {
             stop_child_group(&mut child)?;
             child.1 = true;

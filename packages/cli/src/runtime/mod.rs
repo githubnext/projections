@@ -43,6 +43,7 @@ mod portable;
 pub(crate) mod process;
 mod reasons;
 mod remedies;
+mod result_file;
 mod revision;
 pub mod scope;
 mod shared;
@@ -279,6 +280,9 @@ pub struct Captured(Revision);
 pub struct ProcessOutput {
     pub stdout: String,
     pub stderr: String,
+    /// What it wrote to stdout as only log, beside a result it published in a file ([`result_file`]): its start and
+    /// end. `None` when stdout was its document.
+    pub printed: Option<String>,
 }
 
 impl Runner {

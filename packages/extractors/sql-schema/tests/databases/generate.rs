@@ -153,6 +153,9 @@ struct Table {
     keyed: bool,
     /// Whether it was renamed: its unnamed constraints keep the names they had.
     renamed: bool,
+    /// The name PostgreSQL gave its primary key when it was made (`accounts_pkey`), which a rename keeps: a table made
+    /// later under the old name gets `accounts_pkey1`.
+    implicit_key: String,
     /// Constraint names a statement gave, which later ones may drop or rename.
     names: Vec<String>,
     /// What its unnamed keys, indexes and checks cover, by column key, to tell one alike another, and whether it's an
@@ -328,6 +331,12 @@ impl Generator {
             .iter()
             .copied()
             .filter(|name| !self.tables.iter().any(|t| t.name == *name))
+            // While a renamed table keeps a name's key, a new table under it would get another the generator doesn't
+            // know of (`accounts_pkey1`).
+            .filter(|name| {
+                let key = format!("{name}_pkey");
+                !(self.avoid.renamed_key && self.tables.iter().any(|t| t.implicit_key == key))
+            })
             .collect();
         let name = self.rng.pick(&unused).to_string();
         let target = self.target(None);
@@ -338,6 +347,7 @@ impl Generator {
             columns: vec![],
             keyed: true,
             renamed: false,
+            implicit_key: format!("{name}_pkey"),
             names: vec![],
             unnamed: vec![],
         });
@@ -873,4 +883,25 @@ pub fn explore(engine: Engine, database: &mut Database) -> String {
         seeds.len()
     );
     String::new()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_table_never_takes_a_name_whose_key_a_renamed_table_keeps() {
+        for seed in 0..200 {
+            let avoid = Avoid {
+                renamed_key: true,
+                ..Avoid::default()
+            };
+            let mut generator = Generator::new(seed, Engine::Postgres, avoid);
+            generator.create_table();
+            let first = generator.tables[0].name.clone();
+            generator.rename_table(0);
+            generator.create_table();
+            assert_ne!(generator.tables[1].name, first, "seed {seed}");
+        }
+    }
 }

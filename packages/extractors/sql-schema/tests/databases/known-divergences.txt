@@ -16,6 +16,6 @@ orders | postgresql | orders / columns | the fixture's misspelt types: PostgreSQ
 # Found in review, not yet fixed.
 cases/postgresql-foreign-key-keeps-its-index | postgresql | children / foreign key (parent_id) references parents (id) | a foreign key depends on the index it bound to when declared (pg_constraint.conindid), so DROP CONSTRAINT parents_pkey CASCADE drops it; the model keeps it
 cases/postgresql-renamed-table-keeps-its-key-name | postgresql | guardians / primary key | a renamed table's unnamed primary key keeps its old name (parents_pkey); the model looks for guardians_pkey and doesn't drop it
-cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where plan<>'free' | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
-cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old>0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
-cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed>0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/postgresql-unnamed-partial-index | postgresql | accounts / unique (plan) where (plan <> 'free') | two unnamed unique indexes on the same columns that differ only by predicate get one ID, so the model keeps only the first
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (old > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name
+cases/sqlite-renamed-column-in-a-check | sqlite | readings / check (renamed > 0) | RENAME COLUMN rewrites the column's name in a check ("old" > 0 becomes "renamed" > 0); the model keeps the old name

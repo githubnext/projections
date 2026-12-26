@@ -1,8 +1,9 @@
 //! PostgreSQL: each case run by `psql` into a new database of its own, then read back from the system catalogs.
 //!
-//! The server is either one the test starts and owns (`initdb` and `pg_ctl` in a temporary directory, listening only on
-//! a Unix socket in that directory, never TCP, and stopped and removed when the test ends, a panic included), or, when
-//! [`URL`] names one, a throwaway server CI provides; on that the test only creates and drops databases of its own.
+//! The server is one the test starts and owns (`initdb` and `pg_ctl` in a temporary directory, listening only on a Unix
+//! socket in that directory, never TCP, and stopped and removed when the test ends, a panic included; one left by a test
+//! process that ended without stopping it is stopped and removed by the next run), or a throwaway server [`URL`] names,
+//! on which the test only creates and drops databases of its own; or both, one after the other.
 
 use crate::run::{Ran, output, runs};
 use crate::shape::{Check, Column, Enum, ForeignKey, Index, Shape, Table};
@@ -23,6 +24,47 @@ const SOCKET_PORT: &str = "5432";
 
 /// How long `pg_ctl` waits for the owned server to start or stop, in seconds.
 const PG_CTL_WAIT_SECONDS: &str = "60";
+
+/// The directory, in the system's temporary directory, that holds each owned server's, named `<process ID>-<random>`
+/// for the test process that started it. Short: a Unix socket's path has a small limit.
+const OWNED: &str = "projections-pg";
+
+/// Stops the servers in `parent` whose test process is gone (ended before it could stop its server) and removes their
+/// directories.
+fn reap(parent: &Path) {
+    let Ok(entries) = std::fs::read_dir(parent) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let Some(pid) = name.split('-').next().filter(|pid| pid.parse::<u32>().is_ok()) else {
+            continue;
+        };
+        if !gone(pid) {
+            continue;
+        }
+        let data = entry.path().join("data");
+        if data.join("postmaster.pid").exists() {
+            let _ = Command::new(program("pg_ctl"))
+                .arg("-D")
+                .arg(&data)
+                .args(["-m", "immediate", "-w", "-t", PG_CTL_WAIT_SECONDS, "stop"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+        let _ = std::fs::remove_dir_all(entry.path());
+    }
+}
+
+/// Whether the process `pid` is gone: signal 0 to it fails. Where the program to send it doesn't run, it isn't taken
+/// to be gone.
+fn gone(pid: &str) -> bool {
+    const SIGNALLER: &str = "kill";
+    Command::new(SIGNALLER)
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| !status.success())
+}
 
 /// The superuser `initdb` makes.
 const SUPERUSER: &str = "postgres";
@@ -49,30 +91,37 @@ pub struct Postgres {
 }
 
 impl Postgres {
-    /// What's missing to run PostgreSQL, if anything.
+    /// What's missing to start a server of the test's own, if anything.
     pub fn missing() -> Option<String> {
-        let needed: &[&str] = match std::env::var_os(URL) {
-            Some(_) => &["psql"],
-            None => &["initdb", "pg_ctl", "psql"],
-        };
-        let missing: Vec<&str> = needed.iter().copied().filter(|name| !runs(&program(name))).collect();
-        (!missing.is_empty()).then(|| {
-            format!(
-                "{} not found (on PATH, or in {BIN}); install PostgreSQL, or set {URL} to a throwaway server",
-                missing.join(", ")
-            )
+        let missing: Vec<&str> = ["initdb", "pg_ctl", "psql"]
+            .into_iter()
+            .filter(|name| !runs(&program(name)))
+            .collect();
+        (!missing.is_empty()).then(|| format!("{} not found (on PATH, or in {BIN}); install PostgreSQL", missing.join(", ")))
+    }
+
+    /// The server [`URL`] names, if it names one.
+    pub fn from_url() -> Option<Self> {
+        let url = std::env::var(URL).ok().filter(|url| !url.is_empty())?;
+        assert!(
+            runs(&program("psql")),
+            "{URL} names a server, but psql isn't found (on PATH, or in {BIN})"
+        );
+        Some(Postgres {
+            server: Server::Url(url),
+            count: 0,
         })
     }
 
-    /// A server: the one [`URL`] names, else one started in a temporary directory.
+    /// A server of the test's own, started in a temporary directory.
     pub fn start() -> Self {
-        if let Ok(url) = std::env::var(URL) {
-            return Postgres {
-                server: Server::Url(url),
-                count: 0,
-            };
-        }
-        let directory = tempfile::tempdir().expect("a temporary directory");
+        let parent = std::env::temp_dir().join(OWNED);
+        std::fs::create_dir_all(&parent).expect("a temporary directory");
+        reap(&parent);
+        let directory = tempfile::Builder::new()
+            .prefix(&format!("{}-", std::process::id()))
+            .tempdir_in(&parent)
+            .expect("a temporary directory");
         let data = directory.path().join("data");
         output(Command::new(program("initdb")).arg("-D").arg(&data).args([
             "-U",
@@ -154,6 +203,13 @@ impl Postgres {
         let database = format!("projections_sql_schema_{}_{}", std::process::id(), self.count);
         let sql = format!("CREATE DATABASE {database} TEMPLATE template0");
         output(self.psql(self.maintenance()).args(["-c", &sql]));
+        // Never another database: what a connection reaches is checked before any statement runs in it.
+        let reached = output(self.psql(&database).args(["-At", "-c", "SELECT current_database()"]));
+        assert_eq!(
+            reached.trim(),
+            database,
+            "the connection reaches another database than the one the test created"
+        );
         let mut errors = Vec::new();
         for (path, sql) in files {
             let mut child = self
@@ -302,15 +358,24 @@ impl Drop for Postgres {
     }
 }
 
-/// `url` with its database `database`: `postgresql://user@host:5432/postgres?x=y` with `/<database>` for its path.
+/// `url` with its database `database`: `postgresql://user@host:5432/postgres?x=y` with `/<database>` for its path, and
+/// without a `dbname` parameter, which would override it.
 fn with_database(url: &str, database: &str) -> String {
     let (scheme, rest) = url.split_once("://").unwrap_or(("postgresql", url));
     let (authority, after) = match rest.find(['/', '?']) {
         Some(at) => (&rest[..at], &rest[at..]),
         None => (rest, ""),
     };
-    let query = after.find('?').map_or("", |at| &after[at..]);
-    format!("{scheme}://{authority}/{database}{query}")
+    let parameters: Vec<&str> = after
+        .split_once('?')
+        .map_or("", |(_, query)| query)
+        .split('&')
+        .filter(|parameter| !parameter.is_empty() && !parameter.to_ascii_lowercase().starts_with("dbname="))
+        .collect();
+    match parameters.is_empty() {
+        true => format!("{scheme}://{authority}/{database}"),
+        false => format!("{scheme}://{authority}/{database}?{}", parameters.join("&")),
+    }
 }
 
 fn text(row: &Value, key: &str) -> String {

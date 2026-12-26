@@ -477,6 +477,12 @@ revisions (`v1/` and `v2/`) so a comparison exercises each kind of change.
 - **Native tests**, when it runs a toolchain. Ordinary tests never run ecosystem
   tools. An opt-in native suite does, and fails rather than skips when a tool is
   missing ([runner coverage](../maintainers/runner-coverage.md)).
+- **The real thing**, when it re-implements what a tool does rather than running
+  it. A suite that runs the same input through the tool and compares its result
+  with the model finds the cases nobody thought to write a golden for, as
+  `sql-schema`'s real-database suite does with PostgreSQL and SQLite
+  ([its README](../../packages/extractors/sql-schema/README.md#against-real-databases)).
+  Run it before review when you change what the model does.
 
 No line or branch coverage threshold applies to extractor crates today. The
 built-in rules comparators (comparators written as rule files) do have one: if

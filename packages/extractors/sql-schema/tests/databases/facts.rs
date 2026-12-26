@@ -112,12 +112,11 @@ fn split_name(name: &str) -> Vec<&str> {
     parts
 }
 
-/// An expression (a check, a default, an index's predicate) as both sides compare it: lower-cased outside strings,
-/// without whitespace, parentheses, brackets, identifier quotes or casts (`'a'::text`), with `x = ANY (ARRAY[...])`
-/// read as `x IN (...)`, `!=` as `<>` and a quoted number as the number. PostgreSQL keeps an expression as it deparses
-/// it and the model as it was written; this is loose enough to compare the two, and still keeps a string (`'renamed'`)
-/// apart from a name (`"renamed"`).
-pub fn expression(text: &str) -> String {
+/// An expression that doesn't parse, compared loosely as text: lower-cased outside strings, without whitespace,
+/// parentheses, brackets, identifier quotes or casts (`'a'::text`), with `x = ANY (ARRAY[...])` read as `x IN (...)`,
+/// `!=` as `<>` and a quoted number as the number. It keeps a string (`'renamed'`) apart from a name (`"renamed"`), but
+/// not `(a OR b) AND c` from `a OR (b AND c)`: [`crate::expressions`] compares those that parse.
+pub fn loose(text: &str) -> String {
     let mut out = String::new();
     let mut chars = text.trim().chars().peekable();
     while let Some(c) = chars.next() {
@@ -282,19 +281,6 @@ pub fn action(text: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn expressions_compare_across_how_postgresql_deparses_them() {
-        assert_eq!(expression("((total_cents >= 0))"), expression("total_cents >= 0"));
-        assert_eq!(
-            expression("((status)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[]))"),
-            expression("status IN ('a', 'b')")
-        );
-        assert_eq!(expression("'-1'::integer"), expression("-1"));
-        assert_eq!(expression("'now'::timestamp with time zone"), "'now'");
-        assert_eq!(expression("'It''s'::text"), "'It''s'");
-        assert_ne!(expression("\"renamed\" > 0"), expression("'renamed' > 0"));
-    }
 
     #[test]
     fn postgresql_types_compare_by_their_canonical_name() {

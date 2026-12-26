@@ -9,7 +9,7 @@ use projections_extractor_sql_ddl::sqlparser::dialect::SQLiteDialect;
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
 use serde_json::Value;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The `sqlite3` shell.
@@ -173,7 +173,7 @@ fn index_statement(sql: &str) -> (Option<String>, String) {
     }
 }
 
-fn read(database: &PathBuf) -> Shape {
+fn read(database: &Path) -> Shape {
     let mut shape = Shape::default();
     let objects = query(
         database,

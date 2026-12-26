@@ -148,6 +148,10 @@ runs:
           echo "$(download "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$maven-bin.tar.gz.sha512" | cut -d' ' -f1)  $RUNNER_TEMP/$maven.tar.gz" | sha512sum -c -
           tar -xzf "$RUNNER_TEMP/$maven.tar.gz" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/$maven/bin:$PATH"
+          # sql-schema's real-database suite (packages/extractors/sql-schema/tests/databases) also runs the newest
+          # PostgreSQL, a throwaway container started now so it's up by the time the suites run.
+          docker run --detach --rm --name projections-postgres --publish 127.0.0.1:55432:5432 \
+            --env POSTGRES_HOST_AUTH_METHOD=trust postgres:19
         fi
         part() { [[ " $PART " == *" $1 "* ]]; }
         npm ci
@@ -182,6 +186,11 @@ runs:
           # rust-public-api never installs a toolchain, so the suites install the nightly they test it with.
           export PROJECTIONS_RUST_NIGHTLY="$(node tools/scripts/reference-docs.mjs --nightly)"
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
+          # sql-schema's real-database suite runs, rather than skips: the runner's SQLite and PostgreSQL 16 (a server
+          # the test starts from its programs), and PostgreSQL 19 in the container started above.
+          export PROJECTIONS_SQL_DATABASES=1 PROJECTIONS_SQL_POSTGRES_BIN=/usr/lib/postgresql/16/bin
+          export PROJECTIONS_SQL_POSTGRES_URL=postgresql://postgres@127.0.0.1:55432/postgres
+          for _ in $(seq 60); do pg_isready --quiet --host 127.0.0.1 --port 55432 && break; sleep 1; done
         fi
         if part rust; then
           if [ -n "$NEXTEST_PARTITION" ]; then

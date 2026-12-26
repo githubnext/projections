@@ -1,7 +1,8 @@
 //! Shape: a schema as either side reads it, before it's normalized; [`Shape::facts`] brings it to [`Facts`] the same
 //! way for both, so the model and a database are compared by the same paths.
 
-use crate::facts::{Facts, NAME, action, expression, identifier, postgres_type, qualified, spelled};
+use crate::expressions::{canonical, canonical_list};
+use crate::facts::{Facts, NAME, action, identifier, postgres_type, qualified, spelled};
 
 /// The database engine a schema is in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,7 +124,7 @@ impl Shape {
                 let at = facts.set(format!("{name} / column {}", identifier(&column.name)), data_type);
                 facts.set(format!("{at} / nullable"), if column.nullable { YES } else { "no" });
                 if let Some(default) = &column.default {
-                    facts.set(format!("{at} / default"), expression(default));
+                    facts.set(format!("{at} / default"), canonical(default, engine));
                 }
                 if column.auto {
                     facts.set(format!("{at} / auto"), YES);
@@ -132,14 +133,14 @@ impl Shape {
                     let how = if *stored { "stored" } else { "virtual" };
                     let value = generated
                         .as_deref()
-                        .map_or_else(|| how.to_owned(), |e| format!("{} {how}", expression(e)));
+                        .map_or_else(|| how.to_owned(), |e| format!("{} {how}", canonical(e, engine)));
                     facts.set(format!("{at} / generated"), value);
                 }
             }
         }
         for index in &self.indexes {
             let covers = match &index.expression {
-                Some(text) => format!("({})", expression(text)),
+                Some(text) => format!("({})", canonical_list(text, engine)),
                 None => index
                     .columns
                     .iter()
@@ -156,7 +157,7 @@ impl Shape {
                 kind => format!("{table} / {kind} ({covers})"),
             };
             if let Some(predicate) = &index.predicate {
-                path = format!("{path} where {}", expression(predicate));
+                path = format!("{path} where {}", canonical(predicate, engine));
             }
             let value = match index.kind {
                 "primary-key" => covers,
@@ -172,7 +173,7 @@ impl Shape {
             }
         }
         for check in &self.checks {
-            let path = format!("{} / check ({})", qualified(&check.table), expression(&check.expression));
+            let path = format!("{} / check {}", qualified(&check.table), canonical(&check.expression, engine));
             let path = facts.set(path, "check");
             name(&mut facts, &path, check.name.as_deref());
             if check.not_valid {

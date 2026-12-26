@@ -11,9 +11,12 @@
 //! SQLite needs the `sqlite3` shell. PostgreSQL needs `initdb`, `pg_ctl` and `psql` (on `PATH`, or in
 //! `PROJECTIONS_SQL_POSTGRES_BIN`): the test starts a server of its own in a temporary directory, listening only on a
 //! Unix socket there, and stops and removes it when it ends. `PROJECTIONS_SQL_POSTGRES_URL` names a throwaway server to
-//! use instead, which needs only `psql`. A missing program skips the test with a message, but with
-//! `PROJECTIONS_SQL_DATABASES=1` (CI's `sql-databases` job) fails it; other CI jobs leave the test to that one.
+//! run the cases in as well (another version, say), or alone where the programs to start one are missing; it needs
+//! only `psql`. A missing program skips the test with a message, but with `PROJECTIONS_SQL_DATABASES=1` fails it: CI's
+//! Linux Rust suites set it, with the runner's PostgreSQL and SQLite and the newest PostgreSQL in a container, and its
+//! other jobs, which have no databases, leave the test to that one.
 
+mod expressions;
 mod facts;
 mod known;
 mod model;
@@ -47,22 +50,31 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
-/// The fixtures, as `output.rs` extracts them (those in another dialect are left out when they're replayed), then the
-/// scripts in `cases/`.
+/// Each fixture project, as `output.rs` extracts it (one in another dialect is left out when it's replayed), then the
+/// scripts in `cases/`. Each must replay: one that fails fails the test rather than go unchecked.
 fn corpus() -> Vec<Case> {
-    const FIXTURES: [(&str, &str); 12] = [
+    const FIXTURES: [(&str, &str); 21] = [
         ("billing-v1", "billing/v1"),
         ("billing-v2", "billing/v2"),
-        ("notes", "notes"),
+        ("catalog", "catalog"),
+        ("circulation-v1", "circulation/v1"),
+        ("circulation-v2", "circulation/v2"),
+        ("crm-v1", "crm/v1"),
+        ("crm-v2", "crm/v2"),
         ("inventory", "inventory"),
-        ("renames", "renames"),
         ("journal-v1", "journal/v1"),
         ("journal-v2", "journal/v2"),
-        ("orders", "orders"),
-        ("catalog", "catalog"),
-        ("sqlc", "sqlc"),
-        ("crm-v2", "crm/v2"),
+        ("journal-duplicate-entry", "journal/duplicate-entry"),
+        ("journal-sqlc", "journal/sqlc"),
+        ("journal-sqlc-two-locks", "journal/sqlc-two-locks"),
+        ("journal-stray-lock", "journal/stray-lock"),
+        ("library-v1", "library/v1"),
         ("library-v2", "library/v2"),
+        ("notes", "notes"),
+        ("orders", "orders"),
+        ("renames", "renames"),
+        ("sqlc", "sqlc"),
+        ("warehouse", "warehouse"),
     ];
     let mut cases: Vec<Case> = FIXTURES
         .iter()
@@ -92,7 +104,13 @@ fn corpus() -> Vec<Case> {
             .next()
             .and_then(|line| line.strip_prefix("-- dialect:"))
             .map(str::trim)
-            .unwrap_or_else(|| panic!("{}: its first line is `-- dialect: <postgresql or sqlite>`", path.display()));
+            .filter(|dialect| ["postgresql", "sqlite"].contains(dialect))
+            .unwrap_or_else(|| {
+                panic!(
+                    "{}: its first line is `-- dialect: postgresql` or `-- dialect: sqlite`",
+                    path.display()
+                )
+            });
         let directory = tempfile::tempdir().unwrap();
         std::fs::write(directory.path().join("schema.sql"), &sql).unwrap();
         cases.push(Case {
@@ -127,40 +145,21 @@ struct Found {
     errors: Vec<String>,
 }
 
-/// Whether the test must run, or may skip with `reason`: a missing program skips it locally, fails it where
-/// [`REQUIRED`] is set, and in CI's other jobs it's left to the one that sets it.
-fn skip(engine: Engine, missing: Option<String>) -> bool {
-    let required = std::env::var(REQUIRED).as_deref() == Ok("1");
-    if !required && std::env::var_os("CI").is_some() {
-        eprintln!("{}: skipped; CI runs it in the sql-databases job ({REQUIRED}=1)", engine.name());
-        return true;
-    }
-    match missing {
-        Some(missing) if required => panic!("{}: {missing}, and {REQUIRED}=1 requires it", engine.name()),
-        Some(missing) => {
-            eprintln!("{}: skipped: {missing}", engine.name());
-            true
-        }
-        None => false,
-    }
+fn required() -> bool {
+    std::env::var(REQUIRED).as_deref() == Ok("1")
 }
 
-fn agrees_with_the_model(engine: Engine) {
-    let missing = match engine {
-        Engine::Postgres => Postgres::missing(),
-        Engine::Sqlite => (!Sqlite::available()).then(|| format!("{} not found on PATH; install SQLite", sqlite::PROGRAM)),
-    };
-    if skip(engine, missing) {
-        return;
+/// Whether CI leaves the test to the job that sets [`REQUIRED`]: CI's other jobs have no databases.
+fn left_to_another_job(engine: Engine) -> bool {
+    let left = !required() && std::env::var_os("CI").is_some();
+    if left {
+        eprintln!("{}: skipped; CI runs it where {REQUIRED}=1", engine.name());
     }
-    let (mut runner, version, shown) = match engine {
-        Engine::Postgres => {
-            let postgres = Postgres::start();
-            let version = postgres.version();
-            (Runner::Postgres(postgres), version, format!("PostgreSQL {version}"))
-        }
-        Engine::Sqlite => (Runner::Sqlite(Sqlite::new()), 0, format!("SQLite {}", Sqlite::version())),
-    };
+    left
+}
+
+/// Runs every case of `engine`'s dialect in `runner` and compares each with the model: what's wrong, or nothing.
+fn compare(engine: Engine, mut runner: Runner, version: u32, shown: &str) -> String {
     let dialect = match engine {
         Engine::Postgres => Dialect::Postgres,
         Engine::Sqlite => Dialect::Sqlite,
@@ -168,9 +167,8 @@ fn agrees_with_the_model(engine: Engine) {
     let mut found = Vec::new();
     let mut ran = Vec::new();
     for case in corpus() {
-        let Some(replayed) = model::replay(&case.root, case.inputs.clone()) else {
-            continue;
-        };
+        let replayed = model::replay(&case.root, case.inputs.clone())
+            .unwrap_or_else(|error| panic!("{}: sql-schema doesn't replay it: {error}", case.name));
         if replayed.dialect != dialect {
             continue;
         }
@@ -184,11 +182,60 @@ fn agrees_with_the_model(engine: Engine) {
         });
     }
     drop(runner);
-    report(engine, version, &shown, &ran, &found);
+    report(engine, version, shown, &ran, &found)
 }
 
-/// Fails with what's new and what's fixed against the known divergences, or prints how many it knows of.
-fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Found]) {
+#[test]
+fn sqlite_agrees_with_the_model() {
+    if left_to_another_job(Engine::Sqlite) {
+        return;
+    }
+    if !Sqlite::available() {
+        let missing = format!("{} not found on PATH; install SQLite", sqlite::PROGRAM);
+        assert!(!required(), "sqlite: {missing}, and {REQUIRED}=1 requires it");
+        eprintln!("sqlite: skipped: {missing}");
+        return;
+    }
+    let shown = format!("SQLite {}", Sqlite::version());
+    let failures = compare(Engine::Sqlite, Runner::Sqlite(Sqlite::new()), 0, &shown);
+    assert!(failures.is_empty(), "{failures}");
+}
+
+/// PostgreSQL: a server of the test's own, and the one `PROJECTIONS_SQL_POSTGRES_URL` names, each in turn.
+#[test]
+fn postgresql_agrees_with_the_model() {
+    if left_to_another_job(Engine::Postgres) {
+        return;
+    }
+    let url = std::env::var_os(postgres::URL).is_some_and(|url| !url.is_empty());
+    let own = match Postgres::missing() {
+        None => true,
+        Some(missing) if required() => panic!("postgresql: {missing}, and {REQUIRED}=1 requires it"),
+        Some(missing) if url => {
+            eprintln!("postgresql: no server of its own ({missing}); only {}'s", postgres::URL);
+            false
+        }
+        Some(missing) => {
+            eprintln!("postgresql: skipped: {missing}, or set {} to a throwaway server", postgres::URL);
+            return;
+        }
+    };
+    let mut failures = String::new();
+    let servers = [own.then(Postgres::start), Postgres::from_url()];
+    for server in servers.into_iter().flatten() {
+        let version = server.version();
+        failures.push_str(&compare(
+            Engine::Postgres,
+            Runner::Postgres(server),
+            version,
+            &format!("PostgreSQL {version}"),
+        ));
+    }
+    assert!(failures.is_empty(), "{failures}");
+}
+
+/// What's new and what's fixed against the known divergences, or nothing, saying how many it knows of.
+fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Found]) -> String {
     let known: Vec<known::Known> = known::load().into_iter().filter(|k| k.of(engine.name(), version)).collect();
     let is_known = |case: &str, divergence: &Divergence| known.iter().any(|k| k.case == case && k.path == divergence.path);
     let mut message = String::new();
@@ -230,22 +277,12 @@ fn report(engine: Engine, version: u32, shown: &str, ran: &[String], found: &[Fo
         );
     }
     let listed = known.len() - fixed.len();
-    assert!(
-        message.is_empty(),
-        "sql-schema's model and {shown} disagree (tests/databases/main.rs explains the harness):{message}"
-    );
+    if !message.is_empty() {
+        return format!("sql-schema's model and {shown} disagree (tests/databases/main.rs explains the harness):{message}\n");
+    }
     eprintln!(
         "{shown}: {} cases, no new divergences from the model; {listed} known (known-divergences.txt)",
         ran.len()
     );
-}
-
-#[test]
-fn postgresql_agrees_with_the_model() {
-    agrees_with_the_model(Engine::Postgres);
-}
-
-#[test]
-fn sqlite_agrees_with_the_model() {
-    agrees_with_the_model(Engine::Sqlite);
+    String::new()
 }

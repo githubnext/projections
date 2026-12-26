@@ -1,0 +1,212 @@
+//! Expressions (checks, defaults, generated columns, index predicates and expressions) as both sides compare them:
+//! parsed, then printed with every operation in parentheses, so grouping that changes the meaning stays and grouping
+//! that doesn't (PostgreSQL's parentheses around each operation it deparses) goes. Casts are dropped, PostgreSQL's
+//! `x = ANY (ARRAY[...])` is `x IN (...)` and its `x >= a AND x <= b` stands for `BETWEEN`, a quoted number is the
+//! number, and names are lower-cased; a string (`'renamed'`) stays apart from a name (`"renamed"`). Text that doesn't
+//! parse falls back to [`loose`].
+
+use crate::facts::loose;
+use crate::shape::Engine;
+use projections_extractor_sql_ddl::sqlparser::ast::{
+    BinaryOperator, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, Ident, InTarget, UnaryOperator, Value,
+};
+use projections_extractor_sql_ddl::sqlparser::dialect::{Dialect, PostgreSqlDialect, SQLiteDialect};
+use projections_extractor_sql_ddl::sqlparser::parser::Parser;
+use projections_extractor_sql_ddl::sqlparser::tokenizer::Token;
+
+/// One expression, compared.
+pub fn canonical(text: &str, engine: Engine) -> String {
+    let dialect: Box<dyn Dialect> = match engine {
+        Engine::Postgres => Box::new(PostgreSqlDialect {}),
+        Engine::Sqlite => Box::new(SQLiteDialect {}),
+    };
+    let parsed = Parser::new(dialect.as_ref()).try_with_sql(text).and_then(|mut parser| {
+        let expression = parser.parse_expr()?;
+        match parser.peek_token().token {
+            Token::EOF => Ok(Some(expression)),
+            _ => Ok(None),
+        }
+    });
+    match parsed {
+        Ok(Some(expression)) => print(&expression),
+        _ => loose(text),
+    }
+}
+
+/// An index's column list (`lower(email), id`), each item compared.
+pub fn canonical_list(text: &str, engine: Engine) -> String {
+    split_top_level(text)
+        .iter()
+        .map(|item| canonical(item, engine))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// `text` split at its commas outside parentheses and quotes.
+fn split_top_level(text: &str) -> Vec<&str> {
+    let mut items = Vec::new();
+    let (mut depth, mut quote, mut start) = (0usize, None::<char>, 0);
+    for (at, c) in text.char_indices() {
+        match (quote, c) {
+            (Some(open), c) if c == open => quote = None,
+            (Some(_), _) => {}
+            (None, '\'' | '"') => quote = Some(c),
+            (None, '(') => depth += 1,
+            (None, ')') => depth = depth.saturating_sub(1),
+            (None, ',') if depth == 0 => {
+                items.push(text[start..at].trim());
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    items.push(text[start..].trim());
+    items
+}
+
+fn name(ident: &Ident) -> String {
+    ident.value.to_lowercase()
+}
+
+/// `expression` without the casts and parentheses around it.
+fn bare(expression: &Expr) -> &Expr {
+    match expression {
+        Expr::Nested(inner) | Expr::Cast { expr: inner, .. } => bare(inner),
+        other => other,
+    }
+}
+
+fn binary(left: &str, op: &str, right: &str) -> String {
+    format!("({left} {op} {right})")
+}
+
+fn print(expression: &Expr) -> String {
+    match expression {
+        Expr::Nested(_) | Expr::Cast { .. } => print(bare(expression)),
+        Expr::Identifier(ident) => name(ident),
+        Expr::CompoundIdentifier(parts) => parts.iter().map(name).collect::<Vec<_>>().join("."),
+        Expr::Value(value) => literal(&value.value),
+        Expr::BinaryOp { left, op, right } => binary(&print(left), &op.to_string().to_lowercase(), &print(right)),
+        Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr,
+        } if matches!(bare(expr), Expr::Value(_)) => {
+            format!("-{}", print(expr))
+        }
+        Expr::UnaryOp { op, expr } => format!("({} {})", op.to_string().to_lowercase(), print(expr)),
+        Expr::IsNull(inner) => format!("({} is null)", print(inner)),
+        Expr::IsNotNull(inner) => format!("({} is not null)", print(inner)),
+        Expr::In {
+            expr,
+            target: InTarget::List(list),
+            negated,
+            ..
+        } => in_list(expr, list, *negated),
+        Expr::AnyOp {
+            left,
+            compare_op: BinaryOperator::Eq,
+            right,
+            ..
+        } => match bare(right) {
+            Expr::Array(array) => in_list(left, &array.elem, false),
+            _ => fallback(expression),
+        },
+        Expr::AllOp {
+            left,
+            compare_op: BinaryOperator::NotEq,
+            right,
+        } => match bare(right) {
+            Expr::Array(array) => in_list(left, &array.elem, true),
+            _ => fallback(expression),
+        },
+        // As PostgreSQL stores it.
+        Expr::Between { expr, negated, low, high } => {
+            let (value, low, high) = (print(expr), print(low), print(high));
+            match negated {
+                false => binary(&binary(&value, ">=", &low), "and", &binary(&value, "<=", &high)),
+                true => binary(&binary(&value, "<", &low), "or", &binary(&value, ">", &high)),
+            }
+        }
+        Expr::Function(function) => {
+            let function_name = function.name.to_string().to_lowercase().replace('"', "");
+            match &function.args {
+                FunctionArguments::None => function_name,
+                FunctionArguments::List(list) => {
+                    let arguments: Vec<String> = list
+                        .args
+                        .iter()
+                        .map(|argument| match argument {
+                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner),
+                            other => loose(&other.to_string()),
+                        })
+                        .collect();
+                    format!("{function_name}({})", arguments.join(", "))
+                }
+                FunctionArguments::Subquery(_) => fallback(expression),
+            }
+        }
+        _ => fallback(expression),
+    }
+}
+
+fn in_list(expression: &Expr, list: &[Expr], negated: bool) -> String {
+    let items: Vec<String> = list.iter().map(print).collect();
+    let not = if negated { "not " } else { "" };
+    format!("({} {not}in ({}))", print(expression), items.join(", "))
+}
+
+fn literal(value: &Value) -> String {
+    match value {
+        Value::Number(number, _) => number.to_string(),
+        // PostgreSQL quotes a negative number it casts: `'-1'::integer`.
+        Value::SingleQuotedString(text) if text.parse::<f64>().is_ok() => text.clone(),
+        Value::SingleQuotedString(text) => format!("'{}'", text.replace('\'', "''")),
+        Value::Boolean(flag) => flag.to_string(),
+        Value::Null => "null".to_owned(),
+        other => other.to_string(),
+    }
+}
+
+fn fallback(expression: &Expr) -> String {
+    loose(&expression.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn same(a: &str, b: &str) {
+        assert_eq!(canonical(a, Engine::Postgres), canonical(b, Engine::Postgres), "{a} and {b}");
+    }
+
+    #[test]
+    fn expressions_compare_across_how_postgresql_deparses_them() {
+        same("((total_cents >= 0))", "total_cents >= 0");
+        same("((a > 0) AND (b > 0))", "a > 0 AND b > 0");
+        same(
+            "((status)::text = ANY ((ARRAY['a'::character varying, 'b'::character varying])::text[]))",
+            "status IN ('a', 'b')",
+        );
+        same("((n >= 1) AND (n <= 5))", "n BETWEEN 1 AND 5");
+        same("'-1'::integer", "-1");
+        same("'It''s'::text", "'It''s'");
+        same("CURRENT_TIMESTAMP", "current_timestamp");
+    }
+
+    #[test]
+    fn grouping_and_strings_still_count() {
+        let postgres = |text| canonical(text, Engine::Postgres);
+        assert_ne!(postgres("(a OR b) AND c"), postgres("a OR (b AND c)"));
+        assert_ne!(postgres("a - (b - c)"), postgres("a - b - c"));
+        let sqlite = |text| canonical(text, Engine::Sqlite);
+        assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));
+    }
+
+    #[test]
+    fn an_index_s_items_compare_one_by_one() {
+        assert_eq!(
+            canonical_list("lower((email)::text), id", Engine::Postgres),
+            canonical_list("lower(email), id", Engine::Postgres)
+        );
+    }
+}

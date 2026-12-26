@@ -10,6 +10,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::rc::Rc;
 
+/// The dialect the pipeline chose and the files it applied, each its path and the SQL of it that runs.
+type Applied = (Dialect, Vec<(String, String)>);
+
 /// A case as the model read it.
 pub struct Replayed {
     pub dialect: Dialect,
@@ -18,13 +21,14 @@ pub struct Replayed {
     pub extraction: Value,
 }
 
-/// Replays the repository at `root` with `inputs` through sql-schema's pipeline: `None` when it fails or has no files.
-pub fn replay(root: &Path, inputs: Value) -> Option<Replayed> {
-    let root = root.canonicalize().ok()?;
-    let files = repository_files(&root).ok()?;
+/// Replays the repository at `root` with `inputs` through sql-schema's pipeline; why not, when it fails or applies no
+/// files.
+pub fn replay(root: &Path, inputs: Value) -> Result<Replayed, String> {
+    let root = root.canonicalize().map_err(|error| error.to_string())?;
+    let files = repository_files(&root).map_err(|error| error.to_string())?;
     let definition = json!({"id": "subject", "extractor": "sql-schema", "inputs": inputs});
     let cx = testing::context(&root, definition).with_files(files);
-    let seen: Rc<RefCell<Option<(Dialect, Vec<(String, String)>)>>> = Rc::default();
+    let seen: Rc<RefCell<Option<Applied>>> = Rc::default();
     let record = {
         let seen = Rc::clone(&seen);
         Stage::new("record the files applied", move |database| {
@@ -33,13 +37,17 @@ pub fn replay(root: &Path, inputs: Value) -> Option<Replayed> {
             Ok(())
         })
     };
-    let extraction = testing::extract(&cx, |cx| extract(cx, |options| defaults(options).after(STAGE_APPLY, [record]))).ok()?;
-    let (dialect, files) = seen.take()?;
-    (!files.is_empty()).then_some(Replayed {
-        dialect,
-        files,
-        extraction,
-    })
+    let extraction = testing::extract(&cx, |cx| extract(cx, |options| defaults(options).after(STAGE_APPLY, [record])))
+        .map_err(|error| format!("{error:#}"))?;
+    let (dialect, files) = seen.take().ok_or("the pipeline didn't apply anything")?;
+    match files.is_empty() {
+        true => Err("it has no SQL files".to_owned()),
+        false => Ok(Replayed {
+            dialect,
+            files,
+            extraction,
+        }),
+    }
 }
 
 fn text(data: &Value, key: &str) -> Option<String> {

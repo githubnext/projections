@@ -52,8 +52,7 @@ fn edges(extraction: &Value) -> BTreeSet<String> {
 }
 
 /// [`edges`], with each installed package named by its name and version instead of its ID, and a declaration the
-/// lockfile doesn't resolve by the name alone: which copy of a name keeps the plain ID follows each manager's install
-/// tree, but what resolves to what is the same for every manager.
+/// lockfile doesn't resolve by the name alone: what resolves to what is the same for every manager.
 fn resolutions(extraction: &Value) -> BTreeSet<String> {
     let copies: BTreeMap<&str, (&str, Option<&str>)> = extraction["entities"]
         .as_array()
@@ -114,8 +113,7 @@ fn npm_workspaces_resolve_from_package_lock() {
         .iter()
         .find(|e| e["data"]["alias"] == "number-check")
         .unwrap();
-    // is-number is installed at three majors at once, so each is its own package: npm hoisted 7.0.0 to
-    // node_modules/is-number, so it keeps the name, and the others are named by major.
+    // is-number is installed at three majors at once, so each is its own package, named by major.
     assert_eq!(alias["to"], "package:is-number@6");
     assert_eq!(alias["data"]["resolved"], "6.0.0");
     assert_eq!(alias["id"], r#"dependency:["./packages/api","dependencies","number-check"]"#);
@@ -129,17 +127,21 @@ fn npm_workspaces_resolve_from_package_lock() {
     );
     assert_eq!(entity(&npm, "package:is-odd@0.1")["data"]["name"], "is-odd");
     assert_eq!(entity(&npm, "workspace:./packages/api")["data"]["name"], "@acme/api");
-    assert_eq!(entity(&npm, "package:is-odd")["data"]["version"], "3.0.1");
-    // A package used once keeps its plain name.
+    assert_eq!(entity(&npm, "package:is-odd@3")["data"]["version"], "3.0.1");
+    // A package installed at one version keeps its plain name, and claims the IDs it would have beside others.
     assert_eq!(entity(&npm, "package:kind-of")["data"]["version"], "3.2.2");
+    assert_eq!(
+        entity(&npm, "package:kind-of")["previousIds"],
+        json!(["package:kind-of@3", "package:kind-of@3.2.2"])
+    );
     // Transitive dependencies come from the lockfile, nested installs included.
     let transitive = npm["relationships"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|e| e["from"] == "package:is-odd")
+        .find(|e| e["from"] == "package:is-odd@3")
         .unwrap();
-    assert_eq!(transitive["id"], r#"dependency:["package:is-odd","dependencies","is-number"]"#);
+    assert_eq!(transitive["id"], r#"dependency:["package:is-odd@3","dependencies","is-number"]"#);
     assert_eq!(transitive["to"], "package:is-number@6");
     assert_eq!(transitive["data"], json!({"type":"dependencies","version":"^6.0.0"}));
     assert_eq!(transitive["evidence"], json!([{"kind":"lockfile","source":"package-lock.json"}]));
@@ -217,7 +219,7 @@ fn every_manager_reports_the_same_graph_for_the_same_workspace() {
     for (id, version) in [
         ("package:is-number@1", "1.1.2"),
         ("package:is-number@3", "3.0.0"),
-        ("package:is-number", "6.0.0"),
+        ("package:is-number@6", "6.0.0"),
         ("package:is-number@7", "7.0.0"),
     ] {
         assert_eq!(entity(&classic, id)["data"]["version"], version);
@@ -261,7 +263,7 @@ fn a_version_3_bun_lockfile_resolves_the_same_graph_as_the_version_1_it_replaced
         r#""workspace:./packages/b" "dependencies" "workspace:./packages/a" "a-alias" "workspace:@repro/a@^1.0.0" "1.0.0""#,
         r#""workspace:./packages/b" "dependencies" "package:is-number@6" "old-number" "npm:is-number@^6.0.0" "6.0.0""#,
         r#""workspace:./packages/b" "dependencies" "package:isobject" null "github:jonschlinkert/isobject#3.0.1" "github:jonschlinkert/isobject#4b84330""#,
-        r#""workspace:./packages/b" "peerDependencies" "package:is-number" null "*" "7.0.0""#,
+        r#""workspace:./packages/b" "peerDependencies" "package:is-number@7" null "*" "7.0.0""#,
         r#""package:is-even" "dependencies" "package:is-odd" null "^0.1.2" null"#,
     ] {
         assert!(edges.contains(edge), "missing {edge} in {edges:#?}");
@@ -673,9 +675,9 @@ fn pnpm_catalog_specifiers_resolve_through_a_pnpm_12_lockfile() {
     assert!(!pnpm.to_string().contains("package:pnpm"));
     let edges = edges(&pnpm);
     for edge in [
-        r#""workspace:./packages/app" "dependencies" "package:is-number" null "catalog:" "7.0.0""#,
+        r#""workspace:./packages/app" "dependencies" "package:is-number@7" null "catalog:" "7.0.0""#,
         r#""workspace:./packages/app" "dependencies" "package:is-odd" null "catalog:legacy" "3.0.1""#,
-        r#""workspace:./packages/lib" "dependencies" "package:is-number" null "catalog:default" "7.0.0""#,
+        r#""workspace:./packages/lib" "dependencies" "package:is-number@7" null "catalog:default" "7.0.0""#,
         r#""workspace:./packages/app" "dependencies" "workspace:./packages/lib" null "workspace:*" "1.0.0""#,
         r#""package:is-odd" "dependencies" "package:is-number@6" null null null"#,
     ] {
@@ -932,9 +934,9 @@ fn bun_s_authenticated_versions_lose_their_credentials_in_data_and_ids() {
 }
 
 #[test]
-fn a_rotated_credential_never_changes_which_bun_copy_keeps_the_plain_id() {
+fn a_rotated_credential_never_changes_a_bun_copy_s_id() {
     // Two copies of `tool` at different Git refs, each depended on once; only one's URL carries a token.
-    let primary = |token: &str| {
+    let copies = |token: &str| {
         let authenticated = format!("git+https://{token}@git.example.test/tool.git");
         let plain = "git+https://git.example.test/tool.git";
         let scratch = Scratch::new(
@@ -955,11 +957,24 @@ fn a_rotated_credential_never_changes_which_bun_copy_keeps_the_plain_id() {
         let extraction = extract(&scratch.0, json!({})).unwrap();
         let text = extraction.to_string();
         assert!(!text.contains("canary"), "{text}");
-        entity(&extraction, "package:tool")["data"]["version"].clone()
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["data"]["name"] == "tool")
+            .map(|e| {
+                (
+                    e["data"]["version"].as_str().unwrap().to_owned(),
+                    e["id"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
     };
-    // One token sorts before the host and one after; either way the copy Bun installed at the top level keeps the ID.
-    assert_eq!(primary("0-canary"), primary("z-canary"));
-    assert_eq!(primary("0-canary"), "git+https://git.example.test/tool.git#bbb");
+    // One token sorts before the host and one after; either way each copy is named by its version without the token.
+    assert_eq!(copies("0-canary"), copies("z-canary"));
+    let bbb = "git+https://git.example.test/tool.git#bbb";
+    let escaped = bbb.replace('#', "%23");
+    assert_eq!(copies("0-canary")[bbb], format!("package:tool@={escaped}"));
 }
 
 /// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.
@@ -1577,8 +1592,8 @@ fn a_registry_route_in_pnpm_workspace_yaml_moves_its_scope_s_host() {
 
 #[test]
 fn each_installed_copy_keeps_its_id_when_an_unrelated_dependent_is_removed() {
-    // @babel/core 8.1.0 is hoisted to the root; tool-a and tool-b each nest 7.29.7. Removing plugin-x, one of the
-    // hoisted copy's dependents, leaves both copies' lockfile entries as they were, so neither changes its ID.
+    // @babel/core 8.1.0 is hoisted to the root; tool-a and tool-b each nest 7.29.7. Removing plugin-x, one of 8.1.0's
+    // dependents, leaves both copies' lockfile entries as they were, so neither changes its ID.
     let extraction = |name: &str, plugins: &[&str]| {
         let mut root = json!({"@babel/core":"^8.0.0","tool-a":"^1.0.0","tool-b":"^1.0.0"});
         let mut packages = json!({
@@ -1602,7 +1617,7 @@ fn each_installed_copy_keeps_its_id_when_an_unrelated_dependent_is_removed() {
         extraction("rekey-before", &["plugin-x", "plugin-y"]),
         extraction("rekey-after", &["plugin-y"]),
     ] {
-        assert_eq!(entity(&extraction, "package:@babel/core")["data"]["version"], "8.1.0");
+        assert_eq!(entity(&extraction, "package:@babel/core@8")["data"]["version"], "8.1.0");
         assert_eq!(entity(&extraction, "package:@babel/core@7")["data"]["version"], "7.29.7");
     }
 }
@@ -1688,16 +1703,15 @@ fn babel_workspace(manager: &str, plugins: &[&str], declared: bool) -> Value {
 }
 
 #[test]
-fn without_hoisting_the_copy_the_workspace_declares_keeps_its_id_when_an_unrelated_dependent_is_removed() {
+fn without_hoisting_a_declared_copy_keeps_its_id_when_an_unrelated_dependent_is_removed() {
     // pnpm and Yarn record no hoisting. The root declares @babel/core 8.1.0, and tool-a and tool-b depend on 7.29.7.
-    // Removing plugin-x, one of 8.1.0's dependents, leaves the copies tied on dependents, but the copy the root
-    // declares keeps the plain ID.
+    // Removing plugin-x, one of 8.1.0's dependents, leaves the copies tied on dependents, and neither changes its ID.
     for manager in ["pnpm", "yarn-classic", "yarn-berry"] {
         for plugins in [&["plugin-x", "plugin-y"][..], &["plugin-y"]] {
             let extraction = babel_workspace(manager, plugins, true);
             assert_eq!(extraction["metadata"]["packageManager"], manager);
             assert_eq!(
-                entity(&extraction, "package:@babel/core")["data"]["version"],
+                entity(&extraction, "package:@babel/core@8")["data"]["version"],
                 "8.1.0",
                 "{manager} {plugins:?}"
             );
@@ -1720,7 +1734,7 @@ fn without_hoisting_a_copy_the_workspace_doesn_t_declare_keeps_its_id_while_the_
             let extraction = babel_workspace(manager, plugins, false);
             assert_eq!(extraction["metadata"]["packageManager"], manager);
             assert_eq!(
-                entity(&extraction, "package:@babel/core")["data"]["version"],
+                entity(&extraction, "package:@babel/core@7")["data"]["version"],
                 "7.29.7",
                 "{manager} {plugins:?}"
             );
@@ -1730,5 +1744,318 @@ fn without_hoisting_a_copy_the_workspace_doesn_t_declare_keeps_its_id_while_the_
                 "{manager} {plugins:?}"
             );
         }
+    }
+}
+
+/// A workspace locked by `manager` whose root declares `tool` (which depends on chalk ^4, 4.1.2), `chalk` ^6 (6.0.1)
+/// when `declared`, `kit` (which depends on chalk ^6) when `kit`, and chalk as a peer dependency when `peer`. chalk 4.1.2
+/// depends on has-flag. Where a manager records an install tree, chalk 6.0.1 is hoisted while it's installed and 4.1.2
+/// nests under `tool`, and 4.1.2 is hoisted otherwise.
+fn chalk_workspace(manager: &str, declared: bool, kit: bool, peer: bool) -> Value {
+    let six = declared || kit;
+    let mut root = json!({"tool":"^1.0.0"});
+    if declared {
+        root["chalk"] = json!("^6.0.0");
+    }
+    if kit {
+        root["kit"] = json!("^1.0.0");
+    }
+    let mut manifest = json!({"name":"app","version":"1.0.0","dependencies":root});
+    if peer {
+        manifest["peerDependencies"] = json!({"chalk":"*"});
+    }
+    let manifest = manifest.to_string();
+    // `(name, range, version, the dependency it has, by name and range)` for each locked package.
+    let mut locked = vec![
+        ("chalk", "^4.0.0", "4.1.2", Some(("has-flag", "^4.0.0"))),
+        ("has-flag", "^4.0.0", "4.0.0", None),
+        ("tool", "^1.0.0", "1.0.0", Some(("chalk", "^4.0.0"))),
+    ];
+    if six {
+        locked.push(("chalk", "^6.0.0", "6.0.1", None));
+    }
+    if kit {
+        locked.push(("kit", "^1.0.0", "1.0.0", Some(("chalk", "^6.0.0"))));
+    }
+    let version_of = |name: &str, range: &str| {
+        let (.., version, _) = locked.iter().find(|(n, r, ..)| *n == name && *r == range).unwrap();
+        *version
+    };
+    let nested = |name: &str, version: &str| name == "chalk" && version == "4.1.2" && six;
+    let (file, lockfile) = match manager {
+        "npm" => {
+            let mut packages = json!({"":{"name":"app","version":"1.0.0","dependencies":root}});
+            for (name, _, version, uses) in &locked {
+                let location = if nested(name, version) {
+                    "node_modules/tool/node_modules/chalk".to_owned()
+                } else {
+                    format!("node_modules/{name}")
+                };
+                let mut entry = json!({"version":version});
+                if let Some((dependency, range)) = uses {
+                    entry["dependencies"] = json!({*dependency: range});
+                }
+                packages[location] = entry;
+            }
+            let lockfile = json!({"name":"app","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":packages});
+            ("package-lock.json", lockfile.to_string())
+        }
+        "bun" => {
+            let mut packages = json!({});
+            for (name, _, version, uses) in &locked {
+                let key = if nested(name, version) { "tool/chalk" } else { name };
+                let dependencies = uses.map_or_else(|| json!({}), |(dependency, range)| json!({"dependencies":{dependency: range}}));
+                packages[key] = json!([format!("{name}@{version}"), "", dependencies, format!("sha512-{name}{version}")]);
+            }
+            let workspaces = json!({"":{"name":"app","dependencies":root}});
+            (
+                "bun.lock",
+                json!({"lockfileVersion":1,"workspaces":workspaces,"packages":packages}).to_string(),
+            )
+        }
+        "pnpm" => {
+            let mut text = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n".to_owned();
+            for (name, range, version, _) in &locked {
+                if root.get(name) == Some(&json!(range)) {
+                    text += &format!("      {name}:\n        specifier: '{range}'\n        version: {version}\n");
+                }
+            }
+            text += "\npackages:\n\n";
+            for (name, _, version, _) in &locked {
+                text += &format!("  {name}@{version}:\n    resolution: {{integrity: sha512-{name}{version}==}}\n\n");
+            }
+            text += "snapshots:\n\n";
+            for (name, _, version, uses) in &locked {
+                text += &match uses {
+                    Some((dependency, range)) => format!(
+                        "  {name}@{version}:\n    dependencies:\n      {dependency}: {}\n\n",
+                        version_of(dependency, range)
+                    ),
+                    None => format!("  {name}@{version}: {{}}\n\n"),
+                };
+            }
+            ("pnpm-lock.yaml", text)
+        }
+        "yarn-classic" => {
+            let mut text = "# yarn lockfile v1\n\n".to_owned();
+            for (name, range, version, uses) in &locked {
+                text += &format!(
+                    "\n\"{name}@{range}\":\n  version \"{version}\"\n  resolved \"https://registry.yarnpkg.com/{name}/-/{name}-{version}.tgz\"\n"
+                );
+                if let Some((dependency, range)) = uses {
+                    text += &format!("  dependencies:\n    {dependency} \"{range}\"\n");
+                }
+            }
+            ("yarn.lock", text)
+        }
+        _ => {
+            let mut text = "__metadata:\n  version: 8\n  cacheKey: 10c0\n\n\"app@workspace:.\":\n  version: 0.0.0-use.local\n  resolution: \"app@workspace:.\"\n  dependencies:\n".to_owned();
+            for (name, range) in root.as_object().unwrap() {
+                text += &format!("    {name}: \"npm:{}\"\n", range.as_str().unwrap());
+            }
+            text += "  languageName: unknown\n  linkType: soft\n";
+            for (name, range, version, uses) in &locked {
+                text += &format!("\n\"{name}@npm:{range}\":\n  version: {version}\n  resolution: \"{name}@npm:{version}\"\n");
+                if let Some((dependency, range)) = uses {
+                    text += &format!("  dependencies:\n    {dependency}: \"npm:{range}\"\n");
+                }
+                text += "  languageName: node\n  linkType: hard\n";
+            }
+            ("yarn.lock", text)
+        }
+    };
+    let scratch = Scratch::new(
+        &format!("chalk-{manager}-{declared}-{kit}-{peer}"),
+        &[("package.json", &manifest), (file, &lockfile)],
+    );
+    let extraction = extract(&scratch.0, json!({})).unwrap();
+    assert_eq!(extraction["metadata"]["packageManager"], manager);
+    extraction
+}
+
+/// The changes the default comparator draws between `before` and `after`, each as its status and what it changes: an
+/// installed copy of chalk by its versions on each side, a relationship by its IDs. A pair that changes nothing but its
+/// ID is unchanged, and left out.
+fn chalk_changes(before: &Value, after: &Value) -> Vec<String> {
+    let comparison = projections_comparator_default::compare(before, after, &json!({})).unwrap();
+    let versions = |extraction: &Value, ids: &Value| -> Vec<String> {
+        ids.as_array()
+            .unwrap()
+            .iter()
+            .map(|id| entity(extraction, id.as_str().unwrap()))
+            .filter(|entity| entity["data"]["name"] == "chalk")
+            .map(|entity| entity["data"]["version"].as_str().unwrap_or("unresolved").to_owned())
+            .collect()
+    };
+    comparison["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|change| change["status"] != "unchanged")
+        .filter_map(|change| {
+            let status = change["status"].as_str().unwrap();
+            if change["collection"] == "relationships" {
+                return Some(format!("{status} {} -> {}", change["before"], change["after"]));
+            }
+            let (old, new) = (versions(before, &change["before"]), versions(after, &change["after"]));
+            (!old.is_empty() || !new.is_empty()).then(|| format!("{status} {old:?} -> {new:?}"))
+        })
+        .collect()
+}
+
+#[test]
+fn a_removed_direct_dependency_reads_as_removed_never_as_a_downgrade_to_a_copy_that_stays() {
+    let declaration = r#"["dependency:[\".\",\"dependencies\",\"chalk\"]"]"#;
+    for manager in ["npm", "pnpm", "yarn-classic", "yarn-berry", "bun"] {
+        // The root stops declaring chalk 6.0.1, which kit still depends on: both copies stay installed, so only the
+        // declaration changes.
+        let (before, after) = (
+            chalk_workspace(manager, true, true, false),
+            chalk_workspace(manager, false, true, false),
+        );
+        assert_eq!(
+            chalk_changes(&before, &after),
+            [format!("removed {declaration} -> []")],
+            "{manager} with kit"
+        );
+        // Nothing else depends on chalk 6.0.1, so it's uninstalled and removed. 4.1.2 is now chalk's only copy, under
+        // another ID, and it and its dependency on has-flag stay as they were.
+        let (before, after) = (
+            chalk_workspace(manager, true, false, false),
+            chalk_workspace(manager, false, false, false),
+        );
+        assert_eq!(
+            chalk_changes(&before, &after),
+            [r#"removed ["6.0.1"] -> []"#.to_owned(), format!("removed {declaration} -> []")],
+            "{manager} without kit"
+        );
+        // And the reverse: chalk 6.0.1, newly declared beside the 4.1.2 tool uses, is added, never an upgrade.
+        assert_eq!(
+            chalk_changes(&after, &before),
+            [r#"added [] -> ["6.0.1"]"#.to_owned(), format!("added [] -> {declaration}")],
+            "{manager} reversed"
+        );
+    }
+}
+
+#[test]
+fn a_peer_the_lockfile_doesn_t_resolve_never_takes_the_id_of_the_copy_left_when_the_others_go() {
+    // Yarn locks no workspace's peers: beside chalk's two copies the peer is a version-less chalk, and once 6.0.1 is
+    // uninstalled the peer is 4.1.2, the one copy left, which stays as it was.
+    let peer = r#"["dependency:[\".\",\"peerDependencies\",\"chalk\"]"]"#;
+    let declaration = r#"["dependency:[\".\",\"dependencies\",\"chalk\"]"]"#;
+    for manager in ["yarn-classic", "yarn-berry"] {
+        let (before, after) = (
+            chalk_workspace(manager, true, false, true),
+            chalk_workspace(manager, false, false, true),
+        );
+        assert_eq!(
+            chalk_changes(&before, &after),
+            [
+                r#"removed ["6.0.1"] -> []"#.to_owned(),
+                r#"removed ["unresolved"] -> []"#.to_owned(),
+                format!("removed {declaration} -> []"),
+                format!("modified {peer} -> {peer}"),
+            ],
+            "{manager}"
+        );
+    }
+}
+
+/// A pnpm workspace whose root declares one tool for each of `versions`, `tool-<n>` depending on that version of lib,
+/// which depends on has-flag.
+fn lib_workspace(versions: &[&str]) -> Value {
+    let tools: Vec<String> = (0..versions.len()).map(|n| format!("tool-{n}")).collect();
+    let mut text = "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n".to_owned();
+    for tool in &tools {
+        text += &format!("      {tool}:\n        specifier: ^1.0.0\n        version: 1.0.0\n");
+    }
+    text += "\npackages:\n\n  has-flag@4.0.0:\n    resolution: {integrity: sha512-flag==}\n\n";
+    for version in versions {
+        text += &format!("  lib@{version}:\n    resolution: {{integrity: sha512-{version}==}}\n\n");
+    }
+    for tool in &tools {
+        text += &format!("  {tool}@1.0.0:\n    resolution: {{integrity: sha512-{tool}==}}\n\n");
+    }
+    text += "snapshots:\n\n  has-flag@4.0.0: {}\n\n";
+    for version in versions {
+        text += &format!("  lib@{version}:\n    dependencies:\n      has-flag: 4.0.0\n\n");
+    }
+    for (tool, version) in tools.iter().zip(versions) {
+        text += &format!("  {tool}@1.0.0:\n    dependencies:\n      lib: {version}\n\n");
+    }
+    let dependencies: serde_json::Map<String, Value> = tools.iter().map(|tool| (tool.clone(), json!("^1.0.0"))).collect();
+    let manifest = json!({"name":"app","version":"1.0.0","dependencies":dependencies}).to_string();
+    let scratch = Scratch::new(
+        &format!("lib-{}", versions.join("-")),
+        &[("package.json", &manifest), ("pnpm-lock.yaml", &text)],
+    );
+    extract(&scratch.0, json!({})).unwrap()
+}
+
+#[test]
+fn a_copy_that_arrives_or_leaves_beside_others_changes_no_other_copy() {
+    for (before, after) in [
+        // A copy on 4's line names 4's copies by version, and 6.0.1 keeps its ID.
+        (&["4.1.2", "6.0.1"][..], &["4.1.2", "4.2.0", "6.0.1"][..]),
+        // A prerelease alone, then its release beside it: 0.0.x versions each have a line.
+        (&["0.0.3-beta.1"], &["0.0.3-beta.1", "0.0.3"]),
+    ] {
+        let (old, new) = (lib_workspace(before), lib_workspace(after));
+        let added = after.iter().find(|version| !before.contains(version)).unwrap();
+        // Of lib's copies and their has-flag edges, only the copy that arrives and its edge change; those that stay keep
+        // their data, their IDs re-keyed (`unchanged` rows whose IDs differ, which reviews and playback show).
+        let changed = |from: &Value, to: &Value| -> Vec<String> {
+            let comparison = projections_comparator_default::compare(from, to, &json!({})).unwrap();
+            comparison["changes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|change| change["status"] != "unchanged" || change["before"] != change["after"])
+                .map(|change| format!("{} {} {}", change["status"], change["before"], change["after"]))
+                .filter(|change| change.contains("package:lib"))
+                .collect()
+        };
+        let lib = |extraction: &Value, version: &str| -> String {
+            let id = extraction["entities"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|e| e["data"]["name"] == "lib" && e["data"]["version"] == version)
+                .unwrap()["id"]
+                .clone();
+            id.as_str().unwrap().to_owned()
+        };
+        let edge = |id: &str| format!(r#"dependency:[\"{id}\",\"dependencies\",\"has-flag\"]"#);
+        let id = lib(&new, added);
+        // A copy that stays is the same package under the ID it has beside the new one: unchanged, its ID alone moved.
+        let rekeyed: Vec<(String, String)> = before
+            .iter()
+            .map(|version| (lib(&old, version), lib(&new, version)))
+            .filter(|(old, new)| old != new)
+            .collect();
+        let sorted = |mut changes: Vec<String>| {
+            changes.sort();
+            changes
+        };
+        let expected = |status: &str, forward: bool| {
+            let mut changes = vec![];
+            for item in [id.clone(), edge(&id)] {
+                changes.push(if forward {
+                    format!(r#""{status}" [] ["{item}"]"#)
+                } else {
+                    format!(r#""{status}" ["{item}"] []"#)
+                });
+            }
+            for (old_id, new_id) in &rekeyed {
+                let (from, to) = if forward { (old_id, new_id) } else { (new_id, old_id) };
+                changes.push(format!(r#""unchanged" ["{from}"] ["{to}"]"#));
+                changes.push(format!(r#""unchanged" ["{}"] ["{}"]"#, edge(from), edge(to)));
+            }
+            sorted(changes)
+        };
+        assert!(!rekeyed.is_empty(), "{before:?} -> {after:?}");
+        assert_eq!(sorted(changed(&old, &new)), expected("added", true), "{before:?} -> {after:?}");
+        assert_eq!(sorted(changed(&new, &old)), expected("removed", false), "{after:?} -> {before:?}");
     }
 }

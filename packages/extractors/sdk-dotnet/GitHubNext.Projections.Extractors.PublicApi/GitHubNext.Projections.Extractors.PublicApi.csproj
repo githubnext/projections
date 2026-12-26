@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The dotnet-public-api extractor: its model of a C# project's public API, which the prebuilt .NET helper reads with the SDK's Roslyn, the stages that draw it, Defaults and Main. -->
+  <PropertyGroup>
+    <RootNamespace>GitHubNext.Projections.Extractors.PublicApi</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>The Projections dotnet-public-api extractor's library: a model of a C# project's public API, read with the SDK's Roslyn by the prebuilt .NET helper the package carries, and the stages that draw it.</Description>
+    <!-- NU5100: the helper's assemblies are content beside the program, run in their own process, never referenced. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The orchestration the .NET built-ins share around the prebuilt helper, compiled in. -->
+    <Compile Include="../GitHubNext.Projections.Extractors.Dotnet/**/*.cs" LinkBase="Dotnet" />
+  </ItemGroup>
+  <!-- The prebuilt .NET helper (dotnet-support/scripts/publish.mjs) beside every program that composes this library, as
+       DotnetHelper.Locate finds it: copied into a referencing project's output, and packed with build/ProjectionsDotnetHelper.targets,
+       which copies it once into a package consumer's output however many packages carry it. The CLI's own programs run
+       the helper it ships instead (ProjectionsHelperBeside=false). -->
+  <ItemGroup Condition="'$(ProjectionsHelperBeside)' != 'false'">
+    <None Include="../../dotnet-support/helper/publish/**" LinkBase="projections-dotnet-helper" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="buildTransitive/projections-dotnet-helper" />
+    <None Include="../build/ProjectionsDotnetHelper.targets" Pack="true" PackagePath="buildTransitive/$(PackageId).targets" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

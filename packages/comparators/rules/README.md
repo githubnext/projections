@@ -33,6 +33,10 @@ and the equivalence results); the
   `template`), expanded when a file loads.
 - [`src/interpret/`](src/interpret): Interpreting a file over two extractions:
   baseline, inputs, checks, matching, classification, steps and metadata.
+- [`src/sides.rs`](src/sides.rs): The revisions as rules read them: `before`,
+  `after` and `lookup` built with values for only the fields the file's
+  expressions reach (`Reads`, found when a file loads; the others are `null`),
+  and each change's items converted when it is evaluated.
 - [`src/cost.rs`](src/cost.rs): The deterministic cost meter.
 - [`src/coverage/`](src/coverage): Rule coverage, opt-in: probes compiled into
   every expression of a file read with `Comparator::with_coverage`, counting its
@@ -48,13 +52,7 @@ and the equivalence results); the
   It links this crate with the `editing` feature and without `abi`.
 - [`src/module_abi.rs`](src/module_abi.rs), [`src/wasm.rs`](src/wasm.rs): The
   comparator module ABI (the default `abi` feature): `projections_compare`,
-  `projections_rules_inspect`, `projections_rules_cover` and
-  `projections_rules_hook`.
-- [`src/hooks.rs`](src/hooks.rs): Extractors' hooks, single expressions over one
-  item for a built-in's conventions, checked against what each kind of item sees
-  and run under the cost meter. Extractors link it natively, through the Rust
-  extractor SDK's `hooks` feature; `projections_rules_hook` and
-  `tests/module.rs` hold it to the module's results.
+  `projections_rules_inspect` and `projections_rules_cover`.
 - [`tests/`](tests): Agreement with every comparator the rules replaced (their
   recorded comparisons in [`tests/golden`](tests/golden)), the default
   comparator's order as rules, determinism, cost, the sandbox and regression

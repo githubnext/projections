@@ -84,11 +84,15 @@ final class Subject {
     }
 
     /**
-     * Adds to {@code extraction}, normalized, the anchors it lacks, to its {@code missingInputs}, and, when
-     * the extractor checked any and the extraction doesn't report its {@code presence}, its presence.
+     * Adds to {@code extraction}, normalized, the anchors it lacks, to its {@code missingInputs}, when none of those
+     * checked exists or the extraction reports itself {@code absent}: once one exists, those checked beside it (a
+     * fallback location, say) aren't missing. And, when the extractor checked any and the extraction doesn't report its
+     * {@code presence}, its presence.
      */
     void report(JsonObject extraction) {
-        if (!missing.isEmpty()) {
+        boolean reportedAbsent =
+                extraction.get("presence") instanceof JsonString given && given.value().equals(Presence.ABSENT);
+        if (!missing.isEmpty() && (!found || reportedAbsent)) {
             JsonValue given = extraction.get("missingInputs");
             // A missingInputs that isn't an array of strings is left as given, for Projections to report.
             boolean strings = given instanceof JsonArray array && array.stream().allMatch(name -> name instanceof JsonString);

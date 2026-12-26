@@ -8,8 +8,13 @@ name: Release proof
 # .sha256. The package job packs @githubnext/projections-sdk, which renderers depend
 # on by the release asset's URL until npm publishing is approved
 # (docs/contracts/packages.md), and proves it with the release's Linux executable;
-# it too is attached with its .sha256. The maven-package job packs the Java extractor SDK's artifacts as a Maven
-# repository, a team's file repository until Maven Central is approved, proves it on Java 17 and attaches it as
+# it too is attached with its .sha256. The nuget-packages job packs the .NET
+# extractor SDK's packages (GitHubNext.Projections.*) with the helper the release
+# embeds, holds them to the contents and metadata packages.json records, installs
+# them from a local folder source, and attaches each .nupkg with its .sha256;
+# teams add them as a local folder source until NuGet.org publishing is approved
+# (docs/maintainers/nuget-publishing.md). The maven-package job packs the Java extractor SDK's artifacts as a Maven
+# repository, a team's file repository until Maven Central is approved, proves it on Java 25 and 17 and attaches it as
 # githubnext-projections-maven-<version>.zip with its .sha256. dist hosts and announces the release only
 # after every proof passes and a person approves it (release-approval.yml, which
 # attests every asset); a dry run runs the proofs without publishing.
@@ -185,11 +190,13 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-      # The SDK's floor, which every artifact is compiled for and proved on.
+      # JDK 25 packs every artifact for Java 17, the SDK's floor, and the jar's Java 22 classes; the proof runs on both.
       - uses: actions/setup-java@v6.2.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            17
+            25
       - name: Check the version
         shell: bash
         env:
@@ -218,3 +225,47 @@ jobs:
           path: |
             release/${{ env.ASSET }}
             release/${{ env.ASSET }}.sha256
+  nuget-packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      # The prebuilt .NET helper the release embeds, which three of the packages carry. The artifact is rooted at its
+      # paths' common ancestor, packages/.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: embedded-inputs
+          path: packages
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          global-json-file: packages/extractors/sdk-dotnet/global.json
+      - name: Check the version
+        shell: bash
+        # Only the tag, not the plan, which can exceed Linux's 128 KiB limit on one environment variable.
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, Directory.Build.props among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Pack, check and install the packages
+        shell: bash
+        # Packed from this commit, held to packages.json, installed from release/ as a local folder source by a project
+        # outside the repository, and each given its .sha256.
+        run: node packages/extractors/sdk-dotnet/scripts/release-asset.mjs release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-nuget-packages
+          if-no-files-found: error
+          path: |
+            release/*.nupkg
+            release/*.nupkg.sha256

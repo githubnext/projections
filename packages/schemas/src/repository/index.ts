@@ -33,6 +33,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.MachinesBaselineSchema,
   },
   {
+    name: 'dotnet-packages',
+    title: '.NET packages',
+    files: 'packages/extractors/sdk-dotnet/packages.json',
+    schema: tooling.DotnetPackagesSchema,
+  },
+  {
     name: 'engine-measurements',
     title: 'Engine measurements',
     files: 'docs/design/engine-measurements.json',
@@ -55,6 +61,24 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Sample extractor cases',
     files: 'examples/extractors/*/test/cases.json',
     schema: fixtures.ExampleCasesSchema,
+  },
+  {
+    name: 'extractor-case',
+    title: "A built-in extractor's end-to-end case",
+    files: 'packages/extractors/*/tests/cases/*/case.yaml',
+    schema: fixtures.ExtractorCaseSchema,
+  },
+  {
+    name: 'extractor-case-failure',
+    title: 'The failure an end-to-end case expects',
+    files: 'packages/extractors/*/tests/cases/*/expected*-failure.json',
+    schema: fixtures.ExtractorCaseFailureSchema,
+  },
+  {
+    name: 'extractor-case-warnings',
+    title: 'The warnings an end-to-end case expects',
+    files: 'packages/extractors/*/tests/cases/*/expected*-warnings.json',
+    schema: fixtures.ExtractorCaseWarningsSchema,
   },
   {
     name: 'comparator-golden',

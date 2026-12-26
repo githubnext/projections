@@ -21,11 +21,6 @@
 //! extraction, which the projection step enforces, exported as
 //! `projections_rules_enforce`, `projections_rules_record` and
 //! `projections_rules_test`.
-//!
-//! Extractors link it natively for their hooks ([`hooks`]): single expressions
-//! over one item, checked when a definition loads. The module exports them as
-//! `projections_rules_hook`, so a test holds the native and sandboxed
-//! interpreters to the same results.
 
 #[doc(hidden)]
 pub mod check;
@@ -34,7 +29,6 @@ mod core;
 mod cost;
 mod coverage;
 mod eval;
-pub mod hooks;
 mod interpret;
 pub mod language;
 pub mod library;
@@ -43,6 +37,7 @@ pub mod macros;
 mod module_abi;
 #[doc(hidden)]
 pub mod rules;
+mod sides;
 mod steps;
 pub mod structural;
 pub mod types;
@@ -59,7 +54,7 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 pub use cost::DEFAULT_BUDGET;
-pub use module_abi::{call, cover, hook, inspect};
+pub use module_abi::{call, cover, inspect};
 pub use rules::FORMAT;
 pub use yaml::{MAX_BYTES, MAX_DEPTH};
 

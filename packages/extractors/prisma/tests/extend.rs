@@ -248,81 +248,9 @@ fn a_tag_with_text_gives_its_text() {
 }
 
 #[test]
-fn a_hook_convention_gives_the_extraction_of_the_stage_it_stands_for() {
-    // Hand-written: a column's `@retention <days>` tag, as a number of days.
-    let retention = marks("retention", "retentionDays", |schema| {
-        let mut values = Vec::new();
-        for model in &schema.models {
-            for field in model.fields.iter().filter(|field| field.is_column()) {
-                if let Some(days) = field.docs.iter().find_map(|line| line.trim().strip_prefix("@retention ")) {
-                    values.push((column_id(model, &field.name), json!(days.trim().parse::<i64>().unwrap())));
-                }
-            }
-        }
-        values
-    });
-    let hand_written = entities(defaults(&Options::default()).after(STAGE_ENTITIES, [retention]));
-    let hook = "has(field.tags.retention) ? int(field.tags.retention) : null";
-    let convention = json!({"conventions": {"fields": {"retentionDays": {"on": ["column"], "value": hook}}}});
-    let drawn = entities_with(defaults, convention);
-    assert_eq!(drawn, hand_written);
-    assert_eq!(drawn["column:table%3A%2FCustomer/phone_number"]["data"]["retentionDays"], json!(30));
-    let exported = defaults(&Options::default()).after(STAGE_ENTITIES, [convention::hook("retentionDays", &["column"], hook).unwrap()]);
-    assert_eq!(entities(exported), hand_written);
-}
-
-#[test]
-fn a_hook_reads_the_entity_the_built_in_drew() {
-    let hook = "entity.data.nullable ? 'optional' : null";
-    let drawn = entities_with(
-        defaults,
-        json!({"conventions": {"fields": {"presence": {"on": ["column"], "value": hook}}}}),
-    );
-    let optional: Vec<&str> = drawn
-        .iter()
-        .filter(|(_, entity)| entity["data"].get("presence").is_some())
-        .map(|(id, _)| id.as_str())
-        .collect();
-    assert_eq!(optional, ["column:table%3A%2FCustomer/phone_number"]);
-}
-
-#[test]
 fn without_conventions_the_extraction_is_the_built_ins() {
     let built_in = entities(defaults(&Options::default()).without(projections_extractor_prisma::STAGE_CONVENTIONS));
     assert_eq!(entities(defaults(&Options::default())), built_in);
     assert_eq!(entities_with(defaults, json!({"conventions": {}})), built_in);
     assert_eq!(entities_with(defaults, json!({"conventions": {"fields": {}}})), built_in);
-}
-
-#[test]
-fn a_hook_sees_the_entity_as_the_built_in_drew_it_whatever_other_conventions_add() {
-    let hook = "size(entity.data)";
-    let declared = entities_with(
-        defaults,
-        json!({"conventions": {"fields": {"first": {"on": ["table"], "value": hook}, "second": {"on": ["table"], "value": hook}}}}),
-    );
-    let customer = &declared["table:/Customer"]["data"];
-    assert_eq!(customer["first"], customer["second"]);
-    // Composed as separate stages, too.
-    let composed = defaults(&Options::default()).after(
-        STAGE_ENTITIES,
-        [
-            convention::hook("first", &["table"], hook).unwrap(),
-            convention::hook("second", &["table"], hook).unwrap(),
-        ],
-    );
-    assert_eq!(entities(composed)["table:/Customer"]["data"], *customer);
-    // A tag composed before a hook changes nothing the hook sees, as when both are declared.
-    let declared = entities_with(
-        defaults,
-        json!({"conventions": {"fields": {"owner": {"on": ["table"], "tag": "owner"}, "size": {"on": ["table"], "value": hook}}}}),
-    );
-    let composed = defaults(&Options::default()).after(
-        STAGE_ENTITIES,
-        [
-            convention::tag("owner", &["table"], "owner"),
-            convention::hook("size", &["table"], hook).unwrap(),
-        ],
-    );
-    assert_eq!(entities(composed)["table:/Customer"]["data"], declared["table:/Customer"]["data"]);
 }

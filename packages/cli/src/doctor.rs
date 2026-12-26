@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 mod charts;
 pub(crate) mod dotnet;
+pub(crate) mod go;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;

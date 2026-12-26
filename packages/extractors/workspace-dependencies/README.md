@@ -191,9 +191,16 @@ When a name is installed at several versions at once, the copy hoisted to the
 root keeps `package:<name>`: npm's `node_modules/<name>`, or Bun's `<name>` key.
 The package manager keeps that copy where it is while other entries come and go,
 so adding or removing other packages never moves the plain ID to another copy.
-pnpm and Yarn lockfiles record no hoisting, so there the copy most packages
-depend on keeps it (the lowest version of those tied), and the copy already
-installed keeps its ID when another version appears beside it.
+pnpm and Yarn lockfiles record no hoisting, so there the copy the root or a
+workspace package depends on directly (other than as a peer dependency) keeps
+it, and adding or removing an installed package that depends on one of the
+copies doesn't move it either. When several copies are declared directly, the
+copy of those most packages depend on keeps it (the lowest version of those
+tied), and the copy already installed keeps its ID when another version appears
+beside it. When none is declared directly, the lowest version keeps it: which
+installed packages depend on which copy changes with unrelated updates, so the
+plain ID follows only which versions are installed, and a name whose versions
+stay the same keeps its IDs.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).

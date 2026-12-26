@@ -1,0 +1,768 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "DateExtras",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import DateExtras"
+      },
+      "id": "swift:Facade/import DateExtras",
+      "kind": "re-export",
+      "label": "DateExtras"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "DepKit",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import DepKit"
+      },
+      "id": "swift:Facade/import DepKit",
+      "kind": "re-export",
+      "label": "DepKit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "re-export",
+          "source": "FoundationNetworking",
+          "term": "re-export",
+          "visibility": "public"
+        },
+        "signature": "@_exported import FoundationNetworking"
+      },
+      "id": "swift:Facade/import FoundationNetworking",
+      "kind": "re-export",
+      "label": "FoundationNetworking"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "module",
+          "term": "module",
+          "visibility": "public"
+        },
+        "signature": "module Facade"
+      },
+      "id": "swift:Facade",
+      "kind": "module",
+      "label": "Facade"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Facade.Named"
+            }
+          ],
+          "term": "struct",
+          "visibility": "public"
+        },
+        "signature": "struct Amount"
+      },
+      "id": "swift:Facade.Amount",
+      "kind": "struct",
+      "label": "Amount"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "Int"
+          },
+          "visibility": "public"
+        },
+        "signature": "let cents: Int"
+      },
+      "id": "swift:Facade.Amount.cents",
+      "kind": "property",
+      "label": "cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "cents",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "Int"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Amount"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init(cents: Int)"
+      },
+      "id": "swift:Facade.Amount.init(cents:)",
+      "kind": "init",
+      "label": "init(cents:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var name: String { get }"
+      },
+      "id": "swift:Facade.Amount.name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "struct",
+          "term": "struct",
+          "visibility": "public"
+        },
+        "signature": "struct Client"
+      },
+      "id": "swift:Facade.Client",
+      "kind": "struct",
+      "label": "Client"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [],
+              "returns": {
+                "text": "Client"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init()"
+      },
+      "id": "swift:Facade.Client.init()",
+      "kind": "init",
+      "label": "init()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "method",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "request",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "URLRequest"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Void"
+              }
+            }
+          ],
+          "term": "method",
+          "visibility": "public"
+        },
+        "signature": "func send(_ request: URLRequest)"
+      },
+      "id": "swift:Facade.Client.send(_:)",
+      "kind": "method",
+      "label": "send(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Swift.Equatable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.Hashable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.RawRepresentable"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum Kind"
+      },
+      "id": "swift:Facade.Kind",
+      "kind": "enum",
+      "label": "Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "rawValue",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "Kind"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init?(rawValue: String)"
+      },
+      "id": "swift:Facade.Kind.init(rawValue:)",
+      "kind": "init",
+      "label": "init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum.case",
+          "visibility": "public"
+        },
+        "signature": "case plain"
+      },
+      "id": "swift:Facade.Kind.plain",
+      "kind": "case",
+      "label": "Kind.plain"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "interface",
+          "term": "protocol",
+          "visibility": "public"
+        },
+        "signature": "protocol Named"
+      },
+      "id": "swift:Facade.Named",
+      "kind": "protocol",
+      "label": "Named"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "abstract": true,
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var name: String { get }"
+      },
+      "id": "swift:Facade.Named.name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "variant",
+          "term": "enum.case",
+          "visibility": "public"
+        },
+        "signature": "case eager"
+      },
+      "id": "swift:Facade.URLSession.Mode.eager",
+      "kind": "case",
+      "label": "URLSession.Mode.eager"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "constructor",
+          "signatures": [
+            {
+              "parameters": [
+                {
+                  "name": "rawValue",
+                  "optional": false,
+                  "passing": "value",
+                  "type": {
+                    "text": "String"
+                  },
+                  "variadic": false
+                }
+              ],
+              "returns": {
+                "text": "URLSession.Mode"
+              }
+            }
+          ],
+          "term": "init",
+          "visibility": "public"
+        },
+        "signature": "init?(rawValue: String)"
+      },
+      "id": "swift:Facade.URLSession.Mode.init(rawValue:)",
+      "kind": "init",
+      "label": "init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var summary: String { get }"
+      },
+      "id": "swift:Facade/extension DepKit.Describing.summary",
+      "kind": "property",
+      "label": "summary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "implementation",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Facade.Named"
+            }
+          ],
+          "term": "extension",
+          "type": {
+            "text": "DepKit.Widget"
+          },
+          "visibility": "public"
+        },
+        "signature": "extension DepKit.Widget: Facade.Named"
+      },
+      "id": "swift:Facade/extension DepKit.Widget",
+      "kind": "extension",
+      "label": "extension DepKit.Widget"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var name: String { get }"
+      },
+      "id": "swift:Facade/extension DepKit.Widget.name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "implementation",
+          "term": "extension",
+          "type": {
+            "text": "Foundation.NSNotification.Name"
+          },
+          "visibility": "public"
+        },
+        "signature": "extension Foundation.NSNotification.Name"
+      },
+      "id": "swift:Facade/extension Foundation.NSNotification.Name",
+      "kind": "extension",
+      "label": "extension Foundation.NSNotification.Name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "static": true,
+          "term": "type.property",
+          "type": {
+            "text": "Notification.Name"
+          },
+          "visibility": "public"
+        },
+        "signature": "static let facadeDidStart: Notification.Name"
+      },
+      "id": "swift:Facade/extension Foundation.NSNotification.Name.facadeDidStart",
+      "kind": "property",
+      "label": "facadeDidStart"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "implementation",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Facade.Named"
+            }
+          ],
+          "term": "extension",
+          "type": {
+            "text": "FoundationNetworking.URLCache"
+          },
+          "visibility": "public"
+        },
+        "signature": "extension FoundationNetworking.URLCache: Facade.Named"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLCache",
+      "kind": "extension",
+      "label": "extension FoundationNetworking.URLCache"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var name: String { get }"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLCache.name",
+      "kind": "property",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "implementation",
+          "term": "extension",
+          "type": {
+            "text": "FoundationNetworking.URLSession"
+          },
+          "visibility": "public"
+        },
+        "signature": "extension FoundationNetworking.URLSession"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLSession",
+      "kind": "extension",
+      "label": "extension FoundationNetworking.URLSession"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "enum",
+          "supertypes": [
+            {
+              "relation": "implements",
+              "type": "Swift.Equatable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.Hashable"
+            },
+            {
+              "relation": "implements",
+              "type": "Swift.RawRepresentable"
+            }
+          ],
+          "term": "enum",
+          "visibility": "public"
+        },
+        "signature": "enum Mode"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "kind": "enum",
+      "label": "URLSession.Mode"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "contract": {
+          "declaration": "property",
+          "readonly": true,
+          "term": "property",
+          "type": {
+            "text": "String"
+          },
+          "visibility": "public"
+        },
+        "signature": "var facadeName: String { get }"
+      },
+      "id": "swift:Facade/extension FoundationNetworking.URLSession.facadeName",
+      "kind": "property",
+      "label": "facadeName"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "swift"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DateExtras",
+      "kind": "contains",
+      "to": "swift:Facade/import DateExtras"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20DepKit",
+      "kind": "contains",
+      "to": "swift:Facade/import DepKit"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fimport%20FoundationNetworking",
+      "kind": "contains",
+      "to": "swift:Facade/import FoundationNetworking"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension DepKit.Widget",
+      "id": "contains:swift%3AFacade%2Fextension%20DepKit.Widget:swift%3AFacade%2Fextension%20DepKit.Widget.name",
+      "kind": "contains",
+      "to": "swift:Facade/extension DepKit.Widget.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension Foundation.NSNotification.Name",
+      "id": "contains:swift%3AFacade%2Fextension%20Foundation.NSNotification.Name:swift%3AFacade%2Fextension%20Foundation.NSNotification.Name.facadeDidStart",
+      "kind": "contains",
+      "to": "swift:Facade/extension Foundation.NSNotification.Name.facadeDidStart"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLCache",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLCache:swift%3AFacade%2Fextension%20FoundationNetworking.URLCache.name",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLCache.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode:swift%3AFacade.URLSession.Mode.eager",
+      "kind": "contains",
+      "to": "swift:Facade.URLSession.Mode.eager"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession.Mode",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode:swift%3AFacade.URLSession.Mode.init(rawValue%3A)",
+      "kind": "contains",
+      "to": "swift:Facade.URLSession.Mode.init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.Mode",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLSession.Mode"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade/extension FoundationNetworking.URLSession",
+      "id": "contains:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession.facadeName",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLSession.facadeName"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Amount",
+      "id": "contains:swift%3AFacade.Amount:swift%3AFacade.Amount.cents",
+      "kind": "contains",
+      "to": "swift:Facade.Amount.cents"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Amount",
+      "id": "contains:swift%3AFacade.Amount:swift%3AFacade.Amount.init(cents%3A)",
+      "kind": "contains",
+      "to": "swift:Facade.Amount.init(cents:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Amount",
+      "id": "contains:swift%3AFacade.Amount:swift%3AFacade.Amount.name",
+      "kind": "contains",
+      "to": "swift:Facade.Amount.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Client",
+      "id": "contains:swift%3AFacade.Client:swift%3AFacade.Client.init()",
+      "kind": "contains",
+      "to": "swift:Facade.Client.init()"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Client",
+      "id": "contains:swift%3AFacade.Client:swift%3AFacade.Client.send(_%3A)",
+      "kind": "contains",
+      "to": "swift:Facade.Client.send(_:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Kind",
+      "id": "contains:swift%3AFacade.Kind:swift%3AFacade.Kind.init(rawValue%3A)",
+      "kind": "contains",
+      "to": "swift:Facade.Kind.init(rawValue:)"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Kind",
+      "id": "contains:swift%3AFacade.Kind:swift%3AFacade.Kind.plain",
+      "kind": "contains",
+      "to": "swift:Facade.Kind.plain"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade.Named",
+      "id": "contains:swift%3AFacade.Named:swift%3AFacade.Named.name",
+      "kind": "contains",
+      "to": "swift:Facade.Named.name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20DepKit.Describing.summary",
+      "kind": "contains",
+      "to": "swift:Facade/extension DepKit.Describing.summary"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20DepKit.Widget",
+      "kind": "contains",
+      "to": "swift:Facade/extension DepKit.Widget"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20Foundation.NSNotification.Name",
+      "kind": "contains",
+      "to": "swift:Facade/extension Foundation.NSNotification.Name"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20FoundationNetworking.URLCache",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLCache"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade%2Fextension%20FoundationNetworking.URLSession",
+      "kind": "contains",
+      "to": "swift:Facade/extension FoundationNetworking.URLSession"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade.Amount",
+      "kind": "contains",
+      "to": "swift:Facade.Amount"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade.Client",
+      "kind": "contains",
+      "to": "swift:Facade.Client"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade.Kind",
+      "kind": "contains",
+      "to": "swift:Facade.Kind"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "swift:Facade",
+      "id": "contains:swift%3AFacade:swift%3AFacade.Named",
+      "kind": "contains",
+      "to": "swift:Facade.Named"
+    }
+  ],
+  "schema": "api/v0"
+}

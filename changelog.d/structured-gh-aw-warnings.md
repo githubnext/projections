@@ -1,0 +1,5 @@
+---
+section: renderers
+---
+
+- **gh-aw warnings are structured facts, so a newer compiler reads as its release changing** (#structured-gh-aw-warnings). The github-agentic-workflows extractor now states each finding's facts beside its English `message`: `{kind: "newer-compiler", compiledWith, knownUpTo}`, `{kind: "unrecognized", field, file?, knownUpTo}` (one finding per unknown field, rather than one per file), `{kind: "deprecated", field, file?, now, codemod}`, and a lock finding's `file`. The agentic-workflows renderer words each warning from its facts and pairs warnings across revisions by their kind and subject, never their text: after a gh-aw bump, a `newer-compiler` warning that still applies reads `Compiled by gh-aw v1.4.0 → v1.4.8, …` instead of one warning resolved and another raised, and a warning about a different field is still the old one resolved and the new one listed. Under **Also changed**, `lock.compiler` (and every other value there) reads as its path once and its value old → new. Custom stages can state facts with `finding_with`.

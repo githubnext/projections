@@ -10,6 +10,13 @@ export interface Value {
   key: string
   /** Text with inline code. */
   text: string
+  /**
+   * What the entry is (a data path, `lock.compiler`) when its text is that name and then its `value`, so one that changes
+   * in place reads as its name once and its value old → new, never the whole entry struck and written again.
+   */
+  name?: string
+  /** The entry's value, as plain text, after its `name`. */
+  value?: string
 }
 
 export type SectionId =

@@ -1,6 +1,7 @@
 import {compareIds, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {Entity} from '@githubnext/projections-schemas'
 import {paneMark} from './pane-mark.js'
+import {withNames} from './named.js'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {dataOf, sectionSpecs, type SectionId, type SectionSpec, type Value} from './sections.js'
 
@@ -16,6 +17,11 @@ export interface Entry {
   mark: Mark
   /** The other revision's text of an entry that changed in place, in the diff. */
   was?: string
+  /**
+   * An entry that changed in place in the diff and is a name then a value in both revisions (`Value.name`): its name,
+   * and its value in each, so it reads as its name once and its value old → new.
+   */
+  named?: {name: string; was: string; now: string}
 }
 
 /** What the agentic-workflows comparator found (`metadata.agenticWorkflows.interpretations`). */
@@ -136,6 +142,10 @@ const byKey = (values: readonly Value[]) => new Map(values.map(value => [value.k
  * own, marked against the other revision. A workflow on one side only marks nothing: the card states its change.
  */
 export function entries(before: readonly Value[] | undefined, after: readonly Value[] | undefined, side: Side): Entry[] {
+  return withNames(markedEntries(before, after, side), before, after, side)
+}
+
+function markedEntries(before: readonly Value[] | undefined, after: readonly Value[] | undefined, side: Side): Entry[] {
   if (side !== 'diff') {
     const own = (side === 'before' ? before : after) ?? []
     const other = side === 'before' ? after : before

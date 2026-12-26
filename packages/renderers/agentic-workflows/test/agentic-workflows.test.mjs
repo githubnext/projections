@@ -9,6 +9,7 @@ import {createRulesRuntime} from '@githubnext/projections-comparator-runtime'
 import {buildModel, entries, findingsOf} from '../node_modules/.cache/test/model.js'
 import {agenticWorkflowsFacts} from '../node_modules/.cache/test/summary.js'
 import {AgenticWorkflowsView} from '../node_modules/.cache/test/view.js'
+import {sentence, warningChanges, warningsOf} from '../node_modules/.cache/test/warnings.js'
 import {plain} from '../../kit/test/markup.mjs'
 
 const noop = () => undefined
@@ -415,4 +416,108 @@ test('scalar settings, import details and resolved warnings stay visible, and lo
     marks.some(([, mark]) => plain(mark ?? '').includes('The lock is stale.')),
     marks.map(([mark]) => mark).join('\n'),
   )
+})
+
+const golden = name => fixture(`goldens/${name}.json`)
+const firstWorkflow = extraction => extraction.entities.find(entity => entity.kind === 'workflow')
+
+test('a warning is identified by its kind and subject, so a newer release is a value that changed', async () => {
+  // A gh-aw bump: compiled by v1.4.0, then v1.4.8; `telepathy` gives way to `clairvoyance`; the import
+  // `shared/v1.0.md` leaves and `shared/v2.0.md` stays, each with an unknown `mood`.
+  const [old, now] = [golden('gh-aw-bump-before'), golden('gh-aw-bump-after')]
+  const changes = warningChanges(firstWorkflow(old), firstWorkflow(now)).map(({warning, change}) => [change, sentence(warning)])
+  assert.deepEqual(changes, [
+    [
+      'modified',
+      "Compiled by gh-aw `v1.4.8`, newer than `v1.3.0`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.",
+    ],
+    ['added', "gh-aw `v1.3.0` doesn't know `clairvoyance`: a newer gh-aw's field, or one it rejects."],
+    ['unchanged', "gh-aw `v1.3.0` doesn't know `mood` in `shared/v2.0.md`: a newer gh-aw's field, or one it rejects."],
+    ['removed', "gh-aw `v1.3.0` doesn't know `telepathy`: a newer gh-aw's field, or one it rejects."],
+    ['removed', "gh-aw `v1.3.0` doesn't know `mood` in `shared/v1.0.md`: a newer gh-aw's field, or one it rejects."],
+  ])
+  const comparison = await interpreted(old, now)
+  const model = comparisonModel(old, now, comparison)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const markup = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(model, init)))
+  const notes = markup.match(/<ul class="aw-notes".*?<\/ul>/u)[0]
+  // The compiler warning still applies: one note, its release old → new, the words around it once, never "Resolved".
+  assert.equal(plain(notes).match(/Compiled by/gu)?.length, 1, plain(notes))
+  assert.doesNotMatch(plain(notes), /Resolved: Compiled by/u)
+  const compiler = notes.match(/<li class="aw-note">(?:(?!<\/li>).)*Compiled by(?:(?!<\/li>).)*<\/li>/u)[0]
+  assert.match(compiler, /data-projections-changed-value/u)
+  assert.match(plain(compiler), /v1\.4\.0[^\n]*v1\.4\.8/u)
+  assert.doesNotMatch(compiler, /pk-prose-diff/u)
+  // A field it no longer knows is another warning: the old one resolved, the new one listed.
+  assert.match(plain(notes), /Resolved: gh-aw v1\.3\.0 doesn\S+ know telepathy/u)
+  assert.match(plain(notes), /know clairvoyance/u)
+  // The same field unknown in two imports is two warnings: the one that left resolved, the other as it was.
+  assert.match(plain(notes), /Resolved: [^\n]*mood in shared\/v1\.0\.md/u)
+  assert.equal(plain(notes).split('mood in shared/v2.0.md').length, 2, plain(notes))
+  assert.doesNotMatch(plain(notes), /Resolved: [^\n]*shared\/v2\.0\.md/u)
+  // Also changed names the lock's compiler once, its release old → new, never the whole entry struck and written again.
+  const other = markup.match(/<div class="aw-section" data-section="other">.*?<\/dd>/u)[0]
+  assert.equal(plain(other).match(/lock\.compiler/gu)?.length, 1, plain(other))
+  assert.match(other, /data-projections-changed-value/u)
+  // A matrix row whose cells show nothing that changed lists it the same: the compiler warning changed, not gained and
+  // lost.
+  const bumped = release => {
+    const extraction = structuredClone(now)
+    const workflow = firstWorkflow(extraction)
+    workflow.data.lock.compiler = release
+    workflow.data.findings = firstWorkflow(release === 'v1.4.8' ? now : old).data.findings.slice(0, 1)
+    return extraction
+  }
+  const [was, is] = [bumped('v1.4.0'), bumped('v1.4.8')]
+  const bump = await interpreted(was, is)
+  const matrix = renderToStaticMarkup(
+    createElement(
+      AgenticWorkflowsView,
+      props(comparisonModel(was, is, bump), {...init, comparison: bump, before: was, after: is}, {controls: {view: 'matrix'}}),
+    ),
+  )
+  const row = matrix.match(/<td class="aw-matrix-status">.*?<\/td>/u)[0]
+  assert.equal(plain(row).match(/Compiled by/gu)?.length, 1, plain(row))
+  assert.match(plain(row), /Warning: Compiled by gh-aw was v1\.4\.0, now v1\.4\.8, newer than/u)
+  assert.match(row, /data-projections-changed-value/u)
+})
+
+test('warnings that repeat stay distinct, and one not worded from facts is identified by its message', () => {
+  const entity = findings => ({data: {findings}})
+  const stale = {kind: 'lock-stale', file: 'a.lock.yml', cause: 'prompt', message: 'x'}
+  // Two findings with one identity are two warnings, numbered, never one taken for the other.
+  assert.deepEqual(
+    warningsOf(entity([stale, stale])).map(warning => warning.key),
+    ['["lock-stale","a.lock.yml",""]', '["lock-stale","a.lock.yml",""]#1'],
+  )
+  // A stage of a team's own words its own finding: it is identified, and read, by its message.
+  const custom = message => entity([{kind: 'open-network', message}])
+  assert.deepEqual(
+    warningChanges(custom('It allows any domain.'), custom('It allows every domain.')).map(({change}) => change),
+    ['added', 'removed'],
+  )
+  // So is a known kind whose facts are missing (an extraction from before they were stated).
+  assert.equal(sentence(warningsOf(entity([{kind: 'newer-compiler', message: 'Compiled by gh-aw `v9`.'}]))[0]), 'Compiled by gh-aw `v9`.')
+})
+
+test('each warning the extractor states facts for reads as its message, worded from its facts', () => {
+  const extractions = [
+    'docs-bot/before.expected.json',
+    'docs-bot/after.expected.json',
+    'goldens/lab.json',
+    'goldens/unknown-and-renamed.json',
+    'goldens/gh-aw-bump-before.json',
+  ].map(fixture)
+  const warnings = extractions.flatMap(extraction => extraction.entities.flatMap(entity => warningsOf(entity)))
+  const kinds = new Set(warnings.filter(warning => warning.parts).map(warning => warning.kind))
+  assert.deepEqual([...kinds].toSorted(), [
+    'deprecated',
+    'invalid',
+    'lock-missing',
+    'lock-stale',
+    'lock-unverified',
+    'newer-compiler',
+    'unrecognized',
+  ])
+  for (const warning of warnings) assert.equal(sentence(warning), warning.message, JSON.stringify(warning.facts))
 })

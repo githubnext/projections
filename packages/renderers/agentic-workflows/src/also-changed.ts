@@ -49,14 +49,10 @@ const shownPaths = [
 ]
 /**
  * Paths drawn in part: Loads shows an import by its path, whether it was read and its classes (an import that arrives or
- * leaves changes the whole list), and the card's warnings are the findings' messages, which the diff lists for both
- * revisions.
+ * leaves changes the whole list), and the card's warnings are the findings, worded from their facts, which the diff
+ * lists for both revisions.
  */
-const shownPatterns = [
-  /^imports$/u,
-  /^imports\[\d+\]\.(?:path|found|classes)(?:[.[]|$)/u,
-  /^findings(?:$|\[\d+\](?:\.(?:message|kind|level))?$)/u,
-]
+const shownPatterns = [/^imports$/u, /^imports\[\d+\]\.(?:path|found|classes)(?:[.[]|$)/u, /^findings(?:$|\[)/u]
 const shown = (path: string) =>
   shownPaths.some(prefix => path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`)) ||
   shownPatterns.some(pattern => pattern.test(path))
@@ -66,5 +62,10 @@ export function otherChanges(data: Data, theirs?: Data): Value[] {
   if (!theirs) return []
   return leafChanges(theirs, data, '')
     .filter(change => !shown(change.key) && change.after !== undefined)
-    .map(change => ({key: `other:${change.key}`, text: `${codeSpan(change.key)} ${code(change.after)}`}))
+    .map(change => ({
+      key: `other:${change.key}`,
+      text: `${codeSpan(change.key)} ${code(change.after)}`,
+      name: change.key,
+      value: formatValue(change.after),
+    }))
 }

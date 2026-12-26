@@ -224,8 +224,12 @@ pub fn postgres_type(text: &str) -> String {
     };
     let (name, arguments) = match (base.find('('), base.rfind(')')) {
         (Some(open), Some(close)) if open < close => {
+            // `timestamp(3) with time zone`'s name is `timestamp with time zone`.
             let name = format!("{} {}", &base[..open], &base[close + 1..]);
-            (name.trim().to_owned(), Some(base[open + 1..close].to_owned()))
+            (
+                name.split_whitespace().collect::<Vec<_>>().join(" "),
+                Some(base[open + 1..close].to_owned()),
+            )
         }
         _ => (base, None),
     };
@@ -287,6 +291,7 @@ mod tests {
         assert_eq!(postgres_type("varchar(200)"), "character varying(200)");
         assert_eq!(postgres_type("TIMESTAMPTZ"), "timestamp with time zone");
         assert_eq!(postgres_type("timestamptz(3)"), "timestamp(3) with time zone");
+        assert_eq!(postgres_type("timestamp(3) with time zone"), "timestamp(3) with time zone");
         assert_eq!(postgres_type("numeric(10, 2)"), "numeric(10,2)");
         assert_eq!(postgres_type("bigserial"), "bigint");
         assert_eq!(postgres_type("int[][]"), "integer[]");

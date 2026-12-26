@@ -192,6 +192,7 @@ runs:
           # test starts from its programs, whatever version the image has), and PostgreSQL 16 and 19 in the containers
           # started above.
           PROJECTIONS_SQL_POSTGRES_BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)"
+          "$PROJECTIONS_SQL_POSTGRES_BIN/initdb" --version
           export PROJECTIONS_SQL_DATABASES=1 PROJECTIONS_SQL_POSTGRES_BIN
           export PROJECTIONS_SQL_POSTGRES_URL="postgresql://postgres@127.0.0.1:55416/postgres postgresql://postgres@127.0.0.1:55419/postgres"
           for port in 55416 55419; do

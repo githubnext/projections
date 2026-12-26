@@ -210,11 +210,14 @@ fn postgresql_agrees_with_the_model() {
     let url = std::env::var_os(postgres::URL).is_some_and(|url| !url.is_empty());
     let own = match Postgres::missing() {
         None => true,
-        Some(missing) if required() => panic!("postgresql: {missing}, and {REQUIRED}=1 requires it"),
         Some(missing) if url => {
             eprintln!("postgresql: no server of its own ({missing}); only those {} names", postgres::URL);
             false
         }
+        Some(missing) if required() => panic!(
+            "postgresql: {missing}, or set {} to a throwaway server; {REQUIRED}=1 requires one",
+            postgres::URL
+        ),
         Some(missing) => {
             eprintln!("postgresql: skipped: {missing}, or set {} to a throwaway server", postgres::URL);
             return;

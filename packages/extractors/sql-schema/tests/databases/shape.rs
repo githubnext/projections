@@ -260,8 +260,8 @@ struct Item {
 
 /// `items` in the order of the `reference` side's items at the same path: two items can share a path (an inline
 /// `UNIQUE` and a unique index on the same column), and the second takes `<path>#2`, so each side's must be in the
-/// same order. An item the reference names goes where the reference has it; the others fill the remaining places in
-/// their own order.
+/// same order. An item the reference names goes where the reference has it, then one alike in its value and parts
+/// where the reference has that; the others fill the remaining places in their own order.
 fn align(items: Vec<Item>, reference: &[Item]) -> Vec<Item> {
     let mut groups: Vec<(String, Vec<Item>)> = Vec::new();
     for item in items {
@@ -272,22 +272,26 @@ fn align(items: Vec<Item>, reference: &[Item]) -> Vec<Item> {
     }
     let mut aligned = Vec::new();
     for (path, group) in groups {
-        let names: Vec<Option<String>> = reference
-            .iter()
-            .filter(|item| item.path == path)
-            .map(|item| item.name.as_deref().map(identifier))
-            .collect();
+        let references: Vec<&Item> = reference.iter().filter(|item| item.path == path).collect();
         let mut rest: Vec<Option<Item>> = group.into_iter().map(Some).collect();
-        let mut placed: Vec<Option<Item>> = names
+        let mut take = |matches: &dyn Fn(&Item) -> bool| {
+            let at = rest.iter().position(|item| item.as_ref().is_some_and(matches))?;
+            rest[at].take()
+        };
+        let mut placed: Vec<Option<Item>> = references
             .iter()
-            .map(|name| {
-                let at = rest.iter().position(|item| {
-                    item.as_ref()
-                        .is_some_and(|item| name.is_some() && item.name.as_deref().map(identifier) == *name)
-                })?;
-                rest[at].take()
+            .map(|reference| {
+                let name = reference.name.as_deref().map(identifier);
+                take(&|item| name.is_some() && item.name.as_deref().map(identifier) == name)
             })
             .collect();
+        // Then one alike in its value and parts (`on delete cascade`, say), so two unnamed items in a different
+        // order don't read as two that changed.
+        for (slot, reference) in placed.iter_mut().zip(&references) {
+            if slot.is_none() {
+                *slot = take(&|item| item.value == reference.value && item.parts == reference.parts);
+            }
+        }
         let mut rest = rest.into_iter().flatten();
         for slot in &mut placed {
             if slot.is_none() {

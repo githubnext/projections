@@ -2,7 +2,8 @@
 //! build need rule ([`super::imports::needed`]): the TypeScript compiler reads declarations, Node loads JavaScript.
 
 use super::entries;
-use super::imports::{Operation, Workspace};
+use super::imports::Workspace;
+use super::source_text::Operation;
 use super::runtime::Mode;
 use super::tsconfig;
 
@@ -58,8 +59,8 @@ impl Reader {
     /// The module specifiers it follows in the source `text`: for Node, none that only types are imported from.
     pub(in crate::explore) fn imports(self, text: &str) -> Vec<String> {
         match (self, TYPE_ONLY.as_ref()) {
-            (Reader::Node(_), Some(types)) => super::imports::specifiers(&types.replace_all(text, "")),
-            _ => super::imports::specifiers(text),
+            (Reader::Node(_), Some(types)) => super::source_text::specifiers(&types.replace_all(text, "")),
+            _ => super::source_text::specifiers(text),
         }
     }
 
@@ -70,7 +71,7 @@ impl Reader {
         let text = TYPE_ONLY
             .as_ref()
             .map_or(std::borrow::Cow::Borrowed(text), |types| types.replace_all(text, ""));
-        super::imports::operations(&text)
+        super::source_text::operations(&text)
             .into_iter()
             .map(|(specifier, operation)| {
                 let mode = match operation {

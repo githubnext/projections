@@ -40,20 +40,6 @@ pub fn item_to_cel(item: &Json) -> Cel {
     )
 }
 
-/// An extraction for rules: its items as [`item_to_cel`] makes them.
-pub fn extraction_to_cel(extraction: &Json) -> Cel {
-    let Json::Object(fields) = extraction else {
-        return to_cel(extraction);
-    };
-    object(fields.iter().map(|(key, value)| {
-        let converted = match (key.as_str(), value) {
-            ("entities" | "relationships", Json::Array(items)) => Cel::List(Arc::new(items.iter().map(item_to_cel).collect())),
-            _ => to_cel(value),
-        };
-        (key.clone(), converted)
-    }))
-}
-
 pub fn object(fields: impl IntoIterator<Item = (String, Cel)>) -> Cel {
     let map: HashMap<Key, Cel> = fields.into_iter().map(|(key, value)| (Key::String(Arc::new(key)), value)).collect();
     Cel::Map(Map { map: Arc::new(map) })

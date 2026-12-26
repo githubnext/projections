@@ -229,18 +229,39 @@ fn unquote_numbers(text: &str) -> String {
 /// A type as written, compared: lower-cased, with single spaces, none before an opening parenthesis and none after a
 /// comma.
 pub fn spelled(text: &str) -> String {
+    spaced(&text.to_lowercase())
+}
+
+/// `text`'s spacing as both sides compare it: single spaces, none after a comma or before a parenthesis.
+fn spaced(text: &str) -> String {
     text.split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .to_lowercase()
         .replace(", ", ",")
         .replace(" (", "(")
 }
 
+/// `text` lower-cased but for what's in double quotes, as PostgreSQL folds names: `"Mood"` and `mood` are two types.
+fn folded(text: &str) -> String {
+    let mut quoted = false;
+    let mut out = String::new();
+    for c in text.chars() {
+        if c == '"' {
+            quoted = !quoted;
+        }
+        match quoted {
+            true => out.push(c),
+            false => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
 /// A PostgreSQL type as `format_type` writes it: `int4`, `serial` and `int` are `integer`, `varchar(20)` is
 /// `character varying(20)`, `timestamptz(3)` is `timestamp(3) with time zone`; an array of any dimension is one `[]`.
+/// A quoted name keeps its case, so `"Mood"` is no alias and not `mood`.
 pub fn postgres_type(text: &str) -> String {
-    let spelled = spelled(text);
+    let spelled = spaced(&folded(text));
     let (base, array) = match spelled.find('[') {
         Some(at) => (spelled[..at].trim().to_owned(), true),
         None => (spelled.clone(), false),

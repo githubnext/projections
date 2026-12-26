@@ -200,7 +200,9 @@ fn widens(from: &str, to: &str, array: bool) -> bool {
     let from = plain(from.trim_end_matches("[]"));
     let from = from.as_str();
     match to {
-        "text" | "character varying" | "bpchar" | "name" => STRINGS.contains(&from),
+        "text" | "character varying" | "bpchar" => STRINGS.contains(&from),
+        // A `name` holds 63 bytes: a cast to one truncates.
+        "name" => from == "name",
         "numeric" => EXACT.contains(&from),
         "double precision" => FLOATING.contains(&from),
         "timestamp without time zone" => TIMES.contains(&from),
@@ -259,10 +261,49 @@ fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
         // Where the exact type counts, only the cast PostgreSQL gives a string of no type (`pg_typeof('x')`).
         Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => !scope.exact || (target == "text" && !array),
         _ if scope.typed || !IMPLICIT.contains(&target.as_str()) => false,
-        Expr::Value(value) => !array && matches!(value.value, Value::Number(..)),
+        Expr::Value(value) => !array && matches!(&value.value, Value::Number(number, _) if exact(number, &target)),
         Expr::Array(items) => array && items.elem.iter().all(|item| matches!(bare(item, scope), Expr::Value(_))),
         _ => column_type(operand, scope).is_some_and(|from| widens(&from, &target, array)),
     }
+}
+
+/// The bits a `double precision` holds a whole number in exactly.
+const DOUBLE_MANTISSA_BITS: u32 = 53;
+/// The most digits after the point [`exact`] reads; a number with more is kept as written.
+const MOST_FRACTION_DIGITS: usize = 50;
+
+/// Whether the number written `number` keeps its value as a `target`: any as a `numeric`; as a `double precision`, one
+/// a double holds exactly (`1.5`, `9007199254740992`, not `0.1` or `9007199254740993`).
+fn exact(number: &str, target: &str) -> bool {
+    match target {
+        "numeric" => true,
+        "double precision" => exact_double(number),
+        _ => false,
+    }
+}
+
+/// Whether a double holds `number` exactly: a decimal `n / 10^k` is `(n / 5^k) / 2^k`, exact when `5^k` divides `n`
+/// and what's left, without its factors of two, fits the mantissa.
+fn exact_double(number: &str) -> bool {
+    if number.contains(['e', 'E']) {
+        return false;
+    }
+    let (whole, fraction) = number.split_once('.').unwrap_or((number, ""));
+    let fraction = fraction.trim_end_matches('0');
+    let Ok(digits) = format!("{whole}{fraction}").parse::<u128>() else {
+        return false;
+    };
+    if fraction.len() > MOST_FRACTION_DIGITS {
+        return false;
+    }
+    let fives = 5u128.checked_pow(fraction.len() as u32);
+    let Some(mut mantissa) = fives.filter(|fives| digits % fives == 0).map(|fives| digits / fives) else {
+        return false;
+    };
+    while mantissa > 0 && mantissa % 2 == 0 {
+        mantissa /= 2;
+    }
+    mantissa <= 1u128 << DOUBLE_MANTISSA_BITS
 }
 
 /// A number's kind, in the order PostgreSQL widens one to combine two (`integer + numeric` is `numeric`).
@@ -330,6 +371,18 @@ fn kind(expression: &Expr, scope: Scope) -> Option<Kind> {
         Expr::BinaryOp { left, op, right } if arithmetic(op) => Some(kind(left, scope)?.with(kind(right, scope)?)),
         _ => column_type(expression, scope).and_then(|data_type| Kind::of(&data_type)),
     }
+}
+
+fn comparison(op: &BinaryOperator) -> bool {
+    use BinaryOperator::{Eq, Gt, GtEq, Lt, LtEq, NotEq};
+    matches!(op, Eq | NotEq | Lt | LtEq | Gt | GtEq)
+}
+
+/// The kind of number two compared operands are compared in, when both are numbers and that's wider than an integer:
+/// PostgreSQL casts each to it (`big > 1::double precision` is `(big)::double precision > (1)::double precision`).
+fn compared(left: &Expr, right: &Expr, scope: Scope) -> Option<Kind> {
+    let kind = kind(left, scope)?.with(kind(right, scope)?);
+    (kind > Kind::Integer).then_some(kind)
 }
 
 fn arithmetic(op: &BinaryOperator) -> bool {
@@ -463,6 +516,14 @@ fn print(expression: &Expr, scope: Scope) -> String {
             };
             binary(&side(left), &op.to_string().to_lowercase(), &side(right))
         }
+        Expr::BinaryOp { left, op, right } if comparison(op) && compared(left, right, scope).is_some() => {
+            let kind = compared(left, right, scope).unwrap_or(Kind::Numeric);
+            binary(
+                &as_kind(left, kind, scope),
+                &op.to_string().to_lowercase(),
+                &as_kind(right, kind, scope),
+            )
+        }
         Expr::BinaryOp { left, op, right } => binary(&print(left, outside), &op.to_string().to_lowercase(), &print(right, outside)),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
@@ -486,7 +547,7 @@ fn print(expression: &Expr, scope: Scope) -> String {
             ..
         } => match bare(right, scope) {
             Expr::Array(array) => in_list(left, &array.elem, false, outside),
-            _ => fallback(expression),
+            _ => fallback(expression, scope.engine),
         },
         Expr::AllOp {
             left,
@@ -494,7 +555,7 @@ fn print(expression: &Expr, scope: Scope) -> String {
             right,
         } => match bare(right, scope) {
             Expr::Array(array) => in_list(left, &array.elem, true, outside),
-            _ => fallback(expression),
+            _ => fallback(expression, scope.engine),
         },
         // As PostgreSQL stores it; SQLite keeps it, and reads its value once (`tick() BETWEEN 0 AND 2` calls `tick()`
         // once, the two comparisons twice).
@@ -508,7 +569,16 @@ fn print(expression: &Expr, scope: Scope) -> String {
             }
         }
         Expr::Function(function) => {
-            let function_name = function.name.to_string().to_lowercase().replace('"', "");
+            let function_name = function
+                .name
+                .0
+                .iter()
+                .map(|part| {
+                    part.as_ident()
+                        .map_or_else(|| part.to_string().to_lowercase(), |ident| folded(ident, scope.engine))
+                })
+                .collect::<Vec<_>>()
+                .join(".");
             match &function.args {
                 FunctionArguments::None => function_name,
                 FunctionArguments::List(list) => {
@@ -525,10 +595,10 @@ fn print(expression: &Expr, scope: Scope) -> String {
                         .collect();
                     format!("{function_name}({})", arguments.join(", "))
                 }
-                FunctionArguments::Subquery(_) => fallback(expression),
+                FunctionArguments::Subquery(_) => fallback(expression, scope.engine),
             }
         }
-        _ => fallback(expression),
+        _ => fallback(expression, scope.engine),
     }
 }
 
@@ -602,19 +672,27 @@ fn literal(value: &Value) -> String {
     }
 }
 
-/// An expression [`print`] doesn't take apart (`CASE`, say), as sqlparser writes it but for case outside strings: its
-/// parentheses stay, since dropping them could make two that group differently compare the same, and so does every
-/// string's spacing.
-fn fallback(expression: &Expr) -> String {
+/// An expression [`print`] doesn't take apart (`CASE`, say), as sqlparser writes it but for case outside strings and,
+/// in PostgreSQL, quoted names (`"Flag"` isn't `flag`): its parentheses stay, since dropping them could make two that
+/// group differently compare the same, and so does every string's spacing.
+fn fallback(expression: &Expr, engine: Engine) -> String {
     let mut out = String::new();
-    let mut quoted = false;
+    let mut quote = None::<char>;
     for c in expression.to_string().chars() {
-        if c == '\'' {
-            quoted = !quoted;
-        }
-        match quoted {
+        let opening = quote.is_none() && matches!(c, '\'' | '"');
+        let kept = match quote {
+            Some('\'') => true,
+            Some(_) => engine == Engine::Postgres,
+            None => opening,
+        };
+        match kept {
             true => out.push(c),
             false => out.extend(c.to_lowercase()),
+        }
+        if opening {
+            quote = Some(c);
+        } else if quote == Some(c) {
+            quote = None;
         }
     }
     out
@@ -804,5 +882,41 @@ mod tests {
             crate::facts::identifier("\"Users\"", Engine::Sqlite),
             crate::facts::identifier("users", Engine::Sqlite)
         );
+    }
+
+    #[test]
+    fn truncating_and_inexact_casts_quoted_names_and_compared_kinds_count() {
+        let text = Types::from([("label".to_owned(), "text".to_owned()), ("big".to_owned(), "bigint".to_owned())]);
+        let on = |text_| canonical(text_, Engine::Postgres, &text);
+        // A `name` holds 63 bytes.
+        assert_ne!(on("length(label::name)"), on("length(label)"));
+        // 2^53 + 1 isn't a double.
+        assert_ne!(
+            postgres("9007199254740993::double precision = 9007199254740992"),
+            postgres("9007199254740993 = 9007199254740992")
+        );
+        assert_ne!(postgres("0.1::double precision = price"), postgres("0.1 = price"));
+        assert!(exact_double("9007199254740992") && exact_double("1.5") && !exact_double("0.1"));
+        // PostgreSQL compares a bigint and a double as doubles, and writes both casts.
+        assert_eq!(
+            on("((big)::double precision > (1)::double precision)"),
+            on("big > 1::double precision")
+        );
+        assert_ne!(on("big > 1::double precision"), on("big > 1"));
+        // A quoted name keeps its case, in a call and where the expression isn't taken apart.
+        assert_ne!(postgres("\"Adjust\"(a) > 0"), postgres("adjust(a) > 0"));
+        same("ADJUST(a) > 0", "adjust(a) > 0");
+        assert_ne!(
+            postgres("CASE WHEN \"Flag\" > 0 THEN 1 ELSE 0 END"),
+            postgres("CASE WHEN \"flag\" > 0 THEN 1 ELSE 0 END")
+        );
+        let sqlite = |text_| canonical(text_, Engine::Sqlite, &types());
+        assert_eq!(
+            sqlite("CASE WHEN \"Flag\" > 0 THEN 1 ELSE 0 END"),
+            sqlite("CASE WHEN \"flag\" > 0 THEN 1 ELSE 0 END")
+        );
+        assert_ne!(postgres_type("\"Mood\""), postgres_type("mood"));
+        assert_eq!(postgres_type("Mood"), postgres_type("mood"));
+        assert_eq!(postgres_type("INT4"), "integer");
     }
 }

@@ -1,0 +1,612 @@
+{
+ "metadata": {
+  "formatVersion": {
+   "major": 0,
+   "minor": 6,
+   "patch": 0
+  },
+  "generator": "Swift version 6.4.1 (swift-6.4.1-RELEASE)"
+ },
+ "module": {
+  "name": "Facade",
+  "platform": {
+   "architecture": "x86_64",
+   "environment": "gnu",
+   "vendor": "unknown",
+   "operatingSystem": {
+    "name": "linux"
+   }
+  }
+ },
+ "symbols": [
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:10Foundation14NSNotificationC4NameV6FacadeE14facadeDidStartAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name"
+   ],
+   "names": {
+    "title": "NSNotification.Name",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Name"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Notification",
+      "preciseIdentifier": "s:10Foundation12NotificationV"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Notification",
+     "preciseIdentifier": "s:10Foundation12NotificationV"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Extensions.swift",
+    "position": {
+     "line": 14,
+     "character": 0
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.type.property",
+    "displayName": "Type Property"
+   },
+   "identifier": {
+    "precise": "s:10Foundation14NSNotificationC4NameV6FacadeE14facadeDidStartAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name",
+    "facadeDidStart"
+   ],
+   "names": {
+    "title": "facadeDidStart",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "static"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "facadeDidStart"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Notification",
+      "preciseIdentifier": "s:10Foundation12NotificationV"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "static"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "facadeDidStart"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Notification",
+     "preciseIdentifier": "s:10Foundation12NotificationV"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+    }
+   ],
+   "accessLevel": "public",
+   "location": {
+    "uri": "file:///fixtures/reexports/package/Sources/Facade/Extensions.swift",
+    "position": {
+     "line": 15,
+     "character": 22
+    }
+   }
+  },
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE33NSHTTPCookieManagerCookiesChangedAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name"
+   ],
+   "names": {
+    "title": "NSNotification.Name",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Name"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "NSNotification",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "NSNotification",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.type.property",
+    "displayName": "Type Property"
+   },
+   "identifier": {
+    "precise": "s:10Foundation14NSNotificationC4NameV0A10NetworkingE33NSHTTPCookieManagerCookiesChangedAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name",
+    "NSHTTPCookieManagerCookiesChanged"
+   ],
+   "names": {
+    "title": "NSHTTPCookieManagerCookiesChanged",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "static"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "NSHTTPCookieManagerCookiesChanged"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Notification",
+      "preciseIdentifier": "s:10Foundation12NotificationV"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "static"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "NSHTTPCookieManagerCookiesChanged"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Notification",
+     "preciseIdentifier": "s:10Foundation12NotificationV"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation12NotificationV4Namea"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.extension",
+    "displayName": "Extension"
+   },
+   "identifier": {
+    "precise": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE29NSURLCredentialStorageChangedAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name"
+   ],
+   "names": {
+    "title": "NSNotification.Name",
+    "navigator": [
+     {
+      "kind": "identifier",
+      "spelling": "Name"
+     }
+    ],
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "extension"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "NSNotification",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "extension"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "NSNotification",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+    }
+   ],
+   "accessLevel": "public"
+  },
+  {
+   "kind": {
+    "identifier": "swift.type.property",
+    "displayName": "Type Property"
+   },
+   "identifier": {
+    "precise": "s:10Foundation14NSNotificationC4NameV0A10NetworkingE29NSURLCredentialStorageChangedAEvpZ",
+    "interfaceLanguage": "swift"
+   },
+   "pathComponents": [
+    "NSNotification",
+    "Name",
+    "NSURLCredentialStorageChanged"
+   ],
+   "names": {
+    "title": "NSURLCredentialStorageChanged",
+    "subHeading": [
+     {
+      "kind": "keyword",
+      "spelling": "static"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "keyword",
+      "spelling": "let"
+     },
+     {
+      "kind": "text",
+      "spelling": " "
+     },
+     {
+      "kind": "identifier",
+      "spelling": "NSURLCredentialStorageChanged"
+     },
+     {
+      "kind": "text",
+      "spelling": ": "
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "NSNotification",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC"
+     },
+     {
+      "kind": "text",
+      "spelling": "."
+     },
+     {
+      "kind": "typeIdentifier",
+      "spelling": "Name",
+      "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+     }
+    ]
+   },
+   "swiftExtension": {
+    "extendedModule": "Foundation",
+    "typeKind": "swift.struct"
+   },
+   "declarationFragments": [
+    {
+     "kind": "keyword",
+     "spelling": "static"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "keyword",
+     "spelling": "let"
+    },
+    {
+     "kind": "text",
+     "spelling": " "
+    },
+    {
+     "kind": "identifier",
+     "spelling": "NSURLCredentialStorageChanged"
+    },
+    {
+     "kind": "text",
+     "spelling": ": "
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "NSNotification",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC"
+    },
+    {
+     "kind": "text",
+     "spelling": "."
+    },
+    {
+     "kind": "typeIdentifier",
+     "spelling": "Name",
+     "preciseIdentifier": "s:10Foundation14NSNotificationC4NameV"
+    }
+   ],
+   "accessLevel": "public"
+  }
+ ],
+ "relationships": [
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:10Foundation14NSNotificationC4NameV6FacadeE14facadeDidStartAEvpZ",
+   "target": "s:10Foundation14NSNotificationC4NameV",
+   "targetFallback": "Foundation.NSNotification.Name"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:10Foundation14NSNotificationC4NameV6FacadeE14facadeDidStartAEvpZ",
+   "target": "s:e:s:10Foundation14NSNotificationC4NameV6FacadeE14facadeDidStartAEvpZ",
+   "targetFallback": "Foundation.NSNotification.Name"
+  },
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE33NSHTTPCookieManagerCookiesChangedAEvpZ",
+   "target": "s:10Foundation14NSNotificationC4NameV",
+   "targetFallback": "Foundation.NSNotification.Name"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:10Foundation14NSNotificationC4NameV0A10NetworkingE33NSHTTPCookieManagerCookiesChangedAEvpZ",
+   "target": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE33NSHTTPCookieManagerCookiesChangedAEvpZ",
+   "targetFallback": "Foundation.NSNotification.Name"
+  },
+  {
+   "kind": "extensionTo",
+   "source": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE29NSURLCredentialStorageChangedAEvpZ",
+   "target": "s:10Foundation14NSNotificationC4NameV",
+   "targetFallback": "Foundation.NSNotification.Name"
+  },
+  {
+   "kind": "memberOf",
+   "source": "s:10Foundation14NSNotificationC4NameV0A10NetworkingE29NSURLCredentialStorageChangedAEvpZ",
+   "target": "s:e:s:10Foundation14NSNotificationC4NameV0A10NetworkingE29NSURLCredentialStorageChangedAEvpZ",
+   "targetFallback": "Foundation.NSNotification.Name"
+  }
+ ]
+}

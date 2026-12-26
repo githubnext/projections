@@ -5,7 +5,8 @@
 //! `xcodebuild` or `swift-symbolgraph-extract`).
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Database`], each made by its factory:
-//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), and [`declarations`]
+//! [`graphs_stage`] ([`STAGE_GRAPHS`]) reads or dumps the symbol graphs and chooses the modules ([`Options`]), [`reexports`]
+//! ([`STAGE_REEXPORTS`]) leaves out what they re-export from outside the package, and [`declarations`]
 //! ([`STAGE_DECLARATIONS`]) converts their public symbols into `api/v0` declarations. A team's conventions are stages of its own: one before [`STAGE_DECLARATIONS`] can leave symbols out of
 //! the API (its underscored or `@_spi` declarations, say) or mark them; one after it can annotate the declarations.
 //! [`main`] runs a composition as an extractor.
@@ -24,13 +25,20 @@
 //! ```
 
 mod build;
+mod mangled;
 mod model;
 mod options;
 mod pipeline;
+mod punycode;
+mod reexported;
 
+pub use mangled::declaring_module;
 pub use model::{Sources, api};
 pub use options::{Graphs, Options, options};
-pub use pipeline::{Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, Stage, declarations, defaults, graphs_stage};
+pub use pipeline::{
+    Databases, Pipeline, STAGE_DECLARATIONS, STAGE_GRAPHS, STAGE_REEXPORTS, Stage, declarations, defaults, graphs_stage, reexports,
+};
+pub use reexported::leave_out_reexported;
 
 use anyhow::{Context as _, Result, anyhow, bail};
 use projections_extractor_sdk::{
@@ -62,6 +70,9 @@ pub struct Database<'c> {
     pub modules: BTreeSet<String>,
     /// Where the package's source files are, for evidence, by [`STAGE_GRAPHS`].
     pub sources: Sources,
+    /// The package's directory, relative to the repository (`inputs.packagePath`; `"."` for its root), by
+    /// [`STAGE_GRAPHS`]: the project's files outside it are none of the package's.
+    pub package: String,
     /// The extraction's entities and relationships, by [`STAGE_DECLARATIONS`].
     pub entities: Vec<Value>,
     pub relationships: Vec<Value>,
@@ -77,6 +88,7 @@ impl<'c> Database<'c> {
             graphs: vec![],
             modules: BTreeSet::new(),
             sources: Sources::default(),
+            package: ".".to_owned(),
             entities: vec![],
             relationships: vec![],
             metadata: Map::new(),
@@ -89,6 +101,9 @@ impl<'c> Database<'c> {
     /// or the graphs has none.
     pub fn read_graphs(&mut self, package: &str, graphs: &Graphs, modules: Option<&[String]>) -> Result<()> {
         options::check(package, graphs, modules)?;
+        // As the project's files are written (`./package/` is `package`), so it is compared with them.
+        let package = normalized_package(package);
+        let package = package.as_str();
         let (cx, root) = (self.cx, self.cx.root());
         let (imported, declared) = match graphs {
             Graphs::Imported(path) => (true, path.as_str()),
@@ -129,6 +144,77 @@ impl<'c> Database<'c> {
             absolute,
             base: base.to_owned(),
         };
+        self.package = package.to_owned();
+        Ok(())
+    }
+
+    /// The re-exports stage: leaves out of the graphs the declarations the package's modules re-export from outside the
+    /// package ([`leave_out_reexported`]), and declares each module they re-export from outside it as a `re-export` of
+    /// the module that re-exports it. The package's modules are every graph's when they were dumped here, since
+    /// SwiftPM writes none for dependencies. Imported graphs can hold its dependencies' too, so the package's are then
+    /// the modules read and those that declare something in the package's files (the project's under its directory,
+    /// never another package's beside it). Graphs imported without the package's sources (no Swift file but manifests
+    /// under its directory) can't tell, so every graph's module is the package's
+    /// and every location is in it; with its sources, a module that declares nothing there (a facade of re-exports
+    /// alone) is still the package's only when it was read.
+    pub fn separate_reexports(&mut self) -> Result<()> {
+        if self.graphs.is_empty() {
+            return Ok(());
+        }
+        // The package's own files: another package of the repository (a dependency beside it) is none of its.
+        let directory = self.package.trim_end_matches('/');
+        let files: BTreeSet<&str> = self
+            .cx
+            .files()?
+            .iter()
+            .map(String::as_str)
+            .filter(|file| matches!(directory, "" | ".") || file.strip_prefix(directory).is_some_and(|rest| rest.starts_with('/')))
+            .collect();
+        let sources = &self.sources;
+        let in_files = |uri: &str| project_file(uri, sources, &files);
+        let graphed: BTreeSet<String> = self
+            .graphs
+            .iter()
+            .filter_map(|graph| graph["module"]["name"].as_str().map(str::to_owned))
+            .collect();
+        // The modules that declare something the compiler located in the project's files, whichever graph holds it (a
+        // module whose own graph wasn't imported included).
+        let mut sourced = BTreeSet::new();
+        for symbol in self
+            .graphs
+            .iter()
+            .flat_map(|graph| graph["symbols"].as_array().into_iter().flatten())
+        {
+            if symbol["location"]["uri"].as_str().is_some_and(&in_files) {
+                sourced.extend(declaring_module(symbol));
+            }
+        }
+        let without_sources = !files.iter().any(|file| swift_source(file));
+        let (package, anywhere) = if sources.absolute.is_some() {
+            (graphed, false)
+        } else if without_sources {
+            (graphed, true)
+        } else {
+            (self.modules.union(&sourced).cloned().collect(), false)
+        };
+        let reexported = leave_out_reexported(&mut self.graphs, &package, |uri| anywhere || in_files(uri));
+        for (module, sources) in reexported.iter().filter(|(module, _)| self.modules.contains(*module)) {
+            for source in sources {
+                let id = format!("swift:{module}/import {source}");
+                self.entities.push(json!({
+                    "id": id,
+                    "kind": "re-export",
+                    "label": source,
+                    "data": {
+                        "signature": format!("@_exported import {source}"),
+                        "contract": {"declaration": "re-export", "term": "re-export", "visibility": "public", "source": source},
+                    },
+                    "confidence": "authoritative",
+                }));
+                self.relationships
+                    .push(projections_extractor_sdk::relationship("contains", &format!("swift:{module}"), &id));
+            }
+        }
         Ok(())
     }
 
@@ -333,6 +419,38 @@ fn dumped(
         wanted.iter().cloned().collect::<Vec<_>>().join(", ")
     ));
     Ok((graphs, libraries))
+}
+
+/// `package` (`inputs.packagePath`) as the project's files are written: no `.` or empty segment, and `"."` for the root.
+fn normalized_package(package: &str) -> String {
+    let segments: Vec<&str> = package.split('/').filter(|segment| !matches!(*segment, "" | ".")).collect();
+    if segments.is_empty() { ".".to_owned() } else { segments.join("/") }
+}
+
+/// Whether a project file is Swift source: a `.swift` file other than a package manifest (`Package.swift`, or a
+/// version-specific `Package@swift-5.9.swift`).
+fn swift_source(file: &str) -> bool {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    name.ends_with(".swift") && name != "Package.swift" && !name.starts_with("Package@swift")
+}
+
+/// Whether a symbol graph location's `uri` is one of the project's `files`: the package's directory as the compiler saw
+/// it, when it was dumped here, else any directory, for graphs generated elsewhere.
+fn project_file(uri: &str, sources: &Sources, files: &BTreeSet<&str>) -> bool {
+    let Some(path) = uri.strip_prefix("file://") else {
+        return false;
+    };
+    let Some(absolute) = sources.absolute.as_deref() else {
+        return path.match_indices('/').any(|(at, _)| files.contains(&path[at + 1..]));
+    };
+    let Some(relative) = path.strip_prefix(absolute).and_then(|relative| relative.strip_prefix('/')) else {
+        return false;
+    };
+    if sources.base.is_empty() || sources.base == "." {
+        files.contains(relative)
+    } else {
+        files.contains(format!("{}/{relative}", sources.base.trim_end_matches('/')).as_str())
+    }
 }
 
 /// The `symbolgraph` folder under a build directory.

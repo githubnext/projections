@@ -205,22 +205,40 @@ fn version(output: &str) -> Option<(u64, u64)> {
 }
 
 /// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-/// on disk, and, for a commit read from Git objects, its Git directory and the working tree holding it. No interpreter
-/// inside them runs ([`interpreter::resolve`]).
+/// on disk, and, for a commit read from Git objects, its Git directory, the working tree holding it and its linked
+/// worktrees. No interpreter inside them runs ([`interpreter::resolve`]).
 fn repositories(cx: &Context) -> Vec<PathBuf> {
     let repository = &cx.request()["repository"];
-    // A commit read from Git objects has no root or checkout: its Git directory, and the working tree holding it, are
-    // the repository's.
-    let git = repository["git"]["directory"].as_str().map(Path::new);
-    let working = git
-        .filter(|directory| directory.file_name().is_some_and(|name| name == ".git"))
-        .and_then(Path::parent);
-    ["root", "checkout"]
+    let mut directories: Vec<PathBuf> = ["root", "checkout"]
         .iter()
-        .filter_map(|key| repository[*key].as_str().map(Path::new))
-        .chain(git)
-        .chain(working)
-        .filter_map(|directory| directory.canonicalize().ok())
+        .filter_map(|key| repository[*key].as_str().map(PathBuf::from))
+        .collect();
+    // A commit read from Git objects has no root or checkout: its (common) Git directory, the working tree holding it
+    // and every linked worktree, one of which the run may have started in, are the repository's.
+    if let Some(git) = repository["git"]["directory"].as_str().map(Path::new) {
+        directories.push(git.to_path_buf());
+        if git.file_name().is_some_and(|name| name == ".git")
+            && let Some(working) = git.parent()
+        {
+            directories.push(working.to_path_buf());
+        }
+        directories.extend(linked_worktrees(git));
+    }
+    directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect()
+}
+
+/// The working trees of the Git directory `git`'s linked worktrees: each `worktrees/<name>/gitdir` names the `.git`
+/// file at the top of one.
+fn linked_worktrees(git: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(git.join("worktrees")) else {
+        return Vec::new();
+    };
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let named = std::fs::read_to_string(entry.path().join("gitdir")).ok()?;
+            entry.path().join(named.trim_end()).parent().map(Path::to_path_buf)
+        })
         .collect()
 }
 

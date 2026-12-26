@@ -138,3 +138,29 @@ fn an_interpreter_in_the_working_tree_of_the_git_directory_never_runs() {
     }
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn an_interpreter_in_a_linked_worktree_of_the_git_directory_never_runs() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (root, tree) = committed("linked-worktree", &fixtures().join("ledgerkit").join("v2"), ".");
+    // The run may start in a linked worktree, whose Git directory is the common one the request names.
+    let linked = root
+        .parent()
+        .unwrap()
+        .join(format!("{}-linked", root.file_name().unwrap().to_string_lossy()));
+    let _ = fs::remove_dir_all(&linked);
+    git(&root, &["worktree", "add", "-q", "--detach", &linked.display().to_string()]);
+    fs::create_dir_all(linked.join("bin")).unwrap();
+    let script = linked.join("bin/python3");
+    fs::write(&script, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", root.join("ran").display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let machine = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(std::iter::once(linked.join("bin")).chain(std::env::split_paths(&machine))).unwrap();
+    let cx = objects(&root, &tree, json!({})).with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]));
+    assert_eq!(testing::extract(&cx, collect).unwrap(), golden("ledgerkit-v2"));
+    assert!(!root.join("ran").exists());
+    fs::remove_dir_all(&linked).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}

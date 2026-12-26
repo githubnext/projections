@@ -47,8 +47,8 @@ def resolve(program: str, path: str | None, repositories: list[str]) -> str:
 
 def repositories(request: dict) -> list[str]:
     """The directories holding the examined repository, canonical: its root and the working checkout, where there are any
-    on disk, and, for a commit read from Git objects, which has neither, its Git directory and the working tree holding
-    it. No interpreter inside them runs (`resolve`)."""
+    on disk, and, for a commit read from Git objects, which has neither, its Git directory, the working tree holding it
+    and its linked worktrees, one of which the run may have started in. No interpreter inside them runs (`resolve`)."""
     repository = request.get("repository") or {}
     directories = [repository.get(key) for key in ("root", "checkout")]
     git = (repository.get("git") or {}).get("directory")
@@ -56,7 +56,23 @@ def repositories(request: dict) -> list[str]:
         directories.append(git)
         if os.path.basename(os.path.normpath(git)) == ".git":
             directories.append(os.path.dirname(os.path.normpath(git)))
+        directories.extend(_linked_worktrees(git))
     return [os.path.realpath(directory) for directory in directories if isinstance(directory, str) and os.path.exists(directory)]
+
+
+def _linked_worktrees(git: str) -> list[str]:
+    """The working trees of the Git directory `git`'s linked worktrees: each `worktrees/<name>/gitdir` names the `.git`
+    file at the top of one."""
+    worktrees = os.path.join(git, "worktrees")
+    found = []
+    for name in sorted(os.listdir(worktrees)) if os.path.isdir(worktrees) else []:
+        try:
+            with open(os.path.join(worktrees, name, "gitdir"), encoding="utf-8") as file:
+                named = file.read().strip()
+        except OSError:
+            continue
+        found.append(os.path.dirname(os.path.join(worktrees, name, named)))
+    return found
 
 
 def _inside(file: str, repositories: list[str]) -> bool:

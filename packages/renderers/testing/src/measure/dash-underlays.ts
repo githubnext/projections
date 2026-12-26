@@ -4,6 +4,7 @@ import type {DashUnderlay} from '../types.js'
 import {paintedDashes, sameCycle, type PaintedDashes} from './dash-pattern.js'
 import {dotted, focusRings, longestDash, strokeScale, transformScale} from './dashes.js'
 import {colorAlpha, describe, effectiveOpacity, px, visible, type OpacityCache} from './paint.js'
+import {offSystem} from './off-system.js'
 
 /** An SVG shape's stroke as it is painted: its outline on the page, its width there, and how opaque it is drawn. */
 interface PaintedStroke {
@@ -25,12 +26,13 @@ interface PaintedStroke {
   points?: DOMPoint[]
 }
 
-/** Every SVG shape in `root` that draws a stroke a reader sees, focus rings aside. */
+/** Every SVG shape in `root` that draws a stroke a reader sees, focus rings and subtrees off the design system aside. */
 function paintedStrokes(root: Element, cache: OpacityCache): PaintedStroke[] {
   const strokes: PaintedStroke[] = []
   const focusRing = focusRings(root)
+  const exempt = offSystem(root)
   for (const element of root.querySelectorAll('*')) {
-    if (!(element instanceof SVGGeometryElement) || focusRing(element) || !visible(element, cache)) continue
+    if (!(element instanceof SVGGeometryElement) || exempt(element) || focusRing(element) || !visible(element, cache)) continue
     const style = getComputedStyle(element)
     const width = px(style.strokeWidth) * transformScale(element, style)
     const opacity = effectiveOpacity(element, cache) * Number(style.strokeOpacity)

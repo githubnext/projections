@@ -211,6 +211,16 @@ export const edgeLabelMetrics = {
   baseline: 4,
   /** How many points a cubic adds to a route's chain (`Spline`): two handles and its end. */
   cubicStride: 3,
+  /**
+   * How steeply a route must run at a point, as the cosine of its way against the vertical, for a pill to hang from it
+   * there, its first letter on the line (`hangPoints`).
+   */
+  hangSteepness: 0.9,
+  /**
+   * How far past its box a pill placed off its run (`placeEdgeLabels`' second pass) keeps from every other line, in
+   * layout units: a border's width, so a pill drawn off its usual place never reads as touching another arrow.
+   */
+  borderClearance: 1,
 } as const
 
 /**

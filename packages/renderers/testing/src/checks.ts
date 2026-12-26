@@ -7,6 +7,8 @@
  * runs them in the same page from a test.
  */
 export {adviceChecks, checkTitles, checkDescriptions, allChecks, ownCraftChecks} from './checks/catalog.js'
+export {behaviorChecks, checkGroups, lookChecks} from './checks/groups.js'
+export type {CheckGroup, GroupCheck} from './checks/groups.js'
 export type {CheckDriver, CheckOptions} from './checks/catalog.js'
 export {declaredModes, runChecks, selectedChecks} from './checks/runner.js'
 export {ProbeUnanswered} from './checks/support.js'

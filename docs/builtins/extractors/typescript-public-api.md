@@ -82,15 +82,20 @@ other revision a sweep or comparison reads lacks the output too. Declare a
 prepare step that builds it in `.github/projections/environment.json` (see
 [Environments](../../runner/environments.md)), which runs in each revision's
 workspace with `--trust`, or map the package to its sources with
-`compilerOptions.paths`. Once a declared prepare step builds the package, the
-need is met for every revision and explore no longer lists it. A step builds it
-when its argument list runs `tsc` without `--noEmit`, or runs a `build` or
-`compile` task through npm, pnpm, Yarn, Bun, Turborepo, Nx or Lerna, either from
-the package's directory or above it, or for a selection (`--filter`,
-`--workspace`, `--scope`, `--projects`) that names the package or a pattern
-matching it. A selection by dependency (`pkg...`) or by change isn't resolved,
-and explore doesn't read a shell script (`sh -c`, `cmd /c`), so for those the
-need stays listed.
+`compilerOptions.paths`. The same goes for an entry of the tsconfig's
+`compilerOptions.types` (or one under its `typeRoots`) that names such a
+package, imported or not: the compiler fails the whole program when it can't
+find it (TS2688), and `compilerOptions.paths` doesn't map it, so only a build
+meets that need. When an extraction fails because it couldn't find a package's
+build output, its error says it needs a build rather than an install. Once a
+declared prepare step builds the package, the need is met for every revision and
+explore no longer lists it. A step builds it when its argument list runs `tsc`
+without `--noEmit`, or runs a `build` or `compile` task through npm, pnpm, Yarn,
+Bun, Turborepo, Nx or Lerna, either from the package's directory or above it, or
+for a selection (`--filter`, `--workspace`, `--scope`, `--projects`) that names
+the package or a pattern matching it. A selection by dependency (`pkg...`) or by
+change isn't resolved, and explore doesn't read a shell script (`sh -c`,
+`cmd /c`), so for those the need stays listed.
 
 Likewise, when a package's public API imports a file Git doesn't list, such as
 generated code that `.gitignore` leaves out (a Prisma client from
@@ -188,7 +193,9 @@ its tsconfig, and so does one that runs out of time.
   so they belong to no package: a root `package.json` that has a workspace
   package's name doesn't collide with it. Imports of referenced projects read
   their sources without a build; a solution tsconfig (`"files": []` with
-  `references`) covers those projects.
+  `references`) covers those projects. Options that make the compiler report on
+  its own work, such as `traceResolution` and `extendedDiagnostics`, are
+  ignored.
 - **The compiler.** Uses your repository's installed `typescript` package (5.x
   or 6.x, or an npm alias to one such as
   `"typescript": "npm:@typescript/typescript6@^6"`; TypeScript 7 projects also
@@ -197,10 +204,11 @@ its tsconfig, and so does one that runs out of time.
   doesn't bundle a compiler, so run your package manager install (`npm ci`)
   first. Third-party declarations come from your checkout's installed packages,
   while workspace source files always come from the revision being extracted.
-  With `--trust`, a past commit whose JavaScript lockfile differs from your
-  checkout's installs its own packages in a workspace, with scripts disabled, so
-  a package it imports that you no longer install still resolves; if that
-  install fails, it borrows your checkout's and is labelled approximate (see
+  With `--trust` and `--remote`, a past commit whose JavaScript lockfile differs
+  from your checkout's installs its own packages in a workspace, with scripts
+  disabled, so a package it imports that you no longer install still resolves;
+  without `--remote`, or if that install fails, it borrows your checkout's and
+  is labeled approximate (see
   [Node packages a commit installs itself](../../runner/environments.md#node-packages-a-commit-installs-itself)).
 
 Each export becomes an `export` entity (or `type` for interfaces and type
@@ -209,6 +217,18 @@ members, constructors, and index, call, or construct signatures. Overloads
 preserve the checker's order. Private members, `#private` fields, and function
 bodies are omitted; classes with private members are marked for nominal
 comparison without exposing those fields.
+
+When your tsconfig sets `stripInternal`, exports and members marked `@internal`
+are left out as the compiler leaves them out of the declaration files it emits
+(each by the `stripInternal` of the project emitting it), so removing one isn't
+a change: an export, or the `export { … }`, `export * as`, `export *` or
+`export import` statement that alone exports it, a class's or interface's
+member, signature or parameter property, and everything in a class, interface or
+namespace so marked. A subpath that still exports one publicly still reports it.
+Classes, namespaces of types and enums are described by what their declaration
+files keep. Merged declarations and overloads beside unmarked ones stay, as do
+members of type literals, object literals and declaration files. Without
+`stripInternal`, `@internal` declarations are part of the API.
 
 Exported types, declaration-file types, and types declared in another package
 (such as a sibling workspace package) appear by name in signatures, at any
@@ -219,23 +239,31 @@ their defaults are left out too, so `children: React.ReactElement` reads
 declared in your package expand in full up to 320 characters so their changes
 still show; longer ones use their name instead. Recursive types refer back to
 themselves by name. A module's, class's or enum's own type is written `typeof`
-it, such as `typeof globalThis`, never expanded. Members keyed by a symbol
-appear as that symbol, such as `[ Symbol . iterator ]`. Members read as their
-declarations do: `flag?: boolean`, `run?: () => void` and
-`handler?(event: string): void`, with the `undefined` an optional member or
-parameter adds left out unless the declaration writes it, and only names that
-aren't identifiers quoted (`"kebab-key": number`). An exported enum reads as its
-declaration does, `enum Level { Low = 0, High = 1 }` (with `const` or `declare`
-when the source has them), its members in source order with the values
-TypeScript gives them, so an added member shows where it was added. A type a
-declaration writes as an indexed access through a named type, such as
+it, such as `typeof globalThis`, never expanded. A type TypeScript can only name
+through one of your files, such as a namespace import's `typeof import(...)`, is
+written with that file's name alone (`typeof import("schemas")`), never its path
+on disk or the import attributes TypeScript adds for the module format, so the
+text is the same in every checkout. Members keyed by a symbol appear as that
+symbol, such as `[ Symbol . iterator ]`. Members read as their declarations do:
+`flag?: boolean`, `run?: () => void` and `handler?(event: string): void`, with
+the `undefined` an optional member or parameter adds left out unless the
+declaration writes it, and only names that aren't identifiers quoted
+(`"kebab-key": number`). An exported enum reads as its declaration does,
+`enum Level { Low = 0, High = 1 }` (with `const` or `declare` when the source
+has them), its members in source order with the values TypeScript gives them, so
+an added member shows where it was added. A type a declaration writes as an
+indexed access through a named type, such as
 `Options extends ClientOptions['options']`, is written that way rather than as
 the type at that key, so a change elsewhere in `ClientOptions` doesn't change
-every declaration that names it. Union members and object properties are written
-in text order, including inside conditional and mapped types, so an unrelated
-edit that changes the order TypeScript first meets types in doesn't reorder
-them. Intersection members keep their written order, because it decides which
-overload a call resolves to.
+every declaration that names it. A member a mapped type makes is written as the
+property it maps writes it only when the mapped type keeps that property's type
+(`Pick`, `Omit`, `Partial`); one the mapped type gives a type of its own, such
+as `{ [K in keyof Base]: string }`, is written as that type, even when the
+property's type is the same. Union members and object properties are written in
+text order, including inside conditional and mapped types, so an unrelated edit
+that changes the order TypeScript first meets types in doesn't reorder them.
+Intersection members keep their written order, because it decides which overload
+a call resolves to.
 
 Because IDs combine the package name, public subpath, and exported name, moving
 a declaration to another file produces no diff, while renaming an export shows
@@ -247,9 +275,15 @@ unresolved types reaching a signature, fail extraction rather than emitting
 Without `noImplicitAny`, a name imported from a module that resolves to
 JavaScript without declarations is `any`, as TypeScript types it, not
 unresolved, and so is indexing a type that has no index signature for the key
-(`this.args[index]` of an unconstrained `T`). Errors elsewhere, like a test
-whose dependency isn't installed, don't affect the API's types. Extraction still
-succeeds, printing a warning and listing them in its limitations.
+(`this.args[index]` of an unconstrained `T`). A type the compiler accepts
+unresolved because its declarations tell it to ignore the error (`@ts-ignore` or
+`@ts-expect-error`), as a dependency's do for an optional peer it may not have
+installed, doesn't fail extraction either: signatures write it by the name the
+declaration gives it, and the extraction warns and lists it in its limitations.
+A type that is unresolved only because `skipLibCheck` skips its declaration file
+still fails. Errors elsewhere, like a test whose dependency isn't installed,
+don't affect the API's types. Extraction still succeeds, printing a warning and
+listing them in its limitations.
 
 ### Export conditions
 
@@ -439,6 +473,11 @@ complete rule list.
   compiler, which can print an unchanged type differently. Comparing saved
   extractions produced by different TypeScript versions can add formatting
   noise, since compiler versions print some types differently.
+- A type the compiler accepts unresolved under `@ts-ignore` or
+  `@ts-expect-error` (an optional peer dependency that isn't installed) is
+  written by name, so a change to what it stands for isn't seen until that
+  dependency is installed. Where it is nested in another type, such as a type
+  argument, it is written as `any`.
 - Project references aren't built; the extractor reads their sources instead.
 - Conflicting definitions for the same export across format conditions (an
   `import` and a `require` source) fail rather than arbitrarily picking one—give
@@ -471,12 +510,12 @@ for how the compiler is located.
 The built-in is composable: it is composed from the public library
 `@githubnext/projections-sdk/extractors/typescript-public-api`. When your
 packages follow a convention about what is public that TypeScript doesn't
-record, such as a release tag policy (`@internal`, `@beta`), a barrel that is
-the only public way in, or generated clients that aren't your API, write it as a
-pass of your own and assemble it with the built-in's passes in a small typed
-program, run as a custom extractor, without forking the built-in. The items it
-keeps have the built-in's IDs, so `api-compatibility` compares them as it does
-the built-in's. See
+record, such as a release tag policy (`@beta`, or `@internal` without
+`stripInternal`), a barrel that is the only public way in, or generated clients
+that aren't your API, write it as a pass of your own and assemble it with the
+built-in's passes in a small typed program, run as a custom extractor, without
+forking the built-in. The items it keeps have the built-in's IDs, so
+`api-compatibility` compares them as it does the built-in's. See
 [Extending](../../../packages/extractors/typescript-public-api/README.md#extending).
 
 ## Build your own

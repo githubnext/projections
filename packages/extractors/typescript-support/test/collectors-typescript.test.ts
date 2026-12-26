@@ -98,6 +98,173 @@ test('public API resolves barrel aliases, overloads, classes, methods, generics 
   assert.ok(state.entities.every(node => !!node.evidence?.[0]?.source && !path.isAbsolute(node.evidence[0].source)))
   assert.ok(!(await canonicalize(state)).includes(context.input.repository.root))
 })
+for (const annotated of [true, false]) {
+  test(`compound callable exports expose ${annotated ? 'annotated' : 'inferred'} static members through aliases`, async t => {
+    const source = (members: boolean, parameter = 'string') => {
+      const publicType = members ? 'typeof Impl & { readonly Actions: typeof Action; Link?: typeof Action }' : 'typeof Impl'
+      const annotation = annotated ? `: ${publicType}` : ''
+      const properties = [...(members ? ['Actions: Action', 'Link: Action'] : []), ...(annotated ? ['Hidden: Action'] : [])]
+      return `
+        function Impl(props: { title: string }): string { return props.title }
+        function Action(href: ${parameter}): string { return String(href) }
+        const Container${annotation} = Object.assign(Impl, {${properties.join(', ')}});
+        export { Container as Widget };
+      `
+    }
+    const extract = async (members: boolean, parameter = 'string') =>
+      collectTypeScript(
+        await fixture(
+          t,
+          {'index.ts': 'export { Widget } from "./component.js";', 'component.ts': source(members, parameter)},
+          'typescript-public-api',
+        ),
+      )
+    const before = await extract(false)
+    const after = await extract(true)
+    const widget = after.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    assert.equal(stringData(widget, 'signature'), 'Widget(props: { title: string }): string')
+    assert.deepEqual(
+      after.entities
+        .filter(entity => entity.kind === 'member')
+        .map(entity => entity.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    for (const name of ['Actions', 'Link']) {
+      assert.ok(
+        after.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === `${widget.id}:static:${name}`),
+      )
+    }
+    const actions = after.entities.find(entity => entity.label === 'Actions')
+    const link = after.entities.find(entity => entity.label === 'Link')
+    assert.ok(actions && link)
+    assert.match(stringData(actions, 'signature'), /Actions: \(href: string\) => string/u)
+    if (annotated) {
+      assert.match(stringData(actions, 'signature'), /readonly Actions/u)
+      assert.match(stringData(link, 'signature'), /Link\?/u)
+    }
+    const added = await compareExtractions(before, after)
+    assert.equal(added.changed, true)
+    assert.deepEqual(
+      added.changes
+        .filter(change => change.collection === 'entities' && change.status === 'added')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const changed = await extract(true, 'number')
+    assert.deepEqual(modifiedLabels(await compareExtractions(after, changed), changed), new Set(['Actions', 'Link']))
+    const removed = await compareExtractions(after, before)
+    assert.deepEqual(
+      removed.changes
+        .filter(change => change.collection === 'entities' && change.status === 'removed')
+        .map(change => change.id)
+        .toSorted(),
+      [`${widget.id}:static:Actions`, `${widget.id}:static:Link`],
+    )
+    const typeOnly = await collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': 'export type { Widget } from "./component.js";', 'component.ts': source(true)},
+        'typescript-public-api',
+      ),
+    )
+    assert.equal(typeOnly.entities.find(entity => entity.label === 'Widget')?.kind, 'type')
+    assert.ok(!typeOnly.entities.some(entity => entity.kind === 'member'))
+  })
+}
+test('callable literal construct and index signatures are collected without a named property', async t => {
+  const extract = async (tag: boolean, construct: string | undefined, index: string | undefined) => {
+    const members = [
+      '(): void;',
+      ...(tag ? ['tag: string;'] : []),
+      ...(construct ? [`new (): {id: ${construct}};`] : []),
+      ...(index ? [`[key: string]: ${index};`] : []),
+    ]
+    return collectTypeScript(
+      await fixture(t, {'index.ts': `export declare const Widget: { ${members.join(' ')} };`}, 'typescript-public-api'),
+    )
+  }
+  for (const tag of [false, true]) {
+    const before = await extract(tag, '1', 'string')
+    const widget = before.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget)
+    for (const suffix of [':construct', ':index:string']) {
+      const id = `${widget.id}${suffix}`
+      assert.ok(
+        before.entities.some(entity => entity.id === id),
+        `${suffix} with tag=${tag}`,
+      )
+      assert.ok(before.relationships.some(edge => edge.kind === 'contains' && edge.from === widget.id && edge.to === id))
+    }
+    const constructorChange = await extract(tag, '2', 'string')
+    assert.ok(modifiedLabels(await compareExtractions(before, constructorChange), constructorChange).has('construct'))
+    const indexChange = await extract(tag, '1', 'string | number')
+    assert.ok(modifiedLabels(await compareExtractions(before, indexChange), indexChange).has('[string]'))
+  }
+  for (const [construct, index, suffix] of [
+    ['1', undefined, ':construct'],
+    [undefined, 'string', ':index:string'],
+  ] as const) {
+    const state = await extract(false, construct, index)
+    const widget = state.entities.find(entity => entity.label === 'Widget')
+    assert.ok(widget && state.entities.some(entity => entity.id === `${widget.id}${suffix}`))
+  }
+})
+
+test('callable exports omit library members while retaining source-authored compound properties and assigned statics', async t => {
+  const extract = async (libraryProperty: string) =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          'node_modules/component-library/package.json': JSON.stringify({name: 'component-library', types: './index.d.ts'}),
+          'node_modules/component-library/index.d.ts': `
+            export interface Context<T> {
+              (props: { value: T }): string;
+              readonly $$typeof: symbol;
+              Consumer: ${libraryProperty};
+              Provider: ${libraryProperty};
+              displayName?: string;
+            }
+            export declare function createContext<T>(value: T): Context<T>;
+            export interface Styled {
+              (props: { id: string }): string;
+              attrs: ${libraryProperty};
+              withConfig: ${libraryProperty};
+              styledComponentId: string;
+            }
+            export type Literal = ((props: { id: string }) => string) & {
+              attrs: ${libraryProperty};
+              [key: number]: ${libraryProperty};
+              new (value: ${libraryProperty}): {value: ${libraryProperty}};
+            };
+          `,
+          'index.ts': `
+            import {createContext, type Styled, type Literal} from "component-library";
+            export const ThemeContext = createContext("light");
+            export declare const StyledComponent: Styled;
+            export declare const LiteralComponent: Literal;
+            export const Compound = Object.assign(LiteralComponent, {Actions(href: string): string {return href}});
+            function Assigned(): string {return ""}
+            Assigned.Item = (value: string): string => value;
+            export {Assigned};
+          `,
+        },
+        'typescript-public-api',
+      ),
+    )
+  const before = await extract('string')
+  assert.deepEqual(
+    before.entities
+      .filter(entity => entity.kind === 'member')
+      .map(entity => entity.id)
+      .toSorted(),
+    ['ts-api:%40example%2Fapp:.:Assigned:static:Item', 'ts-api:%40example%2Fapp:.:Compound:static:Actions'],
+  )
+  assert.equal((await compareExtractions(before, await extract('number'))).changed, false)
+})
 test('moves, formatting, member/export reordering and implementation-only edits do not change API', async t => {
   const before = await fixture(t, {'index.ts': `export * from './old.js';`, 'old.ts': api}, 'typescript-public-api')
   const after = await fixture(
@@ -401,6 +568,142 @@ test('an indexed access through a named type is written as it is, so a change at
   const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
   assert.ok(!modified.some(label => ['getOptionsProp', 'connect', 'maybe', 'current'].includes(label ?? '')), modified.join(', '))
   assert.ok(modified.includes('options'), modified.join(', '))
+})
+test('a mapped member is written as its mapped type, not as the property it maps', async t => {
+  // Reported by @joefeser on #1667: `opts` kept its original annotation whatever the mapped value was.
+  const source = (value: string, kept: string) => `export interface ClientOptions { options: { timeout: number } }
+    export interface Base { opts: ClientOptions["options"]; count: number }
+    export type AllMapped = { [K in keyof Base]: ${value} };
+    export interface ExtMapped extends AllMapped {}
+    export interface Picked extends Pick<Base, "opts"> {}
+    export type KeptMapped = { [K in keyof Base]: ${kept} };
+    export interface ExtKept extends KeptMapped {}
+    export interface Named { name: ${value} }
+    export interface Labels { label: Named["name"] }
+    export interface ExtLabels extends Pick<{ [K in keyof Labels]: string }, "label"> {}
+    export interface A { opts: ClientOptions["options"] }
+    export interface B { opts: ClientOptions["options"] }
+    export type Both = A & B;
+    export interface Combined extends Both {}
+    export interface Paren extends Pick<{ [K in keyof Base]: Base[(K)] }, "opts"> {}
+    export interface Loose extends Pick<{ [K in keyof Base]?: ${value} }, "opts"> {}
+    export interface Ref extends Pick<{ [K in keyof Base]: ClientOptions["options"] }, "count"> {}
+    export type Boxed<T> = { [K in keyof Base]: T };
+    export interface ExtBoxed extends Pick<Boxed<ClientOptions["options"]>, "count"> {}
+    export interface Maybe { opts?: ClientOptions["options"] }
+    export interface Stripped extends Pick<{ [K in keyof Maybe]-?: ClientOptions["options"] | undefined }, "opts"> {}`
+  const extract = async (value: string, kept: string) =>
+    collectTypeScript(await fixture(t, {'index.ts': source(value, kept)}, 'typescript-public-api'))
+  const member = (extraction: Extraction, id: string) => extraction.entities.find(node => node.id.endsWith(id))
+  const typeText = (extraction: Extraction, id: string): Json | undefined => {
+    const contract = member(extraction, id)?.data?.contract
+    assert.ok(typeof contract === 'object' && contract !== null && !Array.isArray(contract), `a contract for ${id}`)
+    const type = contract.type
+    assert.ok(typeof type === 'object' && type !== null && !Array.isArray(type), `a contract type for ${id}`)
+    return type.text
+  }
+  const before = await extract('string', 'Base[K]')
+  const after = await extract('number', 'Base[K] | undefined')
+  assert.equal(typeText(before, ':ExtMapped:instance:opts'), 'string')
+  assert.equal(typeText(after, ':ExtMapped:instance:opts'), 'number')
+  assert.equal(stringData(member(after, ':ExtMapped:instance:opts'), 'signature'), 'opts: number')
+  assert.equal(typeText(after, ':ExtMapped:instance:count'), 'number')
+  // A member a mapped type keeps as its property declares it (`Pick`, `Omit`, `Partial`) is still written as declared.
+  assert.equal(typeText(after, ':Picked:instance:opts'), 'ClientOptions["options"]')
+  // An `undefined` the mapped type adds to a required member is its own, not the property's.
+  assert.equal(typeText(before, ':ExtKept:instance:opts'), 'ClientOptions["options"]')
+  assert.equal(stringData(member(after, ':ExtKept:instance:opts'), 'signature'), 'opts: undefined | { timeout: number }')
+  // An intersection's member whose declarations agree, and an index by the key in parentheses, are written as declared.
+  assert.equal(typeText(after, ':Combined:instance:opts'), 'ClientOptions["options"]')
+  assert.equal(typeText(after, ':Paren:instance:opts'), 'ClientOptions["options"]')
+  // A mapped type's own optional member leaves out the `undefined` its optionality adds, as its template doesn't write it.
+  assert.equal(stringData(member(after, ':Loose:instance:opts'), 'signature'), 'opts?: number')
+  // A mapped type's own template is written as it is, unless it writes a type parameter or a modifier changes its type.
+  assert.equal(typeText(after, ':Ref:instance:count'), 'ClientOptions["options"]')
+  assert.equal(typeText(after, ':ExtBoxed:instance:count'), '{ timeout: number }')
+  assert.equal(typeText(after, ':Stripped:instance:opts'), '{ timeout: number }')
+  // A type the mapped type gives is its own, even one the property's type happens to be: `label` stays `string`.
+  assert.equal(typeText(before, ':ExtLabels:instance:label'), 'string')
+  assert.equal(typeText(after, ':ExtLabels:instance:label'), 'string')
+  const modified = [...modifiedLabels(await compareExtractions(before, after), after)]
+  assert.ok(modified.includes('opts') && modified.includes('count') && !modified.includes('label'), modified.join(', '))
+  // With exact optional property types, an `undefined` a mapped type removes is the member's to lose, not optionality's.
+  const exact = await collectTypeScript(
+    await fixture(
+      t,
+      {
+        'package.json': JSON.stringify({name: 'exact', types: './index.ts'}),
+        'tsconfig.json': JSON.stringify({
+          compilerOptions: {strict: true, exactOptionalPropertyTypes: true, types: []},
+          include: ['index.ts'],
+        }),
+        'index.ts': `export interface ClientOptions { options: { timeout: number } }
+          export interface Base { opts?: ClientOptions["options"] | undefined }
+          export interface Defined extends Pick<{ [K in keyof Base]: Exclude<Base[K], undefined> }, "opts"> {}
+          export interface Kept extends Partial<Base> {}
+          export interface Present { req: ClientOptions["options"] }
+          export interface Widened extends Pick<{ [K in keyof Present]?: string | undefined }, "req"> {}`,
+      },
+      'typescript-public-api',
+    ),
+  )
+  assert.equal(stringData(member(exact, ':Defined:instance:opts'), 'signature'), 'opts?: { timeout: number }')
+  assert.equal(stringData(member(exact, ':Kept:instance:opts'), 'signature'), 'opts?: ClientOptions["options"] | undefined')
+  assert.equal(stringData(member(exact, ':Widened:instance:req'), 'signature'), 'req?: string | undefined')
+})
+test('a mapped member keeps a name TypeScript is told to ignore only while the mapped type keeps its type', async t => {
+  const source = [
+    '// @ts-ignore `first-addon` may not be installed',
+    'import type {First} from "first-addon";',
+    '// @ts-ignore `second-addon` may not be installed',
+    'import type {Second} from "second-addon";',
+    'export interface Base {',
+    '  opts: First;',
+    '  maybe?: First;',
+    '  either: First | undefined;',
+    '  // @ts-ignore `Gone` is declared by an add-on',
+    '  gone: Gone | undefined;',
+    '}',
+    'export interface Other { opts: Second; maybe?: Second; either: Second | undefined; gone: Second | undefined }',
+    'export interface Kept extends Partial<Base> {}',
+    'export interface Chained extends Pick<Partial<Base>, "opts" | "gone"> {}',
+    'export interface Swapped extends Pick<{ [K in keyof Base]: Second }, "opts" | "maybe"> {}',
+    'export interface Widened extends Pick<{ [K in keyof Base]: Second | undefined }, "either" | "gone"> {}',
+    'export interface Indexed extends Pick<{ [K in keyof Base]: Other[K] }, "opts" | "either"> {}',
+    'export interface Resolved { opts: string; maybe?: string }',
+    'export interface ToSecond extends Pick<{ [K in keyof Resolved]: Second }, "opts" | "maybe"> {}',
+    'export type Wrap<T> = { [K in keyof Resolved]: T };',
+    'export interface ExtWrap extends Pick<Wrap<Second>, "opts"> {}',
+    'export interface Also { opts: First; maybe?: Second }',
+    'export type Merged = Partial<Base> & Partial<Also>;',
+    'export interface Combined extends Pick<Merged, "opts" | "maybe"> {}',
+  ].join('\n')
+  const extraction = await collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  const signatures = (name: string): string[] =>
+    extraction.entities.filter(node => node.id.includes(`:${name}:instance:`)).map(node => stringData(node, 'signature'))
+  // Through `Partial` and `Pick`, alone or chained, each member's type is its property's, written by its name.
+  assert.deepEqual(signatures('Kept').toSorted(), [
+    'either?: First | undefined',
+    'gone?: Gone | undefined',
+    'maybe?: First',
+    'opts?: First',
+  ])
+  assert.deepEqual(signatures('Chained').toSorted(), ['gone?: Gone | undefined', 'opts?: First'])
+  // The checker's error type stands for every reference that didn't resolve: a mapped type's `Second`, or another type's
+  // property it indexes, is not the property's `First` or `Gone`, alone, with `undefined` or through a `Pick`.
+  // A mapped type's own template names what it writes, judged where it writes it, over a property that resolves too.
+  assert.deepEqual(signatures('Swapped').toSorted(), ['maybe?: Second', 'opts: Second'])
+  assert.deepEqual(signatures('ToSecond').toSorted(), ['maybe?: Second', 'opts: Second'])
+  assert.deepEqual(signatures('ExtWrap'), ['opts: Second'])
+  // An intersection's member keeps a name its properties all write from the same import, and no one name of several.
+  const combined = signatures('Combined').toSorted()
+  assert.equal(combined[1], 'opts?: First')
+  assert.doesNotMatch(combined[0] ?? '', /First|Second/u)
+  for (const name of ['Swapped', 'Widened', 'Indexed']) {
+    const written = signatures(name)
+    assert.equal(written.length, 2, name)
+    for (const signature of written) assert.doesNotMatch(signature, /First|Gone/u, `${name}: ${signature}`)
+  }
 })
 test('meaningful signatures, overloads and reachable type shapes change API', async t => {
   const before = await fixture(t, {'index.ts': api}, 'typescript-public-api')
@@ -1720,7 +2023,8 @@ test('unsafe paths and symlinks leaving the repository are rejected; symlinks in
   await symlink(path.join(outside.input.repository.root, 'secret.ts'), path.join(root, 'escape.ts'))
   await assert.rejects(collectTypeScript({...context, files: [...context.files, 'escape.ts']}), /symlinks that leave the repository/u)
 })
-test('a materialized revision reads installed dependencies from the checkout, and workspace packages from the revision', async t => {
+/** A materialized revision of an npm workspace, without `node_modules`, and the user's checkout of it, installed. */
+async function materializedWithCheckout(t: TestContext): Promise<{context: Fixture; checkout: string}> {
   const workspace = {
     'package.json': JSON.stringify({name: 'workspace', private: true, workspaces: ['packages/*']}),
     'packages/shapes/package.json': JSON.stringify({name: '@acme/shapes', type: 'module', exports: {'.': {types: './src/index.ts'}}}),
@@ -1736,7 +2040,7 @@ test('a materialized revision reads installed dependencies from the checkout, an
         include: ['src/**/*.ts'],
       }),
       'packages/client/src/index.ts':
-        'import type {Shape} from "@acme/shapes"; import type {Money} from "money"; export function price(shape: Shape, rate: Money, side: keyof Shape): Money { return {...rate, amount: rate.amount * shape[side]} }',
+        'import type {Shape} from "@acme/shapes"; import type {Money} from "@acme/money"; export function price(shape: Shape, rate: Money, side: keyof Shape): Money { return {...rate, amount: rate.amount * shape[side]} }',
       'packages/shapes/src/index.ts': 'export interface Shape { width: number; height: number }',
     },
     'typescript-public-api',
@@ -1749,14 +2053,17 @@ test('a materialized revision reads installed dependencies from the checkout, an
   for (const [file, text] of Object.entries({
     ...workspace,
     'packages/shapes/src/index.ts': 'export interface Shape { width: number }',
-    'node_modules/money/package.json': JSON.stringify({name: 'money', types: './index.d.ts'}),
-    'node_modules/money/index.d.ts': 'export interface Money { amount: number; currency: string }',
+    'node_modules/@acme/money/package.json': JSON.stringify({name: '@acme/money', types: './index.d.ts'}),
+    'node_modules/@acme/money/index.d.ts': 'export interface Money { amount: number; currency: string }',
   })) {
     await mkdir(path.dirname(path.join(checkout, file)), {recursive: true})
     await writeFile(path.join(checkout, file), text)
   }
-  await mkdir(path.join(checkout, 'node_modules/@acme'), {recursive: true})
   await symlink(path.join(checkout, 'packages/shapes'), path.join(checkout, 'node_modules/@acme/shapes'), 'dir')
+  return {context, checkout}
+}
+test('a materialized revision reads installed dependencies from the checkout, and workspace packages from the revision', async t => {
+  const {context, checkout} = await materializedWithCheckout(t)
   const state = await collectTypeScript({...context, checkout})
   const price = state.entities.find(node => node.label === 'price')
   // `Shape` is the revision's (with `height`), `Money` the installed package's declaration; each is spelled by name.
@@ -1766,10 +2073,35 @@ test('a materialized revision reads installed dependencies from the checkout, an
   const outside = path.join(fixtureDirectory, `.outside-${randomUUID()}`)
   t.after(() => rm(outside, {recursive: true, force: true}))
   await mkdir(outside, {recursive: true})
-  await writeFile(path.join(outside, 'package.json'), JSON.stringify({name: 'money', types: './index.d.ts'}))
-  await rm(path.join(checkout, 'node_modules/money'), {recursive: true})
-  await symlink(outside, path.join(checkout, 'node_modules/money'), 'dir')
+  await writeFile(path.join(outside, 'package.json'), JSON.stringify({name: '@acme/money', types: './index.d.ts'}))
+  await rm(path.join(checkout, 'node_modules/@acme/money'), {recursive: true})
+  await symlink(outside, path.join(checkout, 'node_modules/@acme/money'), 'dir')
   await assert.rejects(collectTypeScript({...context, checkout}), /symlinks that leave the repository/u)
+})
+test("a revision lent the checkout's installed packages reads them as the checkout's, and no other link that leaves it", async t => {
+  const {context, checkout} = await materializedWithCheckout(t)
+  const root = context.input.repository.root
+  // As the runner lends them: a `node_modules` and `@acme` of the revision's own, each installed entry a link to the
+  // checkout's at the same path, and the workspace package's to the revision's own source.
+  await mkdir(path.join(root, 'node_modules/@acme'), {recursive: true})
+  await symlink(path.join(checkout, 'node_modules/typescript'), path.join(root, 'node_modules/typescript'), 'dir')
+  await symlink(path.join(checkout, 'node_modules/@acme/money'), path.join(root, 'node_modules/@acme/money'), 'dir')
+  await symlink(path.join(root, 'packages/shapes'), path.join(root, 'node_modules/@acme/shapes'), 'dir')
+  const signature = async (from: Fixture) =>
+    (await collectTypeScript({...from, checkout})).entities.find(node => node.label === 'price')?.data?.signature
+  // As without them: `Shape` is the revision's (with `height`), `Money` the installed package's.
+  assert.equal(await signature(context), 'price(shape: Shape, rate: Money, side: "height" | "width"): Money')
+  // In a workspace whose commit tracks files in that `node_modules`, they're lent beside them.
+  await writeFile(path.join(root, 'node_modules/README.md'), 'Tracked.')
+  execFileSync('git', ['init', '--quiet', '--template='], {cwd: root})
+  execFileSync('git', ['add', 'node_modules/README.md'], {cwd: root})
+  await writeFile(path.join(root, '.gitignore'), 'node_modules/@acme/\nnode_modules/typescript\n')
+  const workspace = {...context, input: {...context.input, repository: {...context.input.repository, mode: 'workspace' as const}}}
+  assert.equal(await signature(workspace), 'price(shape: Shape, rate: Money, side: "height" | "width"): Money')
+  // A link that leaves the revision for anything but the checkout's own entry at that path is still refused.
+  await rm(path.join(root, 'node_modules/@acme/money'))
+  await symlink(path.join(checkout, 'node_modules/@acme'), path.join(root, 'node_modules/@acme/money'), 'dir')
+  await assert.rejects(signature(context), /symlinks that leave the repository/u)
 })
 test('a workspace reads installed packages from the checkout it names, never packages earlier installs left there', async t => {
   const context = await fixture(
@@ -2364,6 +2696,83 @@ test('an unresolved type TypeScript reports no error for is named, with where it
     )
     return true
   })
+})
+test('an unresolved type a dependency tells TypeScript to ignore is extracted with a limitation, not a failure', async t => {
+  // A dependency's optional peer, imported under `@ts-ignore`: the compiler accepts it uninstalled, as a bundler's
+  // declarations do for an add-on its users may not install.
+  const devtools = [
+    '// @ts-ignore `devtools-addon` may not be installed',
+    'import type * as DevToolsNs from "devtools-addon/config";',
+    'export type DevToolsConfig = DevToolsNs.DevToolsConfig;',
+  ]
+  const dependency = {
+    'node_modules/bundler/package.json': JSON.stringify({name: 'bundler', types: './index.d.ts'}),
+    'node_modules/bundler/devtools.d.ts': devtools.join('\n'),
+    'node_modules/bundler/index.d.ts': [
+      'import type {DevToolsConfig} from "./devtools.js";',
+      'export interface UserConfig {',
+      '  root?: string;',
+      '  devtools?: boolean | DevToolsConfig;',
+      '  // @ts-expect-error `Inspector` is declared by an add-on too',
+      '  inspector?: Inspector;',
+      '}',
+    ].join('\n'),
+  }
+  const library = (source: string): Record<string, string> => ({
+    ...dependency,
+    'package.json': JSON.stringify({name: 'site', types: './index.ts'}),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
+      include: ['index.ts'],
+    }),
+    'index.ts': source,
+  })
+  const source = [
+    'import type {UserConfig} from "bundler";',
+    'export interface SiteConfig extends Omit<UserConfig, "root"> { site?: string }',
+    'export declare function defineConfig(config: SiteConfig): SiteConfig;',
+    '// @ts-ignore `theme-addon` may not be installed',
+    'import type {Theme, makeTheme} from "theme-addon";',
+    'export type SiteTheme = Theme;',
+    'export declare const theme: Theme;',
+    'export declare const made: typeof makeTheme<string>;',
+    '// @ts-ignore a generated file that may not exist',
+    'export declare const far: import("/nonexistent/private/types").Far;',
+  ].join('\n')
+  const extraction = await collectTypeScript(await fixture(t, library(source), 'typescript-public-api'))
+  const signature = (label: string): string =>
+    stringData(
+      extraction.entities.find(entity => entity.label === label),
+      'signature',
+    )
+  // Written by name, as declared, rather than as the `any` the checker makes of it.
+  assert.equal(signature('devtools'), 'devtools?: DevToolsConfig | boolean')
+  assert.equal(signature('inspector'), 'inspector?: Inspector')
+  assert.equal(signature('SiteTheme'), 'type SiteTheme = Theme')
+  assert.equal(signature('theme'), 'theme: Theme')
+  assert.equal(signature('made'), 'made: typeof makeTheme<string>')
+  // One named by an absolute path is written by its file's name, never the host path, in its signature and limitation.
+  assert.equal(signature('far'), 'far: import("types").Far')
+  const limitations = JSON.stringify(extraction.metadata?.limitations)
+  assert.ok(!limitations.includes('/nonexistent'), limitations)
+  assert.match(limitations, /\x60import\(\\"types\\"\)\.Far\x60 \(index\.ts:10\)/u)
+  assert.match(
+    limitations,
+    /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\), \x60Inspector\x60 \(node_modules\/bundler\/index\.d\.ts:6\)/u,
+  )
+  assert.equal(extraction.warnings?.length, 1)
+  // The same name without the comment is an error TypeScript only skips, so it still fails the extraction.
+  const reported = {...library(source), 'node_modules/bundler/devtools.d.ts': devtools.slice(1).join('\n')}
+  await assert.rejects(
+    collectTypeScript(await fixture(t, reported, 'typescript-public-api')),
+    /\x60DevToolsConfig\x60 \(node_modules\/bundler\/index\.d\.ts:4\)/u,
+  )
+  // Nor does a name that doesn't resolve, written as an argument of an accepted one, pass as accepted.
+  const argument = library(`${source}\nexport declare const wrapped: Theme<Unknown>;`)
+  await assert.rejects(
+    collectTypeScript(await fixture(t, argument, 'typescript-public-api')),
+    /didn't resolve: \x60Unknown\x60 \(index\.ts:11\)/u,
+  )
 })
 test('a failure says to generate an ungenerated client or a file imported by path, and to install only a missing package', async t => {
   const context = await fixture(
@@ -3246,6 +3655,101 @@ test('shadowed generic type parameters preserve outer versus inner binding ident
   assert.equal(comparison.changed, true)
   assert.deepEqual([...modifiedLabels(comparison, after)], ['shadow'])
 })
+test('composite shadow bindings distinguish inferred outer and inner type parameters', async t => {
+  const cases = {
+    keys: 'keyof T',
+    indexed: 'T["a"]',
+    conditional: 'T extends string ? 1 : 2',
+    mapped: '{ [K in keyof T]: T[K] }',
+    object: '{ T: keyof T; label: "T" }',
+  }
+  const collect = async (result: string) => {
+    const members = Object.entries(cases).map(
+      ([name, type]) => `
+      ${name}Field!: ${type};
+      ${name}<T extends { a: string }>(inner: ${type}) { return ${result || `this.${name}Field`}; }
+    `,
+    )
+    const source = `export class Outer<T extends { a: string }> { ${members.join('\n')} }`
+    return collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  }
+  const before = await collect('')
+  const after = await collect('inner')
+  const signature = (state: Extraction, name: string) =>
+    stringData(
+      state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`)),
+      'signature',
+    )
+  for (const name of Object.keys(cases)) {
+    assert.match(signature(before, name), /T#1/u, name)
+    assert.doesNotMatch(signature(after, name), /T#1/u, name)
+  }
+  assert.match(signature(before, 'object'), /T: keyof T#1; label: "T"/u)
+  assert.deepEqual(new Set(modifiedLabels(await compareExtractions(before, after), after)), new Set(Object.keys(cases)))
+})
+test('inferred composite types count their own shadowing binders', async t => {
+  const collect = async (outer: boolean) => {
+    const source = `
+      declare function mapped<U, V>(u: U, v: V): { [T in keyof U]: V };
+      declare function keys<U>(u: U): { [T in keyof U]: T };
+      declare function inferred<U, V>(u: U, v: V): U extends (infer T)[] ? ${outer ? 'V' : 'T'} : V;
+      declare function callable<U, V>(u: U, v: V): U extends string ? <T>(x: T) => ${outer ? 'V' : 'T'} : never;
+      export class Outer<T> {
+        value!: T;
+        map<U>(u: U) { return ${outer ? 'mapped(u, this.value)' : 'keys(u)'}; }
+        double<T, U>(u: U, v: T) { return mapped(u, ${outer ? 'this.value' : 'v'}); }
+        infer<U>(u: U) { return inferred(u, this.value); }
+        fn<U>(u: U) { return callable(u, this.value); }
+      }`
+    return collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  }
+  const before = await collect(true)
+  const after = await collect(false)
+  const signature = (state: Extraction, name: string) =>
+    stringData(
+      state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`)),
+      'signature',
+    )
+  assert.match(signature(before, 'map'), /\[T in keyof U\]: T#1;/u)
+  assert.match(signature(before, 'double'), /\[T in keyof U\]: T#2;/u)
+  assert.match(signature(after, 'double'), /\[T in keyof U\]: T#1;/u)
+  assert.match(signature(before, 'infer'), /\? T#1 : T$/u)
+  assert.match(signature(before, 'fn'), /<T>\(x: T\) => T#1 : never$/u)
+  for (const name of ['map', 'infer', 'fn']) assert.doesNotMatch(signature(after, name), /T#1/u)
+  assert.deepEqual(new Set(modifiedLabels(await compareExtractions(before, after), after)), new Set(['map', 'double', 'infer', 'fn']))
+})
+test('mapped constraints and nested infer declarations preserve the enclosing binding', async t => {
+  const collect = async (outer: boolean) => {
+    const result = outer ? 'V' : 'T'
+    const source = `
+      declare function mapped<U, V>(u: U, v: V): { [T in keyof U]: V };
+      declare function constrained<U, V>(u: U, v: V): U extends Promise<infer A extends Promise<infer T>> ? ${result} : never;
+      declare function nested<U, W, V>(u: U, w: W, v: V): U extends (W extends string ? (infer T)[] : never) ? ${result} : never;
+      declare function isolated<U, V>(u: U, v: V): U extends (infer T)[] ? U extends [infer T] ? V : V : V;
+      export class Outer<T> {
+        value!: T;
+        map() { return mapped(this.value, this.value); }
+        constrained<U>(u: U) { return constrained(u, this.value); }
+        nested<U, W>(u: U, w: W) { return nested(u, w, this.value); }
+        isolated<U>(u: U) { return isolated(u, this.value); }
+      }`
+    return collectTypeScript(await fixture(t, {'index.ts': source}, 'typescript-public-api'))
+  }
+  const before = await collect(true)
+  const after = await collect(false)
+  const signature = (state: Extraction, name: string) =>
+    stringData(
+      state.entities.find(node => node.id.endsWith(`:Outer:instance:${name}`)),
+      'signature',
+    )
+  assert.match(signature(before, 'map'), /\[T in keyof T#1\]: T#1;/u)
+  assert.match(signature(before, 'isolated'), /\? T#2 : T#1 : T$/u)
+  for (const name of ['constrained', 'nested']) {
+    assert.match(signature(before, name), /\? T#1 : never$/u)
+    assert.match(signature(after, name), /\? T : never$/u)
+  }
+  assert.deepEqual(new Set(modifiedLabels(await compareExtractions(before, after), after)), new Set(['constrained', 'nested']))
+})
 test('readonly arrays of shadowed generic type parameters keep readonly and inner/outer identity', async t => {
   const source = (modifier: string) =>
     [
@@ -3295,4 +3799,117 @@ test('readonly arrays of shadowed generic type parameters keep readonly and inne
   const comparison = await compareExtractions(readonlyState, mutableState)
   assert.equal(comparison.changed, true)
   assert.deepEqual(modifiedLabels(comparison, mutableState), new Set(['outerArray', 'outerItems', 'shadowArrays']))
+})
+test('type-only re-exports of merged interface or type alias and value exports drop the value side', async t => {
+  const inner = [
+    'export interface NumCompanion { a: string }',
+    'export const NumCompanion = 1;',
+    'export interface ObjCompanion { readonly id: string }',
+    'export const ObjCompanion = { create(id: string): ObjCompanion { return { id }; } };',
+    'export type AliasConst = { a: string };',
+    'export const AliasConst = 1;',
+    'export type AliasObj = { readonly id: string };',
+    'export const AliasObj = { make(id: string): AliasObj { return { id }; } };',
+    'export type AliasFn = { readonly id: string };',
+    'export function AliasFn(id: string): AliasFn { return { id }; }',
+    'export function run(x: string): string { return x; }',
+    'export namespace run { export const version = 1; }',
+    'export interface PureInterface { a: string }',
+    'export type PureAlias = { a: string };',
+  ].join('\n')
+  const runCase = async (index: string) =>
+    collectTypeScript(await fixture(t, {'inner.ts': inner, 'index.ts': index}, 'typescript-public-api'))
+
+  const runtime = await runCase(
+    'export { NumCompanion, ObjCompanion, AliasConst, AliasObj, AliasFn, run, PureInterface, PureAlias } from "./inner";\n',
+  )
+  const typeOnlyNamed = await runCase(
+    'export type { NumCompanion, ObjCompanion, AliasConst, AliasObj, AliasFn, run, PureInterface, PureAlias } from "./inner";\n',
+  )
+  const typeOnlyStar = await runCase('export type * from "./inner";\n')
+
+  // Runtime export preserves value sides for both interfaces and type aliases.
+  assert.equal(runtime.entities.find(node => node.label === 'NumCompanion')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':NumCompanion:value')),
+      'signature',
+    ),
+    'static value: 1',
+  )
+  assert.equal(runtime.entities.find(node => node.label === 'ObjCompanion')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':ObjCompanion:static:create')),
+      'signature',
+    ),
+    'static create(id: string): ObjCompanion',
+  )
+  assert.equal(runtime.entities.find(node => node.label === 'AliasConst')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':AliasConst:value')),
+      'signature',
+    ),
+    'static value: 1',
+  )
+  assert.equal(runtime.entities.find(node => node.label === 'AliasObj')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':AliasObj:static:make')),
+      'signature',
+    ),
+    'static make(id: string): AliasObj',
+  )
+  assert.equal(runtime.entities.find(node => node.label === 'AliasFn')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':AliasFn:static-call')),
+      'signature',
+    ),
+    'static (id: string): AliasFn',
+  )
+  assert.equal(runtime.entities.find(node => node.label === 'run')?.kind, 'export')
+  assert.equal(
+    stringData(
+      runtime.entities.find(node => node.id.endsWith(':run:static:version')),
+      'signature',
+    ),
+    'static readonly version: 1',
+  )
+
+  // Both `export type { ... }` and `export type *` omit every companion value/static/call while keeping the type side.
+  for (const state of [typeOnlyNamed, typeOnlyStar]) {
+    for (const name of ['NumCompanion', 'ObjCompanion', 'AliasConst', 'AliasObj', 'AliasFn', 'run', 'PureInterface', 'PureAlias']) {
+      assert.equal(state.entities.find(node => node.label === name)?.kind, 'type', name)
+    }
+    assert.ok(state.entities.some(node => node.id.endsWith(':NumCompanion:instance:a')))
+    assert.ok(state.entities.some(node => node.id.endsWith(':ObjCompanion:instance:id')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':NumCompanion:value')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':ObjCompanion:static:create')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':AliasConst:value')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':AliasObj:static:make')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':AliasFn:static-call')))
+    assert.ok(!state.entities.some(node => node.id.endsWith(':run:static:version')))
+  }
+
+  // Switching from `export { ... }` to `export type { ... }` reports every removed value surface.
+  const comparison = await compareExtractions(runtime, typeOnlyNamed)
+  assert.equal(comparison.changed, true)
+  const removed = comparison.changes
+    .filter(change => change.collection === 'entities' && change.status === 'removed')
+    .flatMap(change => change.before)
+  for (const suffix of [
+    ':NumCompanion:value',
+    ':ObjCompanion:static:create',
+    ':AliasConst:value',
+    ':AliasObj:static:make',
+    ':AliasFn:static-call',
+    ':run:static:version',
+  ]) {
+    assert.ok(
+      removed.some(entityId => entityId.endsWith(suffix)),
+      `expected removed ${suffix}`,
+    )
+  }
 })

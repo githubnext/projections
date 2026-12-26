@@ -3,6 +3,7 @@ import type {ContentTop, EntityLabels, EntitySample, EntityText, IdentifierMeasu
 import {canvasContext, visuallyHidden, effectiveOpacity, visible, describe, paintOf, type OpacityCache} from './paint.js'
 import {hiddenWithin, outOfViewStatus} from './in-view.js'
 import {opacityQuoteScale, proportionalReported, quotedWords, roughPxQuoteScale, stagePadding} from '../constants.js'
+import {offSystem} from './off-system.js'
 
 /** Every visible entity element, as painted. */
 export function entitySamples(root: Element = document.body): EntitySample[] {
@@ -119,8 +120,9 @@ export function identifierFonts(root: Element = document.body): IdentifierMeasur
   let count = 0
   const rendering = context?.textRendering
   if (context) context.textRendering = 'geometricPrecision'
+  const exempt = offSystem(root)
   for (const element of root.querySelectorAll('[data-projections-identifier]')) {
-    if (!visible(element) || !element.textContent.trim()) continue
+    if (exempt(element) || !visible(element) || !element.textContent.trim()) continue
     count++
     const style = getComputedStyle(element)
     if (!context) continue

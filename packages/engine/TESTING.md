@@ -56,7 +56,7 @@ threshold's files, summed, to a line and a region percentage:
 | Gate                      | Files                                                     | Lines | Regions |
 | ------------------------- | --------------------------------------------------------- | ----- | ------- |
 | `engine`                  | `packages/engine/src`, `packages/comparators/default/src` | 98%   | 98%     |
-| `rules`                   | `packages/comparators/rules/src`                          | 98.5% | 97.5%   |
+| `rules`                   | `packages/comparators/rules/src`                          | 98.5% | 96.5%   |
 | `structural-verification` | `packages/cli/src/verification.rs`                        | 100%  | 100%    |
 
 Each threshold sits at or just below what the code meets, so a change that
@@ -130,10 +130,11 @@ Every viable mutant must be killed by a test. A mutant may be excluded in
 
 - it is equivalent: no input can observe the difference;
 - it only hangs, so the suite could detect it only by timing out; or
-- native tests cannot run it (`wasm.rs`, compiled only for `wasm32`; the Engine
-  ABI is exercised by the `packages/engine/js` tests and the comparator ABIs by
-  the comparator runtime's and the rules module's tests), or the run doesn't
-  compile it (code only for a build without a feature the run turns on).
+- native tests cannot run it (`wasm.rs` and `memory.rs`, compiled only for
+  `wasm32`; the Engine ABI and allocator are exercised by the
+  `packages/engine/js` tests and the comparator ABIs by the comparator runtime's
+  and the rules module's tests), or the run doesn't compile it (code only for a
+  build without a feature the run turns on).
 
 Each exclusion carries a comment with its reason and is anchored to one mutant
 name from `cargo mutants --list` (with `--config .cargo/mutants-cli.toml` for

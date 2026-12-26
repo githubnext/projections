@@ -1038,7 +1038,7 @@ fn native_nuget_restores_a_windows_only_project_on_any_operating_system() {
     );
 }
 
-/// Direct function pointer overloads retain distinct IDs when reordered or extracted alone.
+/// Function pointer overloads retain distinct symbol and containment IDs regardless of declaration order.
 #[test]
 fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
     if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
@@ -1049,11 +1049,15 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
     let scratch = Scratch::new();
     let root = &scratch.0.join("repository");
     fs::create_dir_all(root).unwrap();
-    fs::write(
-        root.join("Pointers.csproj"),
-        r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup></Project>"#,
-    ).unwrap();
+    let project = |framework: &str| {
+        fs::write(
+            root.join("Pointers.csproj"),
+            format!(r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>{framework}<LangVersion>11</LangVersion><AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup></Project>"#),
+        ).unwrap();
+    };
+    project("<TargetFrameworks>net8.0;netstandard2.1</TargetFrameworks>");
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &["Pointers.csproj"]);
+    project("<TargetFramework>net8.0</TargetFramework>");
     let mut values = std::collections::BTreeMap::new();
     for name in ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"] {
         if let Ok(value) = std::env::var(name) {
@@ -1069,8 +1073,12 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
         json!({"project":"Pointers.csproj","dotnet":dotnet}),
         json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
     );
-    let read = |methods: &str| {
-        fs::write(root.join("Api.cs"), format!("public static unsafe class Api {{ {methods} }}")).unwrap();
+    let read = |members: &str| {
+        fs::write(
+            root.join("Api.cs"),
+            format!("using System.Collections.Generic; public unsafe class Api {{ {members} }}"),
+        )
+        .unwrap();
         let api = captured(root, &d, &runner).unwrap();
         for field in ["entities", "relationships"] {
             let rows = items(&api, field);
@@ -1080,22 +1088,159 @@ fn native_dotnet_function_pointer_overloads_keep_stable_ids() {
                 .collect::<std::collections::BTreeSet<_>>();
             assert_eq!(rows.len(), ids.len());
         }
+        assert_eq!(items(&api, "relationships").len() + 1, items(&api, "entities").len());
         items(&api, "entities")
             .iter()
-            .filter(|row| row["label"] == "Invoke")
-            .map(|row| (row["data"]["signature"].to_string(), row["id"].to_string()))
+            .map(|row| (row["id"].as_str().unwrap().to_owned(), row["data"]["signature"].clone()))
             .collect::<std::collections::BTreeMap<_, _>>()
     };
-    let c = "public static void Invoke(delegate* unmanaged[Cdecl]<int> p) {}";
-    let s = "public static void Invoke(delegate* unmanaged[Stdcall]<int> p) {}";
+    let overloads = |convention: &str| {
+        let fp = format!("delegate* unmanaged[{convention}]<int, void>");
+        format!(
+            "public void Direct({fp} p) {{}}
+             public void Array({fp}[] p) {{}}
+             public void Ptr({fp}* p) {{}}
+             public int this[{fp} p] => 1;
+             public int this[{fp}[] p] => 1;
+             public int this[{fp}* p] => 1;
+             public static explicit operator {fp}(Api c) => null;
+             public static explicit operator {fp}[](Api c) => null;
+             public static explicit operator Api({fp} p) => null;
+             public void Multi(delegate*<void> first, int n, {fp}[] p) {{}}"
+        )
+    };
+    let c = overloads("Cdecl");
+    let s = overloads("Stdcall");
     let both = read(&format!("{c} {s}"));
-    assert_eq!(both.len(), 2);
+    assert_eq!(both.len(), 23); // assembly, class, default constructor and ten overload pairs
+    // Preserve the exact v2 ID for direct parameters.
+    assert!(
+        both.contains_key("api:Pointers:M:Api.Direct()|fp0:delegate%2A%20unmanaged%5BCdecl%5D%3CSystem.Int32%2C%20System.Void%3E"),
+        "{both:?}"
+    );
     assert_eq!(both, read(&format!("{s} {c}")));
-    let single = read(c);
-    assert_eq!(single.len(), 1);
-    for (signature, id) in single {
-        assert_eq!(both.get(&signature), Some(&id));
+    let renamed = format!("{s} {c}")
+        .replace(" p)", " callback)")
+        .replace(" p]", " callback]")
+        .replace(" c)", " value)");
+    assert!(both.keys().eq(read(&renamed).keys()));
+    let single = read(&c);
+    assert_eq!(single.len(), 13);
+    let direct = "delegate%2A%3CSystem.Void%3E";
+    let cdecl = "delegate%2A%20unmanaged%5BCdecl%5D%3CSystem.Int32%2C%20System.Void%3E";
+    let multi = format!("|fp0:{direct}|fp2:{cdecl}%5B%5D");
+    assert!(single.keys().any(|id| id.contains(".Multi(") && id.ends_with(&multi)));
+    for (id, signature) in single {
+        assert_eq!(both.get(&id), Some(&signature));
     }
+    // Arrays (not bare function pointers) are legal generic arguments. Inner
+    // has no arguments of its own: the pointer lives on its containing type.
+    let wrapped = |convention: &str| {
+        let fp = format!("delegate* unmanaged[{convention}]<int, void>");
+        format!(
+            "public Api(List<{fp}[]> p) {{}}
+             public Api({fp}[] p) {{}}
+             public void InList(List<{fp}[]> p) {{}}
+             public void InSpan(System.Span<{fp}[]> p) {{}}
+             public void InTuple(({fp}[], int) p) {{}}
+             public void NullableTuple(({fp}[], int)? p) {{}}
+             public void Inner(Box<{fp}[]>.Inner p) {{}}
+             public void Lists(List<{fp}[]>[] p) {{}}
+             public void Deep(Dictionary<string, (int, List<{fp}*[]>)> p) {{}}
+             public int this[List<{fp}[]> p] => 1;
+             public static Api operator +(Api c, List<{fp}[]> p) => c;
+             public static explicit operator List<{fp}[]>(Api c) => null;
+             public static explicit operator Api(List<{fp}[]> p) => null;"
+        )
+    };
+    let box_type = "public class Box<T> { public class Inner {} }";
+    let generic = read(&format!("{box_type} {} {}", wrapped("Cdecl"), wrapped("Stdcall")));
+    assert_eq!(generic.len(), 6 + 2 * 13); // assembly, Api, Box, Inner and two default constructors
+    assert_eq!(generic.keys().filter(|id| id.contains("|fp")).count(), 26);
+    assert_eq!(generic, read(&format!("{box_type} {} {}", wrapped("Stdcall"), wrapped("Cdecl"))));
+    for (id, signature) in read(&format!("{box_type} {}", wrapped("Cdecl"))) {
+        assert_eq!(generic.get(&id), Some(&signature));
+    }
+
+    // The first T belongs to the class, the second to the method (CS0693).
+    let shadow = read(
+        "public void Alias(delegate*<dynamic, void>[] p) {}
+         public void TupleNames(delegate*<(int a, int b), void>[] p) {}
+         public void Convention(delegate* unmanaged[Cdecl, SuppressGCTransition, SuppressGCTransition]<int, void>[] p) {}
+         public class Shadow<T> {
+             public void M<U>(delegate*<T, void> p) {}
+             public void M<T>(delegate*<T, void> p) {}
+             public void N<A, B>(delegate*<A, void>[] p) {}
+             public void N<A, B>(delegate*<B, void>[] p) {}
+         }",
+    );
+    let distinct = read(
+        "public void Alias(delegate*<object, void>[] p) {}
+         public void TupleNames(delegate*<(int x, int y), void>[] p) {}
+         public void Convention(delegate* unmanaged[SuppressGCTransition, Cdecl]<int, void>[] p) {}
+         public class Shadow<X> {
+             public void M<Y>(delegate*<Y, void> callback) {}
+             public void M<Y>(delegate*<X, void> callback) {}
+             public void N<U, V>(delegate*<V, void>[] callback) {}
+             public void N<U, V>(delegate*<U, void>[] callback) {}
+         }",
+    );
+    assert_eq!(shadow.keys().filter(|id| id.contains("|fp0:")).count(), 7);
+    assert!(shadow.keys().eq(distinct.keys()));
+    // Equal key sets alone cannot detect swapping the overloads' identities.
+    let nested = read(
+        "public class Outer<A, B> { public class Mid { public class Inner<C> {
+             public void M<X, Y>(delegate*<A, void> p) {}
+             public void M<X, Y>(delegate*<B, void> p) {}
+             public void M<X, Y>(delegate*<C, void> p) {}
+             public void M<X, Y>(delegate*<X, void> p) {}
+             public void M<X, Y>(delegate*<Y, void> p) {}
+         } } }
+         public void Call(delegate* unmanaged[Cdecl]<void> p) {}
+         public void Call(delegate* unmanaged[Cdecl, Cdecl]<void> p) {}",
+    );
+    for (name, ordinal) in [("A", "%600"), ("B", "%601"), ("C", "%602"), ("X", "%60%600"), ("Y", "%60%601")] {
+        let id = format!("api:Pointers:M:Api.Outer`2.Mid.Inner`1.M``2()|fp0:delegate%2A%3C{ordinal}%2C%20System.Void%3E");
+        assert!(
+            nested[&id].as_str().unwrap().contains(&format!("delegate*<{name}, System.Void>")),
+            "{id}"
+        );
+    }
+    assert_eq!(nested.keys().filter(|id| id.contains(".Call(")).count(), 2);
+
+    let controls = read(
+        "public void Plain(int[] p) {}
+         public void Pointer(int* p) {}
+         public void ListArg(List<int[]> p) {}
+         public int this[int n] => n;
+         public delegate*<void> Get() => null;
+         public delegate*<void> Property => null;
+         public delegate*<void> Field;
+         public void Nested(int n, delegate*<void>*[,] p) {}
+         public static implicit operator delegate*<void>[](Api c) => null;
+         public static explicit operator int(Api c) => 0;",
+    );
+    assert!(controls.contains_key("api:Pointers:M:Api.Plain(System.Int32[])"));
+    assert!(controls.contains_key("api:Pointers:M:Api.op_Explicit(Api)~System.Int32"));
+    assert!(controls.contains_key("api:Pointers:M:Api.Pointer(System.Int32*)"));
+    assert!(controls.contains_key("api:Pointers:P:Api.Item(System.Int32)"));
+    assert!(controls.contains_key("api:Pointers:M:Api.Get"));
+    assert!(controls.contains_key("api:Pointers:P:Api.Property"));
+    assert!(controls.contains_key("api:Pointers:F:Api.Field"));
+    assert_eq!(controls.keys().filter(|id| id.contains("|fp")).count(), 2);
+    let nested = format!("|fp1:{direct}%2A%5B%2C%5D");
+    let returned = format!("|fpReturn:{direct}%5B%5D");
+    assert!(controls.keys().any(|id| id.contains("Nested(") && id.ends_with(&nested)));
+    assert!(controls.keys().any(|id| id.contains("op_Implicit(") && id.ends_with(&returned)));
+
+    // Earlier reference assemblies preserve native integer aliases in Roslyn display text.
+    let aliases = "public void M(delegate*<nint, nuint, void>[] p) {}";
+    let modern = read(aliases);
+    project("<TargetFramework>netstandard2.1</TargetFramework>");
+    let legacy = read(aliases);
+    let explicit = read("public void M(delegate*<System.IntPtr, System.UIntPtr, void>[] p) {}");
+    assert!(legacy.keys().eq(explicit.keys()));
+    assert!(modern.keys().eq(legacy.keys()));
 }
 
 /// A Windows-only WPF project's public API is read on every operating system, its
@@ -1318,6 +1463,214 @@ fn native_dotnet_api_compatibility_reproduces_apicompat_rules() {
     breaking.sort();
     breaking.dedup();
     assert_eq!(reported, breaking, "{report}");
+}
+
+/// The consumer harness: every change in dotnet-public-api's `tests/fixtures/consumers`, met by consumers that use it
+/// the ways code can. Each consumer is compiled against revision A and run; run again with B's assemblies in place of
+/// A's, without recompiling, where an exception is a binary break; and compiled against B, where an error in its file
+/// is a source break. What they observe, recorded in `cases.json`, is the evidence for each change's classification:
+/// it must still hold, `api-compatibility` must classify each change as recorded, never with fewer break kinds than
+/// its consumers observe, and with more only where `cases.json` says why.
+#[test]
+fn native_dotnet_consumers_observe_each_compatibility_classification() {
+    if !selected(&["PROJECTIONS_NATIVE_DOTNET", "PROJECTIONS_NATIVE_TESTS"]) {
+        return;
+    }
+    let dotnet = tool("PROJECTIONS_DOTNET_EXECUTABLE", "dotnet");
+    publish_dotnet_helper(&dotnet);
+    let scratch = Scratch::new();
+    let fixture = fixtures("dotnet-public-api").join("consumers");
+    let cases: Value = serde_json::from_str(&fs::read_to_string(fixture.join("cases.json")).unwrap()).unwrap();
+    let projects = ["Lib/Lib.csproj", "Legacy/Legacy.csproj"];
+    let root = &scratch.0.join("repository");
+    copy(&fixture.join("before"), root, &["bin", "obj"]);
+    let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
+    let offline = fs::read_to_string(root.join("nuget.config")).unwrap();
+    let names = ["HOME", "TMPDIR", "DOTNET_ROOT", "DOTNET_ROLL_FORWARD"];
+    let sdk = |directory: &Path| {
+        let mut command = tool_command(&dotnet, directory, &names);
+        command
+            .env("NUGET_PACKAGES", &packages)
+            .env("DOTNET_CLI_HOME", scratch.0.join("home"))
+            .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+            .env("DOTNET_NOLOGO", "1")
+            .envs(FIRST_RUN);
+        command
+    };
+    let build = [
+        "-c",
+        "Release",
+        "-nologo",
+        "-v",
+        "q",
+        "--disable-build-servers",
+        "-p:UseSharedCompilation=false",
+    ];
+    // A copy of a fixture directory that restores only from the primed packages.
+    let offline_copy = |source: &str, name: &str| {
+        let directory = scratch.0.join(name);
+        copy(&fixture.join(source), &directory, &["bin", "obj"]);
+        fs::write(directory.join("nuget.config"), &offline).unwrap();
+        directory
+    };
+    let assemblies = |side: &str| {
+        let sources = offline_copy(side, &format!("{side}-sources"));
+        let out = scratch.0.join(format!("{side}-assemblies"));
+        for project in projects {
+            succeed(sdk(&sources).args(["build", project, "-o"]).arg(&out).args(build));
+        }
+        out
+    };
+    let (a, b) = (assemblies("before"), assemblies("after"));
+    // The errors of compiling a consumer against `libraries`, each as the compiler reports it.
+    let compile = |consumer: &Path, libraries: &Path| {
+        let output = sdk(consumer)
+            .args(["build", "-o", "out"])
+            .args(build)
+            .arg(format!("-p:Libraries={}", libraries.display()))
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr);
+        let errors: std::collections::BTreeSet<String> = text
+            .lines()
+            .filter(|line| line.contains(": error "))
+            .map(|line| line.split(" [").next().unwrap().trim().to_owned())
+            .collect();
+        assert_eq!(output.status.success(), errors.is_empty(), "{text}");
+        errors
+    };
+    // Each consumer's outcome: `pass`, or the exception that stopped it.
+    let run = |consumer: &Path| {
+        let output = sdk(consumer).arg(consumer.join("out/Consumer.dll")).output().unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned();
+        assert!(output.status.success(), "{text}\n{}", String::from_utf8_lossy(&output.stderr));
+        text.lines()
+            .map(|line| {
+                let (consumer, outcome) = line.split_once(' ').unwrap();
+                (consumer.to_owned(), outcome.to_owned())
+            })
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+
+    let compiled = offline_copy("consumer", "consumer-a");
+    assert_eq!(
+        compile(&compiled, &a),
+        std::collections::BTreeSet::new(),
+        "every consumer compiles against A"
+    );
+    let consumers = run(&compiled);
+    assert!(
+        consumers.values().all(|outcome| outcome == "pass"),
+        "every consumer runs against A: {consumers:#?}"
+    );
+    for assembly in ["Lib.dll", "Legacy.dll"] {
+        fs::copy(b.join(assembly), compiled.join("out").join(assembly)).unwrap();
+    }
+    let binary: std::collections::BTreeMap<_, _> = run(&compiled).into_iter().filter(|(_, outcome)| outcome != "pass").collect();
+    // Once a declaration fails (an override, say), the compiler can stop before binding method bodies, so a
+    // consumer that fails is set aside and the others compiled again, until none fails.
+    let recompiled = offline_copy("consumer", "consumer-b");
+    let file = Regex::new(r"[/\\]Cases[/\\](\w+)\.cs\(").unwrap();
+    let mut source = std::collections::BTreeMap::<String, Vec<String>>::new();
+    loop {
+        let errors = compile(&recompiled, &b);
+        if errors.is_empty() {
+            break;
+        }
+        for error in errors {
+            let consumer = file
+                .captures(&error)
+                .unwrap_or_else(|| panic!("an error outside the consumers: {error}"))[1]
+                .to_owned();
+            let _ = fs::remove_file(recompiled.join("Cases").join(format!("{consumer}.cs")));
+            source.entry(consumer).or_default().push(error);
+        }
+    }
+
+    let mut values = std::collections::BTreeMap::from([("NUGET_PACKAGES".to_owned(), packages.to_string_lossy().into_owned())]);
+    for name in names {
+        if let Ok(value) = std::env::var(name) {
+            values.insert(name.to_owned(), value);
+        }
+    }
+    let host = crate::support::runner(root.to_owned(), true)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .with_variables(values);
+    let extract = || {
+        projects.map(|project| {
+            let d = definition(
+                "dotnet-public-api",
+                json!({"project":project,"dotnet":dotnet}),
+                json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
+            );
+            captured(root, &d, &host).unwrap()
+        })
+    };
+    let before = extract();
+    copy(&fixture.join("after"), root, &["bin", "obj"]);
+    let after = extract();
+    let mut classified = std::collections::BTreeMap::new();
+    for (before, after) in before.iter().zip(&after) {
+        let comparison = api_compatibility(before, after);
+        for change in items(&comparison, "changes")
+            .iter()
+            .filter(|change| change["collection"] == "entities")
+        {
+            let id = change["id"].as_str().unwrap();
+            classified.insert(id.to_owned(), comparison["metadata"]["compatibility"]["changes"][id].clone());
+        }
+    }
+
+    let kinds = |list: &Value| -> std::collections::BTreeSet<String> {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .map(|kind| kind.as_str().unwrap().to_owned())
+            .collect()
+    };
+    let mut met = std::collections::BTreeSet::new();
+    for case in items(&cases, "changes") {
+        let id = case["id"].as_str().unwrap();
+        let found = classified.remove(id).unwrap_or_else(|| panic!("{id} is not a change"));
+        let mut rules: Vec<_> = items(&found, "findings").iter().map(|f| f["rule"].as_str().unwrap()).collect();
+        rules.sort_unstable();
+        rules.dedup();
+        let expected = &case["classification"];
+        assert_eq!(
+            (&found["level"], kinds(found.get("kinds").unwrap_or(&json!([]))), json!(rules)),
+            (&expected["level"], kinds(&expected["kinds"]), expected["rules"].clone()),
+            "{id}: {found:#}"
+        );
+        let mut observed = std::collections::BTreeSet::new();
+        for (consumer, recorded) in case["consumers"].as_object().unwrap() {
+            met.insert(consumer.clone());
+            let saw: std::collections::BTreeSet<String> =
+                [("binary", binary.contains_key(consumer)), ("source", source.contains_key(consumer))]
+                    .into_iter()
+                    .filter(|(_, broke)| *broke)
+                    .map(|(kind, _)| kind.to_owned())
+                    .collect();
+            assert_eq!(
+                saw,
+                kinds(recorded),
+                "{consumer} of {id}: binary {:?}, source {:?}",
+                binary.get(consumer),
+                source.get(consumer)
+            );
+            observed.extend(saw);
+        }
+        let claimed = kinds(&expected["kinds"]);
+        assert!(
+            observed.is_subset(&claimed),
+            "{id} claims {claimed:?}, fewer than its consumers observe ({observed:?})"
+        );
+        assert!(
+            observed == claimed || case.get("conservative").is_some(),
+            "{id} claims {claimed:?}, more than its consumers observe ({observed:?}), without saying why"
+        );
+    }
+    assert!(classified.is_empty(), "changes cases.json doesn't list: {classified:#?}");
+    assert_eq!(met, consumers.keys().cloned().collect(), "every consumer meets a change");
 }
 
 /// Microsoft.DotNet.ApiCompat.Tool, pinned for the ApiCompat cross-check.

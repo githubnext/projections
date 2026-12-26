@@ -4,6 +4,7 @@ import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './pain
 import {fontMetrics} from './font-metrics.js'
 import {inTrimmedBox, trimmedBox} from './trimmed-labels.js'
 import {centredLabelTallest, faintAlpha, labelTolerance, paintedAlpha, pxQuoteScale, sameSize, stretchedSurface} from '../constants.js'
+import {offSystem} from './off-system.js'
 export {labelTolerance} from '../constants.js'
 
 /** Whether an HTML element paints a surface its text sits on: a background, or edges above and below it. */
@@ -130,15 +131,17 @@ function merged(known: Line | undefined, line: Line): Line {
  * Every chip, bar or button whose one line of text isn't centred on its capitals: an HTML element at most 48px tall
  * that paints a background (or edges above and below), whose own text (the text it is the nearest such surface of)
  * is one line, its main text (its largest font size; in a trimmed box, the box's own font at least) with more room between its inner edge and the capitals' top than between the baseline and its inner
- * bottom edge, or less, by over half a pixel (`labelTolerance`). Text in SVG, visually hidden text and host chrome aren't labels here.
+ * bottom edge, or less, by over half a pixel (`labelTolerance`). Text in SVG, visually hidden text, host chrome and
+ * subtrees marked off the design system (`offSystem`) aren't labels here.
  */
 export function offCentreLabels(root: Element = document.body): OffCentreLabel[] {
   const lines = new Map<HTMLElement, Line>()
+  const exempt = offSystem(root)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
     if (!(node instanceof Text) || !node.data.trim() || !(parent instanceof HTMLElement)) continue
-    if (parent.closest('svg, script, style, [data-projections-host-overlay]')) continue
+    if (parent.closest('svg, script, style, [data-projections-host-overlay]') || exempt(parent)) continue
     const style = getComputedStyle(parent)
     if (style.visibility === 'hidden' || visuallyHidden(parent, style) || effectiveOpacity(parent) <= paintedAlpha) continue
     const surface = surfaceOf(parent, root)

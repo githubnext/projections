@@ -5,6 +5,7 @@ import {normalizeColors, visuallyHidden, visible, describe, px} from './paint.js
 import {borderWidths, radiiOf, spacingOf} from './styles/box.js'
 import {HardEdges} from './styles/edges.js'
 import {paintedColors} from './styles/colors.js'
+import {offSystem} from './off-system.js'
 import {normalWeight, quotedWords} from '../constants.js'
 
 /** A token's value as this document resolves it: the custom property `applyEnvironment` sets on the root. */
@@ -55,25 +56,20 @@ function ownText(element: Element): string {
 
 /**
  * Every visible element of the renderer document with what the styling checks compare against the theme: its painted
- * colors, its type if it shows text of its own, and its spacing, corner radii and border widths. Subtrees marked
- * `data-projections-off-system="<reason>"` are left out and listed; so is host chrome (`data-projections-host-overlay`).
+ * colors, its type if it shows text of its own, and its spacing, corner radii and border widths. Subtrees marked off
+ * the design system (`offSystem`) are left out, as is host chrome (`data-projections-host-overlay`).
  */
 export function styleSystem(root: Element = document.body): StyleMeasurement {
   const elements: StyledElement[] = []
-  const exemptions: string[] = []
+  const exempt = offSystem(root)
   const edges = new HardEdges()
   let index = 0
   const walk = (element: Element, category: boolean) => {
     if (
       element.hasAttribute('data-projections-host-overlay') ||
-      ['SCRIPT', 'STYLE', 'TEMPLATE', 'HEAD', 'DEFS', 'defs'].includes(element.tagName)
+      ['SCRIPT', 'STYLE', 'TEMPLATE', 'HEAD', 'DEFS', 'defs'].includes(element.tagName) ||
+      exempt(element)
     ) {
-      return
-    }
-    if (element.hasAttribute('data-projections-off-system')) {
-      if (visible(element)) {
-        exemptions.push(`${describe(element)}: ${(element.getAttribute('data-projections-off-system') ?? '') || '(no reason given)'}`)
-      }
       return
     }
     const style = getComputedStyle(element)
@@ -101,5 +97,5 @@ export function styleSystem(root: Element = document.body): StyleMeasurement {
     for (const child of element.children) walk(child, inCategory)
   }
   for (const child of root.children) walk(child, false)
-  return {tokens: styleTokens(), elements, exemptions}
+  return {tokens: styleTokens(), elements}
 }

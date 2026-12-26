@@ -1,10 +1,15 @@
+use crate::memory::SteppedAllocator;
 use crate::{MAX_REQUEST_BYTES, diagnostic_response, handle};
+
+#[global_allocator]
+static ALLOCATOR: SteppedAllocator = SteppedAllocator::new();
 
 #[unsafe(no_mangle)]
 pub extern "C" fn engine_alloc(length: u32) -> u32 {
     if length as usize > MAX_REQUEST_BYTES {
         return 0;
     }
+    crate::memory::reserve_for_request(length as usize);
     Box::into_raw(vec![0u8; length as usize].into_boxed_slice()) as *mut u8 as u32
 }
 

@@ -197,7 +197,8 @@ func migrate(db *gorm.DB, caches []*Cache) {
 fn names_bind_in_the_blocks_go_binds_them_in() {
     // A brace among the parameters doesn't end the function's block; each of several expressions is its own name's;
     // a name of several already declared in the block is reused, keeping its type; a `for` body is a block within its
-    // header's, so the same names there are declared again; and a line may break after any comma of a list.
+    // header's, so the same names there are declared again; a line may break after any comma of a list; and a function
+    // type's parameters, a function's result type's included, are its own.
     let main = r#"package main
 
 import "gorm.io/gorm"
@@ -244,8 +245,25 @@ func wrapped(db,
 	other *gorm.DB) {
 	db.AutoMigrate(&Star{})
 }
+
+func run(db *gorm.DB) {
+	var callback func(db *Cache)
+	_ = callback
+	db.AutoMigrate(&Hook{})
+}
+
+func handler(db *gorm.DB) func(c *Context) (int, error) {
+	return func(c *Context) (int, error) { return 0, db.AutoMigrate(&Route{}) }
+}
+
+func fake() { db.AutoMigrate(&Fake{}) }
 "#;
-    assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post", "Account", "Star"]);
+    assert_eq!(
+        registered(&[("main.go", main)]),
+        ["User", "Order", "Post", "Account", "Star", "Hook", "Route"]
+    );
+    // A file may end without a line break, after a value.
+    assert!(registered(&[("main.go", "package main\n\nimport \"gorm.io/gorm\"\n\nvar db = &gorm.DB{}")]).is_empty());
     // A struct a function declares doesn't stand in for the package's struct of the same name, nor the package's for it
     // from where it's declared on.
     let local = r#"package main

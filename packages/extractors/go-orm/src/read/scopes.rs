@@ -25,6 +25,9 @@ pub(super) struct Scopes {
     open: Vec<usize>,
     /// The blocks opened at a `func` keyword, by the index of the brace that opens their bodies, until it.
     bodies: BTreeMap<usize, usize>,
+    /// The blocks of function types' parameters and results (`func(db *Cache)`), which declare nothing outside them, and
+    /// the index each ends before.
+    signatures: BTreeMap<usize, usize>,
     /// The braces that open the bodies of `for`, `switch` and `select` statements whose implicit blocks are open, and
     /// whether each is a `switch` or `select`; and those bodies' blocks, which end their statements.
     statement_braces: BTreeMap<usize, bool>,
@@ -43,6 +46,11 @@ pub(super) struct Scopes {
 impl Scopes {
     /// Visits the token at `at`.
     pub(super) fn visit(&mut self, tokens: &[Token], at: usize) {
+        while let Some(top) = self.open.last().copied()
+            && self.signatures.get(&top).is_some_and(|end| *end <= at)
+        {
+            self.leave();
+        }
         match &tokens[at].kind {
             // A function's body: its block is open since its keyword.
             Kind::Punct('{') if self.bodies.remove(&at).is_some() => {}
@@ -85,7 +93,12 @@ impl Scopes {
                     self.enter(block);
                 }
             }
-            Kind::Ident(keyword) if keyword == "func" => self.opens(body(tokens, at)),
+            // A function type, among them a function's result type (`func(db *gorm.DB) func() {`), has no body of its
+            // own.
+            Kind::Ident(keyword) if keyword == "func" => match body(tokens, at) {
+                Some(brace) if !self.bodies.contains_key(&brace) => self.opens(brace),
+                _ => self.signature(tokens, at),
+            },
             Kind::Ident(keyword) if STATEMENTS.contains(&keyword.as_str()) => {
                 if let Some(brace) = statement_body(tokens, at) {
                     let block = self.block();
@@ -100,10 +113,18 @@ impl Scopes {
 
     /// Opens a function's block now, for the body whose brace is at `brace`: a brace in the header before it
     /// (`interface{}` among its parameters) opens a block within it.
-    fn opens(&mut self, brace: Option<usize>) {
-        if let Some(brace) = brace {
+    fn opens(&mut self, brace: usize) {
+        let block = self.block();
+        self.bodies.insert(brace, block);
+        self.enter(block);
+    }
+
+    /// Opens a block for the parameters and results of the function type whose `func` keyword is at `at`, until they
+    /// end.
+    fn signature(&mut self, tokens: &[Token], at: usize) {
+        if let Some(end) = signature_end(tokens, at) {
             let block = self.block();
-            self.bodies.insert(brace, block);
+            self.signatures.insert(block, end);
             self.enter(block);
         }
     }
@@ -201,12 +222,26 @@ fn body(tokens: &[Token], at: usize) -> Option<usize> {
         let literal_type = token.is_ident("struct") || token.is_ident("interface");
         index = match &token.kind {
             Kind::Punct('{') => return Some(index),
+            Kind::Ident(keyword) if keyword == "func" => signature_end(tokens, index)?,
             Kind::Ident(_) if literal_type && tokens.get(index + 1).is_some_and(|next| next.is('{')) => closing(tokens, index + 1),
             Kind::Ident(_) | Kind::Punct('*' | '.' | ']') => index + 1,
             Kind::Punct('[') => closing(tokens, index),
             _ => return None,
         };
     }
+}
+
+/// The index after the parameters and results of the function type whose `func` keyword is at `at`.
+fn signature_end(tokens: &[Token], at: usize) -> Option<usize> {
+    if !tokens.get(at + 1)?.is('(') {
+        return None;
+    }
+    let after = closing(tokens, at + 1);
+    Some(if tokens.get(after).is_some_and(|token| token.is('(')) {
+        closing(tokens, after)
+    } else {
+        after
+    })
 }
 
 #[cfg(test)]
@@ -217,7 +252,7 @@ mod tests {
     #[test]
     fn function_bodies_and_function_types() {
         let source = tokens(
-            "func f(cb func(int) error) (db *gorm.DB, err error) {}\nfunc (s *Store) Get[T any]() map[string]T {}\nvar g func() error\nfunc h() interface{} {}\n",
+            "func f(cb func(int) error) (db *gorm.DB, err error) {}\nfunc (s *Store) Get[T any]() map[string]T {}\nvar g func() error\nfunc h() interface{} {}\nfunc k(db *gorm.DB) func(c *Context) (int, error) {}\n",
         );
         let bodies: Vec<Option<usize>> = source
             .iter()
@@ -225,7 +260,7 @@ mod tests {
             .filter(|(_, token)| token.is_ident("func"))
             .map(|(at, _)| body(&source, at).map(|brace| source[brace].line))
             .collect();
-        assert_eq!(bodies, [Some(1), None, Some(2), None, Some(4)]);
+        assert_eq!(bodies, [Some(1), None, Some(2), None, Some(4), Some(5), Some(5)]);
     }
 
     #[test]

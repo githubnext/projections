@@ -125,7 +125,7 @@ pub(super) fn assignment(tokens: &[Token], at: usize, grouped: bool) -> Option<(
         values.push(value);
         // Each expression ends at a comma before the next, or at its statement's end, which ends the list.
         let comma = match end {
-            Some(end) => Some(end).filter(|end| tokens[*end].is(',')),
+            Some(end) => Some(end).filter(|end| tokens.get(*end).is_some_and(|token| token.is(','))),
             None => next_comma(tokens, at),
         };
         match comma {

@@ -10,7 +10,7 @@
 //! restored once from `PROJECTIONS_NUGET_SOURCE` (default the package feed proxy CI uses), then extraction restores only
 //! from that cache.
 
-use projections_extractor_dotnet_support::{Contract, Read, read};
+use projections_extractor_dotnet_support::{Contract, testing::facts};
 use projections_extractor_efcore_schema::collect;
 use projections_extractor_sdk::{Context, testing};
 use serde_json::{Value, json};
@@ -338,12 +338,10 @@ fn native_efcore_schema_output_is_pinned() {
     run.check("model", &application, factory("Model", "baseline"));
     // The facts the library's tests draw the database's extraction from.
     let cx = run.context(&application, factory("Database", "baseline"), true, &GRANTED, &BTreeMap::new());
-    let Read::Facts(facts) = read(&cx, &FACTS).unwrap() else {
-        panic!("the helper read no facts of the application fixture's database")
-    };
+    let gathered = facts(&cx, &FACTS).unwrap();
     golden(
         &library_fixtures().join("database.facts.json"),
-        &run.normalized(&format!("{}\n", serde_json::to_string_pretty(&facts).unwrap())),
+        &run.normalized(&format!("{}\n", serde_json::to_string_pretty(&gathered).unwrap())),
     );
     // A factory of something else, and factories that aren't there or are named only in part.
     run.check("not-context", &application, factory("Services", "baseline"));

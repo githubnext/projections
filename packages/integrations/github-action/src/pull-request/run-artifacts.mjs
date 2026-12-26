@@ -1,7 +1,7 @@
 // A run's artifacts, for the compare command (resolve.mjs): whether a pull request run's can be compared, and, through
 // GitHub's API, a run's newest artifact of the projections' name, a pull request's newest run with one, and the base's
 // candidate runs in the one order they are tried in. No dependencies.
-import {manifestProblem} from './lib.mjs'
+import {headRunPages, manifestProblem} from './lib.mjs'
 import {newestUploadFirst, stackedRuns} from './workflow-runs.mjs'
 
 /**
@@ -36,7 +36,7 @@ export function runArtifacts(client, artifactName) {
   async function newestRun(from, head, number) {
     const runs = await client.list(`/actions/workflows/${from.workflow_id}/runs?head_sha=${head}&event=pull_request`, {
       key: 'workflow_runs',
-      limit: 1,
+      limit: headRunPages,
     })
     const own = {
       revision: head,

@@ -42,6 +42,7 @@ import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
+import {runArtifacts} from '../src/pull-request/run-artifacts.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -234,6 +235,28 @@ test("a pull request's runs are those that list it alone, or no pull request: on
     runs.map(value => value.id),
     [2, 1],
   )
+})
+
+test("a pull request's newest run with an artifact is found past the first page of its runs", async () => {
+  const run = id => ({
+    id,
+    event: 'pull_request',
+    head_sha: sha('b'),
+    head_branch: 'feature',
+    head_repository: {full_name: repository},
+    workflow_id: 7,
+    pull_requests: [{number: 7}],
+  })
+  // 150 runs at the head, newest first, a page of 100 at a time: only the oldest, run 1, uploaded an artifact.
+  const runs = Array.from({length: 150}, (_, index) => run(150 - index))
+  const client = {
+    list: async (route, {limit}) => {
+      if (route.includes('/artifacts')) return route.startsWith('/actions/runs/1/') ? [{id: 9, name: 'projections', expired: false}] : []
+      return runs.slice(0, 100 * limit)
+    },
+  }
+  const found = await runArtifacts(client, 'projections').newestRun(run(150), sha('b'), 7)
+  assert.equal(found?.id, 1)
 })
 
 test('a damaged archive is refused, never read past its end', () => {
@@ -1035,6 +1058,12 @@ test("the comment command takes a stacked comparison from the run below's comple
     assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: []})).status, 0)
     assert.equal(api.state.comments.length, 1)
     api.state.pulls.set(4, stack.pulls[4])
+    api.state.comments.splice(0)
+    // Nor once the pull request below is closed: compare takes no artifact of its runs as the base then.
+    api.state.pulls.delete(3)
+    assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: []})).status, 0)
+    assert.equal(api.state.comments.length, 1)
+    api.state.pulls.set(3, stack.pulls[3])
     api.state.comments.splice(0)
     // One that had looked at that artifact (and found it isn't the base's) comments.
     assert.equal((await post(stack.runs.upper, {missing: 'waiting', finished: [100], seen: 100})).status, 0)

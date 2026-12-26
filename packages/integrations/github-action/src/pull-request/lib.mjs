@@ -21,6 +21,11 @@ export const comparatorsDirectory = 'comparators'
 export const savedDocumentPath = /^projections\/[a-zA-Z0-9][\w.-]{0,99}\.json$/u
 /** The most bytes of a downloaded artifact, zipped and unzipped: 60 projections' documents, with room to spare. */
 export const maxArtifactBytes = 1024 * 1024 * 1024
+/**
+ * Pages of a pull request's runs at its head read for its newest with an artifact: there are a few as a rule, and the
+ * newest page may hold none with one.
+ */
+export const headRunPages = 10
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
 export const baseRunPages = 1
 /**

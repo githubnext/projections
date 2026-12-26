@@ -79,13 +79,25 @@ async function artifactIds(id) {
 }
 
 /**
- * The events of the base runs whose artifacts a newer comparison of pull request `current` would compare: push runs of
- * the base branch, and in a stack the pull request below's runs too. None once it targets another branch than the one
- * compared: a base run's completion compares the pull requests into its own branch, so nothing compares it with those.
+ * Whether the pull request below, in a stack, is still the one open pull request from the base branch in this
+ * repository: compare takes its runs' artifacts as the base only then (stacked-base.mjs).
  */
-function baseEvents(current) {
+async function stillBelow() {
+  const owner = repository.split('/')[0]
+  const open = await readable(() => client.list(`/pulls?state=open&head=${encodeURIComponent(`${owner}:${index.base.ref}`)}`, {limit: 1}))
+  const lowers = open.filter(value => value.head?.ref === index.base.ref && value.head?.repo?.full_name === repository)
+  return lowers.length === 1 && lowers[0].number === index.base.stacked
+}
+
+/**
+ * The events of the base runs whose artifacts a newer comparison of pull request `current` would compare: push runs of
+ * the base branch, and in a stack, while the pull request below is still open, its runs too. None once it targets
+ * another branch than the one compared: a base run's completion compares the pull requests into its own branch, so
+ * nothing compares it with those.
+ */
+async function baseEvents(current) {
   if (current.base?.ref !== index.base.ref) return []
-  if (index.base.stacked) return ['push', 'pull_request']
+  if (index.base.stacked && (await stillBelow())) return ['push', 'pull_request']
   return ['push']
 }
 
@@ -114,7 +126,7 @@ async function currentInputs(current) {
   for (const value of stackedRuns(ownRuns, own).filter(entry => entry.id >= index.head.run)) {
     headRuns.push({id: value.id, artifacts: await artifactIds(value.id)})
   }
-  const events = baseEvents(current)
+  const events = await baseEvents(current)
   const runs = []
   for (const name of events) {
     runs.push(
@@ -135,7 +147,7 @@ async function currentInputs(current) {
       value.head_repository?.full_name === repository,
   )
   // The pull request below's runs, as resolve.mjs counts them.
-  const below = index.base.stacked
+  const below = events.includes('pull_request')
     ? stackedRuns(runs, {revision: index.base.revision, branch: index.base.ref, repository, workflowId, number: index.base.stacked})
     : []
   const baseArtifacts = []

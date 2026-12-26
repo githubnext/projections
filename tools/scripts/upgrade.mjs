@@ -19,7 +19,7 @@ import {dirname, join, resolve as absolute, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {parse} from 'yaml'
-import {coverage, unknownSelectors} from './upgrade/suite.mjs'
+import {applicableKnown, coverage, unknownSelectors} from './upgrade/suite.mjs'
 import {hostTarget, latestTag, pinOf, readPin, releasedExecutable, scratch, writePin} from './upgrade/release.mjs'
 import {
   beforeIds,
@@ -324,10 +324,11 @@ async function main() {
   const suite = parse(readFileSync(files.cases, 'utf8'))
   const unknown = unknownSelectors(suite, options.extractor)
   if (unknown.length > 0) throw new Error(unknown.join('\n'))
-  const known = readJson(files.known).known
+  const applicable = applicableKnown(readJson(files.known), pin.tag, {given: options.from !== undefined, record: options.record})
+  const known = applicable.known
   const newer = catalog(to)
   const {selected, skipped, problems} = select(suite, catalog(from), toolchains(to), tag)
-  problems.push(...coverage(suite, newer.ids))
+  problems.push(...coverage(suite, newer.ids), ...applicable.problems)
   const work = scratch()
   const cli = {from, to, tag, templates: newer.templates}
   const limit = Math.max(1, Math.min(MAX_CONCURRENCY, availableParallelism()))

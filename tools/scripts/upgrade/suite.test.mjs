@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {coverage, unknownSelectors} from './suite.mjs'
+import {applicableKnown, coverage, unknownSelectors} from './suite.mjs'
 
 const suite = {cases: [{extractor: 'kubernetes-resources'}], uncovered: [{extractor: 'command-output', reason: 'r'}]}
 
@@ -16,4 +16,14 @@ test('every built-in the CLI lists has a case or an uncovered entry, and every e
     'cases.yaml: the built-in openapi-spec has no case; add one, or list it as uncovered with a reason',
     "cases.yaml: command-output isn't a built-in this CLI lists",
   ])
+})
+
+test('known failures belong to the release they were recorded against: none for another CLI, and a moved pin is re-recorded', () => {
+  const file = {from: 'v0.12.0', known: [{extractor: 'a', check: 'identity', reason: 'r'}]}
+  assert.deepEqual(applicableKnown(file, 'v0.12.0'), {known: file.known, problems: []})
+  assert.deepEqual(applicableKnown(file, 'v0.12.0', {given: true}), {known: [], problems: []})
+  assert.deepEqual(applicableKnown(file, 'v0.13.0').problems, [
+    'known.json was recorded against v0.12.0, but release.json pins v0.13.0: run with --record',
+  ])
+  assert.deepEqual(applicableKnown(file, 'v0.13.0', {record: true}).problems, [])
 })

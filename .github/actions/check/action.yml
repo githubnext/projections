@@ -203,8 +203,10 @@ runs:
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
         fi
         if part upgrade; then
-          # --strict: a case this runner can't run (a missing toolchain) fails rather than being skipped. The nightly and
-          # manual runs also fail while release.json pins an older release than the latest.
+          # The runner's own tests first, then the runner. --strict: a case this runner can't run (a missing toolchain)
+          # fails rather than being skipped. The nightly and manual runs also fail while release.json pins an older
+          # release than the latest.
+          node --test tools/scripts/upgrade/verdicts.test.mjs tools/scripts/upgrade/suite.test.mjs
           node tools/scripts/upgrade.mjs --strict
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
             node tools/scripts/upgrade.mjs --check-latest

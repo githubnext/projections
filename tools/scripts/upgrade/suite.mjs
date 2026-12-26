@@ -22,3 +22,15 @@ export function unknownSelectors(suite, selectors = []) {
   const named = new Set([...suite.cases, ...suite.uncovered].map(entry => entry.extractor))
   return selectors.filter(id => !named.has(id)).map(id => `--extractor ${id} names no case in cases.yaml`)
 }
+
+/**
+ * The known failures that apply to this run: known.json's, which belong to the release they were recorded against, when
+ * the run compares that pinned release; none for another CLI (`--from`). A list recorded against another release than
+ * the pin is a problem, unless this run records it again (`--record`): the pin moved.
+ */
+export function applicableKnown(knownFile, pinTag, {given = false, record = false} = {}) {
+  if (given) return {known: [], problems: []}
+  if (knownFile.from === pinTag || record) return {known: knownFile.known, problems: []}
+  const problem = `known.json was recorded against ${knownFile.from}, but release.json pins ${pinTag}: run with --record`
+  return {known: knownFile.known, problems: [problem]}
+}

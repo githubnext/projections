@@ -18,6 +18,8 @@ pub struct Known {
     pub path: String,
     pub reason: String,
     pub line: usize,
+    /// The line as the file has it.
+    pub text: String,
 }
 
 /// The separator between a line's fields.
@@ -47,6 +49,7 @@ pub fn load() -> Vec<Known> {
                 path: path.trim().to_owned(),
                 reason: reason.trim().to_owned(),
                 line: at + 1,
+                text: line.to_owned(),
             }
         })
         .collect()

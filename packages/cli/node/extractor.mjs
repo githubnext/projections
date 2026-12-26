@@ -6,6 +6,7 @@ import {AsyncLocalStorage} from 'node:async_hooks'
 import {format, inspect} from 'node:util'
 import {
   closeSync,
+  fchmodSync,
   fstatSync,
   lstatSync,
   mkdtempSync,
@@ -1112,6 +1113,7 @@ function publish(text) {
   const temporary = `${target.file}.tmp`
   const fd = openSync(temporary, 'wx', 420)
   try {
+    fchmodSync(fd, 420)
     writeAll(fd, text)
   } finally {
     closeSync(fd)

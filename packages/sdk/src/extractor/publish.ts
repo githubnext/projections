@@ -1,7 +1,7 @@
 // Publishing the extractor's one document, the extraction or a failure report (.decisions/0070-extractor-result-file.md):
 // to the file the request names in `result`, written beside it and renamed to it once, so nothing else the process
 // prints can mix with it; else to stdout, as the runner reads it from an extractor that doesn't publish one.
-import {closeSync, openSync, renameSync} from 'node:fs'
+import {closeSync, fchmodSync, openSync, renameSync} from 'node:fs'
 import {isAbsolute} from 'node:path'
 import {RESULT_FILE_MODE} from './constants.ts'
 import {shared} from './shared.ts'
@@ -36,6 +36,8 @@ export function publish(text: string): void {
   const temporary = `${target.file}.tmp`
   const fd = openSync(temporary, 'wx', RESULT_FILE_MODE)
   try {
+    // Its mode as said, whatever the umask took from it.
+    fchmodSync(fd, RESULT_FILE_MODE)
     writeAll(fd, text)
   } finally {
     closeSync(fd)

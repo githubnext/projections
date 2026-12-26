@@ -9,7 +9,7 @@ import {test} from 'node:test'
 const sdk = JSON.stringify(new URL('../src/extractor.ts', import.meta.url).href)
 
 /** Runs `script` as an extractor given a request naming a result file of at most `maxBytes`: what it did and published. */
-function extract(script: string, maxBytes = 10_000) {
+function extract(script: string, maxBytes = 10_000, inspect?: (file: string) => unknown) {
   const directory = fs.mkdtempSync(join(tmpdir(), 'projections-result-'))
   const file = join(directory, 'extraction.json')
   try {
@@ -20,7 +20,15 @@ function extract(script: string, maxBytes = 10_000) {
       {encoding: 'utf8', input: JSON.stringify(request), timeout: 10_000},
     )
     const published: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined
-    return {status: child.status, stdout: child.stdout, stderr: child.stderr, published, left: fs.readdirSync(directory).toSorted()}
+    const inspected = inspect && fs.existsSync(file) ? inspect(file) : undefined
+    return {
+      status: child.status,
+      stdout: child.stdout,
+      stderr: child.stderr,
+      published,
+      inspected,
+      left: fs.readdirSync(directory).toSorted(),
+    }
   } finally {
     fs.rmSync(directory, {recursive: true, force: true})
   }
@@ -34,6 +42,16 @@ test('the extraction is published to the result file, and stdout beside it is on
   assert.deepEqual(ran.published, {protocolVersion: 0, schema: 'graph/v0', entities: [entity], relationships: []})
   assert.equal(ran.stdout, 'Loading the schema\ndone\n')
   assert.deepEqual(ran.left, ['extraction.json'])
+})
+
+test('the result file is readable by the runner, whatever the umask', {skip: process.platform === 'win32'}, () => {
+  const ran = extract(
+    `process.umask(0o077)\nresult({entities: [${JSON.stringify(entity)}]})`,
+    10_000,
+    file => fs.statSync(file).mode & 0o777,
+  )
+  assert.equal(ran.status, 0, ran.stderr)
+  assert.equal(ran.inspected, 0o644)
 })
 
 test('a failure is published to the result file', () => {

@@ -118,8 +118,8 @@ pub fn unavailable(name: &str) -> Option<String> {
         .map(|(_, instead)| format!("`{name}()` is not available: {instead}"))
 }
 
-/// Whether `name` is CEL's, registered or not: a rules file's function or a
-/// hook helper can't take it.
+/// Whether `name` is CEL's, registered or not: a rules file's function can't
+/// take it.
 pub fn reserved(name: &str) -> bool {
     known(name) || UNAVAILABLE.iter().any(|(unavailable, _)| *unavailable == name)
 }
@@ -215,22 +215,6 @@ fn element(ty: &Ty) -> Ty {
 impl Checker {
     pub fn new(functions: &[Function]) -> Self {
         Checker::empty().with_functions(functions)
-    }
-
-    /// A checker for expressions outside a rules file, such as an extractor's hooks, that can also call `natives`:
-    /// functions the host registers, each its name, parameter types and result type.
-    pub fn with_natives<'a>(natives: impl IntoIterator<Item = (&'a str, &'a [Ty], &'a Ty)>) -> Self {
-        let mut checker = Checker::empty();
-        for (name, params, returns) in natives {
-            checker.functions.insert(
-                name.to_owned(),
-                Signature {
-                    params: params.to_vec(),
-                    returns: returns.clone(),
-                },
-            );
-        }
-        checker
     }
 
     fn empty() -> Self {

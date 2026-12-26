@@ -341,8 +341,8 @@ impl Runner {
         // Stdout is the extraction, bounded by the definition; stderr is never a
         // failure, its end kept and the rest written to this run's log.
         let log = super::limits::extraction_log(self, definition);
-        // A built-in extractor's own process, run here, may hold only so much memory: its conventions' hooks run in
-        // it, bounded by their cost budget in work but not in what CEL allocates. A container has its own limits.
+        // A built-in extractor's own process, run here, may hold only so much memory, so a runaway extraction fails
+        // rather than the machine. A container has its own limits.
         let memory = match (custom, &self.isolation) {
             (false, None) => Some(super::limits::extractor_memory()?),
             _ => None,

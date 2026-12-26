@@ -6,7 +6,8 @@ root: packages/extractors/sdk-dotnet
 packages:
   [packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor, packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor.Testing]
 published: GitHubNext.Projections.Extractor
-manifest: packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj
+# The version every package packs with, which `tools version` writes (docs/maintainers/nuget-publishing.md).
+manifest: packages/extractors/sdk-dotnet/Directory.Build.props
 driver:
   build:
     argv:

@@ -436,6 +436,7 @@ test('comparison schema bounds shapes structurally without replacing engine vali
 test('the conventions schema takes the shared sections, and rejects an unknown one, a second source or a tag with its @', () => {
   const fields = {pii: {on: ['column'], tag: 'pii'}, retentionDays: {on: ['column'], value: 'int(field.tags.retention)'}}
   assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
+  // Hooks are removed, and built-ins reject them, but v0 keeps them (deprecated) so the schema stays additive.
   assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
   assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
   assert.equal(validate('conventions', {fiedls: {}}), false)

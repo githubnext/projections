@@ -101,7 +101,9 @@ label in a tooltip. Signatures wrap between their parameters, so each moves to
 the next line whole. Containment relationships aren't drawn. A list of more than
 30 rows is compact: rows sit closer, and a nested declaration is named by its
 qualified name alone instead of its label with the qualified name underneath.
-That name starts from the declaration's package
+The density, the name column's width and the status column's width follow the
+whole list, so the Changes scope looks like All's list and switching between
+them never resizes a row. That name starts from the declaration's package
 (`dynamic.RequestMirror.DeepCopyInto`, not
 `github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
 since the package's own row above it gives the rest. Two packages of the same

@@ -304,6 +304,106 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test('a list is as dense, and its name column as wide, in the Changes scope as in All, so a switch resizes no row', async ({page}) => {
+  // Forty unchanged declarations, one with a long name, and one that changes: All draws them all, Changes only the last.
+  const unchanged = [
+    ...Array.from({length: 40}, (_, index) => declaration(`same${index}`, `same${index}(): void`)),
+    declaration('aLongDeclarationNameThatSetsTheNameColumn', 'aLongDeclarationNameThatSetsTheNameColumn(): void'),
+  ]
+  const was = extraction('api/v0', [...unchanged, declaration('hello', 'hello(): string')])
+  const now = extraction('api/v0', [...unchanged, declaration('hello', 'hello(name: string): string')])
+  const drawn = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="hello"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    const list = renderer.frame.locator('.api-declarations').filter({has: name})
+    const fontOf = (scope: string) =>
+      list.evaluate((element, inside) => {
+        const found = element.querySelector(
+          `:scope > ${inside} .api-declaration-head :is([data-projections-identifier], .api-compact-name)`,
+        )
+        return found ? getComputedStyle(found).fontSize : undefined
+      }, scope)
+    return {
+      density: await list.getAttribute('data-density'),
+      nameWidth: (await name.boundingBox())?.width,
+      sizers: await renderer.frame.locator('.api-name-sizer').count(),
+      rowFont: await fontOf('.api-declaration'),
+      sizerFont: await fontOf('.api-name-sizer'),
+      lastIsSizer: await list.evaluate(element => element.lastElementChild?.classList.contains('api-name-sizer') ?? false),
+    }
+  }
+  const all = await drawn(false)
+  const changes = await drawn(true)
+  expect(all.density, 'All lists 42 rows: compact').toBe('compact')
+  expect(changes.density, 'compact in the Changes scope too').toBe('compact')
+  expect(Math.abs((changes.nameWidth ?? 0) - (all.nameWidth ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
+  expect(all.sizers, 'All draws every name itself').toBe(0)
+  expect(changes.sizerFont, 'a hidden name is set as the compact rows set theirs').toBe(changes.rowFont)
+  expect(changes.lastIsSizer, 'the last of its list is what it draws (`:last-child`), never a hidden name').toBe(false)
+})
+
+test("past the list's limit, a section All doesn't draw at all sizes its name column by its own rows in Changes", async ({page}) => {
+  // 500 routes, the last of them changed, then one unchanged function: All's limit leaves the whole function section out.
+  const routes = Array.from({length: 500}, (_, index) => declaration(`GET /r${String(index).padStart(3, '0')}`, 'handler', 'route'))
+  const lone = declaration('aFunctionNameLongEnoughToRead', 'aFunctionNameLongEnoughToRead(): void')
+  const was = extraction('api/v0', [...routes, lone])
+  const now = extraction('api/v0', [...routes.slice(0, -1), declaration('GET /r499', 'changedHandler', 'route'), lone])
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: was,
+    after: now,
+    filter: {query: '', changesOnly: true, ids: null, scope: null},
+  })
+  const name = renderer.frame.locator(`[data-entity-id="${lone.id}"] .api-declaration-name`)
+  await expect(name).toBeVisible()
+  // Its own column, as wide as its name, not collapsed to nothing.
+  expect((await name.boundingBox())?.width ?? 0, 'its name column holds its name').toBeGreaterThan(100)
+})
+
+test("past the list's limit, a name the Changes scope keeps but All doesn't draw leaves the name column as it is", async ({page}) => {
+  // 500 unchanged rows first, then a change, a long unchanged name and a change: All draws both changes and 498 of the
+  // rest, so not the long name; the Changes scope keeps it, alone between the two changes.
+  const long = 'bLongUnchangedNameThatAllLeavesOutPastItsLimit'
+  const leading = Array.from({length: 500}, (_, index) => declaration(`a${String(index).padStart(3, '0')}`, 'a(): void'))
+  const was = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(): void'),
+  ])
+  const now = extraction('api/v0', [
+    ...leading,
+    declaration('b0', 'b0(x: number): void'),
+    declaration(long, `${long}(): void`),
+    declaration('c0', 'c0(x: number): void'),
+  ])
+  const width = async (changesOnly: boolean) => {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: was,
+      after: now,
+      filter: {query: '', changesOnly, ids: null, scope: null},
+    })
+    const name = renderer.frame.locator('[data-entity-id="b0"] .api-declaration-name')
+    await expect(name).toBeVisible()
+    return {
+      width: (await name.boundingBox())?.width,
+      kept: await renderer.frame.locator(`[data-entity-id="${long}"]`).count(),
+    }
+  }
+  const all = await width(false)
+  const changes = await width(true)
+  expect(all.kept, 'All leaves the long name out, past its limit').toBe(0)
+  expect(changes.kept, 'the Changes scope keeps it').toBe(1)
+  expect(Math.abs((changes.width ?? 0) - (all.width ?? Number.NaN)), 'the name column as wide').toBeLessThan(0.5)
+})
+
 test('a compact name wraps where its row has room, and is a density cut only where wrapping would grow a one-line row', async ({page}) => {
   const prefix = 'Aspire.Hosting.Redis.RedisBuilderExtensions'
   const long = (name: string) => `${prefix}.${name}(IResourceBuilder<RedisCommanderResource>, Int32?, CancellationToken)`

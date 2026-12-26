@@ -25,7 +25,9 @@ noun for them when it has one. It counts the rows it is drawn from (the kit's
 `Group` `count`); past the 500-row limit it reads how many it draws of how many
 the section holds (`500 of 600`). A section exists only when it has
 declarations. The Changes scope folds within a section, never across two, and
-the 500-row limit and the compact density apply to the whole list.
+the 500-row limit and the compact density apply to the whole list: the Changes
+scope is as dense as All, with name and status columns as wide, so a switch
+between them never resizes a row.
 
 An MCP server's surface (`metadata.ecosystem: "mcp"`, from `mcp-server`, or
 declarations that are all `tool`, `prompt`, `resource` and `resource-template`

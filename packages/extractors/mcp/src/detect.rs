@@ -338,7 +338,6 @@ mod tests {
             "node",
             &["--import", "./tsx-like.mjs", "src/server.ts"]
         ));
-        // After the script, or as another option's value, it is the server's argument, not Node's loader.
         assert!(!commands::typescript_loader("node", &["src/server.ts", "--import", "tsx"]));
         assert!(!commands::typescript_loader("node", &["--title", "--import", "src/server.ts"]));
         // An entry script or preload above where it runs is the file it names.

@@ -176,21 +176,31 @@ pub(super) fn typescript_loader(command: &str, arguments: &[&str]) -> bool {
             .iter()
             .any(|loader| value == *loader || value.strip_prefix(loader).is_some_and(|rest| rest.starts_with('/')))
     };
-    // Node's own options come before its script: what follows the script (or `--`), or code it evaluates, is the
-    // server's, and another option's value is that option's.
-    let mut parts = arguments.iter();
+    node_parts(arguments)
+        .0
+        .iter()
+        .any(|(option, value)| NODE_PRELOADS.contains(option) && value.is_some_and(loader))
+}
+
+/// A `node` command's own options that take a value, each with its value, and its entry script: the first argument
+/// that isn't an option or an option's value, or the one after `--`. What follows the script, or code it evaluates, is
+/// the server's, never Node's.
+fn node_parts<'a>(arguments: &[&'a str]) -> (Vec<(&'a str, Option<&'a str>)>, Option<&'a str>) {
+    let mut options = Vec::new();
+    let mut parts = arguments.iter().copied();
     while let Some(part) = parts.next() {
-        let (option, inline) = part.split_once('=').map_or((*part, None), |(option, value)| (option, Some(value)));
-        if *part == "--" || NODE_EVALUATES.contains(&option) || !part.starts_with('-') {
-            return false;
+        let (option, inline) = part.split_once('=').map_or((part, None), |(option, value)| (option, Some(value)));
+        if part == "--" {
+            return (options, parts.next());
+        } else if NODE_EVALUATES.contains(&option) {
+            break;
         } else if NODE_VALUED.contains(&option) {
-            let value = inline.or_else(|| parts.next().copied());
-            if NODE_PRELOADS.contains(&option) && value.is_some_and(loader) {
-                return true;
-            }
+            options.push((option, inline.or_else(|| parts.next())));
+        } else if !part.starts_with('-') {
+            return (options, Some(part));
         }
     }
-    false
+    (options, None)
 }
 
 /// The project's scripts a `node` command runs, project-relative: each module it preloads that is code of the project
@@ -212,28 +222,17 @@ pub(super) fn node_scripts(
         let path = normalized(&project_path(part, directory))?;
         runs_code(command, &path, "", files).then_some(path)
     };
+    let (options, script) = node_parts(arguments);
     let mut scripts = Vec::new();
-    let mut parts = arguments.iter();
-    while let Some(part) = parts.next() {
-        let (option, inline) = part.split_once('=').map_or((*part, None), |(option, value)| (option, Some(value)));
-        if *part == "--" {
-            scripts.extend(parts.next().and_then(|script| code(script)));
-            break;
-        } else if NODE_EVALUATES.contains(&option) {
-            break;
-        } else if NODE_VALUED.contains(&option) {
-            let value = inline.or_else(|| parts.next().copied());
-            if NODE_REQUIRES.contains(&option) {
-                scripts.extend(value.and_then(|value| required(value, directory, files, read)));
-            } else if NODE_PRELOADS.contains(&option) {
-                // An ES module's preload is a URL: its query and fragment (`./setup.mjs?v=1`) name the same file.
-                scripts.extend(value.map(|value| value.split(['?', '#']).next().unwrap_or(value)).and_then(code));
-            }
-        } else if !part.starts_with('-') {
-            scripts.extend(code(part));
-            break;
+    for (option, value) in options {
+        if NODE_REQUIRES.contains(&option) {
+            scripts.extend(value.and_then(|value| required(value, directory, files, read)));
+        } else if NODE_PRELOADS.contains(&option) {
+            // An ES module's preload is a URL: its query and fragment (`./setup.mjs?v=1`) name the same file.
+            scripts.extend(value.map(|value| value.split(['?', '#']).next().unwrap_or(value)).and_then(code));
         }
     }
+    scripts.extend(script.and_then(code));
     scripts
 }
 

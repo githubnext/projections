@@ -10,11 +10,13 @@ import {
   declaredFieldPhrase,
   diffCardMetrics,
   diffCardText,
+  fieldLines,
   relationshipFieldLines,
   relationshipLines,
 } from '../dist/index.js'
 import {Chip, EntityCard, SvgValueChange, ValueChange, ValueMark, valueChangeLimit} from '../dist/react.js'
 import {plain} from './markup.mjs'
+import {entityFieldLines} from '../dist/graph-canvas/presented-lines.js'
 
 const html = node => renderToStaticMarkup(node)
 const marked = /data-projections-changed-value=""/u
@@ -170,6 +172,13 @@ test("a modified relationship's changes show on the card it points to, a label r
     {key: '← checkout label', before: '2.3.1', after: '2.4.0', of: ['checkout->ledger']},
   ])
   assert.equal(relationshipFieldLines(presented, () => [{key: 'version', before: '2.3.1', after: '2.4.0'}]).size, 0)
+  // A picker that doesn't pass them on to `relationshipLines` still shows the label change its presentation line repeated.
+  assert.deepEqual(
+    relationshipFieldLines(presented, picked => relationshipLines(picked))
+      .get('ledger')
+      ?.map(line => line.key),
+    ['← checkout label'],
+  )
   // A data key literally named `data.kind`, beside a presentation field named `kind`, is a change of its own.
   const kinded = {...declaring, presentation: [{field: 'kind', collection: 'relationships'}]}
   const literal = {
@@ -208,6 +217,29 @@ test("a modified relationship's changes show on the card it points to, a label r
       .get('ledger')
       ?.map(line => line.key),
     ['← checkout data.kind'],
+  )
+})
+
+test("a modified entity's picker is given its presentation fields, and a line showing one is never drawn", () => {
+  const declaring = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [],
+    relationships: [],
+    presentation: [{field: 'display', collection: 'entities'}],
+  }
+  const side = (display, license) => ({id: 'a', kind: 'service', label: 'a', data: {display, license}})
+  const row = {id: 'a', status: 'modified', before: side('x', 'MIT'), after: side('y', 'ISC')}
+  const model = {entities: [row], before: declaring, after: declaring}
+  const given = []
+  const lines = entityFieldLines(model, (picked, context) => {
+    given.push([...(context.presentation ?? [])])
+    return fieldLines(picked)
+  })
+  assert.deepEqual(given, [['display']])
+  assert.deepEqual(
+    lines.get('a')?.map(line => line.key),
+    ['license'],
   )
 })
 

@@ -55,9 +55,16 @@ const ofStatus: Probe<GraphCanvasProps['describeStatus']> = (value, model) => va
 /** Each entity row's answer. */
 const ofRows: Probe<((row: EntityChange<Entity>) => unknown) | undefined> = (value, model) => value && model.entities.map(row => value(row))
 
-/** Each modified entity row's field changes: the canvas asks them of no other row. */
-const ofModified: Probe<GraphCanvasProps['changedFields']> = (value, model) =>
-  value && model.entities.map(row => (row.status === 'modified' ? value(row) : undefined))
+/** Each modified entity row's field changes: the canvas asks them of no other row, each with its presentation fields. */
+const ofModified: Probe<GraphCanvasProps['changedFields']> = (value, model) => {
+  if (value === undefined) return value
+  const presentation = presentationFields({before: model.before, after: model.after})
+  return model.entities.map(row => {
+    if (row.status !== 'modified') return undefined
+    const skipped = presentation.of('entities', row.before, row.after)
+    return value(row, skipped.size ? {presentation: skipped} : {})
+  })
+}
 
 /**
  * Each modified relationship row's field changes, or `false` for none drawn: the canvas asks them of no other row, each

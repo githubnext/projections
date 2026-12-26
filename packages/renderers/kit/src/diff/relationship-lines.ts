@@ -48,7 +48,21 @@ export function relationshipLines(
       const line = fieldLine(field.key, field.read(before), field.read(after))
       return ambiguous(field.key) && field.dataField !== undefined ? {...line, dataField: field.dataField} : line
     })
-  return lines.filter(
-    line => line.key !== 'label' || !lines.some(other => other !== line && other.before === line.before && other.after === line.after),
-  )
+  const label = lines.find(line => line.key === 'label')
+  const repeats = (line: FieldLine) => line !== label && line.before === label?.before && line.after === label?.after
+  if (!label || !lines.some(repeats)) return lines
+  const kept = lines.filter(line => line !== label)
+  for (const line of kept) if (repeats(line)) repeatedLabels.set(line, label)
+  return kept
+}
+
+/** The label line `relationshipLines` left out, by each line it gave that repeats the label's change. */
+const repeatedLabels = new WeakMap<FieldLine, FieldLine>()
+
+/**
+ * The relationship's label line `relationshipLines` left out because `line`, one of the lines it gave, repeats that
+ * change: for a caller that drops `line` (a presentation field it wasn't given) to keep the label's change.
+ */
+export function repeatedLabel(line: FieldLine): FieldLine | undefined {
+  return repeatedLabels.get(line)
 }

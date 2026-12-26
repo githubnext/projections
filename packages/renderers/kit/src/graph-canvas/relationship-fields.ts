@@ -4,6 +4,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from '../model.js'
 import type {FieldLine} from '../diff/lines.js'
 import {relationshipLines} from '../diff/relationship-lines.js'
+import {lineField, picked} from './presented-lines.js'
 import {declaredKindLabels, kindsAmbiguous} from './edge-labels.js'
 
 /**
@@ -47,26 +48,6 @@ export function labelledPairs(
 }
 
 /**
- * A relationship's data field named by a line's key (`relationshipLines`): the key, or `label` and `kind` after `data.`
- * (a data field named like the relationship's own label or kind, `data.kind`); `undefined` for its own label and kind,
- * which aren't data fields. Any other key is a data field's name as written, `data.version` included.
- */
-function dataField(key: string): string | undefined {
-  if (key === 'data.label' || key === 'data.kind') return key.slice('data.'.length)
-  return key === 'label' || key === 'kind' ? undefined : key
-}
-
-/**
- * The relationship data field a line shows: the one it names (`FieldLine.dataField`, as `relationshipLines` names it),
- * else the field a summary line names (`FieldLine.field`), else the one its key names (`dataField`).
- */
-function lineField(line: FieldLine): string | undefined {
-  if (line.dataField !== undefined) return line.dataField
-  if (line.summary && line.field !== undefined) return line.field
-  return dataField(line.key)
-}
-
-/**
  * Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
  * (`relationshipLines`, or `pick`'s lines), marked as the relationship's (`FieldLine.of`) and led by the card it comes
  * from. A field whose relationship kind declares a phrase for it (`phrase`, the definition's
@@ -102,12 +83,7 @@ export function relationshipFieldLines(
     // Presentation is left out before a label repeating a field's change gives way to it: a picker is given it (to
     // pass to `relationshipLines`), and its lines are filtered after too, for one that doesn't use it.
     const context = skipped ? {presentation: skipped} : {}
-    const found = pick
-      ? pick(row, context)?.filter(line => {
-          const field = lineField(line)
-          return field === undefined || !skipped?.has(field)
-        })
-      : relationshipLines(row, context)
+    const found = pick ? picked(pick(row, context), skipped) : relationshipLines(row, context)
     if (found === undefined || found.length === 0) continue
     const from = source === undefined ? after.from : (rows.get(source)?.after?.label ?? after.from)
     const named = kindsAmbiguous(kinds.get(JSON.stringify([source ?? after.from, target])) ?? 0)

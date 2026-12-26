@@ -156,9 +156,13 @@ export interface GraphCanvasProps extends RendererProps {
    * Diff mode's field changes of a modified entity, drawn inline on its card
    * (the name, then the old value struck through and the new one), which
    * grows to hold them: at most three, then a count of the rest. Values are
-   * shown verbatim and whole (see `diffCardText`).
+   * shown verbatim and whole (see `diffCardText`). `context.presentation` names the row's presentation fields
+   * (`presentationFields`), to pass to `fieldLines`: a line showing one is never drawn, as its differences are never a
+   * change.
    */
-  changedFields?: ((row: EntityChange<Entity>) => readonly FieldLine[] | undefined) | undefined
+  changedFields?:
+    | ((row: EntityChange<Entity>, context: {presentation?: ReadonlySet<string>}) => readonly FieldLine[] | undefined)
+    | undefined
   /**
    * Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the
    * card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares

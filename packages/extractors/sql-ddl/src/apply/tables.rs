@@ -220,19 +220,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             );
             self.drop_table(&name);
         }
-        if dialect == Dialect::Postgres
-            && let Some(at) = table.constraints.iter().position(|c| c.kind == "primary-key" && c.name.is_none())
-        {
-            // CREATE TABLE registers checks before naming its primary index.
-            // The table isn't in the schema lookup yet.
-            let checks: Vec<_> = table
-                .constraints
-                .iter()
-                .filter(|c| c.kind == "check")
-                .filter_map(|c| c.name.clone())
-                .collect();
-            self.name_primary(&name, &mut table.constraints[at], &checks);
-        }
+        self.name_created_primary(&mut table);
         self.schema.tables.push(table);
         self.add_foreign_keys(foreign_keys);
         true

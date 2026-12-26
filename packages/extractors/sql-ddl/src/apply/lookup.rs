@@ -75,6 +75,22 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
 const ORIGINAL_PRIMARY: &str = "\0sql-ddl:original-primary";
 
 impl Applier<'_, '_, '_> {
+    /// CREATE TABLE registers checks before naming its primary index.
+    /// The table isn't in the schema lookup yet.
+    pub(super) fn name_created_primary(&self, table: &mut Table) {
+        if self.dialect == Dialect::Postgres
+            && let Some(at) = table.constraints.iter().position(|c| c.kind == "primary-key" && c.name.is_none())
+        {
+            let checks: Vec<_> = table
+                .constraints
+                .iter()
+                .filter(|c| c.kind == "check")
+                .filter_map(|c| c.name.clone())
+                .collect();
+            self.name_primary(&table.name, &mut table.constraints[at], &checks);
+        }
+    }
+
     /// Reserve the generated name at declaration, before the key enters the
     /// lookup. A renamed table can still own the original backing index.
     /// The replay name must never become an emitted constraint identifier.

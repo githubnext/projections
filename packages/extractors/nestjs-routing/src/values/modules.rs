@@ -3,7 +3,7 @@
 
 use super::Values;
 use super::jsonc::{path_order, plain};
-use crate::constants::{MAX_TSCONFIG_EXTENDS, MODULE_FILES, SCRIPT_EXTENSIONS, TSCONFIG};
+use crate::constants::{INDEX_FILE, MAX_TSCONFIG_EXTENDS, MODULE_FILE, SCRIPT_EXTENSIONS, TSCONFIG, UNREAD_MODULE_FILES};
 use crate::sources::source_file;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -70,8 +70,8 @@ impl Values<'_> {
         candidates.iter().find_map(|candidate| self.source(candidate))
     }
 
-    /// The TypeScript source file `base` names, as a module specifier's path: itself, its `.ts` for a `.js` path, or
-    /// with one of [`MODULE_FILES`] added.
+    /// The TypeScript source file `base` names, as a module specifier's path: itself, its `.ts` for a `.js` path, with
+    /// [`MODULE_FILE`] added, or a folder's [`INDEX_FILE`] unless a file of [`UNREAD_MODULE_FILES`] comes first.
     fn source(&self, base: &str) -> Option<String> {
         let listed = |path: &str| self.listed.contains(path) && source_file(path);
         if listed(base) {
@@ -80,8 +80,15 @@ impl Values<'_> {
         let scripts = SCRIPT_EXTENSIONS
             .iter()
             .filter_map(|(script, typescript)| base.strip_suffix(script).map(|stem| format!("{stem}{typescript}")));
-        let added = MODULE_FILES.iter().map(|suffix| format!("{base}{suffix}"));
-        scripts.chain(added).find(|candidate| listed(candidate))
+        if let Some(found) = scripts.chain([format!("{base}{MODULE_FILE}")]).find(|candidate| listed(candidate)) {
+            return Some(found);
+        }
+        let unread = |suffix: &&str| self.listed.contains(format!("{base}{suffix}").as_str());
+        if UNREAD_MODULE_FILES.iter().any(unread) {
+            return None;
+        }
+        let index = format!("{base}{INDEX_FILE}");
+        listed(&index).then_some(index)
     }
 
     /// The mapping of the tsconfig nearest `directory`, in it or a directory above it.

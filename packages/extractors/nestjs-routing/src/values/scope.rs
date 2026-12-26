@@ -20,16 +20,17 @@ impl Values<'_> {
         {
             return self.evaluate(file, value.as_ref()?, Some(within), depth + 1, seen);
         }
-        if let Some(constant) = module.constants.iter().find(|constant| &constant.name == first) {
-            let value = constant.value.as_ref().filter(|_| rest.is_empty())?;
-            return self.evaluate(file, value, None, depth + 1, seen);
-        }
+        // An enum before a namespace it merges with (`enum Paths` and `namespace Paths`), whose own exports aren't read.
         if module.enums.iter().any(|declared| &declared.name == first) {
             let [name] = rest else {
                 return None;
             };
             let value = member(&module, first, name)??;
             return self.evaluate(file, &value, Some(first), depth + 1, seen);
+        }
+        if let Some(constant) = module.constants.iter().find(|constant| &constant.name == first) {
+            let value = constant.value.as_ref().filter(|_| rest.is_empty())?;
+            return self.evaluate(file, value, None, depth + 1, seen);
         }
         let import = module.imports.iter().find(|import| &import.local == first)?;
         let target = self.resolve(file, &import.source)?;

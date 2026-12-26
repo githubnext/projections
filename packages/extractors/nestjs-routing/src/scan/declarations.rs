@@ -36,7 +36,7 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
             let next = constants(tokens, at + 1, true, &mut found.constants);
             found.constants[first..].iter_mut().for_each(|declared| declared.value = None);
             Some(next)
-        } else if ["function", "class", "namespace"].iter().any(|word| token.is_word(word)) && exported(tokens, at) {
+        } else if ["function", "class", "namespace", "module"].iter().any(|word| token.is_word(word)) && exported(tokens, at) {
             // A generator's `*` comes before its name.
             let name = if tokens.get(at + 1).is_some_and(|star| star.is("*")) {
                 at + 2
@@ -68,7 +68,7 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
     found
 }
 
-/// Whether the declaration whose keyword is at `at` (`const`, `enum`, `let`, `function`, `namespace`...) is exported:
+/// Whether the declaration whose keyword is at `at` (`const`, `enum`, `let`, `function`, `namespace`, `module`...) is exported:
 /// `export` before it, past `declare`, a `const enum`'s `const`, an `async` function's `async` and an `abstract`
 /// class's `abstract`.
 fn exported(tokens: &[Token], at: usize) -> bool {

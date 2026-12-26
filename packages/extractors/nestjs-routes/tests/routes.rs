@@ -845,17 +845,21 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
     assert_eq!(routes(&files), orders);
     let multiplied = controller("const BASE: any = '2';\nconst PATH = BASE\n* 3;", "PATH as any");
     assert!(routes(&[("src/c.controller.ts", &multiplied)]).is_empty());
-    // A module's own exported namespace is what it exports by that name, not a re-exported module's enum.
+    // A module's own exported namespace is what it exports by that name, not a re-exported module's enum; an enum it
+    // merges with is still read.
     let source = controller("import { Paths } from './barrel';", "Paths.Rest");
-    let files = [
-        (
-            "src/barrel.ts",
-            "export namespace Paths {\n  export const Rest = process.env.REST;\n}\nexport * from './public';\n",
-        ),
-        ("src/public.ts", "export enum Paths { Rest = 'orders' }\n"),
-        ("src/c.controller.ts", &source),
-    ];
-    assert!(routes(&files).is_empty());
+    for keyword in ["namespace", "module"] {
+        let barrel = format!("export {keyword} Paths {{\n  export const Rest = process.env.REST;\n}}\nexport * from './public';\n");
+        let files = [
+            ("src/barrel.ts", barrel.as_str()),
+            ("src/public.ts", "export enum Paths { Rest = 'orders' }\n"),
+            ("src/c.controller.ts", &source),
+        ];
+        assert!(routes(&files).is_empty(), "{keyword}");
+    }
+    let merged = "export enum Paths { Rest = 'orders' }\nexport namespace Paths {\n  export function helper() {}\n}\n";
+    let files = [("src/barrel.ts", merged), ("src/c.controller.ts", &source)];
+    assert_eq!(routes(&files), orders);
     // A specifier without an extension names `.ts` or a folder's `index.ts`, never `.mts`.
     let source = controller("import { ORDERS } from './paths';", "ORDERS");
     let files = [
@@ -864,6 +868,13 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
         ("src/c.controller.ts", &source),
     ];
     assert_eq!(routes(&files), orders);
+    // A JavaScript file it may name before a folder's index leaves it unread.
+    let files = [
+        ("src/paths.js", "export const ORDERS = 'actual';\n"),
+        ("src/paths/index.ts", "export const ORDERS = 'wrong';\n"),
+        ("src/c.controller.ts", &source),
+    ];
+    assert!(routes(&files).is_empty());
 }
 
 #[test]

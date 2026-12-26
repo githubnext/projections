@@ -28,10 +28,16 @@ pub const MAX_REFERENCES: usize = 16;
 /// How many `extends` a tsconfig's `compilerOptions.paths` and `baseUrl` are inherited through.
 pub const MAX_TSCONFIG_EXTENDS: usize = 8;
 
-/// What a module specifier without an extension may name, after its path, in the order tried: TypeScript source, then
-/// a folder's index. As in TypeScript, an `.mts` or `.cts` file is only ever named with its extension (or `.mjs`,
-/// `.cjs`).
-pub const MODULE_FILES: [&str; 2] = [".ts", "/index.ts"];
+/// What a module specifier without an extension names first, after its path: TypeScript source. As in TypeScript, an
+/// `.mts` or `.cts` file is only ever named with its extension (or `.mjs`, `.cjs`).
+pub const MODULE_FILE: &str = ".ts";
+
+/// The folder's index a module specifier without an extension may name, after its path.
+pub const INDEX_FILE: &str = "/index.ts";
+
+/// What else a module specifier without an extension may name before a folder's index, which isn't TypeScript source
+/// read here: a specifier that may name one is left unread, so a path built from it stays computed.
+pub const UNREAD_MODULE_FILES: [&str; 4] = [".tsx", ".d.ts", ".js", ".jsx"];
 
 /// The JavaScript extensions an ECMAScript module's specifier names its TypeScript source by (`./paths.js`), and that
 /// source's.

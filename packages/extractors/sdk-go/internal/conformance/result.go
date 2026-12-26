@@ -29,7 +29,7 @@ type resultOf struct {
 	Entities []extractor.Entity `json:"entities"`
 }
 
-// result runs the case's extractor as a process of its own, through extractor.Main, as the runner runs one: its exit
+// result runs the case's extractor as a process of its own, through extractor.Run, as the runner runs one: its exit
 // status and what it wrote to stdout. The runner reads its result.
 func result(text json.RawMessage) (any, error) {
 	var c resultOf
@@ -54,15 +54,15 @@ func result(text json.RawMessage) (any, error) {
 	return map[string]any{"exit": command.ProcessState.ExitCode(), "stdout": stdout.String()}, nil
 }
 
-// publishing is the case's extractor: it prints, runs its child, then fails or returns its extraction for Main to
-// publish, and prints once Main has.
+// publishing is the case's extractor: it prints, runs its child, then fails or returns its extraction for Run to
+// publish, and prints once Run has.
 func publishing() {
 	var c resultOf
 	if err := json.Unmarshal([]byte(os.Getenv(resultCase)), &c); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(2)
 	}
-	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
+	extractor.Run(func(request *extractor.Request) (extractor.Extraction, error) {
 		if c.Print.Before != "" {
 			fmt.Println(c.Print.Before)
 		}

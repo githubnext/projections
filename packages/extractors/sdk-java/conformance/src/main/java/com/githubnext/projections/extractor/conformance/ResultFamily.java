@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A result case: an extractor run as a process of its own, as {@link Extractor#main} runs one, on the case's request
+ * A result case: an extractor run as a process of its own, as {@link Extractor#run(Extractor.Extract)} runs one, on the case's request
  * naming a result file, that prints around publishing, runs its child, then fails or returns its extraction. Its
  * answer is its exit status and what it wrote to stdout; the runner reads its result.
  */

@@ -22,7 +22,7 @@ import com.githubnext.projections.extractor.schema.Extraction;
 
 public final class Main {
     public static void main(String[] args) {
-        Extractor.main(request -> {
+        Extractor.run(request -> {
             Extraction extraction = new Extraction();
             for (String path : request.files()) {
                 if (path.endsWith("pom.xml")) {
@@ -43,7 +43,7 @@ whole error is, never its message, which can hold a tool's output or a secret.
 **To share why, throw `Extractor.fail` with a reason in your own words**,
 keeping tool output and secrets out of it:
 `throw Extractor.fail("No pom.xml in the project: set inputs.project");`.
-`Extractor.main(extract, Summaries.MESSAGES)` designates your exceptions'
+`Extractor.run(extract, Summaries.MESSAGES)` designates your exceptions'
 messages for output instead: you are then responsible for none of them holding a
 tool's output or a secret, and a tool's error still says only the SDK's words.
 Either way, a tool run with a `ToolCommand.purpose`, what the extractor was
@@ -89,22 +89,22 @@ attaches it (`scripts/check-maven.mjs`).
 
 ## Packages
 
-- `com.githubnext.projections.extractor`: the entry point (`Extractor.main`,
-  `Extractor.run`, `Extractor.fail`, which
-  [publish](../../../docs/contracts/extractor-result.md) the extraction or
-  failure report to the file the request names, so stdout is free for any
-  output, and `Extractor.log`, which writes diagnostics to stderr); the request,
-  its accessors, the revision's files and the subject's anchors (`Request`);
-  warnings and failures (`Diagnostic`, `ExtractorFailedException`, `Summaries`);
-  tools run with bounded output (`Request.run`, `ToolCommand`, `ToolOutput`,
-  `ToolException`); files read inside the revision, never through a symlink or
-  junction (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each
-  directory is opened relative to the one before it, which the JDK offers on
-  Linux, and on macOS from Java 24 (`SecureDirectoryStream`); elsewhere from
-  Java 22 the operating system's own calls do it (the jar's Java 22 classes,
-  through the foreign function API: `openat` on macOS, and `NtCreateFile`
-  relative to each directory's handle on Windows), and on Windows and macOS with
-  Java 17 to 21 a read is refused rather than risked
+- `com.githubnext.projections.extractor`: the entry point (`Extractor.run`,
+  `Extractor.fail`, which [publish](../../../docs/contracts/extractor-result.md)
+  the extraction or failure report to the file the request names, so stdout is
+  free for any output, and `Extractor.log`, which writes diagnostics to stderr);
+  the request, its accessors, the revision's
+  files and the subject's anchors (`Request`); warnings and failures
+  (`Diagnostic`, `ExtractorFailedException`, `Summaries`); tools run with
+  bounded output (`Request.run`, `ToolCommand`, `ToolOutput`, `ToolException`);
+  files read inside the revision, never through a symlink or junction
+  (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each directory
+  is opened relative to the one before it, which the JDK offers on Linux, and on
+  macOS from Java 24 (`SecureDirectoryStream`); elsewhere from Java 22 the
+  operating system's own calls do it (the jar's Java 22 classes, through the
+  foreign function API: `openat` on macOS, and `NtCreateFile` relative to each
+  directory's handle on Windows), and on Windows and macOS with Java 17 to 21 a
+  read is refused rather than risked
   ([0060](../../../.decisions/0060-java-sdk-native-reads-from-java-22.md)). From
   Java 22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and

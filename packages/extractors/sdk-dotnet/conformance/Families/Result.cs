@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace GitHubNext.Projections.Extractor.Conformance;
 
 /// <summary>
-/// A result case: an extractor run as a process of its own through <see cref="Extractor.Main(Func{Request, Extraction}, bool, Summaries)"/>,
+/// A result case: an extractor run as a process of its own through <see cref="Extractor.Run(Func{Request, Extraction}, bool, Summaries)"/>,
 /// on the case's request naming a result file, that prints around publishing, runs its child, then fails or returns
 /// its extraction. Its answer is its exit code and what it wrote to stdout; the runner reads its result.
 /// </summary>
@@ -45,7 +45,7 @@ internal static class ResultFamily
     internal static int Publishing()
     {
         var testCase = JsonNode.Parse(Environment.GetEnvironmentVariable(Case)!)!.AsObject();
-        var code = Extractor.Main(_ =>
+        var code = Extractor.Run(_ =>
         {
             if (testCase["print"]?["before"]?.GetValue<string>() is { } before)
             {

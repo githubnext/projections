@@ -1,7 +1,7 @@
 //! Downloads: `curl` and `wget` checked with a checksum tool in the same `RUN`, and `ADD` of a URL.
 
 use super::instructions;
-use super::urls::{basename, first_url, is_url, shown_url};
+use super::urls::{file_name, first_url, host, is_url, shown_url};
 use crate::image::{At, Download, Fact};
 use crate::model::{Containerfile, ShellCommand};
 use regex::Regex;
@@ -34,6 +34,14 @@ pub fn download_name(file_name: &str) -> String {
     if name.is_empty() { stem.to_owned() } else { name }
 }
 
+/// The name of a download from `url` (as [`shown_url`] keeps it) that writes `written`: the [`download_name`] of the
+/// URL's file, else of the file written (`-o tool`), else of the URL's host. Never what comes before the host's `@`.
+fn named(url: &str, written: Option<&str>) -> String {
+    let file = file_name(url).or_else(|| written.and_then(|path| path.rsplit('/').next()).filter(|name| !name.is_empty()));
+    let name = download_name(file.unwrap_or_else(|| host(url)));
+    if name.is_empty() { "download".to_owned() } else { name }
+}
+
 /// The version a URL names, if any: the first in its path.
 pub fn url_version(url: &str) -> Option<String> {
     let path = url
@@ -42,14 +50,14 @@ pub fn url_version(url: &str) -> Option<String> {
     VERSION.captures(path).map(|captures| captures[1].to_owned())
 }
 
-/// The URL `command` downloads with `curl` or `wget`, and the file it writes, if it is one.
+/// The URL `command` downloads with `curl` or `wget`, as [`shown_url`] keeps it, and the file it writes, if it is one.
 fn fetch(command: &ShellCommand) -> Option<(String, String)> {
     let program = command.program()?;
     if program != "curl" && program != "wget" {
         return None;
     }
     let arguments = command.arguments();
-    let url = first_url(program, arguments)?;
+    let url = shown_url(&first_url(program, arguments)?);
     let mut output = None;
     for (index, word) in arguments.iter().enumerate() {
         let next = || arguments.get(index + 1).cloned();
@@ -63,7 +71,10 @@ fn fetch(command: &ShellCommand) -> Option<(String, String)> {
             _ => output,
         };
     }
-    let written = output.filter(|file| file != "-").unwrap_or_else(|| basename(&url).to_owned());
+    let written = output
+        .filter(|file| file != "-")
+        .or_else(|| file_name(&url).map(str::to_owned))
+        .unwrap_or_default();
     Some((url, written))
 }
 
@@ -91,11 +102,35 @@ fn check(command: &ShellCommand, before: Option<&ShellCommand>) -> Option<(Optio
     let algorithm = if program == "sha512sum" { "sha512" } else { "sha256" };
     Some(match stated {
         Some((sum, file)) => (
-            sum.map(|sum| if sum.starts_with('$') { sum } else { format!("{algorithm}:{sum}") }),
+            sum.filter(|sum| is_checksum(sum))
+                .map(|sum| if sum.starts_with('$') { sum } else { format!("{algorithm}:{sum}") }),
             file,
         ),
         None => (None, None),
     })
+}
+
+/// Whether `sum`, what a check states, is a checksum to show: hexadecimal digits, or a variable left unexpanded
+/// (`${TOOL_SHA256}`). Anything else an `echo` states isn't kept, so no other text of the file reaches the extraction.
+fn is_checksum(sum: &str) -> bool {
+    let hex = |text: &str| text.len() >= 32 && text.chars().all(|c| c.is_ascii_hexdigit());
+    let variable = |text: &str| {
+        let name = text
+            .strip_prefix("${")
+            .and_then(|rest| rest.strip_suffix('}'))
+            .or_else(|| text.strip_prefix('$'));
+        name.is_some_and(|name| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+    };
+    hex(sum) || variable(sum)
+}
+
+/// `flag`, an `ADD --checksum` value, when it is one to show: `<algorithm>:<hexadecimal digits>` or a variable.
+fn add_checksum(flag: &str) -> Option<String> {
+    let well_formed = match flag.split_once(':') {
+        Some((algorithm, sum)) => algorithm.chars().all(|c| c.is_ascii_alphanumeric()) && is_checksum(sum),
+        None => is_checksum(flag),
+    };
+    well_formed.then(|| flag.to_owned())
 }
 
 /// Each file a `RUN` downloads with `curl` or `wget`, and whether a `sha256sum -c` (or `sha512sum`, `shasum`) in the same
@@ -111,13 +146,14 @@ pub fn curl_downloads(file: &Containerfile) -> Vec<Fact> {
                 if let Some((url, written)) = fetch(command) {
                     let download = Download {
                         at: At::new(file, stage, instruction.line),
-                        name: download_name(basename(&url)),
+                        name: named(&url, Some(&written)),
                         version: url_version(&url),
                         via: command.program().unwrap_or_default().to_owned(),
-                        url: shown_url(&url),
+                        url,
                         ..Download::default()
                     };
-                    downloads.push((download, basename(&written).to_owned()));
+                    let written = written.rsplit('/').next().unwrap_or_default().to_owned();
+                    downloads.push((download, written));
                 }
                 let before = index.checked_sub(1).map(|before| &pipeline.commands[before]);
                 checks.extend(check(command, before));
@@ -126,7 +162,9 @@ pub fn curl_downloads(file: &Containerfile) -> Vec<Fact> {
         let only = downloads.len() == 1;
         for (checksum, checked_file) in checks {
             let target = match &checked_file {
-                Some(name) => downloads.iter_mut().find(|(_, written)| written == basename(name)),
+                Some(name) => downloads
+                    .iter_mut()
+                    .find(|(_, written)| !written.is_empty() && written == name.rsplit('/').next().unwrap_or_default()),
                 None if only => downloads.first_mut(),
                 None => None,
             };
@@ -144,18 +182,22 @@ pub fn curl_downloads(file: &Containerfile) -> Vec<Fact> {
 pub fn add_checksums(file: &Containerfile) -> Vec<Fact> {
     let mut facts = vec![];
     for (stage, instruction) in instructions(file).filter(|(_, instruction)| instruction.keyword == "ADD") {
-        let checksum = instruction.flag("checksum").map(str::to_owned);
+        let checks = instruction.flag("checksum").is_some();
+        let checksum = instruction.flag("checksum").and_then(add_checksum);
         // The last argument is the destination.
         let sources = instruction.arguments.split_last().map_or(&[][..], |(_, sources)| sources);
-        for url in sources.iter().filter(|word| is_url(word)) {
+        let destination = instruction.arguments.last().map(String::as_str);
+        for url in sources.iter().filter(|word| is_url(word)).map(|url| shown_url(url)) {
+            // A destination that ends with `/` is a directory, which names nothing.
+            let written = destination.filter(|path| !path.ends_with('/'));
             facts.push(Fact::Download(Download {
                 at: At::new(file, stage, instruction.line),
-                name: download_name(basename(url)),
-                url: shown_url(url),
-                version: url_version(url),
-                checked: checksum.is_some(),
+                name: named(&url, written),
+                version: url_version(&url),
+                url,
+                checked: checks,
                 checksum: checksum.clone(),
-                via: if checksum.is_some() { "ADD --checksum" } else { "ADD" }.into(),
+                via: if checks { "ADD --checksum" } else { "ADD" }.into(),
             }));
         }
     }

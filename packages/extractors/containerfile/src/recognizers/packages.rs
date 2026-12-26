@@ -16,6 +16,11 @@ fn packages(words: &[String], valued: &[&str], split: &[char]) -> Vec<(String, O
             skip = valued.contains(&word.as_str());
             continue;
         }
+        // A package file named by URL is shown as its URL, without credentials or query.
+        if word.contains("://") {
+            packages.push((super::urls::shown_url(word), None));
+            continue;
+        }
         match word.find(split) {
             Some(at) => {
                 let version = word[at..].trim_start_matches('=');

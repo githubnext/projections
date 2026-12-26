@@ -3,10 +3,23 @@
 
 use projections_extractor_sdk::redaction::template_url_without_credentials;
 
-/// The last part of a URL's path, without its query.
-pub(super) fn basename(url: &str) -> &str {
-    let path = url.split(['?', '#']).next().unwrap_or(url);
-    path.rsplit('/').next().unwrap_or(path)
+/// `url` after its scheme, up to its query or fragment.
+fn without_scheme(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    rest.split(['?', '#']).next().unwrap_or(rest)
+}
+
+/// The last part of `url`'s path, without its query: `None` when it has no path or its path ends with `/`, so the
+/// authority (`user:password@host`) is never taken for a file name.
+pub(super) fn file_name(url: &str) -> Option<&str> {
+    let (_, path) = without_scheme(url).split_once('/')?;
+    path.rsplit('/').next().filter(|last| !last.is_empty())
+}
+
+/// `url`'s host and port, without the credentials before an `@`.
+pub(super) fn host(url: &str) -> &str {
+    let authority = without_scheme(url).split('/').next().unwrap_or_default();
+    authority.rsplit_once('@').map_or(authority, |(_, host)| host)
 }
 
 /// `url` as a download keeps it: without credentials (`https://${TOKEN}@host`, `https://user:password@host`), query or

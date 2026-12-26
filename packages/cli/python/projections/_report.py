@@ -264,6 +264,9 @@ def _publish(encoded):
     # user a container engine may map the extractor's away from (rootless Podman's does).
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
     with os.fdopen(descriptor, "wb") as written:
+        # Its mode as said, whatever the umask took from it.
+        if hasattr(os, "fchmod"):
+            os.fchmod(written.fileno(), 0o644)
         written.write(encoded)
     os.replace(temporary, file)
 

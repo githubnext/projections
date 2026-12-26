@@ -63,7 +63,7 @@ pub fn serve_with(summaries: Summaries, context: Result<Context>, collect: impl 
                 .and_then(|extraction| within(target.as_ref(), extraction));
             (result, cx.diagnostics(), cx.warnings(), target)
         }
-        Err(error) => (Err(error), String::new(), Vec::new(), None),
+        Err(error) => (Err(error), String::new(), Vec::new(), crate::publish::remembered()),
     };
     let mut stderr = std::io::stderr().lock();
     let mut stdout = std::io::stdout().lock();

@@ -7,8 +7,23 @@ use serde_json::Value;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
+
+/// Where the request this process read asked for the document ([`remember`]), for a failure before it became a context.
+static READ: OnceLock<Option<Target>> = OnceLock::new();
+
+/// Remembers where `request`, the one this process read, asks for the document.
+pub(crate) fn remember(request: &Value) {
+    let _ = READ.set(Target::of(request));
+}
+
+/// Where the request this process read asked for the document, if it named a file.
+pub(crate) fn remembered() -> Option<Target> {
+    READ.get().and_then(Clone::clone)
+}
 
 /// Where the runner asked for the document: the request's `result`.
+#[derive(Clone)]
 pub(crate) struct Target {
     file: PathBuf,
     pub(crate) max_bytes: u64,
@@ -38,6 +53,9 @@ impl Target {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o644);
         let mut file = options.open(&temporary)?;
+        // Its mode as said, whatever the umask took from it.
+        #[cfg(unix)]
+        file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o644))?;
         file.write_all(document)?;
         drop(file);
         fs::rename(&temporary, &self.file)

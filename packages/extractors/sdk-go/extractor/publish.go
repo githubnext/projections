@@ -44,6 +44,11 @@ func publish(stdout io.Writer, document []byte) error {
 	if err != nil {
 		return err
 	}
+	// Its mode as said, whatever the umask took from it.
+	if err := file.Chmod(resultFileMode); err != nil {
+		_ = file.Close()
+		return err
+	}
 	if _, err := file.Write(document); err != nil {
 		_ = file.Close()
 		return err

@@ -8,6 +8,12 @@ namespace GitHubNext.Projections.Extractor;
 /// </summary>
 internal static class Publishing
 {
+    /// <summary>
+    /// The result file's mode: readable by anyone who reaches it, which the private directory the runner puts it in
+    /// limits to the runner, whose user a container engine may map the extractor's away from (rootless Podman's does).
+    /// </summary>
+    private const UnixFileMode ResultMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+
     /// <summary>The request's <c>result</c>, when it names a file the SDK can publish to.</summary>
     internal static ResultFile? Target(Request? request) =>
         request?.Result is { } result && Path.IsPathFullyQualified(result.File) && result.MaxBytes >= 1 ? result : null;
@@ -27,15 +33,19 @@ internal static class Publishing
 
         var temporary = target.File + ".tmp";
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        // Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose
-        // user a container engine may map the extractor's away from (rootless Podman's does).
         if (!OperatingSystem.IsWindows())
         {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+            options.UnixCreateMode = ResultMode;
         }
 
         using (var file = new FileStream(temporary, options))
         {
+            // Its mode as said, whatever the umask took from it.
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(file.SafeFileHandle, ResultMode);
+            }
+
             file.Write(document);
         }
 

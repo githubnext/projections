@@ -113,6 +113,11 @@ mod tests {
                 (".gitignore", "dist/\n"),
                 ("packages/mcp/package.json", manifest),
                 ("packages/mcp/bin/mcp.js", bin),
+                // The committed source the build compiles: it starts a stdio server.
+                (
+                    "packages/mcp/src/stdio.ts",
+                    "import {StdioServerTransport} from '@modelcontextprotocol/sdk/server/stdio.js'\n",
+                ),
                 // Built here, but ignored: no revision a sweep reads has it.
                 ("packages/mcp/dist/stdio.js", "export {}\n"),
             ])

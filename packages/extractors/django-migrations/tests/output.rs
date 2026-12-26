@@ -201,11 +201,32 @@ fn django_migrations_output_is_pinned() {
         ("helpers", "helpers", json!({})),
         ("helpers-unread", "helpers-unread", json!({})),
         ("cycle", "cycle", json!({})),
+        // Only a package's initializer and modules Django skips, a test app, and modules outside a package: no app read.
+        ("absent-initializers", "initializers", json!({})),
+        ("initializers-everything", "initializers", json!({"exclude": []})),
     ] {
         let root = scratch.path().join(fixture);
         if !root.exists() {
             copy(&fixtures().join(fixture), &root);
         }
         check(name, &root, inputs);
+    }
+}
+
+/// A revision without a migration of the apps read has no tables, which the built-in says without Python.
+#[test]
+fn an_absent_revision_needs_no_python() {
+    for (fixture, inputs) in [
+        ("initializers", json!({})),
+        ("bookshop", json!({"apps": "nothing/*", "backend": "sqlite"})),
+    ] {
+        let root = fixtures().join(fixture).canonicalize().unwrap();
+        let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
+        let cx = Context::new(ID, testing::request(&root, definition, false))
+            .unwrap()
+            .with_environment(BTreeMap::from([("PATH".to_owned(), String::new())]))
+            .with_files(repository_files(&root).unwrap());
+        let extraction = testing::extract(&cx, collect).unwrap_or_else(|error| panic!("{fixture}: {error:#}"));
+        assert_eq!(extraction["presence"], "absent", "{fixture}");
     }
 }

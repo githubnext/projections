@@ -11,6 +11,7 @@
 use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
 use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction, glob, text};
+use regex::Regex;
 use serde_json::{Value, json};
 
 pub const ID: &str = "django-migrations";
@@ -30,6 +31,18 @@ const LIMITATIONS: [&str; 6] = [
     "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
     "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
     "An automatic many-to-many table's key has the class of its model's automatic key.",
+];
+
+/// App directories the library leaves out when `inputs.exclude` isn't set (its `DEFAULT_EXCLUDE`).
+const DEFAULT_EXCLUDE: [&str; 8] = [
+    "**/test/**",
+    "**/tests/**",
+    "**/testing/**",
+    "**/fixtures/**",
+    "**/examples/**",
+    "**/vendor/**",
+    "**/site-packages/**",
+    "**/node_modules/**",
 ];
 
 /// The Python that runs the built-in's program.
@@ -107,7 +120,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_python_support::run(cx, &PROGRAM)
 }
 
-/// The extraction of a revision without a migration module, as the library writes it, when every input is one it reads
+/// The extraction of a revision without a migration of the apps read, as the library writes it, when every input is one it reads
 /// as valid: the backend, the user model, the swappable models and the app globs (`inputs.fields`, whose classes only
 /// the library knows, and any input it refuses, are the program's to say).
 fn without_migrations(cx: &Context) -> Result<Option<Value>> {
@@ -146,13 +159,12 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
     if !swappable_valid || !globs_valid {
         return Ok(None);
     }
-    let pattern = glob(MIGRATIONS)?;
-    let files = cx.files()?;
-    if files.iter().any(|file| pattern.is_match(file)) {
+    let selected = |name: &str| given.get(name).map(patterns);
+    if has_migrations(cx.files()?, selected("apps").as_deref(), selected("exclude").as_deref())? {
         return Ok(None);
     }
-    // Records the subject's absence, as the library does.
-    cx.subject_matches_any(&[MIGRATIONS], files)?;
+    // Records the subject's absence, as the library does: none of its migrations are the apps' read.
+    cx.subject_matches_any(&[MIGRATIONS], &[])?;
     let extraction = json!({
         "protocolVersion": 0,
         "schema": SCHEMA,
@@ -171,6 +183,51 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
         },
     });
     database_extraction(extraction).map(Some)
+}
+
+/// Whether `files` hold a migration of an app the library reads, by its rules (`projections_django.migrations.discover`
+/// and the files stage): a module of a directory's `migrations/` package, the package's `__init__.py` listed, but
+/// `__init__.py` and the modules Django skips (starting with `_` or `~`), in an app the globs `apps` select (every app
+/// without them) but those `exclude` leave out ([`DEFAULT_EXCLUDE`] without it).
+fn has_migrations(files: &[String], apps: Option<&[String]>, exclude: Option<&[String]>) -> Result<bool> {
+    let include = apps.map(directory_globs).transpose()?;
+    let exclude = directory_globs(exclude.unwrap_or(&DEFAULT_EXCLUDE.map(str::to_owned)))?;
+    let listed: std::collections::BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    Ok(files.iter().any(|file| {
+        let Some((package, module)) = file.rsplit_once('/') else {
+            return false;
+        };
+        let Some((directory, "migrations")) = package.rsplit_once('/') else {
+            return false;
+        };
+        let app = |globs: &[Regex]| globs.iter().any(|glob| glob.is_match(directory));
+        module.ends_with(".py")
+            && !module.starts_with(['_', '~'])
+            && listed.contains(format!("{package}/__init__.py").as_str())
+            && include.as_deref().is_none_or(app)
+            && !app(&exclude)
+    }))
+}
+
+/// App directory globs as the library matches them: one ending in `/**` also matches the directory itself.
+fn directory_globs(patterns: &[String]) -> Result<Vec<Regex>> {
+    let mut compiled = Vec::new();
+    for pattern in patterns {
+        let pattern = pattern.trim_start_matches("./").trim_end_matches('/');
+        compiled.push(glob(pattern)?);
+        if let Some(directory) = pattern.strip_suffix("/**") {
+            compiled.push(glob(directory)?);
+        }
+    }
+    Ok(compiled)
+}
+
+/// The globs an input names, checked by [`globs`]: a glob, or a list of them.
+fn patterns(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(patterns) => patterns.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        other => other.as_str().map(str::to_owned).into_iter().collect(),
+    }
 }
 
 /// Whether `value` is app directory globs as the library reads them: a glob, or a list of them.

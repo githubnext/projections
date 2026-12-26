@@ -214,6 +214,10 @@ class Absent(unittest.TestCase):
             with tempfile.TemporaryDirectory() as root:
                 write(root, "README.md", "No Django yet\n")
                 self.assertEqual(run(root, inputs), expected, name)
+        # Only a package's initializer and modules Django skips, a test app, and modules outside a package: no app read.
+        initializers = os.path.join(BOOKSHOP, "..", "initializers")
+        with open(os.path.join(BOOKSHOP, "..", "goldens", "absent-initializers.json"), encoding="utf-8") as file:
+            self.assertEqual(run(initializers, {}), json.load(file))
 
 
 class AppLabels(unittest.TestCase):

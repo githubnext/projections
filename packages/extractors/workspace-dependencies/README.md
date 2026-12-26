@@ -189,15 +189,21 @@ repository (a user's `~/.npmrc`, environment variables) aren't read.
 
 When a name is installed at several versions at once, each copy is
 `package:<name>@<line>` by semver-compatible line (`4`, `0.52`; a `0.0.x`
-version, or one that isn't semantic, is its own line), or
-`package:<name>@<version>` for copies that share a line, and none keeps
-`package:<name>`. Which copy would keep it can't follow from one revision alone:
-whether the workspace declares a copy, which copy the package manager hoists and
-which versions sit beside it all change while that copy's lockfile entry
-doesn't, so a plain ID that moved with them would compare as a false upgrade or
-downgrade, such as a removed direct dependency read as a downgrade to an older
-copy another package still uses. `package:<name>` only ever names a package's
-one installed version, so a change to it is always that version's.
+version is its own line), or `package:<name>@<version>` for copies that share a
+line, and none keeps `package:<name>`. Only a full semantic version
+(`MAJOR.MINOR.PATCH`) has a line. Any other version (a Git or tarball URL, a
+bare `4`) is its own, written `=` and its text with `%` and `#` percent-encoded
+(`package:isobject@=github:jonschlinkert/isobject%234b84330`). So no version can
+spell a line, a semantic version, the `unresolved` placeholder or a numbered
+copy: copies whose versions read the same, which only credentials in their URLs
+told apart, are numbered `#2`, `#3` in the lockfile's order. Which copy would
+keep it can't follow from one revision alone: whether the workspace declares a
+copy, which copy the package manager hoists and which versions sit beside it all
+change while that copy's lockfile entry doesn't, so a plain ID that moved with
+them would compare as a false upgrade or downgrade, such as a removed direct
+dependency read as a downgrade to an older copy another package still uses.
+`package:<name>` only ever names a package's one installed version, so a change
+to it is always that version's.
 
 Each copy claims, as `previousIds`, the IDs it would have beside other copies
 than it has: a package installed at one version claims `package:<name>@<line>`

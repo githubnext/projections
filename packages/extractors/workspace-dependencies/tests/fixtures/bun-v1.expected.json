@@ -272,7 +272,7 @@
       "kind": "external-package",
       "label": "isobject",
       "previousIds": [
-        "package:isobject@github:jonschlinkert/isobject#4b84330"
+        "package:isobject@=github:jonschlinkert/isobject%234b84330"
       ]
     },
     {

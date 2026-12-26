@@ -34,20 +34,45 @@ pub(crate) fn reached(installed: &[Installed], declarations: &[Declaration]) -> 
     reached
 }
 
-/// The semver-compatible line a package manager unifies versions within: `2`,
-/// `0.4`, or a `0.0.x` version whole (`^0.0.3` takes 0.0.3 alone, not its
-/// prereleases). A version that isn't semantic (a Git or tarball URL) is its own
-/// line too, so a line never reads as another copy's version.
-fn compatible_line(version: &str) -> String {
-    let core = version.split(['-', '+']).next().unwrap_or(version);
+/// Whether `version` is a full semantic version: `MAJOR.MINOR.PATCH`, each part
+/// digits, then optionally a prerelease (`-…`) and build (`+…`) of SemVer's
+/// identifier characters.
+fn full_semver(version: &str) -> bool {
+    let (core, rest) = version.find(['-', '+']).map_or((version, ""), |at| version.split_at(at));
     let parts: Vec<&str> = core.split('.').collect();
-    if !parts
-        .iter()
-        .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
-    {
-        return version.to_owned();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+        && rest
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'+' | b'.'))
+}
+
+/// What an ID writes after `@` for `version`: a full semantic version as it is,
+/// and any other (a Git or tarball URL, a bare `4`) as `=` and its text with `%`
+/// and `#` percent-encoded. So a version that isn't semantic never reads as a
+/// line or a semantic version (which start with a digit), as the `unresolved`
+/// placeholder, or as a numbered copy's `#<n>`, the only `#` an ID has.
+fn version_suffix(version: &str) -> String {
+    if full_semver(version) {
+        version.to_owned()
+    } else {
+        format!("={}", version.replace('%', "%25").replace('#', "%23"))
     }
-    match parts.as_slice() {
+}
+
+/// What an ID writes after `@` for the semver-compatible line a package manager
+/// unifies `version` within: `2`, `0.4`, or a `0.0.x` version whole (`^0.0.3`
+/// takes 0.0.3 alone, not its prereleases). Only a full semantic version has a
+/// line: any other is its own ([`version_suffix`]), so a line never reads as
+/// another copy's version.
+fn compatible_line(version: &str) -> String {
+    if !full_semver(version) {
+        return version_suffix(version);
+    }
+    let core = version.split(['-', '+']).next().unwrap_or(version);
+    match core.split('.').collect::<Vec<_>>().as_slice() {
         ["0", "0", ..] => version.to_owned(),
         ["0", minor, ..] => format!("0.{minor}"),
         [major, ..] => (*major).to_owned(),
@@ -109,7 +134,9 @@ pub(crate) struct Identities {
 /// declaring, or one a lower or higher version appears beside, would hand it to another copy and draw a false upgrade
 /// or downgrade where nothing but that copy's dependents changed. So `package:<name>` only ever names the one installed
 /// version. Each copy claims the IDs it would have beside other copies: the one copy of a name its line and version
-/// IDs, and a copy named by its line its version ID.
+/// IDs, and a copy named by its line its version ID. A line and a version are written as [`compatible_line`] and
+/// [`version_suffix`] write them, so no two kinds of ID can spell the same one, and copies that would share an ID are
+/// numbered `#<n>`.
 pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> Identities {
     let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for index in reached {
@@ -123,7 +150,7 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> 
     for (name, indexes) in by_name {
         if let [only] = indexes.as_slice() {
             let version = shown(*only);
-            let beside: BTreeSet<String> = [compatible_line(&version), version]
+            let beside: BTreeSet<String> = [compatible_line(&version), version_suffix(&version)]
                 .into_iter()
                 .map(|suffix| format!("package:{name}@{suffix}"))
                 .collect();
@@ -138,8 +165,8 @@ pub(crate) fn identities(installed: &[Installed], reached: &BTreeSet<usize>) -> 
         }
         let mut bases: Vec<(usize, String)> = Vec::new();
         for index in indexes {
-            let version = shown(index);
-            let line = compatible_line(&version);
+            let version = version_suffix(&shown(index));
+            let line = compatible_line(&shown(index));
             // Alone on its line, a copy is named by it, and claims the ID its version gives it beside another on its line.
             let alone = on_line[&line] == 1;
             if alone && line != version {
@@ -307,9 +334,44 @@ mod tests {
         let reached: BTreeSet<usize> = (0..installed.len()).collect();
         let ids = identities(&installed, &reached).ids;
         assert_eq!(ids[&0], "package:tool@1");
-        assert_eq!(ids[&1], "package:tool@https://example.test/tool.tgz");
-        assert_eq!(ids[&2], "package:tool@https://example.test/tool.tgz#3");
-        assert_eq!(ids[&3], "package:tool@https://example.test/tool.tgz#2");
+        assert_eq!(ids[&1], "package:tool@=https://example.test/tool.tgz");
+        assert_eq!(ids[&2], "package:tool@=https://example.test/tool.tgz#2");
+        // The URL's own `#` is escaped, so it never reads as a numbered copy.
+        assert_eq!(ids[&3], "package:tool@=https://example.test/tool.tgz%232");
+    }
+
+    #[test]
+    fn a_version_that_is_not_semantic_never_spells_a_line_a_version_or_the_placeholder() {
+        // A bare `4` isn't 4.1.2's line, and a version `unresolved` isn't the placeholder for a peer the lockfile
+        // doesn't resolve (`package:<name>@unresolved`).
+        let installed = [
+            package("lib", "4", &[]),
+            package("lib", "4.1.2", &[]),
+            package("lib", "unresolved", &[]),
+            package("lib", "6.0.1", &[]),
+        ];
+        assert_eq!(
+            ids(&installed),
+            [
+                ("lib@4".to_owned(), "package:lib@=4".to_owned(), vec![]),
+                (
+                    "lib@4.1.2".to_owned(),
+                    "package:lib@4".to_owned(),
+                    vec!["package:lib@4.1.2".to_owned()]
+                ),
+                ("lib@unresolved".to_owned(), "package:lib@=unresolved".to_owned(), vec![]),
+                (
+                    "lib@6.0.1".to_owned(),
+                    "package:lib@6".to_owned(),
+                    vec!["package:lib@6.0.1".to_owned()]
+                ),
+            ]
+        );
+        // Alone, a copy whose version isn't semantic claims only its version's ID, which is its line.
+        assert_eq!(
+            ids(&[package("lib", "4", &[])]),
+            [("lib@4".to_owned(), "package:lib".to_owned(), vec!["package:lib@=4".to_owned()])]
+        );
     }
 
     #[test]
@@ -394,9 +456,9 @@ mod tests {
         // it's the only copy it would claim the other copy's ID too.
         let (old, next) = ("https://artifacts.test/pkg.tgz", "https://artifacts.test/pkg-next.tgz");
         let both = [package("pkg", old, &[]), package("pkg", next, &[])];
-        assert_eq!(ids(&both)[0].1, format!("package:pkg@{old}"));
-        assert_eq!(ids(&both)[1].1, format!("package:pkg@{next}"));
-        assert_eq!(ids(&[package("pkg", next, &[])])[0].2, [format!("package:pkg@{next}")]);
+        assert_eq!(ids(&both)[0].1, format!("package:pkg@={old}"));
+        assert_eq!(ids(&both)[1].1, format!("package:pkg@={next}"));
+        assert_eq!(ids(&[package("pkg", next, &[])])[0].2, [format!("package:pkg@={next}")]);
     }
 
     #[test]

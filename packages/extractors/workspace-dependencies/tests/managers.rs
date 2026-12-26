@@ -973,7 +973,8 @@ fn a_rotated_credential_never_changes_a_bun_copy_s_id() {
     // One token sorts before the host and one after; either way each copy is named by its version without the token.
     assert_eq!(copies("0-canary"), copies("z-canary"));
     let bbb = "git+https://git.example.test/tool.git#bbb";
-    assert_eq!(copies("0-canary")[bbb], format!("package:tool@{bbb}"));
+    let escaped = bbb.replace('#', "%23");
+    assert_eq!(copies("0-canary")[bbb], format!("package:tool@={escaped}"));
 }
 
 /// A workspace whose `ui` member declares `ui` (its manifest's text) beside `reports` and `db`.

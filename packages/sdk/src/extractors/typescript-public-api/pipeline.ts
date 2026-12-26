@@ -41,6 +41,7 @@ import {withoutInternalEnumMembers} from './internal-enums.ts'
 export {ECOSYSTEM, SCHEMA} from './outcome.ts'
 export {UNRESOLVED_FACT} from './syntax-first.ts'
 export {INCOMPLETE_FACT} from './syntax-first-exports.ts'
+export {ORIGINS_FACT} from './syntax-first-origins.ts'
 export {exportId, exportsOf} from './exports-of.ts'
 
 /** A named step of typescript-public-api's composition. */

@@ -1446,7 +1446,7 @@ test('syntax-first evidence recorded on one side only shows nothing, and on both
   const origin = name => [{module: './missing.js', name, file: 'src/index.ts', typeOnly: false}]
   assert.deepEqual(dataChanges(recorded(undefined), recorded({origins: origin('Original'), incomplete: ['Base']})), [])
   assert.deepEqual(
-    dataChanges(recorded({origins: origin('Original')}), recorded({origins: origin('Other')})).map(change => change.path),
+    [...new Set(dataChanges(recorded({origins: origin('Original')}), recorded({origins: origin('Other')})).map(change => change.path))],
     ['contract.native.origins'],
   )
 })

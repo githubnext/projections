@@ -111,6 +111,23 @@ fn marked_declarations_keep_independent_breaks_and_are_otherwise_unknown() {
     assert_eq!(verdict(&comparison, "widened"), unknown("`Hono`"));
     assert_eq!(verdict(&comparison, "newlyMarked"), unknown("`Config`"));
     assert_eq!(verdict(&comparison, "breaksMarked").2, "Parameter `port` is now required");
+    // Beside a breaking finding, one that isn't (a narrower return) is left out: it can't be trusted.
+    let number = json!({"text": "number", "union": [{"text": "number", "primitive": "number"}]});
+    let connect = |optional: bool, returns: Value| {
+        let parameter = json!({"name": "port", "type": number, "optional": optional, "variadic": false});
+        let contract = json!({"declaration": "function", "term": "function",
+            "signatures": [{"parameters": [parameter], "returns": returns}]});
+        entity("connect", "export", "connect(…)", with_native(contract, marked(&["Hono"])))
+    };
+    let wide = json!({"text": "string | number", "union": [
+        {"text": "string", "primitive": "string"}, {"text": "number", "primitive": "number"}]});
+    let narrow = json!({"text": "string", "union": [{"text": "string", "primitive": "string"}]});
+    let both = pair(vec![connect(true, wide)], vec![connect(false, narrow)]);
+    let finding = &both["metadata"]["compatibility"]["changes"]["connect"]["findings"];
+    assert!(
+        finding.as_array().unwrap().iter().all(|item| item["level"] == "breaking"),
+        "{finding}"
+    );
 }
 
 #[test]
@@ -118,9 +135,11 @@ fn an_export_whose_target_didnt_resolve_is_unknown_whatever_changed() {
     let origin = |name: &str| json!([{"entry": "src/index.ts", "file": "src/index.ts", "module": "./generated.js", "name": name, "typeOnly": false}]);
     let mark = |name: &str| json!(format!("import(\"./generated.js\").{name}"));
     let unresolved = |name: &str| reexport("Client", json!({"unresolved": [mark(name)], "origins": origin(name)}));
-    // Generated: what it is now isn't a change from what it was.
+    // Generated: what it is now isn't a change from what it was, nor is losing it again.
     let generated = pair(vec![unresolved("Client")], vec![class("Client")]);
     assert_eq!(verdict(&generated, "Client").0, "unknown");
+    let lost = pair(vec![class("Client")], vec![unresolved("Client")]);
+    assert_eq!(verdict(&lost, "Client").0, "unknown");
     // What it asks the module for changed, under the same public name.
     let renamed = pair(vec![unresolved("Original")], vec![unresolved("Other")]);
     assert_eq!(verdict(&renamed, "Client").1, ["unresolved"]);

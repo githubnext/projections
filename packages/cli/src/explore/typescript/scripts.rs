@@ -48,9 +48,9 @@ struct MissingImport {
 }
 
 /// The build needs of the project's `script` that Node runs as it is (an MCP server's `bin`), of the project at
-/// `project` whose files (relative to it) are `files`, `tracked` listing every committed file: the first relative import
-/// that, from `script` through the committed files its imports reach, reaches no committed file (its package's build
-/// output, which a build writes and `.gitignore` leaves out), and each of the repository's packages what each reached
+/// `project` whose files (relative to it) are `files`, `tracked` listing every committed file: for each package it
+/// reaches, the first relative import that, from `script` through the committed files its imports reach, reaches no
+/// committed file (that package's build output, which a build writes and `.gitignore` leaves out), and each of the repository's packages what each reached
 /// package loads needs built first ([`super::imports::needed`], as Node resolves them, by that package's own
 /// dependencies). Once a package's build output is missing, what that output loads is unknown, so the bare imports of
 /// that package's committed sources stand for it. None for that package when a declared prepare step builds it in each
@@ -61,9 +61,14 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     let mut packages = Packages::new(project, &listed);
     let Traversal { missing, mut imports } = follow(project, &listed, script, &mut packages, remaps);
     let mut needs = Vec::new();
-    if let Some(missing) = missing {
-        let directory = missing.package.clone();
-        let package = packages.of(&directory);
+    let steps = if missing.is_empty() {
+        Vec::new()
+    } else {
+        super::prepare::steps(project)
+    };
+    // Each reached package whose build output is missing, on its own: its sources, its prepare step and its need.
+    for (directory, missing) in &missing {
+        let package = packages.of(directory);
         let mode = package.declared.unwrap_or(Mode::Require);
         let name = package.manifest["name"].as_str().unwrap_or_default().to_owned();
         let sources = tracked
@@ -78,11 +83,8 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
                 add_imports(imports.entry(directory.clone()).or_insert_with(readers), mode, &text);
             }
         }
-        let built = super::prepare::steps(project)
-            .iter()
-            .any(|step| super::prepare::builds(step, &name, &directory));
-        if !built {
-            needs.push(missing_need(script, &missing));
+        if !steps.iter().any(|step| super::prepare::builds(step, &name, directory)) {
+            needs.push(missing_need(script, missing));
         }
     }
     let manifests: Vec<&String> = files
@@ -106,10 +108,10 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     needs
 }
 
-/// What a script reaches: the first relative import that reaches no committed file, and each reached package's bare
+/// What a script reaches: each reached package's first relative import that reaches no committed file, and its bare
 /// imports, by the package's directory and the module system each is loaded in.
 struct Traversal {
-    missing: Option<MissingImport>,
+    missing: BTreeMap<String, MissingImport>,
     imports: BTreeMap<String, Vec<(Reader, Vec<String>)>>,
 }
 
@@ -118,15 +120,15 @@ fn readers() -> Vec<(Reader, Vec<String>)> {
     [Mode::Require, Mode::Import].map(|mode| (Reader::Node(mode), Vec::new())).into()
 }
 
-/// The first relative import (or import of its own package by name) that, from `script` through the committed files
-/// its imports reach (each in its own module system and package, [`Packages`]), reaches no committed file, with each
+/// Each reached package's first relative import (or import of itself by name) that, from `script` through the
+/// committed files its imports reach (each in its own module system and package, [`Packages`]), reaches no committed file, with each
 /// reached package's bare imports. A TypeScript source's import of its output is resolved to the source only with a
 /// loader that `remaps` it.
 fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut Packages, remaps: bool) -> Traversal {
     let mut queue = vec![script.to_owned()];
     let mut seen: BTreeSet<String> = queue.iter().cloned().collect();
     let mut traversal = Traversal {
-        missing: None,
+        missing: BTreeMap::new(),
         imports: BTreeMap::new(),
     };
     let mut count = 0;
@@ -178,15 +180,16 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
                         queue.push(found.clone());
                     }
                 }
-                None if traversal.missing.is_none() => {
+                None if !traversal.missing.contains_key(&directory) => {
                     let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
                     if let Some(path) = candidates.first() {
-                        traversal.missing = Some(MissingImport {
+                        let missing = MissingImport {
                             importer: file.clone(),
                             path: path.clone(),
                             local,
                             package: directory.clone(),
-                        });
+                        };
+                        traversal.missing.insert(directory.clone(), missing);
                     }
                 }
                 None => {}
@@ -590,5 +593,26 @@ mod tests {
         ];
         let found = first(&hooked, "packages/mcp/bin/entry.cjs").unwrap();
         assert!(found.contains("reaches packages/mcp/bin/hook#dev.cjs"), "{found}");
+    }
+
+    #[test]
+    fn each_package_whose_build_output_is_missing_needs_building() {
+        let files = [
+            ("packages/server/package.json", r#"{"name": "@acme/server"}"#),
+            ("packages/server/entry.cjs", "require('../a/boot.cjs')\nrequire('../b/boot.cjs')\n"),
+            ("packages/a/package.json", r#"{"name": "a"}"#),
+            ("packages/a/boot.cjs", "require('./dist/a.js')\n"),
+            ("packages/b/package.json", r#"{"name": "b"}"#),
+            ("packages/b/boot.cjs", "require('./dist/b.js')\n"),
+        ];
+        let found = all(&files, "packages/server/entry.cjs", false);
+        for package in ["packages/a", "packages/b"] {
+            assert!(
+                found
+                    .iter()
+                    .any(|message| message.contains(&format!("needs {package} built first"))),
+                "{found:#?}"
+            );
+        }
     }
 }

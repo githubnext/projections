@@ -44,6 +44,7 @@ pub(super) fn node_bin(file: &str, files: &[String], read: &dyn Fn(&str) -> Opti
         inputs,
         file: file.to_owned(),
         scripts: vec![format!("{directory}{target}")],
+        remaps: false,
     })
 }
 
@@ -163,6 +164,7 @@ pub(super) fn python_script(file: &str, files: &[String], read: &dyn Fn(&str) ->
         inputs,
         file: file.to_owned(),
         scripts: vec![],
+        remaps: false,
     })
 }
 

@@ -153,6 +153,39 @@ const REQUIRE_EXTENSIONS: [&str; 3] = [".js", ".json", ".node"];
 /// What CommonJS tries in a directory, after the `main` its `package.json` names: its index.
 const REQUIRE_INDEXES: [&str; 3] = ["/index.js", "/index.json", "/index.node"];
 
+/// TypeScript loaders a `node` command can preload (`--import tsx`, `-r ts-node/register`), which resolve an import of a
+/// source's output (`./x.js`) to the source (`x.ts`).
+const TYPESCRIPT_LOADERS: [&str; 7] = [
+    "tsx",
+    "ts-node",
+    "@swc-node/register",
+    "@esbuild-kit",
+    "esbuild-register",
+    "jiti",
+    "@swc/register",
+];
+
+/// Whether a `node` command preloads one of the [`TYPESCRIPT_LOADERS`]: an option's value (`--import tsx`,
+/// `--loader=ts-node/esm`) that names one, or a subpath of one.
+pub(super) fn typescript_loader(command: &str, arguments: &[&str]) -> bool {
+    if name_of(command) != "node" {
+        return false;
+    }
+    let loader = |value: &str| {
+        TYPESCRIPT_LOADERS
+            .iter()
+            .any(|loader| value == *loader || value.strip_prefix(loader).is_some_and(|rest| rest.starts_with('/')))
+    };
+    let mut parts = arguments.iter();
+    while let Some(part) = parts.next() {
+        let (option, inline) = part.split_once('=').map_or((*part, None), |(option, value)| (option, Some(value)));
+        if NODE_PRELOADS.contains(&option) && inline.or_else(|| parts.next().copied()).is_some_and(loader) {
+            return true;
+        }
+    }
+    false
+}
+
 /// The project's scripts a `node` command runs, project-relative: each module it preloads that is code of the project
 /// (`--import`'s exactly as [`runs_code`] reads it, `--require`'s as CommonJS resolves it: [`required`]), then its entry
 /// script, the first argument that isn't an option or an option's
@@ -186,7 +219,8 @@ pub(super) fn node_scripts(
             if NODE_REQUIRES.contains(&option) {
                 scripts.extend(value.and_then(|value| required(value, directory, files, read)));
             } else if NODE_PRELOADS.contains(&option) {
-                scripts.extend(value.and_then(code));
+                // An ES module's preload is a URL: its query and fragment (`./setup.mjs?v=1`) name the same file.
+                scripts.extend(value.map(|value| value.split(['?', '#']).next().unwrap_or(value)).and_then(code));
             }
         } else if !part.starts_with('-') {
             scripts.extend(code(part));

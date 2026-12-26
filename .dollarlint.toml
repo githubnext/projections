@@ -32,6 +32,10 @@ exclude = [
   # included, and no published schema describes a failure. Its golden test compares every response byte for byte, and
   # the goldens it shares with spring-di are validated there.
   "packages/extractors/sdk-java/spring/src/test/resources/fixtures/**/*.json",
+  # The Java jpa library's test fixtures: its case list, the revisions its cases examine (schema snapshots among them,
+  # several malformed on purpose, one starting with a byte order mark) and its goldens, which are extractor responses,
+  # failures included, that its golden test compares byte for byte.
+  "packages/extractors/sdk-java/jpa/src/test/resources/jpa/fixtures/**/*.json",
   # VS Code's MCP server configuration (JSON with comments), which has no published schema: the mcp-server extractor
   # reads it in its fixture server's revisions, and its tests are the check.
   "packages/extractors/mcp-server/tests/fixtures/**/.vscode/mcp.json",
@@ -91,9 +95,9 @@ exclude = [
   # with no published schema. `Facts.from_value` reads them into typed values, and django-schema's output test pins
   # them byte for byte.
   "packages/extractors/sdk-python/django/tests/fixtures/*.facts.json",
-  # The .NET helper's facts, which the .NET libraries' tests read (DotnetServices' and PublicApi's): facts documents of
-  # the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and dotnet-di's
-  # and dotnet-public-api's output tests pin them byte for byte.
+  # The .NET helper's facts, which the .NET libraries' tests read (DotnetServices', PublicApi's and EfCore's): facts
+  # documents of the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
+  # dotnet-di's, dotnet-public-api's and efcore-schema's output tests pin them byte for byte.
   "packages/extractors/sdk-dotnet/test/*/fixtures/*.facts.json",
   # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
   # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
@@ -193,6 +197,36 @@ schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 [[schemas.associations]]
 file = "packages/extractors/*/tests/fixtures/goldens/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+# A built-in extractor's end-to-end cases (tools/scripts/extractor-cases.mjs): each case, the extractions it expects
+# and their comparison, and the failure and warnings it expects.
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/case.yaml"
+schema = "./packages/schemas/internal/extractor-case.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-before.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-after.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected-comparison.json"
+schema = "https://schemas.projections.githubnext.com/comparison/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected*-failure.json"
+schema = "./packages/schemas/internal/extractor-case-failure.json"
+
+[[schemas.associations]]
+file = "packages/extractors/*/tests/cases/*/expected*-warnings.json"
+schema = "./packages/schemas/internal/extractor-case-warnings.json"
 
 [[schemas.associations]]
 file = "examples/extractors/*/test/fixtures/*.expected.json"
@@ -407,6 +441,10 @@ schema = "./packages/schemas/internal/notices.json"
 [[schemas.associations]]
 file = "tools/scripts/check-machines/baseline.json"
 schema = "./packages/schemas/internal/machines-baseline.json"
+
+[[schemas.associations]]
+file = "packages/extractors/sdk-dotnet/packages.json"
+schema = "./packages/schemas/internal/dotnet-packages.json"
 
 [[schemas.associations]]
 file = "docs/design/engine-measurements.json"

@@ -94,17 +94,25 @@ doesn't have it.
 
 ## Holding the extractor fixed
 
-`--hold-extractor`, or `PROJECTIONS_HOLD_EXTRACTOR=1`, runs a commit whose
-lockfiles differ from the working tree's over the working tree's installed
-packages, and so with the extractor they hold, rather than its own. Nothing
-installs, and nothing goes online. The extraction is `approximate` and says so:
-"the extractor was held fixed (--hold-extractor), so the working tree's
-installed packages, and the extractor they hold, ran over this commit's files".
-No extraction made with the commit's own packages stands in for it: the cache
-and CI's extraction are passed over, and a viewer started with it holds it too.
-A running viewer whose `--hold-extractor` or `--offline` differs from the
-command's is replaced by `view show`, and `view refresh` and `view screenshot`
-say so rather than run with the viewer's.
+Holding the extractor fixed means both sides of a comparison run with the
+working tree's extractor and everything it runs with: only the files it analyzes
+vary. Which definition applies is separate, chosen with `--definition-revision`.
+
+`--hold-extractor`, or `PROJECTIONS_HOLD_EXTRACTOR=1`, holds it. Today that
+covers Node packages: a commit whose lockfiles differ from the working tree's
+runs over the working tree's installed packages, and so with the extractor they
+hold, rather than its own. Other ecosystems' per-commit installs (Python, Go,
+the JVM and .NET) join as the built-ins move into their ecosystems' SDKs
+([decision 0067](../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md))
+and that support lands. Nothing installs, and nothing goes online. The
+extraction is `approximate` and says so: "the extractor was held fixed
+(--hold-extractor), so the working tree's installed packages, and the extractor
+they hold, ran over this commit's files". No extraction made with the commit's
+own packages stands in for it: the cache and CI's extraction are passed over,
+and a viewer started with it holds it too. A running viewer whose
+`--hold-extractor` or `--offline` differs from the command's is replaced by
+`view show`, and `view refresh` and `view screenshot` say so rather than run
+with the viewer's.
 
 Without it, a trusted comparison whose side needs its own packages installed
 fails when the install can't run: remote use is off, or `--offline` and the

@@ -2651,7 +2651,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 |---|---|---|
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
-| `dataField` | `dataField?: string` | The relationship `data` field a line keyed `data.label` or `data.kind` shows (`relationshipLines`): `kind`, the data field named like the relationship's own kind, or `data.kind`, one literally named so. |
+| `dataField` | `dataField?: string` | The `data` field a line shows, where its key doesn't say: one named like the item's own field (`fieldLines`' `label`, `kind` or `confidence`, `relationshipLines`' `data.label` or `data.kind`, which can also be one literally named `data.kind`), or the object field a leaf's path is within (`fieldLines`' `object`). |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
 | `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
@@ -2676,7 +2676,9 @@ strings, numbers or booleans with the members it gained and lost
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
 Pass `presentation` (the row's fields from `presentationFields`) to leave
-out `data` fields whose differences are never a change.
+out `data` fields whose differences are never a change. A line says which
+`data` field it shows (`FieldLine.dataField`) where its key doesn't: a leaf's,
+and one named like the entity's own label, kind or confidence.
 
 ### `fieldLineValues`
 
@@ -4573,6 +4575,15 @@ smootherstep) for every kind of step, so a move starts and ends softly and
 a reversed comparison mirrors it exactly. Relationships morph on this same
 clock as their cards.
 
+### `namedDataField`
+
+```ts
+namedDataField(change: FieldChange): { dataField?: string }
+```
+
+The `data` field a change shows (`FieldLine.dataField`), where its key, named like one of the entity's own fields,
+doesn't say: `{dataField: 'label'}` for a `data.label`, nothing for any other.
+
 ### `NeighbourGroup`
 
 ```ts
@@ -5522,6 +5533,15 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 | Member | Signature | Description |
 |---|---|---|
 | `items` | `items: Array<SummaryItem>` | The figures, at most `rendererLimits.summaryItems`, in the order the bar shows them. |
+
+### `repeatedLabel`
+
+```ts
+repeatedLabel(line: FieldLine): FieldLine | undefined
+```
+
+The relationship's label line `relationshipLines` left out because `line`, one of the lines it gave, repeats that
+change: for a caller that drops `line` (a presentation field it wasn't given) to keep the label's change.
 
 ### `RolledGlyph`
 
@@ -8431,7 +8451,7 @@ and lays out again only when that changes.
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => ReadonlyArray<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
 | `band` | `band?: CardBand \| undefined` | A recessed section after badges and before the footer. Return full rows for each revision, not just visible items. |
-| `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => ReadonlyArray<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
+| `changedFields` | `changedFields?: ((row: EntityChange<Entity>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). `context.presentation` names the row's presentation fields (`presentationFields`), to pass to `fieldLines`: a line showing one is never drawn, as its differences are never a change. |
 | `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. It is given the row's presentation fields (`presentationFields`), to pass to `relationshipLines` so a label repeating one gives way to nothing. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `compact` | `compact?: ((row: EntityChange<Entity>) => boolean) \| undefined` | Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its expander, without a kind line or a status footer. For a card that stands for items with no change of their own, such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves. |

@@ -909,6 +909,22 @@ fn init_adds_parts_to_a_flat_definition_where_it_is_and_refuses_one_in_both_layo
 }
 
 #[test]
+fn a_file_init_writes_is_creatable_only_through_real_directories() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    fs::create_dir_all(root.join("a/b")).unwrap();
+    fs::write(root.join("a/file"), "").unwrap();
+    assert!(creatable(root, "a/b/new/x.json").is_ok(), "missing folders are made");
+    let error = creatable(root, "a/file/x.json").unwrap_err().to_string();
+    assert!(error.contains("nothing was written"), "{error}");
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("b", root.join("a/linked")).unwrap();
+        assert!(creatable(root, "a/linked/x.json").is_err());
+    }
+}
+
+#[test]
 fn init_writes_nothing_when_it_rejects_the_skill() {
     let options = |root: &Path, directory: Option<&str>| Options {
         root: root.to_path_buf(),

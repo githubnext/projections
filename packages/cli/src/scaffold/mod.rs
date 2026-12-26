@@ -262,6 +262,25 @@ pub(crate) fn create(root: &Path, relative: &str, contents: impl AsRef<[u8]>) ->
     Ok(())
 }
 
+/// Fails unless every folder of `relative` that exists is a real directory, which [`create`] goes into: a symlink or a
+/// file there would stop it partway, after earlier files were written.
+fn creatable(root: &Path, relative: &str) -> Result<()> {
+    let mut path = root.to_path_buf();
+    let parts: Vec<_> = relative.split('/').collect();
+    for part in &parts[..parts.len() - 1] {
+        path.push(part);
+        let Ok(metadata) = fs::symlink_metadata(&path) else {
+            return Ok(());
+        };
+        ensure!(
+            metadata.is_dir() && !metadata.is_symlink(),
+            "{} must be a directory, not a symlink or a file, so nothing was written",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
 fn exists(root: &Path, relative: &str) -> bool {
     fs::symlink_metadata(root.join(relative)).is_ok()
 }
@@ -439,6 +458,15 @@ pub fn init(options: Options) -> Result<Report> {
                 "The skill would go at {skill_file}, in the way of {path}, which init writes, so nothing was written. Choose another --skills-dir"
             );
         }
+    }
+    // Every folder on the way to a file init writes is one `create` can make or go into.
+    let planned = files
+        .iter()
+        .map(|(path, _)| path)
+        .chain(copies.iter().map(|(path, _)| path))
+        .chain((!existing).then_some(&definition_path));
+    for path in planned {
+        creatable(root, path)?;
     }
     // Everything that can fail is read or rendered before the first write.
     let copies = copies

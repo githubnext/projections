@@ -210,11 +210,15 @@ fn plan(root: &Path, skill: &str, contents: &str) -> Result<Plan> {
         ))));
     }
     let path = root.join(skill).join(FILE);
+    if fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_symlink()) {
+        // A symlink to nothing is in the way of a new file; one to a file is never written through, since it may lead
+        // out of the repository.
+        ensure!(path.exists(), "{skill}/{FILE} is a symlink to nothing; remove it");
+        return Ok(Plan::Leave(Action::Kept(format!(
+            "{skill}/{FILE} is a symlink, which init doesn't write through"
+        ))));
+    }
     match fs::read_to_string(&path) {
-        // A symlink to nothing reads as missing, but is in the way of a new file.
-        Err(error) if error.kind() == io::ErrorKind::NotFound && fs::symlink_metadata(&path).is_ok() => {
-            bail!("{skill}/{FILE} is a symlink to nothing; remove it")
-        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Plan::Create),
         Err(error) => Err(error).with_context(|| format!("Cannot read {skill}/{FILE}")),
         Ok(existing) if written_by(&existing).is_none() => Ok(Plan::Leave(Action::Kept(format!(

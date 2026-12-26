@@ -259,13 +259,20 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
   name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
-  unnamed one by its expression or columns. Data: `table`, `type`
-  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
-  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
-  `deferrable` and `notValid` as declared; a foreign key's `target`,
-  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
-  ...).
+  unnamed one by its expression or columns. The first unnamed index keeps that
+  ID; later collisions use the normalized predicate (empty for a plain index).
+  Removing or reordering the first declaration can therefore change which index
+  owns the original ID. For example, v0.12.0 recorded only the first of two
+  unnamed indexes on `t(x)` with predicates `x > 0` and `x < 0`. Comparing that
+  extraction with a new one can report an unchanged index as added or miss the
+  removal of the second index. Re-extract both revisions with the same updated
+  CLI when indexes collide; the old extraction lacks that history. Data:
+  `table`, `type` (`primary-key`, `unique`, `index`, `check`, `exclusion` or
+  `foreign-key`), `columns`, `databaseName`, and `expression`, `where`, `using`,
+  `include`, `order`, `collation`, `opclass`, `length`, `indexType`,
+  `nullsNotDistinct`, `deferrable` and `notValid` as declared; a foreign key's
+  `target`, `references`, `onDelete` and `onUpdate` (`cascade`, `set null`,
+  `restrict`, ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the

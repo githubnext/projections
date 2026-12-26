@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 )
@@ -238,31 +236,6 @@ func unrepresentable(item string, err error) error {
 
 var resultOnce sync.Mutex
 var resultWritten bool
-
-// Result publishes the extraction, to the file the request names in `result` or else to stdout, and returns it as
-// written ([Write]). Call it once, with everything; a second call is an error. An extraction larger than the runner
-// reads is a [Fail] saying so, in the shared words.
-func Result(e Extraction) (Extraction, error) {
-	resultOnce.Lock()
-	defer resultOnce.Unlock()
-	if resultWritten {
-		return e, errors.New(say(messageResultWrittenTwice, "function", "Result"))
-	}
-	var document bytes.Buffer
-	normalized, err := Write(&document, e)
-	if err != nil {
-		return normalized, err
-	}
-	if resultTarget != nil && document.Len() > resultTarget.MaxBytes {
-		return normalized, Fail(say(messageResultTooLarge, "bytes", strconv.Itoa(document.Len()),
-			"maxBytes", strconv.Itoa(resultTarget.MaxBytes)), nil)
-	}
-	if err := publish(os.Stdout, document.Bytes()); err != nil {
-		return normalized, fmt.Errorf("The extraction could not be written: %w", err)
-	}
-	resultWritten = true
-	return normalized, nil
-}
 
 // decodeNumbers decodes text into v as encoding/json does, but numbers in untyped values as json.Number.
 func decodeNumbers(text []byte, v any) error {

@@ -20,6 +20,9 @@ use std::rc::Rc;
 
 const CASE: &str = "PROJECTIONS_CONFORMANCE_CASE";
 
+#[path = "conformance/result.rs"]
+mod result;
+
 fn main() -> ExitCode {
     if std::env::args().any(|argument| argument == "--failure") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
@@ -30,13 +33,7 @@ fn main() -> ExitCode {
         return serve_with(summaries, Context::read("conformance"), |cx| failing(cx, &case));
     }
     if std::env::args().any(|argument| argument == "--result") {
-        let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
-        let code = serve(Context::read("conformance"), |cx| publishing(cx, &case));
-        // Once `serve` has published, the extractor prints again.
-        if let Some(after) = case["print"]["after"].as_str() {
-            println!("{after}");
-        }
-        return code;
+        return result::extractor(CASE);
     }
     if std::env::args().any(|argument| argument == "--extract") {
         let case: Value = serde_json::from_str(&std::env::var(CASE).unwrap_or_default()).unwrap_or_default();
@@ -62,7 +59,7 @@ fn answer(input: &str) -> Result<Value> {
         "protocol" | "scope-globs" => protocol(case),
         "round-trip" => round_trip(case),
         "failures" => failures(case),
-        "result" => result(case),
+        "result" => result::answer(case, CASE),
         "composition" => composition(case),
         "preservation" => preservation(case),
         "contract" => contract_value(case["name"].as_str().unwrap_or_default()),
@@ -232,42 +229,6 @@ fn failures(case: &Value) -> Result<Value> {
     let output = child.wait_with_output()?;
     let report: Value = serde_json::from_slice(&output.stdout).context("the extractor wrote no failure report")?;
     Ok(json!({"exit": output.status.code(), "report": report, "stderr": String::from_utf8_lossy(&output.stderr)}))
-}
-
-/// A result case, run as an extractor runs, through [`serve`]: its exit status and what it wrote to stdout. The runner
-/// reads its result.
-fn result(case: &Value) -> Result<Value> {
-    let mut child = Command::new(std::env::current_exe()?)
-        .arg("--result")
-        .env(CASE, case.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()?;
-    child
-        .stdin
-        .take()
-        .context("no stdin")?
-        .write_all(case["stdin"].to_string().as_bytes())?;
-    let output = child.wait_with_output()?;
-    Ok(json!({"exit": output.status.code(), "stdout": String::from_utf8_lossy(&output.stdout)}))
-}
-
-/// A result case's extractor: it prints, runs its child, whose stdout is the extractor's, then fails as it says or
-/// returns its extraction for [`serve`] to publish.
-fn publishing(_cx: &Context, case: &Value) -> Result<Value> {
-    if let Some(before) = case["print"]["before"].as_str() {
-        println!("{before}");
-    }
-    if let Some(command) = case["child"]["command"].as_array() {
-        let argv: Vec<&str> = command.iter().filter_map(Value::as_str).collect();
-        let (program, arguments) = argv.split_first().context("a child has a program")?;
-        ensure!(Command::new(program).args(arguments).status()?.success(), "the child failed");
-    }
-    if let Some(summary) = case["fail"].as_str() {
-        return Err(fail(summary, None));
-    }
-    Ok(json!({"protocolVersion": 0, "schema": "graph/v0", "entities": case["entities"], "relationships": []}))
 }
 
 /// A failures case's extractor: it warns, then fails as it says, or with its error, each message the context of the next.

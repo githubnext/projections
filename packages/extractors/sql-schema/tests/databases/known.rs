@@ -16,7 +16,6 @@ pub struct Known {
     /// `postgresql`, `sqlite`, or an engine with a major version (`postgresql 16`) for one only it has.
     pub engine: String,
     pub path: String,
-    pub reason: String,
     pub line: usize,
     /// The line as the file has it.
     pub text: String,
@@ -47,7 +46,6 @@ pub fn load() -> Vec<Known> {
                 case: case.trim().to_owned(),
                 engine: engine.trim().to_owned(),
                 path: path.trim().to_owned(),
-                reason: reason.trim().to_owned(),
                 line: at + 1,
                 text: line.to_owned(),
             }

@@ -14,9 +14,8 @@ changed.
 - ID: `go-orm-schema`
 - Extraction schema: [`database/v0`](../../reference/schemas/database.md)
 - Drawn by default with: [`database`](../renderers/database.md)
-- Needs `--trust`: When it runs ecosystem tools or repository code
-  (`when-executing-tools`)
-- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/*.go`
 
 <!-- end generated: facts -->
@@ -30,10 +29,11 @@ dozens of files.
 
 It reads the source without building it or loading its packages, so it needs no
 build and no database, and reads any commit in your history. Its reader is a Go
-program it runs with your Go (1.24 or newer, on `PATH` or `goPath`), so it needs
-`--trust`; it uses only Go's standard library, so it downloads nothing. A
-revision without Go source, or without the `paths` you name, is empty without
-running Go.
+program it runs with the machine's Go (1.24 or newer, on `PATH`, outside the
+repository), isolated from your Go settings. It reads your Go source as text and
+uses only Go's standard library, so it runs none of your code, downloads nothing
+and needs no `--trust`: it works on pull requests from forks. A revision without
+Go source, or without the `paths` you name, is empty without running Go.
 
 It reflects what the registered models declare, not a live database: it won't
 connect, run migrations or detect drift. For other ecosystems, see
@@ -123,8 +123,6 @@ write.
 |---|---|
 | `conventions` | How the ORM names the tables it derives, such as a prefix (naming.tables). |
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables the models already declare. |
-| `goHelperPath` | Optional compatible helper executable. |
-| `goPath` | Go executable. |
 | `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
 | `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
 
@@ -176,17 +174,6 @@ removal and an addition unless you map the old ID in the definition's
 
 ```json
 {
-  "execution": {
-    "environment": [
-      "HOME",
-      "USERPROFILE",
-      "APPDATA",
-      "LOCALAPPDATA",
-      "GOPATH",
-      "GOCACHE",
-      "GOMODCACHE"
-    ]
-  },
   "extractor": "go-orm-schema",
   "id": "go-orm-schema",
   "renderer": "database",

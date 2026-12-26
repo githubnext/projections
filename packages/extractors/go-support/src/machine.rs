@@ -65,8 +65,8 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(extractor, error))?;
-    let mut value: Value = serde_json::from_str(&output.stdout)
-        .with_context(|| format!("The {extractor} program did not write an extraction"))?;
+    let mut value: Value =
+        serde_json::from_str(&output.stdout).with_context(|| format!("The {extractor} program did not write an extraction"))?;
     if let Some(object) = value.as_object_mut() {
         for warning in take_warnings(object) {
             cx.warn(warning);
@@ -102,8 +102,7 @@ fn machine_go(cx: &Context, extractor: &str, helper: &Path, environment: &BTreeM
             ))),
         )
     };
-    let go = resolve(GO, environment.get("PATH").map(String::as_str), &repositories(cx))
-        .map_err(|error| missing(format!("{error:#}")))?;
+    let go = resolve(GO, environment.get("PATH").map(String::as_str), &repositories(cx)).map_err(|error| missing(format!("{error:#}")))?;
     let output = cx
         .tool(go.to_string_lossy())
         .args(["env", "GOVERSION"])

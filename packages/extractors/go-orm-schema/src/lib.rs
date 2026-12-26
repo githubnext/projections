@@ -93,7 +93,8 @@ pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 /// What to do without Go, as `projections doctor` says it.
-const INSTALL_GO: &str = "install Go 1.24 or newer (https://go.dev/doc/install) on PATH, outside the repository, which runs the built-in's program";
+const INSTALL_GO: &str =
+    "install Go 1.24 or newer (https://go.dev/doc/install) on PATH, outside the repository, which runs the built-in's program";
 
 /// The Go SDK module's program that is this built-in.
 pub const PROGRAM: &str = "./cmd/go-orm-schema";

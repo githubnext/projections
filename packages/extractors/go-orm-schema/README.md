@@ -7,9 +7,10 @@ description: "Tables, columns, keys and indexes of a Go application's xorm and G
 Reads the models a Go application registers with [xorm](https://xorm.io) or
 [GORM](https://gorm.io), and the tables, columns, keys, indexes and foreign keys
 their struct tags declare, from the revision's Go source: no build and no
-database. It needs Go 1.24 or newer (on `PATH`, or `inputs.goPath`) and
-`--trust`, since it runs its program with the project's own Go toolchain. The
-user guide is [its page](../../../docs/builtins/extractors/go-orm-schema.md).
+database. It runs its program with the machine's Go, 1.24 or newer on `PATH`
+outside the repository, and reads the source as text, running none of the
+repository's code, so it needs no `--trust`. The user guide is
+[its page](../../../docs/builtins/extractors/go-orm-schema.md).
 
 ## Inputs
 
@@ -20,8 +21,6 @@ user guide is [its page](../../../docs/builtins/extractors/go-orm-schema.md).
 | `exclude` | Directories or files of Go source not to read, such as migrations that sync snapshots of tables; default none |
 | `inferForeignKeys` | `false` to draw only the foreign keys GORM associations declare; default `true` |
 | `conventions` | How the ORM names the tables it derives, such as a prefix; see [Conventions](#conventions) |
-| `goPath` | The `go` executable; default `go` on `PATH` |
-| `goHelperPath` | A prebuilt, compatible program to run instead of the shipped one |
 
 The subject is the files that register models: a revision none of whose files
 does (before the application had any) is

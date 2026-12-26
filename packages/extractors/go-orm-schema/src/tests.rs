@@ -65,11 +65,12 @@ fn the_program_runs_untrusted_with_the_machines_go_and_its_extraction_is_the_bui
         .with_environment(environment)
         .with_tools(move |call| {
             let stdin = call.stdin.map(|stdin| serde_json::from_str(stdin).unwrap());
-            recorded
-                .lock()
-                .unwrap()
-                .push((call.argv.to_vec(), call.environment.clone(), stdin));
-            let stdout = if call.argv[1] == "env" { "go1.24.3\n".to_owned() } else { returned.to_string() };
+            recorded.lock().unwrap().push((call.argv.to_vec(), call.environment.clone(), stdin));
+            let stdout = if call.argv[1] == "env" {
+                "go1.24.3\n".to_owned()
+            } else {
+                returned.to_string()
+            };
             Ok(Output {
                 stdout,
                 stderr: String::new(),

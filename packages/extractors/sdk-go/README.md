@@ -121,6 +121,14 @@ line.
     as Git lists them) and the build output the definition declares, within the
     enforced scope. List files with it rather than walking `Root()`, which in
     place also holds installed dependencies and build output;
+  - `ReadBytes(path, max)` and `ReadText(path)`: a file of the revision, by its
+    path in the project, never read through a symlink and only when it is one of
+    the revision's own files within the scope (`ReadText` at most 32 MiB, and
+    UTF-8). A commit the runner gives as Git objects, with nothing on disk, is
+    listed from its tree and read from its objects (with `git cat-file`, without
+    the user's Git configuration, hooks or fetching), as the Rust and Python
+    SDKs read it: a symbolic link is listed but never read, and a submodule
+    isn't a file;
   - `SubjectExists(path)` and `SubjectMatches(glob)`: whether an anchor of what
     the projection describes (a workflow, a manifest, a schema file) is in the
     revision. `Main` then reports the extraction's `presence` (`absent` when no

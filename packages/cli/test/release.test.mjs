@@ -82,7 +82,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]',
   )
 })
 
@@ -92,7 +92,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|tag-go-module|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -118,13 +118,15 @@ test('the generated workflow pins every action and announces only after every pr
   assert.deepEqual(release.jobs['custom-release-proof'].permissions, {contents: 'read'})
   // dist attests the CLI archives as it builds them, so its build jobs' token is read-only.
   assert.deepEqual(release.jobs['build-local-artifacts'].permissions, {attestations: 'write', contents: 'read', 'id-token': 'write'})
-  // The JSON Schemas and the npm package are published only once the release is announced. The npm job dispatches
-  // publish-npm.yml at the release's tag, so npm's trusted publishing sees that workflow rather than release.yml, and
-  // the schemas site dispatches schemas-pages.yml on the default branch, the only one the github-pages environment allows.
+  // The JSON Schemas and the npm and NuGet packages are published only once the release is announced. The npm and NuGet
+  // jobs dispatch publish-npm.yml and publish-nuget.yml at the release's tag, so each registry's trusted publishing sees
+  // that workflow rather than release.yml, and the schemas site dispatches schemas-pages.yml on the default branch, the
+  // only one the github-pages environment allows.
   for (const [job, permissions] of [
     ['custom-schemas-pages', {actions: 'write', contents: 'read', deployments: 'read', 'id-token': 'write', pages: 'write'}],
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -396,6 +398,155 @@ test('every release attaches the package tarball, proved with the release CLI in
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
 })
 
+test('every release attaches the .NET packages, packed with the helper it embeds, checked and installed from a local folder', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['nuget-packages']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.ok(
+    steps.some(
+      step => step.uses?.startsWith('actions/download-artifact@') && step.with.name === 'embedded-inputs' && step.with.path === 'packages',
+    ),
+    'the helper the release embeds',
+  )
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  assert.equal(
+    steps.find(step => step.name === 'Pack, check and install the packages').run,
+    'node packages/extractors/sdk-dotnet/scripts/release-asset.mjs release',
+  )
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-nuget-packages', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/*.nupkg', 'release/*.nupkg.sha256'])
+})
+
+test('NuGet.org publishing is inert until configured, needs a protected environment, and publishes only the attested release assets', async t => {
+  const nuget = await workflow('publish-nuget.yml')
+  assert.deepEqual(nuget.permissions, {})
+  assert.deepEqual(Object.keys(nuget.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = nuget.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.NUGET_PUBLISHING }}')
+  // Once configured, the nuget environment the publish names must be protected, as release-approval.yml requires of
+  // release: GitHub would create a missing one unprotected, and NuGet.org's policy names no branch.
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'nuget', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'nuget')
+  assert.match(configured.steps[0].run, /^\s+trusted\)$/mu, 'trusted publishing is the only method')
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true'/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-nuget\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'nuget')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  for (const step of publish.steps) {
+    if (step.uses) assertLocked('publish-nuget.yml', step.uses)
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  assert.equal(
+    publish.steps.some(step => step.uses?.startsWith('actions/checkout@')),
+    false,
+    'it publishes what the release attached, never a repack',
+  )
+  const names = publish.steps.map(step => step.name ?? step.uses)
+  const verify = publish.steps.find(step => step.name === "Download and verify the release's packages").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(
+    verify,
+    /gh attestation verify "\$package" --repo "\$REPOSITORY" \\\n\s+--signer-workflow "\$REPOSITORY\/\.github\/workflows\/release-approval\.yml"/u,
+  )
+  assert.ok(
+    names.indexOf("Download and verify the release's packages") < names.indexOf('nuget/login@v1.2.0'),
+    'verified before a key exists',
+  )
+  assert.match(
+    publish.steps.at(-1).run,
+    /dotnet nuget push "\$package" .*--source https:\/\/api\.nuget\.org\/v3\/index\.json --skip-duplicate/u,
+  )
+})
+
+test("NuGet publishing takes only the release approval's attestation at the release's tag, matched exactly", async t => {
+  const verify = (await workflow('publish-nuget.yml')).jobs.publish.steps.find(
+    step => step.name === "Download and verify the release's packages",
+  )
+  assert.deepEqual(Object.keys(verify.env).toSorted(), ['GH_TOKEN', 'REPOSITORY', 'REPOSITORY_ID', 'TAG', 'VERSION'])
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-nuget-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  // A fake gh: `release download` writes one package with its .sha256; `attestation verify` reports the certificate
+  // the case gives, as gh does once its own policy (a prefix match on --signer-workflow up to 2.101.0) passes.
+  const gh = path.join(directory, 'bin', 'gh')
+  await mkdir(path.dirname(gh))
+  await writeFile(
+    gh,
+    `#!/usr/bin/env node
+const {createHash} = require('node:crypto')
+const {mkdirSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'release') {
+  const dir = args[args.indexOf('--dir') + 1]
+  const name = 'GitHubNext.Projections.Extractor.1.2.3.nupkg'
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(dir + '/' + name, 'package')
+  writeFileSync(dir + '/' + name + '.sha256', createHash('sha256').update('package').digest('hex') + '  ' + name + '\\n')
+} else {
+  process.stdout.write(JSON.stringify([{verificationResult: {signature: {certificate: JSON.parse(process.env.CERTIFICATE)}}}]))
+}
+`,
+  )
+  await chmod(gh, 0o755)
+  const run = async (name, certificate) => {
+    const cwd = path.join(directory, name)
+    await mkdir(cwd)
+    const result = spawnSync('bash', ['-c', verify.run], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${path.dirname(gh)}${path.delimiter}${process.env.PATH}`,
+        GH_TOKEN: 'token',
+        TAG: 'v1.2.3',
+        VERSION: '1.2.3',
+        REPOSITORY: 'githubnext/projections',
+        REPOSITORY_ID: '1457238537',
+        CERTIFICATE: JSON.stringify(certificate),
+      },
+    })
+    return {code: result.status, output: result.stdout + result.stderr}
+  }
+  const approved = {
+    issuer: 'https://token.actions.githubusercontent.com',
+    subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.3',
+    sourceRepositoryRef: 'refs/tags/v1.2.3',
+    sourceRepositoryIdentifier: 1457238537,
+  }
+  const passed = await run('approved', approved)
+  assert.equal(passed.code, 0, passed.output)
+  assert.match(passed.output, /its checksum and the release approval's attestation match/u)
+  for (const [why, certificate] of [
+    [
+      'impostor',
+      {
+        ...approved,
+        subjectAlternativeName:
+          'https://github.com/githubnext/projections/.github/workflows/release-approval.yml-impostor.yml@refs/tags/v1.2.3',
+      },
+    ],
+    [
+      'another-tag',
+      {
+        ...approved,
+        subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.2',
+        sourceRepositoryRef: 'refs/tags/v1.2.2',
+      },
+    ],
+    ['another-repository', {...approved, sourceRepositoryIdentifier: 42}],
+    ['another-issuer', {...approved, issuer: 'https://example.com'}],
+  ]) {
+    const failed = await run(why, certificate)
+    assert.equal(failed.code, 1, `${why}: ${failed.output}`)
+    assert.match(failed.output, /Nothing was published/u, why)
+  }
+})
+
 test('npm publishing, once configured, needs a protected npm environment', async t => {
   const {configured} = (await workflow('publish-npm.yml')).jobs
   assert.equal(configured.steps[0].env.METHOD, '${{ vars.NPM_PUBLISHING }}')
@@ -411,7 +562,7 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs['maven-package']
   assert.deepEqual(permissions, {contents: 'read'})
   const java = steps.find(step => step.uses?.startsWith('actions/setup-java@'))
-  assert.equal(java.with['java-version'], '17', "the SDK's floor")
+  assert.deepEqual(java.with['java-version'].trim().split('\n'), ['17', '25'], "the SDK's floor, and a JDK that packs its Java 22 classes")
   const check = steps.find(step => step.name === 'Check the version')
   assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
   assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
@@ -421,6 +572,83 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
+  const {contentProblems, describe} = await import('../../extractors/sdk-dotnet/scripts/packages.mjs')
+  const {helperFiles} = await import('../../extractors/dotnet-support/scripts/publish.mjs')
+  const helper = await mkdtemp(path.join(tmpdir(), 'projections-dotnet-helper-'))
+  t.after(() => rm(helper, {recursive: true, force: true}))
+  for (const name of helperFiles) await writeFile(path.join(helper, name), `published ${name}`)
+  const commit = 'a'.repeat(40)
+  const helperPath = 'buildTransitive/projections-dotnet-helper/'
+  /** A package as readPackage reads one: its file, ID, version, nuspec and files. */
+  const synthetic = ({
+    id = 'GitHubNext.Projections.Extractors.EfCore',
+    version = '1.2.3',
+    packed = commit,
+    description = 'The library',
+    files,
+  } = {}) => ({
+    file: `/packages/${id}.${version}.nupkg`,
+    id,
+    version,
+    nuspec: [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      `<package><metadata><id>${id}</id><version>${version}</version><description>${description}</description>`,
+      `<repository type="git" url="https://github.com/githubnext/projections" commit="${packed}" />`,
+      `<dependency id="GitHubNext.Projections.Extractor" version="${version}" /></metadata></package>`,
+    ].join('\n'),
+    files:
+      files ??
+      new Map([
+        [`${id}.nuspec`, Buffer.from('')],
+        [`lib/net10.0/${id}.dll`, Buffer.from('assembly')],
+        ...helperFiles.map(name => [`${helperPath}${name}`, Buffer.from(`published ${name}`)]),
+      ]),
+  })
+  const good = synthetic()
+  const expected = {[good.id]: describe(good, '1.2.3')}
+  const problems = (packages, options = {}) => contentProblems(packages, expected, '1.2.3', {commit, helper, ...options})
+  assert.deepEqual(problems([good]), [])
+  assert.ok(expected[good.id].nuspec.some(line => line.includes('<version>{version}</version>') && !line.includes('1.2.3')))
+
+  const withFile = (found, file, bytes) => ({...found, files: new Map([...found.files, [file, bytes]])})
+  const without = (found, file) => ({...found, files: new Map([...found.files].filter(([name]) => name !== file))})
+  for (const [why, packages, message] of [
+    ['a package missing', [], /GitHubNext\.Projections\.Extractors\.EfCore wasn't packed/u],
+    [
+      'a package not recorded',
+      [good, synthetic({id: 'GitHubNext.Projections.Extra'})],
+      /GitHubNext\.Projections\.Extra is a package packages\.json doesn't list/u,
+    ],
+    [
+      'a file added',
+      [withFile(good, 'tools/install.ps1', Buffer.from(''))],
+      /holds tools\/install\.ps1, which packages\.json doesn't list/u,
+    ],
+    [
+      'a file missing',
+      [without(good, `lib/net10.0/${good.id}.dll`)],
+      /lacks lib\/net10\.0\/GitHubNext\.Projections\.Extractors\.EfCore\.dll/u,
+    ],
+    ['another version', [synthetic({version: '1.2.4'})], /is 1\.2\.4, not the release version 1\.2\.3/u],
+    ['another commit', [synthetic({packed: 'b'.repeat(40)})], /was packed from b{40}, not HEAD/u],
+    ['no commit', [synthetic({packed: 'unknown'})], /repository metadata names no commit/u],
+    ['a changed nuspec', [synthetic({description: 'Another library'})], /nuspec line 2 is .*Another library/u],
+    [
+      'corrupted helper bytes',
+      [withFile(good, `${helperPath}Projections.Dotnet.dll`, Buffer.from('tampered'))],
+      /Projections\.Dotnet\.dll isn't the published helper's/u,
+    ],
+    ['a helper file missing', [without(good, `${helperPath}Projections.Dotnet.dll`)], /as the helper, not/u],
+  ]) {
+    const found = problems(packages)
+    assert.ok(
+      found.some(problem => message.test(problem)),
+      `${why}: ${JSON.stringify(found)}`,
+    )
+  }
 })
 
 test("the Maven proof refuses a testing POM that doesn't give its resolver the SDK", async () => {
@@ -447,7 +675,7 @@ test("the Maven proof refuses a testing POM that doesn't give its resolver the S
 })
 
 /**
- * Holds an environment check (release-approval.yml's, publish-npm.yml's) to failing closed: it passes only when the
+ * Holds an environment check (release-approval.yml's, publish-npm.yml's, publish-nuget.yml's) to failing closed: it passes only when the
  * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.
  */
 async function assertEnvironmentCheck(t, run, name) {

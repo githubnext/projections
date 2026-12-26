@@ -1466,11 +1466,14 @@ dependencies = [
  "projections-comparator-default",
  "projections-comparator-runtime",
  "projections-engine",
+ "projections-extractor-graphql-schema",
+ "projections-extractor-sdk",
  "projections-rules-yaml",
  "projections-tokens",
  "proptest",
  "serde_json",
  "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -1639,6 +1642,7 @@ dependencies = [
  "projections-extractor-command-output",
  "projections-extractor-composer-dependencies",
  "projections-extractor-conventions",
+ "projections-extractor-django",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
  "projections-extractor-dotnet-di",
@@ -1671,6 +1675,7 @@ dependencies = [
  "projections-extractor-php-public-api",
  "projections-extractor-php-support",
  "projections-extractor-prisma-schema",
+ "projections-extractor-python-api",
  "projections-extractor-python-dependencies",
  "projections-extractor-python-packages",
  "projections-extractor-python-public-api",
@@ -1777,7 +1782,6 @@ dependencies = [
  "projections-extractor-sdk",
  "regex",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -1785,20 +1789,9 @@ name = "projections-extractor-django-migrations"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-engine",
- "projections-extractor-django",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-django-models"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde",
+ "regex",
  "serde_json",
  "tempfile",
 ]
@@ -1808,7 +1801,7 @@ name = "projections-extractor-django-schema"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-django-models",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -1972,25 +1965,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-go-orm"
-version = "0.12.0"
-dependencies = [
- "anyhow",
- "projections-extractor-conventions",
- "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-go-orm-schema"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-go-orm",
+ "projections-extractor-conventions",
+ "projections-extractor-go-support",
  "projections-extractor-sdk",
  "serde_json",
- "tempfile",
 ]
 
 [[package]]
@@ -2356,6 +2338,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-conventions",
  "projections-extractor-sdk",
+ "ryu-js",
  "serde_json",
  "tempfile",
 ]
@@ -2377,9 +2360,7 @@ name = "projections-extractor-python-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-sdk",
  "serde_json",
- "tempfile",
  "toml",
 ]
 
@@ -2410,9 +2391,19 @@ name = "projections-extractor-python-public-api"
 version = "0.12.0"
 dependencies = [
  "anyhow",
- "projections-extractor-python-api",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-python-support"
+version = "0.12.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2558,7 +2549,6 @@ dependencies = [
  "globset",
  "granit-parser",
  "libc",
- "projections-comparator-rules",
  "projections-engine",
  "projections-tokens",
  "regex",
@@ -3265,6 +3255,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92e0d273b4f8ddd14a35ed36862acbc9cc96cec578e36ee1881a9d42e0e0f2c8"
 dependencies = [
  "log",
+ "sqlparser_derive",
+]
+
+[[package]]
+name = "sqlparser_derive"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fa4939c717eaef717f244768d35a5f93c62e1d440865097d2edef7d86ddb7e0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]

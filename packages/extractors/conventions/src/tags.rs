@@ -34,15 +34,6 @@ pub fn value(tags: &Tags, tag: &str) -> Option<Value> {
     })
 }
 
-/// The tags as the JSON object hooks see: `{"pii": "", "owner": "payments"}`.
-pub fn json(tags: &Tags) -> Value {
-    Value::Object(
-        tags.iter()
-            .map(|(name, text)| (name.clone(), Value::String(text.clone())))
-            .collect(),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,7 +54,10 @@ mod tests {
             "@ spaced",
             "@1st",
         ]));
-        assert_eq!(json(&found), json!({"audited": "", "owner": "payments team"}));
+        let expected: Tags = [("audited", ""), ("owner", "payments team")]
+            .map(|(name, text)| (name.to_owned(), text.to_owned()))
+            .into();
+        assert_eq!(found, expected);
         assert_eq!(value(&found, "audited"), Some(json!(true)));
         assert_eq!(value(&found, "owner"), Some(json!("payments team")));
         assert_eq!(value(&found, "pii"), None);

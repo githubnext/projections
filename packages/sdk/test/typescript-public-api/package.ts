@@ -7,11 +7,11 @@ import {fileURLToPath} from 'node:url'
 import {
   analyze,
   type ApiStage,
+  build,
   defaults,
   type Extraction,
   type ExtractorContext,
   printed,
-  run,
   TYPESCRIPT_PUBLIC_API,
 } from '@githubnext/projections-sdk/extractors/typescript-public-api'
 
@@ -51,9 +51,9 @@ export function writePackage(root: string, files: Files): string[] {
 export interface Extract {
   /** The entry points, by subpath; `.` is `src/index.ts` by default. */
   readonly entrypoints?: Record<string, string>
-  /** Whether the `printed` stage runs after the built-in's; it does by default. */
+  /** Whether the `printed` stage runs after the built-in's stages; it does by default. */
   readonly printed?: boolean
-  /** A stage run after the built-in's `members`, before `printed`. */
+  /** A stage run after the built-in's `members`. */
   readonly stage?: ApiStage
 }
 
@@ -74,8 +74,8 @@ export async function extractAt(root: string, files: readonly string[], options:
   }
   const stage = options.stage
   const base = stage ? defaults().after(TYPESCRIPT_PUBLIC_API.MEMBERS, stage) : defaults()
-  const pipeline = options.printed === false ? base : base.after(stage?.name ?? TYPESCRIPT_PUBLIC_API.MEMBERS, printed())
-  return run(await analyze(context), pipeline)
+  const pipeline = options.printed === false ? base : base.after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, printed())
+  return build(await analyze(context), pipeline)
 }
 
 /** A package of `files`, written to a temporary directory and extracted. */

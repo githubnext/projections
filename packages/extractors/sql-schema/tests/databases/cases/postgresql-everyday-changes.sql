@@ -34,3 +34,4 @@ CREATE TABLE main.ledgers (id int PRIMARY KEY, total numeric(10));
 CREATE TYPE tone AS ENUM ('a, b', 'c');
 ALTER TABLE squads ADD CONSTRAINT squads_initial CHECK (length(name::char(1)) = 1);
 CREATE INDEX squads_name_desc_idx ON squads ((upper(name) || (id - (id - 1))::text) DESC NULLS LAST);
+CREATE INDEX people_recent_first_idx ON people (id DESC NULLS FIRST, email NULLS FIRST);

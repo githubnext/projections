@@ -5,6 +5,7 @@
 //! process that ended without stopping it is stopped and removed by the next run), or a throwaway server [`URL`] names,
 //! on which the test only creates and drops databases of its own; or several, one after another.
 
+use crate::expressions::order;
 use crate::run::{Ran, output, runs};
 use crate::shape::{Check, Column, Enum, ForeignKey, Index, Shape, Table};
 use serde_json::Value;
@@ -295,7 +296,10 @@ impl Postgres {
                 name: Some(text(index, "name")),
                 columns: keys
                     .iter()
-                    .map(|key| (text(key, "column"), key["desc"].as_bool() == Some(true)))
+                    .map(|key| {
+                        let descending = key["desc"].as_bool() == Some(true);
+                        (text(key, "column"), order(descending, key["nulls_first"].as_bool()))
+                    })
                     .collect(),
                 expression,
                 predicate: index["predicate"].as_str().map(str::to_owned),

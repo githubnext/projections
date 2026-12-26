@@ -22,3 +22,5 @@ CREATE TABLE tags (name TEXT PRIMARY KEY, CONSTRAINT tags_short CHECK (length(na
 CREATE VIEW squad_sizes AS SELECT squad_id, count(*) AS size FROM people GROUP BY squad_id;
 CREATE TABLE "main.users" (id INTEGER PRIMARY KEY, team_id INTEGER REFERENCES "main.users" (id));
 CREATE INDEX people_code_desc ON people (lower(code) DESC);
+CREATE TABLE Parents (id INTEGER PRIMARY KEY);
+CREATE TABLE kids (id INTEGER PRIMARY KEY, parent_id INTEGER REFERENCES parents);

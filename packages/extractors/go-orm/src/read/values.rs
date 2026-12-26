@@ -6,7 +6,7 @@ use super::receivers::{Assigned, Step, assignment, previous};
 use super::types::{KEYWORDS, Type, field_type, literal_type, result, starts_type, type_at};
 use super::{File, GORM_SCHEMA, NAMING_STRATEGY, REGISTRY, SINGULAR_TABLE, closing, is_call};
 use crate::lex::{Kind, Token};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where a name is bound: the package (`None`), or one of the file's blocks, by its index in [`File::blocks`]: a
 /// function's (with its receiver, parameters and results) or a block within one.
@@ -125,9 +125,10 @@ fn receiver(tokens: &[Token]) -> Option<(Option<String>, String)> {
 }
 
 /// Reads the types of `file`'s struct fields into its `fields`, an embedded field by its type's name, and the ORM types
-/// a struct embeds into its `embeds`.
-pub(super) fn struct_fields(file: &mut File) {
-    for declared in &file.structs {
+/// a struct embeds into its `embeds`: those of the package's structs, not of the `local` ones (by their index) a
+/// function declares, which may share a package type's name.
+pub(super) fn struct_fields(file: &mut File, local: &BTreeSet<usize>) {
+    for (_, declared) in file.structs.iter().enumerate().filter(|(index, _)| !local.contains(index)) {
         for field in &declared.fields {
             let Some((type_name, written)) = field_type(&field.r#type, &file.imports) else {
                 continue;

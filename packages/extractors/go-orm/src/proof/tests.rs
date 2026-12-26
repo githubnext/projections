@@ -194,7 +194,7 @@ func migrate(db *gorm.DB, caches []*Cache) {
 }
 
 #[test]
-fn a_function_s_header_and_several_names_bind_as_go_binds_them() {
+fn names_bind_in_the_blocks_go_binds_them_in() {
     // A brace among the parameters doesn't end the function's block; each of several expressions is its own name's;
     // and a name of several already declared in the block is reused, keeping its type.
     let main = r#"package main
@@ -218,6 +218,25 @@ func reused(db *gorm.DB) {
 }
 "#;
     assert_eq!(registered(&[("main.go", main)]), ["User", "Order", "Post"]);
+    // A struct a function declares doesn't stand in for the package's struct of the same name.
+    let local = r#"package main
+
+import "gorm.io/gorm"
+
+type Store struct {
+	db *gorm.DB
+}
+
+func (s *Store) Migrate() { s.db.AutoMigrate(&User{}) }
+
+func cached() {
+	type Store struct {
+		db *Cache
+	}
+	_ = Store{}
+}
+"#;
+    assert_eq!(registered(&[("main.go", local)]), ["User"]);
 }
 
 #[test]

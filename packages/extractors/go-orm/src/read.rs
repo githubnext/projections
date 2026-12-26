@@ -4,7 +4,7 @@
 //! made on the ORM is decided across files, by [`prove`](crate::proof::prove).
 
 use crate::lex::{Kind, Token, tokens};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 mod receivers;
 mod scopes;
@@ -215,6 +215,8 @@ pub fn read(path: &str, source: &str) -> File {
     let mut scopes = Scopes::default();
     // The end of the `var (…)` group the tokens are in, whose lines each declare.
     let mut group_end = 0;
+    // The structs declared inside a function, by their index in `file.structs`.
+    let mut local_types = BTreeSet::new();
     let mut at = 0;
     while at < tokens.len() {
         let token = &tokens[at];
@@ -225,7 +227,13 @@ pub fn read(path: &str, source: &str) -> File {
         }
         match token.ident() {
             Some("import") => at = imports(&tokens, at + 1, &mut file.imports),
-            Some("type") => at = types(&tokens, at + 1, &mut file.structs),
+            Some("type") => {
+                let first = file.structs.len();
+                at = types(&tokens, at + 1, &mut file.structs);
+                if scope.is_some() {
+                    local_types.extend(first..file.structs.len());
+                }
+            }
             // An interface type's methods are declared, not called.
             Some("interface") if tokens.get(at + 1).is_some_and(|next| next.is('{')) => at = closing(&tokens, at + 1),
             Some("func") => {
@@ -246,7 +254,7 @@ pub fn read(path: &str, source: &str) -> File {
             _ => at += 1,
         }
     }
-    struct_fields(&mut file);
+    struct_fields(&mut file, &local_types);
     file.blocks = scopes.parents;
     file
 }

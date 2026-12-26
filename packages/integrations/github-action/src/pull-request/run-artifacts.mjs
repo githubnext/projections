@@ -40,8 +40,12 @@ export async function chooseHead({newest, requested, triggered, download, check,
   const {problem, level} = check(manifest, newest)
   if (!problem) return {head: newest, manifest, log: newest.id === requested.id ? '' : log}
   if (newest.id === requested.id || !triggered) return {problem, level}
+  // Downloaded again, and checked again: a re-run of it may have replaced its artifact meanwhile.
+  const again = await download(requested)
+  const recheck = check(again, requested)
+  if (recheck.problem) return recheck
   const fallback = warning(`${problem}: comparing run ${requested.id} instead`)
-  return {head: requested, manifest: await download(requested), refused: newest.id, log: fallback}
+  return {head: requested, manifest: again, refused: newest.id, log: fallback}
 }
 
 /**

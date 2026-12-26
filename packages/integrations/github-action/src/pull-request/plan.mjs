@@ -32,7 +32,7 @@ const repository = environment.GITHUB_REPOSITORY ?? ''
 // Testing the plan: another event and a stand-in for GitHub's API.
 const event = JSON.parse(readFileSync(environment.PROJECTIONS_TEST_EVENT_PATH || environment.GITHUB_EVENT_PATH || '', 'utf8'))
 const client = gitHub({api: environment.PROJECTIONS_TEST_API_URL || environment.GITHUB_API_URL, repository, token: environment.GH_TOKEN})
-const triggering = event.workflow_run
+let triggering = event.workflow_run
 if (!triggering) throw new Error('The pull request workflow plans on workflow_run events')
 if (triggering.repository?.full_name !== repository) throw new Error(`Run ${triggering.id} isn't ${repository}'s`)
 
@@ -53,7 +53,7 @@ if (triggering.event === 'pull_request' && !own) plan([{run: triggering.id}])
 if (!['push', 'pull_request'].includes(triggering.event) || !own) plan([])
 
 const branch = triggering.head_branch
-const base = triggering.head_sha
+let base = triggering.head_sha
 const pulls = await client.list(`/pulls?state=open&base=${encodeURIComponent(branch)}&sort=updated&direction=desc`, {
   limit: openPullPages,
 })
@@ -90,7 +90,7 @@ async function branchRuns(kind, query, pages = baseRunPages) {
 }
 
 /** This workflow's runs of the branch at this commit, by `kind`: each was made while the branch was at the commit. */
-const atCommit = {}
+let atCommit = {}
 const commitRuns = kind => {
   atCommit[kind] ??= branchRuns(kind, `head_sha=${base}`).then(({runs}) => runs.filter(run => run.head_sha === base))
   return atCommit[kind]
@@ -122,6 +122,7 @@ async function cameAfter(other) {
  * can't have, so it takes no place in the plan.
  */
 async function baseWindow() {
+  const commit = base
   const here = [...(await commitRuns('push')), ...(await commitRuns('pull_request'))]
   const since = Math.min(triggering.id, ...here.map(run => run.id))
   // When the first run was made (NaN when GitHub doesn't say), and the branch's runs since, back to it.
@@ -135,7 +136,7 @@ async function baseWindow() {
     // ends too late would let runs on newer bases take waiting places. None waits, then: only the pull requests that
     // merge into the commit now are compared.
     if (!complete) return {since, until: since, opened}
-    later.push(...runs.filter(run => run.head_sha !== base && run.id > since))
+    later.push(...runs.filter(run => run.head_sha !== commit && run.id > since))
   }
   const checked = new Map()
   for (const run of later.toSorted((a, b) => a.id - b.id)) {
@@ -152,6 +153,7 @@ async function baseWindow() {
  * now, which compare says is out of date.
  */
 async function waiting() {
+  const workflowId = triggering.workflow_id
   const waits = []
   const outOfDate = []
   const {since, until, opened} = pulls.length ? await baseWindow() : {since: triggering.id, until: Infinity, opened: Number.NaN}
@@ -179,7 +181,7 @@ async function waiting() {
     const completed = runs
       .filter(
         run =>
-          run.workflow_id === triggering.workflow_id &&
+          run.workflow_id === workflowId &&
           run.event === 'pull_request' &&
           run.status === 'completed' &&
           run.head_sha === head &&
@@ -213,5 +215,34 @@ async function waiting() {
 if (triggering.event === 'push') plan(await waiting(), base)
 // A pull request's run: with no pull request into its head branch, or a push run of that branch at its commit still
 // going, whose completion compares them, it compares only itself.
-if (!pulls.length || (await pushRun())) plan([{run: triggering.id}])
-plan([{run: triggering.id}, ...(await waiting()).map(entry => ({...entry, base}))])
+if (!pulls.length) plan([{run: triggering.id}])
+
+/**
+ * The pull request run's newer completed run at its pull request's head now, when the pull request has moved on from
+ * the triggering run's commit: in the caller's concurrency group, this older run's completion cancelled that run's
+ * comparison, which compared the pull requests stacked on the newer commit too.
+ */
+async function newerCompleted() {
+  const owner = repository.split('/')[0]
+  const open = await client.list(`/pulls?state=open&head=${encodeURIComponent(`${owner}:${branch}`)}`, {limit: 1})
+  const lower = open.find(value => value.head?.ref === branch && value.head?.repo?.full_name === repository)
+  const head = lower?.head?.sha
+  if (!head || head === triggering.head_sha) return undefined
+  const {runs} = await branchRuns('pull_request', `head_sha=${head}&status=completed`)
+  return runs
+    .filter(run => run.head_sha === head && run.status === 'completed' && run.id > triggering.id)
+    .toSorted((a, b) => b.id - a.id)[0]
+}
+
+/** The pull requests stacked on `base` that wait on it, each with `base` as its expected base; none while a push run of the branch at it is going, whose completion compares them. */
+const stacked = async () => ((await pushRun()) ? [] : (await waiting()).map(entry => ({...entry, base})))
+
+const planned = [{run: triggering.id}, ...(await stacked())]
+const newer = await newerCompleted()
+if (newer) {
+  triggering = newer
+  base = newer.head_sha
+  atCommit = {}
+  planned.push(...(await stacked()))
+}
+plan(planned)

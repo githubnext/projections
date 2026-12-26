@@ -117,25 +117,18 @@ async function firstParent(commit) {
 // which commit it merged into.
 const expectedBase = environment.INPUT_EXPECTED_BASE ?? ''
 if (expectedBase && !commitSha.test(expectedBase)) throw new Error(`expected-base must be a commit SHA, not ${shown(expectedBase)}`)
-/** Downloads pull request run `head`'s artifact as the head: its manifest, after checking it is that run's. */
-async function downloadHead(head) {
+/**
+ * The pull request run `head`'s artifact (`manifest`) names (`number`), when it uploaded one compare can take; or, for a
+ * run that uploaded none (it failed, or was cancelled) or one it can't (headProblem), the one GitHub associates with it:
+ * its newer run's comparison may have been cancelled for it, and that run's artifact is compared instead.
+ */
+async function pullRequestOf(head) {
   headRuns.add(head.id)
   const manifest = await download(head.id, path.join(inputs, 'head'))
   const {problem, level} = headProblem(manifest, head, {repository, artifactName})
-  if (problem) skip(problem, level)
-  return manifest
-}
-/**
- * The pull request run `head`'s artifact (`manifest`) names (`number`), or, for a run that uploaded none (it failed,
- * or was cancelled), the one GitHub associates with it: its newer run's comparison may have been cancelled for it.
- */
-async function pullRequestOf(head) {
-  if (await artifacts.newest(head.id)) {
-    const manifest = await downloadHead(head)
-    return {number: manifest.subject.number, manifest}
-  }
+  if (!problem) return {number: manifest.subject.number, manifest}
   const numbers = await associatedPullRequests(client.request, head)
-  if (numbers.length !== 1) skip(`run ${head.id} uploaded no ${artifactName} artifact`)
+  if (numbers.length !== 1) skip(problem, level)
   return {number: numbers[0]}
 }
 const {number, manifest: triggered} = await pullRequestOf(run)

@@ -42,7 +42,7 @@ import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
-import {headProblem, runArtifacts} from '../src/pull-request/run-artifacts.mjs'
+import {chooseHead, headProblem, runArtifacts} from '../src/pull-request/run-artifacts.mjs'
 import {fakeGitHub, zip} from './fake-pull-request-api.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -281,6 +281,30 @@ test("a head artifact's attempt must be one its run has had, an earlier one's wh
   for (const attempt of [undefined, 1, 2]) assert.equal(problem(attempt), undefined, String(attempt))
   const impossible = /attempt .* uploaded it, and the run has had 2/u
   for (const attempt of [3, 999_999_999, 0, 1.5]) assert.match(problem(attempt), impossible, String(attempt))
+})
+
+test('compare falls back to the run asked for only with an artifact it can still take', async () => {
+  const run = id => ({id})
+  const check = manifest => (manifest?.ok ? {} : {problem: 'refused', level: 'warning'})
+  const warning = text => text
+  const chosen = downloads =>
+    chooseHead({
+      newest: run(2),
+      requested: run(1),
+      triggered: {ok: true},
+      download: async head => downloads[head.id],
+      check,
+      warning,
+      number: 7,
+    })
+  assert.deepEqual(await chosen({2: {ok: false}, 1: {ok: true}}), {
+    head: run(1),
+    manifest: {ok: true},
+    refused: 2,
+    log: 'refused: comparing run 1 instead',
+  })
+  // A re-run replaced the run asked for's artifact (or removed it) meanwhile: nothing is compared.
+  assert.deepEqual(await chosen({2: {ok: false}, 1: undefined}), {problem: 'refused', level: 'warning'})
 })
 
 test('a damaged archive is refused, never read past its end', () => {
@@ -1100,6 +1124,24 @@ test(
       assert.equal(fallbackPlan.head.run, 100)
       assert.equal(fallbackPlan.head.refused, 106)
       assert.equal(fallbackPlan.requestedRun, undefined)
+      // The run asked for is the one whose artifact compare refuses, and finished last: the pull request is found
+      // through GitHub, and its newest run's artifact compared.
+      api.state.runs.splice(
+        api.state.runs.findIndex(value => value.id === 105),
+        1,
+      )
+      api.state.runs.find(value => value.id === 99).artifacts = [forged]
+      writeFileSync(forgedManifest, JSON.stringify({...JSON.parse(readFileSync(forgedManifest, 'utf8')), run: {id: 99, attempt: 9}}))
+      const late = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '99',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      assert.equal(late.outputs.skip, 'false', late.stdout)
+      assert.equal(JSON.parse(readFileSync(path.join(late.outputs.directory, planFile), 'utf8')).head.run, 100)
     } finally {
       api.close()
       rmSync(directory, {recursive: true, force: true})
@@ -1151,6 +1193,23 @@ test("a pull request run's completion also plans the pull requests stacked on it
     const second = {...stack.runs.lower, id: 300}
     api.state.runs.push(second)
     assert.deepEqual(JSON.parse((await planFor(second)).runs), [{run: 300}, {run: 200, number: 4, base: stack.lower}])
+    // The lower pull request moves on to a new commit, whose run (400) completes, and the upper pull request's run
+    // (450) merges into it. Run 300 finishes last: in the caller's concurrency group its completion cancelled run 400's
+    // comparison, so it plans the pull requests stacked on the new commit too, with that commit as their base.
+    const moved = 'ef'.repeat(20)
+    if (!api.state.commits.has(stack.lower)) api.state.commits.set(stack.lower, [])
+    api.state.commits.set(moved, [stack.lower])
+    api.state.pulls.set(3, {...api.state.pulls.get(3), head: {...api.state.pulls.get(3).head, sha: moved}})
+    const merged = '12'.repeat(20)
+    api.state.commits.set(merged, [moved, stack.upper])
+    api.state.pulls.set(4, {...api.state.pulls.get(4), merge_commit_sha: merged})
+    api.state.runs.push({...stack.runs.lower, id: 400, head_sha: moved, artifacts: []}, {...stack.runs.upper, id: 450, artifacts: []})
+    // (Its older run, 200, merged into the old commit, so it may wait on that one's artifact too.)
+    assert.deepEqual(JSON.parse((await planFor(second)).runs), [
+      {run: 300},
+      {run: 450, number: 4, base: stack.lower},
+      {run: 450, number: 4, base: moved},
+    ])
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

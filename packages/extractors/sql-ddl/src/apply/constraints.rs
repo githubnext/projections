@@ -264,9 +264,12 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         not_valid: bool,
         line: usize,
     ) -> bool {
-        let Some(declaration) = self.constraint(table, constraint, item, not_valid, line) else {
+        let Some(mut declaration) = self.constraint(table, constraint, item, not_valid, line) else {
             return false;
         };
+        if let Declaration::ForeignKey(key) = &mut declaration {
+            self.record_reference_candidates(key);
+        }
         let (dialect, schema) = (self.dialect, &mut *self.schema);
         let Some(at) = schema.find(table) else { return false };
         declare(&mut schema.tables[at], &mut schema.foreign_keys, declaration, dialect);

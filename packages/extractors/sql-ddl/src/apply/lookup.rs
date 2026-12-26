@@ -4,7 +4,7 @@
 use super::Applier;
 use crate::dialect::Dialect;
 use crate::names::{split, unquoted};
-use crate::schema::{Constraint, Table};
+use crate::schema::{Constraint, Table, same};
 
 impl<'x, 's, 'a> Applier<'x, 's, 'a> {
     /// The table and position of the index named `name` (`ix`, or `audit.ix` in another schema), on the table `on` when
@@ -31,7 +31,13 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 Some(on) => self.schema.same(&table.name, on),
                 None => in_schema(&table.name),
             };
-            let named = |c: &Constraint| c.kind != "check" && c.name.as_deref().is_some_and(|n| table.same(n, name));
+            let named = |c: &Constraint| {
+                c.kind != "check"
+                    && match self.dialect {
+                        Dialect::Postgres => drop_matches(c, &table.name, name, table.case_insensitive),
+                        _ => c.name.as_deref().is_some_and(|n| table.same(n, name)),
+                    }
+            };
             candidate
                 .then(|| table.constraints.iter().position(named))
                 .flatten()
@@ -63,5 +69,13 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
         };
         find(&|_, _, owner| same_schema(owner))
             .or_else(|| find(&|table, c, owner| owner.is_none() && c.kind != "index" && same_schema(split(&table.name).0)))
+    }
+}
+
+/// PostgreSQL names a primary key declared without a name `<table>_pkey`.
+pub(super) fn drop_matches(constraint: &Constraint, table: &str, name: &str, case_insensitive: bool) -> bool {
+    match &constraint.name {
+        Some(stored) => same(stored, name, case_insensitive),
+        None => constraint.kind == "primary-key" && name == format!("{}_pkey", unquoted(split(table).1)),
     }
 }

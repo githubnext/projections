@@ -41,10 +41,14 @@ const RANDOM: &str = "PROJECTIONS_SQL_GENERATED_RANDOM";
 /// diverges.
 #[derive(Default)]
 struct Avoid {
-    /// Renaming a column a check or an index's predicate uses.
-    renamed_expressions: bool,
-    /// An unnamed key, index or check alike another unnamed one: it's given a name instead.
-    identical_unnamed: bool,
+    /// Renaming a column a check uses.
+    renamed_checks: bool,
+    /// Renaming a column an index's predicate uses.
+    renamed_predicates: bool,
+    /// An unnamed key or check alike another unnamed key, check or index: it's given a name instead.
+    identical_constraints: bool,
+    /// An unnamed index on the columns of another unnamed index, whatever their predicates: it's given a name.
+    unnamed_indexes: bool,
     /// Changing a serial column's type or default.
     serial_defaults: bool,
     /// Dropping a constraint by a name PostgreSQL gave it, but a primary key's, or renaming one by such a name.
@@ -68,11 +72,10 @@ impl Avoid {
         };
         match engine {
             Engine::Postgres => Avoid {
-                renamed_expressions: any(&["cases/postgresql-renamed-column-in-an-expression"]),
-                identical_unnamed: any(&[
-                    "cases/postgresql-identical-unnamed-constraints",
-                    "cases/postgresql-unnamed-partial-index",
-                ]),
+                renamed_checks: any(&["cases/postgresql-renamed-column-in-an-expression"]),
+                renamed_predicates: any(&["cases/postgresql-renamed-column-in-an-expression"]),
+                identical_constraints: any(&["cases/postgresql-identical-unnamed-constraints"]),
+                unnamed_indexes: any(&["cases/postgresql-unnamed-partial-index"]),
                 serial_defaults: any(&["cases/postgresql-serial-defaults"]),
                 implicit_names: any(&["cases/postgresql-implicit-constraint-names"]),
                 renamed_key: any(&["cases/postgresql-renamed-table-keeps-its-key-name"]),
@@ -80,11 +83,9 @@ impl Avoid {
                 references_by_name: false,
             },
             Engine::Sqlite => Avoid {
-                renamed_expressions: any(&[
-                    "cases/sqlite-renamed-column-in-a-check",
-                    "cases/sqlite-renamed-column-in-an-index-predicate",
-                ]),
-                identical_unnamed: any(&["cases/sqlite-identical-unnamed-checks"]),
+                renamed_checks: any(&["cases/sqlite-renamed-column-in-a-check"]),
+                renamed_predicates: any(&["cases/sqlite-renamed-column-in-an-index-predicate"]),
+                identical_constraints: any(&["cases/sqlite-identical-unnamed-checks"]),
                 references_by_name: any(&["cases/sqlite-references-by-name"]),
                 ..Avoid::default()
             },
@@ -135,8 +136,10 @@ struct Column {
     name: String,
     kind: Kind,
     serial: bool,
-    /// Whether a check or an index's predicate uses it.
-    in_expression: bool,
+    /// Whether a check uses it.
+    in_check: bool,
+    /// Whether an index's predicate uses it.
+    in_predicate: bool,
     /// The table it references, by its key.
     references: Option<usize>,
 }
@@ -152,8 +155,9 @@ struct Table {
     renamed: bool,
     /// Constraint names a statement gave, which later ones may drop or rename.
     names: Vec<String>,
-    /// What its unnamed keys, indexes and checks cover, by column key, to tell one alike another.
-    unnamed: Vec<String>,
+    /// What its unnamed keys, indexes and checks cover, by column key, to tell one alike another, and whether it's an
+    /// index's.
+    unnamed: Vec<(String, bool)>,
 }
 
 /// What the generator believes the schema is: where a statement fails in the database, it's only a guess, which is
@@ -223,9 +227,12 @@ impl Generator {
         }
     }
 
-    /// A condition on `column`, for a check or an index's predicate, which marks it used in one.
-    fn condition(&mut self, column: &mut Column) -> String {
-        column.in_expression = true;
+    /// A condition on `column`, for a check, or an index's predicate when `predicate`, which marks it used in one.
+    fn condition(&mut self, column: &mut Column, predicate: bool) -> String {
+        match predicate {
+            true => column.in_predicate = true,
+            false => column.in_check = true,
+        }
         let name = &column.name;
         match column.kind {
             Kind::Integer | Kind::Decimal => match self.rng.below(4) {
@@ -243,11 +250,11 @@ impl Generator {
         }
     }
 
-    /// A condition on the column of `table` with key `key`.
-    fn condition_on(&mut self, table: usize, key: usize) -> String {
+    /// A condition on the column of `table` with key `key`, for a check or an index's predicate ([`Self::condition`]).
+    fn condition_on(&mut self, table: usize, key: usize, predicate: bool) -> String {
         let at = self.tables[table].columns.iter().position(|c| c.key == key).unwrap_or(0);
         let mut column = self.tables[table].columns[at].clone();
-        let condition = self.condition(&mut column);
+        let condition = self.condition(&mut column, predicate);
         self.tables[table].columns[at] = column;
         condition
     }
@@ -290,7 +297,7 @@ impl Generator {
     /// `CONSTRAINT <name> ` or nothing: a name `percent` times in a hundred, and always when the item, covering
     /// `covers` (by column key), is alike an unnamed one the table has and the generator avoids those.
     fn named(&mut self, table: usize, percent: u64, covers: &str) -> String {
-        let alike = self.avoid.identical_unnamed && self.tables[table].unnamed.iter().any(|item| item == covers);
+        let alike = self.avoid.identical_constraints && self.tables[table].unnamed.iter().any(|(item, _)| item == covers);
         match alike || self.rng.chance(percent) {
             true => {
                 let name = self.fresh("k");
@@ -298,7 +305,7 @@ impl Generator {
                 format!("CONSTRAINT {name} ")
             }
             false => {
-                self.tables[table].unnamed.push(covers.to_owned());
+                self.tables[table].unnamed.push((covers.to_owned(), false));
                 String::new()
             }
         }
@@ -348,7 +355,8 @@ impl Generator {
             name: "id".into(),
             kind: Kind::Integer,
             serial: id_type == "serial",
-            in_expression: false,
+            in_check: false,
+            in_predicate: false,
             references: None,
         });
         let count = 1 + self.rng.below(3);
@@ -365,7 +373,8 @@ impl Generator {
                 name: column,
                 kind,
                 serial: false,
-                in_expression: false,
+                in_check: false,
+                in_predicate: false,
                 references: None,
             };
             self.tables[at].columns.push(column.clone());
@@ -382,7 +391,7 @@ impl Generator {
                 let _ = write!(definition, " {named}UNIQUE");
             }
             if self.rng.chance(15) {
-                let check = self.condition(&mut column);
+                let check = self.condition(&mut column, false);
                 let covers = self.covers(at, "check", &[], &check);
                 let named = self.named(at, 0, &covers);
                 let _ = write!(definition, " {named}CHECK ({check})");
@@ -404,7 +413,7 @@ impl Generator {
         if self.rng.chance(25)
             && let Some(column) = self.column_of(at).filter(|c| c.name != "id")
         {
-            let check = self.condition_on(at, column.key);
+            let check = self.condition_on(at, column.key, false);
             let covers = self.covers(at, "check", &[], &check);
             let named = self.named(at, 50, &covers);
             parts.push(format!("{named}CHECK ({check})"));
@@ -434,7 +443,8 @@ impl Generator {
             name,
             kind: self.kind(),
             serial: false,
-            in_expression: false,
+            in_check: false,
+            in_predicate: false,
             references: None,
         };
         self.tables[table].columns.push(column.clone());
@@ -445,7 +455,7 @@ impl Generator {
             let _ = write!(definition, " DEFAULT {}", self.default(column.kind));
         }
         if self.rng.chance(15) {
-            let check = self.condition(&mut column);
+            let check = self.condition(&mut column, false);
             let covers = self.covers(table, "check", &[], &check);
             let named = self.named(table, 0, &covers);
             let _ = write!(definition, " {named}CHECK ({check})");
@@ -475,11 +485,11 @@ impl Generator {
     }
 
     fn rename_column(&mut self, table: usize) -> String {
-        let avoid = self.avoid.renamed_expressions;
+        let (checks, predicates) = (self.avoid.renamed_checks, self.avoid.renamed_predicates);
         let candidates: Vec<Column> = self.tables[table]
             .columns
             .iter()
-            .filter(|c| !(avoid && c.in_expression))
+            .filter(|c| !(checks && c.in_check || predicates && c.in_predicate))
             .cloned()
             .collect();
         if candidates.is_empty() {
@@ -552,7 +562,7 @@ impl Generator {
         let keyable = !self.tables[table].keyed && self.has_id(table);
         let (covers, constraint) = match self.rng.below(4) {
             1 => {
-                let check = self.condition_on(table, column.key);
+                let check = self.condition_on(table, column.key, false);
                 (self.covers(table, "check", &[], &check), format!("CHECK ({check})"))
             }
             2 if keyable => {
@@ -619,17 +629,23 @@ impl Generator {
             listed.push("id".to_owned());
         }
         let predicate = match self.rng.chance(35) {
-            true => Some(self.condition_on(table, column.key)),
+            true => Some(self.condition_on(table, column.key, true)),
             false => None,
         };
         let names: Vec<&str> = listed.iter().map(String::as_str).collect();
         // The model tells unnamed indexes apart by their columns alone, not their order or predicate.
         let covers = self.covers(table, if unique { "unique" } else { "index" }, &names, "");
         // SQLite names every index; PostgreSQL makes one up for an index without one, unless one alike has no name.
-        let alike = self.avoid.identical_unnamed && self.tables[table].unnamed.contains(&covers);
+        let alike = self.tables[table].unnamed.iter().any(|(item, index)| {
+            *item == covers
+                && match index {
+                    true => self.avoid.unnamed_indexes,
+                    false => self.avoid.identical_constraints,
+                }
+        });
         let name = match self.engine == Engine::Postgres && !alike && self.rng.chance(30) {
             true => {
-                self.tables[table].unnamed.push(covers);
+                self.tables[table].unnamed.push((covers, true));
                 String::new()
             }
             false => {
@@ -722,18 +738,34 @@ impl Generator {
     }
 }
 
-/// Where the model and `database` disagree on `statements`, when the database runs every one and the model reads them.
+/// The path of the divergence a script the database accepts but the model can't replay has.
+const UNREPLAYED: &str = "(sql-schema doesn't replay it)";
+
+/// Where the model and `database` disagree on `statements`, when the database runs every one: a script the model
+/// can't replay is one divergence, at [`UNREPLAYED`].
 fn divergences(engine: Engine, database: &mut Database, statements: &[String]) -> Option<Vec<Divergence>> {
-    let directory = tempfile::tempdir().expect("a temporary directory");
     let sql = statements.join("\n") + "\n";
+    let files = [("schema.sql".to_owned(), sql.clone())];
+    let ran = database.runner.run_in_public(&files);
+    if !ran.errors.is_empty() || statements.is_empty() {
+        return None;
+    }
+    let directory = tempfile::tempdir().expect("a temporary directory");
     std::fs::write(directory.path().join("schema.sql"), &sql).expect("the script");
     let inputs = json!({"schema": "schema.sql", "dialect": engine.name()});
-    let replayed = model::replay(directory.path(), inputs).ok()?;
+    let replayed = match model::replay(directory.path(), inputs) {
+        Ok(replayed) => replayed,
+        Err(error) => {
+            return Some(vec![Divergence {
+                path: UNREPLAYED.to_owned(),
+                model: Some(error),
+                database: None,
+            }]);
+        }
+    };
     assert_eq!(replayed.dialect, dialect(engine));
-    let ran = database.runner.run_in_public(&replayed.files);
-    ran.errors
-        .is_empty()
-        .then(|| compare(&model::shape(&replayed.extraction), &ran.shape, engine))
+    assert_eq!(replayed.files, files, "the model applies the script as written");
+    Some(compare(&model::shape(&replayed.extraction), &ran.shape, engine))
 }
 
 /// `statements` with every statement dropped that the divergence at `path` doesn't need: from the last back, since a

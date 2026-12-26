@@ -68,6 +68,10 @@ type Repository struct {
 	// within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in
 	// `git-objects` mode, where the Git tree is the list.
 	Files *FileList `json:"files,omitempty"`
+	// LinkFree is a copy of the revision's files with no links in it, for an extractor whose definition declares
+	// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
+	// links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+	LinkFree *RepositoryLinkFree `json:"linkFree,omitempty"`
 }
 
 // FileList is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked

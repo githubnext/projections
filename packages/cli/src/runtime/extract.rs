@@ -152,7 +152,7 @@ impl Runner {
             (Some(store), false) => store.snapshot_file().unwrap_or(None),
             _ => None,
         };
-        let mut request = self.placed_request(definition, &placement);
+        let mut request = self.placed_request(definition, &mut placement)?;
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
@@ -243,7 +243,10 @@ impl Runner {
     }
 
     /// The request for an extractor placed by [`Runner::place`].
-    pub(super) fn placed_request(&self, definition: &Value, placement: &Placement) -> Value {
+    /// The request for an extractor run where `placement` puts it, with a link-free copy of its files when its
+    /// definition declares one for this operating system ([`Placement::link_free`]), held by `placement`.
+    pub(super) fn placed_request(&self, definition: &Value, placement: &mut Placement) -> Result<Value> {
+        let link_free = placement.link_free(definition, &|| self.check_cancelled())?;
         let revision = self.current.lock().expect("revision lock").clone();
         let mut repository = json!({"mode": placement.mode, "revision": revision, "project": crate::project::prefix()});
         if let Some(root) = &placement.root {
@@ -267,9 +270,12 @@ impl Runner {
             }
         }
         placement.describe_files(&mut repository);
-        json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
+        if let Some(link_free) = link_free {
+            repository["linkFree"] = link_free;
+        }
+        Ok(json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
             "repository":repository,
-            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}})
+            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}}))
     }
 
     /// Runs an extractor command on the examined revision `root` with the

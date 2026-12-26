@@ -326,6 +326,11 @@ public final class Request {
             throw new ExtractorInputException(
                     normalized + " is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative);
         }
+        // Where the runner gave a copy with no links in it, a read there needs no walk that refuses them.
+        Path copy = RequestPaths.linkFreeRoot(repository().linkFree());
+        if (copy != null) {
+            return RepositoryPaths.readCopied(copy, normalized, maxBytes);
+        }
         return RepositoryPaths.readBeneath(root, normalized, maxBytes);
     }
 

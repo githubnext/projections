@@ -20,7 +20,12 @@ import java.util.List;
 final class PathsTest {
     /** A request for a materialized copy of the revision in {@code root}, its project {@code project}. */
     private static Request request(Path root, String project, String scope) {
-        String scoped = scope == null ? "" : ",\"scope\":[" + scope + "]";
+        return request(root, project, scope, "");
+    }
+
+    /** {@link #request(Path, String, String)}, with {@code more} of the repository's members (each after a comma). */
+    private static Request request(Path root, String project, String scope, String more) {
+        String scoped = (scope == null ? "" : ",\"scope\":[" + scope + "]") + more;
         return Request.read("{\"protocolVersion\":0,\"projection\":{\"id\":\"p\",\"definition\":{\"id\":\"p\"}},"
                 + "\"repository\":{\"mode\":\"materialized\",\"root\":" + Json.quote(root.toString())
                 + ",\"project\":\"" + project + "\",\"revision\":{\"kind\":\"commit\",\"ref\":\"HEAD\","
@@ -57,6 +62,23 @@ final class PathsTest {
         assertTrue(outside.getMessage().startsWith("The extractor read shared.txt, outside its declared scope (app/src)"), outside.getMessage());
         assertEqual("é", new String(request.readBytes("src/a.txt", 2), StandardCharsets.UTF_8));
         assertThrows(java.io.IOException.class, () -> request(root, "app", null).readBytes("src/a.txt", 1));
+    }
+
+    @Test
+    void readsTheRunnersCopyWithNoLinksInItOnEveryPlatform() throws Exception {
+        Path root = Files.createTempDirectory("projections-java-root");
+        Path copy = Files.createTempDirectory("projections-java-link-free");
+        Files.createDirectories(root.resolve("app/src"));
+        Files.createDirectories(copy.resolve("app/src"));
+        Files.writeString(root.resolve("app/src/a.txt"), "in the checkout");
+        Files.writeString(copy.resolve("app/src/a.txt"), "in the copy");
+        Files.writeString(root.resolve("app/src/left-out.txt"), "a link or special file, which the copy leaves out");
+        Request request = request(root, "app", null, ",\"linkFree\":{\"root\":" + Json.quote(copy.toString()) + "}");
+        // Read where NoFollow is unavailable too (Windows and macOS on Java 17 to 21): the copy needs no walk.
+        assertEqual("in the copy", request.readText("src/a.txt"));
+        java.io.IOException absent = assertThrows(java.io.IOException.class, () -> request.readText("src/left-out.txt"));
+        assertTrue(absent.getMessage().contains("isn't in the runner's copy"), absent.getMessage());
+        assertThrows(java.io.IOException.class, () -> request.readBytes("src/a.txt", 1));
     }
 
     @Test

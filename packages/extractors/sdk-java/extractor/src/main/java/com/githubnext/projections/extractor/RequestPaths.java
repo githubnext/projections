@@ -1,5 +1,6 @@
 package com.githubnext.projections.extractor;
 
+import com.githubnext.projections.extractor.schema.RepositoryLinkFree;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +14,18 @@ final class RequestPaths {
         Path path = Path.of(root);
         if (!path.isAbsolute()) {
             throw new IllegalStateException("The extractor request's repository.root must be absolute, not " + root);
+        }
+        return path.normalize();
+    }
+
+    /** The runner's copy of the revision's files with no link in it ({@code repository.linkFree.root}), or null. */
+    static Path linkFreeRoot(RepositoryLinkFree copy) {
+        if (copy == null || copy.root() == null) {
+            return null;
+        }
+        Path path = Path.of(copy.root());
+        if (!path.isAbsolute()) {
+            throw new IllegalStateException("The extractor request's repository.linkFree.root must be absolute, not " + copy.root());
         }
         return path.normalize();
     }

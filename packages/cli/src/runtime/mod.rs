@@ -33,6 +33,7 @@ mod install;
 mod install_report;
 pub(crate) mod lending;
 pub mod limits;
+mod link_free;
 mod listing;
 mod not_installed;
 mod output;

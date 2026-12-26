@@ -193,7 +193,7 @@ final class NoFollow {
     }
 
     /** All of {@code channel}, failing past {@code maxBytes}: the file may grow while it is read. */
-    private static byte[] read(SeekableByteChannel channel, Path path, int maxBytes) throws IOException {
+    static byte[] read(SeekableByteChannel channel, Path path, int maxBytes) throws IOException {
         // One size for the check and the buffer: the file may grow in between.
         long size = channel.size();
         if (size > maxBytes) {

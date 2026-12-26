@@ -14,6 +14,43 @@ fn write(root: &Path, path: &str, text: impl AsRef<[u8]>) {
     fs::write(full, text).unwrap();
 }
 
+#[test]
+fn postgres_partial_index_ids_preserve_the_first_and_ignore_predicate_spacing() {
+    let base = "constraint:table%3At/index/%5B%22x%22%5D";
+    let ids = |rest: &str| {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!("CREATE TABLE t(x int); CREATE INDEX ON t(x) WHERE x > 0; {rest}"),
+            )],
+            json!({"dialect":"postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let mut ids: Vec<_> = entities(&extraction).keys().filter(|id| id.starts_with(base)).cloned().collect();
+        ids.sort();
+        ids
+    };
+    assert_eq!(ids(""), [base]);
+    let pair = ids("CREATE INDEX ON t(x) WHERE x<0;");
+    assert_eq!(pair.len(), 2);
+    assert_eq!(pair[0], base);
+    assert_eq!(pair, ids("CREATE INDEX ON t(x) WHERE (x  <  0);"));
+    assert_ne!(pair, ids("CREATE INDEX ON t(x) WHERE x < -1;"));
+    assert_eq!(ids("CREATE INDEX ON t(x);").len(), 2);
+    let compound = |predicate: &str| ids(&format!("CREATE INDEX ON t(x) WHERE {predicate};"));
+    assert_eq!(compound("((x < 0) AND (x > -5))"), compound("x < 0 AND x > -5"));
+    // A third term makes the left operand a boolean subtree. Keep its grouping, not comparison wrappers.
+    for (plain, wrapped) in [
+        ("x > 0 AND x < 5 AND x <> 3", "((x > 0) AND (x < 5) AND (x <> 3))"),
+        ("x < 0 OR x > 5 OR x = 3", "((x < 0) OR (x > 5) OR (x = 3))"),
+        ("(x < 0 OR x > 2) AND x < 4", "(((x < 0) OR (x > 2)) AND (x < 4))"),
+        ("x < 4 AND (x < 0 OR x > 2)", "(x < 4) AND ((x < 0) OR (x > 2))"),
+    ] {
+        assert_eq!(compound(plain), compound(wrapped), "{plain}");
+    }
+    assert_ne!(compound("(x < 0 OR x > 2) AND x < 4"), compound("x < 0 OR x > 2 AND x < 4"));
+}
+
 /// The extraction of `files` with `inputs`, and its diagnostics.
 fn extract(files: &[(&str, impl AsRef<[u8]>)], inputs: Value) -> (Value, String) {
     let root = tempfile::tempdir().unwrap();
@@ -1595,4 +1632,62 @@ CREATE TABLE public.customers (id integer PRIMARY KEY);
             ("customers".to_owned(), None),
         ]
     );
+}
+
+#[test]
+fn postgres_unnamed_partial_indexes_are_distinguished_by_predicate() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'open';
+CREATE UNIQUE INDEX ON orders(customer_id) WHERE status = 'pending';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    let mut predicates: Vec<_> = tables.values().filter_map(|e| e["data"]["where"].as_str()).collect();
+    predicates.sort_unstable();
+    assert_eq!(predicates, ["status = 'open'", "status = 'pending'"]);
+}
+
+#[test]
+fn postgres_unnamed_expression_indexes_keep_predicates_separate() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(status text, active boolean);
+CREATE INDEX ON orders(lower(status)) WHERE active;
+CREATE INDEX ON orders(lower(status)) WHERE NOT active;
+CREATE INDEX ON orders(lower(status));",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    let mut predicates: Vec<_> = tables
+        .values()
+        .filter(|e| e["data"]["type"] == "index")
+        .map(|e| e["data"]["where"].as_str())
+        .collect();
+    predicates.sort_unstable();
+    assert_eq!(predicates, [None, Some("NOT active"), Some("active")]);
+}
+
+#[test]
+fn postgres_named_partial_and_unnamed_plain_index_ids_stay_stable() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE orders(customer_id int, status text);
+CREATE UNIQUE INDEX ON orders(customer_id);
+CREATE UNIQUE INDEX active ON orders(customer_id) WHERE status = 'open';",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let tables = entities(&extraction);
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/%5B%22customer_id%22%5D"));
+    assert!(tables.contains_key("constraint:table%3Aorders/unique/active"));
 }

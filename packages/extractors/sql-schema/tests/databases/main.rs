@@ -205,14 +205,15 @@ fn databases(engine: Engine) -> Vec<Database> {
         Engine::Postgres => {
             // As `Postgres::from_urls` reads it: a variable of spaces alone names no server.
             let url = std::env::var(postgres::URL).is_ok_and(|urls| urls.split_whitespace().next().is_some());
+            let psql = Postgres::psql_runs();
             let own = match Postgres::missing() {
                 None => true,
-                Some(missing) if url => {
+                Some(missing) if url && psql => {
                     eprintln!("postgresql: no server of its own ({missing}); only those {} names", postgres::URL);
                     false
                 }
                 Some(missing) if required() => panic!(
-                    "postgresql: {missing}, or set {} to a throwaway server; {REQUIRED}=1 requires one",
+                    "postgresql: {missing}, or set {} to a throwaway server (which needs psql); {REQUIRED}=1 requires one",
                     postgres::URL
                 ),
                 Some(missing) => {

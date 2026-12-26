@@ -37,7 +37,8 @@ from ._objects import _OBJECTS_LOCK
 from ._objects import GitObjects as _GitObjects
 from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
-from ._report import _extracted, _over_bound, _publish, _publish_to, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
+from ._publish import _over_bound, _publish, _publish_to
+from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
 from ._subject import _anchor, _anchor_name, _glob, _matches_any, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 from ._tools import (

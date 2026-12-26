@@ -15,6 +15,7 @@ from ._failed_tools import _next, _stored, _tool_failure, _tool_purpose
 from ._messages import _described, _quoted, _say
 from ._own_words import _WHITE_SPACE, _own_words, _without_tool
 from ._pipeline import _stage_words
+from ._publish import _publish_report
 from ._tools import ToolError
 
 _warnings = []
@@ -90,7 +91,7 @@ def fail(summary, first=None):
     with _stdout_lock:
         # Unless stdout already holds its one document, as when an exception's report came first.
         if not _extracted:
-            _publish(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            _publish_report(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             # Stdout holds its one document now: an exception raised while the extractor exits is the log's alone.
             _extracted.append(True)
     stop = "" if summary.endswith((".", "!", "?", ":")) else "."
@@ -228,61 +229,6 @@ def _well_formed(value):
     return value
 
 
-# Where the runner asked for the one document (the request's `result`, .decisions/0070-extractor-result-file.md), once a
-# request named a file: `{"file", "maxBytes"}`.
-_result = []
-
-
-def _publish_to(result):
-    """Records where to publish the document, when the request's `result` names a file the SDK can publish to."""
-    if not isinstance(result, Mapping):
-        return
-    file, max_bytes = result.get("file"), result.get("maxBytes")
-    if not isinstance(file, str) or not os.path.isabs(file):
-        return
-    if isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes < 1:
-        return
-    _result[:] = [{"file": file, "maxBytes": max_bytes}]
-
-
-def _over_bound(encoded):
-    """The most bytes the runner reads, when it asked for the document in a file and `encoded` is larger."""
-    if _result and len(encoded) > _result[0]["maxBytes"]:
-        return _result[0]["maxBytes"]
-    return None
-
-
-def _publish(encoded):
-    """Publishes `encoded`, the one document, whole: to the request's result file, written to `<file>.tmp` (which must
-    not exist), closed, then renamed to it; else to stdout."""
-    if not _result:
-        _write_stdout(encoded)
-        return
-    file = _result[0]["file"]
-    temporary = f"{file}.tmp"
-    # Readable by anyone who reaches it, which the private directory the runner puts it in limits to the runner, whose
-    # user a container engine may map the extractor's away from (rootless Podman's does).
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o644)
-    with os.fdopen(descriptor, "wb") as written:
-        # Its mode as said, whatever the umask took from it.
-        if hasattr(os, "fchmod"):
-            os.fchmod(written.fileno(), 0o644)
-        written.write(encoded)
-    os.replace(temporary, file)
-
-
-def _write_stdout(encoded):
-    # UTF-8 whatever the locale's encoding.
-    sys.stdout.flush()
-    buffer = getattr(sys.stdout, "buffer", None)
-    if buffer is not None:
-        buffer.write(encoded)
-        buffer.flush()
-    else:
-        sys.stdout.write(encoded.decode("utf-8"))
-        sys.stdout.flush()
-
-
 def log(*args):
     """Writes `args` to stderr, the run's log, as `print()` writes them, on a line of their own. The way to write
     diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be shown
@@ -298,7 +244,7 @@ def _report_uncaught(error):
             report = {"protocolVersion": PROTOCOL_VERSION, "failure": {"summary": summary}}
             if _warnings:
                 report["warnings"] = _warnings
-            _publish(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+            _publish_report(json.dumps(_well_formed(report), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
             _extracted.append(True)
     sys.stderr.write(f"error: {summary}\n")
     _log_subprocess_output(error)

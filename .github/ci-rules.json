@@ -158,7 +158,7 @@
       }
     },
     "java-os-specific": {
-      "description": "The Java SDK's no-follow reads and processes, and their tests: what macOS checks beyond Linux for Java, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version",
+      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, jpa), and their tests: what macOS checks beyond Linux for Java, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or from a revision on disk are refused on Java 17 to 21, which the libraries' tests assert",
       "when": {
         "changes": [
           "packages/extractors/sdk-java/extractor/src/main/java22/**",
@@ -168,7 +168,10 @@
           "packages/extractors/sdk-java/extractor/src/main/java/**/RepositoryPaths.java",
           "packages/extractors/sdk-java/extractor/src/main/java/**/Tool*.java",
           "packages/extractors/sdk-java/extractor/src/test/java/**/PathsTest.java",
-          "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java"
+          "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
+          "packages/extractors/sdk-java/spring/pom.xml",
+          "packages/extractors/sdk-java/spring/src/**",
+          "packages/extractors/sdk-java/jpa/src/**"
         ]
       }
     },
@@ -179,7 +182,7 @@
       }
     },
     "platform-dependent": {
-      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths (their tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths, Java's spring and jpa libraries (tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {
@@ -207,6 +210,9 @@
               "packages/extractors/sdk-java/extractor/src/test/java/**/PathsTest.java",
               "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
               "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
+              "packages/extractors/sdk-java/spring/pom.xml",
+              "packages/extractors/sdk-java/spring/src/**",
+              "packages/extractors/sdk-java/jpa/src/**",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
               "packages/cli/scripts/**",
               "**/action.yml",
@@ -281,6 +287,40 @@
           }
         },
         {
+          "name": "ubuntu-latest, upgrade",
+          "description": "The upgrade test (tools/scripts/upgrade.mjs): the pinned release's extractions of the built-ins' fixtures, compared by this checkout's CLI. A change to what extracts or compares (extractors and their fixtures, the Engine, comparators, schemas, the SDK's extractors, the CLI) or to the test",
+          "when": {
+            "changes": [
+              "packages/extractors/**/*.rs",
+              "packages/extractors/**/*.ts",
+              "packages/extractors/**/*.mjs",
+              "packages/extractors/**/*.go",
+              "packages/extractors/**/*.py",
+              "packages/extractors/**/*.cs",
+              "packages/extractors/**/*.csproj",
+              "packages/extractors/**/Cargo.toml",
+              "packages/extractors/**/tests/fixtures/**",
+              "packages/extractors/**/tests/cases/**",
+              "packages/extractors/**/src/**/*.json",
+              "packages/extractors/typescript-support/test/fixtures/**",
+              "packages/extractors/**/vendor/**",
+              "packages/engine/**/*.rs",
+              "packages/comparators/**/*.rs",
+              "packages/comparators/**/*.yaml",
+              "packages/schemas/schemas/**",
+              "packages/schemas/src/**",
+              "packages/sdk/src/extractor.ts",
+              "packages/sdk/src/extractor/**",
+              "packages/sdk/src/extractors/**",
+              "packages/cli/src/**/*.rs",
+              "packages/cli/node/**",
+              "tools/scripts/upgrade.mjs",
+              "tools/scripts/upgrade/**"
+            ]
+          },
+          "with": {"os": "ubuntu-latest", "part": "upgrade"}
+        },
+        {
           "name": "macos-latest, Rust 1/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
           "when": {"if": "os-specific"},
@@ -294,7 +334,7 @@
         },
         {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, or the Java SDK's no-follow reads and processes: the checks (the Java SDK's tests among them), the Node suites and the installed CLI",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, or the Java SDK's no-follow reads and processes and the Java libraries that read a revision: the checks (the Java SDK's tests among them), the Node suites and the installed CLI",
           "when": {"any": [{"if": "os-specific"}, {"if": "java-os-specific"}]},
           "with": {"os": "macos-latest", "part": "checks node"}
         }

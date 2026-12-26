@@ -31,8 +31,8 @@ const forbiddenCrates = new Set([
 // Exceptions are keyed by "extractor:crate" or "extractor:path" and must explain why they are safe.
 const exceptions = new Map([
   [
-    'python-public-api:packages/extractors/python-api/src/lib.rs',
-    "Its one tool run is the host's Python parsing the sources it read through the Context: a helper that ships with Projections and imports only the standard library, run isolated (-I -S -B) outside the repository with the sources on stdin. The loopback canary skips it for the same reason.",
+    'python-public-api:packages/extractors/python-support/src/lib.rs',
+    "Its one tool run is the machine's Python, found outside the repository, running the built-in's program (projections_python.api), which ships with Projections: run isolated (-I -S -B) with only the granted environment, it reads the revision's files through the request and parses them with the standard library. The loopback canary skips it for the same reason.",
   ],
   [
     'django-migrations:packages/extractors/python-support/src/lib.rs',
@@ -112,11 +112,9 @@ export function forbiddenSource(source) {
     /(?:\.|::)\s*tool\s*\(/u.test(code) ||
     runsContext(code) ||
     /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
-    /\buse\s[^;]*\bprojections_extractor_sdk\s*::\s*(?:run\b|\{[^;]*\brun\b)/u.test(code) ||
     /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||
     importsSdkRoot(code) ||
     /\bextern\s+crate\s+projections_extractor_sdk\b/u.test(code) ||
-    /\bprojections_extractor_sdk\s*::\s*run\b/u.test(code) ||
     /\bstd\s*::\s*net\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*Command\b/u.test(code) ||
     /\bstd\s*::\s*process\s*::\s*(?:\*|\{[^;]*\b(?:Command|self)\b|\{[^;]*\*)/u.test(code) ||

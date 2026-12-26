@@ -25,6 +25,7 @@
 //! ```
 
 mod build;
+mod locations;
 mod mangled;
 mod model;
 mod options;
@@ -437,7 +438,7 @@ fn swift_source(file: &str) -> bool {
 /// Whether a symbol graph location's `uri` is one of the project's `files`: the package's directory as the compiler saw
 /// it, when it was dumped here, else any directory, for graphs generated elsewhere.
 fn project_file(uri: &str, sources: &Sources, files: &BTreeSet<&str>) -> bool {
-    let Some(path) = uri.strip_prefix("file://") else {
+    let Some(path) = locations::uri_path(uri) else {
         return false;
     };
     let Some(absolute) = sources.absolute.as_deref() else {

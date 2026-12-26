@@ -161,6 +161,14 @@ fn create_argv(
         "--tmpfs".into(),
         "/tmp:rw,noexec,nosuid,size=64m,mode=1777".into(),
     ];
+    // The directory the extractor publishes its result to, the only one it may write outside /tmp.
+    if let Some(result) = run.bounds.result {
+        let source = super::result_file::mount_source(result.directory())?;
+        create.extend([
+            "--mount".into(),
+            format!("type=bind,src={source},dst={}", super::result_file::CONTAINER_DIRECTORY),
+        ]);
+    }
     // The generation store's snapshot, read-only at a fixed path.
     if let Some(snapshot) = request["generations"]["file"].as_str() {
         ensure!(!snapshot.contains(','), "The generation snapshot path must not contain a comma");

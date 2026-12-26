@@ -347,14 +347,28 @@ impl Runner {
             (false, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
+        // Where the extractor publishes its document instead of stdout (`.decisions/0070`): a private directory for this
+        // attempt, removed once it has been read. Without one, the extractor writes its document to stdout.
+        let result = super::result_file::ResultFile::new(
+            &super::temporary::parent(&environment),
+            super::limits::output_bytes(definition),
+        );
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
             log: log.as_deref(),
             memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
             running,
+            result: result.as_ref(),
         };
         let output = if let Some((engine, image)) = &self.isolation {
+            if let Some(result) = &result {
+                request["result"] = result.field(Some(&format!(
+                    "{}/{}",
+                    super::result_file::CONTAINER_DIRECTORY,
+                    super::result_file::NAME
+                )));
+            }
             self.run_container(
                 engine,
                 image,
@@ -392,6 +406,10 @@ impl Runner {
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
             let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            // Added last, once nothing reads the request to key anything by it.
+            if let Some(result) = &result {
+                request["result"] = result.field(None);
+            }
             self.run_bounded(
                 argv,
                 &directory,

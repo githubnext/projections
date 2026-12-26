@@ -269,6 +269,7 @@ mod tests {
                 overflow: None,
                 runner_git: false,
                 log: None,
+                printed: Vec::new(),
             })
         };
         let authored = Runner::new(root.path().into(), false);

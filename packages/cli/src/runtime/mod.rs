@@ -42,6 +42,7 @@ mod placement;
 mod portable;
 pub(crate) mod process;
 mod reasons;
+mod result_file;
 mod remedies;
 mod revision;
 pub mod scope;

@@ -19,6 +19,10 @@ type Request struct {
 	// examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and
 	// under container isolation.
 	Cache *ExtractorCache `json:"cache,omitempty"`
+	// Result is where the extractor publishes its one document, the extraction or a failure report, instead of stdout,
+	// which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+	// it.
+	Result *ResultFile `json:"result,omitempty"`
 
 	requestState
 }

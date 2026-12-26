@@ -29,6 +29,9 @@ pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
 /// why it failed last. The rest goes to the run's log, when it has one.
 pub(super) const STDERR_TAIL: usize = 1024 * 1024;
 
+/// About how much of a failed process's stderr, and of what it wrote to stdout as log, its error shows.
+const SHOWN_BYTES: usize = 4096;
+
 /// What a process may write: up to `stdout` bytes on stdout, counting on past
 /// that to `drain` bytes to say how much it wrote, and stderr of any length,
 /// its end kept and all of it written to `log`, if any, once it's longer.
@@ -43,6 +46,9 @@ pub(super) struct Bounds<'a> {
     /// this CLI is killed first ([`crate::supervision::reclaim`]).
     #[cfg_attr(not(unix), allow(dead_code))]
     pub(super) running: Option<&'a Path>,
+    /// The file the process may publish its result to instead of stdout ([`super::result_file`]): stdout is then only
+    /// log, never stopped for its length, and read as the result only when nothing was published.
+    pub(super) result: Option<&'a super::result_file::ResultFile>,
 }
 
 impl Bounds<'_> {
@@ -54,6 +60,7 @@ impl Bounds<'_> {
             log: None,
             memory: None,
             running: None,
+            result: None,
         }
     }
 }
@@ -169,7 +176,12 @@ impl Runner {
         let stdout = child.0.stdout.take().context("Missing child stdout")?;
         let stderr = child.0.stderr.take().context("Missing child stderr")?;
         let (sender, receiver) = mpsc::channel();
-        let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, bounds.drain, sender);
+        // With a result file, stdout may be only log: it is never stopped for its length, and its end is kept too.
+        let (drain, tail) = match bounds.result {
+            Some(_) => (usize::MAX, STDERR_TAIL),
+            None => (bounds.drain, 0),
+        };
+        let stdout = super::output::read_bounded(Box::new(stdout), bounds.stdout, drain, tail, sender);
         let stderr = super::output::read_tail(Box::new(stderr), STDERR_TAIL, bounds.log.map(Path::to_path_buf));
         let start = Instant::now();
         let mut failure = None;
@@ -203,9 +215,34 @@ impl Runner {
             child.1 = true;
         }
         child.2.drain()?;
-        let (output, output_failure, overflow) = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
+        let mut read = stdout.join().map_err(|_| anyhow!("Output reader panicked"))?;
         let diagnostic = stderr.join().map_err(|_| anyhow!("Diagnostic reader panicked"))?;
-        if let Some(message) = output_failure {
+        // Read once the process and every one it started have ended, so nothing writes the result any more.
+        let mut printed = Vec::new();
+        match bounds.result.map(super::result_file::ResultFile::take).transpose() {
+            Ok(Some(Some(document))) => {
+                let (whole, shown) = super::output::as_log(&read, SHOWN_BYTES);
+                if let Some(log) = bounds.log {
+                    super::output::append_to_log(log, &whole);
+                }
+                printed = shown;
+                read.kept = document;
+                read.failure = None;
+                read.overflow = None;
+            }
+            Ok(Some(None)) => {
+                if status.success() && failure.is_none() && read.failure.is_none() && read.kept.trim_ascii().is_empty() {
+                    failure = Some(anyhow!("{} exited without publishing a result", program_name(argv)));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => {
+                failure.get_or_insert(error);
+            }
+        }
+        let output = read.kept;
+        let overflow = read.overflow;
+        if let Some(message) = read.failure {
             failure.get_or_insert(anyhow!(message));
         }
         if let Err(error) = writer.join().map_err(|_| anyhow!("Input writer panicked"))?
@@ -225,6 +262,7 @@ impl Runner {
                 overflow,
                 runner_git: false,
                 log: None,
+                printed,
             }
             .into());
         }
@@ -426,6 +464,9 @@ pub struct ProcessFailure {
     pub(super) runner_git: bool,
     /// The file the CLI wrote its whole error to, outside CI ([`super::failure_log`]), which its failure names.
     pub(super) log: Option<PathBuf>,
+    /// What it wrote to stdout as log, beside a result it published in a file ([`super::result_file`]): its start and
+    /// end, saying how much was left out between them.
+    pub(super) printed: Vec<u8>,
 }
 
 impl ProcessFailure {
@@ -440,6 +481,7 @@ impl ProcessFailure {
             overflow: None,
             runner_git: false,
             log: None,
+            printed: Vec::new(),
         }
     }
     /// Whether the process was Git that the runner ran itself, rather than an extractor or tool a definition named:
@@ -490,6 +532,7 @@ impl ProcessFailure {
             overflow: None,
             runner_git: false,
             log: None,
+            printed: Vec::new(),
         }
     }
 
@@ -524,11 +567,21 @@ fn shown(stderr: String, maximum: usize) -> String {
 
 impl std::fmt::Display for ProcessFailure {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if String::from_utf8_lossy(&self.stderr).trim().is_empty() {
-            return write!(formatter, "{}", self.message);
-        }
+        write!(formatter, "{}", self.message)?;
         // Credentials are removed from all of it before it is cut, which could keep a password without its `@host`.
-        write!(formatter, "{}: {}", self.message, self.stderr_without_credentials(4096))
+        if !String::from_utf8_lossy(&self.stderr).trim().is_empty() {
+            write!(formatter, ": {}", self.stderr_without_credentials(SHOWN_BYTES))?;
+        }
+        // Already cut at lines or words ([`super::output::as_log`]), so no password is left without its `@host`.
+        let printed = String::from_utf8_lossy(&self.printed);
+        if !printed.trim().is_empty() {
+            write!(
+                formatter,
+                "\n[stdout]\n{}",
+                projections_extractor_sdk::redaction::without_credentials(&printed)
+            )?;
+        }
+        Ok(())
     }
 }
 impl std::error::Error for ProcessFailure {}

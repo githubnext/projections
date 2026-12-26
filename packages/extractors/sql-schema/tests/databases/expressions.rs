@@ -35,7 +35,7 @@ pub fn canonical(text: &str, engine: Engine, types: &Types) -> String {
             Scope {
                 engine,
                 types,
-                arithmetic: false,
+                typed: false,
             },
         ),
         _ => loose(text, engine),
@@ -133,18 +133,19 @@ fn name(ident: &Ident) -> String {
 /// from the one PostgreSQL adds ([`coercion`]).
 pub type Types = BTreeMap<String, String>;
 
-/// Where an expression is printed: its engine, its table's columns, and whether it's an operand of arithmetic, where a
-/// cast changes the result (`a::numeric / b` divides fractionally, `a / b` doesn't).
+/// Where an expression is printed: its engine, its table's columns, and whether its type counts, where a cast changes
+/// the result: as an operand of arithmetic (`a::numeric / b` divides fractionally, `a / b` doesn't) or an argument of a
+/// function that takes any type ([`ANY_TYPE`]).
 #[derive(Clone, Copy)]
 struct Scope<'a> {
     engine: Engine,
     types: &'a Types,
-    arithmetic: bool,
+    typed: bool,
 }
 
 impl Scope<'_> {
-    fn within(self, arithmetic: bool) -> Self {
-        Scope { arithmetic, ..self }
+    fn within(self, typed: bool) -> Self {
+        Scope { typed, ..self }
     }
 }
 
@@ -164,7 +165,8 @@ fn plain(data_type: &str) -> String {
 fn widens(from: &str, to: &str, array: bool) -> bool {
     const STRINGS: [&str; 5] = ["text", "character varying", "character", "bpchar", "name"];
     const EXACT: [&str; 4] = ["smallint", "integer", "bigint", "numeric"];
-    const FLOATING: [&str; 5] = ["smallint", "integer", "bigint", "real", "double precision"];
+    // Not `bigint`: a double holds 53 bits, so 2^53 + 1 would compare equal to 2^53.
+    const FLOATING: [&str; 4] = ["smallint", "integer", "real", "double precision"];
     const TIMES: [&str; 2] = ["date", "timestamp without time zone"];
     if from.ends_with("[]") != array {
         return false;
@@ -195,7 +197,8 @@ fn column_type(expression: &Expr, scope: Scope) -> Option<String> {
 }
 
 /// Whether a PostgreSQL cast of `operand` is a coercion PostgreSQL adds as it deparses, which is dropped: a cast of a
-/// string (`'a'::text`, `'2020-01-01'::date`, how it writes a constant of a type), and, outside arithmetic, a cast of a
+/// string (`'a'::text`, `'2020-01-01'::date`, how it writes a constant of a type), and where its type doesn't count
+/// ([`Scope`]), a cast of a
 /// number, of an array of constants, or of a column whose own type keeps its value as the target ([`widens`]):
 /// `(status)::text` on a `varchar`, `(amount)::numeric` on an `integer`. A cast with modifiers (`::char(1)`,
 /// `::numeric(5,2)`) can change the value, so it stays and is compared, as does any other cast (`value::integer`,
@@ -228,7 +231,7 @@ fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
     };
     match operand {
         Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => true,
-        _ if scope.arithmetic || !IMPLICIT.contains(&target.as_str()) => false,
+        _ if scope.typed || !IMPLICIT.contains(&target.as_str()) => false,
         Expr::Value(value) => !array && matches!(value.value, Value::Number(..)),
         Expr::Array(items) => array && items.elem.iter().all(|item| matches!(bare(item, scope), Expr::Value(_))),
         _ => column_type(operand, scope).is_some_and(|from| widens(&from, &target, array)),
@@ -294,6 +297,24 @@ fn arithmetic(op: &BinaryOperator) -> bool {
     matches!(op, Plus | Minus | Multiply | Divide | Modulo)
 }
 
+/// Functions that take an argument of any type (`any`, `anyelement`), whose result depends on it: PostgreSQL never casts
+/// their arguments, so a cast there is one written (`pg_typeof(status::text)` isn't `pg_typeof(status)`).
+const ANY_TYPE: [&str; 13] = [
+    "pg_typeof",
+    "pg_column_size",
+    "to_json",
+    "to_jsonb",
+    "format",
+    "concat",
+    "concat_ws",
+    "num_nulls",
+    "num_nonnulls",
+    "json_build_array",
+    "json_build_object",
+    "jsonb_build_array",
+    "jsonb_build_object",
+];
+
 /// An operand of arithmetic done in `kind` (`numeric`, say), written as that kind: a cast that only widens it to
 /// `kind` and one PostgreSQL adds read alike, so `a::numeric / b` and its `(a)::numeric / (b)::numeric` are both
 /// `cast(a as numeric) / cast(b as numeric)`, and still not `a / b`.
@@ -355,7 +376,7 @@ fn print(expression: &Expr, scope: Scope) -> String {
     // Its parts are operands of arithmetic only where it says so.
     let outside = scope.within(false);
     match expression {
-        Expr::Nested(_) => print(bare(expression, scope), scope),
+        Expr::Nested(inner) => print(inner, scope),
         // A quoted number cast to a number's type is the number.
         Expr::Cast { expr, data_type, .. }
             if scope.engine == Engine::Postgres && numeric(&data_type.to_string()) && quoted_number(bare(expr, scope)).is_some() =>
@@ -363,7 +384,7 @@ fn print(expression: &Expr, scope: Scope) -> String {
             let number = quoted_number(bare(expr, scope)).unwrap_or_default();
             let target = postgres_type(&data_type.to_string());
             // Its modifiers can change it (`numeric(5,2)` rounds), and in arithmetic so can its kind (`'1'::numeric / 3`).
-            match target.contains('(') || (scope.arithmetic && Kind::of(&target) != Some(Kind::written(&number))) {
+            match target.contains('(') || (scope.typed && Kind::of(&target) != Some(Kind::written(&number))) {
                 true => format!("cast({number} as {target})"),
                 false => number,
             }
@@ -440,7 +461,9 @@ fn print(expression: &Expr, scope: Scope) -> String {
                         .args
                         .iter()
                         .map(|argument| match argument {
-                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => print(inner, outside),
+                            FunctionArg::Unnamed(FunctionArgExpr::Expr(inner)) => {
+                                print(inner, scope.within(ANY_TYPE.contains(&function_name.as_str())))
+                            }
                             other => loose(&other.to_string(), scope.engine),
                         })
                         .collect();
@@ -470,13 +493,34 @@ fn quoted_number(expression: &Expr) -> Option<String> {
     }
 }
 
-/// A column's default as both sides compare it ([`canonical`]): a quoted number the default of a column of a number's
-/// type is the number, as PostgreSQL stores it (`DEFAULT '001'` on an `integer` is `1`).
+/// A column's default as both sides compare it ([`canonical`]): in PostgreSQL, a quoted number the default of a column
+/// of a number's type is the number, and a quoted boolean a `boolean`'s is the boolean, as it stores them
+/// (`DEFAULT '001'` on an `integer` is `1`, `DEFAULT 't'` on a `boolean` is `true`). SQLite keeps the string.
 pub fn canonical_default(text: &str, engine: Engine, data_type: &str) -> String {
     let unquoted = text.trim().strip_prefix('\'').and_then(|rest| rest.strip_suffix('\''));
-    match unquoted.and_then(number) {
-        Some(number) if engine == Engine::Postgres && numeric(data_type) => number,
+    let postgres = engine == Engine::Postgres;
+    match unquoted {
+        Some(unquoted) if postgres && numeric(data_type) && number(unquoted).is_some() => number(unquoted).unwrap_or_default(),
+        Some(unquoted) if postgres && plain(data_type) == "boolean" && boolean(unquoted).is_some() => {
+            boolean(unquoted).unwrap_or_default().to_string()
+        }
         _ => canonical(text, engine, &Types::new()),
+    }
+}
+
+/// The boolean PostgreSQL reads a string as: `true`, `yes`, `on`, `1` and their unique prefixes (`t`, `y`), or the
+/// same for false, whatever their case or the spaces around them; `None` for other text.
+fn boolean(text: &str) -> Option<bool> {
+    const TRUE: [&str; 2] = ["true", "yes"];
+    const FALSE: [&str; 2] = ["false", "no"];
+    let text = text.trim().to_lowercase();
+    let prefix = |words: &[&str]| !text.is_empty() && words.iter().any(|word| word.starts_with(text.as_str()));
+    match text.as_str() {
+        "on" | "1" => Some(true),
+        "of" | "off" | "0" => Some(false),
+        _ if prefix(&TRUE) => Some(true),
+        _ if prefix(&FALSE) => Some(false),
+        _ => None,
     }
 }
 
@@ -624,5 +668,38 @@ mod tests {
         same("'1.234'::numeric(5,2)", "1.234::numeric(5,2)");
         assert_ne!(postgres("'1.234'::numeric(5,2)"), postgres("1.234"));
         same("'1.234'::numeric", "1.234");
+    }
+
+    #[test]
+    fn what_review_found_reads_as_postgresql_does() {
+        // A double holds 53 bits: 2^53 and 2^53 + 1 are equal as doubles, not as bigints.
+        let wide = Types::from([("big".to_owned(), "bigint".to_owned()), ("other".to_owned(), "bigint".to_owned())]);
+        let on = |text| canonical(text, Engine::Postgres, &wide);
+        assert_ne!(on("big::double precision = other::double precision"), on("big = other"));
+        same("(a)::double precision = 1.5::double precision", "a = 1.5::double precision");
+        same("('-1'::integer)", "-1");
+        assert_ne!(postgres("pg_typeof(status::text)"), postgres("pg_typeof(status)"));
+        same("lower((status)::text)", "lower(status)");
+        for (written, stored) in [
+            ("'true'", "true"),
+            ("'t'", "true"),
+            ("' Yes '", "true"),
+            ("'off'", "false"),
+            ("'0'", "false"),
+        ] {
+            assert_eq!(
+                canonical_default(written, Engine::Postgres, "boolean"),
+                canonical_default(stored, Engine::Postgres, "boolean"),
+                "{written}"
+            );
+        }
+        assert_ne!(
+            canonical_default("'true'", Engine::Sqlite, "boolean"),
+            canonical_default("true", Engine::Sqlite, "boolean")
+        );
+        assert_ne!(
+            canonical_default("'o'", Engine::Postgres, "boolean"),
+            canonical_default("true", Engine::Postgres, "boolean")
+        );
     }
 }

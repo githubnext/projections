@@ -194,6 +194,25 @@ export const NoticesSchema = Closed({
   ),
 })
 
+/**
+ * `packages/extractors/sdk-dotnet/packages.json`: what each NuGet package the .NET extractor SDK packs holds, by package
+ * ID, with the release version and the commit as placeholders (docs/maintainers/nuget-publishing.md).
+ */
+export const DotnetPackagesSchema = Dictionary(
+  Closed({
+    files: Type.Array(Text, {
+      minItems: 1,
+      uniqueItems: true,
+      description: "Every file in the package, by its path in the package's archive.",
+    }),
+    nuspec: Type.Array(Type.String(), {
+      minItems: 1,
+      description: "The package's nuspec, line by line, with {version} and {commit} for the release's.",
+    }),
+  }),
+  {propertyNames: {pattern: '^GitHubNext\\.Projections\\.[A-Za-z0-9.]+$'}, description: 'Each package, by its ID.'},
+)
+
 /** `tools/scripts/check-machines/baseline.json`: the lifecycle findings each file may still have, which only shrink. */
 export const MachinesBaselineSchema = Dictionary(Type.Integer({minimum: 1}), {
   propertyNames: {pattern: '^[^/\\\\][^\\\\]*$'},
@@ -236,4 +255,75 @@ export const UpstreamComponentsSchema = Closed({
   tag: Type.String({pattern: '^shadcn@\\d+\\.\\d+\\.\\d+$'}),
   commit: Sha,
   registryCommit: Sha,
+})
+
+/** A built-in extractor's ID, as `projections extractor list` gives it. */
+const ExtractorId = Type.String({pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', description: 'A built-in extractor ID.'})
+
+/** A revision's files for an upgrade case: each destination in its repository, by the repository path it's copied from. */
+const UpgradeFiles = Dictionary(RepositoryPath, {
+  minProperties: 1,
+  description: 'Each destination in the case repository, by the repository-relative file or folder copied there.',
+})
+
+/** `tools/scripts/upgrade/cases.yaml`: the upgrade test's case for each built-in extractor (tools/scripts/upgrade.mjs). */
+export const UpgradeCasesSchema = Closed({
+  cases: Type.Array(
+    Closed({
+      extractor: ExtractorId,
+      toolchains: Type.Optional(
+        Type.Array(
+          Type.Union([
+            Type.Literal('node'),
+            Type.Literal('sh'),
+            Type.Literal('python'),
+            Type.Literal('go'),
+            Type.Literal('dotnet'),
+            Type.Literal('dotnet-programs'),
+          ]),
+          {
+            minItems: 1,
+            uniqueItems: true,
+            description: 'What the case runs; a case whose toolchain is missing is skipped, or fails with --strict.',
+          },
+        ),
+      ),
+      packages: Type.Optional(
+        Type.Array(Text, {minItems: 1, uniqueItems: true, description: 'node_modules packages copied from this workspace.'}),
+      ),
+      online: Type.Optional(Type.Literal(true, {description: 'Run without --offline: its tools restore packages.'})),
+      strip: Type.Optional(Type.String({minLength: 1, description: "A suffix removed from the copied files' names."})),
+      inputs: Type.Object({}, {description: "The definition's inputs."}),
+      after: UpgradeFiles,
+      before: Type.Optional(UpgradeFiles),
+    }),
+    {minItems: 1},
+  ),
+  uncovered: Type.Array(Closed({extractor: ExtractorId, reason: Text})),
+})
+
+/** `tools/scripts/upgrade/known.json`: the upgrade test's failures on main, each with a reason; the list only shrinks. */
+export const UpgradeKnownSchema = Closed({
+  from: Type.String({pattern: '^v[0-9]', description: 'The release the failures were recorded against.'}),
+  known: Type.Array(
+    Closed({
+      extractor: ExtractorId,
+      check: Type.Union([Type.Literal('identity'), Type.Literal('pair')]),
+      reason: Text,
+      items: Dictionary(Text, {
+        minProperties: 1,
+        description: 'Each item that fails, by `<collection> <id>`, with its verdict in words: any other fails the test.',
+      }),
+    }),
+  ),
+})
+
+/** `tools/scripts/upgrade/release.json`: the release the upgrade test extracts with, and each archive's SHA-256. */
+export const UpgradeReleaseSchema = Closed({
+  repository: Type.String({pattern: '^[^/\\s]+/[^/\\s]+$', description: 'The GitHub repository whose release it is.'}),
+  tag: Type.String({pattern: '^v[0-9]', description: "The release's tag."}),
+  assets: Dictionary(Type.String({pattern: '^[0-9a-f]{64}$'}), {
+    minProperties: 1,
+    description: "Each target's `projections-cli-<target>.tar.xz` SHA-256, by Rust target.",
+  }),
 })

@@ -6,7 +6,7 @@ The public API of the `github.com/githubnext/projections/packages/extractors/sdk
 way it shows your modules' APIs; descriptions are the sources' doc comments. Start with
 [the guide](../../packages/extractors/sdk-go/README.md).
 
-> Package extractor writes Projections extractors in Go, so an extractor handles none of the protocol's JSON: `ReadRequest` reads the extractor request on stdin, with accessors such as `Request.Root` and `Request.Inputs`, and `Result` writes the extraction to stdout with the protocol's fields filled in and its items sorted. `Main` does both around your function. For extractors that write generated values, `NewBasis` records what a value was generated from, `BasisDigest` names it, and `LoadGenerations` reuses a value the runner's generation store already holds for the same declared path and basis, so equal inputs give byte-identical text.
+> Package extractor writes Projections extractors in Go, so an extractor handles none of the protocol's JSON: `ReadRequest` reads the extractor request on stdin, with accessors such as `Request.Root` and `Request.Inputs`, and `Result` writes the extraction to stdout with the protocol's fields filled in and its items sorted. `Run` does both around your function. For extractors that write generated values, `NewBasis` records what a value was generated from, `BasisDigest` names it, and `LoadGenerations` reuses a value the runner's generation store already holds for the same declared path and basis, so equal inputs give byte-identical text.
 
 ## Constants
 
@@ -246,7 +246,7 @@ func Fail(summary string, first *Diagnostic) error
 ```
 
 Fail is the error for an extractor that failed for summary, the first error being first (nil when it found none
-to name). Return it from the extract function: `Main` writes it as the failure report, so the runner names that
+to name). Return it from the extract function: `Run` writes it as the failure report, so the runner names that
 error rather than a line of stderr.
 
 ### `FailureReport`
@@ -275,32 +275,6 @@ func LoadGenerations(r *Request) *Generations
 LoadGenerations reads the generation store's snapshot the request names (Request.Generations), or gives an empty
 one: the first run, --regenerate, or a runner that keeps no store. It never fails a run over the store: an
 unreadable snapshot is empty, and a damaged line is skipped, so its value is generated again.
-
-### `Main`
-
-```go
-func Main(extract func(*Request) (Extraction, error))
-```
-
-Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
-failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
-(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
-"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
-main function:
-
-```go
-func main() { extractor.Main(extract) }
-```
-
-### `MainWith`
-
-```go
-func MainWith(summaries Summaries, extract func(*Request) (Extraction, error))
-```
-
-MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
-output, and you then keep it free of a program's output and secrets.
 
 ### `NewBasis`
 
@@ -350,6 +324,32 @@ func Result(e Extraction) (Extraction, error)
 
 Result writes the extraction to stdout and returns it as written: `Write` to os.Stdout. Call it once, with
 everything; a second call is an error.
+
+### `Run`
+
+```go
+func Run(extract func(*Request) (Extraction, error))
+```
+
+Run runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
+warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
+failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
+"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
+main function:
+
+```go
+func main() { extractor.Run(extract) }
+```
+
+### `RunWith`
+
+```go
+func RunWith(summaries Summaries, extract func(*Request) (Extraction, error))
+```
+
+RunWith is `Run`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
+output, and you then keep it free of a program's output and secrets.
 
 ### `SHA256`
 
@@ -533,7 +533,7 @@ type Failed struct
 ```
 
 Failed is an extractor's failure as it reports it: a summary of what went wrong and the first error it found,
-located when it knows where. Return one with `Fail`; `Main` writes it as the failure report.
+located when it knows where. Return one with `Fail`; `Run` writes it as the failure report.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -713,7 +713,7 @@ Request is the document an extractor receives on stdin.
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
 | `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
 | `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
-| `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: the anchors it lacks added to MissingInputs and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
+| `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: when none of the anchors it checked exists, or e reports its Presence as `Absent` itself, the anchors it lacks added to MissingInputs (once one exists, those checked beside it aren't missing), and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Run` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Run. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `GrantedVariables` | `func (*Request) GrantedVariables() ([]string, error)` | GrantedVariables is the names of the environment variables the definition grants its tools (execution.environment). |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
@@ -727,8 +727,8 @@ Request is the document an extractor receives on stdin.
 | `RequireTrust` | `func (*Request) RequireTrust() error` | RequireTrust fails unless the run is trusted (--trust): call it immediately before running ecosystem tools or repository code. `Request.Run` calls it unless told the tool runs no repository code. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `Run` | `func (*Request) Run(command ToolCommand) (ToolOutput, error)` | Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: after checking trust (unless SkipTrustCheck), in the project's directory unless Dir names another, with `ToolEnvironment` of the definition's grants and its own Env over them, and stdout bounded by `Request.MaxToolOutput`. When it fails the error is a `*ToolError`, which a failure's summary says only in the SDK's words, led by its Purpose. |
-| `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. One that isn't is recorded as a missing input, and `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items), else `Present`. Don't check inputs whose absence leaves the subject in place this way. |
-| `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in MissingInputs), else `Present`, when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in place this way. |
+| `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
 

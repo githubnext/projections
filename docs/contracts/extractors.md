@@ -2,7 +2,7 @@
 
 Every extractor runs as a standalone process: it reads one JSON request from
 stdin, writes one JSON extraction to stdout, and sends any diagnostics to
-stderr.
+stderr. Repository URLs are inert: nothing fetches, opens or links them.
 
 ```json
 {
@@ -339,11 +339,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report). Limitations
-are shared wherever the extraction is, so a warning's message is the extractor's
-own words: it says where the problem is with `path`, `line` and `code`, and
-never quotes the sources or a tool's output, which can hold a credential. Those
-belong on stderr, the run's log.
+(returned as the error, which `run`/`Run` writes as the report). Limitations are
+shared wherever the extraction is, so a warning's message is the extractor's own
+words: it says where the problem is with `path`, `line` and `code`, and never
+quotes the sources or a tool's output, which can hold a credential. Those belong
+on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the
@@ -378,21 +378,22 @@ compares an absent base with a present head and shows it as added.
 
 The helpers do this for you. Check each anchor of the subject, a path or glob
 that names it, with each SDK's subject check (Rust's `subject_exists` and
-`subject_matches`; see [SDK consistency](#sdk-consistency) for the others),
-which records a missing anchor in `missingInputs`. At the end, the extraction is
-`absent` when no anchor checked exists and `present` otherwise. An extractor
-that finds none of its subject but still returns items fails with a message
-naming the anchors. A path, or a glob without a wildcard, outside the
-definition's declared scope is an error, not a missing anchor, since the
-revision's files there aren't listed. An anchor a scope glob holds
-(`repository.declaredScope`) is absent at a revision without it. An anchor
-exists when the revision's listing (`repository.files`, with
-`repository.buildOutputs`) holds it, never because a prepare step left it on
-disk. A glob with a wildcard is matched within the scope's listing. Check
-auxiliary inputs, whose absence leaves the subject in place, with Rust's
-`input_exists` instead; they never affect `presence`. An extractor that checks
-no anchor reports no `presence` unless it sets it itself, and hosts read an
-unreported presence as unknown.
+`subject_matches`; see [SDK consistency](#sdk-consistency) for the others). The
+extraction is `absent`, with the anchors it lacks in `missingInputs`, when none
+checked exists or the extractor reports `presence: "absent"`. Otherwise it's
+`present`, and anchors checked beside one that exists (a fallback, say) aren't
+missing: record a declared file lacking beside others as an auxiliary input
+(Rust's `missing_input`). An extractor that finds no subject but returns items
+fails, naming the anchors. A path, or a glob without a wildcard, outside the
+declared scope is an error, not a missing anchor: its files aren't listed. An
+anchor a scope glob holds (`repository.declaredScope`) is absent at a revision
+without it, as is the directory a glob ending in `/**`, `/*` or `/**/*` names
+before that ending (`notes/**` holds `notes`, not `notesx`). An anchor exists
+when the revision's listing (`repository.files` and `repository.buildOutputs`)
+holds it, not because a prepare step left it on disk; a wildcard glob is matched
+within the scope's listing. Check auxiliary inputs, which leave the subject in
+place, with Rust's `input_exists`: they never affect `presence`. With no anchor
+checked, `presence` is unreported unless set: hosts read it as unknown.
 
 ## SDK consistency
 
@@ -444,8 +445,8 @@ rather than the table:
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` |
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` |
-| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` | `Request.Write()` | `Request.write()` |
-| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` | `Extractor.Main()`, `Extractor.MainAsync()` | `Extractor.main()`, `Extractor.run()` |
+| Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` |
+| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `run`, `serve` | `Run` | `Extractor.Run()`, `Extractor.RunAsync()` | `Extractor.run()` |
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` |
 | A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` |
@@ -475,15 +476,15 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
-`Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
-an extractor throws. Java follows C#, with its accessors as methods
-(`Request.root()`) and `Extractor.run`, which runs an extractor without ending
-the process, as a test does. A new SDK adds a column to the contract, a file to
-`.sdks/` and a conformance driver. Rust's token helpers are the reference
-estimator's own ([`projections-tokens`](../../packages/tokens/README.md)); the
-others port it, with every version's weight table, and must give its answers
-exactly.
+`Run` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
+`Extractor.Run`); its `Extractor.Fail` returns the `ExtractorFailedException` an
+extractor throws. Java follows C#, with its accessors as methods
+(`Request.root()`) and an `Extractor.run` overload given streams, which runs an
+extractor without ending the process, as a test does. A new SDK adds a column to
+the contract, a file to `.sdks/` and a conformance driver. Rust's token helpers
+are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Conformance
 

@@ -137,6 +137,10 @@ impl<'c> Api<'c> {
                     |package| package.path.clone(),
                 );
                 cx.subject_found(&anchor, found.is_some());
+                // A declared one the revision lacks is a missing input even when another is there.
+                if found.is_none() {
+                    cx.missing_input(&anchor);
+                }
             }
             self.absent = self.packages.is_empty();
         }
@@ -320,9 +324,9 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 /// Runs the helper on `request` from the helper's own directory, never the repository's: isolated and without `site`

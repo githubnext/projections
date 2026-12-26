@@ -157,14 +157,16 @@ boundaries is no figure), then states as facts what those counts can't; no
 presentation draws a summary line over the graph:
 
 - `graph`, `dag` and `architecture`: the bar's counts are their summary (and
-  architecture's component kinds, which no legend lists); a DAG's `precedes`
-  relationships count as dependencies (`6 dependencies`), not as a verb. A
-  relationship kind named like a dependency manager's, such as a template's
-  `includes`, counts as written (`includes (13)`): product targets and replaced
-  projects are only the `dependencies` view's words, for Swift's `includes` and
-  Composer's `replaces`. A merged before/after graph suits DAGs and architecture
-  because their layout is their meaning: survivors stay in their layers and
-  order.
+  architecture's component kinds, which no legend lists); on `dag`, `precedes`
+  relationships count as dependencies (`6 dependencies`), not as a verb, and an
+  Aspire app model's `waits-for` count as start-up dependencies on
+  `architecture`. A relationship kind only one extraction gives such a meaning
+  counts as written anywhere else, such as a template's `includes`
+  (`includes (13)`) or `precedes` on `graph` (`precedes (6)`): product targets,
+  replaced projects and target memberships are only the `dependencies` view's
+  words, for Swift's `includes`, Composer's `replaces` and NuGet's `resolved`. A
+  merged before/after graph suits DAGs and architecture because their layout is
+  their meaning: survivors stay in their layers and order.
 - `infrastructure`: the plan, each planned action with how many resources it
   touches and its icon, in Terraform's order
   (`2 to add · 3 to change · 1 to replace · 1 to destroy · 1 to move`; modules
@@ -219,17 +221,22 @@ the structure that explains a change and summarizes the rest:
   icon, "12 transitive packages" and an expander, like the Changes scope's
   neighbour groups (`isCompactSummary`, the kit's `GraphCanvasProps.compact`); a
   changed one (added, removed, or counting a change) keeps its full card, with
-  its "Transitive" kind line, "12 more packages" and its status band. Selecting
-  a summary expands its owner by one level, and the card stays in its place on
-  screen (the same ID and, compact, the same words and size, so it keeps focus
-  and stays put while the packages it counts fade in around it; a full card
-  reads "Collapse 12 packages"), which closes the group again and clears a
-  selection it hides. Packages expanded inside a collapsed group open again with
-  it. The host-drawn **All packages** toggle shows everything (up to the
-  canvas's entity limit) and no collapse cards. Summaries are presentation only:
-  they carry `data-graph-synthetic`, never a selection ID, and arrive and leave
-  in the step of the package that owns them, so they look changed at either
-  endpoint only when folded churn changes their count.
+  its "Transitive" kind line, "12 more packages" and its status band. An added
+  or removed card's band is about the packages that came or went with its owner,
+  so it counts those, and names apart the ones it holds that are in both
+  revisions: "11 more packages, 2 already installed" (or "still installed"), as
+  when the Changes scope leaves out the other packages that pull in a package a
+  new one requires (`summaryLabel`). Selecting a summary expands its owner by
+  one level, and the card stays in its place on screen (the same ID and,
+  compact, the same words and size, so it keeps focus and stays put while the
+  packages it counts fade in around it; a full card reads "Collapse 12
+  packages"), which closes the group again and clears a selection it hides.
+  Packages expanded inside a collapsed group open again with it. The host-drawn
+  **All packages** toggle shows everything (up to the canvas's entity limit) and
+  no collapse cards. Summaries are presentation only: they carry
+  `data-graph-synthetic`, never a selection ID, and arrive and leave in the step
+  of the package that owns them, so they look changed at either endpoint only
+  when folded churn changes their count.
 - **Edges:** a shared package (`debug`, required by five others) would pull an
   edge from each of its dependents across the graph, so in All each shown
   package keeps the edge from the package that first pulls it in (its primary
@@ -268,8 +275,9 @@ the structure that explains a change and summarizes the rest:
   wider than their widest line needs. While emphasized, a version change names
   the part that moved (Major upgrade, Patch downgrade), as Diff mode's footer
   does, beside the `upgraded` or `downgraded` icon, in the card's reserved
-  status footer (Modified when the versions can't be ordered), and its
-  accessible name says so; the summary label is sans.
+  status footer (Modified when the versions can't be ordered: SemVer and PEP 440
+  versions, `1.2.2.post1` → `1.3.0` a Minor upgrade, can), and its accessible
+  name says so; the summary label is sans.
 - **Sources:** a package whose source changed (`src/dependencies/sources.ts`,
   reading workspace-dependencies' `data.source`, `data.sources` (every installed
   copy's, where they differ) and `data.integrity`) says so before anything else:
@@ -293,16 +301,25 @@ the structure that explains a change and summarizes the rest:
   Cargo's `source` text, which is listed as a field like any other) shows none.
 - **Declared ranges:** a package with no resolved version in either revision (no
   lockfile, or one that doesn't record it) shows the ranges its dependents
-  declare (`^1.2`, or `^1.2, ~1.4` when they differ) where a version would be,
-  from the whole comparison, so every scope shows the same ranges. When a
-  declaration changes its range, or one is added or removed, the package is
-  modified with it: its card reads `^1.2 → ^1.3`, it is counted with the
-  upgrades and downgrades (or as changed otherwise), and it changes in the first
-  step that changes one of its declarations (`src/dependencies/ranges.ts`). A
-  declaration moved to another group (an extra becoming a dependency group, say)
-  with the same dependent and range doesn't modify the package: its dependent
-  still declares the same ranges, and the edge shows the move, removed and
-  added.
+  declare (`^1.2`, or `^1.2, ~1.4` when they differ, a compound range such as
+  `(<2, >=1)` in parentheses beside others) where a version would be, from the
+  whole comparison, so every scope shows the same ranges. When the set of ranges
+  it is declared with changes (a declaration changes its range, or one is added
+  or removed, to or from a range no other dependent declares, or keeps its range
+  but declares another package, which takes the range from one and gives it to
+  the other), the package is modified with it: its card reads `^1.2 → ^1.3`, it
+  is counted with the upgrades and downgrades (or as changed otherwise), and it
+  changes in the first step that brings in a range it gains or takes away the
+  last declaration of one it loses, so a range two dependents drop in separate
+  steps goes with the second; played backward, the same holds from After
+  (`src/dependencies/ranges.ts`, `src/dependencies/range-steps.ts`). A
+  declaration added, removed, moved to another group (an extra becoming a
+  dependency group, say) or updated to a range the package is already declared
+  with doesn't modify the package, since its card would show the same ranges on
+  both sides: the change shows on the edge alone. A declaration whose range
+  varies only within the comparison's tolerance (unchanged, or changed in
+  another field) counts its After range, or none when After has none, in both
+  revisions, on the card too.
 - **Aliases:** a package a dependency installs under another name (an npm alias,
   `"web-vitals-soft-navs": "npm:web-vitals@6.2.1"`, or a pnpm or Bun workspace
   alias), whose dependency records that name as `data.alias`, says it under its

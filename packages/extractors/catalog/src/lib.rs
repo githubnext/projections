@@ -23,8 +23,8 @@ type Collect = fn(&Context) -> Result<Value>;
 /// rules exception, say) is never read as naming the same item under another.
 /// Raise an extractor's entry in the same change as its IDs.
 const IDENTITY_VERSIONS: &[(&str, &str)] = &[
-    // Direct function-pointer parameters carry their position and type, missing from Roslyn documentation IDs.
-    ("dotnet-public-api", "2"),
+    // V3 extends v2's function-pointer method IDs to wrapped parameters, indexers and conversion returns.
+    ("dotnet-public-api", "3"),
     // 0.3.4 (#440): every non-local package is `cargo:<name>:<source>@<line>`.
     ("cargo-dependencies", "2"),
     // 0.4.1 (#863): a token Nest makes up on every boot is named by what doesn't change: a `mixin()` class by its
@@ -43,6 +43,10 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
+    // `@=<version>`, its `%` and `#` percent-encoded.
+    ("workspace-dependencies", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -189,11 +193,13 @@ pub const VERSION_ATTRIBUTES: &[(&str, &[&str])] = &[
     // A constant's value (the api/v0 `value` fact), where it's a version or an image reference (`"v0.19.3"`,
     // `"node:22@sha256:…"`): a release that only moves the version a library declares is version churn, not an API
     // change. Only its versions mask, so any other value moving still counts, though a decimal (`1.5` to `2.5`) reads as
-    // a version. swift-public-api isn't listed: Swift's symbol graphs don't carry a constant's value.
+    // a version. python-public-api records a module's `__version__` there too. swift-public-api isn't listed: Swift's
+    // symbol graphs don't carry a constant's value.
     ("go-public-api", &["value"]),
     ("rust-public-api", &["value"]),
     ("dotnet-public-api", &["value"]),
     ("typescript-public-api", &["value"]),
+    ("python-public-api", &["value"]),
 ];
 
 /// What a built-in extractor's projection tracks, `(singular, plural)`, where the noun is plain: the default
@@ -465,9 +471,8 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     };
     match id {
         "github-actions-jobs" => paths(&inputs["workflowPath"]),
-        "prisma-schema" => ["snapshot", "schemas", "schema"]
-            .iter()
-            .find_map(|name| inputs.get(*name).and_then(paths)),
+        // A selected Prisma 8 schema may read a sibling JSON file or the only contract.json anywhere in the revision.
+        "prisma-schema" => inputs.get("snapshot").and_then(paths),
         // Globs select files anywhere, so only named files and folders scope the sources.
         "jpa-schema" => inputs.get("snapshot").and_then(paths).or_else(|| {
             inputs
@@ -538,7 +543,7 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 /// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
 /// settings.
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    projections_extractor_django_migrations::app_labels(files, read)
+    projections_extractor_django::app_labels(files, read)
 }
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.

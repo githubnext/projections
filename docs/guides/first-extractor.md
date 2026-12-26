@@ -250,11 +250,12 @@ else:
 
 In JavaScript the check is `request.subjectExists('flags.json')`, and
 `request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
-glob. Each call records the anchor in `missingInputs` when it's missing, and
-`result()` writes `presence`. The extraction is `absent` when none of the
-anchors you checked exists, and `present` otherwise. If an absent extraction
-returns items, the helper raises an error. Hosts can then tell "the revision has
-no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+glob. `result()` writes `presence`: the extraction is `absent` when none of the
+anchors you checked exists, with those anchors in `missingInputs`, and `present`
+otherwise. An anchor checked beside one that exists, such as a fallback
+location, isn't missing, so it isn't listed. If an absent extraction returns
+items, the helper raises an error. Hosts can then tell "the revision has no
+`flags.yaml`" from "`flags.yaml` declares no flags" (see
 [presence](../contracts/extractions.md#presence)). Use these checks only for the
 files that make up the subject. A missing file whose absence leaves the subject
 in place belongs in `missingInputs` on its own.
@@ -387,8 +388,8 @@ Projections never runs prepare steps in your working tree automatically; run
 provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
 An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
-`--trust`, a commit whose JavaScript lockfile differs installs its own packages
-in its workspace, with scripts disabled. See
+`--trust` and `--remote`, a commit whose JavaScript lockfile differs installs
+its own packages in its workspace, with scripts disabled. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 

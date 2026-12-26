@@ -1,9 +1,10 @@
 //! django-migrations' output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
 //! input, byte for byte, so a change to how it is built can prove its output unchanged.
 
-use projections_extractor_django_migrations::collect;
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_django_migrations::{ID, collect};
+use projections_extractor_sdk::{Context, repository_files, testing};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -51,8 +52,13 @@ fn check(name: &str, root: &Path, inputs: Value) {
     fs::create_dir_all(&goldens).unwrap();
     let root = root.canonicalize().unwrap();
     let files = repository_files(&root).unwrap();
-    let definition = json!({"id": "database", "extractor": "django-migrations", "inputs": inputs});
-    let cx = testing::context(&root, definition).with_files(files);
+    let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
+    // Only the search path, on which the built-in finds the machine's Python to run its program.
+    let path = std::env::var("PATH").unwrap_or_default();
+    let cx = Context::new(ID, testing::request(&root, definition, false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_files(files);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),
@@ -165,4 +171,62 @@ fn django_migrations_output_is_pinned() {
     let empty = scratch.path().join("empty");
     write(&empty, "README.md", "No Django yet\n");
     check("absent", &empty, json!({}));
+    check(
+        "absent-selected",
+        &empty,
+        json!({"apps": ["shop/**"], "exclude": "legacy/*", "backend": "mysql", "userModel": "accounts.User", "swappable": {"PAGES_PAGE_MODEL": "cms.Page"}}),
+    );
+
+    // Each fixture project with the inputs it's read with: many operations, fields and forms of Python at once
+    // (`kitchen`), and one behavior each.
+    for (name, fixture, inputs) in [
+        ("kitchen", "kitchen", json!({})),
+        (
+            "kitchen-mysql",
+            "kitchen",
+            json!({"backend": "mysql", "userModel": "people.Person"}),
+        ),
+        (
+            "kitchen-sqlite",
+            "kitchen",
+            json!({"backend": "sqlite", "swappable": {"PEOPLE_LEAD_MODEL": "people.Person"}, "fields": {"store.fields.MoneyField": "DecimalField"}}),
+        ),
+        ("kitchen-everything", "kitchen", json!({"exclude": "nothing/**"})),
+        ("twins", "twins", json!({})),
+        ("labels", "labels", json!({})),
+        ("labels-broken", "labels", json!({"apps": "blog/*"})),
+        ("generated", "generated", json!({})),
+        ("swapper", "swapper", json!({})),
+        ("swapper-swapped", "swapper", json!({"swappable": {"PAGES_PAGE_MODEL": "cms.Page"}})),
+        ("helpers", "helpers", json!({})),
+        ("helpers-unread", "helpers-unread", json!({})),
+        ("cycle", "cycle", json!({})),
+        // Only a package's initializer and modules Django skips, a test app, and modules outside a package: no app read.
+        ("absent-initializers", "initializers", json!({})),
+        ("initializers-everything", "initializers", json!({"exclude": []})),
+    ] {
+        let root = scratch.path().join(fixture);
+        if !root.exists() {
+            copy(&fixtures().join(fixture), &root);
+        }
+        check(name, &root, inputs);
+    }
+}
+
+/// A revision without a migration of the apps read has no tables, which the built-in says without Python.
+#[test]
+fn an_absent_revision_needs_no_python() {
+    for (fixture, inputs) in [
+        ("initializers", json!({})),
+        ("bookshop", json!({"apps": "nothing/*", "backend": "sqlite"})),
+    ] {
+        let root = fixtures().join(fixture).canonicalize().unwrap();
+        let definition = json!({"id": "database", "extractor": ID, "inputs": inputs});
+        let cx = Context::new(ID, testing::request(&root, definition, false))
+            .unwrap()
+            .with_environment(BTreeMap::from([("PATH".to_owned(), String::new())]))
+            .with_files(repository_files(&root).unwrap());
+        let extraction = testing::extract(&cx, collect).unwrap_or_else(|error| panic!("{fixture}: {error:#}"));
+        assert_eq!(extraction["presence"], "absent", "{fixture}");
+    }
 }

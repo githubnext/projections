@@ -1,9 +1,10 @@
 //! Files: the SQL a revision's schema is in, found and put in the order it runs. Schema files (`schema.sql`, or those
 //! `inputs.schema` names) come first, then each migration directory's migrations as its [`Layout`] runs them.
 
+use crate::constants::{BYTE_ORDER_MARK, MAX_SOURCE_BYTES};
 use crate::layout::{ATLAS_SUM, REYLO_LOCK, reylo_by_lock, reylo_group, reylo_project};
 use crate::{Database, Dialect, Layout, options};
-use anyhow::{Result, ensure};
+use anyhow::{Context as _, Result, ensure};
 use projections_extractor_sdk::{Context, Diagnostic, fail, glob, parse_json, parse_yaml, strings};
 use serde_json::Value;
 
@@ -207,10 +208,35 @@ pub(crate) fn migration_directories(files: &[String]) -> Vec<String> {
     found
 }
 
-/// The source at `path`, failing with `summary` when it can't be read as one.
+/// The text of the source at `path` ([`decode`]), failing with `summary` when it can't be read as one.
 fn read(cx: &Context, path: &str, summary: &str) -> Result<String> {
-    cx.read_source(path)
-        .map_err(|error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None))))
+    let unreadable = |error: anyhow::Error| fail(summary, Some(Diagnostic::new(format!("{error:#}")).at(path, None)));
+    let bytes = cx.read_bytes(path, MAX_SOURCE_BYTES).map_err(unreadable)?;
+    decode(bytes)
+        .with_context(|| format!("Cannot read UTF-8 or UTF-16 extractor input {path}"))
+        .map_err(unreadable)
+}
+
+/// The text of a file's `bytes`: UTF-16 when they start with its byte order mark (SQL Server Management Studio saves
+/// scripts so), else UTF-8. A leading byte order mark isn't text, as databases' tools don't read it as text: SSDT and
+/// other editors on Windows start UTF-8 files with one.
+fn decode(bytes: Vec<u8>) -> Result<String> {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| -> Result<String> {
+        let (pairs, odd) = rest.as_chunks::<2>();
+        ensure!(odd.is_empty(), "UTF-16 text of an odd number of bytes");
+        Ok(String::from_utf16(&pairs.iter().map(|pair| unit(*pair)).collect::<Vec<_>>())?)
+    };
+    match bytes.as_slice() {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => {
+            let mut text = String::from_utf8(bytes)?;
+            if text.starts_with(BYTE_ORDER_MARK) {
+                text.remove(0);
+            }
+            Ok(text)
+        }
+    }
 }
 
 /// Where sqlc reads the schema from, and its engine: the first `sql` (version 2) or `packages` (version 1) entry of a
@@ -292,19 +318,27 @@ impl Database<'_> {
                             let pattern = glob(&path).map_err(|error| options::invalid("inputs.schema", &error))?;
                             if cx.subject_matches(&path, files)? {
                                 schemas.extend(files.iter().filter(|f| pattern.is_match(f)).cloned());
+                            } else {
+                                // A declared one the revision lacks is a missing input even when another is there.
+                                cx.missing_input(&path);
                             }
                         }
                         // A revision before the schema existed has no tables.
                         false => {
                             if cx.subject_exists(&path)? {
                                 schemas.push(path);
+                            } else {
+                                cx.missing_input(&path);
                             }
                         }
                     }
                 }
                 for directory in migrations.unwrap_or_default() {
-                    if cx.subject_matches(&format!("{directory}/*"), files)? {
+                    let anchor = format!("{directory}/*");
+                    if cx.subject_matches(&anchor, files)? {
                         groups.push(migration_group(files, &directory));
+                    } else {
+                        cx.missing_input(&anchor);
                     }
                 }
             }
@@ -378,8 +412,11 @@ impl Database<'_> {
                 match files.contains(&path) {
                     true => named.push(vec![path]),
                     false if files.iter().any(|f| parent(f) == path) => named.push(migration_group(files, &path)),
-                    // A path sqlc names that the revision doesn't have yet.
-                    false => cx.subject_found(&path, false),
+                    // A path sqlc names that the revision doesn't have yet: missing, though the config is there.
+                    false => {
+                        cx.subject_found(&path, false);
+                        cx.missing_input(&path);
+                    }
                 }
             }
             groups.extend(reylo_by_lock(named, layout));

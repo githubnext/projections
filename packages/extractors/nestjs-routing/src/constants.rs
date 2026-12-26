@@ -43,3 +43,17 @@ pub const TSCONFIG: &str = "tsconfig.json";
 /// How many characters a value built from static values may have: far more than any route's path, so a template that
 /// repeats another (`${A}${A}…`, nested) stays computed rather than grows without bound.
 pub const MAX_VALUE_CHARS: usize = 2048;
+
+/// The largest TypeScript file read, in bytes, as the SDK's `read_source` reads one: a larger one fails the extraction.
+pub const MAX_SOURCE_BYTES: usize = 32 * 1024 * 1024;
+
+/// The size of an MPEG transport stream packet, in bytes: a video segment (HLS's `seg_000.ts`) shares TypeScript's
+/// extension, and is a run of them.
+pub const MPEG_TS_PACKET_BYTES: usize = 188;
+
+/// The byte every MPEG transport stream packet starts with.
+pub const MPEG_TS_SYNC_BYTE: u8 = 0x47;
+
+/// How many leading packets must start with the sync byte for a file to be taken for a video segment: enough that
+/// text matching by chance is implausible, and a segment of fewer packets still counts.
+pub const MPEG_TS_PACKETS_CHECKED: usize = 4;

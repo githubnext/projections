@@ -12,7 +12,10 @@ const nameBody = {
   pattern: '^[A-Za-z][A-Za-z0-9_.-]*$',
 }
 
-/** A CEL hook, where a built-in offers one. */
+/**
+ * A CEL hook, which built-ins no longer take: kept in v0 so the schema stays additive, and removed before 1.0. A
+ * definition that gives one fails to load, pointing at a stage in the team's own language.
+ */
 export const ConventionHookSchema = define(
   document,
   'hook',
@@ -20,8 +23,9 @@ export const ConventionHookSchema = define(
     minLength: 1,
     maxLength: maxConventionHookLength,
     pattern: '\\S',
+    deprecated: true,
     description:
-      'A CEL expression, checked against the declared types of what it sees when the definition loads and run under a deterministic cost budget. It reads nothing but its values: no files, programs or network.',
+      'Removed: built-ins reject a CEL hook; use a stage in your own language instead. Kept in this schema so it stays additive, until it is removed before 1.0.',
   }),
 )
 
@@ -38,7 +42,7 @@ export const DocumentationTagSchema = define(
 
 /**
  * The shared `fields` section, for a built-in whose items are of `kinds`: each entry's key is the data key, drawn on
- * the kinds `on` names, from a `tag` (data) or a `value` hook.
+ * the kinds `on` names, from a `tag`. A `value` hook is removed, and built-ins reject it.
  */
 function fields(name: string, kinds?: string[]) {
   const kind = kinds ? Type.Unsafe<string>({enum: kinds}) : Type.String({minLength: 1})
@@ -54,13 +58,13 @@ function fields(name: string, kinds?: string[]) {
         {
           on,
           value: annotated(ConventionHookSchema, {
-            description: "A hook: a CEL expression that returns the field's value, or null to leave it out.",
+            description: 'Removed: built-ins reject a `value` hook; use a stage in your own language instead.',
           }),
         },
-        {required: ['on', 'value'], description: "A hook: a CEL expression's value."},
+        {required: ['on', 'value'], deprecated: true, description: 'Removed: a CEL hook, which built-ins reject.'},
       ),
     ],
-    {description: 'A data field: the kinds of item it is drawn on, and one source.'},
+    {description: 'A data field: the kinds of item it is drawn on, and the documentation tag that gives its value.'},
   )
   return define(
     document,
@@ -73,7 +77,7 @@ function fields(name: string, kinds?: string[]) {
   )
 }
 
-/** A naming rule: data or a hook. */
+/** A naming rule: data. A `name` hook is removed, and built-ins reject it. */
 export const NamingRuleSchema = define(
   document,
   'namingRule',
@@ -95,11 +99,10 @@ export const NamingRuleSchema = define(
       Closed(
         {
           name: annotated(ConventionHookSchema, {
-            description:
-              "A hook: a CEL expression that sees `logical` (the name in code) and `name` (the ORM's name) and returns the name, or null for the ORM's.",
+            description: 'Removed: built-ins reject a `name` hook; use a stage in your own language instead.',
           }),
         },
-        {required: ['name']},
+        {required: ['name'], deprecated: true, description: 'Removed: a CEL hook, which built-ins reject.'},
       ),
     ],
     {description: 'How the names the ORM derives are named.'},
@@ -127,7 +130,7 @@ export const PrismaSchemaConventionsSchema = define(
     {fields: Type.Optional(fields('prismaSchemaFields', ['table', 'view', 'column', 'enum']))},
     {
       description:
-        "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
+        "`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.",
     },
   ),
 )
@@ -163,7 +166,7 @@ export const ConventionsSchema = define(
     {fields: Type.Optional(fields('fields')), naming: Type.Optional(NamingSchema)},
     {
       description:
-        "A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
+        "A built-in extractor's conventions (`inputs.conventions`): data, as that built-in's own options, with no code and no `--trust`. Anything data can't say is a stage in the team's own language. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads.",
     },
   ),
 )

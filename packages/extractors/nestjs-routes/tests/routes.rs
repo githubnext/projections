@@ -868,13 +868,39 @@ fn static_values_are_read_as_typescript_declares_and_exports_them() {
         ("src/c.controller.ts", &source),
     ];
     assert_eq!(routes(&files), orders);
-    // A JavaScript file it may name before a folder's index leaves it unread.
-    let files = [
+    // A JavaScript file it may name before a folder's index, or the folder's own `package.json`, leaves it unread.
+    for (unread, text) in [
         ("src/paths.js", "export const ORDERS = 'actual';\n"),
-        ("src/paths/index.ts", "export const ORDERS = 'wrong';\n"),
+        ("src/paths/package.json", "{ \"main\": \"./actual.js\" }\n"),
+    ] {
+        let files = [
+            (unread, text),
+            ("src/paths/index.ts", "export const ORDERS = 'wrong';\n"),
+            ("src/c.controller.ts", &source),
+        ];
+        assert!(routes(&files).is_empty(), "{unread}");
+    }
+    // Of a `paths` pattern's targets, the first that names a module is TypeScript's, read here or not.
+    let source = controller("import { ORDERS } from '@paths';", "ORDERS");
+    let files = [
+        (
+            "tsconfig.json",
+            "{ \"compilerOptions\": { \"paths\": { \"@paths\": [\"first\", \"second\"] } } }\n",
+        ),
+        ("first.tsx", "export const ORDERS = 'first';\n"),
+        ("second.ts", "export const ORDERS = 'wrong';\n"),
         ("src/c.controller.ts", &source),
     ];
     assert!(routes(&files).is_empty());
+    // `const` in an assertion or a type parameter declares nothing.
+    let asserted = "let PATH = 'old';\n'checked' as const\nPATH = 'first';\nPATH = 'actual';";
+    assert!(routes(&[("src/c.controller.ts", &controller(asserted, "PATH"))]).is_empty());
+    let parameter = "import { PREFIX } from './paths';\nclass Holder<const PREFIX extends string> {}";
+    let files = [
+        ("src/paths.ts", "export const PREFIX = 'orders';\n"),
+        ("src/c.controller.ts", &controller(parameter, "PREFIX")),
+    ];
+    assert_eq!(routes(&files), orders);
 }
 
 #[test]

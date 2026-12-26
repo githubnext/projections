@@ -36,8 +36,9 @@ pub const MODULE_FILE: &str = ".ts";
 pub const INDEX_FILE: &str = "/index.ts";
 
 /// What else a module specifier without an extension may name before a folder's index, which isn't TypeScript source
-/// read here: a specifier that may name one is left unread, so a path built from it stays computed.
-pub const UNREAD_MODULE_FILES: [&str; 4] = [".tsx", ".d.ts", ".js", ".jsx"];
+/// read here (a folder's `package.json` names an entry of its own): a specifier that may name one is left unread, so a
+/// path built from it stays computed.
+pub const UNREAD_MODULE_FILES: [&str; 5] = [".tsx", ".d.ts", ".js", ".jsx", "/package.json"];
 
 /// The JavaScript extensions an ECMAScript module's specifier names its TypeScript source by (`./paths.js`), and that
 /// source's.

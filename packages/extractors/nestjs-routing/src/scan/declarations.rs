@@ -26,7 +26,9 @@ pub(super) fn declarations(tokens: &[Token]) -> Declarations {
     while at < tokens.len() {
         let token = &tokens[at];
         let member = at > 0 && (tokens[at - 1].is(".") || tokens[at - 1].is("?."));
-        let next = if member {
+        // `const` in an assertion (`'a' as const`) or a type parameter (`<const T>`) declares nothing.
+        let modifier = at > 0 && (tokens[at - 1].is_word("as") || tokens[at - 1].is("<") || tokens[at - 1].is(","));
+        let next = if member || (modifier && token.is_word("const")) {
             None
         } else if token.is_word("const") && !tokens.get(at + 1).is_some_and(|next| next.is_word("enum")) {
             Some(constants(tokens, at + 1, exported(tokens, at), &mut found.constants))

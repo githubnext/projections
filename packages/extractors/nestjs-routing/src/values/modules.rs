@@ -38,6 +38,25 @@ impl Mapping {
     }
 }
 
+/// What a module specifier's path names among the revision's files.
+enum Named {
+    /// A TypeScript source file, read.
+    Source(String),
+    /// A module that isn't read here: a file of another kind, or a folder whose `package.json` names its entry.
+    Unread,
+    Missing,
+}
+
+impl Named {
+    /// The TypeScript source file it is, if it is one.
+    fn read(self) -> Option<String> {
+        match self {
+            Named::Source(path) => Some(path),
+            Named::Unread | Named::Missing => None,
+        }
+    }
+}
+
 /// The tsconfigs being read, each through the `extends` of the one before: a base already among them (a cycle) maps
 /// nothing.
 type Reading = BTreeSet<String>;
@@ -49,7 +68,7 @@ impl Values<'_> {
     pub(super) fn resolve(&mut self, file: &str, specifier: &str) -> Option<String> {
         let directory = parent(file);
         if [".", ".."].contains(&specifier) || specifier.starts_with("./") || specifier.starts_with("../") {
-            return self.source(&join(directory, specifier)?);
+            return self.source(&join(directory, specifier)?).read();
         }
         let mapping = self.mapping(directory)?;
         let mut candidates = Vec::new();
@@ -67,28 +86,36 @@ impl Values<'_> {
         if let Some(Some(base_url)) = &mapping.base_url {
             candidates.extend(join(base_url, specifier));
         }
-        candidates.iter().find_map(|candidate| self.source(candidate))
+        // TypeScript stops at the first candidate that names a module, whether or not it's read here.
+        for candidate in candidates {
+            match self.source(&candidate) {
+                Named::Missing => {}
+                named => return named.read(),
+            }
+        }
+        None
     }
 
-    /// The TypeScript source file `base` names, as a module specifier's path: itself, its `.ts` for a `.js` path, with
-    /// [`MODULE_FILE`] added, or a folder's [`INDEX_FILE`] unless a file of [`UNREAD_MODULE_FILES`] comes first.
-    fn source(&self, base: &str) -> Option<String> {
+    /// What `base` names, as a module specifier's path: itself, its `.ts` for a `.js` path, with [`MODULE_FILE`] added,
+    /// or a folder's [`INDEX_FILE`]; a module that isn't read when it's another file, or one of
+    /// [`UNREAD_MODULE_FILES`] comes before the index.
+    fn source(&self, base: &str) -> Named {
         let listed = |path: &str| self.listed.contains(path) && source_file(path);
         if listed(base) {
-            return Some(base.to_owned());
+            return Named::Source(base.to_owned());
         }
         let scripts = SCRIPT_EXTENSIONS
             .iter()
             .filter_map(|(script, typescript)| base.strip_suffix(script).map(|stem| format!("{stem}{typescript}")));
         if let Some(found) = scripts.chain([format!("{base}{MODULE_FILE}")]).find(|candidate| listed(candidate)) {
-            return Some(found);
+            return Named::Source(found);
         }
         let unread = |suffix: &&str| self.listed.contains(format!("{base}{suffix}").as_str());
-        if UNREAD_MODULE_FILES.iter().any(unread) {
-            return None;
+        if self.listed.contains(base) || UNREAD_MODULE_FILES.iter().any(unread) {
+            return Named::Unread;
         }
         let index = format!("{base}{INDEX_FILE}");
-        listed(&index).then_some(index)
+        if listed(&index) { Named::Source(index) } else { Named::Missing }
     }
 
     /// The mapping of the tsconfig nearest `directory`, in it or a directory above it.

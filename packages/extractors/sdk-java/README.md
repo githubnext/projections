@@ -52,6 +52,17 @@ doing in your words, leads the summary with it
 
 ## Installing
 
+To start a projection's extractor in Java,
+`projections init <id> --language java` writes a starter, `Extract.java`, that
+Java's source launcher runs (no build step) against the SDK's jar in `lib/`
+beside it: a pipeline of a `READ` stage, where your own reader goes, and a
+`DRAW` stage. It copies the jar from the directory `PROJECTIONS_JAVA_PACKAGES`
+names (the jar itself, or the release's Maven repository unzipped), or says how
+to fetch it from the release; commit it with the projection.
+
+For a build of your own, a Maven or Gradle project, add the release's Maven
+repository instead.
+
 Until Maven Central is approved, every release attaches the SDK as a Maven
 repository, `githubnext-projections-maven-<version>.zip`, with its `.sha256`:
 every artifact's jars, sources and javadoc jars and POMs, with the checksums

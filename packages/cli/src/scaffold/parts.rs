@@ -30,6 +30,8 @@ pub(super) struct Draft<'a> {
     pub files: Vec<(String, String)>,
     /// Files to copy, from the path given to one relative to the repository root.
     pub copies: Vec<(String, PathBuf)>,
+    /// Where a Java starter's SDK jar comes from.
+    pub java_sdk: Option<super::JavaSdk>,
 }
 
 impl Draft<'_> {
@@ -39,6 +41,21 @@ impl Draft<'_> {
             "" => path.to_owned(),
             project => path.strip_prefix(&format!("{project}/")).unwrap_or(path).to_owned(),
         }
+    }
+
+    /// The Java starter at `program`'s SDK jar, copied beside it when a local directory holds it (else init says how
+    /// to fetch it): its path as the definition declares it.
+    fn java_starter_sdk(&mut self, program: &str) -> String {
+        let jar = super::java_jar(program);
+        let lib = jar.rsplit_once('/').map_or("", |(directory, _)| directory).to_owned();
+        self.java_sdk = Some(match super::java_sdk::local_jar(super::VERSION) {
+            Some(found) => {
+                self.copies.push((jar.clone(), found.clone()));
+                super::JavaSdk::Copied(found)
+            }
+            None => super::JavaSdk::Missing { destination: lib },
+        });
+        self.declared(&jar)
     }
 
     pub fn extractor(&mut self, extractor: Extractor) -> Result<()> {
@@ -82,15 +99,21 @@ impl Draft<'_> {
             }
             Extractor::Starter(language) => {
                 let language = language.or_else(|| detect_language(&crate::project::directory(self.root))).context(
-                    "Choose the extractor's language with --language node, python, go or swift. \
-                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, go.mod or Package.swift at the project's root says which toolchain this project uses; \
+                    "Choose the extractor's language with --language node, python, java, go or swift. \
+                     No package.json, pyproject.toml, requirements.txt, setup.py, Pipfile, pom.xml, build.gradle, build.gradle.kts, go.mod or Package.swift at the project's root says which toolchain this project uses; \
                      for another language, write the program and pass --command",
                 )?;
                 let program = format!("{}/{}", self.component, language.file());
                 self.files.push((program.clone(), fill(language.template(), self.values)));
                 let declared = self.declared(&program);
+                let mut sources = vec![declared.clone()];
+                if language == super::Language::Java {
+                    sources.push(self.java_starter_sdk(&program));
+                    self.files
+                        .push((format!("{}/.gitignore", self.component), super::java_sdk::GITIGNORE.to_owned()));
+                }
                 // The starter only reads the revision's files, so it needs nothing the environment prepares.
-                self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": [declared]});
+                self.definition["extractor"] = json!({"command": language.command(&declared), "access": "files", "sources": sources});
                 replace_version_attributes(&mut self.definition, &Value::Null);
                 if let Some(execution) = language.execution() {
                     merge_execution(&mut self.definition["execution"], &execution);

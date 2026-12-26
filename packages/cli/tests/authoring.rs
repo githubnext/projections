@@ -5557,3 +5557,111 @@ fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
     let from_elsewhere = succeed(cli(elsewhere.path(), &["-C", root.path().to_str().unwrap(), "tokens", "prompt.md"]));
     assert_eq!(from_elsewhere, line);
 }
+
+/// The Java extractor SDK's Maven repository, packed from this checkout as the release packs it, or `None` without
+/// Node and JDK 22 or newer.
+fn java_sdk_repository() -> Option<tempfile::TempDir> {
+    // Packing needs Node and JDK 22 or newer (the jar keeps classes for Java 22): without them, skip; with them, it must pack.
+    let javac = Command::new("javac").arg("-version").output().ok()?;
+    let said = String::from_utf8_lossy(&javac.stdout).into_owned() + &String::from_utf8_lossy(&javac.stderr);
+    let feature: u32 = said.split_whitespace().nth(1)?.split('.').next()?.parse().ok()?;
+    if feature < 22 || Command::new("node").arg("--version").output().is_err() {
+        eprintln!(
+            "skipping the Java starter's run: packing the SDK needs Node and JDK 22 or newer ({})",
+            said.trim()
+        );
+        return None;
+    }
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let packed = tempfile::tempdir().unwrap();
+    let packing = Command::new("node")
+        .arg(checkout.join("packages/extractors/sdk-java/scripts/release-asset.mjs"))
+        .arg(packed.path())
+        .output()
+        .unwrap();
+    assert!(
+        packing.status.success(),
+        "packing the SDK failed: {}",
+        String::from_utf8_lossy(&packing.stderr)
+    );
+    let zip = fs::read_to_string(packed.path().join("asset-name")).unwrap();
+    let repository = tempfile::tempdir().unwrap();
+    let unzipped = Command::new("jar")
+        .args(["--extract", "--file"])
+        .arg(packed.path().join(zip.trim()))
+        .current_dir(repository.path())
+        .status()
+        .unwrap();
+    assert!(unzipped.success());
+    Some(repository)
+}
+
+#[test]
+fn the_java_starter_runs_as_scaffolded() {
+    let repo = repository(Some("pom.xml"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let version = env!("CARGO_PKG_VERSION");
+    let jar = format!(".github/projections/layout/lib/projections-extractor-{version}.jar");
+    // pom.xml selects Java. Without a local jar, init writes the starter and says how to fetch the jar.
+    let said = succeed(
+        crate::support::projections()
+            .args(["init", "layout", "--no-skill"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_JAVA_PACKAGES")
+            .output()
+            .unwrap(),
+    );
+    let definition = read(root, ".github/projections/layout/projection.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!([
+            "java",
+            "--enable-native-access=ALL-UNNAMED",
+            "-cp",
+            jar,
+            ".github/projections/layout/Extract.java"
+        ])
+    );
+    // The jar comes from the definition's revision on both sides of a comparison, with the starter.
+    assert_eq!(
+        definition["extractor"]["sources"],
+        json!([".github/projections/layout/Extract.java", jar])
+    );
+    assert!(!root.join(&jar).exists());
+    assert!(
+        said.contains(&format!("projections-extractor-{version}.jar")) && said.contains("PROJECTIONS_JAVA_PACKAGES"),
+        "{said}"
+    );
+    if Command::new("java").arg("-version").output().is_err() {
+        eprintln!("skipping the Java starter's run: java is not on PATH");
+        return;
+    }
+    let Some(packages) = java_sdk_repository() else {
+        return;
+    };
+    // With the unzipped release in PROJECTIONS_JAVA_PACKAGES, init copies the jar beside the starter, which the
+    // starter's .gitignore keeps even in a repository that ignores jars and lib/ (as Java builds often do).
+    fs::write(root.join(".gitignore"), "*.jar\nlib/\n").unwrap();
+    let copied = crate::support::projections()
+        .args(["init", "copied", "--language", "java", "--no-skill"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_JAVA_PACKAGES", packages.path())
+        .output()
+        .unwrap();
+    let said = succeed(copied);
+    assert!(!said.contains("curl"), "{said}");
+    assert!(
+        root.join(format!(".github/projections/copied/lib/projections-extractor-{version}.jar"))
+            .is_file()
+    );
+    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "copied", "--trust", "--json"]))).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        json!([".yaml"]),
+        "{saved}"
+    );
+}

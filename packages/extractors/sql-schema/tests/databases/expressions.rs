@@ -167,8 +167,9 @@ fn literal(value: &Value, engine: Engine) -> String {
     }
 }
 
-/// An expression [`print`] doesn't take apart (`CASE`, say), as written but for case outside strings and spacing: its
-/// parentheses stay, since dropping them could make two that group differently compare the same.
+/// An expression [`print`] doesn't take apart (`CASE`, say), as sqlparser writes it but for case outside strings: its
+/// parentheses stay, since dropping them could make two that group differently compare the same, and so does every
+/// string's spacing.
 fn fallback(expression: &Expr) -> String {
     let mut out = String::new();
     let mut quoted = false;
@@ -181,7 +182,7 @@ fn fallback(expression: &Expr) -> String {
             false => out.extend(c.to_lowercase()),
         }
     }
-    out.split_whitespace().collect::<Vec<_>>().join(" ")
+    out
 }
 
 #[cfg(test)]
@@ -214,6 +215,10 @@ mod tests {
         assert_ne!(
             postgres("CASE WHEN (a OR b) AND c THEN 1 ELSE 0 END"),
             postgres("CASE WHEN a OR (b AND c) THEN 1 ELSE 0 END")
+        );
+        assert_ne!(
+            postgres("CASE WHEN x > 0 THEN 'a  b' ELSE '' END"),
+            postgres("CASE WHEN x > 0 THEN 'a b' ELSE '' END")
         );
         let sqlite = |text| canonical(text, Engine::Sqlite);
         assert_ne!(sqlite("\"renamed\" > 0"), sqlite("'renamed' > 0"));

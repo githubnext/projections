@@ -207,7 +207,8 @@ fn postgresql_agrees_with_the_model() {
     if left_to_another_job(Engine::Postgres) {
         return;
     }
-    let url = std::env::var_os(postgres::URL).is_some_and(|url| !url.is_empty());
+    // As `Postgres::from_urls` reads it: a variable of spaces alone names no server.
+    let url = std::env::var(postgres::URL).is_ok_and(|urls| urls.split_whitespace().next().is_some());
     let own = match Postgres::missing() {
         None => true,
         Some(missing) if url => {

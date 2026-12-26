@@ -4,7 +4,9 @@
 
 use crate::run::{Ran, output};
 use crate::shape::{Check, Column, ForeignKey, Index, Shape, Table};
-use projections_extractor_sql_ddl::sqlparser::ast::{ColumnOption, CreateIndex, CreateTable, Ident, Statement, TableConstraint};
+use projections_extractor_sql_ddl::sqlparser::ast::{
+    ColumnOption, CreateIndex, CreateTable, Expr, Ident, ReferentialAction, Statement, TableConstraint,
+};
 use projections_extractor_sql_ddl::sqlparser::dialect::SQLiteDialect;
 use projections_extractor_sql_ddl::sqlparser::keywords::Keyword;
 use projections_extractor_sql_ddl::sqlparser::parser::Parser;
@@ -126,10 +128,43 @@ struct Declared {
     generated: Vec<(String, String)>,
     /// The name its primary key is declared with, which SQLite's catalog doesn't keep.
     key_name: Option<String>,
-    /// Each unique key declared with a name: its columns, lower-cased, and the name.
-    unique_names: Vec<(Vec<String>, String)>,
-    /// Each foreign key declared with a name: its columns and target, lower-cased, and the name.
-    foreign_key_names: Vec<(Vec<String>, String, String)>,
+    /// Each unique key declared with a name, in order.
+    unique_names: Vec<NamedUnique>,
+    /// Each foreign key declared with a name, in order.
+    foreign_key_names: Vec<NamedKey>,
+}
+
+/// A unique key declared with a name: its columns, lower-cased, each with the collation the declaration gives it, if
+/// any (otherwise the index takes the column's own).
+struct NamedUnique {
+    columns: Vec<(String, Option<String>)>,
+    name: String,
+}
+
+/// A foreign key declared with a name: its columns, its target and the columns it references (none when it references
+/// the target's primary key), lower-cased, and its actions.
+struct NamedKey {
+    columns: Vec<String>,
+    target: String,
+    references: Vec<String>,
+    on_delete: String,
+    on_update: String,
+    name: String,
+}
+
+/// An index column's name and the collation it's declared with: `email COLLATE NOCASE` is `email`, with `nocase`.
+fn index_column(expression: &Expr) -> (String, Option<String>) {
+    match expression {
+        Expr::Collate { expr, collation } => (index_column(expr).0, Some(collation.to_string().to_lowercase())),
+        Expr::Identifier(ident) => (ident.value.to_lowercase(), None),
+        Expr::CompoundIdentifier(parts) => (parts.last().map(|p| p.value.to_lowercase()).unwrap_or_default(), None),
+        other => (other.to_string().to_lowercase(), None),
+    }
+}
+
+/// A referential action as both sides compare it: `no action` when none is given.
+fn action(action: Option<&ReferentialAction>) -> String {
+    action.map_or_else(|| "no action".to_owned(), |action| action.to_string().to_lowercase())
 }
 
 /// The names of `columns`, lower-cased, to match a declaration with what the catalog says.
@@ -153,14 +188,20 @@ impl Declared {
         match constraint {
             ColumnOption::PrimaryKey(_) => self.key_name = Some(name),
             ColumnOption::Unique(unique) => {
-                let columns = own(unique.columns.iter().map(|c| c.column.expr.to_string()).collect());
-                self.unique_names.push((columns, name));
+                let mut columns: Vec<(String, Option<String>)> = unique.columns.iter().map(|c| index_column(&c.column.expr)).collect();
+                if columns.is_empty() {
+                    columns = own(vec![]).into_iter().map(|column| (column, None)).collect();
+                }
+                self.unique_names.push(NamedUnique { columns, name });
             }
-            ColumnOption::ForeignKey(key) => {
-                let columns = own(key.columns.iter().map(|c| c.value.clone()).collect());
-                let target = key.foreign_table.to_string().trim_matches(['"', '`']).to_lowercase();
-                self.foreign_key_names.push((columns, target, name));
-            }
+            ColumnOption::ForeignKey(key) => self.foreign_key_names.push(NamedKey {
+                columns: own(key.columns.iter().map(|c| c.value.clone()).collect()),
+                target: key.foreign_table.to_string().trim_matches(['"', '`']).to_lowercase(),
+                references: lowered(key.referred_columns.iter().map(|c| c.value.clone())),
+                on_delete: action(key.on_delete.as_ref()),
+                on_update: action(key.on_update.as_ref()),
+                name,
+            }),
             _ => {}
         }
     }
@@ -270,7 +311,7 @@ fn read(database: &Path) -> Shape {
     let index_columns = query(
         database,
         &format!(
-            "SELECT il.name AS idx, ix.seqno, ix.cid, ix.name, ix.\"desc\", ix.key \
+            "SELECT il.name AS idx, ix.seqno, ix.cid, ix.name, ix.\"desc\", ix.coll, ix.key \
              FROM sqlite_master m JOIN pragma_index_list(m.name) il JOIN pragma_index_xinfo(il.name) ix \
              WHERE m.type = 'table' AND {USER} ORDER BY il.name, ix.seqno"
         ),
@@ -380,6 +421,8 @@ fn read(database: &Path) -> Shape {
             _ => {}
         }
     }
+    // What each table's CREATE TABLE declares, each name taken by one key of the catalog's at most.
+    let mut remaining: std::collections::HashMap<String, Declared> = std::collections::HashMap::new();
     for index in indexes.iter().filter(|i| text(i, "origin").as_deref() != Some("pk")) {
         let (table, name) = (text(index, "tbl").unwrap_or_default(), text(index, "name").unwrap_or_default());
         let keyed: Vec<&Value> = index_columns
@@ -400,13 +443,23 @@ fn read(database: &Path) -> Shape {
             name: match text(index, "origin").as_deref() {
                 Some("c") => Some(name),
                 _ => {
-                    let columns = lowered(keyed.iter().map(|c| text(c, "name").unwrap_or_default()));
-                    let declared = declared(&sql_of("table", &table));
-                    declared
-                        .unique_names
-                        .into_iter()
-                        .find(|(of, _)| *of == columns)
-                        .map(|(_, name)| name)
+                    let declared = remaining.entry(table.clone()).or_insert_with(|| declared(&sql_of("table", &table)));
+                    let columns: Vec<(String, String)> = keyed
+                        .iter()
+                        .map(|c| {
+                            let collation = text(c, "coll").unwrap_or_default().to_lowercase();
+                            (text(c, "name").unwrap_or_default().to_lowercase(), collation)
+                        })
+                        .collect();
+                    // A collation the declaration doesn't give is the column's own, whatever it is.
+                    let matches = |unique: &NamedUnique| {
+                        unique.columns.len() == columns.len()
+                            && unique.columns.iter().zip(&columns).all(|((name, collation), (column, used))| {
+                                name == column && collation.as_ref().is_none_or(|collation| collation == used)
+                            })
+                    };
+                    let at = declared.unique_names.iter().position(matches);
+                    at.map(|at| declared.unique_names.remove(at).name)
                 }
             },
             columns: keyed
@@ -434,20 +487,30 @@ fn read(database: &Path) -> Shape {
             false => primary_key(&target),
         };
         let columns: Vec<String> = rows.iter().map(|r| text(r, "from").unwrap_or_default()).collect();
-        // SQLite's catalog doesn't keep a key's name; its CREATE TABLE does.
-        let named = declared(&sql_of("table", &table))
-            .foreign_key_names
-            .into_iter()
-            .find(|(of, to, _)| *of == lowered(columns.clone()) && *to == target.to_lowercase())
-            .map(|(_, _, name)| name);
+        // SQLite's catalog doesn't keep a key's name; its CREATE TABLE does. A key is matched with its declaration by
+        // its columns, target, the columns it names there (none for the target's primary key) and actions.
+        let named_to: Vec<String> = lowered(rows.iter().filter_map(|r| text(r, "to")));
+        let (on_delete, on_update) = (text(rows[0], "on_delete"), text(rows[0], "on_update"));
+        let actions = (
+            on_delete.as_deref().unwrap_or("no action").to_lowercase(),
+            on_update.as_deref().unwrap_or("no action").to_lowercase(),
+        );
+        let declared = remaining.entry(table.clone()).or_insert_with(|| declared(&sql_of("table", &table)));
+        let at = declared.foreign_key_names.iter().position(|key| {
+            key.columns == lowered(columns.clone())
+                && key.target == target.to_lowercase()
+                && key.references == named_to
+                && (key.on_delete.clone(), key.on_update.clone()) == actions
+        });
+        let named = at.map(|at| declared.foreign_key_names.remove(at).name);
         shape.foreign_keys.push(ForeignKey {
             table,
             name: named,
             columns,
             target,
             references,
-            on_delete: text(rows[0], "on_delete"),
-            on_update: text(rows[0], "on_update"),
+            on_delete,
+            on_update,
             not_valid: false,
         });
     }

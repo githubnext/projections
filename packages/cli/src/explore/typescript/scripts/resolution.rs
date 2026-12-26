@@ -89,14 +89,14 @@ impl<'a> Packages<'a> {
 
 /// The files Node may load for `specifier` when it names the package `name` itself (`@acme/mcp`, `@acme/mcp/stdio`),
 /// through its `exports` in `mode`; `None` for another package's.
-pub(super) fn own_targets(name: &str, runtime: &Runtime, specifier: &str, mode: Mode) -> Option<Vec<String>> {
+pub(super) fn own_targets(name: &str, runtime: &Runtime, specifier: &str, mode: Mode, conditions: &[String]) -> Option<Vec<String>> {
     let subpath = specifier.strip_prefix(name)?;
     let subpath = if subpath.is_empty() {
         ".".to_owned()
     } else {
         format!(".{}", subpath.strip_prefix('/').map(|rest| format!("/{rest}"))?)
     };
-    Some(runtime.targets(&subpath, mode))
+    Some(runtime.targets_under(&subpath, mode, conditions))
 }
 
 /// The path a relative `specifier` names, as Node resolves it in `mode`: an ES module's import is a URL, whose query

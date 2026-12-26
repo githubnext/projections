@@ -144,8 +144,15 @@ const NODE_PRELOADS: [&str; 5] = ["-r", "--require", "--import", "--loader", "--
 /// every argument is theirs.
 const NODE_EVALUATES: [&str; 5] = ["-e", "--eval", "-p", "--print", "--run"];
 
+mod url;
+
+use url::url_path;
+
 /// Node's options whose value is a module it preloads with `require`, which resolves it as CommonJS does.
 const NODE_REQUIRES: [&str; 2] = ["-r", "--require"];
+
+/// Node's options whose value is a condition it resolves packages' `exports` with (`--conditions=development`).
+const NODE_CONDITIONS: [&str; 2] = ["-C", "--conditions"];
 
 /// What CommonJS tries after a path that names no file exactly: its extensions.
 const REQUIRE_EXTENSIONS: [&str; 3] = [".js", ".json", ".node"];
@@ -203,6 +210,19 @@ fn node_parts<'a>(arguments: &[&'a str]) -> (Vec<(&'a str, Option<&'a str>)>, Op
     (options, None)
 }
 
+/// The `exports` conditions a `node` command adds, in order: each value of its own `--conditions` and `-C`.
+pub(super) fn node_conditions(command: &str, arguments: &[&str]) -> Vec<String> {
+    if name_of(command) != "node" {
+        return vec![];
+    }
+    node_parts(arguments)
+        .0
+        .into_iter()
+        .filter(|(option, _)| NODE_CONDITIONS.contains(option))
+        .filter_map(|(_, value)| value.map(str::to_owned))
+        .collect()
+}
+
 /// The project's scripts a `node` command runs, project-relative: each module it preloads that is code of the project
 /// (`--import`'s exactly as [`runs_code`] reads it, `--require`'s as CommonJS resolves it: [`required`]), then its entry
 /// script, the first argument that isn't an option or an option's
@@ -228,8 +248,7 @@ pub(super) fn node_scripts(
         if NODE_REQUIRES.contains(&option) {
             scripts.extend(value.and_then(|value| required(value, directory, files, read)));
         } else if NODE_PRELOADS.contains(&option) {
-            // An ES module's preload is a URL: its query and fragment (`./setup.mjs?v=1`) name the same file.
-            scripts.extend(value.map(|value| value.split(['?', '#']).next().unwrap_or(value)).and_then(code));
+            scripts.extend(value.and_then(url_path).and_then(|path| code(&path)));
         }
     }
     scripts.extend(script.and_then(code));
@@ -317,4 +336,34 @@ fn normalized(path: &str) -> Option<String> {
         }
     }
     Some(parts.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_typescript_loader_is_one_node_preloads_among_its_own_options() {
+        assert!(typescript_loader("node", &["--import", "tsx", "src/server.ts"]));
+        assert!(typescript_loader("node", &["--loader=ts-node/esm", "src/server.ts"]));
+        assert!(!typescript_loader("node", &["--import", "./tsx-like.mjs", "src/server.ts"]));
+        // After the script, or as another option's value, it is the server's argument, not Node's loader.
+        assert!(!typescript_loader("node", &["src/server.ts", "--import", "tsx"]));
+        assert!(!typescript_loader("node", &["--title", "--import", "src/server.ts"]));
+    }
+
+    #[test]
+    fn a_node_commands_conditions_are_its_own_options_values() {
+        let arguments = ["--conditions=development", "-C", "edge", "server.mjs", "--conditions", "test"];
+        assert_eq!(node_conditions("node", &arguments), ["development", "edge"]);
+        assert!(node_conditions("deno", &arguments).is_empty());
+    }
+
+    #[test]
+    fn an_es_modules_preload_names_its_decoded_path() {
+        let files = ["setup hook.mjs".to_owned(), "server.mjs".to_owned()];
+        let scripts = node_scripts("node", &["--import", "./setup%20hook.mjs?v=1", "server.mjs"], "", &files, &|_| None);
+        assert_eq!(scripts, ["setup hook.mjs", "server.mjs"]);
+        assert_eq!(url_path("./a%2Fb.mjs"), None);
+    }
 }

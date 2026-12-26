@@ -178,7 +178,15 @@ fn packages(
                 )
             };
             let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
-                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported, Reader::Compiler)
+                imports::needed(
+                    &project,
+                    &tracked_listed,
+                    &workspace,
+                    &value,
+                    config,
+                    imported,
+                    Reader::Compiler.into(),
+                )
             };
             let program = Program {
                 listed: &tracked_listed,

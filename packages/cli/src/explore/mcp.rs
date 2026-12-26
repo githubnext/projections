@@ -49,7 +49,9 @@ fn proposals(scan: &Scan) -> Vec<Value> {
             // What each script imports; a workspace package two of them load is one need.
             let mut needs: Vec<Value> = Vec::new();
             for script in &entry.scripts {
-                for need in super::typescript::unbuilt_script(&project, files, scan.listing.every, script, entry.remaps) {
+                for need in
+                    super::typescript::unbuilt_script(&project, files, scan.listing.every, script, (entry.remaps, &entry.conditions))
+                {
                     if !needs.contains(&need) {
                         needs.push(need);
                     }
@@ -151,6 +153,7 @@ mod tests {
             file: file.to_owned(),
             scripts: vec![],
             remaps: false,
+            conditions: vec![],
         };
         let mut taken = std::collections::BTreeSet::new();
         let ids: Vec<String> = [

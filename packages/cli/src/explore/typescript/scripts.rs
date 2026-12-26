@@ -43,7 +43,7 @@ struct MissingImport {
     path: String,
     /// Whether the working tree has it, built there only.
     local: bool,
-    /// The directory of the package the importer is in, whose build writes it.
+    /// The directory of the package that holds it (its nearest manifest's), whose build writes it.
     package: String,
 }
 
@@ -56,10 +56,18 @@ struct MissingImport {
 /// that package's committed sources stand for it. None for that package when a declared prepare step builds it in each
 /// revision's workspace. `remaps` is whether a TypeScript loader runs the script (`--import tsx`), which resolves an
 /// import of a source's output (`./x.js`) to the source (`x.ts`); without one, Node loads what an import names.
-pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], tracked: &[String], script: &str, remaps: bool) -> Vec<Value> {
+/// `conditions` are those the command adds (`--conditions=development`), which `exports` resolve with.
+pub(in crate::explore) fn unbuilt_script(
+    project: &Path,
+    files: &[String],
+    tracked: &[String],
+    script: &str,
+    node: (bool, &[String]),
+) -> Vec<Value> {
+    let conditions = node.1;
     let listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let mut packages = Packages::new(project, &listed);
-    let Traversal { missing, mut imports } = follow(project, &listed, script, &mut packages, remaps);
+    let Traversal { missing, mut imports } = follow(project, &listed, script, &mut packages, node);
     let mut needs = Vec::new();
     let steps = if missing.is_empty() {
         Vec::new()
@@ -71,9 +79,10 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
         let package = packages.of(directory);
         let mode = package.declared.unwrap_or(Mode::Require);
         let name = package.manifest["name"].as_str().unwrap_or_default().to_owned();
+        // The package's own sources: those whose nearest manifest is its, never a nested package's.
         let sources = tracked
             .iter()
-            .filter(|file| directory.is_empty() || file.starts_with(&format!("{directory}/")))
+            .filter(|file| package_directory(&listed, file) == *directory)
             .filter(|file| !file.split('/').any(|segment| segment == INSTALLED) && !test_source(file))
             .filter(|file| Reader::Node(mode).reads(file))
             .take(MOST_READ);
@@ -97,7 +106,18 @@ pub(in crate::explore) fn unbuilt_script(project: &Path, files: &[String], track
     for (directory, readers) in &imports {
         let manifest = packages.of(directory).manifest.clone();
         for (reader, imported) in readers {
-            for need in super::imports::needed(project, &listed, &workspace, &manifest, &config, imported, *reader) {
+            for need in super::imports::needed(
+                project,
+                &listed,
+                &workspace,
+                &manifest,
+                &config,
+                imported,
+                super::imports::Reading {
+                    reader: *reader,
+                    conditions,
+                },
+            ) {
                 if !needed.iter().any(|known| known.name() == need.name()) {
                     needed.push(need);
                 }
@@ -124,7 +144,8 @@ fn readers() -> Vec<(Reader, Vec<String>)> {
 /// committed files its imports reach (each in its own module system and package, [`Packages`]), reaches no committed file, with each
 /// reached package's bare imports. A TypeScript source's import of its output is resolved to the source only with a
 /// loader that `remaps` it.
-fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut Packages, remaps: bool) -> Traversal {
+fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut Packages, node: (bool, &[String])) -> Traversal {
+    let (remaps, conditions) = node;
     let mut queue = vec![script.to_owned()];
     let mut seen: BTreeSet<String> = queue.iter().cloned().collect();
     let mut traversal = Traversal {
@@ -161,7 +182,7 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
                 .of(&directory)
                 .own
                 .as_ref()
-                .and_then(|(name, runtime)| own_targets(name, runtime, &specifier, loaded_as))
+                .and_then(|(name, runtime)| own_targets(name, runtime, &specifier, loaded_as, conditions))
             {
                 targets
             } else {
@@ -180,19 +201,21 @@ fn follow(project: &Path, listed: &BTreeSet<&str>, script: &str, packages: &mut 
                         queue.push(found.clone());
                     }
                 }
-                None if !traversal.missing.contains_key(&directory) => {
-                    let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
-                    if let Some(path) = candidates.first() {
+                None => {
+                    // The output is the package's that holds it (`../shared/dist`), whose build writes it.
+                    let Some(path) = candidates.first() else { continue };
+                    let owner = package_directory(listed, path);
+                    if !traversal.missing.contains_key(&owner) {
+                        let local = candidates.iter().any(|candidate| project.join(candidate).is_file());
                         let missing = MissingImport {
                             importer: file.clone(),
                             path: path.clone(),
                             local,
-                            package: directory.clone(),
+                            package: owner.clone(),
                         };
-                        traversal.missing.insert(directory.clone(), missing);
+                        traversal.missing.insert(owner, missing);
                     }
                 }
-                None => {}
             }
         }
     }
@@ -279,7 +302,7 @@ mod tests {
     }
 
     fn messages(root: &tempfile::TempDir, tracked: &[String], script: &str) -> Vec<String> {
-        unbuilt_script(root.path(), tracked, tracked, script, false)
+        unbuilt_script(root.path(), tracked, tracked, script, (false, &[]))
             .iter()
             .inspect(|need| assert_eq!(need["kind"], "build"))
             .map(|need| need["message"].as_str().unwrap().to_owned())
@@ -448,7 +471,7 @@ mod tests {
                 tracked.push((*path).to_owned());
             }
         }
-        unbuilt_script(root.path(), &tracked, &tracked, script, remaps)
+        unbuilt_script(root.path(), &tracked, &tracked, script, (remaps, &[]))
             .iter()
             .map(|need| need["message"].as_str().unwrap().to_owned())
             .collect()
@@ -614,5 +637,55 @@ mod tests {
                 "{found:#?}"
             );
         }
+    }
+
+    #[test]
+    fn the_commands_conditions_resolve_its_packages_exports() {
+        let (root, mut tracked) = workspace();
+        let files = [
+            (
+                "packages/mcp/package.json",
+                r#"{"name": "@acme/mcp", "type": "module", "exports": {"development": "./src/index.js", "default": "./dist/index.js"}}"#,
+            ),
+            ("packages/mcp/bin/self.js", "import '@acme/mcp'\n"),
+            ("packages/mcp/src/index.js", "export const a = 1\n"),
+        ];
+        for (path, text) in files {
+            std::fs::create_dir_all(root.path().join(path).parent().unwrap()).unwrap();
+            std::fs::write(root.path().join(path), text).unwrap();
+            if !tracked.contains(&path.to_owned()) {
+                tracked.push(path.to_owned());
+            }
+        }
+        let needs =
+            |conditions: &[String]| unbuilt_script(root.path(), &tracked, &tracked, "packages/mcp/bin/self.js", (false, conditions));
+        assert!(needs(&["development".to_owned()]).is_empty());
+        assert!(!needs(&[]).is_empty());
+    }
+
+    #[test]
+    fn missing_output_is_the_package_s_that_holds_it() {
+        let files = [
+            ("packages/server/package.json", r#"{"name": "@acme/server"}"#),
+            ("packages/server/entry.cjs", "require('../shared/dist/start.cjs')\n"),
+            ("packages/shared/package.json", r#"{"name": "@acme/shared"}"#),
+        ];
+        let found = all(&files, "packages/server/entry.cjs", false);
+        assert!(found[0].contains("needs packages/shared built first"), "{found:#?}");
+    }
+
+    #[test]
+    fn a_package_s_sources_are_its_own_not_a_nested_package_s() {
+        // A server at the root whose output is missing: the workspace's packages' imports aren't its.
+        let files = [
+            (
+                "package.json",
+                r#"{"name": "acme", "private": true, "workspaces": ["packages/*"], "dependencies": {"@acme/docs": "*"}}"#,
+            ),
+            ("server.cjs", "require('./dist/server.js')\n"),
+        ];
+        let found = all(&files, "server.cjs", false);
+        assert!(found[0].contains("needs the project built first"), "{found:#?}");
+        assert!(!found.iter().any(|message| message.contains("@acme/docs")), "{found:#?}");
     }
 }

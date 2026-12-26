@@ -87,6 +87,11 @@ impl Reader {
     /// The files of `package` an import of its `subpath` names, in the order it tries them, and every file whose being
     /// there would do.
     pub(super) fn reached(self, package: &Workspace, subpath: &str) -> (Vec<String>, Vec<String>) {
+        self.reached_under(package, subpath, &[])
+    }
+
+    /// [`Reader::reached`], Node resolving `exports` with the `conditions` a command adds too.
+    pub(super) fn reached_under(self, package: &Workspace, subpath: &str, conditions: &[String]) -> (Vec<String>, Vec<String>) {
         match self {
             Reader::Compiler => {
                 let targets = package.targets(subpath);
@@ -97,7 +102,7 @@ impl Reader {
                 (targets, reached)
             }
             Reader::Node(mode) => {
-                let targets = package.runtime.targets(subpath, mode);
+                let targets = package.runtime.targets_under(subpath, mode, conditions);
                 (targets.clone(), targets)
             }
         }

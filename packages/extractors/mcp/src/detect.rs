@@ -39,6 +39,9 @@ pub struct EntryPoint {
     /// Whether its `node` command preloads a TypeScript loader (`--import tsx`), which resolves an import of a source's
     /// output (`./x.js`) to the source (`x.ts`).
     pub remaps: bool,
+    /// The `exports` conditions its `node` command adds (`--conditions=development`, `-C development`), which Node
+    /// resolves a package's `exports` with beside its own.
+    pub conditions: Vec<String>,
 }
 
 /// The TypeScript packages that make a Node package an MCP server.
@@ -198,6 +201,7 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
                     file: file.to_owned(),
                     scripts: node_scripts(entry.command, &entry.arguments, &directory, files, read),
                     remaps: commands::typescript_loader(entry.command, &entry.arguments),
+                    conditions: commands::node_conditions(entry.command, &entry.arguments),
                 });
             }
         }
@@ -261,6 +265,7 @@ mod tests {
             file: ".vscode/mcp.json".into(),
             scripts: vec![],
             remaps: false,
+            conditions: vec![],
         };
         assert_eq!(found, [entry("built"), entry("notes")]);
     }
@@ -331,15 +336,6 @@ mod tests {
             &|_| None,
         );
         assert_eq!(queried, ["servers/notes/setup.cjs", "servers/notes/server.mjs"]);
-        // A TypeScript loader it preloads is what a configured server runs its scripts with.
-        assert!(commands::typescript_loader("node", &["--import", "tsx", "src/server.ts"]));
-        assert!(commands::typescript_loader("node", &["--loader=ts-node/esm", "src/server.ts"]));
-        assert!(!commands::typescript_loader(
-            "node",
-            &["--import", "./tsx-like.mjs", "src/server.ts"]
-        ));
-        assert!(!commands::typescript_loader("node", &["src/server.ts", "--import", "tsx"]));
-        assert!(!commands::typescript_loader("node", &["--title", "--import", "src/server.ts"]));
         // An entry script or preload above where it runs is the file it names.
         let parent = commands::node_scripts(
             "node",

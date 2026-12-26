@@ -41,7 +41,7 @@ pub(in crate::explore) fn unbuilt_package(
         .unwrap_or_default();
     let mut needs: Vec<super::imports::Need> = Vec::new();
     for (reader, imported) in imports {
-        for need in super::imports::needed(project, &listed, &workspace, &manifest, &config, imported, *reader) {
+        for need in super::imports::needed(project, &listed, &workspace, &manifest, &config, imported, (*reader).into()) {
             if !needs.iter().any(|known| known.name() == need.name()) {
                 needs.push(need);
             }

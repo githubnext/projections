@@ -314,6 +314,20 @@ pub(super) struct Reached {
     pub entry: Option<TypesEntry>,
 }
 
+/// How [`needed`] reads a package: its `reader`, and the `exports` conditions the command running it adds (`node
+/// --conditions=development`), none for another.
+#[derive(Clone, Copy)]
+pub(super) struct Reading<'a> {
+    pub(super) reader: Reader,
+    pub(super) conditions: &'a [String],
+}
+
+impl From<Reader> for Reading<'static> {
+    fn from(reader: Reader) -> Self {
+        Reading { reader, conditions: &[] }
+    }
+}
+
 /// The build need rule: which of the repository's packages (`workspace`) a package (its manifest `manifest`), read by
 /// `reader` with `config`, needs built before the `imported` specifiers of its program ([`super::choice::program`], or
 /// what the NestJS loader loads) resolve: each it depends on whose entry point, for one of them, isn't there at every
@@ -330,8 +344,9 @@ pub(super) fn needed(
     manifest: &Value,
     config: &tsconfig::Tsconfig,
     imported: &[String],
-    reader: Reader,
+    reading: Reading<'_>,
 ) -> Vec<Need> {
+    let Reading { reader, conditions } = reading;
     let referenced = |package: &Workspace| {
         reader.reads_referenced_sources()
             && config
@@ -366,7 +381,7 @@ pub(super) fn needed(
         if needed.contains_key(name) || mapped() {
             continue;
         }
-        let (targets, reached) = reader.reached(package, &subpath);
+        let (targets, reached) = reader.reached_under(package, &subpath, conditions);
         // Built in the working tree only, it is still missing at every other revision a sweep or comparison reads.
         if let Some(first) = targets
             .first()

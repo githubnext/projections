@@ -3,9 +3,8 @@
 //! number of bytes. Each check is made on the opened handle, not on a path looked up again, so a file swapped for a
 //! link or a FIFO after it was matched is still refused.
 
-use std::ffi::OsStr;
 use std::io::Read;
-use std::path::{Component, Path};
+use std::path::Path;
 
 /// Bytes of a file read at most where its start is enough: a YAML document's top-level keys, or a source's
 /// declarations. Every discovery that reads a file's start shares it (Tetragon policies, Go, C# and Elixir sources,
@@ -34,7 +33,7 @@ pub(super) fn start(path: &Path, max: u64) -> Option<String> {
 /// on the way to it is a symbolic link, it is anything but a regular file, its path climbs out of the checkout, or it
 /// holds more than `max` bytes: for a document parsed whole, such as JSON, whose start alone wouldn't parse.
 pub(super) fn whole(project: &Path, file: &str, max: u64) -> Option<String> {
-    let file = open::inside(&project.canonicalize().ok()?, &names(Path::new(file))?)?;
+    let file = projections_extractor_sdk::open_beneath(&project.canonicalize().ok()?, file).ok()?;
     let metadata = file.metadata().ok()?;
     if !metadata.is_file() || metadata.len() > max {
         return None;
@@ -48,32 +47,14 @@ pub(super) fn whole(project: &Path, file: &str, max: u64) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
-/// The names a checkout-relative path walks through, or nothing when it is empty, rooted or climbs to a parent.
-fn names(relative: &Path) -> Option<Vec<&OsStr>> {
-    let names = relative
-        .components()
-        .filter(|component| *component != Component::CurDir)
-        .map(|component| match component {
-            Component::Normal(name) => Some(name),
-            _ => None,
-        })
-        .collect::<Option<Vec<_>>>()?;
-    (!names.is_empty()).then_some(names)
-}
-
-/// Each directory is opened relative to the one before it, refusing a link, so nothing swapped in after the walk
-/// began can lead it out of the checkout; the file is opened without blocking, so a FIFO can't stall discovery.
+/// The file is opened without following a link at its last component, and without blocking, so a FIFO can't stall
+/// discovery. Reads of a path below the checkout go through [`projections_extractor_sdk::open_beneath`], which opens
+/// each directory relative to the one before it, refusing a link at every component.
 #[cfg(unix)]
 mod open {
-    use std::ffi::{CString, OsStr};
     use std::fs::File;
-    use std::os::fd::{AsRawFd, FromRawFd};
-    use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::OpenOptionsExt;
     use std::path::Path;
-
-    const DIRECTORY: libc::c_int = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
-    const FILE: libc::c_int = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
 
     pub(super) fn file(path: &Path) -> Option<File> {
         std::fs::OpenOptions::new()
@@ -82,77 +63,34 @@ mod open {
             .open(path)
             .ok()
     }
-
-    fn at(parent: Option<&File>, name: &OsStr, flags: libc::c_int) -> Option<File> {
-        let name = CString::new(name.as_bytes()).ok()?;
-        let parent = parent.map_or(libc::AT_FDCWD, AsRawFd::as_raw_fd);
-        // SAFETY: `name` is NUL-terminated and outlives the call, and `parent` is open or `AT_FDCWD`.
-        let descriptor = unsafe { libc::openat(parent, name.as_ptr(), flags) };
-        // SAFETY: the descriptor was just opened and nothing else owns it.
-        (descriptor >= 0).then(|| unsafe { File::from_raw_fd(descriptor) })
-    }
-
-    pub(super) fn inside(checkout: &Path, names: &[&OsStr]) -> Option<File> {
-        let (name, directories) = names.split_last()?;
-        let mut directory = at(None, checkout.as_os_str(), DIRECTORY)?;
-        for each in directories {
-            directory = at(Some(&directory), each, DIRECTORY)?;
-        }
-        at(Some(&directory), name, FILE)
-    }
 }
 
-/// Windows has no `openat`: each directory on the way is opened as itself rather than what a link or junction names,
-/// refused when it is one, and held without delete sharing so it can't be renamed or replaced while the walk goes on.
+/// The file is opened as itself rather than what a link or junction names, and refused when it is one.
 #[cfg(windows)]
 mod open {
-    use std::ffi::OsStr;
     use std::fs::{File, OpenOptions};
     use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
     use std::path::Path;
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE,
-    };
+    use windows_sys::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_READ, FILE_SHARE_WRITE};
 
-    fn handle(path: &Path, directory: bool) -> Option<File> {
-        let flags = if directory { FILE_FLAG_BACKUP_SEMANTICS } else { 0 };
+    pub(super) fn file(path: &Path) -> Option<File> {
         let file = OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
-            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT | flags)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
             .open(path)
             .ok()?;
         let metadata = file.metadata().ok()?;
-        (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 && metadata.is_dir() == directory).then_some(file)
-    }
-
-    pub(super) fn file(path: &Path) -> Option<File> {
-        handle(path, false)
-    }
-
-    pub(super) fn inside(checkout: &Path, names: &[&OsStr]) -> Option<File> {
-        let (name, directories) = names.split_last()?;
-        let mut path = checkout.to_path_buf();
-        let mut held = vec![handle(&path, true)?];
-        for each in directories {
-            path.push(each);
-            held.push(handle(&path, true)?);
-        }
-        handle(&path.join(name), false)
+        (metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT == 0 && !metadata.is_dir()).then_some(file)
     }
 }
 
 #[cfg(not(any(unix, windows)))]
 mod open {
-    use std::ffi::OsStr;
     use std::fs::File;
     use std::path::Path;
 
     pub(super) fn file(_: &Path) -> Option<File> {
-        None
-    }
-
-    pub(super) fn inside(_: &Path, _: &[&OsStr]) -> Option<File> {
         None
     }
 }

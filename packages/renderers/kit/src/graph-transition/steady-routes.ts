@@ -5,9 +5,10 @@ import type {GraphLayout, RoutePorts} from '../layout.js'
 import {sampleSpline, type Spline} from '../splines.js'
 import {samePoint} from '../tolerance.js'
 import {pixelTolerance} from '../constants.js'
-import {extentOf, linesAlong} from './held-lines.js'
-import {passedThrough, type MoveWindow} from './held-crossings.js'
-import {blockOf, sameBlock, sameRoute} from './held-routes.js'
+import type {GraphFrame} from '../graph-transition.js'
+import {extentOf, linesAlong, linesTravel} from './held-lines.js'
+import {heldSamples, passedThrough, type MoveWindow} from './held-crossings.js'
+import {blockOf, heldLinesDrawn, heldLinesSettled, mergeLines, sameBlock, sameRoute} from './held-routes.js'
 import type {Ends} from './timing.js'
 
 /** A course a relationship could keep throughout, with its ports, from the layout that routed it. */
@@ -49,6 +50,14 @@ function stillIn(layouts: readonly GraphLayout[], id: string): boolean {
   })
 }
 
+/** Whether `layout` places and sizes the card `id` as `reference` does. */
+function placedAlike(layout: GraphLayout, reference: GraphLayout, id: string): boolean {
+  const [point, there] = [reference.points.get(id), layout.points.get(id)]
+  const [size, sized] = [reference.sizes.get(id), layout.sizes.get(id)]
+  if (!point || !there || !size || !sized || !samePoint(point, there)) return false
+  return Math.abs(sized.width - size.width) < pixelTolerance && Math.abs(sized.height - size.height) < pixelTolerance
+}
+
 /**
  * Whether a layout can draw `key` along `course` as it stands: inside the drawing, through none of its cards, and along
  * no route drawn differently (`looks`) that neither its own course for `key` nor the course's own layout already runs
@@ -81,13 +90,17 @@ function withCourse(layouts: readonly GraphLayout[], key: string, course: Course
 }
 
 /**
- * The courses `key` could keep throughout, the union's first (laid out from both revisions, so a comparison and its
- * mirror pick alike), then the stages' own, shortest first.
+ * The courses `key` (between the cards `edge`) could keep throughout, the union's first (laid out from both revisions,
+ * so a comparison and its mirror pick alike), then the stages' own, shortest first: each from a layout that places both
+ * cards as the stages do, so it reaches them.
  */
-function coursesOf(key: string, layouts: readonly GraphLayout[], union: GraphLayout | undefined): Course[] {
+function coursesOf(key: string, edge: Ends, layouts: readonly GraphLayout[], union: GraphLayout | undefined): Course[] {
+  // Only a layout that places both cards where every stage does routed a course that reaches them there.
   const course = (layout: GraphLayout): Course[] => {
     const route = layout.routes.get(key)
-    return route ? [{route, ports: layout.ports.get(key), from: layout}] : []
+    const reference = layouts[0]
+    if (!route || !reference || ![edge.from, edge.to].every(id => placedAlike(layout, reference, id))) return []
+    return [{route, ports: layout.ports.get(key), from: layout}]
   }
   const own = layouts
     .flatMap(course)
@@ -100,8 +113,47 @@ function coursesOf(key: string, layouts: readonly GraphLayout[], union: GraphLay
   return courses
 }
 
-/** Whether `after` redraws a route `before` doesn't. */
-const newlyRedrawn = (after: ReadonlySet<string>, before: ReadonlySet<string>) => [...after].some(key => !before.has(key))
+/** Whether any move redraws a route in `after` that it doesn't in `before` (both by move). */
+const newlyRedrawn = (after: readonly ReadonlySet<string>[], before: readonly ReadonlySet<string>[]) =>
+  after.some((redrawn, index) => [...redrawn].some(key => !before[index]?.has(key)))
+
+/** What a transition needs to read its moves: its moves, which routes each redraws, and its frames. */
+interface Moves {
+  moves: readonly MoveWindow[]
+  redrawnBy: (before: GraphLayout, after: GraphLayout, move: MoveWindow) => ReadonlySet<string>
+  frame: (stages: readonly GraphLayout[]) => (progress: number) => GraphFrame
+}
+
+/**
+ * Whether, kept on `course` (in `tried`, the stages with it), `key` is drawn through a card or along a route drawn
+ * differently (`looks`) at any frame across a move that the stages as they were (`current`) don't already draw it
+ * along, or at rest: a route moving past it mid-move can lie along it though every layout keeps them apart, as
+ * `heldLinesDrawn` reads the held union. Read as `heldSamples` reads the moves into and out of each stage; a move too
+ * long to read closely enough counts as a clash.
+ */
+function movesClash(
+  key: string,
+  course: Course,
+  current: readonly GraphLayout[],
+  tried: readonly GraphLayout[],
+  looks: ReadonlyMap<string, string>,
+  {moves, redrawnBy, frame}: Moves,
+): boolean {
+  const near = [{route: course.route, look: looks.get(key) ?? ''}]
+  const travel = (from: GraphLayout, to: GraphLayout, move: MoveWindow) => linesTravel(from, to, near, looks, redrawnBy(from, to, move))
+  const samples = new Set<number>()
+  for (const layout of new Set(tried)) {
+    const read = heldSamples(tried, moves, layout, travel)
+    if (!read) return true
+    for (const sample of read) samples.add(sample)
+  }
+  const at = [...samples].toSorted((a, b) => a - b)
+  const keys = new Set([key])
+  const [first, last] = [tried[0], tried.at(-1)]
+  const settled = first && last ? heldLinesSettled(first, last, keys, looks) : new Map<string, Set<string>>()
+  const passing = mergeLines(settled, ...heldLinesDrawn(frame(current), keys, at, looks).along)
+  return heldLinesDrawn(frame(tried), keys, at, looks, passing).crossing.size > 0
+}
 
 /**
  * Steadies `stages` in place: a relationship drawn alike at both ends (`kept`, by route key) between cards that never
@@ -109,9 +161,10 @@ const newlyRedrawn = (after: ReadonlySet<string>, before: ReadonlySet<string>) =
  * it), keeps one course through every layout, when one fits them all. The router lays out each stage alone, so a card
  * arriving elsewhere can send such a route round the other side of a card that stays put: no morph carries a route
  * across a card, so it would fade out on one course and in on the other while nothing it joins moved. Each
- * relationship, in key order, takes the first course (`coursesOf`) after which it is no longer redrawn and nothing
- * newly is, so the routes redrawn only ever get fewer; one no course does that for keeps the router's courses. `union`
- * is the union's layout, whose course is tried first.
+ * relationship, in key order, takes the first course (`coursesOf`) after which no move redraws it, no move redraws a
+ * route it didn't, and no frame across a move draws it through a card or along another (`movesClash`, read from the
+ * transition's `frame`), so the routes redrawn only ever get fewer; one no course does that for keeps the router's
+ * courses. `union` is the union's layout, whose course is tried first.
  */
 export function steadyRoutes(
   stages: GraphLayout[],
@@ -119,18 +172,15 @@ export function steadyRoutes(
   kept: ReadonlySet<string>,
   ends: ReadonlyMap<string, Ends>,
   looks: ReadonlyMap<string, string>,
-  moves: readonly MoveWindow[],
-  redrawnBy: (before: GraphLayout, after: GraphLayout, move: MoveWindow) => ReadonlySet<string>,
+  transition: Moves,
 ): void {
-  // Every route a move between two of `laid` redraws: each move runs between the stages either side of it.
-  const redrawn = (laid: readonly GraphLayout[]) => {
-    const found = new Set<string>()
-    for (const [index, move] of moves.entries()) {
+  const {moves, redrawnBy} = transition
+  // The routes each move redraws, between the stages either side of it.
+  const redrawn = (laid: readonly GraphLayout[]) =>
+    moves.map((move, index) => {
       const [from, to] = [laid[index], laid[index + 1]]
-      if (from && to) for (const key of redrawnBy(from, to, move)) found.add(key)
-    }
-    return found
-  }
+      return from && to ? redrawnBy(from, to, move) : new Set<string>()
+    })
   const original = [...new Set(stages)]
   if (original.length < 2) return
   const steady = (key: string) => {
@@ -142,14 +192,18 @@ export function steadyRoutes(
   let layouts = original
   let current = stages
   let redraws = redrawn(current)
-  for (const key of [...redraws].filter(steady).toSorted()) {
-    for (const course of coursesOf(key, layouts, union)) {
+  const candidates = new Set(redraws.flatMap(each => [...each]))
+  for (const key of [...candidates].filter(steady).toSorted()) {
+    const edge = ends.get(key)
+    if (!edge) continue
+    for (const course of coursesOf(key, edge, layouts, union)) {
       if (!layouts.every(layout => fits(layout, key, course, looks))) continue
       const trial = withCourse(layouts, key, course)
       const replacement = new Map(layouts.map((layout, index) => [layout, trial[index] ?? layout]))
       const tried = current.map(stage => replacement.get(stage) ?? stage)
       const after = redrawn(tried)
-      if (after.has(key) || newlyRedrawn(after, redraws)) continue
+      if (after.some(each => each.has(key)) || newlyRedrawn(after, redraws)) continue
+      if (movesClash(key, course, current, tried, looks, transition)) continue
       layouts = trial
       current = tried
       redraws = after

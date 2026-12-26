@@ -1086,6 +1086,36 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         assert!(init(options(root, Some(".agents/skills"))).is_err());
         assert!(!root.join(".github/projections").exists());
         assert!(!root.join(".agents").exists());
+        // And a copy Claude Code's mirror links its file to stays, so that link still leads somewhere.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".github/skills/projections")).unwrap();
+        fs::write(root.join(".github/skills/projections/SKILL.md"), crate::skill::skill()).unwrap();
+        fs::create_dir_all(root.join(".claude/skills/projections")).unwrap();
+        std::os::unix::fs::symlink(
+            root.join(".github/skills/projections/SKILL.md"),
+            root.join(".claude/skills/projections/SKILL.md"),
+        )
+        .unwrap();
+        init(options(root, Some(".agents/skills"))).unwrap();
+        assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
+        assert!(root.join(".claude/skills/projections/SKILL.md").is_file());
+        // On a filesystem that tells case apart, a symlink named like the repository's directory in other case is
+        // another entry, not that directory: `.claude/skills` leading to `.AGENTS/skills` still leads nowhere.
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("repo");
+        fs::create_dir(&root).unwrap();
+        let ignores_case = parent.path().join("REPO").exists();
+        if !ignores_case {
+            std::os::unix::fs::symlink("repo", parent.path().join("REPO")).unwrap();
+            fs::create_dir(root.join(".claude")).unwrap();
+            std::os::unix::fs::symlink("../.AGENTS/skills", root.join(".claude/skills")).unwrap();
+            let mut claude = options(&root, Some(".agents/skills"));
+            claude.skills.claude = Some(crate::skill::install::Claude::Copy);
+            assert!(init(claude).is_err());
+            assert!(!root.join(".github").exists());
+            assert!(!root.join(".agents").exists());
+        }
         // Nor is one the new skill goes inside, which then stays.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();

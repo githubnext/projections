@@ -14,7 +14,10 @@
 //! directory, from each vendor's documentation: docs/setup/agent-skills.md.
 
 use anyhow::{Context, Result, ensure};
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 use super::{NAME, VERSION_KEY, written_by};
 
@@ -247,9 +250,17 @@ pub(super) fn write_owned(root: &Path, skill: &str, contents: &str) -> Result<Ac
 
 /// The copies of the skill in the other known directories (not Claude Code's
 /// mirror), each with whether it is one init wrote alone in its directory,
-/// which `remove_duplicates` removes, rather than only reports.
+/// which `remove_duplicates` removes, rather than only reports. One Claude
+/// Code's mirror links into (the mirror, or its file, a symlink to it) stays,
+/// since removing it would leave the link leading nowhere.
 fn duplicates(root: &Path, skill: &str) -> Vec<(String, bool)> {
     let chosen = root.join(skill).canonicalize().ok();
+    let mirror = root.join(CLAUDE).join(NAME);
+    let linked: Vec<PathBuf> = [mirror.join(FILE), mirror]
+        .into_iter()
+        .filter(|path| fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()))
+        .filter_map(|path| path.canonicalize().ok())
+        .collect();
     let mut duplicates = Vec::new();
     for (directory, _) in DIRECTORIES {
         let other = format!("{directory}/{NAME}");
@@ -263,7 +274,11 @@ fn duplicates(root: &Path, skill: &str) -> Vec<(String, bool)> {
             .ok()
             .and_then(|text| written_by(&text))
             .is_some();
-        let removable = owned && only_the_skill_file(&root.join(&other));
+        let kept = root
+            .join(&other)
+            .canonicalize()
+            .is_ok_and(|place| linked.iter().any(|target| target.starts_with(&place)));
+        let removable = owned && only_the_skill_file(&root.join(&other)) && !kept;
         duplicates.push((other, removable));
     }
     duplicates

@@ -116,6 +116,10 @@ fn ignores_case(directory: &Path) -> bool {
             })
             .collect();
         if swapped != name {
+            // A symlink by that name is another entry leading there (`REPO -> repo`), not the same name in other case.
+            if fs::symlink_metadata(parent.join(&swapped)).is_ok_and(|metadata| metadata.is_symlink()) {
+                return false;
+            }
             let mut probe = parent.join(swapped);
             let below = directory.strip_prefix(ancestor).unwrap_or(Path::new(""));
             if !below.as_os_str().is_empty() {

@@ -25,9 +25,10 @@ request ([decision 0070](../../.decisions/0070-extractor-result-file.md)):
 - The extractor publishes its document, the extraction or a
   [failure report](extractors.md#failures-and-warnings), once: it writes
   `<file>.tmp`, closes it and renames it to `file`. Every SDK does this once it
-  has read a request with `result`; a hand-written extractor does the same. One
-  that can't write the file (Node's permission model may deny it) writes its
-  document to stdout instead, as one that publishes none does.
+  has read a request with `result`; a hand-written extractor does the same. The
+  TypeScript SDK, when it can't write the file (Node's permission model may deny
+  it), writes its document to stdout instead, as one that publishes none does;
+  the other SDKs fail.
 - `maxBytes` is the definition's `execution.maxOutputBytes`. A document over it
   isn't published: the extractor publishes a failure report saying so instead,
   with the SDKs' shared `resultTooLarge` message, and exits 1. A failure report

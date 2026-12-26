@@ -67,13 +67,13 @@ local extractor.
 [two levels](#conventions-options-then-code): options, whose schema each
 extractor declares and core validates, and, as the deep fallback, a local
 extractor in the repository that composes a published extractor's stages with
-its own. Whether an option accepts an expression is the extractor's own design;
-we encourage CEL when it does, but it isn't a central tier. Options need no SDK
-in the team's language and add no `--trust` requirement of their own: the
-extractor they configure runs under its own rules, so a published extractor
-still needs `--trust` ([trust](#trust)). Of 46 built-ins, 37 need only options,
-two need none, and seven need code regularly: the four dependency injection
-built-ins, `go-request-flows`, `rails-routes` and `phoenix-routes`
+its own. Options are data, with no expression language: what data can't say is
+code in the team's own language. Options need no SDK in the team's language and
+add no `--trust` requirement of their own: the extractor they configure runs
+under its own rules, so a published extractor still needs `--trust`
+([trust](#trust)). Of 46 built-ins, 37 need only options, two need none, and
+seven need code regularly: the four dependency injection built-ins,
+`go-request-flows`, `rails-routes` and `phoenix-routes`
 ([every built-in by what it needs](#every-built-in-by-what-it-needs)).
 
 **Migration, with no big bang** ([order of work](#order-of-work)). First, every
@@ -1274,19 +1274,16 @@ team uses the first that can say what it means:
    ([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)).
    It needs `--trust`, and is written in that extractor's language.
 
-**Expressions are an extractor's own choice.** Whether an option accepts an
-expression (a computed name, a condition, a value from two fields) is that
-extractor's design, with no central tier and no central enforcement. When an
-extractor wants an expression language, we encourage CEL: it's already
-Projections' expression language for
-[comparators](../../contracts/comparisons.md) and
-[structural rules](../../contracts/structural-rules.md), type-checked when it
-loads and bounded by a deterministic cost budget, and cluster operators know it
-from Kubernetes' ValidatingAdmissionPolicy and CRD validation rules. The SDKs
-may offer optional CEL utilities for that, as the Rust SDK's `hooks` feature
-does ([#1256](https://github.com/githubnext/projections/pull/1256)):
-`prisma-schema` and `go-orm-schema` take CEL hooks this way, as options of their
-own. Comparators and structural rules are unchanged.
+**Options are data, with no expression language.** A computed name, a condition
+or a value from two fields is a stage in the team's own language, not an
+expression in an option: one way to customize beyond data, in a language the
+team already uses
+([0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md),
+which removed the CEL hooks `prisma-schema` and `go-orm-schema` once took, and
+the Rust SDK's `hooks` feature,
+[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
+expression language of [comparators](../../contracts/comparisons.md) and
+[structural rules](../../contracts/structural-rules.md).
 
 A team that outgrows one option writes that one as a stage in its local
 extractor and keeps the rest, since the extractor's stages take the same
@@ -1757,8 +1754,6 @@ need nothing more, so they ship alongside the .NET phase:
   a built-in at a time, each building a stage inside it;
 - shared option fragments first: Kubernetes and Tetragon `workloads`, database
   `naming`, public API `exclude` and `mark`;
-- an optional CEL utility in each SDK, for an extractor whose options accept an
-  expression, as the Rust SDK's `hooks` feature already is;
 - each built-in's README gains a "Conventions" section before `## Extending`, so
   a team reads options before code.
 
@@ -1938,14 +1933,14 @@ The owner's decisions:
     output, and `extractor.upstream` is removed
     ([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md),
     [extractors are self-contained](#extractors-are-self-contained)).
-19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
-    accept an expression language is that extractor's own design, with no
-    central enforcement. We encourage CEL when an extractor wants one, and the
-    SDKs may offer optional CEL utilities, as the Rust SDK's `hooks` feature
-    does. `prisma-schema` and `go-orm-schema` keep their CEL hooks as their own
-    options, with no change in behavior. CEL in structural rules and custom
-    comparators is unchanged. A central tier can come back if one proves
-    warranted ([conventions](#conventions-options-then-code)).
+19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
+    extractor's options accept an expression language was that extractor's own
+    design. Superseded by
+    [0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md):
+    extractors take conventions as data, with no expression hooks, and the CEL
+    hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
+    feature are removed. CEL in structural rules and custom comparators is
+    unchanged ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

@@ -1073,6 +1073,19 @@ fn init_writes_nothing_when_it_rejects_the_skill() {
         init(options(root, Some(".agents/skills"))).unwrap();
         assert!(root.join(".agents/skills/projections/SKILL.md").is_file());
         assert!(!root.join(".github/skills/projections").exists());
+        // But a link in it to such a copy stays, leading nowhere once the copy is moved, in a `.claude/skills` that is
+        // itself a link: install would reject that after writing.
+        let repository = tempfile::tempdir().unwrap();
+        let root = repository.path();
+        fs::create_dir_all(root.join(".github/skills/projections")).unwrap();
+        fs::write(root.join(".github/skills/projections/SKILL.md"), crate::skill::skill()).unwrap();
+        fs::create_dir_all(root.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink("../.github/skills/projections", root.join("elsewhere/projections")).unwrap();
+        fs::create_dir(root.join(".claude")).unwrap();
+        std::os::unix::fs::symlink("../elsewhere", root.join(".claude/skills")).unwrap();
+        assert!(init(options(root, Some(".agents/skills"))).is_err());
+        assert!(!root.join(".github/projections").exists());
+        assert!(!root.join(".agents").exists());
         // Nor is one the new skill goes inside, which then stays.
         let repository = tempfile::tempdir().unwrap();
         let root = repository.path();

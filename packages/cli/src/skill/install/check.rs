@@ -268,8 +268,13 @@ fn mirror(root: &Path, skill: &str, claude: Option<Claude>, contents: &str) -> R
 }
 
 /// Whether `path` is a copy of the skill install removes as a duplicate. One
-/// the new skill goes inside then holds more than its own file, so it stays.
+/// the new skill goes inside then holds more than its own file, so it stays. A
+/// symlink at `path` itself stays too: install removes the copy it leads to,
+/// not the link.
 fn removed(root: &Path, skill: &str, path: &Path) -> bool {
+    if fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink()) {
+        return false;
+    }
     let Ok(path) = path.canonicalize() else {
         return false;
     };

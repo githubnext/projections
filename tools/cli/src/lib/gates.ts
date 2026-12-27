@@ -6,6 +6,7 @@ import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
 import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
 import {goPlan} from './go-modules.ts'
+import {elixirPlan} from './elixir.ts'
 import {javaPlan} from './java.ts'
 import {swiftPlan} from './swift.ts'
 import {phpPlan} from './php.ts'
@@ -294,6 +295,12 @@ export const gates: Gate[] = [
     // full checks run, not for a draft pull request's quick checks.
     description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
     plan: swiftPlan,
+  },
+  {
+    name: 'elixir',
+    fast: true,
+    description: 'Mix projects are formatted as mix format formats them and compile with every warning an error (npm run check:elixir)',
+    plan: elixirPlan,
   },
   {
     name: 'php',

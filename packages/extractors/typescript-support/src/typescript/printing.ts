@@ -142,13 +142,25 @@ export function propertyKey(symbol: ts.Symbol): string {
 
 /**
  * The private members a class's declaration file lists, by name, sorted: each `private` member's key as it writes it
- * (`privateKey`), and `#private` for any number of `#private` members, which declaration emit writes as that one line.
- * Only names: a consumer's subclass that declares a member of one of them doesn't compile. `kept` picks the private
- * members to list.
+ * (`privateKey`), its own or inherited, and `#private` for any number of `#private` members the class declares itself
+ * (`owners` are its declarations), which declaration emit writes as that one line; an inherited one is its base's. Only
+ * names: a consumer's subclass that declares a member of one of them doesn't compile. `kept` picks the private members
+ * to list.
  */
-export function privateNames(properties: readonly ts.Symbol[], kept: (symbol: ts.Symbol) => boolean = privateMember): string[] {
-  const names = properties.filter(kept).map(symbol => (hashPrivate(symbol) ? '#private' : privateKey(symbol)))
+export function privateNames(
+  properties: readonly ts.Symbol[],
+  owners: readonly ts.Node[],
+  kept: (symbol: ts.Symbol) => boolean = privateMember,
+): string[] {
+  const names = properties.filter(kept).flatMap(symbol => privateEntry(symbol, owners))
   return [...new Set(names)].toSorted()
+}
+
+/** A private member's entry in its class's list: its key, `#private` for one the class declares, or none. */
+function privateEntry(symbol: ts.Symbol, owners: readonly ts.Node[]): string[] {
+  if (!hashPrivate(symbol)) return [privateKey(symbol)]
+  else if ((symbol.declarations ?? []).some(declaration => owners.includes(declaration.parent))) return ['#private']
+  else return []
 }
 
 /**

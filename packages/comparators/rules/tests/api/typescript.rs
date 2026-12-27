@@ -292,6 +292,10 @@ fn private_member_names_of_nominal_classes() {
         )
     };
     let named = |names: &[&str]| json!({"nominalBrand": true, "privateMembers": names});
+    let index = |key: &str| {
+        json!({"declaration": "index", "term": "index", "type": ty("unknown"),
+            "signatures": [{"parameters": [parameter("key", key, false)], "returns": ty("unknown")}]})
+    };
     let property = |is_static: bool| json!({"declaration": "property", "term": "property", "type": ty("string"), "static": is_static});
     let comparison = pair(
         vec![
@@ -313,6 +317,8 @@ fn private_member_names_of_nominal_classes() {
             class("Shadowed", "class Shadowed", named(&["other", "secret"])),
             class("Escaped", "class Escaped", named(&["\"a\\\"b\"", "other"])),
             class("Indexed", "class Indexed", named(&["other", "secret"])),
+            class("NumberIndexed", "class NumberIndexed", named(&["other", "secret"])),
+            class("Inherited", "class Inherited", named(&[])),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -341,13 +347,18 @@ fn private_member_names_of_nominal_classes() {
             member("Escaped.a\"b", "Escaped", "member", "\"a\\\"b\": string", property(false)),
             // An index signature still answers bracket access by the name.
             class("Indexed", "class Indexed", named(&["other"])),
+            member("Indexed.[string]", "Indexed", "member", "[key: string]: unknown", index("string")),
+            // A `number` key doesn't accept the name.
+            class("NumberIndexed", "class NumberIndexed", named(&["other"])),
             member(
-                "Indexed.[string]",
-                "Indexed",
+                "NumberIndexed.[number]",
+                "NumberIndexed",
                 "member",
-                "[key: string]: unknown",
-                json!({"declaration": "index", "term": "index", "type": ty("unknown")}),
+                "[key: number]: unknown",
+                index("number"),
             ),
+            // Nominal only by an inherited `#private` member, it declares one of its own.
+            class("Inherited", "class Inherited", named(&["#private"])),
         ],
     );
     assert_eq!(
@@ -391,6 +402,8 @@ fn private_member_names_of_nominal_classes() {
     );
     assert_eq!(verdict(&comparison, "Escaped").0, "unknown");
     assert_eq!(verdict(&comparison, "Indexed").0, "unknown");
+    assert_eq!(verdict(&comparison, "NumberIndexed").0, "breaking");
+    assert_eq!(verdict(&comparison, "Inherited").0, "unknown");
     assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");
     assert_eq!(verdict(&comparison, "Shadowed").0, "breaking");
     assert_eq!(verdict(&comparison, "Shadowed").1, ["private-member-removed"]);

@@ -2203,7 +2203,7 @@ functions:
     description: >-
       What still answers bracket access by a lost private member's name, as its list writes it,
       static or not as `scope` says: a `member` of that name (public or protected, an entity the
-      class contains), an `index` signature, or null.
+      class contains), an `index` signature whose key accepts any string, or null.
     params: ['d', 'name', 'scope']
     variables:
       - name: members
@@ -2214,8 +2214,16 @@ functions:
       cond({
         variables.members.exists(m, kind(m) != 'index' && name in [m.item.label, typescriptQuoted(m.item.label)]):
           'member',
-        variables.members.exists(m, kind(m) == 'index'): 'index',
+        variables.members.exists(m, kind(m) == 'index' && typescriptStringIndex(m)): 'index',
       }, null)
+  typescriptStringIndex:
+    description: >-
+      Whether an index signature's key accepts any string, so it answers bracket access by a
+      member's name: a `number`, symbol or template-pattern key may not.
+    params: ['m']
+    body: |-
+      facts(m).?signatures.orValue([]).exists(s, s.?parameters.orValue([]).exists(p,
+        p.?type.?union.orValue([]).exists(c, c.?text.orValue('') in ['string', 'any'])))
   typescriptQuoted:
     description: A member's label as a quoted key, escaped as JSON escapes a string.
     params: ['label']

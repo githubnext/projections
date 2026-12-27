@@ -37,10 +37,11 @@ export function withoutInternal(api: Api, declaration: Declaration): void {
       properties: () => checker.getTypeOfSymbolAtLocation(symbol, node).getProperties(),
     },
   ]
+  const owners = symbol.declarations ?? []
   for (const {brand, list, properties} of sides) {
     if (native[brand] !== true) continue
-    const names = privateNames(properties(), kept)
-    if (names.length) privates[list] = names
+    const members = properties()
+    if (members.some(kept)) privates[list] = privateNames(members, owners, kept)
     else {
       lost.add(brand)
       lost.add(list)

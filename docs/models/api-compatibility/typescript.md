@@ -26,7 +26,7 @@ Contract (`typescript`):
 | `supertypes` | classes, interfaces | The heritage clauses' types, as `extends` or `implements` |
 | `typeParameters` | classes, interfaces, aliases; signatures | Each generic parameter in order: its name, its constraint and its default (`T extends object = {}`), from whichever merged declaration gives them. A declaration from an extraction before they were recorded has none though its signature writes them, which says nothing about them |
 | `native.nominalBrand`, `native.staticNominalBrand` | classes | It has private instance (static) members, so TypeScript compares it nominally |
-| `native.privateMembers`, `native.staticPrivateMembers` | nominal classes | Its private instance (static) members' keys as its declaration file writes them, sorted, and `#private` for any number of `#private` members. Never their types or values |
+| `native.privateMembers`, `native.staticPrivateMembers` | nominal classes | Its private instance (static) members' keys as its declaration file writes them, sorted, and `#private` for any number of `#private` members it declares itself. Never their types or values |
 | `native.members` | namespaces of types | Its exported members' declaration text, so changing one is a contract change no rule explains (`unknown`) |
 | `printed` | all, with the `printed` stage | The declaration as declaration emit prints it: an export's re-export hops, then every declaration merged into it, without the members drawn as entities of their own (a merged value's statics too) or, exported only as a type, its values other than those its types reach (`typeof k`). The built-in doesn't write it yet |
 

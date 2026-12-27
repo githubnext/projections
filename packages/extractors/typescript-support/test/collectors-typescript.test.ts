@@ -807,6 +807,25 @@ test('private and hash-private nominal brands change class APIs, listing private
     ),
   )
   assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '#private', '[ key ]', 'new']})
+  // Declaration emit writes `#private;` only in the class that declares them: a class nominal by an inherited one lists
+  // none of its own, and gains `#private` when it declares one.
+  const inheriting = async (own: string) =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {'index.ts': `export class Base { #state = 0; private shared = 1 } export class Token extends Base { ${own} }`},
+        'typescript-public-api',
+      ),
+    )
+  const inherited = await inheriting('')
+  assert.deepEqual(native(token(inherited)), {nominalBrand: true, privateMembers: ['shared']})
+  const declaring = await inheriting('#cache = 0;')
+  assert.deepEqual(native(token(declaring)), {nominalBrand: true, privateMembers: ['#private', 'shared']})
+  assert.deepEqual([...modifiedLabels(await compareExtractions(inherited, declaring), declaring)], ['Token'])
+  const onlyHash = await collectTypeScript(
+    await fixture(t, {'index.ts': 'export class Base { #state = 0 } export class Token extends Base {}'}, 'typescript-public-api'),
+  )
+  assert.deepEqual(native(token(onlyHash)), {nominalBrand: true, privateMembers: []})
   const staticBrand = await extract('private static hiddenStatic = 1;')
   assert.deepEqual(native(token(staticBrand)), {staticNominalBrand: true, staticPrivateMembers: ['hiddenStatic']})
   assert.equal((await compareExtractions(structural, staticBrand)).changed, true)

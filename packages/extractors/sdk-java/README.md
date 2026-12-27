@@ -52,6 +52,21 @@ doing in your words, leads the summary with it
 
 ## Installing
 
+To start a projection's extractor in Java,
+`projections init <id> --language java` writes a starter, `Extract.java`, that
+Java's source launcher runs (Java 17 or newer, no build step): a pipeline of a
+`READ` stage, where your own reader goes, and a `DRAW` stage. It is the only
+file the starter writes: the Projections CLI embeds this SDK's jar and puts it
+on the class path of a custom extractor whose command starts with `java`, after
+any class path the command names, so a build that pins the SDK runs with its own
+copy. `projections __java-class-path` prints the jar's path, to run the
+extractor by hand. Until the SDK publishes to Maven Central, this is interim
+([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)):
+the starter will then depend on the SDK from Maven Central instead.
+
+For a build of your own, a Maven or Gradle project, add the release's Maven
+repository instead.
+
 Until Maven Central is approved, every release attaches the SDK as a Maven
 repository, `githubnext-projections-maven-<version>.zip`, with its `.sha256`:
 every artifact's jars, sources and javadoc jars and POMs, with the checksums
@@ -90,31 +105,36 @@ attaches it (`scripts/check-maven.mjs`).
 ## Packages
 
 - `com.githubnext.projections.extractor`: the entry point (`Extractor.run`,
-  `Extractor.run`, `Extractor.fail`); the request, its accessors, the revision's
-  files and the subject's anchors (`Request`); warnings and failures
-  (`Diagnostic`, `ExtractorFailedException`, `Summaries`); tools run with
-  bounded output (`Request.run`, `ToolCommand`, `ToolOutput`, `ToolException`);
-  files read inside the revision, never through a symlink or junction
-  (`Request.readText`, `Request.readBytes`, `RepositoryPaths`): each directory
-  is opened relative to the one before it, which the JDK offers on Linux, and on
-  macOS from Java 24 (`SecureDirectoryStream`); elsewhere from Java 22 the
-  operating system's own calls do it (the jar's Java 22 classes, through the
-  foreign function API: `openat` on macOS, and `NtCreateFile` relative to each
-  directory's handle on Windows), and on Windows and macOS with Java 17 to 21 a
-  read is refused rather than risked
-  ([0060](../../../.decisions/0060-java-sdk-native-reads-from-java-22.md)). From
-  Java 22 the JDK warns once that the SDK calls the operating system:
+  `Extractor.fail`, which [publish](../../../docs/contracts/extractor-result.md)
+  the extraction or failure report to the file the request names, so stdout is
+  free for any output, and `Extractor.log`, which writes diagnostics to stderr);
+  the request, its accessors, the revision's files and the subject's anchors
+  (`Request`); warnings and failures (`Diagnostic`, `ExtractorFailedException`,
+  `Summaries`); tools run with bounded output (`Request.run`, `ToolCommand`,
+  `ToolOutput`, `ToolException`); files read inside the revision, never through
+  a symlink or junction (`Request.readText`, `Request.readBytes`,
+  `RepositoryPaths`): each directory is opened relative to the one before it,
+  which the JDK offers on Linux, and on macOS from Java 24
+  (`SecureDirectoryStream`); elsewhere from Java 22 the operating system's own
+  calls do it (the jar's Java 22 classes, through the foreign function API:
+  `openat` on macOS, and `NtCreateFile` relative to each directory's handle on
+  Windows), and on Windows and macOS with Java 17 to 21 a read is refused rather
+  than risked, unless the runner gives a
+  [copy with no links in it](#reading-on-windows-and-macos-with-java-17-to-21)
+  ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)). From Java
+  22 the JDK warns once that the SDK calls the operating system:
   `--enable-native-access=ALL-UNNAMED` quiets it; pipelines of named stages and
   the items they draw (`Pipeline`, `Stage`, `Graph`, `ExtensionNamespace`);
   canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);
-  token estimates (`Tokens.estimate`, `Request.estimateTokens`); normalizing an
-  extraction as the runner reads it (`Extractor.normalize`); and the contract's
-  constants (`Contract`). A commit the runner gives as Git objects, with nothing
-  on disk (`repository.mode` `git-objects`, for a built-in that declares
-  `access: files`), is listed from its tree and read with `git`, as the Rust SDK
-  reads it: a symbolic link is listed but never read, a submodule isn't a file,
-  and `Request.root` and `Request.resolvePath` say the request has no
-  `repository.root`.
+  an `api/v0` declaration's signature and written form, written together
+  (`Written`); token estimates (`Tokens.estimate`, `Request.estimateTokens`);
+  normalizing an extraction as the runner reads it (`Extractor.normalize`); and
+  the contract's constants (`Contract`). A commit the runner gives as Git
+  objects, with nothing on disk (`repository.mode` `git-objects`, for a built-in
+  that declares `access: files`), is listed from its tree and read with `git`,
+  as the Rust SDK reads it: a symbolic link is listed but never read, a
+  submodule isn't a file, and `Request.root` and `Request.resolvePath` say the
+  request has no `repository.root`.
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as
@@ -165,6 +185,23 @@ A team extends it by name: `pipeline.after("acme/read", new Stage<>(…))`,
 a stage the pipeline doesn't have, or would leave it two stages with one name,
 fails before any stage runs.
 
+## Reading on Windows and macOS with Java 17 to 21
+
+Those JDKs have no directory walk that refuses links, so the SDK refuses to read
+the revision's files there rather than risk reading outside it, unless the
+runner gives it a copy with no links in it. Declare the systems in the
+definition, and the SDK reads from the copy (`repository.linkFree`) wherever it
+is given:
+
+```json
+"extractor": {"command": ["java", "-jar", "tools/extractor.jar"], "access": "files", "linkFree": ["windows", "macos"]}
+```
+
+The runner copies the extractor's scope for each run on those systems, whatever
+Java the command starts
+([a copy with no links in it](../../../docs/runner/link-free.md),
+[0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+
 ## Generated and hand-written
 
 `tools/sdkgen` generates `Contract.java`, `Messages.java`, `TokenWeights.java`,
@@ -174,8 +211,9 @@ fails before any stage runs.
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
 `spring-di` built-in's library, `jpa/` a port of the `jpa-schema` built-in's
-library (not published; the built-in is still Rust), `conformance/` the suite's
-driver, and `extractor/src/test/` the SDK's own tests.
+library (not published; the built-in is still Rust), `cmd/` the built-ins'
+programs, `conformance/` the suite's driver, and `extractor/src/test/` the SDK's
+own tests.
 
 ## Built-ins in Java
 
@@ -189,6 +227,17 @@ nothing else; its extension test (`@Test`) is in another package and uses the
 composition through the library; each `STAGE_*` name has a public factory
 returning its `Stage`; and only an `*Options.java` file reads the definition's
 inputs.
+
+The built-in's program is a project of its own under `cmd/<built-in>`, its one
+entry in a package of its own (`com.githubnext.projections.cmd.springdi.Main`
+for `spring-di`) that runs the library's default composition.
+`scripts/publish.mjs` builds each program, with its library and the SDK, into
+one jar of first-party code, for Java 17 with the JDK alone, in the gitignored
+`cmd/publish/`, which the CLI embeds; `npm run build` runs it, and omits the
+programs with a warning without a JDK 17 or newer, unless
+`PROJECTIONS_REQUIRE_HELPERS=1`, which releases and CI set. The built-in's Rust
+crate describes it and runs its jar with the repository's own JDK
+([`java-support`](../java-support/README.md)).
 
 ## Building and testing
 

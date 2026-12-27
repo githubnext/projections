@@ -90,11 +90,14 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual([item["id"] for item in document["entities"]], ["a", "\U0001F600", "\uFF5E"])
 
     def test_takes_a_schema_and_optional_fields(self):
-        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None)
+        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None, presentation=None)
         self.assertEqual(document["schema"], "architecture/v0")
         self.assertEqual(document["metadata"], {"authority": "declared"})
         self.assertEqual(document["missingInputs"], ["a.yaml"])
         self.assertNotIn("volatile", document)
+        self.assertNotIn("presentation", document)
+        presentation = [{"field": "display"}, {"collection": "relationships", "kinds": ["calls"], "field": "caption"}]
+        self.assertEqual(extraction(presentation=presentation)["presentation"], presentation)
         self.assertEqual((document["entities"], document["relationships"]), ([], []))
 
     def test_explains_what_is_wrong(self):
@@ -160,6 +163,54 @@ class CanonicalTest(unittest.TestCase):
         for value, named in [(10**400, "Infinity"), (-(10**400), "-Infinity")]:
             with self.subTest(named=named), self.assertRaisesRegex(ValueError, f"JSON numbers are finite, not {named}$"):
                 projections.canonical_json({"n": value})
+
+
+class WrittenTest(unittest.TestCase):
+    PARAMETERS = "/signatures/0/parameters"
+    FIRST = PARAMETERS + "/0"
+    SECOND = PARAMETERS + "/1"
+
+    def written(self):
+        return (
+            projections.Written()
+            .push("def ", kind="keyword")
+            .push("f", kind="name")
+            .push("(", self.PARAMETERS)
+            .push("a", self.FIRST, "parameter")
+            .push(": ", self.FIRST)
+            .push("str", self.FIRST + "/type", "type")
+            .push(", ", self.PARAMETERS, "separator")
+            .push("b", self.SECOND, "parameter")
+            .push("", self.SECOND)
+            .push(": ", self.SECOND)
+            .push("int", self.SECOND + "/type", "type")
+            .push(")", self.PARAMETERS)
+            .push(" -> ", "/signatures/0")
+            .push("bool", "/signatures/0/returns", "type")
+        )
+
+    def test_its_signature_is_its_fragments_text(self):
+        written = self.written()
+        self.assertEqual(written.signature, "def f(a: str, b: int) -> bool")
+        self.assertTrue(all(fragment["text"] for fragment in written.fragments), "empty text appends nothing")
+        self.assertEqual(written.fragments[:3], [
+            {"text": "def ", "kind": "keyword"},
+            {"text": "f", "kind": "name"},
+            {"text": "(", "of": self.PARAMETERS},
+        ])
+
+    def test_a_structures_text_is_its_fragments(self):
+        fragments = self.written().fragments
+        for of, expected in [
+            (None, "def f(a: str, b: int) -> bool"),
+            (self.SECOND, "b: int"),
+            (self.PARAMETERS, "(a: str, b: int)"),
+            ("/signatures/0", "(a: str, b: int) -> bool"),
+            # A pointer belongs to a structure segment by segment, never by a prefix of a segment.
+            ("/signatures/0/param", ""),
+        ]:
+            with self.subTest(of=of):
+                self.assertEqual(projections.written_text(fragments, of), expected)
 
 
 class FailureTest(unittest.TestCase):

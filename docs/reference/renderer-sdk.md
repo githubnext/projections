@@ -557,6 +557,25 @@ type BasisValue = Readonly<Record<string, string>>
 
 A basis value as the extraction records it: named parts.
 
+### `categoryOf`
+
+```ts
+categoryOf(id: string, key: string): { "data-projections-category": string; "data-projections-category-of": string }
+```
+
+Marks text painted in category `key`'s color for entity `id`, drawn apart from it (see `categoryOfAttribute`).
+
+### `categoryOfAttribute`
+
+```ts
+categoryOfAttribute: "data-projections-category-of"
+```
+
+Names the entity a part painted in a category's color belongs to when it is drawn apart from that entity's element,
+such as a circle's name in a label layer above every circle; the part also carries `data-projections-category`. A
+status line marked with it that lies on its entity's own element of that category (the circle's categorical fill)
+may take its label's ink rather than its change's hue; elsewhere, status words keep their change's hue.
+
 ### `changeContext`
 
 ```ts
@@ -1453,6 +1472,29 @@ type Presentation = "domain" | "graph" | "table"
 
 Which view a renderer that offers several shows: its own domain view, a generic graph or a table.
 
+### `presentationFields`
+
+```ts
+presentationFields(sides: { after: Extraction; before: Extraction }): PresentationFields
+```
+
+The presentation fields of a comparison's two extractions (`before` and `after`; the same one twice for a single
+extraction), by the Engine's rule: a field is presentation for a pair when it is for both versions.
+
+### `PresentationFields`
+
+```ts
+interface PresentationFields
+```
+
+Which `data` fields a comparison never counts as changed (decision 0074): those an extractor supplies in its
+ecosystem's own idiom for presentation, beside the structured fields a comparison judges. Show them like any data;
+just don't report a difference in one as a change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `of` | `of: (collection: "entities" \| "relationships", before: Kinded \| undefined, after: Kinded \| undefined) => ReadonlySet<string>` | The presentation fields of one matched pair of `collection`: those presentation for both versions, each marked by the schema's data rules or declared in its own extraction's `presentation` list. An item on one side only has none: its addition or removal is the change. |
+
 ### `PresentationFrame`
 
 ```ts
@@ -2027,6 +2069,25 @@ statisticsRows(frame: PresentationFrame, options: CodeStatisticsOptions): Array<
 
 Aggregates collected counts for presentation, each language at its own step (`local`) and in `options.scope`; never invents entity correspondence or change status.
 
+### `statusOf`
+
+```ts
+statusOf(ids: ReadonlyArray<string>): { "data-projections-status-of": string }
+```
+
+Marks status words drawn apart from the items `ids` names (see `statusOfAttribute`).
+
+### `statusOfAttribute`
+
+```ts
+statusOfAttribute: "data-projections-status-of"
+```
+
+Marks a change's status words (`~ Modified`) drawn apart from the elements of the items they state it for, such as a
+circle's status line in a label layer above every circle: a JSON array of their IDs. The built-in `changes-shown`
+check counts an item whose own element has no text (a bare mark) as drawn once a status naming it is visible, and so
+holds it to showing what changed: a renderer with room to say an item changed has room to say what.
+
 ### `stepEnds`
 
 ```ts
@@ -2200,6 +2261,16 @@ summaryDeltaWords(delta: "added" | "modified" | "removed", count: number, locale
 
 A change count in words, for accessible names: `2 added`, `1 removed`, `3 modified`.
 
+### `summaryFigureKey`
+
+```ts
+summaryFigureKey(item: SummaryItem): string
+```
+
+The key of the figure a host draws a summary item in: `fact:<id>` for a fact; for a count, `noun:<plural>` (its
+plural noun, lowercased), so counts named alike are one figure, else `kind:<collection>:<kind>` (`*` for a count of a
+kind in both collections). Hosts merge items by it, and `summaryItems` keeps the items of one figure together.
+
 ### `summaryItems`
 
 ```ts
@@ -2209,7 +2280,9 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
 a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
 the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
-whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
+whose noun says `summary: false` too. In count order, except that a count of a subset of another kind's items comes
+directly after that kind's count (`subsetOrder`): the parent a noun declares (`parent`), else the one the data shows.
+Counts named alike, which hosts draw as one figure, stay together. At most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -2225,6 +2298,7 @@ kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filteri
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
 | `noun` | `noun: SummaryNoun` | The kind's words. |
+| `parent` | `parent?: SummaryParent` | The kind whose count this one follows in the summary bar, or `false` for its own place (`SummaryParent`). |
 
 ### `SummaryNouns`
 
@@ -2236,7 +2310,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `summarySentence`
 
@@ -2711,11 +2787,12 @@ Each control's value from `options`, or its default when absent or invalid.
 ### `DeclaredNoun`
 
 ```ts
-type DeclaredNoun = SummaryNoun & { summary?: false }
+type DeclaredNoun = SummaryNoun & { parent?: SummaryParent; summary?: false }
 ```
 
 A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
-`14 triggers removed`) but never counts in the summary bar.
+`14 triggers removed`) but never counts in the summary bar. `parent` places the kind's count in the summary bar
+directly after another kind's (`SummaryParent`).
 
 ### `DeclaredNouns`
 
@@ -2863,10 +2940,11 @@ A titled group of a renderer's details: a rule's clauses, its examples, its grad
 drawnRemedy: string
 ```
 
-Why a renderer most likely painted without saying what it draws, and what to do. A bundle doesn't record the SDK it
-was built with, so this names the likely cause rather than a detected one: a bundle built with an SDK before
-`drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in their renderer
-diagnostic, and the `drawn-reported` check in its failure.
+Why a renderer most likely painted without saying what it draws, and what to do. A host doesn't read the SDK a
+bundle records (`sdkVersionMeta`), so this names the likely cause rather than a detected one: a bundle built with an
+SDK before `drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in
+their renderer diagnostic, and the `drawn-reported` check in its failure when the bundle records no SDK version and
+its script never sends `drawn`.
 
 ### `drawnSinceSdk`
 
@@ -3311,7 +3389,8 @@ parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false
 ```
 
 Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
-collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false` and `parent` (a
+kind, or `false`).
 
 ### `parseDetails`
 
@@ -3795,6 +3874,16 @@ document itself.
 | `x` | `x: number` | Horizontal scroll offset, never negative. |
 | `y` | `y: number` | Vertical scroll offset, never negative. |
 
+### `sdkVersionMeta`
+
+```ts
+sdkVersionMeta: "projections-renderer-sdk"
+```
+
+The `<meta>` name under which a renderer document records the renderer SDK it was built or served with, the SDK's
+semver version as `content` (docs/contracts/renderer-frames.md). The SDK's build writes it, and the `drawn-reported`
+check reads it to tell a bundle built before `drawnSinceSdk` from a view that drew nothing it reports.
+
 ### `SpaceStep`
 
 ```ts
@@ -3915,6 +4004,17 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 |---|---|---|
 | `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
 | `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
+
+### `SummaryParent`
+
+```ts
+type SummaryParent = false | string
+```
+
+The kind whose count a kind's count follows in the summary bar, as a count of a subset of it: a kind, or a collection
+and a kind (`relationships:precedes`), as `DeclaredNouns` keys name them (a bare kind names the entity kind when
+there is one). `false` keeps the count in its own place even where the summary would derive a parent for it
+(`summaryItems`). A kind the bar has no count of is no parent: the count keeps its own place.
 
 ### `supportedComparisonModes`
 

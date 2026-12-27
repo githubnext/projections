@@ -15,6 +15,251 @@ fn write(root: &Path, path: &str, text: impl AsRef<[u8]>) {
 }
 
 #[test]
+fn postgres_late_primary_key_keeps_the_same_output_order_as_an_inline_key() {
+    // Rails consumes the constraint vector directly, not an unordered set of facts.
+    for (column, alter) in [("id int PRIMARY KEY", ""), ("id int", "ALTER TABLE t ADD PRIMARY KEY(id);")] {
+        let sql = format!("CREATE TABLE t ({column}, CHECK(id > 0)); {alter} CREATE INDEX ix ON t(id);");
+        let schema = ddl::read(&[("schema.sql".to_owned(), sql)], Dialect::Postgres, &Rules::default());
+        let kinds: Vec<_> = schema.tables[0].constraints.iter().map(|c| c.kind).collect();
+        assert_eq!(kinds, ["primary-key", "check", "index"], "{column}");
+    }
+}
+
+#[test]
+fn postgres_cascade_binds_explicit_columns_to_the_first_eligible_index() {
+    // Only an omitted target list requires the primary key.
+    for (references, survives) in [("p(id)", true), ("p", false)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(id int);
+CREATE UNIQUE INDEX earlier ON p(id);
+ALTER TABLE p ADD PRIMARY KEY(id);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES {references});
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;"
+                ),
+            )],
+            json!({"dialect":"postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives, "{references}");
+    }
+}
+
+#[test]
+fn postgres_reusing_a_table_name_does_not_steal_its_old_index() {
+    for create in [
+        "ALTER TABLE a RENAME TO p; ALTER TABLE p ADD PRIMARY KEY(x);",
+        "CREATE TABLE p(x int PRIMARY KEY);",
+        "ALTER TABLE a RENAME TO p; ALTER TABLE p ADD COLUMN y int PRIMARY KEY;",
+    ] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE a(x int);
+CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p(id));
+ALTER TABLE p RENAME TO q;
+{create}
+ALTER INDEX p_pkey RENAME TO q_pkey;
+ALTER TABLE q DROP CONSTRAINT q_pkey CASCADE;
+ALTER TABLE p DROP CONSTRAINT p_pkey1;"
+                ),
+            )],
+            json!({"dialect":"postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(constraint(&extraction, "c", "fk").is_none());
+        assert!(!entities(&extraction).values().any(|e| e["data"]["type"] == "primary-key"));
+    }
+}
+
+#[test]
+fn postgres_missing_binding_does_not_retroactively_choose_a_later_key() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p(id));
+ALTER TABLE p ADD CONSTRAINT u UNIQUE(id);
+ALTER TABLE p DROP CONSTRAINT u CASCADE;",
+        )],
+        json!({"dialect":"postgresql"}),
+    );
+    assert!(diagnostics.contains("cannot determine which unique key supports"), "{diagnostics}");
+    assert!(constraint(&extraction, "c", "fk").is_some());
+}
+
+#[test]
+fn postgres_table_renames_preserve_generated_key_names_and_free_the_new_name() {
+    for (drop, survives) in [("", true), ("ALTER TABLE q DROP CONSTRAINT p_pkey CASCADE;", false)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(id int PRIMARY KEY, x int);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p(id));
+ALTER TABLE p RENAME TO intermediate;
+ALTER TABLE intermediate RENAME TO q;
+CREATE INDEX q_pkey ON q(x);
+{drop}"
+                ),
+            )],
+            json!({"dialect":"postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(!extraction.to_string().contains("sql-ddl:"));
+        assert!(constraint(&extraction, "q", "q_pkey").is_some());
+        assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives);
+        assert_eq!(
+            entities(&extraction).contains_key("constraint:table%3Aq/primary-key/%5B%22id%22%5D"),
+            survives
+        );
+    }
+}
+
+#[test]
+fn postgres_primary_name_respects_the_relation_namespace() {
+    // PostgreSQL avoids both relation and constraint names in the same schema.
+    for (prior, key) in [
+        ("CREATE SEQUENCE p_pkey;", "p_pkey1"),
+        ("CREATE SEQUENCE p_pkey; CREATE SEQUENCE p_pkey1;", "p_pkey2"),
+        ("CREATE TABLE p_pkey(id int);", "p_pkey1"),
+        ("CREATE VIEW p_pkey AS SELECT 1 AS id;", "p_pkey1"),
+        ("CREATE SCHEMA audit; CREATE SEQUENCE audit.p_pkey;", "p_pkey"),
+        ("CREATE TABLE a(x int, CONSTRAINT p_pkey CHECK(x > 0));", "p_pkey1"),
+        ("CREATE TABLE a(x int, CHECK(x > 0));", "p_pkey"),
+        (
+            "CREATE TABLE a(x int PRIMARY KEY, CONSTRAINT p_pkey FOREIGN KEY(x) REFERENCES a);",
+            "p_pkey1",
+        ),
+        (
+            "CREATE SCHEMA audit; CREATE TABLE audit.a(x int, CONSTRAINT p_pkey CHECK(x > 0));",
+            "p_pkey",
+        ),
+        (
+            "CREATE TABLE a(x int, CONSTRAINT p_pkey CHECK(x > 0)); ALTER TABLE a DROP CONSTRAINT p_pkey;",
+            "p_pkey",
+        ),
+        ("CREATE TYPE p_pkey AS ENUM ('a');", "p_pkey"),
+        ("CREATE SEQUENCE public.p_pkey;", "p_pkey1"),
+        (r#"CREATE SEQUENCE "P_pkey";"#, "p_pkey"),
+        ("CREATE SEQUENCE p_pkey; DROP SEQUENCE p_pkey;", "p_pkey"),
+    ] {
+        for declaration in [
+            "CREATE TABLE p(id int PRIMARY KEY);",
+            "CREATE TABLE p(id int); ALTER TABLE p ADD PRIMARY KEY(id);",
+        ] {
+            let sql = format!("{prior} {declaration} CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p);");
+            for (change, survives) in [
+                ("".to_owned(), true),
+                (format!("ALTER TABLE p DROP CONSTRAINT {key} CASCADE;"), false),
+            ] {
+                let (extraction, diagnostics) = extract(&[("schema.sql", format!("{sql} {change}"))], json!({"dialect":"postgresql"}));
+                assert!(diagnostics.is_empty(), "{diagnostics}");
+                assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives, "{sql} {change}");
+            }
+        }
+    }
+}
+
+#[test]
+fn postgres_sibling_check_reserves_a_name_without_backing_the_foreign_key() {
+    for (drop, survives) in [("p_pkey", true), ("p_pkey1", false)] {
+        let sql = format!(
+            "CREATE TABLE p(id int PRIMARY KEY, x int, CONSTRAINT p_pkey CHECK(x > 0));
+             CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p);
+             ALTER TABLE p DROP CONSTRAINT {drop} CASCADE;"
+        );
+        let (extraction, diagnostics) = extract(&[("schema.sql", sql)], json!({"dialect":"postgresql"}));
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives, "{drop}");
+        assert_eq!(constraint(&extraction, "p", "p_pkey").is_some(), !survives, "{drop}");
+    }
+}
+
+#[test]
+fn sqlite_single_quoted_rename_targets_are_identifiers_in_expressions() {
+    for (target, expected) in [("'renamed'", r#""renamed""#), ("'a\"b'", r#""a""b""#), ("'a''b'", r#""a'b""#)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE t(x INTEGER, CHECK (x > 0));
+CREATE INDEX ix ON t(x) WHERE x <> 'x';
+ALTER TABLE t RENAME COLUMN x TO {target};"
+                ),
+            )],
+            json!({"dialect":"sqlite"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let actual = target[1..target.len() - 1].replace("''", "'");
+        assert!(
+            entities(&extraction)
+                .values()
+                .any(|item| item["kind"] == "column" && item["label"] == actual)
+        );
+        assert_eq!(constraint(&extraction, "t", "ix").unwrap()["data"]["columns"], json!([actual]));
+        let items = entities(&extraction);
+        let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+        assert_eq!(check["data"]["expression"], format!("{expected} > 0"));
+        assert_eq!(
+            constraint(&extraction, "t", "ix").unwrap()["data"]["where"],
+            format!("{expected} <> 'x'")
+        );
+    }
+}
+
+#[test]
+fn sqlite_quoted_targets_bind_generated_columns_and_expression_indexes() {
+    for (target, expected) in [("'r'", r#""r""#), ("''", r#""""#)] {
+        for again in [false, true] {
+            let next = if again {
+                format!("ALTER TABLE t RENAME COLUMN {target} TO z;")
+            } else {
+                String::new()
+            };
+            let sql = format!(
+                "CREATE TABLE t(x INT, y INT GENERATED ALWAYS AS (x+1), CHECK(x>0));
+CREATE INDEX e ON t(x+1);
+ALTER TABLE t RENAME COLUMN x TO {target};
+{next}"
+            );
+            let (extraction, diagnostics) = extract(&[("schema.sql", sql)], json!({"dialect":"sqlite"}));
+            assert!(diagnostics.is_empty(), "{diagnostics}");
+            let column = if again { "z" } else { expected };
+            let items = entities(&extraction);
+            assert_eq!(items["column:table%3At/y"]["data"]["generated"], format!("{column}+1"));
+            assert_eq!(
+                constraint(&extraction, "t", "e").unwrap()["data"]["expression"],
+                format!("{column}+1")
+            );
+            let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+            assert_eq!(check["data"]["expression"], format!("{column}>0"));
+        }
+    }
+}
+
+#[test]
+fn sqlite_renames_the_quoted_reference_again_but_not_the_matching_literal() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t(x TEXT, CHECK (x <> 'middle'));
+ALTER TABLE t RENAME COLUMN x TO 'middle';
+ALTER TABLE t RENAME COLUMN 'middle' TO final_name;",
+        )],
+        json!({"dialect":"sqlite"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let items = entities(&extraction);
+    let check = items.values().find(|e| e["data"]["type"] == "check").unwrap();
+    assert_eq!(check["data"]["expression"], "final_name <> 'middle'");
+}
+
+#[test]
 fn postgres_partial_index_ids_preserve_the_first_and_ignore_predicate_spacing() {
     let base = "constraint:table%3At/index/%5B%22x%22%5D";
     let ids = |rest: &str| {
@@ -507,6 +752,227 @@ fn constraint<'e>(extraction: &'e Value, table: &str, name: &str) -> Option<&'e 
         .unwrap()
         .iter()
         .find(|e| e["kind"] == "constraint" && e["data"]["table"] == table.as_str() && e["data"]["databaseName"] == name)
+}
+
+#[test]
+fn postgres_cascade_ignores_changes_to_other_indexes() {
+    for (extra, remove) in [
+        ("CREATE UNIQUE INDEX uq ON p(id);", "DROP INDEX uq;"),
+        ("ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);", "ALTER TABLE p DROP CONSTRAINT uq;"),
+        (
+            "ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);",
+            "ALTER TABLE p DROP CONSTRAINT uq CASCADE;",
+        ),
+        (
+            "ALTER TABLE p ADD CONSTRAINT uq UNIQUE(id);",
+            "ALTER TABLE p DROP CONSTRAINT uq, ADD CONSTRAINT uq UNIQUE(c2); ALTER TABLE p DROP CONSTRAINT uq CASCADE;",
+        ),
+    ] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(ID int PRIMARY KEY, c2 int); {extra} CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY(id) REFERENCES p(id)); {remove} CREATE UNIQUE INDEX later ON p(id); ALTER TABLE p DROP CONSTRAINT P_PKEY CASCADE;"
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(constraint(&extraction, "c", "fk").is_none(), "{remove}: {diagnostics}");
+        assert!(diagnostics.is_empty(), "{remove}: {diagnostics}");
+    }
+}
+
+#[test]
+fn postgres_cascade_tracks_renamed_keys_even_when_names_are_reused_on_one_line() {
+    for (drop, survives) in [("uq", true), ("original", false)] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE p(a int CONSTRAINT uq UNIQUE,b int); CREATE TABLE c(x int,CONSTRAINT fk FOREIGN KEY(x) REFERENCES p(a)); ALTER TABLE p RENAME CONSTRAINT uq TO original; ALTER TABLE p ADD CONSTRAINT uq UNIQUE(b); ALTER TABLE p DROP CONSTRAINT {drop} CASCADE;"
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(constraint(&extraction, "c", "fk").is_some(), survives, "{drop}");
+        assert!(!extraction.to_string().contains("sql-ddl:"));
+    }
+}
+
+#[test]
+fn postgres_cascade_matches_folded_but_not_distinct_quoted_columns() {
+    for column in ["id", "ID"] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    r#"CREATE TABLE p(id int PRIMARY KEY, "ID" int UNIQUE);
+CREATE TABLE c(x int, y int, CONSTRAINT folded FOREIGN KEY(x) REFERENCES p({column}),
+ CONSTRAINT quoted FOREIGN KEY(y) REFERENCES p("ID"));
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;"#
+                ),
+            )],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(constraint(&extraction, "c", "folded").is_none());
+        assert!(constraint(&extraction, "c", "quoted").is_some());
+        assert!(!extraction.to_string().contains("sql-ddl:"));
+    }
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_drops_only_dependent_foreign_keys() {
+    let initial = "CREATE TABLE p (id int CONSTRAINT p_pk PRIMARY KEY, code text CONSTRAINT p_uq UNIQUE);
+CREATE TABLE c (pid int, pcode text,
+  CONSTRAINT fk_id FOREIGN KEY (pid) REFERENCES p(id),
+  CONSTRAINT fk_code FOREIGN KEY (pcode) REFERENCES p(code));";
+    for (drop, removed, kept) in [("p_pk", "fk_id", "fk_code"), ("p_uq", "fk_code", "fk_id")] {
+        let (extraction, diagnostics) = extract(
+            &[("schema.sql", format!("{initial}\nALTER TABLE p DROP CONSTRAINT {drop} CASCADE;"))],
+            json!({"dialect": "postgresql"}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert!(constraint(&extraction, "c", removed).is_none(), "{drop}: {removed}");
+        assert!(constraint(&extraction, "c", kept).is_some(), "{drop}: {kept}");
+    }
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_handles_implicit_and_reordered_references() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(a int, b int, CONSTRAINT p_pk PRIMARY KEY (a, b));
+CREATE TABLE c (a int, b int,
+    CONSTRAINT implicit FOREIGN KEY (a, b) REFERENCES p,
+    CONSTRAINT reordered FOREIGN KEY (b, a) REFERENCES p(b, a));
+CREATE TABLE other(a int, b int, CONSTRAINT other_pk PRIMARY KEY (a, b));
+ALTER TABLE c ADD CONSTRAINT unrelated FOREIGN KEY (a, b) REFERENCES other(a, b);
+CREATE UNIQUE INDEX partial ON p(a, b) WHERE a > 0;
+ALTER TABLE p DROP CONSTRAINT p_pk CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert!(constraint(&extraction, "c", "implicit").is_none());
+    assert!(constraint(&extraction, "c", "reordered").is_none());
+    assert!(constraint(&extraction, "c", "unrelated").is_some());
+    assert!(constraint(&extraction, "p", "partial").is_some());
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_preserves_same_name_standalone_index() {
+    for actual_foreign_key in [false, true] {
+        let mut schema =
+            String::from("CREATE TABLE parent(id int PRIMARY KEY);\nCREATE TABLE p(id int);\nCREATE UNIQUE INDEX ix ON p(id);");
+        if actual_foreign_key {
+            schema.push_str("\nALTER TABLE p ADD CONSTRAINT ix FOREIGN KEY (id) REFERENCES parent(id);");
+        }
+        schema.push_str("\nCREATE TABLE c(id int REFERENCES p(id));\nALTER TABLE p DROP CONSTRAINT IF EXISTS ix CASCADE;");
+        let (extraction, diagnostics) = extract(&[("schema.sql", schema)], json!({"dialect": "postgresql"}));
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        assert_eq!(
+            constraint(&extraction, "p", "ix").unwrap()["data"]["type"],
+            "unique",
+            "{actual_foreign_key}"
+        );
+        assert!(
+            entities(&extraction)
+                .values()
+                .any(|e| e["data"]["table"] == "table:c" && e["data"]["type"] == "foreign-key")
+        );
+        assert!(
+            !entities(&extraction)
+                .values()
+                .any(|e| e["data"]["table"] == "table:p" && e["data"]["type"] == "foreign-key")
+        );
+    }
+}
+
+#[test]
+fn postgres_cascade_ignores_indexes_added_after_foreign_key_declaration() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(id int, CONSTRAINT fk FOREIGN KEY (id) REFERENCES p(id));
+CREATE UNIQUE INDEX extra ON p(id);
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(constraint(&extraction, "c", "fk").is_none(), "{diagnostics}");
+    assert!(constraint(&extraction, "p", "extra").is_some());
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
+fn postgres_drop_index_keeps_same_name_foreign_key() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p(id int PRIMARY KEY);
+CREATE TABLE c(id int, CONSTRAINT ix FOREIGN KEY (id) REFERENCES p(id));
+CREATE UNIQUE INDEX ix ON c(id);
+DROP INDEX ix;
+DROP INDEX p_pkey;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert_eq!(constraint(&extraction, "c", "ix").unwrap()["data"]["type"], "foreign-key");
+    assert!(
+        entities(&extraction)
+            .values()
+            .any(|e| e["data"]["table"] == "table:p" && e["data"]["type"] == "primary-key")
+    );
+    assert!(diagnostics.contains("backs a constraint"), "{diagnostics}");
+}
+
+#[test]
+fn postgres_cascade_keeps_declaration_binding_across_files_and_key_renames() {
+    let (extraction, diagnostics) = extract(
+        &[
+            (
+                "migrations/001_init.sql",
+                "CREATE TABLE p (id int CONSTRAINT original PRIMARY KEY);
+CREATE TABLE c(id int CONSTRAINT fk REFERENCES p(id));",
+            ),
+            (
+                "migrations/002_update.sql",
+                "CREATE UNIQUE INDEX extra ON p(id);
+ALTER TABLE p RENAME CONSTRAINT original TO renamed;
+ALTER TABLE p DROP CONSTRAINT renamed CASCADE;",
+            ),
+        ],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(
+        !entities(&extraction)
+            .values()
+            .any(|e| e["data"]["table"] == "table:c" && e["data"]["type"] == "foreign-key")
+    );
+    assert!(constraint(&extraction, "p", "extra").is_some());
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+}
+
+#[test]
+fn postgres_drop_constraint_cascade_removes_fk_bound_before_a_second_index_can_help() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE p (id int PRIMARY KEY);
+CREATE UNIQUE INDEX other ON p(id);
+CREATE TABLE c (id int, CONSTRAINT fk FOREIGN KEY (id) REFERENCES p(id));
+ALTER TABLE p DROP CONSTRAINT p_pkey CASCADE;",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    // The former ambiguity expectation kept fk incorrectly: pg_constraint.conindid names p_pkey.
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert!(constraint(&extraction, "c", "fk").is_none());
+    assert!(constraint(&extraction, "p", "other").is_some());
 }
 
 #[test]
@@ -1494,6 +1960,218 @@ GO\nALTER TABLE t ADD CONSTRAINT df_b DEFAULT (8) FOR b WITH VALUES\nGO\n",
     assert_eq!(tables["column:table%3At/a"]["data"]["hasDefault"], false);
     assert_eq!(tables["column:table%3At/b"]["data"]["default"], "(8)");
     assert_eq!(tsql["metadata"]["skippedCount"], 1, "{}", tsql["metadata"]["skipped"]);
+}
+
+#[test]
+fn column_renames_keep_partial_index_dependencies() {
+    let initial = "CREATE TABLE t (id int, active boolean);
+CREATE INDEX ix ON t(id) WHERE active;
+ALTER TABLE t RENAME COLUMN active TO enabled;";
+    let (postgres, diagnostics) = extract(
+        &[("schema.sql", format!("{initial}\nALTER TABLE t DROP COLUMN enabled;"))],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert!(constraint(&postgres, "t", "ix").is_none());
+
+    let (sqlite, diagnostics) = extract(&[("schema.sql", initial)], json!({"dialect": "sqlite"}));
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert_eq!(constraint(&sqlite, "t", "ix").unwrap()["data"]["where"], "enabled");
+}
+
+#[test]
+fn column_renames_update_generated_columns_checks_and_index_expressions() {
+    for dialect in ["postgresql", "sqlite"] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                "CREATE TABLE t(a int, b int GENERATED ALWAYS AS (a + 1) STORED, CHECK (a > 0));
+CREATE INDEX ix ON t ((abs(a)));
+ALTER TABLE t RENAME COLUMN a TO x;",
+            )],
+            json!({"dialect": dialect}),
+        );
+        assert!(diagnostics.is_empty(), "{diagnostics}");
+        let tables = entities(&extraction);
+        assert_eq!(tables["column:table%3At/b"]["data"]["generated"], "x + 1", "{dialect}");
+        let check = tables.values().find(|e| e["data"]["type"] == "check").unwrap();
+        assert_eq!(check["data"]["expression"], "x > 0", "{dialect}");
+        assert_eq!(
+            constraint(&extraction, "t", "ix").unwrap()["data"]["expression"],
+            "(abs(x))",
+            "{dialect}"
+        );
+    }
+}
+
+#[test]
+fn column_renames_leave_function_names_and_string_literals_untouched() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t (id int, abs int, note text);
+CREATE INDEX ix ON t(id) WHERE abs(abs) > 0 AND note <> 'abs';
+ALTER TABLE t RENAME COLUMN abs TO \"Size\";
+",
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert_eq!(
+        constraint(&extraction, "t", "ix").unwrap()["data"]["where"],
+        "abs(\"Size\") > 0 AND note <> 'abs'"
+    );
+}
+
+#[test]
+fn repeated_renames_follow_qualified_references_and_included_columns() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            r#"CREATE TABLE t (id int, a int, "A" int);
+CREATE INDEX ix ON t(id) INCLUDE (a, "A") WHERE t.A > "A";
+ALTER TABLE t RENAME COLUMN a TO "Next";
+ALTER TABLE t RENAME COLUMN "Next" TO done;"#,
+        )],
+        json!({"dialect": "postgresql"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    let data = &constraint(&extraction, "t", "ix").unwrap()["data"];
+    assert_eq!(data["where"], r#"t.done > "A""#);
+    assert_eq!(data["include"], json!(["done", "A"]));
+}
+
+#[test]
+fn sqlite_renames_match_case_insensitively_without_changing_other_tables() {
+    let (extraction, diagnostics) = extract(
+        &[(
+            "schema.sql",
+            "CREATE TABLE t(id int, flag int);
+CREATE TABLE u(id int, flag int);
+CREATE INDEX ix ON t(id) WHERE FLAG AND flag;
+CREATE INDEX iy ON u(id) WHERE FLAG AND flag;
+ALTER TABLE t RENAME COLUMN flag TO [is active];",
+        )],
+        json!({"dialect": "sqlite"}),
+    );
+    assert!(diagnostics.is_empty(), "{diagnostics}");
+    assert_eq!(
+        constraint(&extraction, "t", "ix").unwrap()["data"]["where"],
+        "[is active] AND [is active]"
+    );
+    assert_eq!(constraint(&extraction, "u", "iy").unwrap()["data"]["where"], "FLAG AND flag");
+}
+
+#[test]
+fn renaming_delimited_columns_keeps_token_boundaries() {
+    for (dialect, predicate, expected) in [
+        ("postgresql", r#"NOT"Active""#, "NOT enabled"),
+        ("postgresql", r#"NOT "Active""#, "NOT enabled"),
+        ("postgresql", r#""Active"IS TRUE"#, "enabled IS TRUE"),
+        ("postgresql", r#"CASE WHEN"Active"THEN true END"#, "CASE WHEN enabled THEN true END"),
+        ("sqlite", "NOT[Active]", "NOT enabled"),
+        ("sqlite", "[Active]IN (0,1)", "enabled IN (0,1)"),
+    ] {
+        let sql = format!(
+            r#"CREATE TABLE t(id int, "Active" boolean);
+CREATE INDEX ix ON t(id) WHERE {predicate};
+ALTER TABLE t RENAME COLUMN "Active" TO enabled;"#
+        );
+        let (out, notes) = extract(&[("schema.sql", &sql)], json!({"dialect": dialect}));
+        assert!(notes.is_empty(), "{notes}");
+        assert_eq!(constraint(&out, "t", "ix").unwrap()["data"]["where"], expected);
+        if dialect == "postgresql" {
+            let drop = format!("{sql} ALTER TABLE t DROP COLUMN enabled;");
+            let (after, _) = extract(&[("schema.sql", drop)], json!({"dialect": dialect}));
+            assert!(constraint(&after, "t", "ix").is_none());
+        }
+    }
+}
+
+#[test]
+fn postgres_column_renames_keep_bitwise_and_distinct_from_unicode_quotes() {
+    for (columns, predicate, rename, expected) in [
+        ("u int, a int", "u&a", r#"a TO "A""#, r#"u& "A""#),
+        ("u int, a int", "U&a", r#"a TO "A""#, r#"U& "A""#),
+        (r#"x int, "A" int"#, r#"x&"A""#, "x TO u", r#"u &"A""#),
+        ("v int, a int", "v&a", r#"a TO "A""#, r#"v&"A""#),
+        ("u int, a int", "u & a", r#"a TO "A""#, r#"u & "A""#),
+        ("a int", r#"U&"a""#, r#"a TO "B""#, r#""B""#),
+        ("a int", r#"u&"a""#, "a TO b", "b"),
+        ("u int, a int", r#"U&"a" + u"#, "u TO b", r#"U&"a" + b"#),
+        ("nu int, a int", "nu&a", r#"a TO "A""#, r#"nu&"A""#),
+        ("x int", "x&'1'", "x TO u", "u &'1'"),
+        ("x int", "x&'1'", "x TO v", "v&'1'"),
+        ("u int, a int", "t.u&a", r#"a TO "A""#, r#"t.u& "A""#),
+        ("x int", r#""x"&"x""#, "x TO u", "u&u"),
+    ] {
+        let sql = format!(
+            "CREATE TABLE t(id int, {columns});
+CREATE INDEX ix ON t(id) WHERE {predicate} > 0;
+ALTER TABLE t RENAME COLUMN {rename};"
+        );
+        let (out, notes) = extract(&[("schema.sql", sql)], json!({"dialect":"postgresql"}));
+        assert!(notes.is_empty(), "{notes}");
+        assert_eq!(constraint(&out, "t", "ix").unwrap()["data"]["where"], format!("{expected} > 0"));
+    }
+}
+
+#[test]
+fn sqlite_has_no_postgres_unicode_identifier_prefix() {
+    let sql = r#"CREATE TABLE t(id int, u int, a int);
+CREATE INDEX ix ON t(id) WHERE u&a > 0;
+ALTER TABLE t RENAME COLUMN a TO "Anew";"#;
+    let (out, notes) = extract(&[("schema.sql", sql)], json!({"dialect":"sqlite"}));
+    assert!(notes.is_empty(), "{notes}");
+    assert_eq!(constraint(&out, "t", "ix").unwrap()["data"]["where"], r#"u&"Anew" > 0"#);
+}
+
+#[test]
+fn renaming_a_column_is_not_renaming_a_composite_field() {
+    for (expression, from, expected) in [
+        ("(rec).a > a", "a", "(rec).a > x"),
+        ("(rec).a > 0", "rec", "(x).a > 0"),
+        ("(t.t).a > a", "a", "(t.t).a > x"),
+        ("(t.t).a > 0", "t", "(t.x).a > 0"),
+        ("(t.rec).a > 0", "rec", "(t.x).a > 0"),
+        ("t.rec IS NOT NULL", "rec", "t.x IS NOT NULL"),
+    ] {
+        let sql = format!(
+            "CREATE TABLE t(id int, a int, rec pair, t pair);
+CREATE INDEX ix ON t(id) WHERE {expression};
+ALTER TABLE t RENAME COLUMN {from} TO x;"
+        );
+        let (out, notes) = extract(&[("schema.sql", sql)], json!({"dialect": "postgresql", "types": ["pair"]}));
+        assert!(notes.is_empty(), "{notes}");
+        assert_eq!(constraint(&out, "t", "ix").unwrap()["data"]["where"], expected);
+    }
+}
+
+#[test]
+fn qualified_column_renames_distinguish_schema_names_from_field_selectors() {
+    for (table, expression, expected) in [
+        ("public.t", "public.t.a", "public.t.x"),
+        ("public.t", "(rec).t.a", "(rec).t.a"),
+        ("public.t", "(rec).a.b", "(rec).a.b"),
+        ("public.t", "(arr)[a]", "(arr)[x]"),
+        ("t.t", "t.t.a", "t.t.x"),
+        ("public.t", "postgres.public.t.a", "postgres.public.t.x"),
+    ] {
+        let sql = format!(
+            "CREATE TABLE {table}(id int, a int, t pair, rec nested, arr int[]);
+CREATE INDEX ix ON {table}(id) WHERE {expression} > 0;
+ALTER TABLE {table} RENAME COLUMN a TO x;
+ALTER TABLE {table} RENAME COLUMN t TO y;"
+        );
+        let (out, notes) = extract(&[("schema.sql", sql)], json!({"dialect":"postgresql", "types":["pair","nested"]}));
+        assert!(notes.is_empty(), "{notes}");
+        let key = table.strip_prefix("public.").unwrap_or(table);
+        assert_eq!(
+            constraint(&out, key, "ix").unwrap()["data"]["where"],
+            format!("{expected} > 0"),
+            "{expression}"
+        );
+    }
 }
 
 #[test]

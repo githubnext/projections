@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react'
 import {fieldLines, type ComparisonModel, type FieldLine} from '@githubnext/projections-sdk/kit'
-import {EntityCard, Fact, Facts, Group, Swatch, ValueChange, ValueText} from '@githubnext/projections-sdk/kit/react'
+import {EntityCard, Fact, Facts, Group, Swatch, useDrawnItem, ValueChange, ValueText} from '@githubnext/projections-sdk/kit/react'
 import {OTHER_KIND_WORDS, OTHER_NOTE_KINDS, SEGMENTS, type Segment} from './constants.js'
 import {breakdownOf, drawnChanged, lines, percent, type Breakdown} from './data.js'
 import {StackedBar} from './bar.js'
@@ -233,9 +233,21 @@ export interface TotalsProps {
  */
 export function ProjectTotals({before, after, shows, diff}: TotalsProps) {
   const redrawn = diff && drawnChanged(before, after)
+  // One summary standing for every area, reported as one drawn item: presenting changes where the diff shows any.
+  useDrawnItem(diff && totalsChanged(before, after))
   return (
     <Group title="Whole project" meta="Every area below, added up" padded className="cb-totals">
       <BreakdownBody before={before} after={after} shows={shows} showsChange={diff} redrawn={redrawn} captioned={redrawn} paint={false} />
     </Group>
+  )
+}
+
+/** Whether any total the body draws differs between two revisions: a count, the languages or a kind of other lines. */
+function totalsChanged(before: Breakdown, after: Breakdown): boolean {
+  const counts: readonly Count[] = ['product', 'test', 'other', 'proved', 'mutationChecked', 'propertyTested']
+  return (
+    counts.some(key => before[key] !== after[key]) ||
+    before.languages.join(',') !== after.languages.join(',') ||
+    changedKinds(before, after).length > 0
   )
 }

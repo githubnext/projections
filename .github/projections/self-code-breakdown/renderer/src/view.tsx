@@ -111,7 +111,8 @@ function sections(items: readonly Item[]): [string, Item[]][] {
 
 /**
  * The project's totals as they stand: the diff's After totals; a held pane's own revision's; else each area's counts
- * mixed through its step and added up, so the totals move as the areas they sum do.
+ * as its card shows them, added up, so the totals move as the cards they sum do: a changed area's mixed through its
+ * step, and an added or removed one's in as far as its card has faded in or out (`presence`).
  */
 function shownTotals(
   model: ComparisonModel,
@@ -125,8 +126,15 @@ function shownTotals(
   else if (pane === 'before') return ends.before
   else {
     const areas = model.entities.filter(row => isArea(row.after ?? row.before))
-    return total(areas.map(row => mix(breakdownOf(row.before), breakdownOf(row.after), timeline.local(row.id, progress))))
+    return total(areas.map(row => mix(breakdownOf(row.before), breakdownOf(row.after), towardAfter(row, timeline, progress))))
   }
+}
+
+/** How far a row's counts have gone from Before to After: through its step where it has both, else as it fades. */
+function towardAfter(row: ComparisonModel['entities'][number], timeline: ReturnType<typeof createStagedTimeline>, progress: number) {
+  if (row.before && row.after) return timeline.local(row.id, progress)
+  else if (row.after) return timeline.presence(row.id, progress)
+  else return 1 - timeline.presence(row.id, progress)
 }
 
 /**

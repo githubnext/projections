@@ -141,7 +141,18 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-python/python/projections_python",
             "The Python built-ins' library, with python-public-api's helper",
         ),
-        ("helpers/spring", "../extractors/spring-beans/helper", "The Spring helper source"),
+        (
+            "helpers/java-programs",
+            "../extractors/sdk-java/cmd/publish",
+            // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
+            "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
+        ),
+        (
+            "helpers/java-sdk",
+            "../extractors/sdk-java/extractor/publish",
+            // Interim, until the Java extractor SDK publishes to Maven Central (.decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+            "The Java extractor SDK's jar, which a custom Java extractor runs with (node packages/extractors/sdk-java/scripts/publish.mjs, with a JDK 22 or newer)",
+        ),
         (
             "helpers/dotnet",
             "../extractors/dotnet-support/helper/publish",

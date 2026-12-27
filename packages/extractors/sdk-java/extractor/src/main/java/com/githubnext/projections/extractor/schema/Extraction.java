@@ -131,6 +131,27 @@ public final class Extraction extends JsonRecord {
     }
 
     /**
+     * Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+     * fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an
+     * item. A schema declares its own fields' presentation in its data rules. Part of the digest. Null when it is
+     * absent; otherwise the record's own list, which writes it.
+     */
+    public List<Presentation> presentation() {
+        return list("presentation", Presentation.CODEC);
+    }
+
+    /**
+     * Sets data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the
+     * structured fields a comparison judges: a difference in one is never a change when it is presentation for both
+     * versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. Null
+     * removes it.
+     */
+    public Extraction presentation(List<? extends Presentation> value) {
+        setList("presentation", value, Presentation.CODEC);
+        return this;
+    }
+
+    /**
      * Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
      * extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
      * notice. Part of the digest. Null when it is absent; otherwise the record's own list, which writes it.
@@ -180,6 +201,29 @@ public final class Extraction extends JsonRecord {
     /** Sets data about the extraction as a whole. Null removes it. */
     public Extraction metadata(JsonObject value) {
         set("metadata", value, Codec.OBJECT);
+        return this;
+    }
+
+    /**
+     * The identity claims the projection's <code>correspondence</code> makes, by item ID, which the runner writes when
+     * it applies it: each key an item of the extraction, and each claim one of that item's <code>previousIds</code>.
+     * Comparators match these claims before the item's other <code>previousIds</code>, so a claim the projection
+     * configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like
+     * <code>previousIds</code>. Null when it is absent.
+     */
+    public JsonObject correspondence() {
+        return get("correspondence", Codec.OBJECT);
+    }
+
+    /**
+     * Sets the identity claims the projection's <code>correspondence</code> makes, by item ID, which the runner writes
+     * when it applies it: each key an item of the extraction, and each claim one of that item's
+     * <code>previousIds</code>. Comparators match these claims before the item's other <code>previousIds</code>, so a
+     * claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the
+     * digest, like <code>previousIds</code>. Null removes it.
+     */
+    public Extraction correspondence(JsonObject value) {
+        set("correspondence", value, Codec.OBJECT);
         return this;
     }
 }

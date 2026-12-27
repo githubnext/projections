@@ -1,7 +1,6 @@
 //! python-public-api's behaviour on its fixtures and on small packages, parsed with this machine's Python 3.
 
 use anyhow::Result;
-use projections_extractor_python_api::constants::PYPROJECT;
 use projections_extractor_python_public_api::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::Context;
 use projections_extractor_sdk::testing::{self, golden};
@@ -11,6 +10,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+
+/// The project's manifest.
+const PYPROJECT: &str = "pyproject.toml";
 
 fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").canonicalize().unwrap()
@@ -234,6 +236,67 @@ fn a_revision_without_the_manifest_is_absent_and_runs_nothing() {
 }
 
 #[test]
+fn an_empty_list_of_packages_finds_them_from_the_manifest_so_a_revision_without_it_runs_nothing() {
+    let root = scratch();
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {"root": "lib", "packages": []}});
+    let extraction = testing::extract(&testing::context(&root, definition), collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["lib/pyproject.toml"]));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_revision_before_the_manifest_a_glob_scope_declares_is_absent() {
+    let root = scratch();
+    fs::write(root.join("README.md"), "# Before the package\n").unwrap();
+    // The runner expands the declared globs against the revision: nothing matches them here.
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "api", "definition": {"id": "api", "extractor": ID, "inputs": {}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root,
+            "project": "",
+            "scope": [".projections-scope-matches-nothing"],
+            "declaredScope": ["**/pyproject.toml", "**/*.py"],
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap().with_tools(|call| panic!("{} ran", call.argv[0]));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["pyproject.toml"]));
+    assert_eq!(extraction["entities"], json!([]));
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn named_packages_with_the_manifest_outside_the_scope_fail_rather_than_read_as_absent() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::create_dir_all(root.join("lib/acme")).unwrap();
+    fs::write(root.join("lib/acme/__init__.py"), "X = 1\n").unwrap();
+    // The scope holds the package but not the manifest, so the revision's manifest can't be told missing.
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "api", "definition": {"id": "api", "extractor": ID, "inputs": {"packages": ["acme"]}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root,
+            "project": "",
+            "scope": ["lib"],
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "0".repeat(40), "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap();
+    let error = testing::extract(&cx, collect).unwrap_err();
+    assert!(format!("{error:#}").contains("outside its declared scope"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn an_application_without_a_package_fails_and_names_the_input_that_fixes_it() {
     let root = scratch();
     fs::write(root.join(PYPROJECT), "[project]\nname = \"site\"\n").unwrap();
@@ -326,6 +389,22 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         ("__all__ *= 2", 11),
         ("__all__[0] = 'b'", 11),
         ("if True:\n    __all__.remove('b')", 12),
+        // In a compound statement's own expressions, which run in the module's scope.
+        ("if __all__.pop():\n    pass", 11),
+        ("while __all__.pop():\n    break", 11),
+        ("def _f(x=__all__.pop()):\n    pass", 11),
+        ("def _f(*, x=__all__.pop()):\n    pass", 11),
+        ("@__all__.remove('b') or (lambda f: f)\ndef _f():\n    pass", 11),
+        ("class _K(__all__.pop() and object):\n    pass", 11),
+        ("for _ in __all__.pop():\n    pass", 11),
+        ("for __all__[0] in ['b']:\n    pass", 11),
+        ("with open(__file__) as __all__:\n    pass", 11),
+        ("assert __all__.pop()", 11),
+        // In a loop's or a `with` block's body.
+        ("for _ in range(1):\n    __all__.remove('b')", 12),
+        ("for _ in range(1):\n    pass\nelse:\n    __all__.remove('b')", 14),
+        ("while True:\n    __all__.remove('b')\n    break", 12),
+        ("with open(__file__):\n    __all__.remove('b')", 12),
     ];
     for (change, line) in changes {
         let (names, warnings) = read(change);
@@ -350,6 +429,7 @@ fn a_change_to_all_the_extractor_doesnt_read_makes_it_unknown() {
         "_lazy = (__all__.pop() for _ in range(1))",
         "_own = [__all__ for __all__ in (1, 2)]",
         "_value: __all__.pop() = 0",
+        "def _g(x: __all__.pop() = 0) -> __all__.pop():\n    __all__.clear()",
     ];
     for change in unchanged {
         let (names, warnings) = read(change);
@@ -382,6 +462,12 @@ fn an_interpreter_on_path_inside_the_repository_never_runs() {
     fs::create_dir_all(root.join("bin")).unwrap();
     for name in ["python3", "python", "py", "python3.exe", "python.exe", "py.exe"] {
         fs::write(root.join("bin").join(name), "").unwrap();
+        // Interpreters that could run, which only their place passes over.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(root.join("bin").join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
     }
     let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
     let path = std::env::join_paths([root.join("bin")]).unwrap().into_string().unwrap();
@@ -967,6 +1053,31 @@ fn conditional_all_warns_and_avoids_silently_picking_the_last_branch() {
         aug_warnings.iter().any(|w| w.message.contains("`__all__` is set conditionally")),
         "{aug_warnings:?}"
     );
+
+    // A loop's or a `with` block's body may run partway, never or more than once: what it sets warns, and the names
+    // it binds follow the naming rule.
+    for (block, line) in [
+        ("for _ in range(1):\n    __all__.append('extra')\n", 7),
+        ("while False:\n    __all__ = ['extra']\n", 7),
+        ("with open(__file__):\n    __all__ += ['extra']\n", 7),
+    ] {
+        let (looped, looped_warnings) = run_case(&format!(
+            "__all__ = ['base']\n\ndef base():\n    pass\n\n{block}\ndef extra():\n    pass\n"
+        ));
+        assert_eq!(ids(&looped), ["python:cond", "python:cond.base", "python:cond.extra"], "{block}");
+        assert_eq!(
+            conditional_at(&looped_warnings),
+            Some((Some("cond.py".to_owned()), Some(line))),
+            "{block}"
+        );
+    }
+    let (bound, bound_warnings) = run_case(
+        "import contextlib\n\n\
+         with contextlib.suppress(ImportError):\n    def fast() -> int:\n        return 1\n\n\
+         for _ in range(1):\n    def looped() -> int:\n        return 2\n",
+    );
+    assert_eq!(ids(&bound), ["python:cond", "python:cond.fast", "python:cond.looped"]);
+    assert!(bound_warnings.is_empty(), "{bound_warnings:?}");
 }
 
 fn scratch() -> PathBuf {

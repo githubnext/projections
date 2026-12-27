@@ -213,7 +213,9 @@ its ID under those. When a copy gains or loses a sibling, the default comparator
 pairs it with itself under its other ID: it's unchanged, and only the copy that
 arrived or left is added or removed. Its ID still moved, so reviews and playback
 list it as an unchanged item whose ID changed, with its relationships. A
-projection's own `correspondence` for a package takes the place of these claims.
+projection's own `correspondence` for a package adds to these claims, and the
+default comparator matches it first, so a copy's own claims never join a
+configured rename to another package.
 
 An installed package also records where it was fetched from, `source`, and a
 fingerprint of its hash, `integrity` (see [Sources](#sources)).
@@ -298,7 +300,7 @@ managers read, so those don't show. Add the convention as a stage of your own
 after `graph`, over the [`node-workspace`](../node-workspace/README.md)
 library's default composition: `Dependencies::package` is the workspace package
 an entity is drawn from, its manifest included. The extension is a custom
-extractor: a small Rust program that runs the library's `main` with the default
+extractor: a small Rust program that runs the library's `run` with the default
 composition and your stage. Every package and dependency keeps its ID:
 
 ```rust
@@ -321,7 +323,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_node_workspace::main(|options| defaults(options).after(STAGE_GRAPH, [layers]))
+    projections_extractor_node_workspace::run(|options| defaults(options).after(STAGE_GRAPH, [layers]))
 }
 ```
 

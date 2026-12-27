@@ -44,7 +44,7 @@
     {
       "id": "field-presence",
       "title": "Fields gained, lost and changed",
-      "description": "One link gains an aliases list and its relationship an optional flag, another loses its deprecated flag, and a third changes its transport: a gained field shows only its new value, a lost one only its old value struck, and only the changed one reads old → new.",
+      "description": "One link gains an aliases list and its relationship an optional flag, another loses its deprecated flag, and a third changes its transport: a gained field shows only its new value, a lost one only its old value struck, and only the changed one reads old \u2192 new.",
       "renderer": "graph",
       "before": "fixtures/field-presence-before.json",
       "after": "fixtures/field-presence-after.json"
@@ -76,7 +76,16 @@
       "id": "mass-removal",
       "title": "Reporting retired, 16 reports with it",
       "description": "The reporting service leaves with the 16 reports it ran: a dozen or more siblings removed together fold into one card, 16 reports removed (in the noun the scenario declares for `report`), which opens in place. An analytics service arrives.",
-      "presentation": {"kinds": {"report": {"noun": {"singular": "report", "plural": "reports"}}}},
+      "presentation": {
+        "kinds": {
+          "report": {
+            "noun": {
+              "singular": "report",
+              "plural": "reports"
+            }
+          }
+        }
+      },
       "renderer": "graph",
       "before": "fixtures/mass-removal-before.json",
       "after": "fixtures/mass-removal-after.json"
@@ -85,7 +94,16 @@
       "id": "identical-timeouts",
       "title": "Identical changes, as one group",
       "description": "Twelve CI jobs gain the same 15-minute timeout: the comparison groups them, and the Changes scope draws the group as one card, 12 jobs modified, that opens in place. A job that gains another timeout and drops its matrix, and two whose timeouts move to 15 minutes from different values, stay changes of their own.",
-      "presentation": {"kinds": {"job": {"noun": {"singular": "job", "plural": "jobs"}}}},
+      "presentation": {
+        "kinds": {
+          "job": {
+            "noun": {
+              "singular": "job",
+              "plural": "jobs"
+            }
+          }
+        }
+      },
       "renderer": "graph",
       "before": "fixtures/identical-timeouts-before.json",
       "after": "fixtures/identical-timeouts-after.json"
@@ -94,7 +112,16 @@
       "id": "identical-timeouts-by-task",
       "title": "Identical changes, grouped by a comparator",
       "description": "The same twelve jobs, with a comparator file whose groups section splits them by what they run and says what each group shares: two cards of 6 jobs, each with its summary, drawn from the comparison's own groups.",
-      "presentation": {"kinds": {"job": {"noun": {"singular": "job", "plural": "jobs"}}}},
+      "presentation": {
+        "kinds": {
+          "job": {
+            "noun": {
+              "singular": "job",
+              "plural": "jobs"
+            }
+          }
+        }
+      },
       "renderer": "graph",
       "before": "fixtures/identical-timeouts-before.json",
       "after": "fixtures/identical-timeouts-after.json",
@@ -591,15 +618,30 @@
       "title": "No entities, one revision",
       "description": "What a new projection's starter extractor gives in a repository with no directories yet: the empty state, opened fitted at every width.",
       "renderer": "graph",
-      "extraction": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
+      "extraction": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [],
+        "relationships": []
+      }
     },
     {
       "id": "empty-comparison",
       "title": "No entities on either side",
       "description": "A new projection compared with HEAD before the repository has directories: the empty state on both sides, opened fitted at every width.",
       "renderer": "graph",
-      "before": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []},
-      "after": {"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []}
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [],
+        "relationships": []
+      }
     },
     {
       "renderer": "dag",
@@ -1118,8 +1160,15 @@
       "presentation": {
         "rendererOptions": {
           "metrics": [
-            {"field": "/data/lines", "unit": "lines"},
-            {"field": "/data/tests", "unit": "tests", "icon": "flask-conical"}
+            {
+              "field": "/data/lines",
+              "unit": "lines"
+            },
+            {
+              "field": "/data/tests",
+              "unit": "tests",
+              "icon": "flask-conical"
+            }
           ]
         }
       },
@@ -1127,19 +1176,63 @@
         "protocolVersion": 0,
         "schema": "architecture/v0",
         "entities": [
-          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 1120, "tests": 9}},
-          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+          {
+            "id": "router",
+            "kind": "service",
+            "label": "Request router",
+            "data": {
+              "lines": 1120,
+              "tests": 9
+            }
+          },
+          {
+            "id": "cache",
+            "kind": "store",
+            "label": "Route cache",
+            "data": {
+              "lines": 72
+            }
+          }
         ],
-        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+        "relationships": [
+          {
+            "id": "lookup",
+            "kind": "reads",
+            "from": "router",
+            "to": "cache"
+          }
+        ]
       },
       "after": {
         "protocolVersion": 0,
         "schema": "architecture/v0",
         "entities": [
-          {"id": "router", "kind": "service", "label": "Request router", "data": {"lines": 837, "tests": 14}},
-          {"id": "cache", "kind": "store", "label": "Route cache", "data": {"lines": 72}}
+          {
+            "id": "router",
+            "kind": "service",
+            "label": "Request router",
+            "data": {
+              "lines": 837,
+              "tests": 14
+            }
+          },
+          {
+            "id": "cache",
+            "kind": "store",
+            "label": "Route cache",
+            "data": {
+              "lines": 72
+            }
+          }
         ],
-        "relationships": [{"id": "lookup", "kind": "reads", "from": "router", "to": "cache"}]
+        "relationships": [
+          {
+            "id": "lookup",
+            "kind": "reads",
+            "from": "router",
+            "to": "cache"
+          }
+        ]
       }
     },
     {
@@ -1980,7 +2073,14 @@
       "description": "A recessed band groups the systems each component reaches. Hover a disc to see its name.",
       "before": "fixtures/go-request-flows-before.json",
       "after": "fixtures/go-request-flows-after.json",
-      "presentation": {"mode": "diff", "rendererOptions": {"source": true, "runsIn": true, "reaches": true}}
+      "presentation": {
+        "mode": "diff",
+        "rendererOptions": {
+          "source": true,
+          "runsIn": true,
+          "reaches": true
+        }
+      }
     },
     {
       "renderer": "architecture",
@@ -2032,6 +2132,14 @@
     },
     {
       "renderer": "infrastructure",
+      "id": "crd-int64-maximum",
+      "title": "Kubernetes: a CRD field's bound takes int64's range",
+      "description": "A CustomResourceDefinition read by kubernetes-resources: a job's priority, an int64, raises its maximum from 1000 to 9223372036854775807, past JavaScript's safe-integer range, so the extraction writes it as an exact number, and its timeout's maximum rises from 3600 to 86400. The card lists both changes with their exact old and new values.",
+      "before": "fixtures/crd-int64-before.json",
+      "after": "fixtures/crd-int64-after.json"
+    },
+    {
+      "renderer": "infrastructure",
       "id": "terraform-plan-snapshot",
       "title": "Terraform: one revision's plan",
       "description": "A single extraction: each resource's type, with the action its plan takes.",
@@ -2046,10 +2154,34 @@
       "after": "fixtures/npm-workspace-v3.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2062,10 +2194,34 @@
       "after": "fixtures/npm-sources-after.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2078,10 +2234,34 @@
       "after": "fixtures/npm-workspace-api-version.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2254,10 +2434,34 @@
       "after": "fixtures/npm-workspace-v2.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2270,10 +2474,34 @@
       "after": "fixtures/npm-bundler-rspack.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2286,10 +2514,34 @@
       "after": "fixtures/npm-bundler-cleanup.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2301,10 +2553,34 @@
       "extraction": "fixtures/npm-workspace-v2.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2317,10 +2593,34 @@
       "after": "fixtures/large-workspace-after.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "peerDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "peerDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2357,9 +2657,27 @@
       "after": "fixtures/python-workspace-2026.json",
       "presentation": {
         "kinds": {
-          "dependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "optionalDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "dependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "optionalDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2372,8 +2690,20 @@
       "after": "fixtures/bundler-rails-7.1.4.json",
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2386,9 +2716,27 @@
       "after": "fixtures/composer-storefront-2025.json",
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}},
-          "replaces": {"fields": {"version": {"phrase": "replaces"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "replaces": {
+            "fields": {
+              "version": {
+                "phrase": "replaces"
+              }
+            }
+          }
         }
       }
     },
@@ -2405,29 +2753,72 @@
             "id": "project-root",
             "kind": "project",
             "label": "Gemfile",
-            "data": {"bundler": "2.6.9", "path": ".", "platforms": ["ruby", "x86_64-linux"], "ruby": "3.4.4p34"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock"}]
+            "data": {
+              "bundler": "2.6.9",
+              "path": ".",
+              "platforms": ["ruby", "x86_64-linux"],
+              "ruby": "3.4.4p34"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock"
+              }
+            ]
           },
           {
             "id": "package:rails",
             "kind": "package",
             "label": "rails",
-            "data": {"source": "https://rubygems.org/", "version": "8.0.2"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 10}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "8.0.2"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 10
+                }
+              }
+            ]
           },
           {
             "id": "package:puma",
             "kind": "package",
             "label": "puma",
-            "data": {"source": "https://rubygems.org/", "version": "6.6.0"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 20}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "6.6.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 20
+                }
+              }
+            ]
           },
           {
             "id": "package:rack",
             "kind": "package",
             "label": "rack",
-            "data": {"source": "https://rubygems.org/", "version": "3.1.14"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 30}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "3.1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 30
+                }
+              }
+            ]
           }
         ],
         "relationships": [
@@ -2437,7 +2828,15 @@
             "from": "project-root",
             "to": "package:rails",
             "data": {},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 50
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:project-root:package%3Apuma",
@@ -2445,7 +2844,15 @@
             "from": "project-root",
             "to": "package:puma",
             "data": {},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 50
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Apuma:package%3Arack",
@@ -2453,11 +2860,23 @@
             "from": "package:puma",
             "to": "package:rack",
             "label": ">= 3",
-            "data": {"version": ">= 3"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 21}}]
+            "data": {
+              "version": ">= 3"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 21
+                }
+              }
+            ]
           }
         ],
-        "metadata": {"lockfile": "Gemfile.lock"}
+        "metadata": {
+          "lockfile": "Gemfile.lock"
+        }
       },
       "after": {
         "protocolVersion": 0,
@@ -2467,29 +2886,72 @@
             "id": "project-root",
             "kind": "project",
             "label": "Gemfile",
-            "data": {"bundler": "2.6.9", "path": ".", "platforms": ["ruby", "x86_64-linux"], "ruby": "3.4.13"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock"}]
+            "data": {
+              "bundler": "2.6.9",
+              "path": ".",
+              "platforms": ["ruby", "x86_64-linux"],
+              "ruby": "3.4.13"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock"
+              }
+            ]
           },
           {
             "id": "package:rails",
             "kind": "package",
             "label": "rails",
-            "data": {"source": "https://rubygems.org/", "version": "8.0.2"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 10}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "8.0.2"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 10
+                }
+              }
+            ]
           },
           {
             "id": "package:puma",
             "kind": "package",
             "label": "puma",
-            "data": {"source": "https://rubygems.org/", "version": "6.6.0"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 20}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "6.6.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 20
+                }
+              }
+            ]
           },
           {
             "id": "package:rack",
             "kind": "package",
             "label": "rack",
-            "data": {"source": "https://rubygems.org/", "version": "3.1.14"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 30}}]
+            "data": {
+              "source": "https://rubygems.org/",
+              "version": "3.1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 30
+                }
+              }
+            ]
           }
         ],
         "relationships": [
@@ -2499,7 +2961,15 @@
             "from": "project-root",
             "to": "package:rails",
             "data": {},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 50
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:project-root:package%3Apuma",
@@ -2507,7 +2977,15 @@
             "from": "project-root",
             "to": "package:puma",
             "data": {},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 50}}]
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 50
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Apuma:package%3Arack",
@@ -2515,16 +2993,40 @@
             "from": "package:puma",
             "to": "package:rack",
             "label": ">= 3",
-            "data": {"version": ">= 3"},
-            "evidence": [{"kind": "lockfile", "source": "Gemfile.lock", "location": {"line": 21}}]
+            "data": {
+              "version": ">= 3"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "Gemfile.lock",
+                "location": {
+                  "line": 21
+                }
+              }
+            ]
           }
         ],
-        "metadata": {"lockfile": "Gemfile.lock"}
+        "metadata": {
+          "lockfile": "Gemfile.lock"
+        }
       },
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}},
-          "devDependencies": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          },
+          "devDependencies": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2537,7 +3039,13 @@
       "after": "fixtures/go-cli-2025.json",
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2550,7 +3058,13 @@
       "after": "fixtures/mix-phoenix-1.7.18.json",
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2563,7 +3077,13 @@
       "after": "fixtures/mix-phoenix-1.7.18-jason-1.4.json",
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2580,36 +3100,92 @@
             "id": "project-root",
             "kind": "project",
             "label": "shop",
-            "data": {"path": ".", "version": "0.1.0"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "path": ".",
+              "version": "0.1.0"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "package:bandit",
             "kind": "package",
             "label": "bandit",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.5.7"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.5.7"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "package:phoenix",
             "kind": "package",
             "label": "phoenix",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.7.18"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.7.18"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "package:plug",
             "kind": "package",
             "label": "plug",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.16.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 12}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.16.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 12
+                }
+              }
+            ]
           },
           {
             "id": "package:telemetry",
             "kind": "package",
             "label": "telemetry",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.3.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 16}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.3.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 16
+                }
+              }
+            ]
           }
         ],
         "relationships": [
@@ -2619,8 +3195,15 @@
             "from": "project-root",
             "to": "package:bandit",
             "label": "~> 1.5",
-            "data": {"version": "~> 1.5"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "version": "~> 1.5"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "depends-on:project-root:package%3Aphoenix",
@@ -2628,8 +3211,15 @@
             "from": "project-root",
             "to": "package:phoenix",
             "label": "~> 1.7",
-            "data": {"version": "~> 1.7"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "version": "~> 1.7"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Abandit:package%3Aplug",
@@ -2637,8 +3227,18 @@
             "from": "package:bandit",
             "to": "package:plug",
             "label": "~> 1.14",
-            "data": {"version": "~> 1.14"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "version": "~> 1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Abandit:package%3Atelemetry",
@@ -2646,8 +3246,18 @@
             "from": "package:bandit",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aphoenix:package%3Aplug",
@@ -2655,8 +3265,18 @@
             "from": "package:phoenix",
             "to": "package:plug",
             "label": "~> 1.14",
-            "data": {"version": "~> 1.14"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "version": "~> 1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aphoenix:package%3Atelemetry",
@@ -2664,8 +3284,18 @@
             "from": "package:phoenix",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aplug:package%3Atelemetry",
@@ -2673,11 +3303,23 @@
             "from": "package:plug",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 12}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 12
+                }
+              }
+            ]
           }
         ],
-        "metadata": {"lockfile": "mix.lock"}
+        "metadata": {
+          "lockfile": "mix.lock"
+        }
       },
       "after": {
         "protocolVersion": 0,
@@ -2687,36 +3329,92 @@
             "id": "project-root",
             "kind": "project",
             "label": "shop",
-            "data": {"path": ".", "version": "0.1.0"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "path": ".",
+              "version": "0.1.0"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "package:bandit",
             "kind": "package",
             "label": "bandit",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.5.7"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.5.7"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "package:phoenix",
             "kind": "package",
             "label": "phoenix",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.7.18"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.7.18"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "package:plug",
             "kind": "package",
             "label": "plug",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.16.1"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 12}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.16.1"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 12
+                }
+              }
+            ]
           },
           {
             "id": "package:telemetry",
             "kind": "package",
             "label": "telemetry",
-            "data": {"managers": ["mix"], "source": "hexpm", "version": "1.3.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 16}}]
+            "data": {
+              "managers": ["mix"],
+              "source": "hexpm",
+              "version": "1.3.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 16
+                }
+              }
+            ]
           }
         ],
         "relationships": [
@@ -2726,8 +3424,15 @@
             "from": "project-root",
             "to": "package:bandit",
             "label": "~> 1.5",
-            "data": {"version": "~> 1.5"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "version": "~> 1.5"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "depends-on:project-root:package%3Aphoenix",
@@ -2735,8 +3440,15 @@
             "from": "project-root",
             "to": "package:phoenix",
             "label": "~> 1.7",
-            "data": {"version": "~> 1.7"},
-            "evidence": [{"kind": "manifest", "source": "mix.exs"}]
+            "data": {
+              "version": "~> 1.7"
+            },
+            "evidence": [
+              {
+                "kind": "manifest",
+                "source": "mix.exs"
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Abandit:package%3Aplug",
@@ -2744,8 +3456,18 @@
             "from": "package:bandit",
             "to": "package:plug",
             "label": "~> 1.14",
-            "data": {"version": "~> 1.14"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "version": "~> 1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Abandit:package%3Atelemetry",
@@ -2753,8 +3475,18 @@
             "from": "package:bandit",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 2}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 2
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aphoenix:package%3Aplug",
@@ -2762,8 +3494,18 @@
             "from": "package:phoenix",
             "to": "package:plug",
             "label": "~> 1.14",
-            "data": {"version": "~> 1.14"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "version": "~> 1.14"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aphoenix:package%3Atelemetry",
@@ -2771,8 +3513,18 @@
             "from": "package:phoenix",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 9}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 9
+                }
+              }
+            ]
           },
           {
             "id": "depends-on:package%3Aplug:package%3Atelemetry",
@@ -2780,15 +3532,33 @@
             "from": "package:plug",
             "to": "package:telemetry",
             "label": "~> 0.4 or ~> 1.0",
-            "data": {"version": "~> 0.4 or ~> 1.0"},
-            "evidence": [{"kind": "lockfile", "source": "mix.lock", "location": {"line": 12}}]
+            "data": {
+              "version": "~> 0.4 or ~> 1.0"
+            },
+            "evidence": [
+              {
+                "kind": "lockfile",
+                "source": "mix.lock",
+                "location": {
+                  "line": 12
+                }
+              }
+            ]
           }
         ],
-        "metadata": {"lockfile": "mix.lock"}
+        "metadata": {
+          "lockfile": "mix.lock"
+        }
       },
       "presentation": {
         "kinds": {
-          "depends-on": {"fields": {"version": {"phrase": "requires"}}}
+          "depends-on": {
+            "fields": {
+              "version": {
+                "phrase": "requires"
+              }
+            }
+          }
         }
       }
     },
@@ -2835,9 +3605,24 @@
       "description": "A toolset arrives with 11 tools, every one requiring the repo scope, among eight unchanged toolsets of the GitHub MCP Server: each toolset's tools that share their scopes wrap into a block, whose routes run as one.",
       "presentation": {
         "kinds": {
-          "tool": {"noun": {"singular": "tool", "plural": "tools"}},
-          "toolset": {"noun": {"singular": "toolset", "plural": "toolsets"}},
-          "scope": {"noun": {"singular": "OAuth scope", "plural": "OAuth scopes"}}
+          "tool": {
+            "noun": {
+              "singular": "tool",
+              "plural": "tools"
+            }
+          },
+          "toolset": {
+            "noun": {
+              "singular": "toolset",
+              "plural": "toolsets"
+            }
+          },
+          "scope": {
+            "noun": {
+              "singular": "OAuth scope",
+              "plural": "OAuth scopes"
+            }
+          }
         }
       },
       "renderer": "graph",
@@ -2871,6 +3656,14 @@
       "description": "Senders in one package, each speaking a channel below, beside a taller gateway package laid out on its own: the senders' runs keep tracks of their own.",
       "renderer": "architecture",
       "extraction": "fixtures/boundary-transports.json"
+    },
+    {
+      "renderer": "architecture",
+      "id": "long-module-names",
+      "title": "Long qualified module names",
+      "description": "Modules named as .NET assemblies (Storefront.Plugin.Recommendations.SearchAssistant) and Gradle projects (storefront-docker-compose-service-connections): the unchanged ones collapse into compact cards whose names wrap at their dots and hyphens before they are cut, and the changed one's boundary is as wide as its heading.",
+      "before": "fixtures/long-module-names-before.json",
+      "after": "fixtures/long-module-names-after.json"
     },
     {
       "id": "scheduled-task-labels",

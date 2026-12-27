@@ -55,6 +55,9 @@ pub const MISSING: &str = "This Projections CLI has no copy of the Swift extract
                            extractor run with `swift run`. Install a release of Projections, or build the CLI from its \
                            checkout";
 
+/// The option that runs what was built before, in the build directory the command names or SwiftPM's default.
+const SKIP_BUILD: &str = "--skip-build";
+
 /// The options that name SwiftPM's build directory.
 const SCRATCH_OPTIONS: [&str; 2] = ["--scratch-path", "--build-path"];
 
@@ -164,18 +167,21 @@ fn own_options(argv: &[String]) -> &[String] {
 }
 
 /// `argv` with SwiftPM's build directory named `directory`, right after `run`, unless SwiftPM's own options name one
-/// ([`SCRATCH_OPTIONS`]; an argument after the executable's name or `--` is the executable's). Any argv that doesn't
+/// ([`SCRATCH_OPTIONS`]) or skip the build ([`SKIP_BUILD`]); an argument after the executable's name or `--` is the
+/// executable's. Any argv that doesn't
 /// run a package ([`runs_package`]) as it is.
 pub fn scratch_path<'a>(argv: &'a [String], directory: &str) -> Cow<'a, [String]> {
     if !runs_package(argv) {
         return Cow::Borrowed(argv);
     }
-    let named = own_options(argv).iter().any(|argument| {
+    let options = own_options(argv);
+    let named = options.iter().any(|argument| {
         SCRATCH_OPTIONS
             .iter()
             .any(|option| argument == option || argument.starts_with(&format!("{option}=")))
     });
-    if named {
+    // A run that skips the build runs what an earlier build left in the package's own build directory.
+    if named || options.iter().any(|argument| argument == SKIP_BUILD) {
         return Cow::Borrowed(argv);
     }
     let mut argv = argv.to_vec();
@@ -209,6 +215,7 @@ mod tests {
         for written in [
             argv(&["swift", "run", "--scratch-path", "own", "Extract"]),
             argv(&["swift", "run", "--build-path=own"]),
+            argv(&["swift", "run", "--skip-build", "--package-path", "p", "Extract"]),
             argv(&["swift", "extract.swift"]),
             argv(&["/opt/swift/bin/swift", "run"]),
             argv(&["python3", "extract.py"]),

@@ -24,10 +24,10 @@
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: directory) }
             // A link to a tool, not a script written here: one being written can't run while a tool another test
-            // starts holds it open (ETXTBSY).
+            // starts holds it open (ETXTBSY). Named as its target is, which a multi-call coreutils reads.
             try FileManager.default.createSymbolicLink(
-                atPath: directory.appendingPathComponent("tool").path, withDestinationPath: "/bin/echo")
-            let output = try request.run(ToolCommand("./tool", ["here"], workingDirectory: directory.path))
+                atPath: directory.appendingPathComponent("echo").path, withDestinationPath: "/bin/echo")
+            let output = try request.run(ToolCommand("./echo", ["here"], workingDirectory: directory.path))
             #expect(output.standardOutput == "here\n")
         }
 

@@ -1,0 +1,66 @@
+import Foundation
+import Testing
+
+@testable import ProjectionsExtractor
+
+@Suite struct SubjectTests {
+    /// A revision on disk holding `files`, and a request for it.
+    func revision(_ files: [String], extra: JSONObject = [:]) throws -> (Request, URL) {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        for file in files {
+            let path = root.appendingPathComponent(file)
+            try FileManager.default.createDirectory(
+                at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: path)
+        }
+        return (try Request(data: request(root: root.path, extra: extra)), root)
+    }
+
+    @Test func listsFilesInByteOrderAndTellsCanonicallyEquivalentNamesApart() throws {
+        let (request, root) = try revision(["b.txt", "a/\u{E9}.txt", "A.txt"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try request.files() == ["A.txt", "a/\u{E9}.txt", "b.txt"])
+        #expect(try request.subjectExists("a"))
+        #expect(try request.subjectMatches("**/*.txt"))
+        #expect(try !request.subjectExists("a/e\u{301}.txt"))
+        let finished = try request.finish(Extraction())
+        #expect(finished.presence == .present)
+        #expect(finished.missingInputs == nil)
+    }
+
+    @Test func reportsAnAbsentSubjectAndRefusesItsItems() throws {
+        let (request, root) = try revision(["README.md"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try !request.subjectMatches("*.swift"))
+        #expect(try request.finish(Extraction()).missingInputs == ["*.swift"])
+        #expect(throws: ProtocolError.self) {
+            try request.finish(Extraction(entities: [Entity(id: "a", kind: "k", label: "A")]))
+        }
+    }
+
+    @Test func matchesGlobsInTimeLinearInThePath() {
+        let glob = String(repeating: "*a", count: 40) + "b"
+        let path = Array(String(repeating: "a", count: 4000).utf8)
+        let started = Date()
+        #expect(ScopeGlob.matcher(glob)?(path) == false)
+        #expect(!AnchorGlob(glob).matches(String(repeating: "a", count: 4000)))
+        #expect(Date().timeIntervalSince(started) < 10)
+    }
+
+    @Test func refusesAnAnchorOutsideTheProject() throws {
+        for anchor in ["/etc", "../x", "a/../../b", " "] {
+            #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorName(anchor, glob: false) }
+        }
+        #expect(try Subject.anchorName("./a/", glob: false) == "a")
+        #expect(try Subject.anchorName(".", glob: false) == "")
+    }
+
+    @Test func namesWhatWindowsCannotCreate() {
+        for name in ["a/CON.txt", "lpt1", "a:b", "dot.", "COM\u{B9}.log", "tab\tname"] {
+            #expect(WindowsNames.refused(name), "\(name)")
+        }
+        for name in ["console.txt", "COM10", "a/b.c"] {
+            #expect(!WindowsNames.refused(name), "\(name)")
+        }
+    }
+}

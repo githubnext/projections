@@ -1,0 +1,62 @@
+#if !os(Windows)
+    import Foundation
+    import Testing
+
+    @testable import ProjectionsExtractor
+
+    @Suite struct ToolTests {
+        let request: Request
+
+        init() throws {
+            request = try Request(
+                data: ProjectionsExtractorTests.request(root: FileManager.default.temporaryDirectory.path))
+        }
+
+        @Test func runsATool() throws {
+            let output = try request.run(
+                ToolCommand("sh", ["-c", "printf out; printf err >&2"], standardInput: Data("in".utf8)))
+            #expect(output.standardOutput == "out")
+            #expect(output.standardError == "err")
+        }
+
+        @Test func saysHowAToolEndedAndNeverWhatItWasGiven() {
+            #expect {
+                try request.run(ToolCommand("sh", ["-c", "echo s3cr3t >&2; exit 3"], purpose: "Reading\n  it"))
+            } throws: { error in
+                let summary = Failures.summary(of: error, .sdk)
+                return summary == "Reading it failed: sh exited with exit code 3" && "\(error)".contains("s3cr3t")
+            }
+            #expect {
+                try request.run(ToolCommand("sh", ["-c", "kill -s KILL $$"]))
+            } throws: { error in
+                (error as? ToolError)?.reason == .stopped(signal: "SIGKILL")
+            }
+            #expect {
+                try request.run(ToolCommand("no-such-tool-anywhere"))
+            } throws: { error in
+                (error as? ToolError)?.reason == .notStarted
+            }
+        }
+
+        @Test func boundsWhatAToolWrites() {
+            #expect {
+                try request.run(ToolCommand("sh", ["-c", "printf abc"], maxStandardOutput: 2))
+            } throws: { error in
+                (error as? ToolError)?.reason
+                    == .outputTooLarge(limit: 2, written: 3, extractionLimit: Contract.defaultStdout)
+            }
+        }
+
+        @Test func keepsTheEndOfStderrFromALineStart() {
+            let text = ToolRunner.end("first line\nsecond line\nthird", 12)
+            #expect(text == Limits.omitted + "third")
+        }
+
+        @Test func refusesAnUntrustedRun() throws {
+            var json = try JSONValue.parse(ProjectionsExtractorTests.request()).objectValue ?? [:]
+            json["capabilities"] = ["trusted": false, "network": false]
+            let untrusted = try Request(json: JSONValue.object(json).json)
+            #expect(throws: ProtocolError.self) { try untrusted.run("true") }
+        }
+    }
+#endif

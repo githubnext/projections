@@ -1,0 +1,144 @@
+---
+description: The Swift extractor SDK (Swift 6.4, Foundation alone), its conformance driver and tests, built with SwiftPM
+---
+
+# The Swift extractor SDK
+
+`ProjectionsExtractor`, the extractor SDK for Swift, is being built in slices
+([#1787](https://github.com/githubnext/projections/issues/1787), the plan in
+[extractor SDKs](../../../docs/design/proposals/extractor-sdks.md)). It needs
+Swift 6.4 or newer, on Linux, macOS or Windows, and depends on Foundation alone.
+It passes the `core` tier of the
+[conformance suite](../../../docs/contracts/extractors.md#conformance)
+(`.sdks/swift.yaml`; the cases Swift rules out are declared in
+[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). It isn't published yet.
+Why it is built this way is
+[decision 0087](../../../.decisions/0087-swift-sdk-foundation-alone.md).
+
+```swift
+import ProjectionsExtractor
+
+@main
+struct Packages {
+    static func main() {
+        Extractor.run { request in
+            var extraction = Extraction()
+            for path in try request.files() where path.hasSuffix("Package.swift") {
+                extraction.entities.append(Entity(id: "package:\(path)", kind: "package", label: path))
+            }
+            return extraction
+        }
+    }
+}
+```
+
+An error the extractor doesn't catch is reported in the SDK's words alone: a
+pull request or CI artifact shows which stage failed, how a tool `Request.run`
+ran ended, or the error's type
+(`The extractor failed with Packages.ManifestError`), and the whole error is in
+the run's log, never its message, which can hold a tool's output or a secret.
+**To share why, throw `Extractor.fail` with a reason in your own words**,
+keeping tool output and secrets out of it:
+`throw Extractor.fail("No Package.swift in the project: set inputs.package")`.
+`Extractor.run(summaries: .messages)` designates your errors' messages for
+output instead: you are then responsible for none of them holding a tool's
+output or a secret, and a tool's error still says only the SDK's words. Either
+way, a tool run with a `ToolCommand.purpose`, what the extractor was doing in
+your words, leads the summary with it
+(`Reading the package failed: swift exited with exit code 1`).
+
+## Swift versions and platforms
+
+The SDK needs Swift 6.4, the oldest toolchain swift.org still supports on Linux,
+macOS and Windows: it publishes patch releases for the newest release series
+alone (6.3's last, 6.3.3, came before 6.4.0). Its package's tools version is
+6.4, it builds in the Swift 6 language mode with strict concurrency checking,
+and CI builds and tests it on 6.4. On macOS that is Xcode 27, or swift.org's
+toolchain.
+
+## Installing
+
+The SDK isn't published yet. Until it is, depend on it by path from a checkout
+of this repository:
+
+```swift
+// swift-tools-version: 6.4
+import PackageDescription
+
+let package = Package(
+    name: "my-extractor",
+    dependencies: [.package(path: "../projections/packages/extractors/sdk-swift")],
+    targets: [
+        .executableTarget(
+            name: "MyExtractor",
+            dependencies: [.product(name: "ProjectionsExtractor", package: "sdk-swift")]
+        )
+    ]
+)
+```
+
+## The API
+
+- The entry point: `Extractor.run` reads the request on stdin, runs your
+  extractor and [publishes](../../../docs/contracts/extractor-result.md) its
+  extraction (finished: items checked and in order, the subject's presence
+  filled in, the warnings beside it) or failure report to the file the request
+  names, or else to stdout, and exits; your program's own `main` calls it
+  ([0075](../../../.decisions/0075-run-and-extract-entry-names.md)).
+  `Extractor.run(request:)` runs one on a request you give and returns what it
+  wrote, as a test does. `Extractor.fail` makes the `ExtractorFailure` to throw,
+  and `Extractor.log` writes diagnostics to stderr, the run's log.
+- `Request`: the request's accessors (`root`, `project`, `definition`, `inputs`,
+  `checkout`, `cacheDirectory`, `trusted`; `message`, the request as the
+  protocol's types read it), the revision's files (`files()`), the subject's
+  anchors (`subjectExists`, `subjectMatches`), warnings (`warn`, `Diagnostic`),
+  the extraction finished and written (`finish`, `encode`), and tools run
+  without a shell with bounded output (`run`, `ToolCommand`, `ToolOutput`,
+  `ToolError`), after checking trust. A commit the runner gives as Git objects,
+  with nothing on disk (`repository.mode` `git-objects`), is listed from its
+  tree, and `Request.root` says the request has no `repository.root`.
+- The protocol's types: `Extraction`, `Entity`, `Relationship`, `Evidence`,
+  `ExtractorRequest` and the rest, generated as `Codable` structs. Decoding is
+  lenient: a field this SDK doesn't know is kept in `unknownFields` and written
+  back, so a newer runner's request is read and a document is written as it was
+  read. An enum is an extensible string type (`Confidence.derived`, or any other
+  value a newer schema gives), and a field that may be absent or null is a
+  double optional, nil when absent and `.some(nil)` when null.
+- Each domain schema's kinds, what their `data` holds, and a factory per kind:
+  `try Database.column(id:label:data:)` with a `Database.ColumnData`, or
+  `API.method(id:label:data:)`.
+- JSON: `JSONValue`, `JSONObject` (which keeps its members in order) and
+  `JSONNumber` (which keeps the number as written), read strictly (a member
+  named twice is refused, as the Engine refuses it) and written as JavaScript
+  writes them. Swift compares strings by canonical equivalence, so the SDK
+  compares paths and IDs by their code units instead, as the Engine and the file
+  system do.
+- `Pipeline` and `Stage`: named stages over a context of your own type, so a
+  reader written in plain Swift slots in as a stage. A stage's error is a
+  `StageError` naming it.
+- `Contract`: the contract's constants (`Contract.protocolVersion`,
+  `Contract.maxWarnings`).
+
+An error that wraps another conforms to `ChainedError` (its `underlyingError`),
+as the SDK's own do, and so does Foundation's `NSError` with an
+`NSUnderlyingErrorKey`: a failure's summary follows the chain, and the run's log
+shows every error in it.
+
+## Generated and hand-written
+
+`tools/sdkgen` generates `Sources/ProjectionsExtractor/Generated/` from the SDK
+contract ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the
+published schemas: the constants, the shared messages, the token estimator's
+weight tables, the protocol's types and each domain schema's. Don't edit them;
+`tools fix --only sdkgen` regenerates them. Everything else is written by hand.
+`Conformance/` is the suite's driver, a package of its own that uses the SDK
+through its public API alone, and `Tests/` the SDK's own tests.
+
+## Building and testing
+
+`swift build` and `swift test` (Swift Testing, which the toolchain includes)
+build and test it, with no package to fetch. `tools check --only swift` builds
+it with its tests and every warning an error, builds the conformance driver, and
+holds the sources to `swift format lint`, as `.swift-format` configures it;
+`tools test packages/extractors/sdk-swift` runs its tests, and
+`tools test sdk-conformance` the suite. CI does all three on Linux and macOS.

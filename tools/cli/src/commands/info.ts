@@ -143,6 +143,9 @@ function generatedBy(generator: ReturnType<typeof generatorFor>, marked: boolean
     : (false as const)
 }
 
+/** The kinds of unit whose tests `tools test` runs with their own toolchain's runner. */
+const ownRunners = new Set<string>(['go', 'dotnet', 'java', 'swift'])
+
 export function explainReport(root: string, target: string) {
   const path = relativeTo(root, target).replace(/^\.\//u, '').replace(/\/$/u, '')
   const units = loadUnits(root)
@@ -165,7 +168,7 @@ export function explainReport(root: string, target: string) {
   if (unit) {
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.kinds.includes('crate')) tests.push(`${TOOLS} test ${unit.path} --rust`)
-    if (unit.kinds.includes('go') || unit.kinds.includes('dotnet') || unit.kinds.includes('java')) tests.push(`${TOOLS} test ${unit.path}`)
+    if (unit.kinds.some(each => ownRunners.has(each))) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.scripts.includes('test:browser')) tests.push(`${TOOLS} test ${unit.path} --browser chromium-desktop`)
   }
   return {

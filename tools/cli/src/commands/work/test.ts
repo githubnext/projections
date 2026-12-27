@@ -128,6 +128,11 @@ function javaTests(unit: Unit, filter: string | undefined): Run[] {
   ]
 }
 
+/** A Swift package's tests (`swift test`), those whose name matches `filter`. */
+function swiftTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {argv: ['swift', 'test', ...(filter === undefined ? [] : ['--filter', filter])], cwd: unit.path}}
+}
+
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
 export const SDK_CONFORMANCE = 'sdk-conformance'
 
@@ -293,6 +298,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('java')).flatMap(unit => javaTests(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('swift')).map(unit => swiftTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
@@ -301,6 +307,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
     if (unit.kinds.includes('java') && !options.coverage) runs.push(...javaTests(unit, filter))
+    if (unit.kinds.includes('swift') && !options.coverage) runs.push(swiftTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -330,9 +337,11 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   runs.push(...cases)
   if (
     options.coverage &&
-    targets.some(unit => unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java'))
+    targets.some(unit =>
+      unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'swift'),
+    )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET and Java tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java and Swift tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

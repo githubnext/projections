@@ -116,7 +116,7 @@ export const generators: Generator[] = [
   {
     name: 'sdkgen',
     description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust, .NET and Java SDKs, the protocol's and domain schemas' types (Go's structs, Rust's schema module, Python's TypedDicts, C# classes, Java records over JSON), and the concept table in the extractor contract",
+      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of every SDK, the protocol's and domain schemas' types (Go and Swift structs, Rust's schema module, Python's TypedDicts, C# classes, Java records), and the concept table in the extractor contract",
     outputs: [
       'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
@@ -147,6 +147,8 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java',
       'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/*.java',
       'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/*.java',
+      'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/*.swift',
+      'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/Domains/*.swift',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

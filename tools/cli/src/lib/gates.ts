@@ -7,6 +7,7 @@ import {decisionProblems} from './decisions.ts'
 import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
 import {goPlan} from './go-modules.ts'
 import {javaPlan} from './java.ts'
+import {swiftPlan} from './swift.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
@@ -285,6 +286,12 @@ export const gates: Gate[] = [
     fast: true,
     description: 'Java projects compile for Java 17, every lint an error; the Maven repository packs and proves (npm run check:java)',
     plan: javaPlan,
+  },
+  {
+    name: 'swift',
+    fast: true,
+    description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
+    plan: swiftPlan,
   },
   {
     name: 'build',

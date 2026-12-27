@@ -36,15 +36,46 @@ export function fragmentPullRequest(file: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number.parseInt(match[1], decimalRadix)
 }
 
-/** Inline code spans (`#123`), whose text cites nothing. */
-const codeSpans = /(\x60+)[^\x60]*\1/gu
+const backtick = '\x60'
+
+/** The length of the run of backticks at `index` in `line`. */
+function backtickRun(line: string, index: number): number {
+  let end = index
+  while (line[end] === backtick) end += 1
+  return end - index
+}
+
+/**
+ * `line` without its inline code spans (`#123`, ``a`#1``), whose text cites nothing. As in CommonMark, a span opens
+ * with a run of backticks and closes at the next run of exactly as many; a run that never closes is text.
+ */
+export function withoutCodeSpans(line: string): string {
+  let text = ''
+  let index = 0
+  while (index < line.length) {
+    const open = backtickRun(line, index)
+    if (open === 0) {
+      text += line[index] ?? ''
+      index += 1
+      continue
+    }
+    let close = index + open
+    while (close < line.length && backtickRun(line, close) !== open) close += Math.max(backtickRun(line, close), 1)
+    if (close < line.length) index = close + open
+    else {
+      text += line.slice(index, index + open)
+      index += open
+    }
+  }
+  return text
+}
 
 /**
  * The pull request an entry names: its fragment's, if the fragment is named for one, else the first it cites (#271)
  * outside inline code.
  */
 export function entryPullRequest(file: string, line: string): number | undefined {
-  const cited = /(?<![\w/&])#(\d+)\b/u.exec(line.replaceAll(codeSpans, ''))?.[1]
+  const cited = /(?<![\w/&])#(\d+)\b/u.exec(withoutCodeSpans(line))?.[1]
   return fragmentPullRequest(file) ?? (cited === undefined ? undefined : Number.parseInt(cited, decimalRadix))
 }
 

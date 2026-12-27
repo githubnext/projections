@@ -350,7 +350,7 @@ test("an entry thanks its pull request's outside author, and no one for the team
         '20.md': fragment('fixes', '- **Outside** (#20).', '  - A detail.', '- **Second** (#20).'),
         '21.md': fragment('fixes', '- **Team** (#21).'),
         'slug.md': fragment('fixes', '- **Slug** (#30, reported in #4).'),
-        'code.md': fragment('fixes', '- **Colors accept `#123` and ``#124``** (#30).'),
+        'code.md': fragment('fixes', '- **Colors accept `#123`, ``#124`x`` and ``#125``** (#30).'),
         'intro.md': fragment('intro', 'An intro, which names #20 but thanks no one.'),
       },
       mode,
@@ -360,7 +360,7 @@ test("an entry thanks its pull request's outside author, and no one for the team
       '  - A detail.',
       '- **Second** (#20). Thanks to @outsider.',
       '- **Team** (#21).',
-      '- **Colors accept `#123` and ``#124``** (#30). Thanks to @cited.',
+      '- **Colors accept `#123`, ``#124`x`` and ``#125``** (#30). Thanks to @cited.',
       'An intro, which names #20 but thanks no one.',
       '- **Slug** (#30, reported in #4). Thanks to @cited.',
     ],
@@ -439,7 +439,10 @@ test('a credit written by hand fails the check, pointing to "credit:", so no ent
   assert.match(String(credit('Thanks to @x')[0]), /without "Thanks to"/u)
   assert.match(String(credit('@x.')[0]), /without a period/u)
   assert.match(String(credit('')[0]), /names whom to thank/u)
-  // A slug fragment's entry cites its pull request, so the release knows whom to thank.
+  // A slug fragment's entry cites its pull request, so the release knows whom to thank, and a number in code isn't one.
+  assert.match(String(messages('changelog.d/slug.md', fragment('fixes', '- **Accepts ``#123`x``**.'))[0]?.[1]), /cites its pull request/u)
+  // A backtick that opens no span is text, so the number after it is still a citation.
+  assert.deepEqual(messages('changelog.d/slug.md', fragment('fixes', '- **A lone ` backtick** (#61).')), [])
   assert.match(String(messages('changelog.d/slug.md', fragment('fixes', '- **Fix**.'))[0]?.[1]), /cites its pull request, as \(#123\)/u)
 })
 

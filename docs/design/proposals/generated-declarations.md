@@ -255,6 +255,16 @@ field it can't read (0012, as 0074 does for `presentation`):
    its edge, which moves each old-form declaration and entry to the new lists,
    so nothing past that step knows the old form. That closes the issue.
 
+   The upgrade preserves what v0 judged. In v0 an old-form generated declaration
+   may overlap a plain volatile one, the generated one winning, which v1 rejects
+   (`generated-volatile`). Where kinds separate them (a generated
+   `/data/summary` for `class` beside a volatile `/data/summary` for every
+   kind), the upgrade narrows the volatile declaration to the document's other
+   kinds, or drops it if none remain. Where they can't (both cover `class`, the
+   volatile path a `*` that includes the generated one), the upgrade fails and
+   names both declarations. From step 2 the CLI warns about that case, so an
+   extractor can fix it before v1.
+
 ### The "removed in v1" ledger
 
 [`packages/schemas/removed-in-v1.json`](../../../packages/schemas/removed-in-v1.json)

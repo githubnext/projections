@@ -86,7 +86,9 @@ The move happens in three steps, each additive within its schema's major version
 3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
    fields out of the schema entirely. v1 code reads a v0 artifact through one
    upgrade step at its edge, which moves each old-form declaration and entry to
-   the new lists; nothing past that step knows the old form.
+   the new lists, narrowing a plain volatile declaration it overlapped to its
+   other kinds, and fails naming both where kinds can't separate them. Nothing
+   past that step knows the old form.
 
 Status: proposed. It supersedes no record. When accepted, it reverses the
 rejected alternative "A separate `generated` list beside `volatile`" in the

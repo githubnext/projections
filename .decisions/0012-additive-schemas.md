@@ -22,9 +22,6 @@ keywords:
   - TypeBox
   - deprecated
   - deprecation
-  - removed in v1
-  - ledger
-  - upgrade step
   - before 1.0
   - pre-1.0
 paths:
@@ -32,7 +29,6 @@ paths:
 links:
   - "CONTRIBUTING.md#invariants"
   - docs/maintainers/schema-publishing.md
-  - packages/schemas/removed-in-v1.json
 ---
 
 # JSON Schemas evolve strictly additively within a major version
@@ -56,8 +52,3 @@ against an older commit's artifact, and by other people's tools.
   the Engine judges, what a command prints, what a writer emits. They never
   reach a schema: a schema doesn't drop or narrow anything an older release
   wrote until that schema's next major version.
-- A field to retire is marked `deprecated` in its schema and listed, with its
-  replacement and upgrade, in `packages/schemas/removed-in-v1.json`. The next
-  major version leaves it out, and code for that version reads older documents
-  through one upgrade step at its edge
-  ([0083](0083-generated-values-are-their-own-declaration.md), proposed).

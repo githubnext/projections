@@ -40,7 +40,8 @@ function lineOf(text, needle, occurrence = 0) {
   return text.slice(0, index).split('\n').length
 }
 
-const listedIds = new Set((ledger.removals ?? []).map(entry => `${entry?.schema}#${entry?.pointer}`))
+const removals = Array.isArray(ledger?.removals) ? ledger.removals : []
+const listedIds = new Set(removals.map(entry => `${entry?.schema}#${entry?.pointer}`))
 for (const problem of ledgerProblems(schemas, ledger)) {
   const unlisted = problem.schema !== null && problem.schema in files && !listedIds.has(`${problem.schema}#${problem.pointer}`)
   if (unlisted) {

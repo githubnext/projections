@@ -5,7 +5,7 @@
       "schema": "extraction/v0",
       "pointer": "/$defs/volatile/properties/generated",
       "replacement": "The extraction's top-level `generated` list: a declaration there is a generated value, so it needs no flag.",
-      "upgrade": "A volatile declaration with `generated: true` moves to `generated` as `{collection, kinds, path, basis}`.",
+      "upgrade": "A volatile declaration with `generated: true` moves to `generated` as `{collection, kinds, path, basis}`. A plain volatile declaration it overlapped loses those kinds (listing the document's other kinds, or going if none remain); an overlap kinds can't separate fails the upgrade, naming both.",
       "decision": "0083"
     },
     {

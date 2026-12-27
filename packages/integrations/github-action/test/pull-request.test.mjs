@@ -282,6 +282,10 @@ test("a head artifact's attempt must be one its run has had, an earlier one's wh
   for (const attempt of [undefined, 1, 2]) assert.equal(problem(attempt), undefined, String(attempt))
   const impossible = /attempt .* uploaded it, and the run has had 2/u
   for (const attempt of [3, 999_999_999, 0, 1.5]) assert.match(problem(attempt), impossible, String(attempt))
+  // A run that doesn't say how many attempts it has had may have had any, but never a nonpositive or fractional one.
+  const unknown = attempt => headProblem(manifest(attempt), {id: 5, head_sha: sha('b')}, {repository, artifactName: 'projections'}).problem
+  for (const attempt of [undefined, 1, 2, 3]) assert.equal(unknown(attempt), undefined, String(attempt))
+  for (const attempt of [0, 1.5]) assert.match(unknown(attempt), /attempt .* uploaded it, which no run has had/u, String(attempt))
 })
 
 test('compare takes the newest run whose artifact it can, naming the newer ones it refused', async () => {
@@ -1802,6 +1806,74 @@ test("the images step's plan lists this run's comparisons whose comment shows im
     rmSync(directory, {recursive: true, force: true})
   }
 })
+
+test(
+  "in the end-to-end check, compare takes the artifact a re-run's attempt uploaded, as the stand-in serves the run on it",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-e2e-attempt-'))
+    let server
+    try {
+      const [base, head, merge] = [sha('a'), sha('b'), sha('c')]
+      const artifact = path.join(directory, 'artifact')
+      mkdirSync(artifact)
+      const manifest = path.join(artifact, 'projections.artifact.json')
+      // As the Action writes it on a re-run: GITHUB_RUN_ATTEMPT is 2 (collect.mjs).
+      writeFileSync(
+        manifest,
+        JSON.stringify({
+          format: 'projections.artifact',
+          version: 1,
+          repository: {owner: 'octo-org', name: 'delivery'},
+          run: {id: 42, attempt: 2},
+          subject: {kind: 'pull-request', number: 1, head, revision: merge, base},
+          projections: [],
+        }),
+      )
+      const event = path.join(directory, 'event.json')
+      writeFileSync(event, JSON.stringify({pull_request: {number: 1, head: {sha: head, ref: 'feature'}, base: {sha: base, ref: 'main'}}}))
+      const setup = path.join(directory, 'setup.json')
+      const made = spawnSync(
+        process.execPath,
+        [fileURLToPath(new URL('e2e/pull-request.mjs', import.meta.url)), 'setup', manifest, event, 'projections', setup],
+        {encoding: 'utf8', env: {...process.env, GITHUB_REPOSITORY: repository, GITHUB_RUN_ATTEMPT: '2'}},
+      )
+      assert.equal(made.status, 0, made.stderr)
+      server = spawn(
+        process.execPath,
+        [fileURLToPath(new URL('fake-pull-request-api.mjs', import.meta.url)), path.join(directory, 'state.json'), repository, setup],
+        {stdio: ['ignore', 'pipe', 'inherit']},
+      )
+      const url = await new Promise((resolve, reject) => {
+        let printed = ''
+        server.stdout.on('data', data => {
+          printed += data
+          if (printed.includes('\n')) resolve(printed.trim())
+        })
+        server.on('exit', status => reject(new Error(`the stand-in exited with ${status}`)))
+      })
+      const run = await (await fetch(`${url}/repos/${repository}/actions/runs/42`)).json()
+      assert.equal(run.run_attempt, 2)
+      const standIn = path.join(directory, 'projections')
+      writeFileSync(standIn, `#!${process.execPath}\nconsole.log('projections 0.8.0')\n`, {mode: 0o755})
+      const resolved = await script('pull-request/resolve.mjs', {
+        GITHUB_API_URL: url,
+        GITHUB_REPOSITORY: repository,
+        GH_TOKEN: 'read-token',
+        INPUT_RUN_ID: '42',
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'resolve-')),
+        PROJECTIONS_TEST_CLI: standIn,
+      })
+      assert.equal(resolved.status, 0, resolved.stderr + resolved.stdout)
+      assert.doesNotMatch(resolved.stdout, /can't be compared: it says attempt/u)
+      assert.equal(resolved.outputs.skip, 'false', resolved.stdout)
+      assert.equal(JSON.parse(readFileSync(path.join(resolved.outputs.directory, planFile), 'utf8')).head.run, 42)
+    } finally {
+      server?.kill()
+      rmSync(directory, {recursive: true, force: true})
+    }
+  },
+)
 
 function script(name, env) {
   const outputs = path.join(env.RUNNER_TEMP, `${path.basename(name, '.mjs')}-outputs.txt`)

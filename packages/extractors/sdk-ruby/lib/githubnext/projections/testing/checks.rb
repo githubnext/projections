@@ -119,8 +119,10 @@ module GitHubNext
           value.is_a?(Array) && value.all? { |each| text?(each) } && value.uniq.length == value.length
         end
 
+        # A line or column: a whole number from 1, written as an integer or, as the Engine also reads it, a float.
         def position?(value)
-          value.is_a?(Integer) && value.between?(1, MAX_SAFE)
+          whole = value.is_a?(Integer) || (value.is_a?(Float) && value.finite? && value == value.floor)
+          whole && value.between?(1, MAX_SAFE)
         end
 
         # `document` checked against the extraction schema's structure: its fields, closed, and its items'. The names of
@@ -204,6 +206,7 @@ module GitHubNext
             raise malformed("#{at}/labelFormat must be code or text")
           end
           return unless item.key?("labelParts")
+          raise malformed("#{at}/labelParts needs a label beside it") unless item["label"].is_a?(String)
 
           parts = item["labelParts"]
           runs = parts.is_a?(Array) && !parts.empty? && parts.all? do |part|
@@ -223,8 +226,9 @@ module GitHubNext
               raise malformed("#{where} must be an object with a kind and a source, and nothing else but a location")
             end
 
+            next unless each.key?("location")
+
             location = each["location"]
-            next if location.nil?
             next if location.is_a?(Hash) && (location.keys - %w[line column]).empty? && position?(location["line"]) &&
                     (!location.key?("column") || position?(location["column"]))
 

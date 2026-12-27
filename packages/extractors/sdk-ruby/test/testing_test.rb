@@ -72,6 +72,23 @@ class TestingTest < Minitest::Test
     assert_equal %w[a b], composed.extraction["entities"].map { |entity| entity["id"] }
   end
 
+  def test_the_harness_reads_evidence_and_label_runs_as_the_engine_does
+    with = lambda do |entity, relationship = nil|
+      -> { {entities: [{id: "a", kind: "k", label: "A"}, entity], relationships: [relationship].compact} }
+    end
+    built_in = -> { {entities: [{id: "a", kind: "k", label: "A"}]} }
+    whole = {id: "b", kind: "k", label: "B", evidence: [{kind: "source", source: "a.rb", location: {line: 1.0, column: 3.0}}]}
+    assert_equal ["b"], Testing.compose(built_in, with.call(whole)).added
+
+    null_location = {id: "b", kind: "k", label: "B", evidence: [{kind: "source", source: "a.rb", location: nil}]}
+    assert_raises(Testing::PreservationError) { Testing.compose(built_in, with.call(null_location)) }
+    unlabeled = {id: "r", kind: "uses", from: "a", to: "b", labelParts: [{text: "uses", format: "text"}]}
+    error = assert_raises(Testing::PreservationError) do
+      Testing.compose(built_in, with.call({id: "b", kind: "k", label: "B"}, unlabeled))
+    end
+    assert_includes error.message, "labelParts needs a label"
+  end
+
   def test_a_golden_file_is_written_on_request_and_compared_otherwise
     Dir.mktmpdir do |directory|
       file = File.join(directory, "golden/extraction.json")

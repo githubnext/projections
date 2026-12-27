@@ -29,14 +29,13 @@ changes of their own.
   a cause names items in the same extraction, never another extractor's output.
 - [0046](../../../.decisions/0046-layout-from-meaning.md): layout follows
   extraction meaning, not saved positions.
-- 0074, presentation data
-  ([#1616](https://github.com/githubnext/projections/pull/1616), being revised
-  in parallel): propagated values share its Engine path and stay a separate
-  concept. This proposal follows 0074's revised framing.
-- Proposed 0083, generated values declared apart from volatile values
-  ([#1873](https://github.com/githubnext/projections/pull/1873)): it adds the
-  canonical special values page, `docs/concepts/special-values.md`. This
-  proposal doesn't add a second one.
+- [0074](../../../.decisions/0074-presentation-data.md), presentation data:
+  propagated values share its Engine path and stay a separate concept.
+- Proposed 0083, volatile, generated, propagated and presentation values are
+  peers ([#1873](https://github.com/githubnext/projections/pull/1873)): it
+  records how the four kinds relate, and #1873 adds the canonical special values
+  page, `docs/concepts/special-values.md`. This proposal doesn't restate or add
+  a second one.
 
 ## The problem
 
@@ -54,10 +53,12 @@ see it, and see why it changed.
 
 Most `data` is ordinary: a difference is a change. Four kinds of value are
 special. Each is a different reason a difference isn't news on its own. The
-canonical page for these is `docs/concepts/special-values.md`, proposed in
-[#1873](https://github.com/githubnext/projections/pull/1873). This section is
-the proposal's own summary. Whichever of the two merges second links to the
-other.
+record that they are peers is decision 0083,
+`.decisions/0083-special-values-are-peers.md`, and the canonical page is
+`docs/concepts/special-values.md`, both proposed in
+[#1873](https://github.com/githubnext/projections/pull/1873). This section and
+the table below are this proposal's own summary of them. Whichever of #1660 and
+#1873 merges second turns these into links.
 
 **Volatile.** By the nature of the system under inspection, the value can simply
 differ between runs at one revision. Performance data is the typical case: a
@@ -102,11 +103,10 @@ value is a `volatile` declaration with `"generated": true`. It is defined as
 LLM-written summary", which is broader than a language model's output.
 [`generated-values.md`](../generated-values.md) also describes it as volatile
 with "a different kind of tolerance". This proposal doesn't change that wire
-format. Proposed decision 0083
-([#1873](https://github.com/githubnext/projections/pull/1873)) would split it.
-The table below describes the concepts, not how the wire format nests them. If
-0083 is accepted, a comparison lists generated values under `generated` rather
-than `varied`.
+format. [#1873](https://github.com/githubnext/projections/pull/1873) would split
+it: proposed 0083 has each kind declared in its own list. The table below
+describes the concepts, not how the wire format nests them. If 0083 is accepted,
+a comparison lists generated values under `generated` rather than `varied`.
 
 ## Side by side
 
@@ -560,6 +560,5 @@ Still open:
 - A schema-level mark, like presentation's, if a schema ever defines a
   propagated field.
 - The exact visuals.
-- Separately: whether generated values should leave `volatile` in the wire
-  format, proposed as 0083 in
-  [#1873](https://github.com/githubnext/projections/pull/1873).
+- Separately: generated values leaving `volatile` in the wire format, proposed
+  in [#1873](https://github.com/githubnext/projections/pull/1873).

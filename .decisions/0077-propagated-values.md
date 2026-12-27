@@ -44,7 +44,10 @@ links:
 A **propagated** value is computed by a fixed rule from facts outside its item,
 such as a Helm pod template's checksum of a ConfigMap. Its difference means
 something it depends on changed. It stays visible, but it doesn't count as a
-change on its own.
+change on its own. How propagated values relate to volatile, generated and
+presentation values is recorded in 0083, `0083-special-values-are-peers.md`
+(proposed in [#1873](https://github.com/githubnext/projections/pull/1873)): they
+are peers.
 
 - An extraction declares propagated `/data/` paths in a top-level `propagated`
   list of `{path, cause, kinds?, collection?}`. `cause` is required: a

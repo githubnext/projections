@@ -7,7 +7,17 @@ import {syncBuiltinESMExports} from 'node:module'
 import {join} from 'node:path'
 import {mock, test} from 'node:test'
 import {runInNewContext} from 'node:vm'
-import {Written, basis, basisDigest, canonicalJson, extraction, generations, writtenText, type Presentation, type result} from '../src/extractor.ts'
+import {
+  Written,
+  basis,
+  basisDigest,
+  canonicalJson,
+  extraction,
+  generations,
+  writtenText,
+  type Presentation,
+  type result,
+} from '../src/extractor.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {failureSummary} from '../src/extractor/report.ts'
 import {writeAll} from '../src/extractor/stdout.ts'

@@ -103,6 +103,15 @@ struct SchemaError: Error, CustomStringConvertible {
         )
     }
 
+    @Test func readsADiagnosticsPositionsFromOne() throws {
+        #expect(try Diagnostic(json: ["message": "m", "line": 1, "column": 2]).column == 2)
+        for position in ["line", "column"] {
+            #expect(throws: ProtocolError.self, "\(position)") {
+                try Diagnostic(json: .object(["message": "m", position: 0]))
+            }
+        }
+    }
+
     @Test func boundsWhatItWritesToStderr() {
         let line = Failures.errorLine(String(repeating: "word ", count: 10_000) + "https://user:s3cr3t@host")
         #expect(line.utf8.count <= Contract.maxErrorBytes)

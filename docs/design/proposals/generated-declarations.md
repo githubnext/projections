@@ -330,13 +330,14 @@ authors and the owner to settle, not settled here.
    Once generated has its own list, 0074 needs to say "a `volatile` or
    `generated` path", or a field could be both generated and presentation. #1660
    already says "a volatile path, a generated value or its basis".
-3. **What presentation may say.** 0074, as revised at 4:15 PM, lets an idiom say
-   more than the structured fields model: "a change only in what it says is
-   shown, never counted". #1660's decision test asks whether the item's
-   structured data "already carries" the text's meaning, which would class such
-   a field as ordinary data. The page follows 0074. Both now give the owner's
-   reason, ecosystem idioms that would be exhausting to model as structured
-   data.
+3. **What presentation may say.** The owner approved this wording for 0074:
+   "Factual content belongs in the structured fields; presentation is for how
+   the ecosystem says it. The line between the two isn't sharp, since rendering
+   something in its idiom can itself carry nuance the structured fields don't
+   capture. Whatever a presentation value carries, the comparison judges only
+   the structured fields, so an extractor that wants a fact judged models it as
+   structured data." The page follows it. #1660's decision test asks whether the
+   structured data "already carries" the text's meaning, which is stricter.
 4. **"Basis" means two things.** A generated basis judges the value, and its
    parts must be strings. #1660's derived basis only attributes a change, and
    its parts may be objects (`{"item": "<id>"}`). Both proposals agree that no

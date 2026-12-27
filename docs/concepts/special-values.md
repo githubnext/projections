@@ -17,17 +17,17 @@ declares so the Engine judges its differences by its own rule. There are four
 kinds, and they're peers: no kind is a subset of another, and no value is two
 kinds.
 
-|                                            | Volatile                                                                      | Generated                                                                             | Presentation                                                                                                               | Derived                                               |
-| ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| What it is                                 | A value the inspected system itself makes differ between runs at one revision | A value semantic compute outside the system, a language model, wrote about it         | A value the extractor supplies in its ecosystem's own idiom, to be shown, beside the structured fields a comparison judges | A fixed-rule consequence of facts outside the item    |
-| Who declares it                            | The extraction, in `volatile`                                                 | The extraction, in `generated` (today `volatile` with `"generated": true`)            | The schema, for fields it defines; the extraction, for whole fields it owns, in `presentation`                             | The extraction, in `derived`                          |
-| Which side's declaration applies to a pair | Either side's                                                                 | Either side's                                                                         | Both versions must agree                                                                                                   | Both versions must agree                              |
-| A difference on a matched item             | Not a change within tolerance; a change beyond it                             | Not a change when the basis is equal; a change when it moved                          | Never a change, and not listed                                                                                             | Not a change by itself, but listed                    |
-| On one side only                           | Not a change without a tolerance; a change with one                           | A change                                                                              | Not a change                                                                                                               | Not a change by itself, but listed                    |
-| Reported in a comparison                   | `varied`                                                                      | `generated` (today `varied` with `generated: true`), with `because`                   | Nowhere                                                                                                                    | `derived`, with `because`                             |
-| Two runs at one revision (`check`)         | Excused within tolerance                                                      | Excused with an equal basis                                                           | Must reproduce                                                                                                             | Must reproduce                                        |
-| In the canonical form and digest           | Yes                                                                           | Yes                                                                                   | Yes                                                                                                                        | Yes                                                   |
-| How views show it                          | "Varied within tolerance", or old and new with the reason                     | A Generated mark; "Regenerated from the same inputs", or both passages and what moved | As written, with no change mark of its own                                                                                 | Quietly, folded in changes-only views, with its cause |
+|                                            | Volatile                                                                      | Generated                                                                             | Presentation                                                                                                              | Derived                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| What it is                                 | A value the inspected system itself makes differ between runs at one revision | A value semantic compute outside the system, a language model, wrote about it         | How the ecosystem says it, in its own idiom; the facts belong in the structured fields, which are all a comparison judges | A fixed-rule consequence of facts outside the item    |
+| Who declares it                            | The extraction, in `volatile`                                                 | The extraction, in `generated` (today `volatile` with `"generated": true`)            | The schema, for fields it defines; the extraction, for whole fields it owns, in `presentation`                            | The extraction, in `derived`                          |
+| Which side's declaration applies to a pair | Either side's                                                                 | Either side's                                                                         | Both versions must agree                                                                                                  | Both versions must agree                              |
+| A difference on a matched item             | Not a change within tolerance; a change beyond it                             | Not a change when the basis is equal; a change when it moved                          | Never a change, and not listed                                                                                            | Not a change by itself, but listed                    |
+| On one side only                           | Not a change without a tolerance; a change with one                           | A change                                                                              | Not a change                                                                                                              | Not a change by itself, but listed                    |
+| Reported in a comparison                   | `varied`                                                                      | `generated` (today `varied` with `generated: true`), with `because`                   | Nowhere                                                                                                                   | `derived`, with `because`                             |
+| Two runs at one revision (`check`)         | Excused within tolerance                                                      | Excused with an equal basis                                                           | Must reproduce                                                                                                            | Must reproduce                                        |
+| In the canonical form and digest           | Yes                                                                           | Yes                                                                                   | Yes                                                                                                                       | Yes                                                   |
+| How views show it                          | "Varied within tolerance", or old and new with the reason                     | A Generated mark; "Regenerated from the same inputs", or both passages and what moved | As written, with no change mark of its own                                                                                | Quietly, folded in changes-only views, with its cause |
 
 An added or removed item is always a change, whatever its values. Identity (IDs,
 kinds, labels, relationship endpoints, previous IDs and anything matching uses)
@@ -102,11 +102,12 @@ both passages and why: "Regenerated because the input changed". See
 
 ## Presentation
 
-**What it is.** A top-level `data` field holding a value the extractor supplies
-in its ecosystem's own idiom, specifically to be shown: a declaration as its
-language writes it, a version constraint in its package manager's syntax. The
-item's structured fields stay the semantic source of truth, and a presentation
-field never adds to or overrides them.
+**What it is.** A top-level `data` field that holds how the ecosystem says
+something, in its own idiom: a declaration as its language writes it, a version
+constraint in its package manager's syntax. Factual content belongs in the
+structured fields; presentation is for how the ecosystem says it. The line
+between the two isn't sharp, since rendering something in its idiom can itself
+carry nuance the structured fields don't capture.
 
 **Why.** Ecosystems have semantics and idioms that would be exhausting to
 represent as derivations of standardized, structured data. It's simpler to let
@@ -119,11 +120,11 @@ on the field's data rule, or the extraction, for whole fields it owns, in a
 `presentation` list of `{field, kinds?, collection?}`. A field is presentation
 for a pair only when it is for both versions.
 
-**In a comparison.** A difference in a presentation field is never a change on
-its own and isn't listed, even when only one side has the value. It can't hide a
-change or make one. An idiom may say more than the structured fields model; a
-change only in what it says is shown, never counted. An extractor that needs
-such a change counted models it as structured data.
+**In a comparison.** Whatever a presentation value carries, the comparison
+judges only the structured fields, so an extractor that wants a fact judged
+models it as structured data. A difference in a presentation field is never a
+change on its own and isn't listed, even when only one side has the value. It
+can't hide a change or make one. Its value is still shown.
 
 **In views.** Renderers draw it as written. The kit's generic data rows leave it
 out, so a reformatting never shows up as "changed".
@@ -180,8 +181,9 @@ Ask in this order, and stop at the first yes:
    differs too, but the model isn't the inspected system.
 3. **Did semantic compute outside the system, a language model, write it, from
    inputs the extractor can record as a basis?** Generated.
-4. **Is it a value in the ecosystem's own idiom, supplied to be shown, beside
-   structured fields that carry what a comparison should judge?** Presentation.
+4. **Is it how the ecosystem says something, in its own idiom, while the facts
+   that should be judged are in the structured fields?** Presentation. If it
+   carries a fact that should be judged, model that fact as structured data too.
    A useful check: a renderer couldn't write the text from the structured data
    without knowing the ecosystem.
 5. **Is it a fixed-rule consequence of facts outside the item, so that a change

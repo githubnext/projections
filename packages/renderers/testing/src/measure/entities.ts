@@ -163,9 +163,12 @@ export function contentTop(root: Element = document.body): ContentTop {
   return best
 }
 
-/** The text of each status part `element` marks as its own (`data-change-status`), or its `aria-label`; not its nested entities'. */
+/**
+ * The text of each status part `element` marks as its own (`data-change-status`), or its `aria-label`; not its nested
+ * entities', and not an unchanged part (a badge's `Unchanged`), which states no change.
+ */
 function markedStatus(element: Element): string[] {
-  return [...element.querySelectorAll('[data-change-status]')]
+  return [...element.querySelectorAll('[data-change-status]:not([data-change-status="unchanged"])')]
     .filter(part => part.parentElement?.closest('[data-entity-id]') === element)
     .map(part => {
       const text = part.textContent.trim()

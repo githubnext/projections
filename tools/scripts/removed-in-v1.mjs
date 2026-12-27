@@ -1,10 +1,12 @@
 // The "removed in v1" ledger (packages/schemas/removed-in-v1.json) against the published schemas: every node a schema
 // marks `deprecated` has an entry, and every entry names a node its schema has, with what replaces it, how v1 upgrades a
-// v0 document, and the decision behind it. See decision 0083 and docs/contracts.md#versioning-and-publishing.
+// v0 document, and the decision behind it. See decision 0093 and docs/contracts.md#versioning-and-publishing.
 
 const FIELDS = ['schema', 'pointer', 'replacement', 'upgrade', 'decision']
 // Keywords whose values are literal data, not subschemas: a `deprecated` inside them deprecates nothing.
 const LITERAL_KEYWORDS = new Set(['const', 'default', 'enum', 'examples'])
+// Keywords whose values map names to subschemas: their keys are names, even one spelled like a keyword.
+const NAMED_SCHEMAS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas'])
 
 /** Every node in `schema` with `deprecated: true`, as RFC 6901 pointers, in document order. */
 export function deprecatedPointers(schema) {
@@ -15,7 +17,12 @@ export function deprecatedPointers(schema) {
     } else if (node && typeof node === 'object') {
       if (node.deprecated === true) found.push(pointer)
       for (const [key, child] of Object.entries(node)) {
-        if (!LITERAL_KEYWORDS.has(key)) walk(child, `${pointer}/${escape(key)}`)
+        const at = `${pointer}/${escape(key)}`
+        if (NAMED_SCHEMAS.has(key) && child && typeof child === 'object' && !Array.isArray(child)) {
+          for (const [name, subschema] of Object.entries(child)) walk(subschema, `${at}/${escape(name)}`)
+        } else if (!LITERAL_KEYWORDS.has(key)) {
+          walk(child, at)
+        }
       }
     }
   }

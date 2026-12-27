@@ -49,6 +49,9 @@ test('an entry may precede its mark, but must name a node of a v0 schema and say
 test('literal values are not deprecations, and a deprecated root is listed with the empty pointer', () => {
   const literal = {default: {deprecated: true}, examples: [{deprecated: true}], properties: {a: {const: {deprecated: true}}}}
   assert.deepEqual(deprecatedPointers(literal), [])
+  // A field or definition named like a literal keyword is still a schema.
+  const named = {properties: {default: {deprecated: true}}, $defs: {enum: {deprecated: true}}}
+  assert.deepEqual(deprecatedPointers(named), ['/properties/default', '/$defs/enum'])
   const root = {deprecated: true}
   assert.deepEqual(ledgerProblems({'extraction/v0': root}, {removals: [entry('')]}), [])
 })

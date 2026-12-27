@@ -631,9 +631,10 @@ defmodule Projections.Graph
 
 An extraction's items as stages add them, kept once by ID and returned in ID order. A node is a
 map with an `"id"` (`<namespace>:<key>`, stable across revisions), `"kind"`, `"label"` and
-optionally `"data"` (a JSON object of facts about the item itself), `"evidence"`, `"confidence"`
-and `"previousIds"`; an edge has a `"kind"`, `"from"`, `"to"` and optionally an `"id"` (else
-`kind:from->to`) and the rest. A graph is a value: each function returns a new one.
+optionally `"labelFormat"`, `"labelParts"`, `"data"` (a JSON object of facts about the item
+itself), `"evidence"`, `"confidence"` and `"previousIds"`; an edge has a `"kind"`, `"from"`,
+`"to"` and optionally an `"id"` (else `kind:from->to`) and the rest. A graph is a value: each
+function returns a new one.
 
 
 | Member | Signature | Description |

@@ -10,8 +10,8 @@ public struct Generations: Sendable {
 
     private let values: [Key: JSONValue]
 
-    /// The store the request names (`generations`), read: empty when it names none, and a line that isn't an entry is
-    /// skipped, as the runner reads it.
+    /// The store the request names (`generations`), read: empty when it names none or isn't UTF-8, and a line that isn't
+    /// an entry is skipped, as the runner reads it.
     public static func read(from request: Request) -> Generations {
         read(file: request.json.object("generations")?.string("file"))
     }
@@ -22,7 +22,10 @@ public struct Generations: Sendable {
         guard let file, !file.isEmpty, let data = FileManager.default.contents(atPath: file) else {
             return Generations(values: values)
         }
-        var text = String(decoding: data, as: UTF8.self)
+        // A damaged byte must not decode to a replacement character that still parses: the store is read only whole.
+        guard var text = String(validating: data, as: UTF8.self) else {
+            return Generations(values: values)
+        }
         // A byte order mark isn't JSON; the store is read past one, as .NET's reader does.
         if text.hasPrefix("\u{FEFF}") {
             text.removeFirst()

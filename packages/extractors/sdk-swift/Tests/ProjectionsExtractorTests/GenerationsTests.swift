@@ -51,6 +51,11 @@ import Testing
         #expect(store.count == 2)
         #expect(store.generate(path: "/entities/a/data/summary", basis: basis) { "new" } == "stored")
         #expect(store.generate(path: "/entities/b/data/summary", basis: basis) { "new" } == "new")
+        // A damaged byte inside a stored string isn't read as a replacement character: the store is read as empty.
+        var damaged = Data(entry.json.utf8)
+        damaged[damaged.range(of: Data("stored".utf8))!.lowerBound] = 0xFF
+        try damaged.write(to: URL(fileURLWithPath: file))
+        #expect(Generations.read(file: file).count == 0)
     }
 
     @Test func estimatesTokensWithTheDefinitionsEstimator() throws {

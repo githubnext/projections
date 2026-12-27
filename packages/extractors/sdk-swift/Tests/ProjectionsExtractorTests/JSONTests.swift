@@ -3,7 +3,7 @@ import Testing
 
 @testable import ProjectionsExtractor
 
-@Suite struct JSONTests {
+@Suite(.watched) struct JSONTests {
     @Test func refusesAMemberNamedTwice() {
         #expect(throws: JSONParseError.self) { try JSONValue.parse(#"{"a": 1, "a": 2}"#) }
     }
@@ -66,7 +66,7 @@ extension JSONValue {
     }
 }
 
-@Suite struct RecordTests {
+@Suite(.watched) struct RecordTests {
     @Test func keepsFieldsItDoesNotKnowAndWritesThemBack() throws {
         let text = #"{"id":"a","kind":"k","label":"A","future":{"x":[1,null]},"previousIds":["b"]}"#
         let entity = try JSONValue.parse(text).decode(as: Entity.self)

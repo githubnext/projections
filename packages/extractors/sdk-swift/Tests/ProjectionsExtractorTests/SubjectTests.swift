@@ -3,7 +3,7 @@ import Testing
 
 @testable import ProjectionsExtractor
 
-@Suite struct SubjectTests {
+@Suite(.watched) struct SubjectTests {
     /// A revision on disk holding `files`, and a request for it.
     func revision(_ files: [String], extra: JSONObject = [:]) throws -> (Request, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

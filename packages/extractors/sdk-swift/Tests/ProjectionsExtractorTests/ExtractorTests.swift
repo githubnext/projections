@@ -26,7 +26,7 @@ struct SchemaError: Error, CustomStringConvertible {
     let description: String
 }
 
-@Suite struct ExtractorTests {
+@Suite(.watched) struct ExtractorTests {
     @Test func writesTheFinishedExtractionWithItsWarnings() throws {
         let run = Extractor.run(request: request()) { request in
             try request.warn(Diagnostic("Slow", path: "a.txt", line: 2))
@@ -125,7 +125,7 @@ struct SchemaError: Error, CustomStringConvertible {
     }
 }
 
-@Suite struct PipelineTests {
+@Suite(.watched) struct PipelineTests {
     @Test func runsItsStagesInOrderAndNamesTheOneThatFailed() {
         var ran: [String] = []
         let pipeline = Pipeline<[String]>([

@@ -331,14 +331,15 @@ cases:
   # place, are compatible. Picked's constraint moves to another generic parameter with the name it constrains, which
   # breaks by position as before. Sorter.Mixed's constraint names `global::Item` beside a generic parameter `Item`,
   # placed only after, as beside an older extraction, and Downgraded's supertypes are placed only before: both sides
-  # are read by name, so only their new attributes are found.
+  # are read by name, so only their new attributes are found. Contextual's constraint is a generic parameter named
+  # `notnull`, which moves: the extractor's places tell it from the keyword.
   - name: .NET type rules
     before: fixtures/dotnet-types-before.json
     after: fixtures/dotnet-types-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 16, additive: 2, compatible: 19, unknown: 0}
+          counts: {breaking: 17, additive: 2, compatible: 19, unknown: 0}
       changes:
         - id: T:Point
           summary: >-

@@ -1493,13 +1493,22 @@ functions:
     description: >-
       The constraints of generic parameter `i` (`p`) of `d`, each with its `text` and its `places`: as the extractor
       placed it (native `placed`'s `constraints`, by position) when both sides have them (`placed`), or from the names
-      in scope (`dotnetPlaces`), as beside an older extraction, whose `placed` has none. A keyword (`class`, `struct`,
-      `unmanaged`, `notnull`, `new()`) names nothing.
+      in scope (`dotnetPlaces`), as beside an older extraction, whose `placed` has none.
     params: ['d', {name: i, type: int}, 'p', {name: placed, type: bool}]
     body: |-
-      lists.enumerate(p.constraints).map(c, {'text': c[1], 'places': c[1] in ['class', 'struct', 'unmanaged', 'notnull', 'new()']
-        ? [c[1]]
-        : dotnetPlaces(d, c[1], placed ? dotnetPlaced(d, 'constraints')[?i].orValue([])[?c[0]].orValue(null) : null)})
+      lists.enumerate(p.constraints).map(c, {'text': c[1], 'places': dotnetConstraintPlaces(d, c[1],
+        placed ? dotnetPlaced(d, 'constraints')[?i].orValue([])[?c[0]].orValue(null) : null)})
+  dotnetConstraintPlaces:
+    description: >-
+      One constraint's `text` in tokens with its generic parameters placed (`dotnetPlaces`). Read from names, a keyword
+      (`class`, `struct`, `unmanaged`, `notnull`, `new()`) names nothing, though a generic parameter can be named
+      `notnull` or `unmanaged`; the extractor's places (`placed`) tell the two apart.
+    params: ['d', {name: text, type: string}, 'placed']
+    returns: list<string>
+    body: |-
+      cond({
+        placed == null && text in ['class', 'struct', 'unmanaged', 'notnull', 'new()']: [text],
+      }, dotnetPlaces(d, text, placed))
   dotnetConstraint:
     description: >-
       The constraints generic parameter `name` gained, lost, kept in another place or renamed in place (`changes`, from

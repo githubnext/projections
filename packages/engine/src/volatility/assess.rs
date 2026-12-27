@@ -241,13 +241,14 @@ impl<'a> Content<'a> {
 /// older extraction, or an extractor that leaves their stage out, doesn't write
 /// them: `api/v0`'s `contract.printed` (decision 0043), .NET's
 /// `contract.native.placed`, the place of each generic parameter a
-/// declaration's types name, with its `constraints`, which an older
-/// extraction's `placed` lacks, and TypeScript's `contract.native.privateMembers` and
+/// declaration's types name, with its `supertypes` and `constraints`, which
+/// an older extraction's `placed` lacks, and TypeScript's `contract.native.privateMembers` and
 /// `staticPrivateMembers`, the private members a nominal class's declaration
 /// file lists. When both sides have one, it compares like any other fact.
 const ONE_SIDED: &[&[&str]] = &[
     &["contract", "printed"],
     &["contract", "native", "placed"],
+    &["contract", "native", "placed", "supertypes"],
     &["contract", "native", "placed", "constraints"],
     &["contract", "native", "privateMembers"],
     &["contract", "native", "staticPrivateMembers"],

@@ -236,6 +236,19 @@
     },
     {
       "after": [
+        "T:Contextual`3"
+      ],
+      "before": [
+        "T:Contextual`3"
+      ],
+      "collection": "entities",
+      "correspondence": "exact",
+      "id": "T:Contextual`3",
+      "status": "modified",
+      "summary": "Breaking (binary, source): Type parameter `T`'s constraint `notnull` kept its text but names something else: `notnull` was generic parameter 1 of the type and is now generic parameter 2 of the type."
+    },
+    {
+      "after": [
         "T:Derived`2"
       ],
       "before": [
@@ -930,6 +943,35 @@
           "level": "breaking",
           "reason": "Type parameter `A`'s constraint `System.IEquatable<A>` kept its text but names something else: `A` was generic parameter 1 of the type and is now generic parameter 2 of the type"
         },
+        "T:Contextual`3": {
+          "findings": [
+            {
+              "kinds": [
+                "binary",
+                "source"
+              ],
+              "level": "breaking",
+              "reason": "Type parameter `T`'s constraint `notnull` kept its text but names something else: `notnull` was generic parameter 1 of the type and is now generic parameter 2 of the type",
+              "rule": "CP0021"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `notnull` was renamed to `X`",
+              "rule": "type-parameter-name"
+            },
+            {
+              "level": "compatible",
+              "reason": "Type parameter `U` was renamed to `notnull`",
+              "rule": "type-parameter-name"
+            }
+          ],
+          "kinds": [
+            "binary",
+            "source"
+          ],
+          "level": "breaking",
+          "reason": "Type parameter `T`'s constraint `notnull` kept its text but names something else: `notnull` was generic parameter 1 of the type and is now generic parameter 2 of the type"
+        },
         "T:Derived`2": {
           "findings": [
             {
@@ -1386,7 +1428,7 @@
       },
       "counts": {
         "additive": 2,
-        "breaking": 16,
+        "breaking": 17,
         "compatible": 19,
         "unknown": 0
       },
@@ -1420,6 +1462,7 @@
         "T:Bag`1",
         "T:Box`1",
         "T:Constrained`2",
+        "T:Contextual`3",
         "T:Derived`2",
         "T:Downgraded`1",
         "T:Helpers",

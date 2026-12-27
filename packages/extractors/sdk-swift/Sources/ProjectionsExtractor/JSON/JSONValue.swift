@@ -1,5 +1,6 @@
 /// A JSON value, as the protocol reads and writes it: an object keeps its members in the order they were written, and
 /// a number keeps the text it was written with, so nothing read loses precision or order when it's written again.
+/// Strings compare by their code units, as JSON and the Engine compare them, not by Swift's canonical equivalence.
 public enum JSONValue: Hashable, Sendable {
     case null
     case bool(Bool)
@@ -170,6 +171,31 @@ extension JSONValue: Codable {
         case .string(let value): try container.encode(value)
         case .array(let value): try container.encode(value)
         case .object(let value): try container.encode(value)
+        }
+    }
+}
+
+extension JSONValue {
+    public static func == (left: JSONValue, right: JSONValue) -> Bool {
+        switch (left, right) {
+        case (.null, .null): true
+        case (.bool(let left), .bool(let right)): left == right
+        case (.number(let left), .number(let right)): left == right
+        case (.string(let left), .string(let right)): left.isExactly(right)
+        case (.array(let left), .array(let right)): left == right
+        case (.object(let left), .object(let right)): left == right
+        default: false
+        }
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        switch self {
+        case .null: hasher.combine(0)
+        case .bool(let value): hasher.combine(value)
+        case .number(let value): hasher.combine(value)
+        case .string(let value): hasher.combine(ExactString(value))
+        case .array(let items): hasher.combine(items)
+        case .object(let members): hasher.combine(members)
         }
     }
 }

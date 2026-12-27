@@ -67,15 +67,16 @@ enum ToolPath {
         #endif
     }
 
-    /// The program `tool` names: `tool` itself when it has a path; else the first program of that name in a directory
-    /// on `environment`'s `PATH`, or nil when there's none or no `PATH`. A relative `PATH` entry is relative to
-    /// `directory`, where the tool runs.
+    /// The program `tool` names: `tool` itself when it has a path, a relative one relative to `directory`, where the
+    /// tool runs (`./gradlew` is the project's), as a POSIX shell started there finds it; else the first program of that
+    /// name in a directory on `environment`'s `PATH`, or nil when there's none or no `PATH`. A relative `PATH` entry is
+    /// relative to `directory` too.
     static func resolved(_ tool: String, environment: [String: String], directory: String) -> String? {
+        let base = URL(fileURLWithPath: directory, isDirectory: true)
         if tool.contains("/") || (windows && tool.contains("\\")) {
-            return tool
+            return URL(fileURLWithPath: tool, relativeTo: base).standardizedFileURL.path
         }
         guard let path = variable(environment, "PATH") else { return nil }
-        let base = URL(fileURLWithPath: directory, isDirectory: true)
         for entry in path.split(separator: windows ? ";" : ":", omittingEmptySubsequences: true) {
             for candidate in candidates(String(entry), tool, environment) {
                 let file = URL(fileURLWithPath: candidate, relativeTo: base).standardizedFileURL.path

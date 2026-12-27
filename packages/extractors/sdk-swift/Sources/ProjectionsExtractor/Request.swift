@@ -297,8 +297,9 @@ public final class Request: @unchecked Sendable {
     /// - Throws: ``ProtocolError`` when it has no message, or a position below 1.
     public func warn(_ warning: Diagnostic) throws {
         let checked = try warning.checked("A warning")
-        log("warning: \(checked)")
+        // Logged under the lock too, so warnings from several threads reach the log one at a time.
         lock.withLock {
+            log("warning: \(checked)")
             if reported.count < Contract.maxWarnings {
                 reported.append(checked)
             }

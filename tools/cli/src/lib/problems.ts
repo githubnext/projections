@@ -72,7 +72,7 @@ export function parseProblems(output: string, root: string, cwd = ''): Problem[]
       push(problems, seen, {file: normalizePath(located.file, root, directory), line: located.line, message: located.message})
       continue
     }
-    const built = toolchainProblem(line)
+    const built = toolchainProblem(line, root, directory)
     if (built?.file !== undefined) {
       push(problems, seen, {...built, file: normalizePath(built.file, root, directory)})
       continue

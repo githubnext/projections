@@ -19,6 +19,17 @@
             #expect(output.standardError == "err")
         }
 
+        @Test func runsAToolNamedByAPathRelativeToItsWorkingDirectory() throws {
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let script = directory.appendingPathComponent("tool.sh")
+            try Data("#!/bin/sh\nprintf here\n".utf8).write(to: script)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+            let output = try request.run(ToolCommand("./tool.sh", workingDirectory: directory.path))
+            #expect(output.standardOutput == "here")
+        }
+
         @Test func saysHowAToolEndedAndNeverWhatItWasGiven() {
             #expect {
                 try request.run(ToolCommand("sh", ["-c", "echo s3cr3t >&2; exit 3"], purpose: "Reading\n  it"))
@@ -44,6 +55,7 @@
             } throws: { error in
                 (error as? ToolError)?.reason
                     == .outputTooLarge(limit: 2, written: 3, extractionLimit: Contract.defaultStdout)
+                    && (error as? ToolError)?.standardOutput == Data("ab".utf8)
             }
         }
 

@@ -95,6 +95,15 @@ extension JSONValue {
         #expect(column.data == ["type": "int", "databaseType": "integer", "primaryKey": true])
     }
 
+    @Test func comparesStringsByTheirCodeUnits() {
+        let composed = JSONValue.string("\u{E9}")
+        let decomposed = JSONValue.string("e\u{301}")
+        #expect(composed != decomposed)
+        #expect(Set([composed, decomposed]).count == 2)
+        #expect(JSONValue.array([composed]) != JSONValue.array([decomposed]))
+        #expect(composed == .string("\u{E9}"))
+    }
+
     @Test func refusesANumberJSONCannotHold() {
         #expect(throws: EncodingError.self) { try JSONValue(encoding: Tolerance(absolute: .infinity)) }
     }

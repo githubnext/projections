@@ -152,12 +152,14 @@ enum ToolRunner {
         var count = 0
         while let chunk = try? pipe.read(upToCount: Limits.readChunkBytes), !chunk.isEmpty {
             count += chunk.count
+            // What fits of the chunk that crosses the limit is kept too, so what's kept doesn't depend on how the pipe
+            // chunked the output.
+            if kept.count < limit {
+                kept.append(chunk.prefix(limit - kept.count))
+            }
             if count > Contract.maxStdout {
                 overflowed()
                 break
-            }
-            if count <= limit {
-                kept.append(chunk)
             }
         }
         collected.store(kept, count: count)

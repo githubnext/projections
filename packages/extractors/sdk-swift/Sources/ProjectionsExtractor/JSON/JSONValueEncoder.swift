@@ -32,7 +32,7 @@ private final class Node {
 
     func member(_ name: String) -> Node {
         if case .object(var members) = content {
-            if let existing = members.first(where: { $0.0 == name }) {
+            if let existing = members.first(where: { $0.0.isExactly(name) }) {
                 return existing.1
             }
             let node = Node()

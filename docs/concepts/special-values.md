@@ -1,0 +1,199 @@
+# Special values
+
+Status: **draft.** Volatile and generated values ship today, with generated
+values declared on `volatile` until proposed decision
+[0083](../../.decisions/0083-generated-values-are-their-own-declaration.md)
+gives them their own list. Presentation data is proposed in
+[#1616](https://github.com/githubnext/projections/pull/1616) (decision 0074) and
+derived values in [#1660](https://github.com/githubnext/projections/pull/1660)
+(decision 0077, which may rename them "follow-on"). This page defines all four
+side by side; the [extractions contract](../contracts/extractions.md) and each
+design hold the exact rules.
+
+Most of an item's `data` is plain data: any difference between two revisions is
+a change. A few values differ for reasons that aren't a change to the system, or
+aren't one by themselves. A **special value** is one an extraction or a schema
+declares so the Engine judges its differences by its own rule. There are four
+kinds, and they're peers: no kind is a subset of another, and no value is two
+kinds.
+
+|                                            | Volatile                                                                      | Generated                                                                             | Presentation                                                                                   | Derived                                               |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| What it is                                 | A value the inspected system itself makes differ between runs at one revision | A value semantic compute outside the system, a language model, wrote about it         | Text in the ecosystem's own idiom that restates facts the item holds elsewhere                 | A fixed-rule consequence of facts outside the item    |
+| Who declares it                            | The extraction, in `volatile`                                                 | The extraction, in `generated` (today `volatile` with `"generated": true`)            | The schema, for fields it defines; the extraction, for whole fields it owns, in `presentation` | The extraction, in `derived`                          |
+| Which side's declaration applies to a pair | Either side's                                                                 | Either side's                                                                         | Both versions must agree                                                                       | Both versions must agree                              |
+| A difference on a matched item             | Not a change within tolerance; a change beyond it                             | Not a change when the basis is equal; a change when it moved                          | Never a change, and not listed                                                                 | Not a change by itself, but listed                    |
+| On one side only                           | Not a change without a tolerance; a change with one                           | A change                                                                              | Not a change                                                                                   | Not a change by itself, but listed                    |
+| Reported in a comparison                   | `varied`                                                                      | `generated` (today `varied` with `generated: true`), with `because`                   | Nowhere                                                                                        | `derived`, with `because`                             |
+| Two runs at one revision (`check`)         | Excused within tolerance                                                      | Excused with an equal basis                                                           | Must reproduce                                                                                 | Must reproduce                                        |
+| In the canonical form and digest           | Yes                                                                           | Yes                                                                                   | Yes                                                                                            | Yes                                                   |
+| How views show it                          | "Varied within tolerance", or old and new with the reason                     | A Generated mark; "Regenerated from the same inputs", or both passages and what moved | As written, with no change mark of its own                                                     | Quietly, folded in changes-only views, with its cause |
+
+An added or removed item is always a change, whatever its values. Identity (IDs,
+kinds, labels, relationship endpoints, previous IDs and anything matching uses)
+is never special.
+
+## Volatile
+
+**What it is.** A value whose difference comes from the nature of the inspected
+system: run it twice at the same revision and it can come out different. The
+typical case is performance data.
+
+**Why.** Volatile is a statement about how the system behaves, and a statement
+that people can tell a substantial difference from one that isn't. They say
+where the line is with a tolerance.
+
+**Who declares it.** The extraction, in its `volatile` list: a `/data/` path,
+optional `collection` and `kinds`, and an optional `tolerance` (`absolute`,
+`relative`, or `spread` with `factor`). Without a tolerance, any difference is
+expected.
+
+**In a comparison.** A difference within tolerance leaves the item `unchanged`
+and lists the path in `varied` with `within: true`. Beyond it, the item is
+`modified`. Where both sides declare the path, the tighter bound wins.
+
+**In views.** An item that only varied within tolerance isn't a change: hosts
+count it as "N varied within tolerance" with the `varied` icon, and a toggle
+shows it. Beyond tolerance, the field shows old and new values like any change.
+
+**Examples.**
+
+- A test's `durationMs`, within 50 ms or 20%.
+- A benchmark's `meanMs`, within twice the combined standard deviation.
+- A profiler's sample counts, which may differ by any amount.
+
+## Generated
+
+**What it is.** A value that semantic compute outside the inspected system, a
+language model, wrote about it: a summary of what a class does, say. A
+deterministic value computed from an identifiable input isn't generated; it's
+data, or derived.
+
+**Why.** Generated values bring context that's easier to write than to parse.
+Asked twice, a model words its answer differently, so the wording can't be
+compared. The value is judged by what it was generated from, its **basis**: a
+small object of named parts (`input`, `prompt`, `model`) the extractor records
+beside it. Generated is a statement about where a value came from, not about how
+the system behaves, so it isn't volatile.
+
+**Who declares it.** The extraction, in its `generated` list: a `/data/` path,
+the `basis` pointer, and optional `collection` and `kinds`. Today it's a
+`volatile` declaration with `"generated": true` and `basis`, which
+[0083](../../.decisions/0083-generated-values-are-their-own-declaration.md)
+deprecates. A basis is ordinary data that no declaration may cover.
+
+**In a comparison.** Equal bases leave the item `unchanged`, however the wording
+moved. A basis that moved, or a value on one side only, makes it `modified`, and
+the entry says which parts moved (`because`). The extractor decides what counts
+by what it puts in the basis.
+
+**In views.** Every generated field carries a quiet Generated mark. With equal
+bases it shows After's text, "Regenerated from the same inputs", and a toggle
+for Before's wording; hosts count "N regenerated". With a moved basis it shows
+both passages and why: "Regenerated because the input changed". See
+[generated values](../design/generated-values.md#5-presentation).
+
+**Examples.**
+
+- A class's one-line summary, with the class's source, the prompt and the model
+  as its basis.
+- Each method's summary, each with its own basis.
+- A plain-English description of an HTTP route.
+
+## Presentation
+
+**What it is.** A top-level `data` field that shows, in the idiom of the
+ecosystem it comes from, facts the item holds elsewhere.
+
+**Why.** Ecosystems have semantics and idioms that would be exhausting to
+represent as derivations of standardized, structured data. It's simpler to let
+the extractor include text that follows the local idiom, on the understanding
+that it's there only to be shown, than to build a great deal of
+ecosystem-specific semantics into extractors. The item's structured data stays
+the source of truth, so any real change shows there.
+
+**Who declares it.** Whoever owns the field: a schema, with `presentation: true`
+on the field's data rule, or the extraction, for whole fields it owns, in a
+`presentation` list of `{field, kinds?, collection?}`. A field is presentation
+for a pair only when it is for both versions.
+
+**In a comparison.** A difference in a presentation field is never a change and
+isn't listed, even when only one side has the value. It can't hide a change or
+make one.
+
+**In views.** Renderers draw it as written. The kit's generic data rows leave it
+out, so a reformatting never shows up as "changed".
+
+**Examples.**
+
+- An `api/v0` declaration's `written`: its signature as the language writes it,
+  each fragment pointing into the structured `contract`.
+- A display string for a dependency in its ecosystem's notation, beside the
+  structured name and version.
+
+## Derived
+
+The name is the owner's to pick:
+[#1660](https://github.com/githubnext/projections/pull/1660) recommends
+"follow-on".
+
+**What it is.** A value fully and deterministically computed, by a fixed rule,
+from facts outside the item.
+
+**Why.** Its difference carries no information of its own: the fact it comes
+from changed, and that change is judged where it appears. Showing the old and
+new values still helps explain a change.
+
+**Who declares it.** The extraction, in a `derived` list of
+`{path, kinds?, collection?, basis?}`, with no tolerance. An optional `basis`
+names what the value is computed from (another item, or a fact outside the
+extraction) so a view can say why it changed. Unlike a generated value's basis,
+it never decides whether a difference counts.
+
+**In a comparison.** A derived difference alone leaves the item `unchanged`, and
+the comparison lists the path in the change's `derived` field, with `because`
+naming the basis parts that changed. A real difference elsewhere still makes it
+`modified`.
+
+**In views.** Shown quietly, with its cause. Changes-only views fold
+derived-only items into a line such as "5 resources: chart 2.5.2 → 2.5.3"; text
+and agent views list them under their own heading. The exact visuals are still
+with the owner.
+
+**Examples.**
+
+- A Helm-rendered object's `helm.sh/chart` label.
+- A pod template's `checksum/config` annotation, from a rendered ConfigMap.
+
+## Which kind a field is
+
+Ask in this order, and stop at the first yes:
+
+1. **Is it identity?** An ID, kind, label, relationship endpoint, previous ID,
+   or anything matching uses. Then it's data, never special.
+2. **Does the inspected system itself make it differ between runs at one
+   revision, with a tolerance people can state?** Volatile. A model's output
+   differs too, but the model isn't the inspected system.
+3. **Did semantic compute outside the system, a language model, write it, from
+   inputs the extractor can record as a basis?** Generated.
+4. **Does it only restate facts the item holds elsewhere, in the ecosystem's
+   idiom, to be shown?** Presentation. A useful check: a renderer couldn't write
+   the text from the structured data without knowing the ecosystem.
+5. **Is it a fixed-rule consequence of facts outside the item, so that a change
+   while those facts stay the same would be a tool's bug, not news?** Derived.
+6. **Otherwise** it's data, and any difference is a change.
+
+Anything that needs a judgment call to answer is data. Declaring a value special
+makes some of its differences invisible as changes, so the burden is on the
+declaration.
+
+## No value is two kinds
+
+Within one extraction the Engine rejects a value declared two ways: volatile and
+generated, a basis (generated or derived) under any declaration, presentation
+over a volatile or generated value or a tolerance input, and derived over a
+volatile, generated or presentation value or a tolerance input. Across the two
+sides of a pair, volatile and generated declarations apply from either side, the
+stricter judgment winning, while presentation and derived apply only where both
+versions declare them. See
+[the proposal](../design/proposals/generated-declarations.md#2-no-value-is-two-kinds).

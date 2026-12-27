@@ -62,7 +62,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md), the
   [Python extractor SDK API](reference/python-extractor-sdk.md) and the
-  [extraction schemas](reference/schemas/README.md) nearby as references.
+  [extraction schemas](reference/schemas/README.md) nearby as references. Before
+  you declare a value volatile, generated, presentation or derived, read
+  [special values](concepts/special-values.md) (draft).
 - **Comparators** determine what changed between revisions. See real examples in
   [Custom comparators: what they make possible](guides/comparators.md), follow
   [control the order of changes](guides/order-of-changes.md) to write your own,

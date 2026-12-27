@@ -79,7 +79,7 @@ page, keep the original path as an index linking to topic pages alongside it,
 the way [`runner.md`](../runner.md) and [`runner/`](../runner/) do.
 
 For documentation, hitting the limit means deciding what the page is
-([decision 0086](../../.decisions/0086-docs-split-or-declared-whole.md)). If
+([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). If
 it's overloaded, as most are, split it into focused topic pages, with the
 original path kept as their index. If it's truly atomic, such as an end-to-end
 guide read from start to finish, give it a variance whose reason says why it

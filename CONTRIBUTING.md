@@ -111,7 +111,7 @@ and complexity via Considered, installed with
 unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
 separately. A page that reaches the line limit is split or given a variance,
 never tweaked to fit
-([decision 0086](.decisions/0086-docs-split-or-declared-whole.md)). While
+([decision 0089](.decisions/0089-docs-split-or-declared-whole.md)). While
 working on `packages/host/core/` or `packages/host/vscode-ui/`, run
 `npm run storybook` to serve Storybook on port 6006, and add a story alongside
 the existing ones for each new prebuilt view or building block (see

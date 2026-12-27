@@ -140,7 +140,7 @@ IDs, and commands in code spans.
 A page that reaches the 500-code-line limit is split, unless it is truly one
 piece and gets a variance whose reason says why, and is never condensed or
 tweaked to fit
-([decision 0086](../../.decisions/0086-docs-split-or-declared-whole.md)). To
+([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). To
 split it, move whole sections into topic pages in a directory named after the
 page (`renderers/graph/` for `renderers/graph.md`), keep the page as their index
 with its generated blocks and every section heading, and link each moved section

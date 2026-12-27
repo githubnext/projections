@@ -5,7 +5,7 @@ status: superseded
 date: 2026-12-19
 kind: decision
 supersedes: []
-superseded_by: ['0086']
+superseded_by: ['0089']
 keywords:
   - documentation
   - docs

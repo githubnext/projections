@@ -826,7 +826,7 @@ A definition to start from:
 |---|---|
 | `approvedRegistries` | Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each image's data.approvedRegistry says whether its registry is one of them; one whose registry a variable without a default decides never is. |
 | `exclude` | Array of globs to skip. |
-| `manifestsPath` | Folder of the revision holding the manifests of base images pinned by digest, each under sha256/ named by its digest's hex digits, with its exact bytes as crane manifest writes them (an OCI image layout's blobs folder is one); each stage's builds-on then shows its image's mediaType, layers, size and, for an index, platforms. A manifest whose sha256 isn't its digest is skipped with a warning. Reading them runs nothing and fetches nothing. |
+| `manifestsPath` | Folder of saved manifests of base images pinned by digest, each under sha256/ named by its digest's hex digits, as crane manifest writes it; each builds-on then shows its image's mediaType, layers, size and, for an index, platforms. A manifest whose sha256 isn't its digest is skipped with a warning. Reading them runs nothing and fetches nothing. |
 | `paths` | Array of globs selecting the Containerfiles to read; default every Dockerfile, Dockerfile.*, *.Dockerfile, *.dockerfile, Containerfile and Containerfile.*. |
 
 A definition to start from:

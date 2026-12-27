@@ -1341,6 +1341,13 @@ test('parameter-only changes keep their operation visible in Changes scope', asy
     init: {mode: 'comparison', comparison: {metadata}},
   })
   assert.deepEqual(Object.keys(rowsOf(classifiedMarkup)), ['operation:list'])
+  // A route one of whose parts breaks is listed with the breaking changes, first.
+  const firstModel = await comparison(
+    {...doc('string'), entities: [{...declaration('operation:a', 'a()', 'operation'), label: 'GET /a'}, ...doc('string').entities]},
+    {...doc('number'), entities: [{...declaration('operation:a', 'a(q)', 'operation'), label: 'GET /a'}, ...doc('number').entities]},
+  )
+  const ordered = render({...props(firstModel, {diff: true}), init: {mode: 'comparison', comparison: {metadata}}})
+  assert.deepEqual(Object.keys(rowsOf(ordered)), ['operation:list', 'operation:a'])
   assert.match(classifiedMarkup, /data-compatibility="breaking"/u)
   assert.match(plain(classifiedMarkup), /Breaking/u)
   assert.match(plain(classifiedMarkup), /Parameter type changed/u)

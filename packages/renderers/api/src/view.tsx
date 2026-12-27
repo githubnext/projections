@@ -291,7 +291,9 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const all = useMemo(() => {
     // Every row stays in order, section by section: under the Changes scope, which folds what it doesn't show, and past
     // the limit.
-    const ordered = diff ? breakingFirst(comparisonRows(model), compatibility) : revisionRows(model, side)
+    const ordered = diff
+      ? breakingFirst(comparisonRows(model), compatibility, row => breaksWithParts(row, routeParts, compatibility))
+      : revisionRows(model, side)
     const declarations = ordered.filter(row => !routeParts.routes.has(row.id))
     const listed = breakingOnly ? declarations.filter(row => breaksWithParts(row, routeParts, compatibility)) : declarations
     return sectionOrder.flatMap(id => listed.filter(row => sectionOf(row) === id))

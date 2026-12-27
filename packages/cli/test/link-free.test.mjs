@@ -39,7 +39,7 @@ import com.githubnext.projections.extractor.schema.Extraction;
 
 public final class Main {
     public static void main(String[] args) {
-        Extractor.main(request -> {
+        Extractor.run(request -> {
             Extraction extraction = new Extraction();
             for (String path : request.files()) {
                 if (path.startsWith(".github/")) {

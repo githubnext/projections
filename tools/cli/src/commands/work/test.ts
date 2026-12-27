@@ -85,10 +85,10 @@ export function counts(printed: string): {passed?: number; failed?: number} {
   // ExUnit's summary (mix test): `1 doctest, 12 tests, 0 failures, 11 excluded` (`(11 excluded)` from Elixir 1.19), its
   // doctests counted beside its tests and those it didn't run (excluded, skipped) among them; from Elixir 1.20,
   // `Result: 13 passed` or `Result: 12/13 passed`, of those that ran.
-  for (const match of output.matchAll(/^(?:(\d+) doctests?, )?(\d+) tests?, (\d+) failures?(.*)$/gmu)) {
+  for (const match of output.matchAll(/^(?:(\d+) doctests?, )?(\d+) tests?, (\d+) failures?([^\r\n]*)/gmu)) {
     seen = true
     const failures = Number(match[3])
-    const unrun = [...(match[4] ?? '').matchAll(/(\d+) (?:excluded|skipped)\b/gu)].reduce((sum, found) => sum + Number(found[1]), 0)
+    const unrun = [...match[4].matchAll(/\b(\d+) (?:excluded|skipped)\b/gu)].reduce((sum, found) => sum + Number(found[1]), 0)
     passed += Number(match[1] ?? 0) + Number(match[2]) - failures - unrun
     failed += failures
   }

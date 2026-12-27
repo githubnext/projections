@@ -177,6 +177,8 @@ test('oxfmt lists, stale reference pages, counts and tails', () => {
   assert.deepEqual(counts('Finished in 0.1 seconds\n1 doctest, 17 tests, 2 failures\n'), {passed: 16, failed: 2})
   assert.deepEqual(counts('1 doctest, 30 tests, 0 failures, 29 excluded, 1 skipped\n'), {passed: 1, failed: 0}, 'only those that ran')
   assert.deepEqual(counts('2 tests, 0 failures (1 excluded)\n'), {passed: 1, failed: 0})
+  assert.deepEqual(counts('1 test, 0 failures (1 excluded)\n'), {passed: 0, failed: 0})
+  assert.deepEqual(counts('1 doctest, 7 tests, 1 failure, 2 excluded, 1 skipped\n'), {passed: 4, failed: 1})
   assert.deepEqual(counts('Result: 18 passed (1 doctest, 17 tests)\n'), {passed: 18, failed: 0})
   assert.deepEqual(counts('Result: 1/2 passed, 1 skipped\nFailed: 1 test\n'), {passed: 1, failed: 1})
   assert.deepEqual(counts('nothing'), {})

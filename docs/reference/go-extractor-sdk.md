@@ -276,6 +276,16 @@ LoadGenerations reads the generation store's snapshot the request names (Request
 one: the first run, --regenerate, or a runner that keeps no store. It never fails a run over the store: an
 unreadable snapshot is empty, and a damaged line is skipped, so its value is generated again.
 
+### `Log`
+
+```go
+func Log(args ...any)
+```
+
+Log writes args to stderr, the run's log, as [fmt.Println] formats them. The way to write diagnostics: stdout isn't
+the extraction's any more, but stderr is always the log. A warning that should be shown with the projection is
+`Request.Warn`'s, which reports it in the extraction.
+
 ### `NewBasis`
 
 ```go
@@ -322,8 +332,9 @@ terminal), it isn't a JSON object or it speaks another protocol version.
 func Result(e Extraction) (Extraction, error)
 ```
 
-Result writes the extraction to stdout and returns it as written: `Write` to os.Stdout. Call it once, with
-everything; a second call is an error.
+Result publishes the extraction, to the file the request names in `result` or else to stdout, and returns it as
+written (`Write`). Call it once, with everything; a second call is an error. An extraction larger than the runner
+reads is a `Fail` saying so, in the shared words.
 
 ### `Run`
 
@@ -332,8 +343,8 @@ func Run(extract func(*Request) (Extraction, error))
 ```
 
 Run runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
-failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
+warnings it reported (`Request.Finish`) and publishes the extraction (`Result`). When any of it fails it publishes the
+failure report instead, so the runner names the failure rather than a line of stderr: the one extract returned
 (`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
 "error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
 main function:
@@ -505,6 +516,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Metadata` | `Metadata map[string]any` | Metadata is data about the extraction as a whole. |
 | `MissingInputs` | `MissingInputs []string` | MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have. |
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.Finish` fills it in from the subject checks. |
+| `Presentation` | `Presentation []Presentation` | Presentation declares top-level data fields the extractor supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in one is never a change. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
@@ -638,6 +650,25 @@ type Presence string
 
 Presence is whether what the projection describes, its subject (a workflow, a manifest, a schema file), exists
 at the examined revision. Empty is unknown: not reported.
+
+### `Presentation`
+
+```go
+type Presentation struct
+```
+
+Presentation is a `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation,
+such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's
+structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+display concerns; when unsure, model it as structured data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Collection` | `Collection string` | Collection is defaults to `entities`. |
+| `Field` | `Field string` | Field is a top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread. |
+| `Kinds` | `Kinds []string` | Kinds is the kinds it applies to; absent for every kind. |
 
 ### `Projection`
 

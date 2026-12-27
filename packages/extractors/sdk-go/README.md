@@ -6,8 +6,10 @@ description: The Go library for writing extractors
 
 `github.com/githubnext/projections/packages/extractors/sdk-go` is the Go library
 for writing a Projections [extractor](../../../docs/contracts/extractors.md): a
-process that reads one extractor request on stdin and writes one extraction on
-stdout. Its `extractor` package does what
+process that reads one extractor request on stdin and
+[publishes](../../../docs/contracts/extractor-result.md) one extraction to the
+file the request names, so stdout is free for any output (`Log` writes
+diagnostics to stderr). Its `extractor` package does what
 [`@githubnext/projections-sdk/extractor`](../../sdk/README.md) does for
 TypeScript and [`projections-extractor-sdk`](../sdk/README.md) for Rust: it
 reads the request, and writes the extraction with the protocol's fields filled
@@ -108,8 +110,9 @@ line.
 ## What it provides
 
 - `Run(extract)` runs the extractor process: it reads the request, calls
-  `extract` and writes its extraction, or writes `error: ` and the message to
-  stderr, with nothing on stdout, and exits with status 1.
+  `extract` and publishes its extraction, or publishes a failure report, writes
+  `error: ` and the message to stderr and exits with status 1.
+- `Log(args...)` writes a line to stderr, the run's log, as `fmt.Println` does.
 - `ReadRequest(os.Stdin)` reads the request, failing with a clear message when
   there is none, it isn't a JSON object or it speaks another protocol version.
   `Request` holds the protocol's fields, with accessors:
@@ -121,6 +124,14 @@ line.
     as Git lists them) and the build output the definition declares, within the
     enforced scope. List files with it rather than walking `Root()`, which in
     place also holds installed dependencies and build output;
+  - `ReadBytes(path, max)` and `ReadText(path)`: a file of the revision, by its
+    path in the project, never read through a symlink and only when it is one of
+    the revision's own files within the scope (`ReadText` at most 32 MiB, and
+    UTF-8). A commit the runner gives as Git objects, with nothing on disk, is
+    listed from its tree and read from its objects (with `git cat-file`, without
+    the user's Git configuration, hooks or fetching), as the Rust and Python
+    SDKs read it: a symbolic link is listed but never read, and a submodule
+    isn't a file;
   - `SubjectExists(path)` and `SubjectMatches(glob)`: whether an anchor of what
     the projection describes (a workflow, a manifest, a schema file) is in the
     revision. `Run` then reports the extraction's `presence` (`absent` when no
@@ -139,7 +150,7 @@ line.
 - `Extraction`, `Entity`, `Relationship`, `Evidence` and the rest are the
   protocol's types. An `Extraction`'s JSON always carries the protocol's version
   and its schema (`graph/v0` unless `Schema` names another), so an extractor
-  can't leave either out. `Result` writes it to stdout once, `Write` to any
+  can't leave either out. `Result` publishes it once, `Write` writes it to any
   writer, and `Normalize` returns it as they write it: checked (nonempty IDs,
   unique across entities and relationships; each entity's kind; each
   relationship's kind, from and to; a domain schema) and its items sorted by ID
@@ -153,6 +164,11 @@ line.
   `Generate` reuses the stored value for the same declared path and basis, and
   equal inputs give byte-identical text. `CanonicalJSON` is the RFC 8785 JSON
   the Engine hashes, and `CompareUTF16` the order it sorts IDs in.
+- The `extractor/database` package builds `database/v0` extractions, as the Rust
+  SDK's `database` module does: an `Emitter` adds tables, columns and
+  constraints and joins them (`contains`, `constrains`, `references`,
+  `foreign-key` and `many-to-many`), with each item's evidence and confidence,
+  and `ItemID` and `ColumnID` write the IDs the schema built-ins share.
 
 The [API reference](../../../docs/reference/go-extractor-sdk.md) lists every
 type and function.

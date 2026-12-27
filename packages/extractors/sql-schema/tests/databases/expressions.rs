@@ -260,6 +260,8 @@ fn coercion(operand: &Expr, data_type: &DataType, scope: Scope) -> bool {
     match operand {
         // Where the exact type counts, only the cast PostgreSQL gives a string of no type (`pg_typeof('x')`).
         Expr::Value(value) if matches!(value.value, Value::SingleQuotedString(_)) => !scope.exact || (target == "text" && !array),
+        // A NULL is one of any type (`ELSE NULL::text`, which PostgreSQL gives a CASE without an ELSE).
+        Expr::Value(value) if matches!(value.value, Value::Null) => !scope.exact,
         _ if scope.typed || !IMPLICIT.contains(&target.as_str()) => false,
         Expr::Value(value) => !array && matches!(&value.value, Value::Number(number, _) if exact(number, &target)),
         Expr::Array(items) => array && items.elem.iter().all(|item| matches!(bare(item, scope), Expr::Value(_))),
@@ -357,6 +359,10 @@ impl Kind {
 /// The kind of number `expression` is, when its type is known: a number, a column of a number's type, a cast to one,
 /// or arithmetic on two such.
 fn kind(expression: &Expr, scope: Scope) -> Option<Kind> {
+    // SQLite's declared types don't make a value a number (`'abc'` in an INTEGER column stays text), so it has none.
+    if scope.engine != Engine::Postgres {
+        return None;
+    }
     match expression {
         Expr::Nested(inner) => kind(inner, scope),
         Expr::Cast { data_type, .. } => Kind::of(&data_type.to_string()),
@@ -383,6 +389,25 @@ fn comparison(op: &BinaryOperator) -> bool {
 fn compared(left: &Expr, right: &Expr, scope: Scope) -> Option<Kind> {
     let kind = kind(left, scope)?.with(kind(right, scope)?);
     (kind > Kind::Integer).then_some(kind)
+}
+
+/// `value [NOT] [I]LIKE pattern`, however it's written: PostgreSQL stores it as `~~` (`~~*`, `!~~`, `!~~*`) and an
+/// ESCAPE as `like_escape(pattern, escape)`.
+fn like(value: &Expr, pattern: &Expr, escape: Option<&Expr>, insensitive: bool, negated: bool, scope: Scope) -> String {
+    let outside = scope.within(false);
+    let op = match (insensitive, negated) {
+        (false, false) => "like",
+        (false, true) => "not like",
+        (true, false) => "ilike",
+        (true, true) => "not ilike",
+    };
+    let (written, escape) = (print(pattern, outside), escape.map(|escape| print(escape, outside)));
+    let pattern = match (escape, scope.engine) {
+        (Some(escape), Engine::Postgres) => format!("like_escape({written}, {escape})"),
+        (Some(escape), Engine::Sqlite) => format!("{written} escape {escape}"),
+        (None, _) => written,
+    };
+    binary(&print(value, outside), op, &pattern)
 }
 
 /// `left op right`, a comparison: in the kind of number it's done in ([`compared`]), or as each is.
@@ -524,6 +549,34 @@ fn print(expression: &Expr, scope: Scope) -> String {
             };
             binary(&side(left), &op.to_string().to_lowercase(), &side(right))
         }
+        Expr::Like {
+            negated,
+            any: false,
+            expr,
+            pattern,
+            escape_char,
+        } => like(expr, pattern, escape_char.as_deref(), false, *negated, scope),
+        Expr::ILike {
+            negated,
+            any: false,
+            expr,
+            pattern,
+            escape_char,
+        } => like(expr, pattern, escape_char.as_deref(), true, *negated, scope),
+        // As PostgreSQL stores LIKE and ILIKE: `email ~~ '%@%'::text`.
+        Expr::BinaryOp {
+            left,
+            op:
+                op @ (BinaryOperator::PGLikeMatch
+                | BinaryOperator::PGILikeMatch
+                | BinaryOperator::PGNotLikeMatch
+                | BinaryOperator::PGNotILikeMatch),
+            right,
+        } => {
+            let insensitive = matches!(op, BinaryOperator::PGILikeMatch | BinaryOperator::PGNotILikeMatch);
+            let negated = matches!(op, BinaryOperator::PGNotLikeMatch | BinaryOperator::PGNotILikeMatch);
+            like(left, right, None, insensitive, negated, scope)
+        }
         Expr::BinaryOp { left, op, right } if comparison(op) => compare(left, &op.to_string().to_lowercase(), right, scope),
         Expr::BinaryOp { left, op, right } => binary(&print(left, outside), &op.to_string().to_lowercase(), &print(right, outside)),
         Expr::UnaryOp {
@@ -569,6 +622,27 @@ fn print(expression: &Expr, scope: Scope) -> String {
             (Engine::Postgres, false) => binary(&compare(expr, ">=", low, scope), "and", &compare(expr, "<=", high, scope)),
             (Engine::Postgres, true) => binary(&compare(expr, "<", low, scope), "or", &compare(expr, ">", high, scope)),
         },
+        // Without an ELSE, as PostgreSQL stores it: `ELSE NULL`.
+        Expr::Case {
+            operand,
+            conditions,
+            else_result,
+            ..
+        } => {
+            let mut out = String::from("(case");
+            if let Some(operand) = operand {
+                out.push_str(&format!(" {}", print(operand, outside)));
+            }
+            for when in conditions {
+                let (condition, result) = (print(&when.condition, outside), print(&when.result, outside));
+                out.push_str(&format!(" when {condition} then {result}"));
+            }
+            let otherwise = else_result
+                .as_deref()
+                .map_or_else(|| "null".to_owned(), |result| print(result, outside));
+            out.push_str(&format!(" else {otherwise} end)"));
+            out
+        }
         Expr::Function(function) => {
             let function_name = function
                 .name
@@ -920,5 +994,35 @@ mod tests {
         assert_ne!(postgres_type("\"Mood\""), postgres_type("mood"));
         assert_eq!(postgres_type("Mood"), postgres_type("mood"));
         assert_eq!(postgres_type("INT4"), "integer");
+    }
+
+    #[test]
+    fn case_reads_as_postgresql_stores_it_and_sqlite_values_have_no_kind() {
+        same(
+            "CASE WHEN (a > 0) THEN 'positive'::text ELSE 'negative'::text END",
+            "CASE WHEN a > 0 THEN 'positive' ELSE 'negative' END",
+        );
+        same("CASE WHEN (a > 0) THEN 1 ELSE NULL::integer END", "CASE WHEN a > 0 THEN 1 END");
+        assert_ne!(
+            postgres("CASE WHEN a > 0 THEN 'x' ELSE 'y' END"),
+            postgres("CASE WHEN a > 0 THEN 'y' ELSE 'x' END")
+        );
+        // An INTEGER column can hold 'abc', which = compares as text and CAST(... AS NUMERIC) makes 0.
+        let columns = Types::from([("a".to_owned(), "INTEGER".to_owned()), ("b".to_owned(), "NUMERIC".to_owned())]);
+        let sqlite = |text| canonical(text, Engine::Sqlite, &columns);
+        assert_ne!(sqlite("a = b"), sqlite("CAST(a AS NUMERIC) = b"));
+        assert_ne!(sqlite("a / b"), sqlite("CAST(a AS NUMERIC) / b"));
+    }
+
+    #[test]
+    fn like_reads_as_postgresql_stores_it() {
+        same("((status)::text ~~ '%@%'::text)", "status LIKE '%@%'");
+        same("((status)::text !~~* 'admin%'::text)", "status NOT ILIKE 'admin%'");
+        same(
+            "((status)::text ~~ like_escape('a#_%'::text, '#'::text))",
+            "status LIKE 'a#_%' ESCAPE '#'",
+        );
+        assert_ne!(postgres("status LIKE 'a%'"), postgres("status ILIKE 'a%'"));
+        assert_ne!(postgres("status LIKE 'a%'"), postgres("status NOT LIKE 'a%'"));
     }
 }

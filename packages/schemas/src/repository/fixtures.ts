@@ -90,6 +90,7 @@ export const ConformanceSchema = Closed({
             'decode',
             'normalize',
             'canonicalize',
+            'digest',
             'pair',
             'presence',
             'vary',
@@ -120,6 +121,21 @@ export const ConformanceSchema = Closed({
 const NoticeDocument = Type.Object(
   {projection: Type.Object({id: Id}), extraction: Type.Object({}), provenance: Type.Object({revision: Type.Object({})})},
   {description: "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."},
+)
+
+/**
+ * `packages/engine/tests/fixtures/diagnostics.json`: what the engine answered to each request of its diagnostics corpus
+ * (`packages/engine/tests/diagnostics.rs`), by case ID: a valid extraction's digest, or each diagnostic's code, JSON
+ * Pointer path and message.
+ */
+export const DiagnosticsSnapshotSchema = Dictionary(
+  Type.Union([
+    Type.String({pattern: '^[0-9a-f]{64}$', description: 'A valid extraction: its digest.'}),
+    Type.Array(Type.Array(Type.String(), {minItems: 3, maxItems: 3}), {
+      minItems: 1,
+      description: 'Each diagnostic: code, path and message.',
+    }),
+  ]),
 )
 
 /**

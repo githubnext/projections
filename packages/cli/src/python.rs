@@ -73,7 +73,15 @@ const FILES: &[crate::cache::Entry] = &[
         "bundled/projections/_own_words.py",
         include_bytes!("../python/projections/_own_words.py"),
     ),
+    (
+        "bundled/projections/_publish.py",
+        include_bytes!("../python/projections/_publish.py"),
+    ),
     ("bundled/projections/_report.py", include_bytes!("../python/projections/_report.py")),
+    (
+        "bundled/projections/_written_form.py",
+        include_bytes!("../python/projections/_written_form.py"),
+    ),
     (
         "bundled/projections/_scope_glob.py",
         include_bytes!("../python/projections/_scope_glob.py"),

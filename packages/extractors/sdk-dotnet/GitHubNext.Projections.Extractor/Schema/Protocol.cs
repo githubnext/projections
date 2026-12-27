@@ -48,6 +48,14 @@ public sealed partial class Request
     [JsonPropertyName("cache")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ExtractorCache? Cache { get; set; }
+
+    /// <summary>
+    /// Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is
+    /// then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+    /// </summary>
+    [JsonPropertyName("result")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ResultFile? Result { get; set; }
 }
 
 /// <summary>
@@ -156,6 +164,15 @@ public sealed partial class Repository
     [JsonPropertyName("files")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FileList? Files { get; set; }
+
+    /// <summary>
+    /// A copy of the revision's files with no links in it, for an extractor whose definition declares
+    /// <c>extractor.linkFree</c> for this operating system: read the revision's files here by path, without needing to
+    /// refuse links yourself. Tools still run in <c>root</c>. Absent otherwise, and in <c>git-objects</c> mode.
+    /// </summary>
+    [JsonPropertyName("linkFree")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public LinkFreeCopy? LinkFree { get; set; }
 }
 
 /// <summary>
@@ -223,6 +240,22 @@ public sealed partial class FileList
 }
 
 /// <summary>
+/// A copy of the revision's files with no links in it, for an extractor whose definition declares
+/// <c>extractor.linkFree</c> for this operating system: read the revision's files here by path, without needing to
+/// refuse links yourself. Tools still run in <c>root</c>. Absent otherwise, and in <c>git-objects</c> mode.
+/// </summary>
+public sealed partial class LinkFreeCopy
+{
+    /// <summary>
+    /// A private directory holding a copy of the files the extractor may read (the listed files within <c>scope</c>,
+    /// and <c>buildOutputs</c>) at the same relative paths as under <c>root</c>, with only regular files and
+    /// directories: every symlink, junction, other reparse point and special file is left out.
+    /// </summary>
+    [JsonPropertyName("root")]
+    public required string Root { get; set; }
+}
+
+/// <summary>
 /// Whether the run is trusted and may use the network.
 /// </summary>
 public sealed partial class Capabilities
@@ -270,6 +303,28 @@ public sealed partial class ExtractorCache
 }
 
 /// <summary>
+/// Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+/// only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+/// </summary>
+public sealed partial class ResultFile
+{
+    /// <summary>
+    /// The absolute path of the file to publish the result to, in a private directory the runner made for this run:
+    /// write <c>&lt;file&gt;.tmp</c>, close it and rename it to <c>file</c>, once. The file does not exist when the
+    /// extractor starts.
+    /// </summary>
+    [JsonPropertyName("file")]
+    public required string File { get; set; }
+
+    /// <summary>
+    /// The most bytes the result may hold (the definition's <c>execution.maxOutputBytes</c>): over it, publish a
+    /// failure report with the shared <c>resultTooLarge</c> message instead and exit 1.
+    /// </summary>
+    [JsonPropertyName("maxBytes")]
+    public required long MaxBytes { get; set; }
+}
+
+/// <summary>
 /// One aspect of the code at one revision, as produced by an extractor on stdout.
 /// </summary>
 public sealed partial class Extraction
@@ -314,6 +369,15 @@ public sealed partial class Extraction
     [JsonPropertyName("volatile")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<Volatile>? Volatile { get; set; }
+
+    /// <summary>
+    /// Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+    /// fields a comparison judges: a difference in one is never a change when it is presentation for both versions of
+    /// an item. A schema declares its own fields' presentation in its data rules. Part of the digest.
+    /// </summary>
+    [JsonPropertyName("presentation")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<Presentation>? Presentation { get; set; }
 
     /// <summary>
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
@@ -683,6 +747,38 @@ public sealed partial class Tolerance
     [JsonPropertyName("factor")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? Factor { get; set; }
+}
+
+/// <summary>
+/// A <c>data</c> field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+/// declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+/// fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+/// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+/// shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+/// display concerns; when unsure, model it as structured data.
+/// </summary>
+public sealed partial class Presentation
+{
+    /// <summary>
+    /// Defaults to <c>entities</c>.
+    /// </summary>
+    [JsonPropertyName("collection")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Collection { get; set; }
+
+    /// <summary>
+    /// The kinds it applies to; absent for every kind.
+    /// </summary>
+    [JsonPropertyName("kinds")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Kinds { get; set; }
+
+    /// <summary>
+    /// A top-level <c>data</c> key, whole: not a pointer. A field the extraction's schema defines for these kinds is
+    /// the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+    /// </summary>
+    [JsonPropertyName("field")]
+    public required string Field { get; set; }
 }
 
 /// <summary>

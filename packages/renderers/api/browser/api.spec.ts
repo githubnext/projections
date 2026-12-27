@@ -56,6 +56,174 @@ const paint = (row: Locator) =>
       .join(';'),
   )
 
+test('a nested parameter reports its selection and its visible change', async ({page}) => {
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'},
+        {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'},
+      ],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    )
+  const request = {renderer: 'api', before: document('string'), after: document('number'), comparisonMode: 'diff'} as const
+  const renderer = await openRenderer(page, request)
+  const parameter = renderer.frame.locator('[data-entity-id="parameter:filter"]')
+  await expect(parameter).toBeVisible()
+  await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(1)
+  await parameter.locator('button').click()
+  await expect.poll(async () => (await renderer.state()).selection).toBe('parameter:filter')
+  await renderer.frame.locator('.api-route-parts summary').click()
+  await expect.poll(async () => (await renderer.state()).drawn?.changes).toBe(0)
+  const readonly = await openRenderer(page, {...request, selectable: false})
+  const button = readonly.frame.locator('[data-entity-id="parameter:filter"] button')
+  await expect(button).toHaveAttribute('aria-disabled', 'true')
+  await expect(button).toHaveAttribute('tabindex', '-1')
+})
+
+test('selecting a part again after closing its disclosure opens it again', async ({page}) => {
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'},
+        {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'},
+        declaration('other', 'other(): void'),
+      ],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    )
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: document('string'),
+    after: document('number'),
+    comparisonMode: 'diff',
+  })
+  const details = renderer.frame.locator('.api-route-parts')
+  await renderer.select('parameter:filter')
+  await expect(details).toHaveAttribute('open', '')
+  await details.locator('summary').click()
+  await expect(details).not.toHaveAttribute('open', '')
+  await renderer.select('other')
+  await renderer.select('parameter:filter')
+  await expect(details).toHaveAttribute('open', '')
+  await expect(renderer.frame.locator('[data-entity-id="parameter:filter"]')).toBeVisible()
+})
+
+test('collapsed parameters have no hover targets and opened changes state their status', async ({page}) => {
+  const document = (signature: string, name: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:photo', signature, 'operation'), label: 'POST /pets/{petId}/photo'},
+        {...declaration(`parameter:${name}`, `header ${name}: string`, 'parameter'), label: name},
+      ],
+      [{id: `contains:${name}`, kind: 'contains', from: 'operation:photo', to: `parameter:${name}`}],
+    )
+  const beforePhoto = document('photo(X-Request-ID)', 'X-Request-ID')
+  const afterPhoto = document('photo(X-New-ID)', 'X-New-ID')
+  for (const [view, options, statuses] of [
+    [
+      'diff',
+      {comparisonMode: 'diff'},
+      [
+        ['X-Request-ID', 'Removed'],
+        ['X-New-ID', 'Added'],
+      ],
+    ],
+    ['before', {comparisonMode: 'side-by-side', progress: 0, pane: 'before', highlighting: 1}, [['X-Request-ID', 'Removed']]],
+    ['after', {comparisonMode: 'side-by-side', progress: 1, pane: 'after', highlighting: 1}, [['X-New-ID', 'Added']]],
+  ] as const) {
+    const renderer = await openRenderer(page, {renderer: 'api', before: beforePhoto, after: afterPhoto, ...options})
+    const details = renderer.frame.locator('.api-route-parts')
+    await expect(details, view).not.toHaveAttribute('open', '')
+    await expect(details.locator('.api-route-part'), view).toHaveCount(0)
+    await details.locator('summary').click()
+    for (const [name, status] of statuses) {
+      const parameter = renderer.frame.locator(`[data-entity-id="parameter:${name}"]`)
+      await expect(parameter.locator('.pk-status-part'), view).toHaveText(status)
+      await renderer.hover(`parameter:${name}`)
+      await expect.poll(() => parameter.getAttribute('data-projections-hovered')).not.toBeNull()
+      expect(await renderer.measure('affordances'), `${view}: hover ${name}`).toEqual([])
+      await renderer.hover(null)
+    }
+    await details.locator('summary').click()
+    await renderer.select(`parameter:${statuses[0][0]}`)
+    await expect(details, view).toHaveAttribute('open', '')
+    await expect(renderer.frame.locator(`[data-entity-id="parameter:${statuses[0][0]}"]`), view).toBeVisible()
+  }
+})
+
+test("a closed route's row presents its parts, and a still draws its disclosure as text, never a control", async ({page}) => {
+  const route = {...declaration('operation:delete', 'delete(petId)', 'operation'), label: 'DELETE /pets/{petId}'}
+  const parameter = {...declaration('parameter:petId', 'path petId: string', 'parameter'), label: 'petId'}
+  const contains = {id: 'contains:petId', kind: 'contains', from: 'operation:delete', to: 'parameter:petId'}
+  const request = {
+    renderer: 'api',
+    before: extraction('api/v0', [declaration('other', 'other(): void')]),
+    after: extraction('api/v0', [declaration('other', 'other(): void'), route, parameter], [contains]),
+    comparisonMode: 'diff',
+  } as const
+  const renderer = await openRenderer(page, request)
+  const row = renderer.frame.locator('[data-entity-id="operation:delete"]')
+  const details = row.locator('.api-route-parts')
+  await expect(details).not.toHaveAttribute('open', '')
+  await expect(row).toHaveAttribute('data-entity-aliases', JSON.stringify(['parameter:petId']))
+  await details.locator('summary').click()
+  await expect(renderer.frame.locator('[data-entity-id="parameter:petId"]')).toBeVisible()
+  await expect(row).not.toHaveAttribute('data-entity-aliases')
+  for (const filter of [undefined, {query: '', changesOnly: true, ids: null}]) {
+    const still = await openRenderer(page, {...request, medium: 'static', ...(filter ? {filter} : {})})
+    await expect(still.frame.locator('.api-route-parts-summary')).toHaveText('Parameters (1 changed)')
+    await expect(still.frame.locator('summary')).toHaveCount(0)
+    expect(await still.measure('stillControls')).toEqual([])
+  }
+})
+
+test("a route's parts nest as contained and never overflow its row, at desktop and narrow widths", async ({page}) => {
+  const long = 'X-Correlation-Identifier-For-Distributed-Tracing-Across-Every-Service'
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:get', 'get() → 200: {…}', 'operation'), label: 'GET /items/{itemId}'},
+        {...declaration('parameter:id', 'path itemId: string', 'parameter'), label: 'itemId'},
+        {...declaration('response:200', '200: {…}', 'response'), label: '200'},
+        {...declaration('header:long', `${long}: ${type}`, 'header'), label: long},
+      ],
+      [
+        {id: 'contains:id', kind: 'contains', from: 'operation:get', to: 'parameter:id'},
+        {id: 'contains:200', kind: 'contains', from: 'operation:get', to: 'response:200'},
+        {id: 'contains:long', kind: 'contains', from: 'response:200', to: 'header:long'},
+      ],
+    )
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {
+      renderer: 'api',
+      before: document('string'),
+      after: document('number'),
+      comparisonMode: 'diff',
+      width,
+    })
+    await expect(renderer.frame.locator('[data-entity-id]').first()).toBeVisible()
+    expect(
+      await renderer.frame.locator('section[data-entity-id]').evaluateAll(sections => sections.map(section => section.dataset.entityId)),
+    ).toEqual(['operation:get'])
+    const details = renderer.frame.locator('.api-route-parts')
+    await expect(details.locator('summary')).toHaveText('Parameters and responses (1 changed)')
+    await expect(details).toHaveAttribute('open', '')
+    await expect(
+      renderer.frame.locator('[data-entity-id="response:200"] .api-route-part-inside [data-entity-id="header:long"]'),
+    ).toBeVisible()
+    const overflows = await renderer.frame.locator('section[data-entity-id="operation:get"]').evaluate(row => {
+      const edge = row.getBoundingClientRect().right
+      return [...row.querySelectorAll<HTMLElement>('.api-route-parts *')]
+        .filter(element => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > edge + 1)
+        .map(element => `${element.className}: ${element.textContent}`)
+    })
+    expect(overflows, `${width}px`).toEqual([])
+  }
+})
+
 test('changed data fields align with signature text at desktop and narrow widths', async ({page}) => {
   const document = (version: string) =>
     extraction('api/v0', [{id: 'version', kind: 'constant', label: 'VERSION', data: {signature: 'VERSION', version}}])
@@ -852,7 +1020,7 @@ test("a changed signature's runs read in source order, with each insert in place
 
 /**
  * A string-literal union, as a schema's enum writes it, gaining members: at a desktop's and a phone's width, each run
- * the diff marks is a whole member or its separator, never part of an unchanged member, and, at every width its row
+ * the diff marks is a whole member, never part of an unchanged member nor the `|` beside it, and, at every width its row
  * narrows to, a member's text wraps only between its words, never inside a code such as `4C8P`.
  */
 test("a union's added members are marked whole, and its members wrap between their words", async ({page}) => {
@@ -863,7 +1031,8 @@ test("a union's added members are marked whole, and its members wrap between the
     const runs = await row('schema:HarnessRequest profile')
       .locator('ins')
       .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
-    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+    // The `|` beside each is only a separator, drawn plain.
+    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'])
     // Every line break across the label union as its row narrows: the two characters either side of each.
     const inside = await row('schema:Harness profile').evaluate(pre => {
       const found = new Set<string>()

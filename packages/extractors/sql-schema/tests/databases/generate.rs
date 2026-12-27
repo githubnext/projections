@@ -93,6 +93,23 @@ impl Avoid {
     }
 }
 
+/// `text` with the name `from` spelled `to` wherever it's a whole name, not part of one (`owner_id` in `owner_id_9`).
+fn respelled(text: &str, from: &str, to: &str) -> String {
+    let mut out = String::new();
+    let mut word = String::new();
+    for c in text.chars().map(Some).chain([None]) {
+        match c {
+            Some(c) if c.is_ascii_alphanumeric() || c == '_' => word.push(c),
+            _ => {
+                out.push_str(if word == from { to } else { &word });
+                word.clear();
+                out.extend(c);
+            }
+        }
+    }
+    out
+}
+
 /// A small, seeded pseudo-random generator (SplitMix64): the same seed always makes the same sequence.
 struct Rng(u64);
 
@@ -511,6 +528,12 @@ impl Generator {
         if let Some(c) = self.tables[table].columns.iter_mut().find(|c| c.key == column.key) {
             c.name.clone_from(&to);
         }
+        // A check now reads with the new name, so one added later under it is alike.
+        for (item, index) in &mut self.tables[table].unnamed {
+            if !*index {
+                *item = respelled(item, &column.name, &to);
+            }
+        }
         format!("ALTER TABLE {owner} RENAME COLUMN {} TO {to};", column.name)
     }
 
@@ -903,5 +926,34 @@ mod tests {
             generator.create_table();
             assert_ne!(generator.tables[1].name, first, "seed {seed}");
         }
+    }
+
+    #[test]
+    fn a_renamed_column_s_checks_read_with_its_new_name() {
+        assert_eq!(
+            respelled("check  owner_id IS NOT NULL", "owner_id", "owner_id_9"),
+            "check  owner_id_9 IS NOT NULL"
+        );
+        assert_eq!(respelled("check  owner_id_9 > 0", "owner_id", "x"), "check  owner_id_9 > 0");
+        let avoid = Avoid {
+            identical_constraints: true,
+            ..Avoid::default()
+        };
+        let mut generator = Generator::new(1, Engine::Postgres, avoid);
+        generator.create_table();
+        generator.tables[0].columns = vec![Column {
+            key: 99,
+            name: "owner_id".to_owned(),
+            kind: Kind::Integer,
+            serial: false,
+            in_check: true,
+            in_predicate: false,
+            references: None,
+        }];
+        generator.tables[0].unnamed = vec![("check  owner_id IS NOT NULL".to_owned(), false)];
+        generator.rename_column(0);
+        let renamed = generator.tables[0].columns[0].name.clone();
+        let covers = generator.covers(0, "check", &[], &format!("{renamed} IS NOT NULL"));
+        assert!(!generator.named(0, 0, &covers).is_empty(), "{covers}");
     }
 }

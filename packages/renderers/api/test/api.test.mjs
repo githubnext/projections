@@ -5,6 +5,7 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel, extractionModel, stepEmphasis} from '@githubnext/projections-renderer-kit'
+import {presentationFields} from '@githubnext/projections-schemas'
 import {compatibilityOf} from '../node_modules/.cache/test/compatibility.js'
 import {
   attributeChanges,
@@ -26,6 +27,7 @@ import {itemTexts} from '../node_modules/.cache/test/item-text.js'
 import {fieldIsCode} from '../node_modules/.cache/test/data-changes-view.js'
 import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
+import {partGroups, partsSummary, partTitle, routePartPlaces} from '../node_modules/.cache/test/route-parts.js'
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
 import {compactRows} from '../node_modules/.cache/test/constants.js'
 import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
@@ -33,6 +35,7 @@ import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
 import {routeMethod, sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
 import {Attributes} from '../node_modules/.cache/test/attributes-view.js'
 import {plain} from '../../kit/test/markup.mjs'
+import {Selectable} from '../../kit/dist/react/shell/frame.js'
 
 const noop = () => undefined
 
@@ -137,7 +140,10 @@ test('a value added to or removed from a long union marks that value, not the wh
   const added = signatureSegments(`status: ${union(values)}`, `status: ${union([...values.slice(0, 300), 'NEW', ...values.slice(300)])}`)
   assert.deepEqual(
     added.filter(segment => segment.kind !== 'same'),
-    [{text: '| "NEW" ', kind: 'added'}],
+    [
+      {text: '| ', kind: 'added', quiet: true},
+      {text: '"NEW" ', kind: 'added'},
+    ],
   )
   // Changes far apart in a long union: compared value by value.
   const scattered = signatureSegments(
@@ -147,8 +153,10 @@ test('a value added to or removed from a long union marks that value, not the wh
   assert.deepEqual(
     scattered.filter(segment => segment.kind !== 'same'),
     [
-      {text: '| "NEW" ', kind: 'added'},
-      {text: '| "VALUE_500" ', kind: 'removed'},
+      {text: '| ', kind: 'added', quiet: true},
+      {text: '"NEW" ', kind: 'added'},
+      {text: '| ', kind: 'removed', quiet: true},
+      {text: '"VALUE_500" ', kind: 'removed'},
     ],
   )
   assert.equal(signatureLayout(scattered), 'inline')
@@ -163,7 +171,10 @@ test('a signature of many overloads marks only the overload that changed, matche
   const segments = signatureSegments(many, changedMany)
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
-    [{text: ', options?: Options', kind: 'added'}],
+    [
+      {text: ', ', kind: 'added', quiet: true},
+      {text: 'options?: Options', kind: 'added'},
+    ],
   )
   assert.equal(signatureLayout(segments), 'inline')
   for (const [side, text] of [
@@ -181,12 +192,18 @@ test('a signature of many overloads marks only the overload that changed, matche
   const inserted = signatureSegments(many, overloads.toSpliced(5, 0, 'on(event: "extra", listener: () => void): this').join('; '))
   assert.deepEqual(
     inserted.filter(segment => segment.kind !== 'same'),
-    [{text: '; on(event: "extra", listener: () => void): this', kind: 'added'}],
+    [
+      {text: '; ', kind: 'added', quiet: true},
+      {text: 'on(event: "extra", listener: () => void): this', kind: 'added'},
+    ],
   )
   const removed = signatureSegments(many, overloads.toSpliced(29, 1).join('; '))
   assert.deepEqual(
     removed.filter(segment => segment.kind !== 'same'),
-    [{text: `; ${overloads[29]}`, kind: 'removed'}],
+    [
+      {text: '; ', kind: 'removed', quiet: true},
+      {text: overloads[29], kind: 'removed'},
+    ],
   )
   // A comparison operator's overloads, one per line, are overloads too: its `<` opens no generic.
   const operators = ['<', '<=', '>', '>='].map(name => `static func ${name} (lhs: Version, rhs: Version) -> Bool`)
@@ -228,7 +245,10 @@ test('a long type compared past the token budget marks only the member that chan
   const segments = signatureSegments(was, now)
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
-    [{text: ' | "auto"', kind: 'added'}],
+    [
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"auto"', kind: 'added'},
+    ],
   )
   assert.equal(signatureLayout(segments), 'inline')
   // Changes far apart, in members at different depths: each is marked in place, the rest stays the same.
@@ -238,7 +258,8 @@ test('a long type compared past the token budget marks only the member that chan
     [
       {text: 'name', kind: 'removed'},
       {text: 'id', kind: 'added'},
-      {text: ' | "auto"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"auto"', kind: 'added'},
       {text: '?', kind: 'added'},
     ],
   )
@@ -254,7 +275,10 @@ test('a long type compared past the token budget marks only the member that chan
     signatureSegments(`type Event = ${union.join(' | ')}`, `type Event = ${union.toSpliced(200, 1).join(' | ')}`).filter(
       segment => segment.kind !== 'same',
     ),
-    [{text: '| "event-200" ', kind: 'removed'}],
+    [
+      {text: '| ', kind: 'removed', quiet: true},
+      {text: '"event-200" ', kind: 'removed'},
+    ],
   )
 })
 
@@ -282,23 +306,27 @@ test("a union's inline diff marks whole members: an inserted one whole, the unch
   assert.deepEqual(
     segments.filter(segment => segment.kind !== 'same'),
     [
-      {text: '"trunk-3c8p" | "trunk-3c12p" | ', kind: 'added'},
-      {text: '"trunk-4c12p" | ', kind: 'added'},
+      {text: '"trunk-3c8p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"trunk-3c12p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
+      {text: '"trunk-4c12p"', kind: 'added'},
+      {text: ' | ', kind: 'added', quiet: true},
     ],
   )
   assert.equal(signatureLayout(segments), 'inline')
-  // Drawn, each part an added run marks is a whole member or its separator, never part of one.
+  // Drawn, each added run marks a whole member, never part of one, and never the `|` beside it.
   const marked = [...renderToStaticMarkup(createElement(Segments, {segments})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
     quoted(run).trim(),
   )
-  assert.deepEqual(marked, ['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+  assert.deepEqual(marked, ['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'])
   // In an object type, where the union is one part, its spaces are drawn outside the marks, which end on the members.
   const nested = signatureSegments(`profile?: { value?: ${literalUnion(was)} }`, `profile?: { value?: ${literalUnion(now)} }`)
   assert.deepEqual(
     [...renderToStaticMarkup(createElement(Segments, {segments: nested})).matchAll(/<ins[^>]*>(.*?)<\/ins>/gu)].map(([, run]) =>
       quoted(run),
     ),
-    ['"trunk-3c8p" | "trunk-3c12p" |', '"trunk-4c12p" |'],
+    ['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'],
   )
   // A literal changed in place is one member removed and another added, whole; an escaped quote stays in its literal.
   assert.deepEqual(
@@ -442,7 +470,7 @@ test('a renamed declaration shows its previous label and its renamed signature',
   )
   assert.match(
     rows.getJson,
-    /<del data-change-hue="removed"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/del><ins data-change-hue="added"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/ins>/u,
+    /<del data-change-hue="removed"><span class="api-token"><span class="pk-breakable">fetch<span class="pk-wbr"><\/span>Json<\/span><\/span><\/del><ins data-change-hue="added"><span class="api-token"><span class="pk-breakable">get<span class="pk-wbr"><\/span>Json<span class="pk-wbr"><\/span><\/span><\/span><\/ins>/u,
   )
   // Side-by-side, the before pane names it as the before revision did, under its row ID.
   assert.match(rowsOf(render(props(model, {progress: 0, highlighting: 0}))).getJson, />fetchJson<\/button>/u)
@@ -1283,13 +1311,264 @@ test('declarations are drawn in sections by the kind of their outermost containe
   )
 })
 
+test('operation parameters stay inside their operation in every comparison mode', async () => {
+  const operation = signature => ({...declaration('operation:list', signature, 'operation'), label: 'GET /items'})
+  const parameter = (name, type) => ({
+    ...declaration(`parameter:${name}`, `query ${name}?: ${type}`, 'parameter'),
+    label: name,
+  })
+  const document = (signature, parameters) => ({
+    ...api([operation(signature), ...parameters, parameter('shared', 'string')]),
+    relationships: parameters.map(({id}) => ({id: `contains:${id}`, kind: 'contains', from: 'operation:list', to: id})),
+  })
+  const model = await comparison(
+    document('list(removed, changed)', [parameter('removed', 'string'), parameter('changed', 'string')]),
+    document('list(added, changed)', [parameter('added', 'number'), parameter('changed', 'boolean')]),
+  )
+  for (const options of [{diff: true}, {progress: 0}, {progress: 1}]) {
+    const markup = render(props(model, options))
+    assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list', 'parameter:shared'])
+    assert.match(markup, /<summary[^>]*>Parameters/u)
+    if (options.diff) {
+      const text = plain(markup)
+      assert.match(text, /query removed/u)
+      assert.match(text, /query added/u)
+      assert.match(text, /string/u)
+      assert.match(text, /boolean/u)
+      assert.match(markup, /<details class="api-route-parts" open="">/u)
+    }
+  }
+})
+
+test("a route part's written form is presentation, never one of its other changes", async () => {
+  const operation = {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'}
+  const doc = (type, written) => {
+    const filter = {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}
+    if (written) filter.data = {...filter.data, written: [{text: filter.data.signature}]}
+    return {
+      ...api([operation, filter]),
+      relationships: [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    }
+  }
+  const model = await comparison(doc('string', false), doc('number', true))
+  const markup = render(props(model, {diff: true}))
+  assert.match(markup, /class="api-route-part" data-entity-id="parameter:filter"/u)
+  assert.doesNotMatch(plain(markup), /written/u)
+})
+
+test('parameter-only changes keep their operation visible in Changes scope', async () => {
+  const operation = {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'}
+  const doc = type => ({
+    ...api([operation, {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}]),
+    relationships: [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+  })
+  const model = await comparison(doc('string'), doc('number'))
+  const changes = new Set(['parameter:filter'])
+  const markup = render({...props(model, {diff: true}), scope: {changes, context: new Set(), shown: changes}})
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list'])
+  assert.match(markup, /<details class="api-route-parts" open="">/u)
+  assert.match(markup, /class="api-route-part" data-entity-id="parameter:filter"/u)
+  assert.match(markup, /data-projections-select="" aria-pressed="false"/u)
+  assert.match(plain(markup), /string/u)
+  assert.match(plain(markup), /number/u)
+  const readonly = renderToStaticMarkup(createElement(Selectable, {value: false}, createElement(ApiView, props(model, {diff: true}))))
+  assert.match(
+    readonly,
+    /class="api-route-part" data-entity-id="parameter:filter"><span class="api-route-part-head"><button[^>]*tabindex="-1" aria-disabled="true"/u,
+  )
+  const metadata = {compatibility: {version: 0, changes: {'parameter:filter': {level: 'breaking', reason: 'Parameter type changed'}}}}
+  const classifiedMarkup = render({
+    ...props(model, {diff: true}),
+    controls: {breakingOnly: true},
+    init: {mode: 'comparison', comparison: {metadata}},
+  })
+  assert.deepEqual(Object.keys(rowsOf(classifiedMarkup)), ['operation:list'])
+  // A route one of whose parts breaks is listed with the breaking changes, first.
+  const firstModel = await comparison(
+    {...doc('string'), entities: [{...declaration('operation:a', 'a()', 'operation'), label: 'GET /a'}, ...doc('string').entities]},
+    {...doc('number'), entities: [{...declaration('operation:a', 'a(q)', 'operation'), label: 'GET /a'}, ...doc('number').entities]},
+  )
+  const ordered = render({...props(firstModel, {diff: true}), init: {mode: 'comparison', comparison: {metadata}}})
+  assert.deepEqual(Object.keys(rowsOf(ordered)), ['operation:list', 'operation:a'])
+  assert.match(classifiedMarkup, /data-compatibility="breaking"/u)
+  assert.match(plain(classifiedMarkup), /Breaking/u)
+  assert.match(plain(classifiedMarkup), /Parameter type changed/u)
+})
+
+test('removed operation parameters are collapsed when the operation signature shows their removal', async () => {
+  const document = (signature, include) => ({
+    ...api([
+      {...declaration('operation:list', signature, 'operation'), label: 'GET /items'},
+      ...(include ? [{...declaration('parameter:filter', 'query filter?: string', 'parameter'), label: 'filter'}] : []),
+    ]),
+    relationships: include ? [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}] : [],
+  })
+  const model = await comparison(document('list(filter)', true), document('list()', false))
+  const markup = render(props(model, {diff: true}))
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:list'])
+  assert.match(markup, /<details class="api-route-parts">/u)
+  assert.match(markup, /<summary>Parameters \(1 changed\)<\/summary>/u)
+})
+
+test('a route-kind container decides parts by the contained kind: routes stay rows, anything else is a part', () => {
+  const contains = (from, to) => ({id: `contains:${to}`, kind: 'contains', from, to})
+  const places = routePartPlaces({
+    entities: [
+      {...declaration('scope:admin', 'scope /admin', 'scope'), label: 'scope'},
+      {...declaration('scope:users', 'scope /users', 'scope'), label: 'users'},
+      {...declaration('route:index', 'GET /admin/users', 'route'), label: 'index'},
+      {...declaration('operation:get', 'get()', 'operation'), label: 'GET /items'},
+      {...declaration('response:200', '200: Item', 'response'), label: '200'},
+      {...declaration('header:etag', 'ETag: string', 'header'), label: 'ETag'},
+      {...declaration('callback:done', 'done', 'callback'), label: 'done'},
+      {...declaration('operation:notify', 'notify()', 'operation'), label: 'POST {$url}'},
+      {...declaration('parameter:event', 'query event: string', 'parameter'), label: 'event'},
+      {...declaration('schema:Item', 'Item', 'schema'), label: 'Item'},
+      {...declaration('property:id', 'id: string', 'property'), label: 'id'},
+    ],
+    relationships: [
+      contains('scope:admin', 'scope:users'),
+      contains('scope:users', 'route:index'),
+      contains('operation:get', 'response:200'),
+      contains('response:200', 'header:etag'),
+      contains('operation:get', 'callback:done'),
+      contains('callback:done', 'operation:notify'),
+      contains('operation:notify', 'parameter:event'),
+      contains('schema:Item', 'property:id'),
+    ],
+  })
+  assert.deepEqual(Object.fromEntries(places), {
+    'response:200': {route: 'operation:get', parent: 'operation:get'},
+    'header:etag': {route: 'operation:get', parent: 'response:200'},
+    'callback:done': {route: 'operation:get', parent: 'operation:get'},
+    'parameter:event': {route: 'operation:notify', parent: 'operation:notify'},
+  })
+  assert.equal(partTitle('media-type'), 'media-type')
+  const row = (id, kind) => ({id, after: {id, kind, label: id}})
+  const groups = partGroups([row('z', 'link-object'), row('b', 'property'), row('a', 'parameter'), row('r', 'response')], undefined)
+  assert.deepEqual(
+    groups.map(group => group.title),
+    ['Parameters', 'Properties', 'Responses', 'link-object'],
+  )
+  assert.equal(partsSummary(groups.slice(0, 2)), 'Parameters and properties')
+  assert.equal(partsSummary(groups), 'Parameters, properties, responses, and link-object')
+})
+
+test("an OpenAPI operation's parameters and multipart body fields are drawn inside it, never as routes", async () => {
+  const model = await comparison(fixture('openapi-before'), fixture('openapi-after'))
+  for (const options of [{diff: true}, {progress: 0}, {progress: 1}]) {
+    const rows = Object.keys(rowsOf(render(props(model, options))))
+    assert.ok(rows.includes('operation:POST /pets/{petId}/photo'), JSON.stringify(rows))
+    assert.deepEqual(
+      rows.filter(id => / (?:path|query|header|body) /u.test(id)),
+      [],
+      `${JSON.stringify(options)}: a part drawn as a row`,
+    )
+  }
+  const markup = render(props(model, {diff: true}))
+  const photo = rowsOf(markup)['operation:POST /pets/{petId}/photo']
+  assert.match(photo, /<summary>Parameters and properties<\/summary>/u)
+  assert.match(rowsOf(markup)['operation:listPets'], /<summary>Parameters \(1 changed\)<\/summary>/u)
+  // Added with a signature that already names it, the new parameter waits in its closed disclosure.
+  assert.match(rowsOf(markup)['operation:listPets'], /<details class="api-route-parts">/u)
+})
+
+test('responses, their headers and request bodies are parts of their operation, nested as they are contained', async () => {
+  const contains = (from, to) => ({id: `contains:${to}`, kind: 'contains', from, to})
+  const document = etag => ({
+    ...api([
+      {...declaration('operation:get', 'get() → 200', 'operation'), label: 'GET /items'},
+      {...declaration('request:body', 'body: {…}', 'request-body'), label: 'body'},
+      {...declaration('property:name', 'name: string', 'property'), label: 'name'},
+      {...declaration('response:200', '200: {…}', 'response'), label: '200'},
+      {...declaration('header:etag', `ETag: ${etag}`, 'header'), label: 'ETag'},
+    ]),
+    relationships: [
+      contains('operation:get', 'request:body'),
+      contains('request:body', 'property:name'),
+      contains('operation:get', 'response:200'),
+      contains('response:200', 'header:etag'),
+    ],
+  })
+  const model = await comparison(document('string'), document('number'))
+  const markup = render(props(model, {diff: true}))
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:get'])
+  assert.match(markup, /<summary>Request body and responses \(1 changed\)<\/summary>/u)
+  assert.match(markup, /<details class="api-route-parts" open="">/u)
+  assert.match(
+    markup,
+    /data-entity-id="response:200">.*?<div class="api-route-part-inside"><div class="api-route-part" data-entity-id="header:etag">/u,
+  )
+  assert.match(
+    markup,
+    /data-entity-id="request:body">.*?<div class="api-route-part-inside"><div class="api-route-part" data-entity-id="property:name">/u,
+  )
+  assert.match(plain(markup), /string/u)
+  assert.match(plain(markup), /number/u)
+})
+
+test('a renamed part keeps its previous label, and a removed part whose container left the route stays in the route', async () => {
+  const contains = (from, to) => ({id: `contains:${to}`, kind: 'contains', from, to})
+  const beforeDocument = {
+    ...api([
+      {...declaration('operation:get', 'get() → 200', 'operation'), label: 'GET /items'},
+      {...declaration('parameter:q', 'query q: string', 'parameter'), label: 'q'},
+      {...declaration('response:200', '200: Item', 'response'), label: '200'},
+      {...declaration('header:etag', 'ETag: string', 'header'), label: 'ETag'},
+    ]),
+    relationships: [
+      contains('operation:get', 'parameter:q'),
+      contains('operation:get', 'response:200'),
+      contains('response:200', 'header:etag'),
+    ],
+  }
+  const afterDocument = {
+    ...api([
+      {...declaration('operation:get', 'get() → 200', 'operation'), label: 'GET /items'},
+      {...declaration('parameter:q', 'query q: string', 'parameter'), label: 'query'},
+      {...declaration('response:200', '200: Item', 'response'), label: '200'},
+    ]),
+    relationships: [contains('operation:get', 'parameter:q')],
+  }
+  const model = await comparison(beforeDocument, afterDocument)
+  const markup = render(props(model, {diff: true}))
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:get', 'response:200'])
+  const operation = rowsOf(markup)['operation:get']
+  assert.match(operation, /<summary>Parameters and headers \(2 changed\)<\/summary>/u)
+  assert.match(operation, /data-entity-id="header:etag"/u)
+  assert.match(
+    operation,
+    /data-entity-id="parameter:q"><span class="api-route-part-head"><span class="api-previous-label">.*?<del>q<\/del>/u,
+  )
+  assert.doesNotMatch(rowsOf(markup)['response:200'], /header:etag/u)
+})
+
+test('routes a route contains stay rows: nested Rails scopes and their routes', async () => {
+  const contains = (from, to) => ({id: `contains:${to}`, kind: 'contains', from, to})
+  const document = path => ({
+    ...api([
+      {...declaration('scope:admin', 'scope /admin', 'scope'), label: 'scope /admin'},
+      {...declaration('scope:users', 'scope /users', 'scope'), label: 'scope /users'},
+      {...declaration('route:index', path, 'route'), label: path},
+    ]),
+    relationships: [contains('scope:admin', 'scope:users'), contains('scope:users', 'route:index')],
+  })
+  const model = await comparison(document('GET /admin/users'), document('GET /admin/users/all'))
+  for (const options of [{diff: true}, {progress: 0}, {progress: 1}]) {
+    const markup = render(props(model, options))
+    assert.deepEqual(Object.keys(rowsOf(markup)), ['route:index', 'scope:admin', 'scope:users'])
+    assert.doesNotMatch(markup, /api-route-parts/u)
+  }
+})
+
 test("a section's header counts the declarations it lists: both revisions' in the diff, its own in a pane", async () => {
   // The default comparison removes `legacy` and adds `added`: four declarations a side, five in the diff.
   const model = await comparison()
   const count = markup => /<span class="pk-group-meta pk-label"[^>]*>([^<]+)<\/span>/u.exec(markup)?.[1]
   const rows = markup => Object.keys(rowsOf(markup)).length
   const diff = render(props(model, {diff: true}))
-  assert.equal(count(diff), '5')
+  // It says it counts the removed one, which the summary bar's figure for After leaves out.
+  assert.equal(count(diff), '5 including removed')
   assert.equal(rows(diff), 5)
   for (const progress of [0, 1]) {
     const pane = render(props(model, {progress}))
@@ -1435,7 +1714,19 @@ test('a printed declaration that changed shows the lines it lost and gained, and
   )
   assert.deepEqual(dataChanges(printed(undefined), printed('export declare class Widget {\n}', true)), [
     {path: 'contract.readonly', before: undefined, after: true},
-  ])
+  ]) // A written form only says how the signature reads: api/v0 marks it presentation, never a change of its own, written on one side or tagged anew.
+  const written = fragments => ({
+    ...declaration('Widget', 'class Widget'),
+    data: {signature: 'class Widget', ...(fragments ? {written: fragments} : {})},
+  })
+  const empty = {protocolVersion: 0, schema: 'api/v0', entities: [], relationships: []}
+  const presentation = presentationFields({before: empty, after: empty}).of('entities', written(undefined), written(undefined))
+  assert.deepEqual([...presentation], ['written'])
+  assert.deepEqual(dataChanges(written(undefined), written([{text: 'class Widget'}]), presentation), [])
+  assert.deepEqual(
+    dataChanges(written([{text: 'class Widget'}]), written([{text: 'class', kind: 'keyword'}, {text: ' Widget'}]), presentation),
+    [],
+  )
 })
 
 test('a modified declaration shows what changed besides its signature', async () => {
@@ -1714,7 +2005,7 @@ test('attributes follow the signature; a changed one marks its change in place, 
   assert.doesNotMatch(signature, /<(ins|del|mark)/u)
   assert.match(
     row,
-    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<ins data-change-hue="added"><span class="pk-breakable">, <span class="pk-wbr"><\/span><span class="pk-token">items:<span class="pk-wbr"><\/span>write<\/span><\/span><\/ins>/u,
+    /<span class="api-attribute-name">security<\/span> <code class="api-attribute-value">.*<span class="pk-breakable">, <span class="pk-wbr"><\/span><\/span><\/span><ins data-change-hue="added"><span class="api-token"><span class="pk-breakable">items:<span class="pk-wbr"><\/span>write<\/span><\/span><\/ins>/u,
   )
   assert.match(row, /<ins class="api-attribute-change" data-change-hue="added">.*x-lifecycle/u)
   assert.match(row, /<del class="api-attribute-change" data-change-hue="removed">.*x-acme-permission/u)
@@ -1784,16 +2075,22 @@ test("a changed signature's runs are in source order, each insert in place, and 
   // `s`, `r` and `t` are aliases, not endings.
   /* eslint-disable words/no-derived-plurals -- the cases append alias letters, not a plural */
   for (const [where, was, now, inserted] of [
-    ['end', `${head}s`, `${head}s, r`, [', r']],
-    ['start', `${head}s`, `${head}r, s`, ['r, ']],
-    ['middle', `${head}s, t`, `${head}s, r, t`, ['r, ']],
+    ['end', `${head}s`, `${head}s, r`, ['r']],
+    ['start', `${head}s`, `${head}r, s`, ['r']],
+    ['middle', `${head}s, t`, `${head}s, r, t`, ['r']],
     /* eslint-enable words/no-derived-plurals */
   ]) {
     const segments = signatureSegments(was, now)
     assert.equal(signatureLayout(segments), 'inline', where)
     assert.deepEqual(
-      segments.filter(segment => segment.kind === 'added').map(segment => segment.text),
+      segments.filter(segment => segment.kind === 'added' && !segment.quiet).map(segment => segment.text),
       inserted,
+      where,
+    )
+    // The separator the alias brings is quiet: added, but drawn plain.
+    assert.deepEqual(
+      segments.filter(segment => segment.quiet).map(segment => segment.text),
+      [', '],
       where,
     )
     assert.ok(!segments.some(segment => segment.kind === 'removed'), where)

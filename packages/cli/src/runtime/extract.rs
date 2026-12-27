@@ -74,16 +74,16 @@ impl Runner {
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
         // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
-        // nothing the key holds.
+        // nothing the key holds. One that holds the extractor fixed runs over them ([`Runner::may_lend`]).
         let cacheable = self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit());
         let key = (cacheable && !self.may_lend(examined, program, definition)?)
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
-        // environment file, so it doesn't stand for a run with another one.
+        // environment file, so it doesn't stand for a run with another one, nor for one that holds the extractor fixed.
         let mut unprojected = None;
-        if examined.is_commit() && self.same_environment(examined, program)? {
+        if self.ci_may_stand_for(examined, program, definition)? {
             match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),
@@ -152,7 +152,7 @@ impl Runner {
             (Some(store), false) => store.snapshot_file().unwrap_or(None),
             _ => None,
         };
-        let mut request = self.placed_request(definition, &placement);
+        let mut request = self.placed_request(definition, &mut placement)?;
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
@@ -242,36 +242,6 @@ impl Runner {
         }
     }
 
-    /// The request for an extractor placed by [`Runner::place`].
-    pub(super) fn placed_request(&self, definition: &Value, placement: &Placement) -> Value {
-        let revision = self.current.lock().expect("revision lock").clone();
-        let mut repository = json!({"mode": placement.mode, "revision": revision, "project": crate::project::prefix()});
-        if let Some(root) = &placement.root {
-            repository["root"] = json!(root);
-        }
-        if let Some((directory, tree)) = &placement.git {
-            repository["git"] = json!({"directory": directory, "tree": tree});
-        }
-        if let Some(checkout) = &placement.checkout
-            && let Ok(checkout) = projections_extractor_sdk::canonical(checkout)
-        {
-            repository["checkout"] = json!(checkout);
-        }
-        if let Some(scope) = &placement.scope {
-            repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
-            // A glob that matches nothing here drops out of `scope`, so the SDKs check anchors against it as declared.
-            if let Some(declared) =
-                super::effective_scope(definition).filter(|declared| declared.iter().any(|path| super::scope::is_glob(path)))
-            {
-                repository["declaredScope"] = json!(declared);
-            }
-        }
-        placement.describe_files(&mut repository);
-        json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
-            "repository":repository,
-            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}})
-    }
-
     /// Runs an extractor command on the examined revision `root` with the
     /// definition's project in its revision `program` as its working directory,
     /// exactly as the public extractor protocol describes, and returns its
@@ -347,12 +317,15 @@ impl Runner {
             (false, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
+        // Where the extractor publishes its document instead of stdout (`.decisions/0070`), removed once read.
+        let result = super::result_file::ResultFile::for_extractor(definition, &environment);
         let bounds = super::process::Bounds {
             stdout: usize::try_from(super::limits::output_bytes(definition)).unwrap_or(usize::MAX),
             drain: usize::try_from(super::limits::MAX_OUTPUT_BYTES).unwrap_or(usize::MAX),
             log: log.as_deref(),
             memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
             running,
+            result: result.as_ref(),
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -392,6 +365,8 @@ impl Runner {
             let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
             let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            // Added last, once nothing reads the request to key anything by it.
+            super::result_file::name_in(&mut request, result.as_ref());
             self.run_bounded(
                 argv,
                 &directory,
@@ -410,7 +385,7 @@ impl Runner {
         self.record_output(
             self.current.lock().expect("revision lock")["ref"].as_str().unwrap_or(""),
             &output.stdout,
-            &output.stderr,
+            &output.recorded_stderr(),
         );
         let bytes = output.stdout.len() as u64;
         let (extraction, mut warnings) = super::limits::decode(definition, &output.stdout)?;
@@ -427,19 +402,6 @@ impl Runner {
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
         Ok((extraction, warnings))
-    }
-
-    /// The `projections` Python module's directory, unpacked in this runner's
-    /// cache. A cache that can't hold it never fails an extraction: the module
-    /// is then missing, and an extractor that imports it says so.
-    fn python_module(&self) -> Option<PathBuf> {
-        crate::python::directory_in(&self.cache_base().ok()?).ok()
-    }
-
-    /// The directory of `@githubnext/projections-sdk/extractor` for Node, unpacked
-    /// in this runner's cache; like [`Self::python_module`], never a failure.
-    fn node_module(&self) -> Option<PathBuf> {
-        crate::node::directory_in(&self.cache_base().ok()?).ok()
     }
 
     /// Extraction documents for several supplied extractions, each with the

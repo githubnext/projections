@@ -124,6 +124,7 @@ function StatusText({
       aria-hidden={!drawn || !isAnnounced(emphasis)}
       // A footer's words may end in an ellipsis (status.css), as may a renderer's long word: its whole status is its tooltip.
       {...((boxed || cut) && drawn ? {title: words} : {})}
+      {...(cut ? {'data-status-cut': ''} : {})}
     >
       {parts.map(part => (
         <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>

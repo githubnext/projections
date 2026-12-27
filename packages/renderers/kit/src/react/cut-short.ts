@@ -2,8 +2,8 @@
 import {useLayoutEffect, useState, type RefObject} from 'react'
 
 /**
- * Whether a status showing `words` in `element` is cut short, any of its words ending in an ellipsis, measured again
- * whenever it resizes; never while `words` is empty.
+ * Whether a status showing `words` in `element` is cut short: running past its room, or, once cut (`data-status-cut`),
+ * a word ending in an ellipsis. Measured again whenever it resizes; never while `words` is empty.
  */
 export function useCutShort(element: RefObject<HTMLSpanElement | null>, words: string): boolean {
   // Measured with the words it was measured for, so new words are never taken for cut ones.

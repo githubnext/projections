@@ -227,15 +227,19 @@
 .pk-status-part {
   white-space: nowrap;
 }
-/* A part wider than its status (a renderer's long word, at the status's widest) keeps its icon and ends its word in an ellipsis. */
-.pk-change-status .pk-status-part {
+/*
+ * A status cut short (`data-status-cut`: a renderer's word wider than the room, measured by `StatusText`) keeps each
+ * part's icon and ends its word in an ellipsis, the whole status its tooltip. Only then: clipping a word that fits would
+ * cut off its last glyph's overhang.
+ */
+.pk-change-status [data-status-cut] .pk-status-part {
   min-width: 0;
   max-width: 100%;
 }
-.pk-change-status .pk-status-part > .pk-icon {
+.pk-change-status [data-status-cut] .pk-status-part > .pk-icon {
   flex: none;
 }
-.pk-change-status .pk-status-part > .pk-label {
+.pk-change-status [data-status-cut] .pk-status-part > .pk-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

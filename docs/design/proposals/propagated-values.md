@@ -115,7 +115,7 @@ than `varied`.
 | What it is                  | A value the system varies by its nature, such as a timing | A model's writing about the system, such as a summary | Ecosystem-idiomatic text the extractor supplies for display, such as a signature | A value computed by a fixed rule from facts outside its item, such as a checksum |
 | Why a difference isn't news | Inside a human-set tolerance, it's normal variation       | Wording drifts; only a changed basis is news          | Facts belong in the structured fields, and only those are judged                 | The facts it's computed from carry the news                                      |
 | Who declares it             | The extraction                                            | The extraction                                        | The schema for its fields, or the extraction for fields it owns                  | The extraction                                                                   |
-| Granularity                 | A `/data/` path; `*` segments allowed                     | A `/data/` path, plus a basis pointer                 | A whole top-level `data` field                                                   | A `/data/` path, no `*` for now, plus an optional cause pointer                  |
+| Granularity                 | A `/data/` path; `*` segments allowed                     | A `/data/` path, plus a basis pointer                 | A whole top-level `data` field                                                   | A `/data/` path, no `*` for now, plus a required cause pointer                   |
 | Which side's declaration    | Either side's                                             | Either side's                                         | Both versions must agree                                                         | Both versions must agree                                                         |
 | Does a difference count?    | Only beyond its tolerance                                 | Only if the basis changed                             | Never                                                                            | Never on its own                                                                 |
 | Value on one side only      | Expected variation with no tolerance; beyond with one     | A change                                              | Not a change                                                                     | Listed as propagated; not a change on its own                                    |
@@ -161,24 +161,24 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 
 ### Examples
 
-| Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                  |
-| Helm `checksum/config` on a Deployment's pod template                                          | Propagated                | Step 4. Helm computes it from the ConfigMap, another item. The cause names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                |
-| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Propagated                | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The cause records the chart.                                                                                                              |
-| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Ordinary data, settled    | Step 4 would fit, since Helm computes it from the Secret. But it stays `(sensitive value)` and is never propagated: copying it through would let anyone holding two extractions test guesses against a weak secret offline.  |
-| A migration timestamp, such as Rails' `20261226120000` or Django's "Generated … on 2026-12-26" | Ordinary data             | Step 5. It was written once and committed. No other fact produces it, and Rails orders migrations by it. If an extractor made one while running, it should replace it with a fixed marker, as the Kubernetes extractor does. |
-| A lockfile integrity hash, such as `sha512-…` for `left-pad@1.3.0`                             | Ordinary data, close call | Step 4's exclusion. It's computed from the package's bytes, but its purpose is to catch those bytes changing at a fixed name and version. That change is news.                                                               |
-| A computed display name                                                                        | Depends; see below        | Step 3 when it's an idiom, such as Java's `List<String> get(int)`. Step 4 when it uses another item's facts. A plain join of the item's own fields is ordinary data.                                                         |
-| A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                       |
-| A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                  |
-| A count of other items, such as a package's number of dependents                               | Propagated                | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                  |
-| An OpenAPI `example` value on a schema property                                                | Ordinary data, close call | Step 3 fails. It isn't the item said in its ecosystem's idiom. It's separate content an author wrote. Changing it changes the docs and the mocks built from them.                                                            |
-| A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                         |
-| A bundle's content hash, such as `app.8d31.js`                                                 | Propagated, or data       | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                |
-| `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                          |
-| A language model's one-line summary of a class                                                 | Generated                 | Step 2.                                                                                                                                                                                                                      |
-| A benchmark's mean time                                                                        | Volatile                  | Step 1. The system varies by its nature, and a tolerance says what matters.                                                                                                                                                  |
+| Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                                                        |
+| Helm `checksum/config` on a Deployment's pod template                                          | Propagated                | Step 4. Helm computes it from the ConfigMap, another item. The cause names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                                                      |
+| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Propagated                | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The cause records the chart.                                                                                                                                                    |
+| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Ordinary data, settled    | Step 4 would fit, since Helm computes it from the Secret. But it stays `(sensitive value)` and is never propagated: copying it through would let anyone holding two extractions test guesses against a weak secret offline.                                        |
+| A migration timestamp, such as Rails' `20261226120000` or Django's "Generated … on 2026-12-26" | Ordinary data             | Step 5. It was written once and committed. No other fact produces it, and Rails orders migrations by it. If an extractor made one while running, it should replace it with a fixed marker, as the Kubernetes extractor does.                                       |
+| A lockfile integrity hash, such as `sha512-…` for `left-pad@1.3.0`                             | Ordinary data, close call | Step 4's exclusion. It's computed from the package's bytes, but its purpose is to catch those bytes changing at a fixed name and version. That change is news.                                                                                                     |
+| A computed display name                                                                        | Depends; see below        | Step 3 when it's an idiom, such as Java's `List<String> get(int)`. Step 4 when it uses another item's facts. A plain join of the item's own fields is ordinary data.                                                                                               |
+| A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                                                             |
+| A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                                                        |
+| A count of other items, such as a package's number of dependents                               | Propagated, or data       | Step 4 when its cause can name every input, up to 16 items. A change with the same relationships would be a bug. A count over more items stays ordinary data until a cause part can name a group ([#1899](https://github.com/githubnext/projections/issues/1899)). |
+| An OpenAPI `example` value on a schema property                                                | Ordinary data, close call | Step 3 fails. It isn't the item said in its ecosystem's idiom. It's separate content an author wrote. Changing it changes the docs and the mocks built from them.                                                                                                  |
+| A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                                                               |
+| A bundle's content hash, such as `app.8d31.js`                                                 | Propagated, or data       | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                                                      |
+| `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                                                                |
+| A language model's one-line summary of a class                                                 | Generated                 | Step 2.                                                                                                                                                                                                                                                            |
+| A benchmark's mean time                                                                        | Volatile                  | Step 1. The system varies by its nature, and a tolerance says what matters.                                                                                                                                                                                        |
 
 ### Close calls
 
@@ -225,9 +225,9 @@ though both are differences that don't count:
 
 The test above separates them with one question: is the value about this item,
 in its own idiom (presentation), or a consequence of facts outside it
-(propagated)? All 16 examples get an answer. Two depend on a fact anyone can
-check: whether a display name follows an ecosystem idiom, and whether a bundle's
-chunk is extracted.
+(propagated)? All 16 examples get an answer. Three depend on a fact anyone can
+check: whether a display name follows an ecosystem idiom, whether a bundle's
+chunk is extracted, and whether a count's inputs fit in a cause.
 
 ## Naming
 
@@ -282,15 +282,16 @@ An extraction carries a top-level `propagated` list next to `volatile` and
   need one.
 - `collection` is `entities` (the default) or `relationships`. `kinds` is an
   optional nonempty list of unique kinds.
-- `cause` is optional. See below.
+- `cause` is required. A declaration without one is invalid (`missing-cause`).
+  See below.
 - There's no `tolerance` and no `generated`.
 
 Validation mirrors `volatile`: at most 256 declarations;
 `invalid-propagated-path`, `duplicate-kind`, `duplicate-propagated`,
-`overlapping-propagated` and `propagated-limit`; unknown fields are rejected;
-errors point at the declaration, such as `/propagated/0/path`. The normalized
-form fills in the default collection, sorts kinds and declarations, and drops an
-empty list.
+`overlapping-propagated`, `missing-cause` and `propagated-limit`; unknown fields
+are rejected; errors point at the declaration, such as `/propagated/0/path`. The
+normalized form fills in the default collection, sorts kinds and declarations,
+and drops an empty list.
 
 ### 2. Cause
 
@@ -342,15 +343,14 @@ shaped like a generated value's basis. Each part is one of:
 ### 3. Comparison
 
 For a matched pair, a path is propagated when both versions declare it, each in
-its own extraction and for its own item's kind, with the same `cause` pointer or
-none on both, and each item carries the cause if the declarations name one. If
-only one version names a cause, or they name different pointers, the path
-compares as ordinary data for that pair. This keeps a cause path from being
-skipped on a side where it's ordinary data. This is 0074's rule, not
-`volatile`'s either-side rule. The earlier draft of this proposal used either
-side. A newer extractor could then demote a fact the older extraction counted.
-The cost is one comparison that straddles the change and counts the difference
-once.
+its own extraction and for its own item's kind, with the same `cause` pointer,
+and each item carries its cause. If the two versions name different pointers, or
+either item lacks its cause, the path compares as ordinary data for that pair.
+This keeps a cause path from being skipped on a side where it's ordinary data.
+This is 0074's rule, not `volatile`'s either-side rule. The earlier draft of
+this proposal used either side. A newer extractor could then demote a fact the
+older extraction counted. The cost is one comparison that straddles the change
+and counts the difference once.
 
 When a propagated value or its cause differs, including when it's on one side
 only, the change lists it in a separate additive `propagated` field:
@@ -384,19 +384,17 @@ only, the change lists it in a separate additive `propagated` field:
 - If the value is the same but a cause part changed, such as a chart string, the
   entry is still listed, with `because`. Skipping the cause path must never hide
   an outside fact's change. The pair stays `unchanged`.
-- If the declaration names a cause and the value differs but no part changed,
-  nothing visible explains the difference. The path then compares as ordinary
-  data for that pair, and the pair is `modified`. A propagated difference is
-  never the only sign of a change when it has a cause. This catches inputs the
-  cause doesn't cover, such as formatting or a redacted value inside a hashed
-  resource.
-- If the declaration names no cause, the Engine can't check that anything
-  visible explains the difference. This is the one exception to the safety
-  check: the extractor that declares a cause-free path vouches that its inputs'
-  changes show elsewhere. `because` is empty, and views say no cause is
-  recorded. The cause is optional, as the owner's brief asked, for values whose
-  inputs don't fit in 16 parts, such as a count of many items. Whether to
-  require it instead is an open question.
+- If the value differs but no cause part changed, nothing visible explains the
+  difference. The path then compares as ordinary data for that pair, and the
+  pair is `modified`. A propagated difference is never the only sign of a
+  change. This catches inputs the cause doesn't cover, such as formatting or a
+  redacted value inside a hashed resource.
+- Every declaration names a cause, so there's no exception to this check. An
+  optional cause was considered, with the extractor vouching for cause-free
+  values, and rejected: the Engine couldn't check it. A value whose inputs don't
+  fit in a cause's 16 parts, such as a count over many items, stays ordinary
+  data for now. Letting one part name a group of inputs is tracked in
+  [#1899](https://github.com/githubnext/projections/issues/1899).
 - If every difference on a pair is propagated, the pair is `unchanged` and still
   listed. It's not in a change step for that difference. A non-propagated
   difference still makes the pair `modified`, and its propagated entries are
@@ -542,11 +540,11 @@ Decided by the owner on December 26:
 - The pointer is named `cause`, parallel to generated values' `basis` (see
   Cause).
 - A Helm `checksum/secret` stays `(sensitive value)` and is never propagated.
+- Every propagated declaration must name a cause. Group parts, so one part can
+  name many inputs, are deferred to
+  [#1899](https://github.com/githubnext/projections/issues/1899).
 
 Still open:
-
-- Whether every propagated declaration must name a cause. Without one, the
-  Engine can't check that something visible explains a difference.
 
 - `*` segments in propagated paths, if a later user needs them.
 - A schema-level mark, like presentation's, if a schema ever defines a

@@ -47,16 +47,16 @@ something it depends on changed. It stays visible, but it doesn't count as a
 change on its own.
 
 - An extraction declares propagated `/data/` paths in a top-level `propagated`
-  list of `{path, kinds?, collection?, cause?}`.
-- An optional `cause` points to named parts in the same item: the items or
-  outside facts the value is computed from. The cause explains the difference
-  ("changed because ConfigMap `shop-config` changed"). It also acts as a safety
-  check: a difference counts as an ordinary change unless some part of its cause
-  changed too.
+  list of `{path, cause, kinds?, collection?}`. `cause` is required: a
+  declaration without one is invalid.
+- The `cause` points to named parts in the same item: the items or outside facts
+  the value is computed from. The cause explains the difference ("changed
+  because ConfigMap `shop-config` changed"). It also acts as a safety check: a
+  difference counts as an ordinary change unless some part of its cause changed
+  too.
 - A path is propagated for a matched pair only when both versions declare it,
-  with the same cause pointer or none, and both items carry the cause when one
-  is named. On an item without it, such as a plain manifest, the path is
-  ordinary data.
+  with the same cause pointer, and both items carry the cause. On an item
+  without it, such as a plain manifest, the path is ordinary data.
 - Comparisons list propagated differences in a separate `propagated` field, with
   `because` naming the cause's parts that changed. Changes-only views fold
   propagated-only items into a summary line. Text and agent views list them
@@ -108,8 +108,8 @@ ordinary data, and runs it on 16 examples.
   own declaration's path. A value that is the only sign its inputs changed stays
   ordinary data. So a difference whose cause has no changed part counts as an
   ordinary change, and a changed cause part is reported even when the value is
-  the same. A declaration without a cause is the one exception: the Engine can't
-  check it, so the extractor vouches for it. Whether to require a cause is open.
+  the same. There's no exception: every declaration names a cause, so the Engine
+  can always check that something visible explains a difference.
 - The name is "propagated", the term of art for change propagation in
   spreadsheets, reactive programming and build systems. The extraction and
   comparison field is `propagated`. The design records why not "derived" or the
@@ -129,6 +129,12 @@ ordinary data, and runs it on 16 examples.
 - A cause that stands in for comparing the value, as a generated value's basis
   does: a propagated value can be compared directly, and its difference should
   stay visible. The cause only checks that something visible explains it.
+- An optional cause, with the extractor vouching that a cause-free value's
+  inputs show their changes elsewhere: the Engine couldn't check it, so a
+  propagated difference could be the only sign of a change. A value whose inputs
+  don't fit in a cause's 16 parts, such as a count over many items, stays
+  ordinary data for now. Letting one cause part name a group of inputs is
+  tracked in [#1899](https://github.com/githubnext/projections/issues/1899).
 - Naming the pointer `basis`, `from`, `origin` or `provenance`: `basis` would
   give one public name two meanings, `from` is a relationship endpoint, and
   `origin` and `provenance` suggest who wrote a value, not what it follows.

@@ -7,7 +7,7 @@ from ._messages import _article, _described, _quoted, _say
 from ._subject import _with_subject
 
 # An extraction's optional fields, besides its entities and relationships.
-_OPTIONAL = ("metadata", "missingInputs", "presence", "vocabularies", "volatile")
+_OPTIONAL = ("metadata", "missingInputs", "presence", "presentation", "vocabularies", "volatile")
 _PYTHONIC = {"missing_inputs": "missingInputs"}
 _REQUIRED = {
     "entities": (("kind", "label"), "entity"),
@@ -75,11 +75,14 @@ def extraction(entities=(), relationships=(), *, schema=None, **fields):
     them keyed by ID. Every entity needs `kind` and `label`; every relationship
     `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
     `fields` adds the extraction's optional `metadata`, `volatile`,
-    `vocabularies`, `presence` and `missingInputs` (or `missing_inputs`).
+    `presentation`, `vocabularies`, `presence` and `missingInputs` (or
+    `missing_inputs`).
     When the extractor checked its subject (`request.subject_exists()`,
-    `request.subject_matches()`), the anchors it lacks are added to
-    `missingInputs`, and `presence` is filled in unless given: `absent` when
-    none exists, which fails if there are items, else `present`.
+    `request.subject_matches()`), `presence` is filled in unless given:
+    `absent` when none of the anchors exists, which fails if there are items,
+    else `present`. The anchors it lacks are added to `missingInputs` when
+    none exists, or when `presence` is given as `absent`: once one exists,
+    those checked beside it aren't missing.
     """
     schema = DEFAULT_SCHEMA if schema is None else schema
     if not isinstance(schema, str) or "/" not in schema:

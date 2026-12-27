@@ -11,7 +11,7 @@
           "docs": true,
           "public-product": [],
           "verus": false,
-          "dotnet": false,
+          "dotnet": [],
           "windows": false,
           "windows-node": false,
           "windows-integration": [],
@@ -29,15 +29,55 @@
       }
     },
     {
+      "name": "A change to a built-in extractor runs the upgrade test",
+      "files": ["packages/extractors/kubernetes-resources/src/lib.rs"],
+      "expect": {"productIncludes": ["ubuntu-latest, upgrade"]}
+    },
+    {
+      "name": "A change to a renderer alone leaves the upgrade test out",
+      "files": ["packages/renderers/graph/src/constants.ts"],
+      "expect": {"jobs": {"public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"]}}
+    },
+    {
       "name": "A change to the .NET extractor SDK runs the .NET job",
       "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
       "expect": {
         "docsOnly": false,
         "jobs": {
-          "dotnet": true,
+          "dotnet": ["ubuntu-24.04"],
           "verus": false
         },
         "changedInclude": ["packages/extractors/sdk-dotnet"]
+      }
+    },
+    {
+      "name": "A change to what the .NET packages hold, or to their pack check, runs the .NET job, which packs them",
+      "each": true,
+      "files": ["packages/extractors/sdk-dotnet/packages.json", "packages/extractors/sdk-dotnet/scripts/packages.mjs"],
+      "expect": {
+        "jobs": {
+          "dotnet": ["ubuntu-24.04"]
+        }
+      }
+    },
+    {
+      "name": "With the platforms, a change to the .NET extractor SDK also runs the .NET job on Windows",
+      "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Contract/Say.cs"],
+      "labels": ["ci:platforms"],
+      "expect": {
+        "jobs": {
+          "dotnet": ["ubuntu-24.04", "windows-2025"]
+        }
+      }
+    },
+    {
+      "name": "The .NET SDK's no-follow reads are platform-dependent: a change to them runs the .NET job on Windows without a label",
+      "files": ["packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs"],
+      "expect": {
+        "platforms": true,
+        "jobs": {
+          "dotnet": ["ubuntu-24.04", "windows-2025"]
+        }
       }
     },
     {
@@ -126,7 +166,13 @@
       "expect": {
         "full": false,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "ubuntu-latest, Rust offline"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, Rust offline",
+            "ubuntu-latest, upgrade"
+          ],
           "windows": false,
           "windows-node": false,
           "windows-integration": [],
@@ -200,7 +246,7 @@
         "packages/engine/Cargo.toml",
         "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/packages.lock.json",
         "packages/extractors/sdk-go/go.mod",
-        "packages/extractors/django-models/helper/requirements.txt"
+        "packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt"
       ],
       "expect": {
         "full": false,
@@ -375,6 +421,58 @@
       }
     },
     {
+      "name": "The Java SDK's no-follow reads, processes and their tests run the platforms, so their Windows walk runs on Windows",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-java/extractor/src/main/java22/com/githubnext/projections/extractor/WindowsReads.java",
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/NoFollow.java",
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/ToolRunner.java",
+        "packages/extractors/sdk-java/extractor/src/test/java/com/githubnext/projections/extractor/PathsTest.java",
+        "packages/extractors/sdk-java/extractor/src/test/java22/com/githubnext/projections/extractor/Junctions.java"
+      ],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Java SDK's no-follow reads, processes and their tests run the macOS checks, where Java reads through openat, but not the macOS Rust suites",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-java/extractor/src/main/java22/com/githubnext/projections/extractor/PosixReads.java",
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/NoFollow.java",
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/ToolRunner.java",
+        "packages/extractors/sdk-java/extractor/src/test/java/com/githubnext/projections/extractor/PathsTest.java"
+      ],
+      "expect": {
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+        }
+      }
+    },
+    {
+      "name": "The Java libraries that read a revision, and spring's manifest, run macOS, Windows and WebKit without a label, macOS's Node part and windows-node among them, where on Java 17 to 21 the SDK refuses to read a revision on disk and their tests assert it",
+      "each": true,
+      "files": [
+        "packages/extractors/sdk-java/spring/src/test/java/com/githubnext/projections/extractors/spring/GoldenTest.java",
+        "packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/SpringDi.java",
+        "packages/extractors/sdk-java/jpa/src/test/java/com/githubnext/projections/extractors/jpa/GoldenTest.java",
+        "packages/extractors/sdk-java/jpa/src/main/java/com/githubnext/projections/extractors/jpa/JpaSchema.java",
+        "packages/extractors/sdk-java/spring/pom.xml"
+      ],
+      "expect": {
+        "full": false,
+        "platforms": true,
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "windows-node": true
+        }
+      }
+    },
+    {
       "name": "A changed code file with OS-conditional code runs the platforms",
       "each": true,
       "files": ["packages/cli/src/footprint.rs", "packages/cli/test/binary.mjs"],
@@ -389,7 +487,13 @@
     {
       "name": "Code without OS-conditional code runs neither macOS, Windows nor WebKit",
       "each": true,
-      "files": ["packages/cli/src/main.rs", "packages/cli/src/doctor.rs", "packages/engine/src/lib.rs"],
+      "files": [
+        "packages/cli/src/main.rs",
+        "packages/cli/src/doctor.rs",
+        "packages/engine/src/lib.rs",
+        "packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/Json.java",
+        "packages/extractors/sdk-java/spring/README.md"
+      ],
       "expect": {
         "platforms": false,
         "jobs": {
@@ -600,14 +704,22 @@
     {
       "name": "With the platforms, macOS doesn't run for other code, though Windows does",
       "each": true,
-      "files": [
-        "packages/sdk/src/extractor.ts",
-        "packages/cli/src/headless.js",
-        "packages/extractors/agentic-workflows/vendor/gh-aw/fields.json"
-      ],
+      "files": ["packages/cli/src/headless.js"],
       "expect": {
         "jobs": {
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust"],
+          "windows-node": true
+        }
+      },
+      "labels": ["ci:platforms"]
+    },
+    {
+      "name": "With the platforms, macOS doesn't run for other code that extracts, though Windows and the upgrade test do",
+      "each": true,
+      "files": ["packages/sdk/src/extractor.ts", "packages/extractors/agentic-workflows/vendor/gh-aw/fields.json"],
+      "expect": {
+        "jobs": {
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "ubuntu-latest, upgrade"],
           "windows-node": true
         }
       },

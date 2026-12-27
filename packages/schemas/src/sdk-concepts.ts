@@ -177,7 +177,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: ['result()'],
       python: ['result()'],
-      rust: ['main'],
+      rust: ['run'],
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
@@ -188,14 +188,25 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: scriptEntry,
       python: scriptEntry,
-      rust: ['main', 'serve'],
-      go: ['Main'],
-      dotnet: ['Extractor.Main()', 'Extractor.MainAsync()'],
-      java: ['Extractor.main()', 'Extractor.run()'],
+      rust: ['run', 'serve'],
+      go: ['Run'],
+      dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
+      java: ['Extractor.run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
   {concept: 'The default schema', constants: ['defaultSchema']},
+  {
+    concept: 'A presentation declaration',
+    cells: {
+      typescript: ['Presentation'],
+      python: ['Presentation'],
+      rust: ['Presentation'],
+      go: ['Presentation'],
+      dotnet: ['Presentation'],
+      java: ['Presentation'],
+    },
+  },
   {
     concept: "A generated value's basis",
     cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
@@ -290,6 +301,17 @@ export const sdkConcepts: readonly SdkConcept[] = [
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
+  {
+    concept: "Write to the run's log",
+    cells: {
+      typescript: ['log()'],
+      python: ['log()'],
+      rust: {gap: "`eprintln!` writes to stderr, the run's log"},
+      go: ['Log'],
+      dotnet: ['Extractor.Log()'],
+      java: ['Extractor.log()'],
+    },
+  },
   {
     concept: 'Report a failure',
     cells: {

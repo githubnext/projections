@@ -3,12 +3,25 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {inspect} from 'node:util'
+import {format, inspect} from 'node:util'
+import {
+  closeSync,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from 'node:fs'
 import {isNativeError} from 'node:util/types'
 import {constants, tmpdir} from 'node:os'
-import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
+import {isAbsolute, join, sep} from 'node:path'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 // src/extractor/constants/contract.generated.ts
 /** The extractor protocol's version, of requests and extractions. */
@@ -68,6 +81,9 @@ const messages$1 = {
   extractionUnknownField: 'An extraction has no field {field}; besides its entities and relationships it may have {fields}',
   /** Said when the extraction was written a second time. */
   resultWrittenTwice: "{function} already wrote this extractor's extraction; call it once, with everything",
+  /** Said when the extraction is larger than the request's `result.maxBytes`. */
+  resultTooLarge:
+    'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
   /** Said when a subject anchor is empty or not a path. */
   anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
   /** Said when a subject anchor leaves the project. */
@@ -417,6 +433,11 @@ function automaton(tokens) {
 // src/extractor/scope-glob.ts
 /** The characters that make a scope's path a glob rather than a file or directory, as the runner reads them. */
 const GLOB_CHARACTERS = /[*?[{]/u
+/**
+ * The endings of a glob that hold every path inside the directory the rest of it names, so a subject anchor may name
+ * that directory: `notes/**`, `packages/*` and `src/**\/*` each hold anything inside theirs.
+ */
+const COVERING_ENDINGS = ['/**/*', '/**', '/*']
 /** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */
 function matcher(glob) {
   let tokens
@@ -434,15 +455,24 @@ function inside(entry, path) {
   return entry === '' || path === entry || path.startsWith(`${entry}/`)
 }
 /**
+ * Whether the glob `entry` holds everything inside the directory `path`: it ends in one of `COVERING_ENDINGS` and the
+ * rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` covers `notes`, but
+ * not `notesx`).
+ */
+function covers(entry, path) {
+  return COVERING_ENDINGS.some(ending => entry.endsWith(ending) && matcher(entry.slice(0, -ending.length))?.(path) === true)
+}
+/**
  * Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one
- * of its files or directories, or it or a directory holding it matches one of its globs.
+ * of its files or directories, or it or a directory holding it matches one of its globs, or it is a directory one of
+ * its globs covers, whose files the revision's listing then holds every one of.
  */
 function withinDeclared(scope, path) {
   return scope.some(entry => {
     if (inside(entry, path)) return true
     const matches = GLOB_CHARACTERS.test(entry) ? matcher(entry) : void 0
     if (!matches) return false
-    if (matches(path)) return true
+    if (matches(path) || covers(entry, path)) return true
     for (let at = path.indexOf('/'); at >= 0; at = path.indexOf('/', at + 1)) if (matches(path.slice(0, at))) return true
     return false
   })
@@ -527,14 +557,16 @@ function globExpression(pattern) {
   return new RegExp(`${source}$`, 'u')
 }
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
- * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
- * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
- * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: when none of the anchors it checked exists, or `document`
+ * reports `presence: absent` itself, the anchors it lacks added to `missingInputs` (their union with those it gives, in
+ * byte order); once one exists, those checked beside it aren't missing. When it checked any and `document` doesn't
+ * report `presence` itself, `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an
+ * array of strings is left as given, for the runner to report. Fails when none exists but `document` has items: an
+ * absent subject has none.
  */
 function withSubject(document) {
   const subject = currentSubject()
-  if (subject.missing.size) {
+  if (subject.missing.size && (!subject.found || document.presence === 'absent')) {
     const given = document.missingInputs
     if (given === void 0 || isStrings(given))
       document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
@@ -547,7 +579,38 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/log.ts
+/**
+ * Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+ * write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+ * shown with the projection is `warn()`'s, which reports it in the extraction.
+ */
+function log(...args) {
+  writeAll(2, `${format(...args)}\n`)
+}
 /**
  * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
  * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
@@ -1016,28 +1079,60 @@ function failureSummary(error, chosen = shared.summaries) {
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
-// src/extractor/stdout.ts
-/** Whether `error` says the pipe is full for now and the write should be tried again. */
-const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
-/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
-const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+// src/extractor/publish.ts
+/** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
+function publishTo(result) {
+  if (typeof result !== 'object' || result === null) return
+  const {file, maxBytes} = result
+  if (typeof file !== 'string' || !isAbsolute(file)) return
+  if (typeof maxBytes !== 'number' || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return
+  shared.result = {
+    file,
+    maxBytes,
+  }
+}
+/** How large `text` is, and the most the runner reads, when it asked for the document in a file and it is larger. */
+function overBound(text) {
+  const maxBytes = shared.result?.maxBytes
+  const bytes = Buffer.byteLength(text, 'utf8')
+  return maxBytes !== void 0 && bytes > maxBytes
+    ? {
+        bytes,
+        maxBytes,
+      }
+    : void 0
+}
 /**
- * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
- * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ * Publishes `text`, the extractor's one document: whole, before it returns, as the process may exit next. In a file,
+ * it is written to `<file>.tmp`, which must not exist, closed, then renamed to the file the runner reads; when it can't
+ * be (Node's permission model may deny writing there), it goes to stdout, as from an extractor that publishes none.
  */
-function writeAll(fd, text) {
-  const bytes = Buffer.from(text, 'utf8')
-  let offset = 0
-  let wait = 1
-  while (offset < bytes.length)
-    try {
-      offset += writeSync(fd, bytes, offset)
-      wait = 1
-    } catch (error) {
-      if (!busy(error)) throw error
-      Atomics.wait(pause, 0, 0, wait)
-      wait = Math.min(wait * 2, 64)
-    }
+function publish(text) {
+  const target = shared.result
+  if (target === void 0 || !publishedTo(target.file, text)) writeAll(1, text)
+}
+/** Whether `text` was published to `file`; nothing is left beside it when it wasn't. */
+function publishedTo(file, text) {
+  const temporary = `${file}.tmp`
+  let fd
+  try {
+    fd = openSync(temporary, 'wx', 420)
+  } catch {
+    return false
+  }
+  let open = true
+  try {
+    fchmodSync(fd, 420)
+    writeAll(fd, text)
+    open = false
+    closeSync(fd)
+    renameSync(temporary, file)
+    return true
+  } catch {
+    if (open) closeSync(fd)
+    rmSync(temporary, {force: true})
+    return false
+  }
 }
 // src/extractor/report.ts
 const reported = []
@@ -1142,7 +1237,7 @@ function fail(summary, first) {
     ...(reported.length ? {warnings: reported} : {}),
   }
   if (shared.stdout === void 0) {
-    writeAll(1, reportJson(report))
+    publishReport(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -1156,6 +1251,26 @@ function fail(summary, first) {
  */
 function reportJson(report) {
   return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/**
+ * Publishes `text`, the extraction: one larger than the runner reads ends the extractor instead, with the failure
+ * saying so in the shared words.
+ */
+function publishExtraction(text) {
+  const over = overBound(text)
+  if (over) fail(say('resultTooLarge', over))
+  publish(text)
+}
+/**
+ * Publishes `report`, a failure report, as far as it can: one that can't be published (its file unwritable, say) is
+ * said on stderr, and the failure still ends the extractor with status 1 and its own error on stderr.
+ */
+function publishReport(report) {
+  try {
+    publish(report)
+  } catch (unpublished) {
+    writeAll(2, `error: the failure report could not be published: ${shown(unpublished)}\n`)
+  }
 }
 /** Whether stdout holds its one document: the extraction, or a failure report. */
 const stdoutTaken = () => shared.stdout !== void 0
@@ -1177,8 +1292,7 @@ function exitNow() {
 function reportUncaught(error) {
   const summary = failureSummary(error)
   if (shared.stdout === void 0) {
-    writeAll(
-      1,
+    publishReport(
       reportJson({
         protocolVersion: 0,
         failure: {summary},
@@ -1225,7 +1339,7 @@ function reportFailures() {
   process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
-const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
+const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'])
 const requiredFields = {
   entities: ['kind', 'label'],
   relationships: ['kind', 'from', 'to'],
@@ -1350,8 +1464,9 @@ function itemNamed(item) {
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
  * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
- * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
- * exists, which fails if there are items, else `present`.
+ * `presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+ * `present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+ * `absent`: once one exists, those checked beside it aren't missing.
  */
 function extraction(fields = {}) {
   const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -1388,7 +1503,7 @@ function extraction(fields = {}) {
 }
 let written = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+ * Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
  * is written as it is), with the warnings `warn()` reported
  * beside it. Call it once, with everything. A value
  * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
@@ -1415,7 +1530,7 @@ function result(fields = {}) {
     return value
   })
   if (stdoutTaken()) return document
-  writeAll(1, text)
+  publishExtraction(text)
   written = true
   wroteExtraction()
   return document
@@ -3029,9 +3144,10 @@ var Request = class {
   }
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
-   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
-   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   * is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent`
+   * when no anchor checked exists (the extraction must then have no items, and names those anchors in
+   * `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't
+   * missing. Don't check inputs whose absence leaves the subject in place this way.
    */
   subjectExists(path) {
     const name = anchorName(path)
@@ -3043,9 +3159,9 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-   * within the scope.
+   * character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists.
+   * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
+   * matched within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
@@ -3176,6 +3292,7 @@ function readRequest(fd = 0) {
             protocolVersion: 0,
           }),
     )
+  publishTo(value.result)
   return new Request(value)
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
@@ -3605,6 +3722,7 @@ export {
   extraction,
   fail,
   generations,
+  log,
   readRequest,
   relationshipId,
   request,

@@ -57,9 +57,10 @@ enum RevisionFiles {
         process.standardError = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
+        let ended = ProcessExit(process)
         try process.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        ended.wait()
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             throw ProtocolError("git \(arguments.joined(separator: " ")) failed in \(directory)")
         }

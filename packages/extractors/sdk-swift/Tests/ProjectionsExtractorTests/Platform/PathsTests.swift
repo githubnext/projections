@@ -103,9 +103,10 @@ import Testing
             process.currentDirectoryURL = directory
             let output = Pipe()
             process.standardOutput = output
+            let ended = ProcessExit(process)
             try process.run()
             let data = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
+            ended.wait()
             return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         }
         _ = try git(["init", "-q"])

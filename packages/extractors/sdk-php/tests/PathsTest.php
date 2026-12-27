@@ -108,6 +108,23 @@ final class PathsTest
         Assert::same(true, in_array('secret.txt', $this->request()->files(), true), 'a link is listed, as Git lists it');
     }
 
+    public function testAJunctionIsNeverFollowedOnWindows(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+        $junction = str_replace('/', '\\', "{$this->root}/app/junction");
+        exec('mklink /J ' . escapeshellarg($junction) . ' ' . escapeshellarg(str_replace('/', '\\', "{$this->root}/outside")) . ' 2>&1', $output, $status);
+        Assert::same(0, $status, implode("\n", $output));
+        try {
+            Assert::same(true, str_ends_with($this->request()->resolvePath('src'), 'src'));
+            Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/junction', fn () => $this->request()->resolvePath('junction'));
+            Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/junction/secret.txt', fn () => $this->request()->resolvePath('junction/secret.txt'));
+        } finally {
+            rmdir($junction);
+        }
+    }
+
     public function testAFileAParentSwappedForALinkLedToIsntTheFileAtItsPath(): void
     {
         if (!self::reads()) {

@@ -363,6 +363,14 @@ pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVe
 
 Said when the request speaks another protocol version.
 
+### `contract::messages::RESULT_TOO_LARGE`
+
+```rust
+pub const RESULT_TOO_LARGE: &str = "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less"
+```
+
+Said when the extraction is larger than the request's `result.maxBytes`.
+
 ### `contract::messages::RESULT_WRITTEN_TWICE`
 
 ```rust
@@ -758,6 +766,16 @@ returns it: the label is the runs joined. Empty runs are dropped and
 neighbours in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
+### `link_beneath`
+
+```rust
+pub fn link_beneath(root: &Path, relative: &str) -> Result<Link>
+```
+
+`read_link_beneath`, with the identity of the link the target was read from, so a caller can tell it is the link
+it inspected earlier. On Unix the link's metadata is read relative to the same held directory before and after its
+target, and the read fails when they differ.
+
 ### `normalize_extraction`
 
 ```rust
@@ -773,6 +791,25 @@ as fixtures. Fails with the Engine's diagnostics when it isn't valid.
 ```rust
 pub fn object<'a>(value: &'a Value, label: &str) -> Result<&'a Map<String, Value>>
 ```
+
+### `open_beneath`
+
+```rust
+pub fn open_beneath(root: &Path, relative: &str) -> Result<File>
+```
+
+The regular file `relative` (`/`-separated, and on Windows also `\`) below the directory `root`, opened to read,
+reached without following a symlink or a junction at any component below `root`. `root` itself is opened as given,
+following a link it may be. On Unix each directory is opened with `openat` relative to the one before it, refusing
+a link (`O_NOFOLLOW | O_DIRECTORY`), and only to search it (`O_PATH` or `O_SEARCH`) when it may be searched but not
+read, as a lookup by path allows; the file is opened without blocking, so a FIFO swapped in is refused rather than
+waited on. On Windows each component is opened with `NtCreateFile` relative to the handle of the directory before
+it, as itself rather than what a reparse point names (`FILE_OPEN_REPARSE_POINT`, `OBJ_DONT_REPARSE`), and each
+directory is held to traverse, without delete sharing, until the file is open.
+
+Fails, keeping the operating system's error kind (`NotFound` for a missing component), when a component can't be
+opened, a directory on the way is a link or not a directory, or the file isn't a regular file; with
+`InvalidInput` when `relative` is empty, rooted, or climbs with `..`.
 
 ### `parent`
 
@@ -863,6 +900,19 @@ lexically: `.` and empty segments drop, and each `..` climbs one directory,
 out of the project if it must, but never out of the repository. The project
 itself is `project`; the repository's root is empty.
 
+### `read_beneath`
+
+```rust
+pub fn read_beneath(root: &Path, relative: &str, max_bytes: usize) -> Result<Vec<u8>>
+```
+
+Reads the bounded regular file `relative` below `root` without following a symlink or junction at any component
+below `root`: each directory is opened relative to the one before it (`crate::open_beneath`), so one swapped for
+a link after the path was checked can't redirect the read. Check the path first with `path` for its errors.
+`root` itself is opened as given: for a project below the repository's root, pass
+`crate::Context::repository_root` and `crate::Context::repository_path` so the project's own directories are
+protected too, as the context's reads (`crate::Context::read_bytes`) are.
+
 ### `read_failure_report`
 
 ```rust
@@ -888,11 +938,24 @@ pub fn read_json(root: &Path, relative: &str) -> Result<Value>
 A JSON file under `root`, parsed by the Engine, ignoring a leading byte
 order mark as Node, npm and .NET do.
 
+### `read_link_beneath`
+
+```rust
+pub fn read_link_beneath(root: &Path, relative: &str) -> Result<PathBuf>
+```
+
+The target of the symlink `relative` below the directory `root`, read relative to the directory holding it, which
+is reached as `open_beneath` reaches a file's: without following a link at any component below `root`. On Windows
+a symbolic link's or junction's target reads as `std::fs::read_link` reads it.
+
 ### `read_source`
 
 ```rust
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
+
+A UTF-8 file below `root`, at most 32 MiB, read as `read_beneath` reads one: no link is followed below `root`,
+which is itself opened as given. `crate::Context::read_source` reads from the repository's root instead.
 
 ### `redaction::template_element_end`
 
@@ -1090,7 +1153,10 @@ pub fn run(extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> 
 ```
 
 Runs an extractor process: reads the request on stdin, calls `collect` and
-writes its extraction on stdout, or its failure on stderr with a nonzero exit.
+publishes its extraction to the file the request names in `result` (else
+stdout), or its failure report there and the error on stderr with a nonzero
+exit. Stdout is then free for any output; write diagnostics to stderr, the
+run's log, with `eprintln!`.
 
 ```no_run
 use projections_extractor_sdk::{Context, extraction, key, read_source, relationship};
@@ -1482,6 +1548,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
 | `REQUEST_PROTOCOL_VERSION` | `pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request speaks another protocol version. |
+| `RESULT_TOO_LARGE` | `pub const RESULT_TOO_LARGE: &str = "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less"` | Said when the extraction is larger than the request's `result.maxBytes`. |
 | `RESULT_WRITTEN_TWICE` | `pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"` | Said when the extraction was written a second time. |
 | `SCHEMA_NOT_DOMAIN` | `pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"` | Said when the extraction names something other than a domain schema. |
 | `STAGE_DUPLICATE` | `` pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}" `` | Said when a pipeline has two stages with one name. |
@@ -1770,10 +1837,12 @@ so a document read and written back is unchanged.
 | `LabelPart` | `pub struct LabelPart { .. }` | One run of a label, in one format. |
 | `Location` | `pub struct Location { .. }` | The place in the source, when known. |
 | `Presence` | `pub enum Presence` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `Presentation` | `pub struct Presentation { .. }` | A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for display concerns; when unsure, model it as structured data. |
 | `Projection` | `pub struct Projection { .. }` | The projection's ID and definition. |
 | `Relationship` | `pub struct Relationship { .. }` | A directed link between two entities, by their IDs. |
 | `Repository` | `pub struct Repository { .. }` | Where the examined revision is and what it is. |
 | `Request` | `pub struct Request { .. }` | The document an extractor receives on stdin. |
+| `ResultFile` | `pub struct ResultFile { .. }` | Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it. |
 | `Revision` | `pub struct Revision { .. }` | The examined revision: a commit, or the working tree. |
 | `Tolerance` | `pub struct Tolerance { .. }` | How much a numeric value may vary. Within when any declared bound holds; values that are not numbers on both sides are beyond. |
 | `Volatile` | `pub struct Volatile { .. }` | Values that may vary between runs at one revision. Without a tolerance any difference is expected variation; with one, only numbers within it are; a generated value is judged by its basis. A pair's declarations from both sides combine, the tighter winning. |
@@ -2277,6 +2346,35 @@ declares neither is code.
 | `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
 | `Text` | `Text` |  |
 
+### `Link`
+
+```rust
+pub struct Link { .. }
+```
+
+A link read below a root (`link_beneath`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `identity` | `pub identity: Option<LinkIdentity>` | On Unix, which link it is; elsewhere `None`. |
+| `target` | `pub target: PathBuf` | The link's target, as the link holds it. |
+
+### `LinkIdentity`
+
+```rust
+pub struct LinkIdentity { .. }
+```
+
+Which link a `Link` was read from: its device and inode, and its change time, which a rename or a replacement
+changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `changed` | `pub changed: i64` | When the link last changed, in seconds since the Unix epoch. |
+| `changed_nanoseconds` | `pub changed_nanoseconds: i64` | The nanoseconds of `LinkIdentity::changed`. |
+| `device` | `pub device: u64` | The device holding the link. |
+| `inode` | `pub inode: u64` | The link's inode on that device. |
+
 ### `Network`
 
 ```rust
@@ -2701,6 +2799,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
 | `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `relationships` | `pub relationships: Vec<Relationship>` | The extraction's relationships: directed links between its entities, by their IDs. |
 | `schema` | `pub schema: String` | The domain schema the extraction follows, such as `graph/v0`. |
@@ -2818,6 +2917,25 @@ not reported, which is unknown, never present; v1 will require it. Part of the d
 | `Absent` | `Absent` |  |
 | `Present` | `Present` |  |
 
+### `schema::Presentation`
+
+```rust
+pub struct Presentation { .. }
+```
+
+A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+display concerns; when unsure, model it as structured data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `collection` | `pub collection: Option<String>` | Defaults to `entities`. |
+| `field` | `pub field: String` | A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread. |
+| `kinds` | `pub kinds: Option<Vec<String>>` | The kinds it applies to; absent for every kind. |
+
 ### `schema::Projection`
 
 ```rust
@@ -2890,6 +3008,21 @@ The document an extractor receives on stdin.
 | `projection` | `pub projection: Projection` | The projection's ID and definition. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `repository` | `pub repository: Repository` | Where the examined revision is and what it is. |
+| `result` | `pub result: Option<ResultFile>` | Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it. |
+
+### `schema::ResultFile`
+
+```rust
+pub struct ResultFile { .. }
+```
+
+Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `file` | `pub file: String` | The absolute path of the file to publish the result to, in a private directory the runner made for this run: write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts. |
+| `max_bytes` | `pub max_bytes: i64` | The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure report with the shared `resultTooLarge` message instead and exit 1. |
 
 ### `schema::Revision`
 

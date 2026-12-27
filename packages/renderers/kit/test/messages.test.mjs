@@ -34,6 +34,13 @@ test("a renderer's words replace the defaults it names, and every other ID keeps
   )
 })
 
+test('a blank word keeps the English, but for a legend title, which blank leaves out', () => {
+  const messages = resolveKitMessages({'status.added': '', 'table.change-heading': '  ', 'legend.entity-kinds': ''})
+  assert.equal(messages['status.added'], 'Added')
+  assert.equal(messages['table.change-heading'], 'Change')
+  assert.equal(messages['legend.entity-kinds'], '')
+})
+
 test("the exported status words are the catalog's English", () => {
   assert.deepEqual(statusLabels, {
     added: kitMessages['status.added'],

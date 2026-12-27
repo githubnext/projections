@@ -110,16 +110,26 @@ export function isKitMessageId(key: string): key is KitMessageId {
 /** The ID of every one of the kit's fixed words, in the catalog's order. */
 export const kitMessageIds: readonly KitMessageId[] = Object.keys(kitMessages).filter(isKitMessageId)
 
+/** The words a renderer may leave blank, because blank means something there: a legend without a title. */
+const blankable: ReadonlySet<KitMessageId> = new Set(['legend.entity-kinds'])
+
+/** Whether `override` replaces the English for `id`: a string, and not blank unless blank means something there. */
+function replaces(id: KitMessageId, override: unknown): override is string {
+  if (typeof override !== 'string') return false
+  return override.trim() !== '' || blankable.has(id)
+}
+
 /**
  * The kit's words with `overrides` replacing the English defaults: each ID takes the override it has, and every ID
- * without one (or with one that isn't a string) keeps its English.
+ * without one keeps its English, as does one whose override isn't a string or is blank (but `legend.entity-kinds`,
+ * which blank leaves out).
  */
 export function resolveKitMessages(overrides: Partial<Record<KitMessageId, string>> | undefined): KitMessages {
   if (!overrides) return kitMessages
   const resolved: Record<KitMessageId, string> = {...kitMessages}
   for (const id of kitMessageIds) {
     const override = overrides[id]
-    if (typeof override === 'string') resolved[id] = override
+    if (replaces(id, override)) resolved[id] = override
   }
   return resolved
 }

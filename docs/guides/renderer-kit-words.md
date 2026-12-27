@@ -16,7 +16,9 @@ export const options: ViewOptions = {
 }
 ```
 
-A renderer with its own entry passes the same `messages` to `mountRenderer`.
+A renderer with its own entry passes the same `messages` to `mountRenderer`. A
+blank word keeps its English, except `legend.entity-kinds`, which a blank word
+leaves out of the legend.
 
 The kit's components read them with `useKitMessage(id)`, which a renderer's own
 components can call too, for example `useKitMessage(statusMessageIds[status])`
@@ -53,7 +55,8 @@ Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,
 `Sort by`, `Changes first`), legend labels (`No extension`, `{count} more`), a
 card's `Inferred` note and an outside system's group (`Data`, `Cache`). The kit
-sizes its status cells and graph cards for the renderer's words, but a graph
-card estimates them by their characters, not their font, and a width a renderer
-measures itself from `statusParts(change)` is measured in English. So a much
-wider word may end in an ellipsis there, whole in its tooltip.
+sizes its status cells and graph cards for the renderer's words, up to a third
+of the frame's width for a status cell, but it counts their characters rather
+than measuring their font, and a width a renderer measures itself from
+`statusParts(change)` is measured in English. So a much wider word may end in an
+ellipsis there, whole in its tooltip.

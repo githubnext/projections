@@ -6,7 +6,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ContextType,
   type ErrorInfo,
   type HTMLAttributes,
   type ReactNode,
@@ -19,7 +18,9 @@ import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
 import {shownStatusParts, statusMessageIds, statusParts, type StatusPart} from '../emphasis.js'
-import {inKitWords, KitMessagesContext, useKitMessage, useKitMessages} from './messages.js'
+import {inKitWords, useKitMessage, useKitMessages} from './messages.js'
+import {kitMessages} from '../messages.js'
+import {useCutShort} from './cut-short.js'
 import {Icon, SvgIcon} from './icons.js'
 import {statusIconTop, svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
 import {FittedStatus} from './fitted-status.js'
@@ -107,16 +108,22 @@ function StatusText({
   boxed?: boolean
   reserve?: boolean
 }) {
-  const {parts, drawn} = shownStatusParts(change, emphasis, reserve, useKitMessages())
+  const messages = useKitMessages()
+  const {parts, drawn} = shownStatusParts(change, emphasis, reserve, messages)
+  const text = useRef<HTMLSpanElement>(null)
+  const words = parts.map(part => part.label).join(', ')
+  // Only a renderer's own words can be wider than the room status keeps (`--pk-status-width`), so only they are measured.
+  const cut = useCutShort(text, drawn && !boxed && messages !== kitMessages ? words : '')
   if (!parts.length) return null
   return (
     <span
+      ref={text}
       className="pk-status-text"
       // Reserved while not drawn: laid out unseen, so a status that wraps keeps its height as it fades.
       style={drawn ? {opacity: Math.min(1, emphasis)} : {visibility: 'hidden'}}
       aria-hidden={!drawn || !isAnnounced(emphasis)}
-      // A footer's words may end in an ellipsis (status.css): its whole status is its tooltip.
-      {...(boxed && drawn ? {title: parts.map(part => part.label).join(', ')} : {})}
+      // A footer's words may end in an ellipsis (status.css), as may a renderer's long word: its whole status is its tooltip.
+      {...((boxed || cut) && drawn ? {title: words} : {})}
     >
       {parts.map(part => (
         <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
@@ -554,12 +561,20 @@ interface BoundaryProps {
   onError?: ((message: string) => void) | undefined
 }
 
+/** A caught presentation failure: its message between the kit's words for a failure (`failure.presentation`). */
+function BoundaryFailure({message}: {message: string}) {
+  const messages = useKitMessages()
+  return (
+    <div className="error-state" role="alert">
+      <h3>{messages['failure.presentation']}</h3>
+      <p>{message}</p>
+      <p>{messages['failure.presentation-fallback']}</p>
+    </div>
+  )
+}
+
 /** Contains a presentation failure and reports it; the host's table and text views stay available. */
 export class RendererBoundary extends Component<BoundaryProps, {error: string | null; resetKey: unknown}> {
-  /** The kit's words for its failure (`failure.presentation`). */
-  static override contextType = KitMessagesContext
-  /** The kit's words, as the renderer says them (`KitMessagesContext`). */
-  declare context: ContextType<typeof KitMessagesContext>
   /** The caught failure's message, or `null` while the children render; the `resetKey` it was caught under. */
   override state = {error: null as string | null, resetKey: this.props.resetKey}
   /** Keeps a thrown error's message (or its string form, for a non-`Error`) to show in place of the children. */
@@ -576,14 +591,6 @@ export class RendererBoundary extends Component<BoundaryProps, {error: string | 
   }
   /** The children, or after a failure an alert with its message that points to the host's table and text views. */
   override render() {
-    return this.state.error ? (
-      <div className="error-state" role="alert">
-        <h3>{this.context['failure.presentation']}</h3>
-        <p>{this.state.error}</p>
-        <p>{this.context['failure.presentation-fallback']}</p>
-      </div>
-    ) : (
-      this.props.children
-    )
+    return this.state.error ? <BoundaryFailure message={this.state.error} /> : this.props.children
   }
 }

@@ -601,6 +601,16 @@ test('a warning an earlier release saved without its facts pairs with the same w
   assert.equal(notes.match(/Compiled by/gu)?.length, 1, notes)
   assert.doesNotMatch(notes, /Resolved: Compiled by/u)
   assert.doesNotMatch(plain(markup), /findings\[/u)
+  // A pair found by its message stays unchanged even where its facts word it differently: a reason with backticks reads
+  // with quotes from the facts, as code in the message.
+  const unverified = {kind: 'lock-unverified', message: "Whether `a.lock.yml` is current can't be told: hashing `x` failed."}
+  assert.deepEqual(
+    warningChanges(
+      {data: {findings: [unverified]}},
+      {data: {findings: [{...unverified, file: 'a.lock.yml', reason: 'hashing `x` failed'}]}},
+    ).map(({change}) => change),
+    ['unchanged'],
+  )
   // Two findings of a kind that say different things don't pair.
   assert.deepEqual(
     warningChanges({data: {findings: [{kind: 'newer-compiler', message: 'Compiled by gh-aw `v1.4.0`.'}]}}, firstWorkflow(now))

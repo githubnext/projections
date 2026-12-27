@@ -111,7 +111,8 @@ export function warningChanges(before: WorkflowItem['entity'] | undefined, after
     ...now.map((warning): WarningChange => {
       const was = pairs.get(warning)
       if (was === undefined) return {warning, change: 'added'}
-      if (sentence(was) === sentence(warning)) return {warning, change: 'unchanged'}
+      // A pair found by message (`sameAcrossFacts`) says exactly the same thing, however its facts would word it.
+      if (sameAcrossFacts(was, warning) || sentence(was) === sentence(warning)) return {warning, change: 'unchanged'}
       return {warning, change: 'modified', was}
     }),
     ...old.filter(warning => !kept.has(warning)).map((warning): WarningChange => ({warning, change: 'removed'})),

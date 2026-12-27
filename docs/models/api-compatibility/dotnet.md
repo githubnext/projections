@@ -202,6 +202,7 @@ PROJECTIONS_NATIVE_DOTNET=1 cargo test -p projections-cli --test native_tools na
 | An implemented interface that still reads `I<A>` while `A` moves from first to second | `(I<string>)(object)new C<string, int>()`, `I<string> i = new C<string, int>();` | `InvalidCastException` | CS0266 | `breaking` (binary, source) |
 | A type's constraint that still reads `IEquatable<A>` while `A` moves from first to second (`C<A, B> where B : IEquatable<A>` to `C<T, A> where A : IEquatable<A>`) | `new C<string, Text>()`, where `Text : IEquatable<string>` | `TypeLoadException` | CS0311 | `breaking` (binary, source) |
 | The same in a generic method's constraint | `C.M<string, Text>()` | `VerificationException` | CS0311 | `breaking` (binary, source) |
+| A constraint that reads `notnull` on both sides: the keyword, then a generic parameter named `notnull` (`C<X, T> where T : notnull` to `C<@notnull, T> where T : @notnull`) | `new C<string, int>()` | `TypeLoadException` | CS0315 | `breaking` (binary, source) |
 | Control: a type's generic parameter renamed in place, in its base type and constraint (`C<A> : List<A>` to `C<T> : List<T>`, `where A : IComparable<A>` to `where T : IComparable<T>`) | `List<string> l = new C<string>();`, `new D<int>()` | runs | compiles | `compatible` |
 | Tuple names in a return type, renamed with the generic parameter one shares a name with (`(int T, int b) M<T>()`) | `C.M<int>().T` | runs | CS1061 | `breaking` (source) |
 | `dynamic` return type to `object` | `C.M().Length` | runs | CS1061 | `breaking` (source) |

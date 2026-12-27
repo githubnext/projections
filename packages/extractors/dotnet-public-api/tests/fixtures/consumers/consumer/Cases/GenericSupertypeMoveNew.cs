@@ -9,6 +9,7 @@ internal static class GenericSupertypeMoveNew
         _ = new GenericBaseMove<string, int>();
         _ = new GenericInterfaceMove<string, int>();
         _ = new GenericConstraintMove<string, Both>();
+        _ = new GenericKeywordConstraintMove<string, string>();
     }
 
     /// <summary>Equatable to the first generic argument, as A requires of the second, and to itself, as B does.</summary>

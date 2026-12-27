@@ -940,6 +940,41 @@
       }
     },
     {
+      "id": "api:Lib:T:Lib.GenericKeywordConstraintMove`2",
+      "change": "A constraint that reads `notnull` on both sides: the keyword, then a generic parameter named `notnull` (`<X, T> where T : notnull` to `<@notnull, T> where T : @notnull`)",
+      "classification": {
+        "level": "breaking",
+        "kinds": [
+          "binary",
+          "source"
+        ],
+        "rules": [
+          "CP0021",
+          "type-parameter-name"
+        ]
+      },
+      "consumers": {
+        "GenericKeywordConstraintMoveNew": [
+          "binary",
+          "source"
+        ]
+      }
+    },
+    {
+      "id": "api:Lib:M:Lib.GenericKeywordConstraintMove`2.#ctor",
+      "change": "A type's first generic parameter renamed to `@notnull`, in its constructor's signature",
+      "classification": {
+        "level": "compatible",
+        "kinds": [],
+        "rules": [
+          "annotations"
+        ]
+      },
+      "consumers": {
+        "GenericSupertypeMoveNew": []
+      }
+    },
+    {
       "id": "api:Lib:T:Lib.GenericBaseKeep`1",
       "change": "Control: a type's generic parameter renamed in place, in its base type and the interfaces that implements (`<A> : List<A>` to `<T> : List<T>`)",
       "classification": {

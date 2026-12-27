@@ -73,6 +73,8 @@ public class GenericConstraintMove<A, B> where B : IEquatable<A> { }
 public static class GenericMethodConstraintMove { public static void M<A, B>() where B : IEquatable<A> { } }
 public class GenericBaseKeep<A> : List<A> { }
 public class GenericConstraintKeep<A> where A : IComparable<A> { }
+// A constraint that reads `notnull` throughout: the keyword here, a generic parameter named notnull in B.
+public class GenericKeywordConstraintMove<X, T> where T : notnull { }
 
 // dynamic and object, swapped in B.
 public static class DynamicReturn { public static dynamic M() => "text"; }

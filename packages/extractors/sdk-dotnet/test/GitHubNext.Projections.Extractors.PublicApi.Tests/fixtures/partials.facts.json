@@ -1791,6 +1791,11 @@
             }
           ],
           "placed": {
+            "constraints": [
+              [
+                "notnull"
+              ]
+            ],
             "supertypes": [
               "System.IEquatable<Partials.Pair<`0.0>>"
             ]

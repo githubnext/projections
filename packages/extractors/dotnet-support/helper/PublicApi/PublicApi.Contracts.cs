@@ -133,11 +133,14 @@ internal static partial class PublicApi
         return placed;
     }
 
-    /// <summary>Sets <c>constraints</c> to each generic parameter's, placed, when any constraint is a type.</summary>
+    /// <summary>
+    /// Sets <c>constraints</c> to each generic parameter's, placed, when any has one: a keyword too, since a
+    /// generic parameter can be named <c>notnull</c> or <c>unmanaged</c>, and only its place tells the two apart.
+    /// </summary>
     private static void PutConstraints(Dictionary<string, object?> placed, IEnumerable<ITypeParameterSymbol> parameters, ISymbol scope)
     {
-        if (parameters.Any(parameter => parameter.ConstraintTypes.Length > 0))
-            placed["constraints"] = parameters.Select(parameter => Constraints(parameter, type => Placed(type, scope))).ToArray();
+        var constraints = parameters.Select(parameter => Constraints(parameter, type => Placed(type, scope))).ToArray();
+        if (constraints.Any(list => list.Count > 0)) placed["constraints"] = constraints;
     }
 
     /// <summary>

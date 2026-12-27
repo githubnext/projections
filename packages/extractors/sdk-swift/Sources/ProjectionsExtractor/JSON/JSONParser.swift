@@ -17,10 +17,17 @@ extension JSONParseError: CustomStringConvertible {
 struct JSONParser {
     let bytes: [UInt8]
     var at = 0
-    private var depth = 0
 
-    /// The deepest arrays and objects nest: past it, a document is refused rather than exhausting the stack.
+    /// The deepest arrays and objects nest: past it, a document is refused, as the other SDKs refuse it.
     private static let maxDepth = 512
+
+    /// An array or object being read: what it holds so far, and an object's member whose value comes next. The parser
+    /// keeps them on a stack of its own rather than recursing, so nesting never exhausts a thread's stack, which is
+    /// 1 MB on Windows.
+    private enum Container {
+        case array([JSONValue])
+        case object(JSONObject, member: String)
+    }
 
     private init(_ bytes: [UInt8]) {
         self.bytes = bytes
@@ -61,10 +68,61 @@ struct JSONParser {
     }
 
     private mutating func value() throws(JSONParseError) -> JSONValue {
-        guard at < bytes.count else { throw error("Unexpected end of JSON") }
+        var open: [Container] = []
+        reading: while true {
+            guard at < bytes.count else { throw error("Unexpected end of JSON") }
+            var read: JSONValue
+            switch bytes[at] {
+            case UInt8(ascii: "{"):
+                try opening(open.count)
+                skipWhitespace()
+                if at < bytes.count, bytes[at] == UInt8(ascii: "}") {
+                    at += 1
+                    read = .object(JSONObject())
+                } else {
+                    open.append(.object(JSONObject(), member: try member(of: JSONObject())))
+                    continue reading
+                }
+            case UInt8(ascii: "["):
+                try opening(open.count)
+                skipWhitespace()
+                if at < bytes.count, bytes[at] == UInt8(ascii: "]") {
+                    at += 1
+                    read = .array([])
+                } else {
+                    open.append(.array([]))
+                    continue reading
+                }
+            default:
+                read = try scalar()
+            }
+            // The value read goes into the container it's in, which it may end, and so on outward.
+            while let container = open.popLast() {
+                skipWhitespace()
+                switch container {
+                case .array(var items):
+                    items.append(read)
+                    if try more("]", in: "an array") {
+                        open.append(.array(items))
+                        continue reading
+                    }
+                    read = .array(items)
+                case .object(var object, let name):
+                    object[name] = read
+                    if try more("}", in: "an object") {
+                        open.append(.object(object, member: try member(of: object)))
+                        continue reading
+                    }
+                    read = .object(object)
+                }
+            }
+            return read
+        }
+    }
+
+    /// A value that is no array or object.
+    private mutating func scalar() throws(JSONParseError) -> JSONValue {
         switch bytes[at] {
-        case UInt8(ascii: "{"): return .object(try object())
-        case UInt8(ascii: "["): return .array(try array())
         case UInt8(ascii: "\""): return .string(try string())
         case UInt8(ascii: "t"): return try literal("true", .bool(true))
         case UInt8(ascii: "f"): return try literal("false", .bool(false))
@@ -74,6 +132,50 @@ struct JSONParser {
         }
     }
 
+    /// Steps into an array or object `depth` containers deep, refusing one past ``maxDepth``.
+    private mutating func opening(_ depth: Int) throws(JSONParseError) {
+        if depth + 1 > JSONParser.maxDepth {
+            throw error("JSON nested more than \(JSONParser.maxDepth) deep")
+        }
+        at += 1
+    }
+
+    /// Whether a container goes on after a value, past its `,`, or ends, past its `closing` bracket.
+    private mutating func more(_ closing: Character, in container: String) throws(JSONParseError) -> Bool {
+        guard at < bytes.count else { throw error("Unexpected end of JSON") }
+        if bytes[at] == UInt8(ascii: ",") {
+            at += 1
+            skipWhitespace()
+            return true
+        } else if bytes[at] == closing.asciiValue {
+            at += 1
+            return false
+        } else {
+            throw error("Expected ',' or '\(closing)' in \(container), not \(shown)")
+        }
+    }
+
+    /// The next member's name in `object`, through its `:` and the white space after it.
+    private mutating func member(of object: JSONObject) throws(JSONParseError) -> String {
+        skipWhitespace()
+        guard at < bytes.count, bytes[at] == UInt8(ascii: "\"") else {
+            throw error("Expected a member's name, not \(shown)")
+        }
+        let start = at
+        let name = try string()
+        if object.contains(name) {
+            at = start
+            throw error("Duplicate member \(JSONWriter.quoted(name))")
+        }
+        skipWhitespace()
+        guard at < bytes.count, bytes[at] == UInt8(ascii: ":") else {
+            throw error("Expected ':' after a member's name, not \(shown)")
+        }
+        at += 1
+        skipWhitespace()
+        return name
+    }
+
     private mutating func literal(_ word: String, _ value: JSONValue) throws(JSONParseError) -> JSONValue {
         let expected = Array(word.utf8)
         guard bytes.count - at >= expected.count, Array(bytes[at..<at + expected.count]) == expected else {
@@ -81,82 +183,6 @@ struct JSONParser {
         }
         at += expected.count
         return value
-    }
-
-    private mutating func nested() throws(JSONParseError) {
-        depth += 1
-        if depth > JSONParser.maxDepth {
-            throw error("JSON nested more than \(JSONParser.maxDepth) deep")
-        }
-    }
-
-    private mutating func object() throws(JSONParseError) -> JSONObject {
-        try nested()
-        at += 1
-        var object = JSONObject()
-        skipWhitespace()
-        if at < bytes.count, bytes[at] == UInt8(ascii: "}") {
-            at += 1
-            depth -= 1
-            return object
-        }
-        while true {
-            skipWhitespace()
-            guard at < bytes.count, bytes[at] == UInt8(ascii: "\"") else {
-                throw error("Expected a member's name, not \(shown)")
-            }
-            let start = at
-            let name = try string()
-            if object.contains(name) {
-                at = start
-                throw error("Duplicate member \(JSONWriter.quoted(name))")
-            }
-            skipWhitespace()
-            guard at < bytes.count, bytes[at] == UInt8(ascii: ":") else {
-                throw error("Expected ':' after a member's name, not \(shown)")
-            }
-            at += 1
-            skipWhitespace()
-            object[name] = try value()
-            skipWhitespace()
-            guard at < bytes.count else { throw error("Unexpected end of JSON") }
-            if bytes[at] == UInt8(ascii: ",") {
-                at += 1
-            } else if bytes[at] == UInt8(ascii: "}") {
-                at += 1
-                depth -= 1
-                return object
-            } else {
-                throw error("Expected ',' or '}' in an object, not \(shown)")
-            }
-        }
-    }
-
-    private mutating func array() throws(JSONParseError) -> [JSONValue] {
-        try nested()
-        at += 1
-        var array: [JSONValue] = []
-        skipWhitespace()
-        if at < bytes.count, bytes[at] == UInt8(ascii: "]") {
-            at += 1
-            depth -= 1
-            return array
-        }
-        while true {
-            skipWhitespace()
-            array.append(try value())
-            skipWhitespace()
-            guard at < bytes.count else { throw error("Unexpected end of JSON") }
-            if bytes[at] == UInt8(ascii: ",") {
-                at += 1
-            } else if bytes[at] == UInt8(ascii: "]") {
-                at += 1
-                depth -= 1
-                return array
-            } else {
-                throw error("Expected ',' or ']' in an array, not \(shown)")
-            }
-        }
     }
 
     private mutating func number() throws(JSONParseError) -> JSONNumber {

@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import {stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   changeMark,
@@ -46,7 +47,8 @@ import {NameCell, NameSizers} from './name-cell.js'
 import {apiControls} from './controls.js'
 import {isMcpSurface} from './mcp.js'
 import {McpView} from './mcp-view.js'
-import {breaksWithParts, RoutePartList, routesPrefix, useRouteParts} from './route-parts-view.js'
+import {breaksWithParts, type PartOptions, RoutePartList, routesPrefix, useRouteParts, useRoutePartsDisclosure} from './route-parts-view.js'
+import type {RouteParts} from './route-parts.js'
 
 export {apiControls} from './controls.js'
 
@@ -93,6 +95,7 @@ function Declaration({
   compact,
   unsized = false,
   side,
+  parts,
   children,
 }: {
   row: EntityChange<Entity>
@@ -126,9 +129,12 @@ function Declaration({
   unsized?: boolean
   /** The revision a pane shows, whose names it uses; none in the diff. */
   side?: Side | undefined
+  /** The comparison's route parts, which a route draws inside it after `children` (`RoutePartList`). */
+  parts: {parts: RouteParts; options: PartOptions}
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
+  const disclosure = useRoutePartsDisclosure(row, parts.parts, parts.options)
   // A declaration is one thing the list draws, a change when it changed.
   useDrawnItem(isChanged(row))
   const classified = compatibility?.changes.get(row.id)
@@ -140,6 +146,7 @@ function Declaration({
       {...{[stripeAttribute]: ''}}
       {...listedMark()}
       {...(diff ? changeMark(row) : {})}
+      {...(disclosure.presents.length ? {[entityAliasesAttribute]: JSON.stringify(disclosure.presents)} : {})}
     >
       <NameCell
         entity={entity}
@@ -153,6 +160,7 @@ function Declaration({
       />
       <div className="api-declaration-signature">
         {children}
+        <RoutePartList route={row} parts={parts.parts} disclosure={disclosure} {...parts.options} />
         {diff && classified && (
           <p
             className="api-compatibility-reason"
@@ -363,7 +371,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     whole
       .filter(item => !drawnNow.has(item.id) && sectionOf(item) === id)
       .flatMap(item => cellOf(item).map(cell => ({key: item.id, ...cell})))
-  const partOptions = {side, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId}
+  const partList = {parts: routeParts, options: {side, diff, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId}}
   const row = (entry: Folded<EntityChange<Entity>>) => {
     if (entry.type === 'fold') {
       return (
@@ -392,6 +400,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       routes,
       compact,
       unsized: !wholeIds.has(item.id) && wholeSections.has(sectionOf(item)),
+      parts: partList,
     }
     if (diff) {
       const pill = routePill(item, routes)
@@ -409,7 +418,6 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
             <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
           <DataChanges row={item} emphasis={emphasisOf(item)} methods={pill} />
-          <RoutePartList route={item} parts={routeParts} diff {...partOptions} />
         </Declaration>
       )
     }
@@ -421,7 +429,6 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
           <RevisionSignature row={item} side={side} emphasized={emphasis > 0} />
           <Attributes row={item} side={side} emphasized={emphasis > 0} />
         </div>
-        <RoutePartList route={item} parts={routeParts} diff={false} {...partOptions} />
       </Declaration>
     )
   }

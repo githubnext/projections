@@ -177,17 +177,26 @@ fn listed(file: Option<Value>) -> Option<Vec<Dependency>> {
     )
 }
 
+/// What `charts/` of a chart holds: each dependency's versions there, by chart name, and whether it holds an archive
+/// whose name doesn't say whose it is (`common.tgz`, `foo-v1.2.3.tgz`), which may be any dependency's.
+#[derive(Default)]
+struct Vendored {
+    versions: BTreeMap<String, Vec<String>>,
+    unattributed: bool,
+}
+
 /// The versions in `charts/` of the chart at `directory`, by chart name: each unpacked chart's (by its own
 /// `Chart.yaml`) and each archive's (`name-1.2.3.tgz`, whose name `names` tells from its version).
-fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
-    let mut found = BTreeMap::<String, Vec<String>>::new();
+fn vendored(directory: &Path, names: &[&str]) -> Vendored {
+    let mut vendored = Vendored::default();
+    let found = &mut vendored.versions;
     // `charts/` itself is read only as a real directory, never through a link to one elsewhere.
     let charts = directory.join("charts");
     if !std::fs::symlink_metadata(&charts).is_ok_and(|metadata| metadata.is_dir()) {
-        return found;
+        return vendored;
     }
     let Ok(entries) = std::fs::read_dir(&charts) else {
-        return found;
+        return vendored;
     };
     for entry in entries.flatten() {
         let path = entry.path();
@@ -218,11 +227,12 @@ fn vendored(directory: &Path, names: &[&str]) -> BTreeMap<String, Vec<String>> {
                     .is_some_and(|version| version.starts_with(|c: char| c.is_ascii_digit()))
             })
             .max_by_key(|name| name.len());
-        if let Some(name) = named {
-            found.entry((*name).to_owned()).or_default().push(stem[name.len() + 1..].to_owned());
+        match named {
+            Some(name) => found.entry((*name).to_owned()).or_default().push(stem[name.len() + 1..].to_owned()),
+            None => vendored.unattributed = true,
         }
     }
-    found
+    vendored
 }
 
 /// The lock `locked`'s entry for each of `listing`: the version it pins, and the repository Helm builds it from, which
@@ -270,7 +280,9 @@ pub fn needs(directory: &Path) -> Needs {
             }
         }
         needs.listed.push(dependency.clone());
-        match vendored.get(&dependency.name) {
+        // With an archive there that may be any dependency's, none is known to be absent: Helm tells.
+        match vendored.versions.get(&dependency.name) {
+            None if vendored.unattributed => {}
             None => needs.absent.push(dependency),
             Some(versions) if pin.is_some_and(|pin| !versions.contains(&pin.version)) => needs.outdated.push(dependency),
             Some(_) => {}
@@ -280,7 +292,7 @@ pub fn needs(directory: &Path) -> Needs {
     // key, say) still counts, as the lock names it.
     for pin in locked.iter().flatten().filter(|pin| !names.contains(&pin.name.as_str())) {
         needs.listed.push(pin.clone());
-        if !vendored.contains_key(&pin.name) {
+        if !vendored.unattributed && !vendored.versions.contains_key(&pin.name) {
             needs.absent.push(pin.clone());
         }
     }
@@ -427,6 +439,15 @@ mod tests {
             ),
         ]);
         assert_eq!(needs(&aliased.0).listed[0].repository, "@stable");
+    }
+
+    #[test]
+    fn an_archive_whose_name_doesnt_say_whose_it_is_leaves_none_absent() {
+        // `common.tgz` and `metrics-v6.4.1.tgz` may be any dependency's: Helm reads what each holds.
+        for archive in ["charts/common.tgz", "charts/metrics-v6.4.1.tgz"] {
+            let root = chart_of(&[("Chart.yaml", CHART), ("Chart.lock", LOCK), (archive, "")]);
+            assert!(needs(&root.0).absent.is_empty(), "{archive}");
+        }
     }
 
     #[test]

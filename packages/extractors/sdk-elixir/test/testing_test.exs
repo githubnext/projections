@@ -79,4 +79,42 @@ defmodule Projections.TestingTest do
     labeled = %{extraction | "relationships" => [Map.put(edge, "label", "uses")]}
     assert Preservation.compose(fn -> labeled end, fn -> labeled end).added == []
   end
+
+  test "evidence positions accept integral JSON numbers within safe bounds" do
+    extraction = %{
+      "protocolVersion" => 0,
+      "schema" => "graph/v0",
+      "entities" => [
+        %{
+          "id" => "a",
+          "kind" => "k",
+          "label" => "A",
+          "evidence" => [
+            %{
+              "kind" => "file",
+              "source" => "a.ex",
+              "location" => %{"line" => 1.0, "column" => 1.0e1}
+            }
+          ]
+        }
+      ],
+      "relationships" => []
+    }
+
+    assert Preservation.compose(fn -> extraction end, fn -> extraction end).added == []
+
+    for line <- [0.0, 1.5, 9_007_199_254_740_992.0] do
+      [entity] = extraction["entities"]
+      [evidence] = entity["evidence"]
+
+      invalid =
+        put_in(extraction, ["entities"], [
+          put_in(entity, ["evidence"], [put_in(evidence, ["location", "line"], line)])
+        ])
+
+      assert_raise PreservationError, ~r{/location}, fn ->
+        Preservation.compose(fn -> invalid end, fn -> invalid end)
+      end
+    end
+  end
 end

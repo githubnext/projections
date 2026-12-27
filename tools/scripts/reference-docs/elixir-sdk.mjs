@@ -41,13 +41,13 @@ function extraction(modules) {
   for (const module of modules) {
     const id = `module:${module.module}`
     entities.push({id, kind: 'module', label: module.module, data: {signature: `defmodule ${module.module}`}, evidence: [at(module)]})
-    if (module.doc) docs.set(`${module.source}:${module.line}`, module.doc)
+    if (module.doc) docs.set(id, module.doc)
     for (const function_ of module.functions) {
       const member = `${id}.${function_.name}`
       const evidence = {source: module.source, location: {line: function_.line}}
       entities.push({id: member, kind: 'function', label: function_.name, data: {signature: function_.signature}, evidence: [evidence]})
       relationships.push({id: `contains:${member}`, kind: 'contains', from: id, to: member})
-      if (function_.doc) docs.set(`${module.source}:${function_.line}`, function_.doc)
+      if (function_.doc) docs.set(member, function_.doc)
     }
   }
   return {extraction: {entities, relationships}, docs}
@@ -69,6 +69,7 @@ sources' \`@moduledoc\` and \`@doc\`, signatures their \`@spec\`. Start with [th
       sources: [`${project}/lib`, 'via its docs chunks'],
       extraction: read,
       docs,
+      docKey: entity => entity.id,
       language: 'elixir',
       group: entity => sections.find(([prefix]) => entity.label.startsWith(prefix) || entity.label === prefix.slice(0, -1))?.[1],
       name: entity => entity.label,

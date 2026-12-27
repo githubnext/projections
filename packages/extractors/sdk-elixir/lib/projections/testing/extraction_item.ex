@@ -17,7 +17,8 @@ defmodule Projections.Testing.ExtractionItem do
   defp unique_texts?(value),
     do: is_list(value) and Enum.all?(value, &text?/1) and Enum.uniq(value) == value
 
-  defp position?(value), do: is_integer(value) and value in 1..@max_safe
+  defp position?(value),
+    do: is_number(value) and value >= 1 and value <= @max_safe and trunc(value) == value
 
   @doc false
   @spec check!(term(), String.t(), String.t()) :: :ok

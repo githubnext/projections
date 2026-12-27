@@ -121,8 +121,7 @@ module GitHubNext
 
         # A line or column: a whole number from 1, written as an integer or, as the Engine also reads it, a float.
         def position?(value)
-          whole = value.is_a?(Integer) || (value.is_a?(Float) && value.finite? && value == value.floor)
-          whole && value.between?(1, MAX_SAFE)
+          [Integer, Float].include?(value.class) && value.finite? && value == value.floor && value.between?(1, MAX_SAFE)
         end
 
         # `document` checked against the extraction schema's structure: its fields, closed, and its items'. The names of

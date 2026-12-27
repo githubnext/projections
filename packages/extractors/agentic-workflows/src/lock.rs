@@ -64,9 +64,11 @@ pub fn finding(kind: &str, message: String) -> Value {
     json!({"kind": kind, "message": message})
 }
 
-/// A finding with the facts it states beside its `kind` and English `message`: `{kind, ...facts, message}`. Its subject
-/// (`file`, `field`) and its `kind` identify it across revisions; its other facts (a release, a reason) are values, so
-/// a comparison draws a newer release as that value changing. A fact named `kind` or `message` is left out.
+/// A finding with the facts it states beside its `kind` and English `message`: `{kind, ...facts, message}`. A fact named
+/// `kind` or `message` is left out. For the kinds this crate writes, the agentic-workflows renderer words the warning from
+/// its facts and identifies it by its `kind` and subject (`file`, `field`), its other facts (a release, a reason) being
+/// values, so a newer release reads as that value changing. A kind of a team's own is still read, and identified, by its
+/// `message`: the renderer can't word it, so a reworded one reads as resolved and new.
 pub fn finding_with(kind: &str, facts: Value, message: String) -> Value {
     let mut finding = json!({"kind": kind});
     if let Value::Object(facts) = facts {

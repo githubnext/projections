@@ -30,6 +30,10 @@ pub struct Request {
     /// under container isolation.
     #[serde(rename = "cache", default, skip_serializing_if = "Option::is_none")]
     pub cache: Option<ExtractorCache>,
+    /// Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is
+    /// then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+    #[serde(rename = "result", default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<ResultFile>,
 }
 
 /// The projection's ID and definition.
@@ -165,6 +169,20 @@ pub struct ExtractorCache {
     pub directory: String,
 }
 
+/// Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+/// only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ResultFile {
+    /// The absolute path of the file to publish the result to, in a private directory the runner made for this run:
+    /// write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts.
+    #[serde(rename = "file")]
+    pub file: String,
+    /// The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure
+    /// report with the shared `resultTooLarge` message instead and exit 1.
+    #[serde(rename = "maxBytes")]
+    pub max_bytes: i64,
+}
+
 /// One aspect of the code at one revision, as produced by an extractor on stdout.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Extraction {
@@ -189,9 +207,9 @@ pub struct Extraction {
     /// the digest.
     #[serde(rename = "volatile", default, skip_serializing_if = "Option::is_none")]
     pub volatile: Option<Vec<Volatile>>,
-    /// Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
-    /// it is presentation for both versions of an item. A schema declares its own fields' presentation in its data
-    /// rules. Part of the digest.
+    /// Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+    /// fields a comparison judges: a difference in one is never a change when it is presentation for both versions of
+    /// an item. A schema declares its own fields' presentation in its data rules. Part of the digest.
     #[serde(rename = "presentation", default, skip_serializing_if = "Option::is_none")]
     pub presentation: Option<Vec<Presentation>>,
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
@@ -394,9 +412,12 @@ pub struct Tolerance {
     pub factor: Option<f64>,
 }
 
-/// A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it
-/// on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared
-/// by its own extraction. It is still validated, part of the digest and checked by reruns.
+/// A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+/// declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+/// fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+/// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+/// shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+/// display concerns; when unsure, model it as structured data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Presentation {
     /// Defaults to `entities`.

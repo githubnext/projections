@@ -6,8 +6,20 @@ Decision: [0074](../../.decisions/0074-presentation-data.md).
 
 ## The problem
 
-Some `data` only shows facts the item already holds elsewhere. The first case is
-an `api/v0` declaration's `written` (decision 0049, in
+Ecosystems have semantics and idioms that would be exhausting to represent as
+derivations of standardized structured data: a declaration as its language
+writes it, a version constraint in its package manager's syntax, a setting in
+its tool's notation. Modeling each of them would build every ecosystem's
+semantics into extractors and renderers alike. It is simpler to let an extractor
+include such a value in its ecosystem's own idiom, on the understanding that it
+is there specifically for presentation: renderers show it, and nothing has to
+understand it. The item's structured fields stay the semantic source of truth,
+and they are what a comparison judges. Factual content belongs there;
+presentation is for how the ecosystem says it. The line isn't sharp, since an
+idiom can carry nuance the structured fields don't, so when unsure, an extractor
+models it as structured data.
+
+The first case is an `api/v0` declaration's `written` (decision 0049, in
 [#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
 language writes it, each fragment pointing into `contract`. When a printer
 changes its spacing, `written` changes and `contract` doesn't. That must never
@@ -86,7 +98,7 @@ the mark doesn't cover: then the field compares like data.
 
 |                                       | volatile                                                  | generated                          | **presentation**                                |
 | ------------------------------------- | --------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| What it says                          | may vary between runs at one revision                     | worded freely from a basis         | shows facts held elsewhere                      |
+| What it says                          | may vary between runs at one revision                     | worded freely from a basis         | shows the item in its ecosystem's idiom         |
 | Difference in a comparison            | expected variation, within or beyond tolerance (`varied`) | a change only if the basis changed | **never a change, and not listed in `varied`**  |
 | On one side only                      | a change                                                  | a change                           | **not a change**                                |
 | Rerun check, two runs at one revision | `within` or `beyond` its tolerance                        | `within` if the basis is equal     | **`beyond`**: output must still be reproducible |
@@ -188,14 +200,14 @@ Readers-first holds automatically for #1360.
 ### SDK surface: the sign-off request
 
 Under 0035, a new SDK concept needs the owner's sign-off. The concept is "a
-presentation declaration", added in all five SDKs next to each SDK's existing
-`Volatile` type. Like `Volatile`, it's a protocol type plus an extraction field,
-generated from the schema, with no builder function. "Generated" covers the
-types only. Each SDK's emitter still needs code: Python's `_extraction.py`
-rejects unknown fields, and Go has its own wire encoder. Each SDK gets a
-round-trip test, and a test that an unset field is omitted. In Rust, a new
-public field on `Extraction` breaks struct literals that list every field. JSON
-stays compatible, but Rust source doesn't, so the changelog calls that out:
+presentation declaration", added in all six extractor SDKs next to each SDK's
+existing `Volatile` type. Like `Volatile`, it's a protocol type plus an
+extraction field, generated from the schema, with no builder function.
+"Generated" covers the types only. Each SDK's emitter still needs code: Python's
+`_extraction.py` rejects unknown fields, and Go has its own wire encoder. Each
+SDK gets a round-trip test, and a test that an unset field is omitted. In Rust,
+a new public field on `Extraction` breaks struct literals that list every field.
+JSON stays compatible, but Rust source doesn't, so the changelog calls that out:
 
 | SDK        | Type                       | Extraction field                          |
 | ---------- | -------------------------- | ----------------------------------------- |
@@ -261,7 +273,7 @@ Once this lands, #1360 rebases onto it:
    - Schema: the extraction field and the data-rule flag.
    - Engine: parse, validate (overlap, ownership and the cap), the union, and
      skips in comparison, integrity and rerun.
-   - SDK types in all five SDKs, and the renderer SDK helper.
+   - SDK types in all six extractor SDKs, and the renderer SDK helper.
    - Kit data rows.
    - Decision 0074, docs and a changelog fragment.
    - A failing-input test for every rule, and for the semantics: a both-sided
@@ -269,6 +281,56 @@ Once this lands, #1360 rebases onto it:
      digest including presentation.
 2. **#1360**, rebased on main and that PR, with the changes above.
 3. **The writers**, after the release, as already planned.
+
+## Open question: comparators that never receive presentation
+
+The owner raised whether presentation fields should not be handed to comparators
+at all. It would make the philosophy structural: if a comparator can't read an
+idiom, it can't depend on one. This PR doesn't do it; this section weighs it.
+
+**What comparators receive today.** There are two kinds, both Projections' own
+WebAssembly modules (users never supply one): the default comparator, and the
+rules interpreter running a comparator file (anyone's, and built-ins such as
+`api-compatibility`). Both receive the two whole extractions, as
+`{protocolVersion, before, after, baseline, options}`. Presentation is applied
+afterwards, by the Engine: its assessment of each pair skips presentation fields
+(`volatility/assess.rs`), and its integrity check holds every one-to-one change
+to that assessment (`comparison/integrity.rs`), so no comparator can make a
+presentation-only difference a change or hide a real one.
+
+**What stripping would change.** The Engine could remove presentation fields
+from the extractions it hands either module, and keep the full extractions for
+everything else:
+
+- Validation, digests, the canonical form and rerun checks read the extractions
+  themselves, not a comparator's input, so they don't change. Nor does `varied`:
+  a presentation field can't overlap a volatile path.
+- Renderers build their model from both extractions and the comparison, so they
+  still show both values.
+- The default comparator's groups of identical changes compare every `data`
+  field, so today a presentation difference can keep two otherwise identical
+  changes apart. Stripping would fix that.
+- A comparator file loses the idiom. A rule that quotes it in a summary (a
+  signature as written), matches unmatched items by it in an `identity` pass, or
+  classifies by it would stop working, or would type-check against data that no
+  longer arrives. None of the built-in rules reads one today:
+  `api-compatibility` reads `contract` and its signatures, never `written`.
+- Presentation is decided per pair (both versions must declare it), but a
+  comparator's input comes before pairing. The Engine could strip only what both
+  extractions mark for an item's kind and collection (every schema-marked field,
+  and an extraction-declared field both extractions declare), which agrees with
+  the pair rule except for an item whose kind changes between them.
+- It changes the comparator protocol's input, so the interpreter's documentation
+  and any comparator test fixtures that carry presentation fields change with
+  it.
+
+**Recommendation.** It is feasible, and cheapest now, while no bundled extractor
+writes `presentation` and no built-in rule reads a presentation field, so
+nothing depends on the current behavior. Do it as its own decision rather than
+in this one: strip at the Engine's boundary for both modules, as above, and
+decide separately whether comparator summaries need the idiom (for example, a
+read-only view a summary may quote but identity and classification can't use),
+since quoting a signature in a sentence is itself a display concern.
 
 ## Critique and responses
 

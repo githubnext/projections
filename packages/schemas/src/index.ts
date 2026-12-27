@@ -134,8 +134,9 @@ export interface Entity extends Static<typeof EntitySchema> {}
 /** Data an extraction declares may vary between runs at one revision, and how much. */
 export interface Volatile extends Static<typeof VolatileSchema> {}
 /**
- * A `data` field an extraction declares only shows facts the item holds elsewhere: a difference in it is never a
- * change when both extractions of a comparison declare it (decision 0074).
+ * A `data` field an extraction supplies in its ecosystem's own idiom for presentation, beside the structured fields a
+ * comparison judges: a difference in it is never a change when both extractions of a comparison declare it (decision
+ * 0074).
  */
 export interface Presentation extends Static<typeof PresentationSchema> {}
 /**
@@ -477,6 +478,16 @@ export interface CanonicalExtraction {
 }
 
 /**
+ * A normalized extraction with its digest, which `ProjectionEngine.digest` returns: `normalize`'s result and
+ * `canonicalize`'s `digest` from one request, without the canonical bytes.
+ */
+export interface DigestedExtraction {
+  extraction: Extraction
+  /** As `CanonicalExtraction.digest`. */
+  digest: string
+}
+
+/**
  * How two extractions of the same revision differ, item by item by ID: a rerun check. They are reproducible
  * when `beyond` is empty; `equal` says whether their canonical bytes are identical.
  */
@@ -556,6 +567,7 @@ export interface ComparisonReview {
 export type EngineRequest =
   | {version: 0; operation: 'normalize'; extraction: unknown}
   | {version: 0; operation: 'canonicalize'; extraction: unknown}
+  | {version: 0; operation: 'digest'; extraction: unknown}
   | {version: 0; operation: 'validate-comparison'; before: unknown; after: unknown; comparison: unknown}
   | {version: 0; operation: 'vary'; before: unknown; after: unknown}
   | {version: 0; operation: 'pair'; before: unknown; after: unknown}
@@ -573,6 +585,7 @@ export type EngineResponse =
       result:
         | Extraction
         | CanonicalExtraction
+        | DigestedExtraction
         | Comparison
         | Variation
         | DefinitionPairing
@@ -608,6 +621,12 @@ export interface ProjectionEngine {
   decode: (json: string) => Promise<Extraction>
   /** Normalizes an extraction and returns its canonical bytes and digest. */
   canonicalize: (extraction: unknown) => Promise<CanonicalExtraction>
+  /**
+   * Normalizes an extraction and returns it with its digest: `normalize` and `canonicalize`'s `digest` in one request,
+   * without the canonical bytes, as a host that checks a saved extraction's digest needs. Optional, so an engine written
+   * before it still implements this interface; without it, call `normalize` and then `canonicalize`.
+   */
+  digest?: (extraction: unknown) => Promise<DigestedExtraction>
   /** Validates a comparison against both extractions and returns it normalized. */
   validateComparison: (before: unknown, after: unknown, comparison: unknown) => Promise<Comparison>
   /** Compares two extractions of the same revision by ID: what varied within and beyond its declared tolerance. */

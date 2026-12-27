@@ -249,8 +249,8 @@ export const VolatileSchema = define(
 
 /**
  * The JSON Schema of a `Presentation` declaration, the extraction schema's `$defs/presentation`: a whole top-level
- * `data` field the extractor owns that only shows facts the item holds elsewhere, optionally for some kinds of one
- * collection (decision 0074).
+ * `data` field the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+ * fields a comparison judges, optionally for some kinds of one collection (decision 0074).
  */
 export const PresentationSchema = define(
   document,
@@ -268,7 +268,10 @@ export const PresentationSchema = define(
     },
     {
       description:
-        'A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. It is still validated, part of the digest and checked by reruns.',
+        "A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a declaration as its language writes it, which would be exhausting to model as structured data. " +
+        "The item's structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. " +
+        'Its value is still shown, validated, part of the digest and checked by reruns. ' +
+        'Put facts in structured fields and keep presentation for display concerns; when unsure, model it as structured data.',
     },
   ),
 )
@@ -312,7 +315,7 @@ export const ExtractionSchema = define(
         Type.Array(PresentationSchema, {
           maxItems: maxPresentationDeclarations,
           description:
-            "Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.",
+            "Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.",
         }),
       ),
       missingInputs: Type.Optional(

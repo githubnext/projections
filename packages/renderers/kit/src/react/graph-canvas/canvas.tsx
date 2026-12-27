@@ -35,6 +35,7 @@ import {
 } from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
+import {boundaryHeadingWidths} from './boundary-headings.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
@@ -183,6 +184,11 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // Compact cards keep their own one-line size in every layout, and leave the other cards' shared width alone.
   const compact = useMemo(() => compactCards(model, text.props, textScale), [model, text, textScale])
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
+  // A boundary is laid out at least as wide as its heading needs, so the heading stays inside its outline.
+  const headings = useMemo(
+    () => (compound === false ? undefined : boundaryHeadingWidths(model, text.props, textScale)),
+    [compound, model, text, textScale],
+  )
   const cards = useMemo(() => {
     if (!diff) return undefined
     const {kindLine, kindLabel, detail, method, describeStatus} = text.props
@@ -281,8 +287,23 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
   const {relationshipColor} = props
   const inputs = useMemo(
-    () => [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, grow, held, relationshipColor],
-    [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, grow, held, relationshipColor],
+    () => [
+      model,
+      schedule,
+      orientation,
+      compound,
+      include,
+      junctions,
+      diff,
+      cards,
+      compact,
+      widths,
+      headings,
+      grow,
+      held,
+      relationshipColor,
+    ],
+    [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, headings, grow, held, relationshipColor],
   )
   const [laid, setLaid] = useState<Laid>()
   useEffect(() => {
@@ -297,6 +318,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       footer: comparing,
       ...(grow ? {grow} : {}),
       ...(compact.size ? {heights: new Map([...compact].map(([id, card]) => [id, card.height]))} : {}),
+      ...(headings ? {headings} : {}),
       ...(held ? {held} : {}),
       ...(diff ? {diffOnly: {heights}} : {}),
       ...(relationshipColor ? {drawn: relationshipColor} : {}),
@@ -325,6 +347,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     cards,
     compact,
     widths,
+    headings,
     grow,
     comparing,
     held,

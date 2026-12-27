@@ -116,8 +116,8 @@ below describes the concepts, not how the wire format nests them.
 
 Ask these in order. Stop at the first yes. When unsure at any step, answer no.
 
-0. Is it an ID, kind, label or relationship endpoint, or does matching read it?
-   Then it's ordinary data. It can't be special.
+0. Is it an ID, kind, label or relationship endpoint? Then it's ordinary data.
+   It can't be special.
 1. Does the system under inspection, by its nature, give a different value on
    two runs at one revision, where people set a tolerance for what matters?
    **Volatile.**
@@ -128,7 +128,8 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
    useful check: a renderer couldn't write the text from the structured data
    without knowing the ecosystem.
 4. Is it computed by a fixed rule from facts outside this item, so that a change
-   with those facts unchanged would be a bug in a tool, not news? **Derived.**
+   with those facts unchanged would be a bug in a tool, not news, and does
+   matching not read it? **Derived.**
 5. Otherwise, it's ordinary data.
 
 If two careful readers answer step 3 or 4 differently for a field, that's the
@@ -136,24 +137,24 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 
 ### Examples
 
-| Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                  |
-| Helm `checksum/config` on a Deployment's pod template                                          | Derived                   | Step 4. Helm computes it from the ConfigMap, another item. The basis names that ConfigMap.                                                                                                                                   |
-| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Derived                   | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The basis records the chart.                                                                                                              |
-| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Derived, close call       | Step 4. Helm computes it from the Secret. The basis names the Secret, which isn't extracted, so views say the cause isn't in this extraction.                                                                                |
-| A migration timestamp, such as Rails' `20261226120000` or Django's "Generated … on 2026-12-26" | Ordinary data             | Step 5. It was written once and committed. No other fact produces it, and Rails orders migrations by it. If an extractor made one while running, it should replace it with a fixed marker, as the Kubernetes extractor does. |
-| A lockfile integrity hash, such as `sha512-…` for `left-pad@1.3.0`                             | Ordinary data, close call | Step 4 fails. At the same name and version, a different hash means different bytes were published. That's news, not a tool bug.                                                                                              |
-| A computed display name                                                                        | Depends; see below        | Step 3 when it's an idiom, such as Java's `List<String> get(int)`. Step 4 when it uses another item's facts. A plain join of the item's own fields is ordinary data.                                                         |
-| A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                       |
-| A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                  |
-| A count of other items, such as a package's number of dependents                               | Derived                   | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                  |
-| An OpenAPI `example` value on a schema property                                                | Ordinary data             | Step 3 fails. An author wrote it, and nothing else in the item carries what it says. Changing it changes the docs and the mocks built from them.                                                                             |
-| A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                         |
-| A bundle's content hash, such as `app.8d31.js`                                                 | Derived, or data          | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                |
-| `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                          |
-| A language model's one-line summary of a class                                                 | Generated                 | Step 2.                                                                                                                                                                                                                      |
-| A benchmark's mean time                                                                        | Volatile                  | Step 1. The system varies by its nature, and a tolerance says what matters.                                                                                                                                                  |
+| Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                                 |
+| Helm `checksum/config` on a Deployment's pod template                                          | Derived                   | Step 4. Helm computes it from the ConfigMap, another item. The basis names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                               |
+| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Derived                   | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The basis records the chart.                                                                                                                             |
+| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Derived, close call       | Step 4. Helm computes it from the Secret. The extractor can check it against the rendered Secret without keeping the Secret's contents. The basis names the Secret, which isn't extracted, so views say the cause isn't in this extraction. |
+| A migration timestamp, such as Rails' `20261226120000` or Django's "Generated … on 2026-12-26" | Ordinary data             | Step 5. It was written once and committed. No other fact produces it, and Rails orders migrations by it. If an extractor made one while running, it should replace it with a fixed marker, as the Kubernetes extractor does.                |
+| A lockfile integrity hash, such as `sha512-…` for `left-pad@1.3.0`                             | Ordinary data, close call | Step 4 fails. At the same name and version, a different hash means different bytes were published. That's news, not a tool bug.                                                                                                             |
+| A computed display name                                                                        | Depends; see below        | Step 3 when it's an idiom, such as Java's `List<String> get(int)`. Step 4 when it uses another item's facts. A plain join of the item's own fields is ordinary data.                                                                        |
+| A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                                      |
+| A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                                 |
+| A count of other items, such as a package's number of dependents                               | Derived                   | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                                 |
+| An OpenAPI `example` value on a schema property                                                | Ordinary data             | Step 3 fails. An author wrote it, and nothing else in the item carries what it says. Changing it changes the docs and the mocks built from them.                                                                                            |
+| A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                                        |
+| A bundle's content hash, such as `app.8d31.js`                                                 | Derived, or data          | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                               |
+| `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                                         |
+| A language model's one-line summary of a class                                                 | Generated                 | Step 2.                                                                                                                                                                                                                                     |
+| A benchmark's mean time                                                                        | Volatile                  | Step 1. The system varies by its nature, and a tolerance says what matters.                                                                                                                                                                 |
 
 ### Close calls
 
@@ -235,8 +236,8 @@ An extraction carries a top-level `derived` list next to `volatile` and
 
 ```json
 "derived": [
-  {"kinds": ["resource"], "path": "/data/values/metadata.labels[helm.sh~1chart]", "basis": "/data/helm"},
-  {"kinds": ["resource"], "path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "basis": "/data/helm"}
+  {"kinds": ["resource"], "path": "/data/values/metadata.labels[helm.sh~1chart]", "basis": "/data/derivedFrom/chartLabel"},
+  {"kinds": ["resource"], "path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "basis": "/data/derivedFrom/configChecksum"}
 ]
 ```
 
@@ -273,13 +274,16 @@ a generated value's basis. Each part is one of:
 - a fact outside the extraction, as a string, such as the chart `"shop-2.5.3"`.
 
 ```json
-"helm": {
-  "chart": "shop-2.5.3",
-  "config": {"item": "ConfigMap:shop/shop-config"},
-  "secret": {"item": "Secret:shop/shop-credentials"}
+"derivedFrom": {
+  "chartLabel": {"chart": "shop-2.5.3"},
+  "configChecksum": {"config": {"item": "ConfigMap:shop/shop-config"}},
+  "secretChecksum": {"secret": {"item": "Secret:shop/shop-credentials"}}
 }
 ```
 
+- A basis holds only its value's own inputs. Two values with different inputs
+  get separate bases, as above, so a chart bump is never blamed for a checksum
+  and a ConfigMap change is never blamed for a chart label.
 - A basis has 1 to 16 parts. Part names follow a generated basis's rules.
 - A declaration with a `basis` covers only items that carry one. On other items,
   the path compares as ordinary data. This is how the Helm extractor scopes its
@@ -309,13 +313,16 @@ lists it in a separate additive `derived` field:
 ```
 
 - `because` lists the basis parts that changed, in UTF-16 order, as a generated
-  value's entry does. An item part changed when the comparison has a change for
-  that item, or for its `path` within it. A string part changed when the two
-  sides' strings differ. A part present on one side only changed.
+  value's entry does. An item part changed when its reference changed (a
+  different item, collection or path, compared after normalizing defaults), or
+  when the comparison has a change for that item, or for its `path` within it.
+  So a checksum that switches from ConfigMap A to ConfigMap B names its part,
+  even if neither ConfigMap changed. A string part changed when the two sides'
+  strings differ. A part present on one side only changed.
+- An item part may name an item neither extraction holds, such as a Secret the
+  extractor doesn't read. Views say that cause isn't in this extraction.
 - `because` is empty when no part changed, or when the declaration has no basis.
   Views then say no recorded cause changed. The difference still doesn't count.
-  An empty `because` on a value with a basis usually means the basis is
-  incomplete, such as a Secret the extraction doesn't read.
 - If every difference on a pair is derived, the pair is `unchanged` and still
   listed. It's not in a change step for that difference. A non-derived
   difference still makes the pair `modified`, and its derived entries are listed
@@ -386,14 +393,24 @@ drawn, return to the owner before anything ships.
 
 ### 8. First user: Helm
 
-With `helm` input, `kubernetes-resources` declares `helm.sh/chart` labels and
-pod-template `checksum/*` annotations derived, with a Helm basis on each object
-from that render. The extractor flattens Kubernetes fields into keys in
-`data.values`, such as `metadata.labels[helm.sh/chart]`, so it declares each key
-it finds exactly, within the 256 limit. Plain manifests read in the same
-extraction carry no Helm basis, so the declarations never cover them.
-`app.kubernetes.io/version` stays an ordinary change. Helm rendering, trust, and
-the existing handling of values that differ on every render are unchanged.
+With `helm` input, `kubernetes-resources` may declare `helm.sh/chart` labels and
+pod-template `checksum/*` annotations derived. Every Helm declaration names a
+basis, so it covers only values whose inputs the extractor established:
+
+- A `helm.sh/chart` label gets a basis only when it equals the chart's name and
+  version as Helm writes them (`shop-2.5.3`).
+- A `checksum/*` annotation gets a basis only when the extractor recomputes it
+  from a named resource's rendered text in the same render and gets the same
+  value. A chart can instead put a literal rollout token there, changed on
+  purpose to restart pods. That value matches no input, gets no basis, and stays
+  an ordinary change.
+
+The extractor flattens Kubernetes fields into keys in `data.values`, such as
+`metadata.labels[helm.sh/chart]`, so it declares each key it finds exactly,
+within the 256 limit. Plain manifests read in the same extraction carry no
+basis, so the declarations never cover them. `app.kubernetes.io/version` stays
+an ordinary change. Helm rendering, trust, and the existing handling of values
+that differ on every render are unchanged.
 
 ## Future candidates, not declarations
 

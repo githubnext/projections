@@ -557,6 +557,25 @@ type BasisValue = Readonly<Record<string, string>>
 
 A basis value as the extraction records it: named parts.
 
+### `categoryOf`
+
+```ts
+categoryOf(id: string, key: string): { "data-projections-category": string; "data-projections-category-of": string }
+```
+
+Marks text painted in category `key`'s color for entity `id`, drawn apart from it (see `categoryOfAttribute`).
+
+### `categoryOfAttribute`
+
+```ts
+categoryOfAttribute: "data-projections-category-of"
+```
+
+Names the entity a part painted in a category's color belongs to when it is drawn apart from that entity's element,
+such as a circle's name in a label layer above every circle; the part also carries `data-projections-category`. A
+status line marked with it that lies on its entity's own element of that category (the circle's categorical fill)
+may take its label's ink rather than its change's hue; elsewhere, status words keep their change's hue.
+
 ### `changeContext`
 
 ```ts
@@ -2050,6 +2069,25 @@ statisticsRows(frame: PresentationFrame, options: CodeStatisticsOptions): Array<
 
 Aggregates collected counts for presentation, each language at its own step (`local`) and in `options.scope`; never invents entity correspondence or change status.
 
+### `statusOf`
+
+```ts
+statusOf(ids: ReadonlyArray<string>): { "data-projections-status-of": string }
+```
+
+Marks status words drawn apart from the items `ids` names (see `statusOfAttribute`).
+
+### `statusOfAttribute`
+
+```ts
+statusOfAttribute: "data-projections-status-of"
+```
+
+Marks a change's status words (`~ Modified`) drawn apart from the elements of the items they state it for, such as a
+circle's status line in a label layer above every circle: a JSON array of their IDs. The built-in `changes-shown`
+check counts an item whose own element has no text (a bare mark) as drawn once a status naming it is visible, and so
+holds it to showing what changed: a renderer with room to say an item changed has room to say what.
+
 ### `stepEnds`
 
 ```ts
@@ -2902,10 +2940,11 @@ A titled group of a renderer's details: a rule's clauses, its examples, its grad
 drawnRemedy: string
 ```
 
-Why a renderer most likely painted without saying what it draws, and what to do. A bundle doesn't record the SDK it
-was built with, so this names the likely cause rather than a detected one: a bundle built with an SDK before
-`drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in their renderer
-diagnostic, and the `drawn-reported` check in its failure.
+Why a renderer most likely painted without saying what it draws, and what to do. A host doesn't read the SDK a
+bundle records (`sdkVersionMeta`), so this names the likely cause rather than a detected one: a bundle built with an
+SDK before `drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in
+their renderer diagnostic, and the `drawn-reported` check in its failure when the bundle records no SDK version and
+its script never sends `drawn`.
 
 ### `drawnSinceSdk`
 
@@ -3834,6 +3873,16 @@ document itself.
 | `key` | `key?: string` | The scroll container: 1 to 256 letters, digits, spaces or `_.:>-`. Absent for the document. |
 | `x` | `x: number` | Horizontal scroll offset, never negative. |
 | `y` | `y: number` | Vertical scroll offset, never negative. |
+
+### `sdkVersionMeta`
+
+```ts
+sdkVersionMeta: "projections-renderer-sdk"
+```
+
+The `<meta>` name under which a renderer document records the renderer SDK it was built or served with, the SDK's
+semver version as `content` (docs/contracts/renderer-frames.md). The SDK's build writes it, and the `drawn-reported`
+check reads it to tell a bundle built before `drawnSinceSdk` from a view that drew nothing it reports.
 
 ### `SpaceStep`
 

@@ -67,7 +67,7 @@ class ToolsTest < Minitest::Test
     error = assert_raises(Projections::ToolOutputTooLargeError) { request.run(program, arguments) }
     error.message << ": s3cr3t-token"
 
-    refute_includes Projections::FailureSummary.of(error), "s3cr3t-token"
+    refute_includes Projections.const_get(:FailureSummary).of(error), "s3cr3t-token"
   end
 
   def test_a_tool_whose_quiet_child_holds_stdin_fails_when_it_writes_too_much

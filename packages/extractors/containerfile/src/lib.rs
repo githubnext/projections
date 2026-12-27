@@ -44,6 +44,7 @@
 
 mod expand;
 mod image;
+pub mod manifests;
 mod model;
 mod options;
 mod parse;
@@ -58,8 +59,8 @@ pub use options::{Options, options};
 pub use parse::{SyntaxError, parse};
 pub use pipeline::{
     Pipeline, STAGE_ADD_DOWNLOADS, STAGE_APK_PACKAGES, STAGE_APT_PACKAGES, STAGE_BASE_IMAGES, STAGE_COPIES, STAGE_CURL_DOWNLOADS,
-    STAGE_REGISTRIES, Stage, add_downloads, apk_packages, apt_packages, base_images, copies, curl_downloads, defaults, recognizer,
-    registries,
+    STAGE_MANIFESTS, STAGE_REGISTRIES, Stage, add_downloads, apk_packages, apt_packages, base_images, copies, curl_downloads, defaults,
+    manifests, recognizer, registries,
 };
 
 use anyhow::Result;
@@ -88,6 +89,13 @@ pub const LIMITATIONS: [&str; 5] = [
     "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
     "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added.",
     "A RUN in exec form (RUN [\"curl\", …]) isn't read, and one after SHELL is read as sh reads it, so what PowerShell or cmd runs (Invoke-WebRequest, curl.exe) isn't shown.",
+];
+
+/// When manifests are looked up (`inputs.manifestsPath`), the first of [`LIMITATIONS`] in place of
+/// its first, and the second after it.
+pub const LOOKED_UP: [&str; 2] = [
+    "This is what the Containerfiles declare, not a built image: build arguments passed at build time and what a base image already contains aren't shown.",
+    "Layers and sizes are shown only for base images pinned by a sha256 digest whose manifest was found and matches it; one pinned by tag or not at all shows none.",
 ];
 
 /// The `architecture/v0` extraction `pipeline` makes of `files`, read.
@@ -176,21 +184,51 @@ fn unreadable(path: &str, error: anyhow::Error) -> anyhow::Error {
 
 /// The extraction `compose(options)` makes of the Containerfiles the definition selects, at the revision `cx`
 /// examines: absent, without entities, when the revision has none of them. What was skipped, a file the grammar
-/// rejects included, is a warning ([`Context::warn`]); [`extract`], without a run, lists it in the limitations.
+/// rejects included, is a warning ([`Context::warn`]); [`extract`], without a run, lists it in the limitations. With
+/// `inputs.manifestsPath`, it reads the manifests saved there once, running nothing.
 pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Result<Value> {
     let options = options(cx.definition())?;
     // The composition is checked before anything is read, so a file that can't be read doesn't hide its failure.
     let pipeline = compose(&options);
     pipeline.check()?;
     let (files, unread) = read(cx, &options)?;
+    let lookups = manifests::lookups(&files);
     let mut image = Image::new(files);
     image.skipped.splice(0..0, unread);
+    image.manifests = match &options.manifests_path {
+        None => None,
+        Some(folder) => Some(manifests::gather(&lookups, |_, digest| saved(cx, folder, digest))?),
+    };
+    if let Some(manifests) = &image.manifests {
+        image.skipped.extend(manifests.notes.iter().cloned());
+    }
     pipeline.run(&mut image)?;
     // Each is a warning, which the runner records among the saved extraction's limitations.
     for note in std::mem::take(&mut image.skipped) {
         cx.warn(Diagnostic::new(format!("Skipped {note}.")));
     }
     Ok(image.into_extraction())
+}
+
+/// The bytes of the manifest `digest` saved in `folder` as `sha256/<hex>`, read once; a file of the revision only,
+/// never through a symlink, and at most one byte past [`manifests::MAX_MANIFEST_BYTES`], which then names it too large.
+fn saved(cx: &Context, folder: &str, digest: &str) -> Result<std::result::Result<Vec<u8>, manifests::Unusable>> {
+    use manifests::{MAX_MANIFEST_BYTES, Unusable};
+    // The lookups and an index's children are sha256 digests ([`manifests::is_sha256`]): the path is the folder's.
+    let Some(hex) = digest.strip_prefix("sha256:").filter(|_| manifests::is_sha256(digest)) else {
+        return Ok(Err(Unusable::Missing("which isn't a sha256 digest".into())));
+    };
+    let path = if folder == "." {
+        format!("sha256/{hex}")
+    } else {
+        format!("{folder}/sha256/{hex}")
+    };
+    if cx.files()?.binary_search(&path).is_err() {
+        return Ok(Err(Unusable::Missing("which inputs.manifestsPath doesn't hold".into())));
+    }
+    Ok(cx
+        .read_bytes(&path, MAX_MANIFEST_BYTES + 1)
+        .map_err(|_| Unusable::Missing(format!("which isn't a regular file of at most {MAX_MANIFEST_BYTES} bytes"))))
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see

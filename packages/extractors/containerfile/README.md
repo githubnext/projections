@@ -45,6 +45,13 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   the instruction is skipped.
 - **Nothing runs and nothing is fetched**: every stage is a pure function of the
   files read once by the loader (`collect`), and the extraction is `pure`.
+- **Manifests are data**: `manifests::lookups` lists the base images pinned by a
+  sha256 digest, and `manifests::gather` reads each with the reader it is given,
+  the saved manifests (`inputs.manifestsPath`, read by the loader). It keeps a
+  manifest only when the sha256 of its bytes is the pinned digest, bounded
+  (`MAX_MANIFEST_BYTES`, `MAX_LAYERS`, `MAX_PLATFORMS`), and only its media
+  type, layer count and sizes and platforms; one it can't use is a note naming
+  the `FROM` line. The library runs no process and opens no connection.
 - **`RUN` text is data**, as
   [decision 0055](../../../.decisions/0055-shell-text-as-data.md) allows: it is
   parsed only to report what it downloads and installs, never run. The shell
@@ -59,15 +66,16 @@ is made by a public factory; the recognizers are pure functions in
 `recognizers`, from a read file to `Fact`s, which `Image::add` turns into
 entities and relationships.
 
-| Stage                             | Factory            | Adds                                                                                   |
-| --------------------------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| `container-images/base-images`    | `base_images()`    | Each stage's base `image` and how it pins it, or `builds-on` an earlier stage          |
-| `container-images/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                  |
-| `container-images/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any |
-| `container-images/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them    |
-| `container-images/add-downloads`  | `add_downloads()`  | URLs `ADD` downloads, checked with `--checksum`                                        |
-| `container-images/apt-packages`   | `apt_packages()`   | Packages `apt-get install` installs, pinned with `=version` or not                     |
-| `container-images/apk-packages`   | `apk_packages()`   | Packages `apk add` installs, pinned or constrained, or not                             |
+| Stage                             | Factory            | Adds                                                                                                         |
+| --------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `container-images/base-images`    | `base_images()`    | Each stage's base `image` and how it pins it, or `builds-on` an earlier stage                                |
+| `container-images/copies`         | `copies()`         | `copies-from` for each `COPY --from` an earlier stage                                                        |
+| `container-images/registries`     | `registries(list)` | `data.approvedRegistry` on each base image, when `inputs.approvedRegistries` names any                       |
+| `container-images/manifests`      | `manifests()`      | `mediaType`, `layers`, `size` and `platforms` on each digest-pinned `builds-on`, with `inputs.manifestsPath` |
+| `container-images/curl-downloads` | `curl_downloads()` | Files `RUN` downloads with `curl` or `wget`, and whether `sha256sum -c` checks them                          |
+| `container-images/add-downloads`  | `add_downloads()`  | URLs `ADD` downloads, checked with `--checksum`                                                              |
+| `container-images/apt-packages`   | `apt_packages()`   | Packages `apt-get install` installs, pinned with `=version` or not                                           |
+| `container-images/apk-packages`   | `apk_packages()`   | Packages `apk add` installs, pinned or constrained, or not                                                   |
 
 `recognizer(name, function)` makes a stage of any function of the same shape.
 

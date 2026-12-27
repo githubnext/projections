@@ -2021,7 +2021,9 @@ dependencies = [
  "brush-parser",
  "projections-extractor-sdk",
  "regex",
+ "serde",
  "serde_json",
+ "sha2",
  "tree-sitter",
  "tree-sitter-containerfile",
 ]

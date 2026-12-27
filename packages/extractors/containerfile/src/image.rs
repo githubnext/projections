@@ -1,8 +1,9 @@
 //! What stages share ([`Image`]): the Containerfiles read, and the entities and relationships the facts stages find
 //! become ([`Fact`]).
 
-use crate::LIMITATIONS;
+use crate::manifests::Manifests;
 use crate::model::{BuildStage, Containerfile, ImageReference};
+use crate::{LIMITATIONS, LOOKED_UP};
 use projections_extractor_sdk::{extraction, relationship};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -103,6 +104,9 @@ pub struct Image {
     pub metadata: Map<String, Value>,
     /// What was skipped reading the files or by stages, as notes ("the RUN on line 4, …").
     pub skipped: Vec<String>,
+    /// The manifests of digest-pinned base images, when the definition looks them up (`inputs.manifestsPath`),
+    /// which the manifests stage ([`crate::manifests()`]) adds to each `builds-on`.
+    pub manifests: Option<Manifests>,
 }
 
 impl Image {
@@ -137,6 +141,7 @@ impl Image {
             relationships: vec![],
             metadata: Map::new(),
             skipped,
+            manifests: None,
         }
     }
 
@@ -190,6 +195,12 @@ impl Image {
     /// The extraction: entities and relationships by ID, and the skipped notes in its limitations.
     pub(crate) fn into_extraction(self) -> Value {
         let mut limitations: Vec<String> = LIMITATIONS.map(str::to_owned).into();
+        if self.manifests.is_some() {
+            // Layers and sizes are looked up: the first limitation no longer says they aren't shown, and another says for
+            // which images they are.
+            limitations[0] = LOOKED_UP[0].to_owned();
+            limitations.insert(1, LOOKED_UP[1].to_owned());
+        }
         limitations.extend(self.skipped.iter().take(LISTED).map(|note| format!("Skipped {note}.")));
         if self.skipped.len() > LISTED {
             limitations.push(format!("Skipped {} more.", self.skipped.len() - LISTED));

@@ -6,7 +6,7 @@ use crate::image::{Fact, Image};
 use crate::model::Containerfile;
 use crate::{Options, recognizers};
 use projections_extractor_sdk::pipeline;
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// Adds each stage's base image, or the earlier stage it builds on.
 pub const STAGE_BASE_IMAGES: &str = "container-images/base-images";
@@ -14,6 +14,9 @@ pub const STAGE_BASE_IMAGES: &str = "container-images/base-images";
 pub const STAGE_COPIES: &str = "container-images/copies";
 /// Marks whether each base image comes from an approved registry, when the definition names some.
 pub const STAGE_REGISTRIES: &str = "container-images/registries";
+/// Adds what each digest-pinned base image's manifest says, its layers and their size, to the stage's `builds-on`, when
+/// the definition looks manifests up.
+pub const STAGE_MANIFESTS: &str = "container-images/manifests";
 /// Adds the files `RUN` downloads with `curl` or `wget`, and whether a checksum check follows.
 pub const STAGE_CURL_DOWNLOADS: &str = "container-images/curl-downloads";
 /// Adds the URLs `ADD` downloads, checked when they have `--checksum`.
@@ -93,9 +96,51 @@ pub fn defaults(options: &Options) -> Pipeline {
         base_images(),
         copies(),
         registries(options.approved_registries.clone()),
+        manifests(),
         curl_downloads(),
         add_downloads(),
         apt_packages(),
         apk_packages(),
     ])
+}
+
+/// The manifests stage ([`STAGE_MANIFESTS`]): each `builds-on` from a stage to a base image it pins by digest gets what
+/// that image's manifest says ([`crate::manifests::Summary`]): `mediaType`, `layers` (their count) and `size` (their
+/// compressed bytes in all), and for an index its `platforms`, with the layers of the one the stage's `--platform`
+/// names. One whose manifest wasn't found or couldn't be used gets nothing, and a note says why. Without manifests
+/// looked up it changes nothing.
+pub fn manifests() -> Stage {
+    Stage::new(STAGE_MANIFESTS, |image| {
+        let Some(manifests) = &image.manifests else {
+            return Ok(());
+        };
+        let platform = |stage: &Value| -> Option<String> {
+            let entity = image.entities.iter().find(|entity| entity["id"] == *stage)?;
+            entity["data"]["platform"].as_str().map(str::to_owned)
+        };
+        let mut found = vec![];
+        for (index, edge) in image.relationships.iter().enumerate() {
+            let Some(digest) = edge["data"]["digest"].as_str() else { continue };
+            if edge["kind"] != "builds-on" {
+                continue;
+            }
+            if let Some(summary) = manifests.summary(digest, platform(&edge["from"]).as_deref()) {
+                found.push((index, summary.clone()));
+            }
+        }
+        for (index, summary) in found {
+            let data = &mut image.relationships[index]["data"];
+            data["mediaType"] = json!(summary.media_type);
+            if let Some(layers) = summary.layers {
+                data["layers"] = json!(layers);
+            }
+            if let Some(size) = summary.size {
+                data["size"] = json!(size);
+            }
+            if let Some(platforms) = summary.platforms {
+                data["platforms"] = json!(platforms);
+            }
+        }
+        Ok(())
+    })
 }

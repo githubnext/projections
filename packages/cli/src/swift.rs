@@ -38,8 +38,12 @@ const SOURCE_PARTS: [&str; 3] = ["Package.swift", "Sources", "Tests"];
 /// Where the package is mounted in a container.
 pub const CONTAINER_DIRECTORY: &str = "/projections/swift/projections-swift";
 
-/// The build directory in a container, whose only writable place is `/tmp`.
-pub const CONTAINER_SCRATCH: &str = "/tmp/swiftpm";
+/// The build directory in a container: a tmpfs of its own, since SwiftPM runs what it builds and `/tmp` is `noexec`.
+pub const CONTAINER_SCRATCH: &str = "/projections/swiftpm";
+
+/// The container's build directory's tmpfs options: executable, unlike `/tmp`, and room for the SDK's debug build
+/// (about 55 MB) and an extractor's.
+pub const CONTAINER_SCRATCH_MOUNT: &str = "/projections/swiftpm:rw,exec,nosuid,size=256m,mode=1777";
 
 /// The build directory's name in the projection's extractor cache.
 pub const SCRATCH: &str = "swiftpm";
@@ -105,16 +109,71 @@ fn collect(source: &Path, relative: &str, files: &mut Vec<(String, Vec<u8>)>) ->
     Ok(())
 }
 
-/// `argv` with SwiftPM's build directory named `directory`, right after `run`, unless it names one itself
-/// ([`SCRATCH_OPTIONS`], before any `--` that starts the executable's arguments). Any argv that doesn't run a package
-/// ([`runs_package`]) as it is.
+/// SwiftPM's options that take their value as the next argument (`swift run --help`), so the executable's name, after
+/// which every argument is the executable's own, is the first argument that is neither an option nor such a value.
+const VALUED: &[&str] = &[
+    "--package-path",
+    "--scratch-path",
+    "--build-path",
+    "--cache-path",
+    "--config-path",
+    "--security-path",
+    "--swift-sdks-path",
+    "--toolset",
+    "--pkg-config-path",
+    "--configuration",
+    "-c",
+    "-Xcc",
+    "-Xswiftc",
+    "-Xlinker",
+    "-Xcxx",
+    "-Xbuild-tools-swiftc",
+    "--triple",
+    "--sdk",
+    "--toolchain",
+    "--swift-sdk",
+    "--arch",
+    "--jobs",
+    "-j",
+    "--build-system",
+    "--debug-info-format",
+    "--sanitize",
+    "--product",
+    "--default-registry-url",
+    "--netrc-file",
+    "--resolver-fingerprint-checking",
+    "--resolver-signing-entity-checking",
+    "--experimental-explicit-module-build",
+];
+
+/// The arguments SwiftPM reads itself in a `swift run`: those after `run`, up to the executable's name or a `--`.
+fn own_options(argv: &[String]) -> &[String] {
+    let mut index = 2;
+    while let Some(argument) = argv.get(index).map(String::as_str) {
+        if argument == "--" || !argument.starts_with('-') {
+            break;
+        } else if VALUED.contains(&argument) {
+            index += 2;
+        } else {
+            index += 1;
+        }
+    }
+    &argv[2.min(argv.len())..index.min(argv.len())]
+}
+
+/// `argv` with SwiftPM's build directory named `directory`, right after `run`, unless SwiftPM's own options name one
+/// ([`SCRATCH_OPTIONS`]; an argument after the executable's name or `--` is the executable's). Any argv that doesn't
+/// run a package ([`runs_package`]) as it is.
 pub fn scratch_path<'a>(argv: &'a [String], directory: &str) -> Cow<'a, [String]> {
-    let named = argv.iter().take_while(|argument| *argument != "--").any(|argument| {
+    if !runs_package(argv) {
+        return Cow::Borrowed(argv);
+    }
+    let named = own_options(argv).iter().any(|argument| {
         SCRATCH_OPTIONS
             .iter()
             .any(|option| argument == option || argument.starts_with(&format!("{option}=")))
     });
-    if !runs_package(argv) || named {
+    if named {
         return Cow::Borrowed(argv);
     }
     let mut argv = argv.to_vec();
@@ -155,6 +214,41 @@ mod tests {
         ] {
             assert_eq!(scratch_path(&written, "/cache/swiftpm"), written, "{written:?}");
         }
+        assert_eq!(
+            scratch_path(&argv(&["swift", "run", "Extract", "--scratch-path", "own"]), "/s"),
+            argv(&["swift", "run", "--scratch-path", "/s", "Extract", "--scratch-path", "own"]),
+            "after the executable's name, the executable's arguments"
+        );
+        assert_eq!(
+            scratch_path(
+                &argv(&[
+                    "swift",
+                    "run",
+                    "-c",
+                    "release",
+                    "--package-path",
+                    "p",
+                    "Extract",
+                    "--build-path",
+                    "x"
+                ]),
+                "/s"
+            ),
+            argv(&[
+                "swift",
+                "run",
+                "--scratch-path",
+                "/s",
+                "-c",
+                "release",
+                "--package-path",
+                "p",
+                "Extract",
+                "--build-path",
+                "x"
+            ]),
+            "an option's value isn't the executable's name"
+        );
         assert_eq!(
             scratch_path(&argv(&["swift", "run", "--", "--scratch-path"]), "/s"),
             argv(&["swift", "run", "--scratch-path", "/s", "--", "--scratch-path"]),

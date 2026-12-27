@@ -232,11 +232,14 @@ fn create_argv(
         ]);
         argv = crate::node::preload(&argv, crate::node::CONTAINER_DIRECTORY, '/');
     }
-    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds under /tmp.
+    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds in a tmpfs of its own
+    // that, unlike /tmp, may hold what it runs.
     if let Some(package) = swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
         create.extend([
             "--mount".into(),
             format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
+            "--tmpfs".into(),
+            crate::swift::CONTAINER_SCRATCH_MOUNT.into(),
         ]);
         container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
         argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
@@ -336,6 +339,65 @@ mod tests {
         assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
         // Twice the larger bound, here the definition's 100 MiB.
         assert!(argv.windows(2).any(|pair| pair == ["--ulimit", "fsize=209715200"]), "{argv:?}");
+    }
+
+    #[test]
+    fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_it_built() {
+        let root = tempfile::tempdir().unwrap();
+        let package = root.path().join("projections-swift");
+        let (request, environment) = (serde_json::json!({}), BTreeMap::new());
+        let argv = ["swift", "run", "--package-path", "p"].map(str::to_owned);
+        let run = super::ContainerRun {
+            argv: &argv,
+            root: root.path(),
+            program: root.path(),
+            project: "",
+            request: &request,
+            timeout: 1000,
+            environment: &environment,
+            selected: &[],
+            python: None,
+            node: None,
+            swift: Some(&package),
+            bounds: super::super::process::Bounds {
+                stdout: 1,
+                drain: 1,
+                log: None,
+                memory: None,
+                running: None,
+                result: None,
+            },
+        };
+        let created = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap()).unwrap();
+        let mount = format!(
+            "type=bind,src={},dst={},readonly",
+            package.display(),
+            crate::swift::CONTAINER_DIRECTORY
+        );
+        assert!(created.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{created:?}");
+        assert!(
+            created
+                .windows(2)
+                .any(|pair| pair == ["--tmpfs", crate::swift::CONTAINER_SCRATCH_MOUNT]),
+            "an executable build directory, unlike /tmp: {created:?}"
+        );
+        let variable = format!("{}={}", crate::swift::VARIABLE, crate::swift::CONTAINER_DIRECTORY);
+        assert!(created.windows(2).any(|pair| pair == ["--env", variable.as_str()]), "{created:?}");
+        assert!(
+            created.ends_with(
+                &[
+                    "image",
+                    "swift",
+                    "run",
+                    "--scratch-path",
+                    crate::swift::CONTAINER_SCRATCH,
+                    "--package-path",
+                    "p"
+                ]
+                .map(str::to_owned)
+            ),
+            "{created:?}"
+        );
     }
 
     #[test]

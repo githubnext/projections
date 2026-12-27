@@ -31,6 +31,7 @@ links:
   - 'https://github.com/githubnext/projections/issues/1787'
   - docs/design/proposals/extractor-sdks.md
   - '.decisions/0058-java-sdk-jdk-alone.md'
+  - '.decisions/0073-reads-open-relative-to-each-directory.md'
   - '.decisions/0075-run-and-extract-entry-names.md'
 ---
 
@@ -75,6 +76,13 @@ other SDKs':
   from 2.13 (`allow_duplicate_key: false`); before that, Ruby 3.3's 2.7 sets
   each member with `[]=`, which the SDK's object refuses a second time, so a
   request is read as strictly as the Engine reads it on every Ruby it supports.
+- **Fiddle for reads.** A read of the revision opens each directory relative to
+  the one before it ([0073](0073-reads-open-relative-to-each-directory.md)),
+  which Ruby's `File` can't: it follows every component but the last. Fiddle,
+  which every Ruby from 3.3 installs (a default gem, a bundled one from 3.5),
+  calls `openat` on Linux and macOS and `NtCreateFile` on Windows, as Python's
+  `ctypes` does for its SDK. The gem declares it, so Bundler resolves the copy
+  Ruby installed, and loads it only when an extractor reads a file.
 - **No Bundler in our build.** Our builds install packages only through the
   committed registry ([0013](0013-committed-registry.md)), which serves no
   RubyGems. The SDK and its tests need nothing outside Ruby's own install.
@@ -112,6 +120,8 @@ other SDKs':
   name is a namespace in Ruby, and a bare `Projections` may already be a team's
   own constant.
 - Ruby 3.2: no longer maintained upstream.
+- Reading by path after checking each component with `lstat`: a directory
+  swapped for a link between the check and the open redirects the read.
 - `oj` or `multi_json`: a dependency for every team, where `json` reads strictly
   enough on every supported Ruby.
 - RSpec, or Bundler for our build: gems from a registry our builds don't reach,

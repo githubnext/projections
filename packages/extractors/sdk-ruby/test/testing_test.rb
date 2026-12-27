@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+require "githubnext/projections/testing"
+
+class TestingTest < Minitest::Test
+  Projections = GitHubNext::Projections
+  Testing = Projections::Testing
+
+  # A built-in's pipeline over a list of service names, and a team's stage that adds a cache in its own namespace.
+  NAMES = Projections.stage_names("services", draw: "draw")
+
+  def built_in
+    Projections::Pipeline.new([Projections::Stage.new(NAMES.draw) do |context|
+      context.analysis.each { |name| context.graph.entity({id: "service:#{name}", kind: "service", label: name}) }
+    end])
+  end
+
+  def extraction(pipeline)
+    pipeline.run(Projections::Context.new(%w[api db], reserved: ["service"])).extraction
+  end
+
+  def test_an_extension_that_keeps_the_built_ins_items_is_its_items_and_its_own
+    cache = Projections::Stage.new("team/cache") { |context| context.graph.draw({id: "team:cache", kind: "cache", label: "cache"}) }
+    composed = Testing.compose(-> { extraction(built_in) }, -> { extraction(built_in.after(NAMES.draw, cache)) })
+
+    assert_equal ["team:cache"], composed.added
+  end
+
+  def test_an_extension_that_draws_in_a_reserved_namespace_or_drops_an_item_fails
+    reserved = Projections::Stage.new("team/api") { |context| context.graph.draw({id: "service:x", kind: "s", label: "x"}) }
+    error = assert_raises(Projections::StageFailedError) { extraction(built_in.after(NAMES.draw, reserved)) }
+    assert_equal 'Namespace "service" is reserved by the built-in', error.cause.message
+    dropped = Projections::Stage.new("team/drop") { |context| context.analysis.delete("db") }
+    error = assert_raises(Testing::PreservationError) do
+      Testing.compose(-> { extraction(built_in) }, -> { extraction(built_in.before(NAMES.draw, dropped)) })
+    end
+    assert_equal "The extension lost built-in item service:db", error.message
+  end
+
+  def test_a_golden_file_is_written_on_request_and_compared_otherwise
+    Dir.mktmpdir do |directory|
+      file = File.join(directory, "golden/extraction.json")
+      assert_raises(Testing::PreservationError) { Testing.match_golden(file, {a: 1}) }
+      ENV[Testing::UPDATE_GOLDEN] = "1"
+      Testing.match_golden(file, {a: 1})
+      ENV.delete(Testing::UPDATE_GOLDEN)
+      Testing.match_golden(file, {"a" => 1})
+      assert_equal "{\n  \"a\": 1\n}\n", File.read(file)
+      assert_raises(Testing::PreservationError) { Testing.match_golden(file, {a: 2}) }
+    end
+  ensure
+    ENV.delete(Testing::UPDATE_GOLDEN)
+  end
+
+  def test_a_fixture_request_lists_the_fixtures_files
+    Dir.mktmpdir do |directory|
+      File.write(File.join(directory, "Gemfile"), "")
+      request = Testing.fixture_request(directory, inputs: {app: "web"})
+
+      assert_equal ["Gemfile"], request.files
+      assert_equal({"app" => "web"}, request.inputs)
+      refute request.trusted?
+    end
+  end
+end

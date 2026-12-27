@@ -66,7 +66,7 @@ class ToolsTest < Minitest::Test
   end
 
   def test_a_signal_is_said_by_its_name
-    assert_equal "SIGKILL", Projections::Tools.stopped_by(9)
+    assert_equal "SIGKILL", Projections.const_get(:Tools).stopped_by(9)
   end
 
   private

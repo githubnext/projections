@@ -8,4 +8,4 @@ packages: [packages/extractors/sdk-ruby/lib]
 published: githubnext-projections
 driver:
   run: {argv: [ruby, packages/extractors/sdk-ruby/conformance/driver.rb]}
-tiers: [core]
+tiers: [core, paths-and-processes, generated-values, tokens, pipeline]

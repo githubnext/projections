@@ -13,6 +13,11 @@ defmodule Projections.ToolProcess do
   @start ~S(in=$0; err=$1; marker=$2; shift 2; trap 'printf failed > "$marker"' 0; exec "$@" <"$in" 2>"$err")
 
   @doc false
+  # macOS /bin/sh is Bash, which otherwise exits on a failed exec without running its exit trap.
+  def start_script({:unix, :darwin}), do: "shopt -s execfail; " <> @start
+  def start_script(_), do: @start
+
+  @doc false
   # Runs `program`: what it wrote to stdout, kept up to `limit` bytes, how much it wrote, how it exited (`:not_started`
   # when it couldn't start, nil when it was stopped for writing too much) and the end of its stderr.
   @spec run(String.t(), [String.t()], String.t(), map(), binary() | nil, non_neg_integer()) ::
@@ -36,7 +41,7 @@ defmodule Projections.ToolProcess do
         port =
           open(
             "/bin/sh",
-            ["-c", @start, input, errors, marker, program | arguments],
+            ["-c", start_script(:os.type()), input, errors, marker, program | arguments],
             cwd,
             environment
           )

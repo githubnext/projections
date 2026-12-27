@@ -1,6 +1,7 @@
 // A value that changed in place, as text (`ValueText`, `ValueChange variant="text"`).
 import {changedValue} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels} from '../emphasis.js'
+import {statusMessageIds} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import {breakable} from './breakable.js'
 import {paneValue, present} from './pane-value.js'
 import {Replacement} from './replacement.js'
@@ -32,13 +33,14 @@ export function ValueText({
   const [before, after] = shownChange(givenBefore, givenAfter)
   const has = present
   const pane = useHeldPane()
+  const messages = useKitMessages()
   if (pane) {
     const shown = paneValue(before, after, pane)
     if (!shown) return null
     return (
       <span className={className ? `pk-value-change ${className}` : 'pk-value-change'} data-variant="text">
         <span className="pk-value-mark" {...changePaint(shown.change, paint)}>
-          <span className="sr-only">{statusLabels[shown.change]}: </span>
+          <span className="sr-only">{messages[statusMessageIds[shown.change]]}: </span>
           {breakable(shown.value)}
         </span>
       </span>

@@ -117,7 +117,7 @@ Every other container showing changes inside it (an added or removed card
 holding changed parts, a `Group` or graph boundary wrapping changed items
 (`boundariesHoldingChanges`), and an item changed two ways, whose status words
 differ in hue, `pk-mixed-change`) stays neutral: no fill, a neutral edge and a
-neutral band. Status text (`.pk-status-part`) is always in its own change's hue.
+neutral band. Status text (`.pk-status-part`) is in its own change's hue.
 
 The kit's stylesheets handle most cases automatically. Any element with
 `data-change` (or a progress-mode card with `data-status`) that contains
@@ -351,11 +351,11 @@ accept token scale steps rather than raw lengths or colors—this is how
   optional muted slots for `kind` above it ("Job", "Service"), a one-line
   `subtitle` below it ("6 runs · fail-fast off"), `aside` at the first line's
   end (a timeout) and `icon` before the kind word. `Facts` placed directly
-  inside a card align with its title; `change` adds a status footer band. A card
-  that stands for more than one entity or relationship lists the other IDs in
-  `aliases` (its `data-entity-aliases`), as a graph card and a `Fold` do: the
-  host's hover, selection and filter of an alias find the card, and the renderer
-  checks count each alias as drawn by it.
+  inside a card align with its title; `change` adds a status footer band,
+  `status` words it. A card that stands for more than one entity or relationship
+  lists the other IDs in `aliases` (its `data-entity-aliases`), as a graph card
+  and a `Fold` do: the host's hover, selection and filter of an alias find the
+  card, and the renderer checks count each alias as drawn by it.
 - `RelationshipList` and `RelationshipItem` list a card's relationships: units
   with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
   children are blocks (a `Stack` of lines) is padded inside its tint.

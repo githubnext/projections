@@ -16,6 +16,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['ReadRequest'],
       dotnet: ['Request.ReadStdin()', 'Request.Read()'],
       java: ['Request.readStdin()', 'Request.read()'],
+      php: ['Request::readStdin()', 'Request::read()'],
     },
   },
   {
@@ -27,6 +28,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Root'],
       dotnet: ['Request.Root'],
       java: ['Request.root()'],
+      php: ['Request::root()'],
     },
   },
   {
@@ -38,6 +40,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.RepositoryRoot'],
       dotnet: ['Request.RepositoryRoot'],
       java: ['Request.repositoryRoot()'],
+      php: ['Request::repositoryRoot()'],
     },
   },
   {
@@ -49,6 +52,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Project'],
       dotnet: ['Request.Project'],
       java: ['Request.project()'],
+      php: ['Request::project()'],
     },
   },
   {
@@ -60,6 +64,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Files'],
       dotnet: ['Request.Files()'],
       java: ['Request.files()'],
+      php: ['Request::files()'],
     },
   },
   {
@@ -71,6 +76,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Definition'],
       dotnet: ['Request.Definition'],
       java: ['Request.definition()'],
+      php: ['Request::definition()'],
     },
   },
   {
@@ -82,6 +88,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Inputs', 'Request.DecodeInputs'],
       dotnet: ['Request.Inputs'],
       java: ['Request.inputs()'],
+      php: ['Request::inputs()'],
     },
   },
   {
@@ -93,6 +100,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Checkout'],
       dotnet: ['Request.Checkout'],
       java: ['Request.checkout()'],
+      php: ['Request::checkout()'],
     },
   },
   {
@@ -104,6 +112,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.CacheDirectory'],
       dotnet: ['Request.CacheDirectory'],
       java: ['Request.cacheDirectory()'],
+      php: ['Request::cacheDirectory()'],
     },
   },
   {
@@ -115,6 +124,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Trusted'],
       dotnet: ['Request.Trusted'],
       java: ['Request.trusted()'],
+      php: ['Request::trusted()'],
     },
   },
   {
@@ -126,6 +136,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Run'],
       dotnet: ['Request.Run()'],
       java: ['Request.run()', 'ToolCommand'],
+      php: ['Request::run()'],
     },
   },
   {
@@ -137,6 +148,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectExists'],
       dotnet: ['Request.SubjectExists()'],
       java: ['Request.subjectExists()'],
+      php: ['Request::subjectExists()'],
     },
   },
   {
@@ -148,6 +160,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectMatches'],
       dotnet: ['Request.SubjectMatches()'],
       java: ['Request.subjectMatches()'],
+      php: ['Request::subjectMatches()'],
     },
   },
   {
@@ -159,6 +172,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Finish'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      php: ['Request::finish()'],
     },
   },
   {
@@ -170,6 +184,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Extraction', 'Normalize'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      php: ['Request::finish()'],
     },
   },
   {
@@ -181,6 +196,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
+      php: ['Request::write()'],
     },
   },
   {
@@ -192,6 +208,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Run'],
       dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
       java: ['Extractor.run()'],
+      php: ['Extractor::run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -205,11 +222,20 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Presentation'],
       dotnet: ['Presentation'],
       java: ['Presentation'],
+      php: ['Presentation'],
     },
   },
   {
     concept: "A generated value's basis",
-    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
+    cells: {
+      typescript: ['basis()'],
+      python: ['basis()'],
+      rust: ['Basis'],
+      go: ['NewBasis'],
+      dotnet: ['Basis.Of()'],
+      java: ['Basis.of()'],
+      php: ['Basis::of()'],
+    },
   },
   {
     concept: 'Its digest',
@@ -220,6 +246,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['BasisDigest'],
       dotnet: ['Basis.Digest()'],
       java: ['Basis.digest()'],
+      php: ['Basis::digest()'],
     },
   },
   {
@@ -231,6 +258,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['LoadGenerations'],
       dotnet: ['Generations.Read()'],
       java: ['Generations.read()'],
+      php: ['Generations::read()'],
     },
   },
   {
@@ -242,6 +270,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Generate'],
       dotnet: ['Generations.Generate()'],
       java: ['Generations.generate()'],
+      php: ['Generations::generate()'],
     },
   },
   {
@@ -253,6 +282,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['CanonicalJSON'],
       dotnet: ['CanonicalJson.Write()'],
       java: ['CanonicalJson.write()'],
+      php: ['CanonicalJson::encode()'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -265,6 +295,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Written'],
       dotnet: ['Written'],
       java: ['Written'],
+      php: ['Written'],
     },
   },
   {
@@ -276,6 +307,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['WrittenText'],
       dotnet: ['Written.Text()'],
       java: ['Written.text()'],
+      php: ['Written::text()'],
     },
   },
   {
@@ -287,6 +319,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Pipeline'],
       dotnet: ['Pipeline'],
       java: ['Pipeline'],
+      php: ['Pipeline'],
     },
   },
   {
@@ -298,6 +331,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
+      php: ['Preservation::compose()'],
     },
   },
   {
@@ -309,6 +343,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Warn'],
       dotnet: ['Request.Warn()'],
       java: ['Request.warn()'],
+      php: ['Request::warn()'],
     },
   },
   {
@@ -320,6 +355,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Diagnostic'],
       dotnet: ['Diagnostic'],
       java: ['Diagnostic'],
+      php: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
@@ -332,6 +368,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Log'],
       dotnet: ['Extractor.Log()'],
       java: ['Extractor.log()'],
+      php: ['Extractor::log()'],
     },
   },
   {
@@ -343,6 +380,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Fail'],
       dotnet: ['Extractor.Fail()'],
       java: ['Extractor.fail()'],
+      php: ['Extractor::fail()'],
     },
   },
   {
@@ -354,6 +392,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Failed'],
       dotnet: ['ExtractorFailedException'],
       java: ['ExtractorFailedException'],
+      php: ['ExtractorFailedException'],
     },
   },
   {
@@ -365,6 +404,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.EstimateTokens'],
       dotnet: ['Request.EstimateTokens()'],
       java: ['Request.estimateTokens()'],
+      php: ['Request::estimateTokens()'],
     },
   },
   {
@@ -376,6 +416,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['EstimateTokens'],
       dotnet: ['Tokens.Estimate()'],
       java: ['Tokens.estimate()'],
+      php: ['Tokens::estimate()'],
     },
   },
   {
@@ -387,6 +428,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['TokenEstimators'],
       dotnet: ['Tokens.Estimators'],
       java: ['Tokens.ESTIMATORS'],
+      php: ['Tokens::estimators()'],
     },
   },
 ]

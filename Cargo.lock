@@ -2197,6 +2197,7 @@ version = "0.12.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -2555,6 +2556,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

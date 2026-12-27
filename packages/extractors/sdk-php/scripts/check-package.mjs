@@ -36,6 +36,12 @@ const required = [
 ]
 const excluded = ['tests/', 'conformance/', 'scripts/']
 
+/** Whether `name` is a relative path of `/`-separated segments, none empty, `.` or `..`: one unpacking keeps within. */
+const packageRelative = name =>
+  !name.includes('\\') &&
+  !/^[A-Za-z]:/u.test(name) &&
+  name.split('/').every(segment => segment !== '' && segment !== '.' && segment !== '..')
+
 /** An archive's files, by name, from its central directory: stored entries, each checked against its CRC. */
 export function entries(archive) {
   const end = archive.length - endRecordBytes
@@ -53,6 +59,7 @@ export function entries(archive) {
     const commentLength = archive.readUInt16LE(at + 32)
     const offset = archive.readUInt32LE(at + 42)
     const name = archive.subarray(at + directoryEntryBytes, at + directoryEntryBytes + nameLength).toString('utf8')
+    if (!packageRelative(name)) throw new Error(`${JSON.stringify(name)} isn't a path within the package`)
     if (method !== 0) throw new Error(`${name} is compressed; the archive stores its files`)
     if (archive.readUInt32LE(offset) !== localHeader) throw new Error(`${name}'s local header isn't where the central directory says`)
     const localNameLength = archive.readUInt16LE(offset + 26)

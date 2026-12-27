@@ -3,7 +3,7 @@ import Testing
 
 @testable import ProjectionsExtractor
 
-@Suite struct GenerationsTests {
+@Suite(.watched) struct GenerationsTests {
     @Test func hashesWithSHA256() {
         #expect(SHA256.hex("".utf8) == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         #expect(SHA256.hex("abc".utf8) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

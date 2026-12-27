@@ -3,7 +3,7 @@ import Testing
 
 @testable import ProjectionsExtractor
 
-@Suite struct PathsTests {
+@Suite(.watched) struct PathsTests {
     /// A revision on disk holding `files` (each with its own path as its text), listed by the runner as `listed`.
     func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil) throws -> (Request, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

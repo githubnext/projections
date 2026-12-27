@@ -16,6 +16,7 @@ import {
   useHeldPane,
   useLegend,
   type RendererProps,
+  type StepSlotsOf,
   type ViewOptions,
 } from '@githubnext/projections-sdk/kit/react'
 import {GROUP_ORDER, SEGMENTS} from './constants.js'
@@ -77,7 +78,16 @@ const facts: SummaryFacts = ({model}) => {
   ]
 }
 
-export const options: ViewOptions = {nouns: declaredNouns, facts}
+/**
+ * A step that changes no area (an older extraction's `project` entity leaving, which the view leaves out) takes no
+ * playback time: no window, hold or Previous/Next stop for nothing drawn.
+ */
+const stepSlots: StepSlotsOf = (steps, {model}) => {
+  const rows = new Map(model.entities.map(row => [row.id, row]))
+  return steps.map(step => (step.entities.some(id => isArea(rows.get(id)?.after ?? rows.get(id)?.before)) ? undefined : 0))
+}
+
+export const options: ViewOptions = {nouns: declaredNouns, facts, stepSlots}
 
 const legend = {
   title: 'Lines of code',

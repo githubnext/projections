@@ -33,4 +33,22 @@ class GitObjectsTest < Minitest::Test
       assert_equal "This request has no repository.root, so the extractor can't read the examined revision", error.message
     end
   end
+
+  def test_a_blob_too_large_to_read_leaves_the_next_read_in_step
+    Dir.mktmpdir do |directory|
+      large = (Projections.const_get(:GitObjects)::SKIP_CHUNK_BYTES * 3) + 1
+      File.binwrite(File.join(directory, "large.bin"), "x" * large)
+      File.binwrite(File.join(directory, "small.txt"), "small\n")
+      git(directory, "init", "-q")
+      git(directory, "add", "-A")
+      tree = git(directory, "write-tree")
+      request = Fixtures.request(nil, repository: {"mode" => "git-objects", "root" => nil,
+                                                   "git" => {"directory" => File.join(directory, ".git"), "tree" => tree}})
+
+      error = assert_raises(IOError) { request.read_bytes("large.bin", max_bytes: large - 1) }
+      assert_includes error.message, "exceeds #{large - 1} bytes"
+      assert_equal "small\n", request.read_text("small.txt")
+      assert_equal large, request.read_bytes("large.bin").bytesize
+    end
+  end
 end

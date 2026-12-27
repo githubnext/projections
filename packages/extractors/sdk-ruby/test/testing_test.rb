@@ -61,6 +61,17 @@ class TestingTest < Minitest::Test
     assert_equal "The extension changed built-in item a", error.message
   end
 
+  def test_an_equivalence_block_changes_nothing_the_composition_holds
+    built_in = -> { {entities: [{id: "a", kind: "k", label: "A"}]} }
+    extend = -> { {entities: [{id: "a", kind: "k", label: "a"}, {id: "b", kind: "k", label: "B"}]} }
+    composed = Testing.compose(built_in, extend) do |before, after|
+      after["id"].replace("z")
+      before["label"].casecmp?(after["label"])
+    end
+
+    assert_equal %w[a b], composed.extraction["entities"].map { |entity| entity["id"] }
+  end
+
   def test_a_golden_file_is_written_on_request_and_compared_otherwise
     Dir.mktmpdir do |directory|
       file = File.join(directory, "golden/extraction.json")

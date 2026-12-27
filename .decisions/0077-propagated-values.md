@@ -105,11 +105,14 @@ ordinary data, and runs it on 16 examples.
   as another item in the same extraction, or as an outside fact its cause
   records by value. A cause's item parts must name other items in the same
   extraction, never the item carrying the value, and a cause can't overlap its
-  own declaration's path. A value that is the only sign its inputs changed stays
-  ordinary data. So a difference whose cause has no changed part counts as an
-  ordinary change, and a changed cause part is reported even when the value is
-  the same. There's no exception: every declaration names a cause, so the Engine
-  can always check that something visible explains a difference.
+  own declaration's path. Only ordinary data can explain a difference: a cause
+  can't point at another propagated value, and a referenced item's propagated
+  values don't count as its changes, so two values can't explain each other in a
+  circle. A value that is the only sign its inputs changed stays ordinary data.
+  So a difference whose cause has no changed part counts as an ordinary change,
+  and a changed cause part is reported even when the value is the same. There's
+  no exception: every declaration names a cause, so the Engine can always check
+  that something visible explains a difference.
 - The name is "propagated", the term of art for change propagation in
   spreadsheets, reactive programming and build systems. The extraction and
   comparison field is `propagated`. The design records why not "derived" or the

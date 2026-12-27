@@ -374,6 +374,13 @@ only, the change lists it in a separate additive `propagated` field:
   switches from ConfigMap A to ConfigMap B names its part, even if neither
   ConfigMap changed. A string part changed when the two sides' strings differ. A
   part present on one side only changed.
+- Only ordinary data can explain a difference. When the Engine checks whether a
+  referenced item's content changed, it leaves out that item's own propagated
+  values and causes, and its presentation fields. An item part whose `path`
+  points to a propagated value or into a cause is invalid
+  (`cause-is-propagated`). So two values can't explain each other in a circle:
+  if A's value names B's and B's names A's, neither part changed, and both
+  differences count as ordinary changes.
 - An item part must name an item in the same extraction (`unknown-cause-item`),
   and never the item that carries the value (`self-cause`). Its inputs are
   outside the item by definition, and a self-reference would let the value's own
@@ -403,9 +410,12 @@ only, the change lists it in a separate additive `propagated` field:
 - Comparators can't reclassify a propagated difference, and reversing the inputs
   gives the same judgment.
 
-No dependency graph is traced. If a ConfigMap's content changes, it's Modified
-on its own card. The Deployment whose only difference is `checksum/config` is
-unchanged, listed, and attributed to that ConfigMap.
+No dependency graph is traced: the check is one step deep, and a cause must rest
+on ordinary data. A chain, where one propagated value is computed from another,
+isn't followed. Its second step has no ordinary cause, so it counts as an
+ordinary change. If a ConfigMap's content changes, it's Modified on its own
+card. The Deployment whose only difference is `checksum/config` is unchanged,
+listed, and attributed to that ConfigMap.
 
 ### 4. One Engine path, two concepts
 

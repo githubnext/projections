@@ -80,6 +80,47 @@ defmodule Projections.TestingTest do
     assert Preservation.compose(fn -> labeled end, fn -> labeled end).added == []
   end
 
+  test "labelParts must join exactly to the label, as the Engine requires" do
+    parts = [%{"text" => "B", "format" => "code"}]
+    entity = %{"id" => "a", "kind" => "k", "label" => "A", "labelParts" => parts}
+    edge = %{"id" => "uses:a->a", "kind" => "uses", "from" => "a", "to" => "a"}
+
+    extraction = %{
+      "protocolVersion" => 0,
+      "schema" => "graph/v0",
+      "entities" => [entity],
+      "relationships" => []
+    }
+
+    assert_raise PreservationError,
+                 ~r{/entities/0/labelParts must join exactly to the label},
+                 fn ->
+                   Preservation.compose(fn -> extraction end, fn -> extraction end)
+                 end
+
+    mismatched = %{
+      extraction
+      | "entities" => [%{entity | "label" => "B"}],
+        "relationships" => [Map.merge(edge, %{"label" => "uses", "labelParts" => parts})]
+    }
+
+    assert_raise PreservationError,
+                 ~r{/relationships/0/labelParts must join exactly to the label},
+                 fn -> Preservation.compose(fn -> mismatched end, fn -> mismatched end) end
+
+    joined = %{
+      mismatched
+      | "relationships" => [
+          Map.merge(edge, %{
+            "label" => "uses B",
+            "labelParts" => [%{"text" => "uses ", "format" => "text"} | parts]
+          })
+        ]
+    }
+
+    assert Preservation.compose(fn -> joined end, fn -> joined end).added == []
+  end
+
   test "evidence positions accept integral JSON numbers within safe bounds" do
     extraction = %{
       "protocolVersion" => 0,

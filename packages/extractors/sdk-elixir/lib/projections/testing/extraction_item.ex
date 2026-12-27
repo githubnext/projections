@@ -46,6 +46,11 @@ defmodule Projections.Testing.ExtractionItem do
     if Map.has_key?(item, "labelParts") and not label_parts?(item["labelParts"]),
       do: malformed("#{at}/labelParts must be runs of text, each with its format")
 
+    # As the Engine reads an extraction: the runs' texts join exactly to the label.
+    if Map.has_key?(item, "labelParts") and
+         Enum.map_join(item["labelParts"], & &1["text"]) != item["label"],
+       do: malformed("#{at}/labelParts must join exactly to the label")
+
     if Map.has_key?(item, "data") and not is_map(item["data"]),
       do: malformed("#{at}/data must be an object")
 

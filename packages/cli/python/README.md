@@ -6,8 +6,10 @@ description: The Python extractor SDK, githubnext-projections, which the CLI als
 
 `githubnext-projections` is the Python library for writing a Projections
 [extractor](../../../docs/contracts/extractors.md): a process that reads one
-extractor request on stdin and writes one extraction on stdout. Its
-`projections` module does what
+extractor request on stdin and
+[publishes](../../../docs/contracts/extractor-result.md) one extraction to the
+file the request names, so stdout is free for any output (`log()` writes
+diagnostics to stderr). Its `projections` module does what
 [`@githubnext/projections-sdk/extractor`](../../sdk/README.md) does for
 TypeScript: it reads the request, with accessors for what extractors usually
 read, and writes the extraction with the protocol's fields filled in and its
@@ -63,6 +65,13 @@ raises `ExtractorInputError`, saying why. `request.run()` runs a tool with an
 argument list, never through a shell: trust checked first, the runner's
 environment, stdout bounded, and a failure the summary names in the SDK's words,
 led by the `purpose` you give it.
+
+A built-in that declares `access: files` may be given a commit as Git objects,
+with nothing on disk (`repository.mode` `git-objects`): `request.files()` lists
+its tree and `request.read_text()` and `request.read_bytes()` read its blobs
+with `git`, as the Rust SDK does. A symbolic link is listed but never read, and
+a submodule isn't a file. `request.root` and `request.resolve_path()`, which
+need a directory, say the request has no `repository.root`.
 
 On Windows, a `.cmd` or `.bat` tool refuses arguments containing
 `" % & | < > ^ !` or a line break, identifying the argument's position without

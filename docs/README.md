@@ -72,7 +72,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   and refer to [structural rules](contracts/structural-rules.md).
 - **Renderers** draw extractions and comparisons. Start with
   [develop a renderer](guides/develop-a-renderer.md) (and
-  [say where its output comes from](guides/renderer-source.md)), the
+  [say where its output comes from](guides/renderer-source.md), the
+  [renderer checks](guides/renderer-checks.md) and
+  [share code across renderers](guides/share-code-across-renderers.md)), the
   [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
   [components](guides/renderer-kit-components.md),
@@ -83,9 +85,10 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [edge labels](guides/renderer-kit-edge-labels.md),
   [scope switches](guides/renderer-kit-scope-switches.md),
   [change emphasis](guides/change-emphasis.md), and
-  [still images](guides/still-images.md)), and the
-  [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
-  the [renderer kit API](reference/renderer-kit.md), the
+  [still images](guides/still-images.md)), the
+  [renderer SDK guide](guides/renderer-sdk.md) and the
+  [order of the summary bar](guides/summary-bar-order.md). When you need API
+  details, check the [renderer kit API](reference/renderer-kit.md), the
   [renderer SDK API](reference/renderer-sdk.md),
   [renderer messages](reference/renderer-messages.md), and
   [theme tokens](reference/theme-tokens.md). All of these ship in
@@ -137,6 +140,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
+  [NuGet publishing](maintainers/nuget-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),

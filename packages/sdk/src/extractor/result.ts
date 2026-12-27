@@ -1,11 +1,10 @@
-// `result()` writes an extractor's extraction to stdout, and `extraction()` builds it: the protocol's fields filled in,
+// `result()` publishes an extractor's extraction (to the request's result file, else stdout), and `extraction()` builds it: the protocol's fields filled in,
 // entities and relationships given as lists or keyed by ID, sorted in the Engine's order and checked for basic shape.
 import type {Entity, Extraction, Json, Relationship} from '@githubnext/projections-schemas'
 import {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
 import {article, described, isObject, quoted, say} from './messages.ts'
 import {withSubject} from './subject.ts'
-import {extractionWritten, stdoutTaken, warnings, wroteExtraction} from './report.ts'
-import {writeAll} from './stdout.ts'
+import {extractionWritten, publishExtraction, stdoutTaken, warnings, wroteExtraction} from './report.ts'
 import {written} from './exact-numbers.ts'
 
 export {DEFAULT_SCHEMA, PROTOCOL_VERSION} from './constants/contract.generated.ts'
@@ -57,7 +56,7 @@ export interface ExtractionFields extends Partial<
     | undefined
 }
 
-const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
+const optionalFields = new Set(['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'])
 const requiredFields = {entities: ['kind', 'label'], relationships: ['kind', 'from', 'to']} as const
 const singular = {entities: 'entity', relationships: 'relationship'} as const
 
@@ -140,8 +139,9 @@ function itemNamed(item: Entity | Relationship): string {
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
  * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
- * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
- * exists, which fails if there are items, else `present`.
+ * `presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+ * `present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+ * `absent`: once one exists, those checked beside it aren't missing.
  */
 export function extraction(fields: ExtractionFields = {}): BuiltExtraction {
   const {protocolVersion = PROTOCOL_VERSION, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -171,13 +171,13 @@ export function extraction(fields: ExtractionFields = {}): BuiltExtraction {
 let resultWritten = false
 
 /**
- * Writes the extraction to stdout and returns it as written: `extraction(fields)`, as JSON (so an extraction
- * `extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
- * everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
- * safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
- * `bigint` within it a number, and a real object that looks like an exact number is escaped with `~` ("Exact
- * numbers" in the extractions contract). A value JSON can't hold
- * (a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
+ * Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it as written:
+ * `extraction(fields)`, as JSON (so an extraction `extraction()` built is written as it is), with the warnings `warn()`
+ * reported beside it. Call it once, with everything. It is the extraction's writer: in its items' `data` and its
+ * `metadata`, a number past JavaScript's safe-integer range (an integer-valued `number` or a `bigint`) is an exact
+ * number, `{"exactNumber": "<text>"}`, a `bigint` within it a number, and a real object that looks like an exact number
+ * is escaped with `~` ("Exact numbers" in the extractions contract). A value JSON can't hold (a non-finite number, a
+ * bigint anywhere else) is an error naming its item, rather than a silent `null`.
  */
 export function result(fields: ExtractionFields = {}): Extraction {
   // Once by any copy of the SDK: stdout takes one document.
@@ -198,10 +198,10 @@ export function result(fields: ExtractionFields = {}): Extraction {
     }
     return value
   })
-  // A failure report holds stdout when an error ended the extractor first: stdout takes one document.
+  // A failure report is the one document when an error ended the extractor first.
   if (stdoutTaken()) return document
   // Whole, before it returns: fail() or an uncaught error may end the process next.
-  writeAll(1, text)
+  publishExtraction(text)
   resultWritten = true
   wroteExtraction()
   return document

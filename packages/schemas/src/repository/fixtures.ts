@@ -19,6 +19,33 @@ export const VscodeThemeSchema = Closed({
   variables: Dictionary(Type.String(), {propertyNames: {pattern: '^--vscode-'}, minProperties: 1}),
 })
 
+/** A built-in extractor's end-to-end case's repository, or its two (packages/extractors/<id>/tests/cases/<case>/). */
+const CaseRepository = Type.String({minLength: 1, description: "A path relative to the case's directory, inside the extractor's tests/."})
+
+/**
+ * `packages/extractors/<id>/tests/cases/<case>/case.yaml`: a built-in extractor's end-to-end case, which
+ * tools/scripts/extractor-cases.mjs runs through the CLI (packages/extractors/README.md#end-to-end-cases).
+ */
+export const ExtractorCaseSchema = Closed({
+  description: Text,
+  requires: Type.Optional(
+    Type.Array(Type.String({pattern: '^(go|python|java|dotnet|node)(\\s*>=\\s*[0-9]+(\\.[0-9]+)*)?$'}), {
+      description: 'The toolchains it needs, each alone or with its oldest version (go>=1.24).',
+    }),
+  ),
+  trust: Type.Optional(Type.Boolean({description: 'Run it with --trust.'})),
+  inputs: Type.Optional(published('definition', '#/properties/inputs')),
+  execution: Type.Optional(published('definition', '#/properties/execution')),
+  repository: Type.Optional(Type.Union([CaseRepository, Closed({before: CaseRepository, after: CaseRepository})])),
+  expected: Type.Optional(Type.Union([Closed({extraction: Text}), Closed({before: Text, after: Text})])),
+})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-failure.json`: the failure a case expects. */
+export const ExtractorCaseFailureSchema = Closed({code: Text, summary: Type.String(), first: Type.Optional(Type.String())})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-warnings.json`: the warnings a case expects. */
+export const ExtractorCaseWarningsSchema = Type.Array(Type.String(), {minItems: 1})
+
 /** `examples/extractors/*\/test/cases.json`: each fixture a sample extractor runs on, with the definition inputs. */
 export const ExampleCasesSchema = Type.Array(
   Closed({name: Type.String({pattern: '^[a-z0-9][a-z0-9-]*$'}), inputs: published('definition', '#/properties/inputs')}),
@@ -63,6 +90,7 @@ export const ConformanceSchema = Closed({
             'decode',
             'normalize',
             'canonicalize',
+            'digest',
             'pair',
             'presence',
             'vary',
@@ -93,6 +121,21 @@ export const ConformanceSchema = Closed({
 const NoticeDocument = Type.Object(
   {projection: Type.Object({id: Id}), extraction: Type.Object({}), provenance: Type.Object({revision: Type.Object({})})},
   {description: "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."},
+)
+
+/**
+ * `packages/engine/tests/fixtures/diagnostics.json`: what the engine answered to each request of its diagnostics corpus
+ * (`packages/engine/tests/diagnostics.rs`), by case ID: a valid extraction's digest, or each diagnostic's code, JSON
+ * Pointer path and message.
+ */
+export const DiagnosticsSnapshotSchema = Dictionary(
+  Type.Union([
+    Type.String({pattern: '^[0-9a-f]{64}$', description: 'A valid extraction: its digest.'}),
+    Type.Array(Type.Array(Type.String(), {minItems: 3, maxItems: 3}), {
+      minItems: 1,
+      description: 'Each diagnostic: code, path and message.',
+    }),
+  ]),
 )
 
 /**

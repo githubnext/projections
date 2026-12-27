@@ -153,18 +153,39 @@ fn starts_with_mark(text: &str) -> bool {
 /// more `~`, then each number past JavaScript's safe-integer range, and each integer [`parse`] marked, as an exact
 /// number. A string [`parse`] gave a second mark loses it.
 pub(crate) fn write(extraction: &mut Map<String, Value>) {
+    free_form(extraction, fields);
+}
+
+/// An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an
+/// extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer,
+/// [`crate::Context::finish`], writes it again. Each value of its items' `data` and its `metadata` is read as a replayed
+/// generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that
+/// starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers
+/// never escaped as real objects. Anything but an object is left as it is.
+pub fn read_written(extraction: &mut Value) {
+    if let Value::Object(extraction) = extraction {
+        free_form(extraction, |fields| {
+            for value in fields.values_mut() {
+                *value = decode(value.take());
+            }
+        });
+    }
+}
+
+/// Applies `each` to an extraction's free-form data: each item's `data` and its `metadata`.
+fn free_form(extraction: &mut Map<String, Value>, each: impl Fn(&mut Map<String, Value>)) {
     for collection in ["entities", "relationships"] {
         let Some(Value::Array(items)) = extraction.get_mut(collection) else {
             continue;
         };
         for item in items {
             if let Some(Value::Object(data)) = item.get_mut("data") {
-                fields(data);
+                each(data);
             }
         }
     }
     if let Some(Value::Object(metadata)) = extraction.get_mut("metadata") {
-        fields(metadata);
+        each(metadata);
     }
 }
 
@@ -438,6 +459,32 @@ mod tests {
         assert_eq!(replayed["doubles"][0], json!(1e308));
         let again = written_data(replayed);
         assert_eq!(again, written);
+    }
+
+    #[test]
+    fn an_extraction_another_writer_wrote_is_written_again_as_it_was() {
+        let wrote = json!({
+            "entities": [{"id": "a", "data": {
+                "max": {"exactNumber": "9223372036854775807"},
+                "wide": {"exactNumber": "340282366920938463463374607431768211455"},
+                "cap": {"exactNumber": "1e+308"},
+                "real": {"~exactNumber": "12"},
+                "mark": "\u{E000}12",
+                "safe": 12,
+            }}],
+            "relationships": [{"id": "r", "data": {"n": {"exactNumber": "-9223372036854775808"}}}],
+            "metadata": {"count": {"exactNumber": "18446744073709551615"}},
+        });
+        let mut held = wrote.clone();
+        read_written(&mut held);
+        let data = &held["entities"][0]["data"];
+        assert_eq!(data["max"], json!(i64::MAX));
+        assert_eq!(big_integer(&data["wide"]), Some("340282366920938463463374607431768211455"));
+        assert_eq!(data["cap"], json!(1e308));
+        assert_eq!(data["real"], json!({"exactNumber": "12"}));
+        assert_eq!(held["metadata"]["count"], json!(u64::MAX));
+        write(held.as_object_mut().unwrap());
+        assert_eq!(held, wrote);
     }
 
     #[test]

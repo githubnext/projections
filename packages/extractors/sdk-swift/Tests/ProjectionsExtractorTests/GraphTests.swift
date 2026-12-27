@@ -11,6 +11,9 @@ import Testing
         try graph.add(Entity(id: "table:a", kind: "table", label: "again"))
         #expect(throws: ProtocolError.self) { try graph.add(Entity(id: "table:c", kind: "table", label: " ")) }
         try graph.draw(Entity(id: "acme:cache", kind: "cache", label: "Cache"))
+        // A key that starts with a combining mark: the colon before it still separates the namespace.
+        var marked = Graph()
+        try marked.draw(Entity(id: try ExtensionNamespace("acme").id("\u{301}cache"), kind: "cache", label: "Cache"))
         #expect(throws: ProtocolError.self) { try graph.draw(Entity(id: "table:c", kind: "table", label: "C")) }
         #expect(throws: ProtocolError.self) { try graph.draw(Entity(id: "Acme:c", kind: "k", label: "C")) }
         let id = try graph.connect("uses", from: "acme:cache", to: "table:a")

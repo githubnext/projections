@@ -2,7 +2,7 @@
 
 # Projections built-in extractors' conventions
 
-A built-in extractor's conventions (`inputs.conventions`): data and, where a built-in offers them, CEL hooks, as that built-in's own options, with no code and no `--trust`. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads. The schema is published at its ID, `https://schemas.projections.githubnext.com/conventions/v0.json`; it is generated from TypeBox
+A built-in extractor's conventions (`inputs.conventions`): data, as that built-in's own options, with no code and no `--trust`. Anything data can't say is a stage in the team's own language. Sections mean the same in every built-in that reads them; each built-in's own `$defs` entry lists the ones it reads. The schema is published at its ID, `https://schemas.projections.githubnext.com/conventions/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/conventions/v0.json`](../../../packages/schemas/schemas/conventions/v0.json).
 
 ## Document
@@ -18,7 +18,7 @@ No other properties are allowed.
 
 ### `hook`
 
-A CEL expression, checked against the declared types of what it sees when the definition loads and run under a deterministic cost budget. It reads nothing but its values: no files, programs or network.
+Removed: built-ins reject a CEL hook; use a stage in your own language instead. Kept in this schema so it stays additive, until it is removed before 1.0.
 
 Type: string. Pattern `\S`. At least 1 character. At most 4096 characters.
 
@@ -53,7 +53,7 @@ Type: map of object or object. At most 256 properties.
 
 ### `prismaSchema`
 
-`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags or CEL hooks. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.
+`prisma-schema`'s conventions: data fields on tables, views, columns and enums from documentation tags. Prisma names tables and columns only with `@@map` and `@map`, so it reads no `naming`.
 
 | Property | Type | Required | Description |
 |---|---|---|---|

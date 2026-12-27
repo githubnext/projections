@@ -1,0 +1,513 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "links",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "links.Link",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:links_link",
+      "kind": "table",
+      "label": "links_link"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.AutoField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:links_link",
+        "tablespace": null,
+        "type": "AutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 13
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Alinks_link/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "field": "page",
+        "fieldClass": "django.db.models.ForeignKey",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": false,
+        "scale": null,
+        "table": "table:links_link",
+        "tablespace": null,
+        "type": "ForeignKey",
+        "unique": false
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Alinks_link/page_id",
+      "kind": "column",
+      "label": "page_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "app": "pages",
+        "autoCreated": false,
+        "comment": null,
+        "managed": true,
+        "model": "pages.Page",
+        "tablespace": null
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 8
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "id": "table:pages_page",
+      "kind": "table",
+      "label": "pages_page"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoCreated": false,
+        "autoNow": false,
+        "autoNowAdd": false,
+        "collation": null,
+        "comment": null,
+        "databaseType": "integer",
+        "dbDefault": null,
+        "default": null,
+        "field": "id",
+        "fieldClass": "django.db.models.AutoField",
+        "generated": null,
+        "hasDefault": false,
+        "maxLength": null,
+        "nullable": false,
+        "persisted": null,
+        "precision": null,
+        "primaryKey": true,
+        "scale": null,
+        "table": "table:pages_page",
+        "tablespace": null,
+        "type": "AutoField",
+        "unique": true
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "id": "column:table%3Apages_page/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:links_link",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 13
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Alinks_link/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "page_id"
+        ],
+        "databaseName": null,
+        "table": "table:links_link",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Alinks_link/index/%5B%22page_id%22%5D",
+      "kind": "constraint",
+      "label": "index (page_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "page_id"
+        ],
+        "databaseConstraint": true,
+        "databaseName": null,
+        "onDelete": {
+          "callable": "django.db.models.deletion.CASCADE"
+        },
+        "references": [
+          "id"
+        ],
+        "swappable": "PAGES_PAGE_MODEL",
+        "table": "table:links_link",
+        "target": "table:pages_page",
+        "targetModel": "pages.page",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D",
+      "kind": "constraint",
+      "label": "foreign-key (page_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:pages_page",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "id": "constraint:table%3Apages_page/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    }
+  ],
+  "metadata": {
+    "apps": [
+      {
+        "label": "links",
+        "latest": "0001_initial",
+        "migrations": 1,
+        "path": "links"
+      },
+      {
+        "label": "pages",
+        "latest": "0001_initial",
+        "migrations": 1,
+        "path": "pages"
+      }
+    ],
+    "authority": "Django migrations, replayed by Projections",
+    "backend": "postgresql",
+    "extensions": [],
+    "externalModels": [],
+    "framework": "django",
+    "limitations": [
+      "The schema the committed migrations build on a new database, replayed without Python or a database: not a live database, and not model changes that have no migration yet (makemigrations --check finds those).",
+      "RunSQL and RunPython operations, operations Django doesn't define, custom field classes and operations lists built by code are listed in metadata.opaque, never interpreted. A custom field's column keeps the field's name and its class as its type, unless inputs.fields names the Django field class it stands for.",
+      "type is Django's internal field type; databaseType is the column type Django's schema editor writes for inputs.backend, or null where it depends on more than the migration says.",
+      "Keys to models outside the apps read link to no table: Django's own auth, contenttypes, sites, sessions, admin, flatpages and redirects tables are named, and other models are listed in metadata.externalModels.",
+      "An app's label is the label its apps.py AppConfig declares, else its directory's name; MIGRATION_MODULES, routers and settings are not read.",
+      "An automatic many-to-many table's key has the class of its model's automatic key."
+    ],
+    "opaque": [],
+    "userModel": "auth.User"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 13
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:links_link",
+      "id": "contains:table%3Alinks_link/column%3Atable%253Alinks_link%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Alinks_link/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:links_link",
+      "id": "contains:table%3Alinks_link/column%3Atable%253Alinks_link%2Fpage_id/",
+      "kind": "contains",
+      "to": "column:table%3Alinks_link/page_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:pages_page",
+      "id": "contains:table%3Apages_page/column%3Atable%253Apages_page%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3Apages_page/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 13
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:links_link",
+      "id": "contains:table%3Alinks_link/constraint%3Atable%253Alinks_link%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Alinks_link/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 13
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Alinks_link/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Alinks_link%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Alinks_link%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Alinks_link/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:links_link",
+      "id": "contains:table%3Alinks_link/constraint%3Atable%253Alinks_link%2Findex%2F%255B%2522page_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Alinks_link/index/%5B%22page_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Alinks_link/index/%5B%22page_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Alinks_link%2Findex%2F%255B%2522page_id%2522%255D/column%3Atable%253Alinks_link%2Fpage_id/",
+      "kind": "constrains",
+      "to": "column:table%3Alinks_link/page_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:links_link",
+      "id": "contains:table%3Alinks_link/constraint%3Atable%253Alinks_link%2Fforeign-key%2F%255B%2522page_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D",
+      "id": "constrains:constraint%3Atable%253Alinks_link%2Fforeign-key%2F%255B%2522page_id%2522%255D/column%3Atable%253Alinks_link%2Fpage_id/",
+      "kind": "constrains",
+      "to": "column:table%3Alinks_link/page_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Alinks_link/foreign-key/%5B%22page_id%22%5D",
+      "id": "references:constraint%3Atable%253Alinks_link%2Fforeign-key%2F%255B%2522page_id%2522%255D/table%3Apages_page/",
+      "kind": "references",
+      "to": "table:pages_page"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 14
+          },
+          "source": "links/migrations/0001_initial.py"
+        }
+      ],
+      "from": "column:table%3Alinks_link/page_id",
+      "id": "foreign-key:column%3Atable%253Alinks_link%2Fpage_id/column%3Atable%253Apages_page%2Fid/constraint%3Atable%253Alinks_link%2Fforeign-key%2F%255B%2522page_id%2522%255D",
+      "kind": "foreign-key",
+      "to": "column:table%3Apages_page/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "from": "table:pages_page",
+      "id": "contains:table%3Apages_page/constraint%3Atable%253Apages_page%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3Apages_page/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "django-migration",
+          "location": {
+            "line": 10
+          },
+          "source": "pages/migrations/0001_initial.py"
+        }
+      ],
+      "from": "constraint:table%3Apages_page/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253Apages_page%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253Apages_page%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3Apages_page/id"
+    }
+  ],
+  "schema": "database/v0"
+}

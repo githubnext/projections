@@ -201,11 +201,13 @@
   white-space: nowrap;
   direction: rtl;
 }
+/* The name doesn't shrink while what contains it has room to give: it is only ever as wide as the button, less the gap. */
 .api-leaf-name[data-projections-cut='density'] > .api-leaf {
-  flex: 0 1 auto;
+  flex: none;
+  max-width: calc(100% - 0.75ch);
 }
 .api-leaf-name[data-projections-cut='density'] > .api-container {
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
 }
 .api-leaf-name[data-projections-cut='density'] > :is(.api-leaf, .api-container) > .pk-breakable {
   direction: ltr;

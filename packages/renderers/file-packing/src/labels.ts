@@ -1,5 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {isChanged, statusParts} from '@githubnext/projections-renderer-kit'
+import {isChanged, statusLine, statusParts} from '@githubnext/projections-renderer-kit'
 import type {Circle} from './transition.js'
 import {
   arcEndReach,
@@ -26,7 +26,7 @@ import {
   statusPartGap,
   statusPlacement,
 } from './constants.js'
-import {noChanges, widestText, type ChangePart, type ChangeWordings} from './changes.js'
+import {lineStatus, noChanges, widestText, type ChangePart, type ChangeWordings} from './changes.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
 import {visibleFill} from './ring.js'
 
@@ -73,25 +73,28 @@ function namedGlyphY(r: number, font: number): number {
 }
 
 /**
- * The words a status line draws for each status part: its word (`Added`), or for a modified item what changed in it
- * (`61 → 70 lines`), when `changes` names any, in place of `Modified`. Each change is measured at its widest
+ * The words a status line draws: its status's one string (`Added`, `Renamed and modified`, see `lineStatus`), or for a
+ * modified item what changed in it (`61 → 70 lines`), when `changes` names any, in place of `Modified`. Each change is measured at its widest
  * (`widestText`): a difference a held pane draws as its side's value, so a line placed fits there too.
  */
 export function statusWords(row: Circle['row'], changes: readonly ChangePart[]): string[] {
-  return statusParts(row).map(part => (part.status === 'modified' && changes.length ? changes.map(widestText).join(' ') : part.label))
+  const {head, modified} = lineStatus(statusParts(row), changes)
+  return [...(head ? [head.label] : []), ...(modified ? [changes.map(widestText).join(' ')] : [])]
 }
 
 /**
- * The pieces a status line draws, as `StatusLine` does: each status part's word after its change's icon; or for a
- * modified item each change it names, a value's change without an icon (it states the change), a flag gained or lost
+ * The pieces a status line draws, as `StatusLine` does: its status's one string after its one icon (`lineStatus`); and
+ * for a modified item each change it names, a value's change without an icon (it states the change), a flag gained or lost
  * by name after its icon.
  */
 function statusPieces(row: Circle['row'], changes: readonly ChangePart[]): {text: string; icon: boolean}[] {
-  return statusParts(row).flatMap(part =>
-    part.status === 'modified' && changes.length
+  const {head, modified} = lineStatus(statusParts(row), changes)
+  return [
+    ...(head ? [{text: head.label, icon: true}] : []),
+    ...(modified
       ? changes.map(change => (change.type === 'flag' ? {text: change.flag, icon: true} : {text: widestText(change), icon: false}))
-      : [{text: part.label, icon: true}],
-  )
+      : []),
+  ]
 }
 
 /**
@@ -199,8 +202,8 @@ interface StatusCandidate {
 function statusCandidates(circle: Circle, named: boolean, font: number, changes: ChangeWordings): StatusCandidate[] {
   const {r} = circle
   const {filledLine, namedGlyph, unnamedGlyph, folderLine, folderGlyph} = statusPlacement
-  const icons = statusParts(circle.row).length
-  const iconRow = icons * font * statusIcon.size + (icons - 1) * statusPartGap
+  // One icon, for its one status line (`statusLine`).
+  const iconRow = statusLine(statusParts(circle.row)) ? font * statusIcon.size : 0
   const glyph = iconRow + glyphPadding
   const painted = {width: iconRow / 2, height: (font * statusIcon.size) / 2}
   // A file's icons alone lie on the fill its ring and gap leave uncovered (`visibleFill`), or aren't drawn: never across them.

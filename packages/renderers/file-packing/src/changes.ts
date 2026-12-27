@@ -1,6 +1,7 @@
 // What a modified circle's status line says changed in it: its size, its kind and its flags, each old → new.
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {statusLine, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {flagsOf, formatDelta, formatSize, type CategoryMode, type SizeMeasure} from './files.js'
 import {maxSignificantDigits} from './constants.js'
 
@@ -180,4 +181,17 @@ export function changeText(part: ChangePart): string {
   if (part.type === 'flag') return `${part.flag} ${part.gained ? 'added' : 'removed'}`
   if (part.type === 'delta') return `${key}${part.delta}`
   return `${key}${part.before} → ${part.after}${part.unit ? ` ${part.unit}` : ''}`
+}
+
+/**
+ * How a status line words a status (one icon and one string, decision 0076): its parts joined (`statusLine`), or for a
+ * modified item whose changes it names, its other parts joined, if any (`head`), before the changes (`modified`).
+ */
+export function lineStatus(
+  parts: readonly StatusPart[],
+  changes: readonly ChangePart[],
+): {head: StatusPart | undefined; modified: StatusPart | undefined} {
+  const modified = changes.length ? parts.find(part => part.status === 'modified') : undefined
+  if (!modified) return {head: statusLine(parts), modified: undefined}
+  return {head: statusLine(parts.filter(part => part !== modified)), modified}
 }

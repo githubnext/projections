@@ -181,7 +181,7 @@ export const maxSignificantDigits = 21
 /** The fewest characters a cut name keeps, its ellipsis included; fewer, and it is left out. */
 export const leastFitted = 3
 /**
- * A status line's characters in ems of the label font (sans), and the space between its parts (two statuses, or the
+ * A status line's characters in ems of the label font (sans), and the space between its pieces (its status and the
  * changes a modified item names), CSS px.
  */
 export const statusAdvance = 0.56

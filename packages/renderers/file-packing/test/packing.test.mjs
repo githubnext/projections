@@ -415,6 +415,11 @@ test('a status line is measured with the gap drawn between its changes, a flag a
   // A value's change states itself: no icon.
   const value = [{type: 'value', before: '61', after: '70', unit: 'lines'}]
   assert.equal(statusWidth(row, 12, value), changeText(value[0]).length * 12 * statusAdvance)
+  // One icon and one string (decision 0076): a renamed and modified file's parts joined, or its rename before what changed.
+  const moved = {...row, status: 'modified', renamed: true, before: {...row.before, label: 'old'}, after: {...row.after, label: 'new'}}
+  assert.deepEqual(statusWords(moved, []), ['Renamed and modified'])
+  assert.deepEqual(statusWords(moved, value), ['Renamed', '61 → 70 lines'])
+  assert.equal(statusWidth(moved, 12, []), 'Renamed and modified'.length * 12 * statusAdvance + 12 * (statusIcon.size + statusIcon.gap))
 })
 
 /**

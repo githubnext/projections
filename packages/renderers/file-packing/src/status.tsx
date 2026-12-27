@@ -1,10 +1,10 @@
 // A changed circle's status: a line of its change's icon and word, or of what changed in it, or its icon alone.
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {isDrawn, statusIcons, statusParts, type StatusPart} from '@githubnext/projections-renderer-kit'
+import {isDrawn, statusIcons, statusLine, statusParts, type StatusPart} from '@githubnext/projections-renderer-kit'
 import {SvgIcon, useHeldPane} from '@githubnext/projections-renderer-kit/react'
 import {changedValueOf, statusOf} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
-import {changeText, type ChangePart, type ValueChangePart} from './changes.js'
+import {changeText, lineStatus, type ChangePart, type ValueChangePart} from './changes.js'
 import {statusAdvance, statusIcon, statusPartGap} from './constants.js'
 
 /**
@@ -152,8 +152,8 @@ export function changePiece(id: string, modified: StatusPart, change: ChangePart
 }
 
 /**
- * A change's status as one centred line, for a circle's reserved status band: its icon and word (`Added`), or for a
- * modified item what changed in it (`61 → 70 lines`), which states the change, so without an icon, marked as that
+ * A change's status as one centred line, for a circle's reserved status band: one icon and one string (`Added`,
+ * `Renamed and modified`: its parts joined, decision 0076), or for a modified item what changed in it (`61 → 70 lines`), which states the change, so without an icon, marked as that
  * item's change (the SDK's `changedValueOf`). The line names the item whose status it is (`statusOf`), as it is drawn
  * apart from its circle.
  */
@@ -179,15 +179,15 @@ export function StatusLine({
   const pane = useHeldPane()
   const parts = isDrawn(emphasis) ? statusParts(row) : []
   if (!parts.length) return null
-  const pieces = parts.flatMap((part): StatusPiece[] =>
-    part.status === 'modified' && changes.length
-      ? changes.flatMap(change => changePiece(id, part, change, pane))
-      : [{part, icon: true, text: part.label, words: part.label}],
-  )
+  const {head, modified} = lineStatus(parts, changes)
+  const pieces: StatusPiece[] = [
+    ...(head ? [{part: head, icon: true, text: head.label, words: head.label}] : []),
+    ...(modified ? changes.flatMap(change => changePiece(id, modified, change, pane)) : []),
+  ]
   return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-status', named: true}} />
 }
 
-/** A change's icon alone (its `statusIcons`, bare), for a circle too small for its status line. */
+/** A change's one icon alone (its status line's, `statusLine`, bare), for a circle too small for that line. */
 export function StatusGlyph({
   id,
   row,
@@ -205,8 +205,8 @@ export function StatusGlyph({
   onFill: boolean
   marks: Readonly<Record<string, string>>
 }) {
-  const parts = isDrawn(emphasis) ? statusParts(row) : []
-  if (!parts.length) return null
-  const pieces = parts.map((part): StatusPiece => ({part, icon: true, text: ''}))
+  const line = isDrawn(emphasis) ? statusLine(statusParts(row)) : undefined
+  if (!line) return null
+  const pieces: StatusPiece[] = [{part: line, icon: true, text: ''}]
   return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-glyph', named: false}} />
 }

@@ -1,8 +1,8 @@
 # Extractor request and execution
 
-Every extractor runs as a standalone process: it reads one JSON request from
-stdin, writes one JSON extraction to stdout, and sends any diagnostics to
-stderr. Repository URLs are inert: nothing fetches, opens or links them.
+Every extractor is a process of its own: it reads one JSON request on stdin,
+[publishes](extractor-result.md) one JSON extraction, and logs to stderr.
+Repository URLs are inert: nothing fetches, opens or links them.
 
 ```json
 {
@@ -232,27 +232,26 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
-capped at 64 MiB and the extraction at 50,000 entities by default; a definition
-raises them with `execution.maxOutputBytes` (up to 128 MiB) and
-`execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through an
-SDK's tool runner (an argument list, never a shell) is held to the same
-`execution.maxOutputBytes` on its stdout, and one over it fails with that
-advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
-for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
-which keeps the latest 32 logs, none older than 14 days), which the error names.
-On timeout, cancellation, missing tools, invalid output, or partial extraction,
-fail explicitly with a nonzero exit status and a clear message on stderr—never
-recover by emitting a valid-looking empty extraction.
+seconds (up to a maximum of an hour, 3600000 ms). The extraction is capped at 64
+MiB and 50,000 entities by default; a definition raises them with
+`execution.maxOutputBytes` (up to 128 MiB) and `execution.maxEntities` (up to
+250,000), and an extraction over either fails with an error naming the setting
+and the value it needs. A tool run through an SDK's tool runner (an argument
+list, never a shell) is held to the same `execution.maxOutputBytes` on its
+stdout, and one over it fails with that advice. Stderr is never a failure,
+however long: the runner keeps its last 1 MiB for diagnostics and writes all of
+it to a log in the per-user cache (`logs/`, which keeps the latest 32 logs, none
+older than 14 days), which the error names. On timeout, cancellation, missing
+tools, invalid output, or partial extraction, fail explicitly with a nonzero
+exit status and a clear message on stderr—never recover by emitting a
+valid-looking empty extraction.
 
 ## Failures and warnings
 
 An extractor knows which of its tool's diagnostics is the failure; TypeScript,
 Roslyn and Go each nest or repeat theirs differently. So rather than leave the
 runner to pick a line of stderr, an extractor that understood why it failed
-reports it: it writes one failure report to stdout, where nothing else is
-written when it fails, and exits nonzero.
+reports it: it publishes a failure report instead, and exits nonzero.
 
 ```json
 {"protocolVersion": 0,
@@ -339,11 +338,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report). Limitations
-are shared wherever the extraction is, so a warning's message is the extractor's
-own words: it says where the problem is with `path`, `line` and `code`, and
-never quotes the sources or a tool's output, which can hold a credential. Those
-belong on stderr, the run's log.
+(returned as the error, which `run`/`Run` writes as the report). Limitations are
+shared wherever the extraction is, so a warning's message is the extractor's own
+words: it says where the problem is with `path`, `line` and `code`, and never
+quotes the sources or a tool's output, which can hold a credential. Those belong
+on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the
@@ -420,11 +419,10 @@ Each shared concept has a name in every SDK. A `—` cell is a deliberate gap an
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
 name the table gives it, a cell is empty, or an SDK column has no sources to
-check. It is generated, with each SDK's shared constants and messages, from the
-SDK contract
+check. `tools/sdkgen` generates it, with each SDK's shared constants and
+messages, from the SDK contract
 ([`contract.json`](../../packages/schemas/fixtures/sdk/contract.json), written
-from `packages/schemas/src/sdk.ts`) by `tools/sdkgen`, so edit the contract
-rather than the table:
+from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 
 <!-- generated: sdk-concepts -->
 <!-- prettier-ignore -->
@@ -445,10 +443,11 @@ rather than the table:
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` |
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` |
-| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` | `Request.Write()` | `Request.write()` |
-| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` | `Extractor.Main()`, `Extractor.MainAsync()` | `Extractor.main()`, `Extractor.run()` |
+| Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` |
+| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `run`, `serve` | `Run` | `Extractor.Run()`, `Extractor.RunAsync()` | `Extractor.run()` |
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` |
+| A presentation declaration | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` |
 | A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` |
 | Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` |
 | The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` |
@@ -460,6 +459,7 @@ rather than the table:
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` |
+| Write to the run's log | `log()` | `log()` | — `eprintln!` writes to stderr, the run's log | `Log` | `Extractor.Log()` | `Extractor.log()` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` |
 | Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` |
@@ -476,15 +476,15 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
-`Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
-an extractor throws. Java follows C#, with its accessors as methods
-(`Request.root()`) and `Extractor.run`, which runs an extractor without ending
-the process, as a test does. A new SDK adds a column to the contract, a file to
-`.sdks/` and a conformance driver. Rust's token helpers are the reference
-estimator's own ([`projections-tokens`](../../packages/tokens/README.md)); the
-others port it, with every version's weight table, and must give its answers
-exactly.
+`Run` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
+`Extractor.Run`); its `Extractor.Fail` returns the `ExtractorFailedException` an
+extractor throws. Java follows C#, with its accessors as methods
+(`Request.root()`) and an `Extractor.run` overload given streams, which runs an
+extractor without ending the process, as a test does. A new SDK adds a column to
+the contract, a file to `.sdks/` and a conformance driver. Rust's token helpers
+are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Conformance
 
@@ -497,7 +497,7 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `result`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |

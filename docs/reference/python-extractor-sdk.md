@@ -110,7 +110,8 @@ The extraction `result()` writes, without writing it.
 them keyed by ID. Every entity needs `kind` and `label`; every relationship
 `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
 `fields` adds the extraction's optional `metadata`, `volatile`,
-`vocabularies`, `presence` and `missingInputs` (or `missing_inputs`).
+`presentation`, `vocabularies`, `presence` and `missingInputs` (or
+`missing_inputs`).
 When the extractor checked its subject (`request.subject_exists()`,
 `request.subject_matches()`), `presence` is filled in unless given:
 `absent` when none of the anchors exists, which fails if there are items,
@@ -190,6 +191,16 @@ stable across revisions), `kind`, `label` and optionally `data` (a JSON object o
 | `entity` | `def entity(self, node: Mapping[str, Any]) -> None` | Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. An entity added again keeps the first. |
 | `relationships` | `def relationships(self) -> list[dict[str, Any]]` | Its relationships, in ID order. |
 | `reserved` | `reserved: tuple[str, ...]` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
+
+### `log`
+
+```python
+def log(*args)
+```
+
+Writes `args` to stderr, the run's log, as `print()` writes them, on a line of their own. The way to write
+diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be shown
+with the projection is `warn()`'s, which reports it in the extraction.
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -322,8 +333,8 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 def result(entities=(), relationships=(), *, schema=None, **fields)
 ```
 
-Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it. Call it once, with
-everything; see `extraction()`.
+Publishes the extraction, to the file the request names in `result` or else to stdout, with the warnings `warn()`
+reported beside it, and returns it. Call it once, with everything; see `extraction()`.
 
 ### `set_summaries`
 

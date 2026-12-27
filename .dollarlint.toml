@@ -423,6 +423,18 @@ file = ".silent-failures.yaml"
 schema = "./packages/schemas/internal/silent-failures.json"
 
 [[schemas.associations]]
+file = "tools/scripts/upgrade/cases.yaml"
+schema = "./packages/schemas/internal/upgrade-cases.json"
+
+[[schemas.associations]]
+file = "tools/scripts/upgrade/known.json"
+schema = "./packages/schemas/internal/upgrade-known.json"
+
+[[schemas.associations]]
+file = "tools/scripts/upgrade/release.json"
+schema = "./packages/schemas/internal/upgrade-release.json"
+
+[[schemas.associations]]
 file = "packages/cli/clippy.toml"
 schema = "./packages/schemas/internal/clippy.json"
 
@@ -471,6 +483,10 @@ file = "packages/schemas/fixtures/conformance.json"
 schema = "./packages/schemas/internal/conformance.json"
 
 [[schemas.associations]]
+file = "packages/engine/tests/fixtures/diagnostics.json"
+schema = "./packages/schemas/internal/diagnostics-snapshot.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/protocol.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
@@ -513,6 +529,10 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/failures.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/result.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

@@ -14,11 +14,11 @@ projections_extractor_agentic_workflows::extract(cx, projections_extractor_agent
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 
@@ -99,9 +99,11 @@ Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
 fails, naming the stages it has. Change the workflows after `capabilities`:
 leave some out, add to what their entities show (`Workflow::data`) or add
-findings (`Workflow::findings`, with `finding`); change or add to entities after
-`graph`. Items an extension adds use an ID prefix of its own, never the
-built-in's (`workflow:`, `group:`, `dispatches:`, `contains:`).
+findings (`Workflow::findings`, with `finding`, or `finding_with` to state its
+facts beside its message; the renderer reads and identifies a kind of a team's
+own by its message); change or add to entities after `graph`. Items an extension
+adds use an ID prefix of its own, never the built-in's (`workflow:`, `group:`,
+`dispatches:`, `contains:`).
 
 ## Extending
 
@@ -149,7 +151,7 @@ fn allowlist() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 

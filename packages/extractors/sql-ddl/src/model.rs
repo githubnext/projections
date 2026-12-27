@@ -149,6 +149,7 @@ fn with_namespace(mut data: Map<String, Value>, name: &str) -> Map<String, Value
 /// written (`options`).
 pub fn table_data(table: &Table) -> Map<String, Value> {
     let mut data = with_namespace(table.data.clone(), &table.name);
+    crate::schema::clear_replay_data(&mut data);
     if !table.settings.is_empty() {
         data.insert("options".into(), json!(table.settings.join(" ")));
     }
@@ -156,7 +157,7 @@ pub fn table_data(table: &Table) -> Map<String, Value> {
 }
 
 /// The SDK constraint a key, index or check is drawn as: told apart by its name, else its expression, else its
-/// columns, and labelled by its name, else its kind and columns or expression.
+/// columns. An unnamed partial index also needs its predicate, separate from the expression or columns.
 pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     let expression = item.data.get("expression").and_then(Value::as_str);
     let mut drawn = match (item.kind, &item.name) {
@@ -174,8 +175,66 @@ pub fn constraint(item: &Constraint) -> db::Constraint<'_> {
     let mut data = Map::new();
     data.insert("databaseName".into(), json!(item.name));
     data.extend(item.data.clone());
+    crate::schema::clear_replay_data(&mut data);
     drawn.data = data;
     drawn
+}
+
+// Preserve the source in data.where. Only a collision suffix needs a stable spelling.
+fn predicate_id(predicate: &str) -> String {
+    use sqlparser::{
+        ast::{BinaryOperator as Op, Expr},
+        dialect::PostgreSqlDialect,
+        parser::Parser,
+        tokenizer::Token,
+    };
+    // pg_dump wraps individual comparisons even inside long chains. Walk only
+    // boolean operands, retaining parentheses around groups and other expressions.
+    fn normalize(expr: &mut Expr) {
+        let mut pending = vec![expr];
+        while let Some(term) = pending.pop() {
+            let mut inner = &*term;
+            while let Expr::Nested(nested) = inner {
+                inner = nested;
+            }
+            if matches!(term, Expr::Nested(_))
+                && matches!(
+                    inner,
+                    Expr::BinaryOp {
+                        op: Op::Eq | Op::NotEq | Op::Lt | Op::LtEq | Op::Gt | Op::GtEq,
+                        ..
+                    }
+                )
+            {
+                *term = inner.clone();
+                continue;
+            }
+            let mut group = term;
+            while let Expr::Nested(nested) = group {
+                group = nested;
+            }
+            if let Expr::BinaryOp {
+                left,
+                op: Op::And | Op::Or,
+                right,
+            } = group
+            {
+                pending.push(left);
+                pending.push(right);
+            }
+        }
+    }
+    if let Ok(mut parser) = Parser::new(&PostgreSqlDialect {}).try_with_sql(predicate)
+        && let Ok(mut expr) = parser.parse_expr()
+        && parser.peek_token().token == Token::EOF
+    {
+        while let Expr::Nested(inner) = expr {
+            expr = *inner;
+        }
+        normalize(&mut expr);
+        return expr.to_string();
+    }
+    predicate.to_owned()
 }
 
 /// What tells an unnamed key or index on columns apart: its columns, and, when they have collations, each column's
@@ -218,6 +277,7 @@ pub fn foreign_key_data(key: &ForeignKey) -> Map<String, Value> {
     data.insert("onDelete".into(), json!(key.on_delete));
     data.insert("onUpdate".into(), json!(key.on_update));
     data.extend(key.data.clone());
+    crate::schema::clear_replay_data(&mut data);
     data
 }
 
@@ -285,9 +345,22 @@ pub fn draw(schema: &Schema, evidence: &str, emitter: &mut Emitter) {
                 }
             }
         }
+        let mut first = std::collections::HashMap::new();
         for item in &table.constraints {
             let item = drawn_once(item, table.case_insensitive);
-            emitter.constraint(card, constraint(&item), origin(evidence, &item.origin));
+            let mut drawn = constraint(&item);
+            if item.name.is_none() && matches!(item.kind, "index" | "unique") {
+                // The first declaration already had an ID in earlier releases.
+                // A later plain index can collide with a partial one, too.
+                let predicate = item.data.get("where").and_then(Value::as_str).map(predicate_id);
+                let original = first
+                    .entry((item.kind, drawn.discriminator.clone()))
+                    .or_insert_with(|| predicate.clone());
+                if *original != predicate {
+                    drawn.discriminator.push(predicate.unwrap_or_default());
+                }
+            }
+            emitter.constraint(card, drawn, origin(evidence, &item.origin));
         }
     }
     for key in &schema.foreign_keys {
@@ -320,6 +393,16 @@ pub fn extraction(schema: &Schema, evidence: &str) -> (Vec<Value>, Vec<Value>) {
 #[cfg(test)]
 mod tests {
     use super::namespace;
+
+    #[test]
+    fn table_data_omits_replay_state_even_before_finish() {
+        let mut table = super::Table::default();
+        table.data.insert("\0sql-ddl:last-key-id".into(), 1.into());
+        table.data.insert("temporary".into(), true.into());
+        let data = super::table_data(&table);
+        assert_eq!(data.len(), 1);
+        assert_eq!(data["temporary"], true);
+    }
 
     #[test]
     fn a_name_s_namespace_is_its_schema_or_its_qualified_schema() {

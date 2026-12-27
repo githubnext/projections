@@ -72,7 +72,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   and refer to [structural rules](contracts/structural-rules.md).
 - **Renderers** draw extractions and comparisons. Start with
   [develop a renderer](guides/develop-a-renderer.md) (and
-  [say where its output comes from](guides/renderer-source.md) and
+  [say where its output comes from](guides/renderer-source.md), the
+  [renderer checks](guides/renderer-checks.md),
+  [share code across renderers](guides/share-code-across-renderers.md) and
   [draw data-driven colors, fonts and images](guides/data-driven-content.md)),
   the [renderer kit guide](guides/renderer-kit.md) (including
   [graphs](guides/renderer-kit-graphs.md) and
@@ -84,9 +86,10 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [edge labels](guides/renderer-kit-edge-labels.md),
   [scope switches](guides/renderer-kit-scope-switches.md),
   [change emphasis](guides/change-emphasis.md), and
-  [still images](guides/still-images.md)), and the
-  [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
-  the [renderer kit API](reference/renderer-kit.md), the
+  [still images](guides/still-images.md)), the
+  [renderer SDK guide](guides/renderer-sdk.md) and the
+  [order of the summary bar](guides/summary-bar-order.md). When you need API
+  details, check the [renderer kit API](reference/renderer-kit.md), the
   [renderer SDK API](reference/renderer-sdk.md),
   [renderer messages](reference/renderer-messages.md), and
   [theme tokens](reference/theme-tokens.md). All of these ship in

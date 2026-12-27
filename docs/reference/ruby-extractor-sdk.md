@@ -648,7 +648,7 @@ it, as ordered fragments that join to exactly `data.signature`.
 | Member | Signature | Description |
 |---|---|---|
 | `.text` | `def self.text(fragments, of: nil)` | A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that belong to it (whose `of` is that pointer or one inside it). `fragments` are `WrittenFragment`s or their JSON. |
-| `#fragments` | `def fragments` | The fragments so far, in order, as new `Domains::Api::WrittenFragment`s: `data.written`. |
+| `#fragments` | `def fragments` | The fragments so far, in order, as new `Domains::Api::WrittenFragment`s (copies, strings and all): `data.written`. |
 | `#push` | `def push(text, of: nil, kind: nil)` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind` (such as `"keyword"`, `"name"` or `"type"`); answers the written form, to push the next fragment. Empty text appends nothing. |
 | `#signature` | `def signature` | The declaration's text: the fragments' texts joined, `data.signature`. |
 

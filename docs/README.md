@@ -84,9 +84,10 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [scope switches](guides/renderer-kit-scope-switches.md),
   [the kit's words](guides/renderer-kit-words.md),
   [change emphasis](guides/change-emphasis.md), and
-  [still images](guides/still-images.md)), and the
-  [renderer SDK guide](guides/renderer-sdk.md). When you need API details, check
-  the [renderer kit API](reference/renderer-kit.md), the
+  [still images](guides/still-images.md)), the
+  [renderer SDK guide](guides/renderer-sdk.md) and the
+  [order of the summary bar](guides/summary-bar-order.md). When you need API
+  details, check the [renderer kit API](reference/renderer-kit.md), the
   [renderer SDK API](reference/renderer-sdk.md),
   [renderer messages](reference/renderer-messages.md), and
   [theme tokens](reference/theme-tokens.md). All of these ship in
@@ -138,6 +139,7 @@ single renderer and comparator can work for all of them:
 - Maintainer guides cover [merging](maintainers/merging.md),
   [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
+  [NuGet publishing](maintainers/nuget-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),

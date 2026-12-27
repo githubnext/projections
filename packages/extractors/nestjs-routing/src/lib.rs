@@ -6,14 +6,17 @@
 //! `@Post`, `@Put`, `@Patch`, `@Delete`, `@Options`, `@Head`, `@All`, `@Search`, `@Sse` and the WebDAV ones) decorates
 //! is a handler, whose routes are its paths joined as NestJS's router joins them: the global prefix the application's
 //! `setGlobalPrefix` sets (unless an exclusion matches), the URI version `enableVersioning` and `@Version` give, the
-//! path `RouterModule.register` gives the controller's module, the controller's path and the handler's. Arguments that
-//! aren't literals (a constant, a template string with substitutions, a call) are never evaluated: a handler whose path
-//! depends on one is listed as unresolved.
+//! path `RouterModule.register` gives the controller's module, the controller's path and the handler's. A controller's
+//! or handler's path built from static values (string enum members, `const` strings and template literals of them, in
+//! the repository's own modules) is read without running anything ([`values`]); any other argument that isn't a literal
+//! (a call, a concatenation, a spread) is never evaluated: a handler whose path depends on one is listed as unresolved,
+//! with its request method, the rest of its path and its guards.
 //!
 //! The built-in is [`defaults`], a composition of named stages over a [`Routing`]: [`STAGE_FILES`] reads each
 //! TypeScript file, [`STAGE_SCAN`] scans it ([`scan()`]), [`STAGE_CONTROLLERS`] reads its controllers and modules,
-//! [`STAGE_APPLICATIONS`] each application's configuration, [`STAGE_ROUTES`] resolves routes and [`STAGE_ENTITIES`]
-//! draws them. A team's convention is a stage of its own; [`main`] runs a composition as an extractor.
+//! [`STAGE_VALUES`] reads the paths built from static values, [`STAGE_APPLICATIONS`] each application's configuration,
+//! [`STAGE_ROUTES`] resolves routes and [`STAGE_ENTITIES`] draws them. A team's convention is a stage of its own; [`run`]
+//! runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_nestjs_routing::{Controller, Nest, STAGE_CONTROLLERS, Stage, defaults, nest_packages};
@@ -33,7 +36,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
+//!     projections_extractor_nestjs_routing::run(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 //! }
 //! ```
 
@@ -53,6 +56,7 @@ pub mod scan;
 pub mod sources;
 mod stages;
 pub mod syntax;
+pub mod values;
 
 pub use application::{Application, Exclusion, GlobalPrefix, Setting, Unread, Versioning};
 pub use build::{entities, signature};
@@ -62,24 +66,26 @@ pub use controllers::{
 pub use modules::{Module, ModulePath};
 pub use options::{Options, global_prefix, options};
 pub use pipeline::{
-    Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, Stage, applications,
-    controllers_stage, defaults, entities_stage, files, routes_stage, scan_stage,
+    Pipeline, Routings, STAGE_APPLICATIONS, STAGE_CONTROLLERS, STAGE_ENTITIES, STAGE_FILES, STAGE_ROUTES, STAGE_SCAN, STAGE_VALUES, Stage,
+    applications, controllers_stage, defaults, entities_stage, files, routes_stage, scan_stage, values_stage,
 };
 pub use routes::{Route, Unresolved};
-pub use scan::{Call, Class, Decorator, Function, Import, Method, Parameter, Problem, Scanned, scan};
+pub use scan::{Call, Class, Constant, Decorator, Enum, Export, Function, Import, Method, Parameter, Problem, Scanned, scan};
 pub use syntax::Expr;
+pub use values::Values;
 
 use anyhow::Result;
 use projections_extractor_sdk::{Context, Diagnostic};
 use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "nestjs-routes";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
-pub const LIMITATIONS: [&str; 8] = [
-    "The routes the controllers' decorators declare, read statically: a path, version or option given as a constant, a template string with substitutions, a call or a spread isn't evaluated; a handler whose path depends on one is listed as unresolved.",
+pub const LIMITATIONS: [&str; 9] = [
+    "The routes the controllers' decorators declare, read statically: a controller's or handler's path built from string enum members, const strings and template literals of them is read through the repository's own modules (relative imports, re-exports and the nearest tsconfig.json's paths and baseUrl), to a bounded depth.",
+    "Any other computed path (an object's property, a concatenation, a call, a package's export) and a version or option given as a constant aren't evaluated: a handler whose path depends on one is listed as unresolved, with its method, the rest of its path and its guards.",
     "Every route of an application whose global prefix, versioning or RouterModule paths the source doesn't show (a computed argument, calls that disagree, a call outside every application's directory) is unresolved, never given NestJS's default; inputs.globalPrefix supplies a prefix.",
     "A controller is a class decorated with @Controller imported from @nestjs/common, with the handlers of the classes it extends, found by name among the files read (a base class elsewhere, or a mixin, is a warning); a handler a nearer class overrides without a decorator is unresolved.",
     "Every controller read is listed, whether or not a module the application boots imports it; RouterModule.register paths apply to the controllers of the modules they name, matched by class name.",
@@ -145,7 +151,9 @@ impl<'c> Routing<'c> {
     }
 
     /// The files stage: each TypeScript file `sources` selects ([`Options::sources`], checked as `inputs.sources` is), or
-    /// discovery finds, and its source.
+    /// discovery finds, and its source. A file named as TypeScript that isn't UTF-8 (an MPEG transport stream video
+    /// segment, `seg_000.ts`) isn't TypeScript source: it's left out and listed in `metadata.skipped` with why, and one
+    /// that isn't a video is a warning too, in case it's a controller saved in another encoding.
     pub fn read_files(&mut self, sources: Option<&[String]>) -> Result<()> {
         let (paths, skipped) = sources::select(self.cx, sources)?;
         self.discovered = sources.is_none();
@@ -154,19 +162,32 @@ impl<'c> Routing<'c> {
             let message = format!("not read: nestjs-routes reads TypeScript controllers (.ts, .mts, .cts), not .{extension}");
             self.cx.warn(Diagnostic::new(message).at(&path, None));
         }
+        let mut not_typescript = Vec::new();
         for path in paths {
-            let source = self.cx.read_source(&path).map_err(|error| {
-                failure::failing(
-                    "A TypeScript source file can't be read as text: save it as UTF-8",
-                    Some(&path),
-                    error,
-                )
-            })?;
+            let bytes = self
+                .cx
+                .read_bytes(&path, constants::MAX_SOURCE_BYTES)
+                .map_err(|error| failure::failing("A TypeScript source file can't be read", Some(&path), error))?;
+            let source = match String::from_utf8(bytes) {
+                Ok(source) => source,
+                Err(error) => {
+                    let reason = sources::not_typescript(error.as_bytes());
+                    if reason == sources::NOT_UTF8 {
+                        let message = "skipped, as it isn't UTF-8 text: save it as UTF-8 if it is TypeScript source";
+                        self.cx.warn(Diagnostic::new(message).at(&path, None));
+                    }
+                    not_typescript.push(json!({"file": path, "reason": reason}));
+                    continue;
+                }
+            };
             self.files.push(SourceFile {
                 path,
                 source,
                 scanned: Scanned::default(),
             });
+        }
+        if !not_typescript.is_empty() {
+            self.metadata.insert("skipped".into(), json!(not_typescript));
         }
         Ok(())
     }
@@ -266,7 +287,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `pipeline` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]).
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// [`projections_extractor_sdk::run`]).
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

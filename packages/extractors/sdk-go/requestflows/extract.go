@@ -5,7 +5,9 @@ package requestflows
 import (
 	"errors"
 	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/githubnext/projections/packages/extractors/sdk-go/extractor"
@@ -27,15 +29,15 @@ var Limitations = []string{
 	"A function with one caller in its own package is folded into that caller; a call reads or writes a store by its client method's name (an unrecognized method only calls), and a feature flag is named only by a constant key; a package-level variable's initializer isn't followed.",
 }
 
-// Run runs a pipeline over analysis, whose module is in root (the directory evidence is relative to), and returns the
+// Build runs a pipeline over analysis, whose module is in root (the directory evidence is relative to), and returns the
 // extraction: its items, and metadata naming the module, the router libraries, what each entry point reaches and the
-// limitations. An Analysis serves one Run, since stages such as FlagChecks mark it.
-func Run(analysis *Analysis, root string, options Options, stages Pipeline) (extractor.Extraction, error) {
+// limitations. An Analysis serves one Build, since stages such as FlagChecks mark it.
+func Build(analysis *Analysis, root string, options Options, stages Pipeline) (extractor.Extraction, error) {
 	if err := stages.Check(); err != nil {
 		return extractor.Extraction{}, err
 	}
 	if analysis.used {
-		return extractor.Extraction{}, fmt.Errorf("this Analysis already served a Run: call Analyze again for another composition")
+		return extractor.Extraction{}, fmt.Errorf("this Analysis already served a Build: call Analyze again for another composition")
 	}
 	analysis.used = true
 	absolute, err := filepath.Abs(root)
@@ -139,16 +141,15 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if !found {
 		return absent, nil
 	}
+	// The directory, repository-relative and cleaned (`./api/.` is `api`), as the project's file list names it and as
+	// MissingInputs names a missing anchor.
 	inRepository := func(relative string) string {
-		if options.Module == "" {
-			return relative
+		if options.Module != "" {
+			relative = options.Module + "/" + relative
 		}
-		if relative == "." {
-			return options.Module
-		}
-		return options.Module + "/" + strings.TrimPrefix(relative, "./")
+		return path.Clean(relative)
 	}
-	var present []string
+	var present, missing []string
 	for _, pattern := range options.Patterns {
 		// `./pkg/...` and `./pkg` name a directory; a revision without it (before it was added) has no packages there.
 		// Import paths aren't checked.
@@ -164,6 +165,8 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 		}
 		if exists {
 			present = append(present, pattern)
+		} else {
+			missing = append(missing, inRepository(directory))
 		}
 	}
 	if len(present) == 0 {
@@ -179,7 +182,13 @@ func Extract(request *extractor.Request, compose func(Options) Pipeline, visitor
 	if err != nil {
 		return extractor.Extraction{}, failing("Go can't load the packages inputs.patterns names: fix the patterns, or the problem the first error names", err)
 	}
-	return Run(analysis, directory, composed, stages)
+	extraction, err := Build(analysis, directory, composed, stages)
+	// A declared directory the revision lacks is a missing input even when another pattern's is there.
+	if len(missing) > 0 {
+		extraction.MissingInputs = slices.Sorted(slices.Values(slices.Concat(extraction.MissingInputs, missing)))
+		extraction.MissingInputs = slices.Compact(extraction.MissingInputs)
+	}
+	return extraction, err
 }
 
 // failing is err reported as failing for summary, its message the first error's, unless it already reports a failure,
@@ -192,11 +201,11 @@ func failing(summary string, err error) error {
 	return extractor.Fail(summary, &extractor.Diagnostic{Message: err.Error()})
 }
 
-// Main runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout
-// (see extractor.Main). The go-request-flows built-in is Main(Default); an extension passes Default with stages of its
+// Run runs a composition as an extractor process: it reads the request on stdin and writes the extraction on stdout
+// (see extractor.Run). The go-request-flows built-in is Run(Default); an extension passes Default with stages of its
 // own, and visitors for syntax facts of its own.
-func Main(compose func(Options) Pipeline, visitors ...goprogram.Visitor) {
-	extractor.Main(func(request *extractor.Request) (extractor.Extraction, error) {
+func Run(compose func(Options) Pipeline, visitors ...goprogram.Visitor) {
+	extractor.Run(func(request *extractor.Request) (extractor.Extraction, error) {
 		return Extract(request, compose, visitors...)
 	})
 }

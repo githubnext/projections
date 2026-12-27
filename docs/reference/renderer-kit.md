@@ -687,9 +687,10 @@ cardLabelLines(label: string, room: number, max?: number): Array<string>
 
 A card's label on lines of `room` characters, by the wrap-before-truncating rule: whole on one when it fits, else
 wrapped between its words, after its dots, slashes and other separators, or before a capital inside a camelCase name
-or an opening bracket (see `wrapText`), onto at most `max` lines (`titleLines` by default). Only a label that needs
-more, or a word longer than a line, is cut, keeping its end (`cutKeepingEnd`), where names that share a start tell
-themselves apart. With `max` 1 (a file's path) a longer label is cut on its one line the same way.
+or an opening bracket, and inside a word only where the word alone is longer than a line (see `wrapTitle`), onto at
+most `max` lines (`titleLines` by default). Only a label that needs more is cut, keeping its end (`cutKeepingEnd`),
+where names that share a start tell themselves apart. With `max` 1 (a file's path) a longer label is cut on its one
+line the same way.
 
 ### `cardLabelRunLines`
 
@@ -1176,8 +1177,12 @@ compactCard(text: CompactCardText): CompactCard
 A compact card (`GraphCanvasProps.compact`), the same in every layout: one line (`compactCardMetrics.height`), with no
 kind line and no status footer, since what it stands for has no change; as wide as its icon, its label in the text
 font and its expander need between its insets, rounded up to an even unit, but no wider than `max` (the widest graph
-card by default, rounded down to an even unit), its label then cut short with an ellipsis. It is laid out at this size
-(`GraphTransitionOptions.heights`, `widths`), so its relationships meet its border.
+card by default, rounded down to an even unit). A label longer than that wraps, by the wrap-before-truncating rule:
+between its words and after its dots and hyphens onto at most `titleLines` lines, on the balanced block
+`wrappedLabelRoom` gives it, the card growing `cardTextMetrics.labelLine` for each further line. Only a label that
+needs more is cut, keeping its end, on the widest card, and a word longer than a whole line is cut there with an
+ellipsis, as data text is (`wrapText`), never broken inside: the card's tooltip has the label whole. It is laid out at this size (`GraphTransitionOptions.heights`,
+`widths`), so its relationships meet its border.
 
 ### `CompactCard`
 
@@ -1185,12 +1190,13 @@ card by default, rounded down to an even unit), its label then cut short with an
 interface CompactCard
 ```
 
-A compact card's size, in card units, and its label as drawn: whole, or cut short to fit (see `compactCard`).
+A compact card's size, in card units, and its label as drawn: whole, or wrapped and cut short to fit (see `compactCard`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `height` | `height: number` | Its height, in card units: `compactCardMetrics.height`. |
-| `label` | `label: string` | Its label as drawn: whole, or cut short with an ellipsis. |
+| `height` | `height: number` | Its height, in card units: `compactCardMetrics.height`, and `cardTextMetrics.labelLine` more for each further line. |
+| `label` | `label: string` | Its label as drawn, its `lines` joined: whole, or cut short with an ellipsis. |
+| `lines` | `lines: Array<string>` | Its label's lines as drawn: one when it fits, else wrapped between its words (see `compactCard`). |
 | `width` | `width: number` | Its width, in card units: an even number. |
 
 ### `compactCardMetrics`
@@ -3311,6 +3317,7 @@ How `createGraphTransition` lays out a comparison.
 | `drawn` | `drawn?: ((relationship: Relationship) => string \| undefined) \| undefined` | How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`): routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other. |
 | `footer` | `footer?: boolean` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `grow?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
+| `headings` | `headings?: ReadonlyMap<string, number>` | The width each row's heading needs on its line should the row be laid out as a boundary (its icon, kind and name): a boundary is at least that wide (`LayoutNode.headingWidth`), so its heading stays inside its outline. |
 | `heights` | `heights?: ReadonlyMap<string, number>` | Cards of a fixed height in every layout, whatever their kind, footer, growth or diff text, and whatever their layer's depth (they take no `layerBands` depth, nor a left-to-right layer's width), such as compact cards (`compactCard`). |
 | `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
@@ -4065,6 +4072,7 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 
 | Member | Signature | Description |
 |---|---|---|
+| `headingWidth` | `headingWidth?: number \| undefined` | The least width its heading needs, should it become a compound boundary (its icon, kind and name): the boundary is laid out at least this wide, so its heading stays inside its outline. Unused for a card. |
 | `height` | `height?: number \| undefined` | The card's height, when its text makes it taller than its kind's (see `diffCardText`). |
 | `id` | `id: string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `kind: string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
@@ -5523,9 +5531,10 @@ rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts?: ReadonlyArray<S
 ```
 
 The summary a kit renderer posts for a document: a figure per extraction kind with its counts, worded with the
-renderer's `nouns` (see `SummaryNouns`) and the host's words for the rest, then the renderer's domain `facts`
-(see `SummaryFacts`), together at most `rendererLimits.summaryItems`. The shell posts it whenever the document, the
-nouns or the facts change, so a renderer only names its kinds and states its facts.
+definition's nouns where it gives them and the renderer's `nouns` (see `SummaryNouns`) and the host's words for the
+rest, in the order `summaryItems` places them, then the renderer's domain `facts` (see `SummaryFacts`), together at
+most `rendererLimits.summaryItems`. The shell posts it whenever the document, the nouns or the facts change, so a
+renderer only names its kinds and states its facts.
 
 ### `RendererSummary`
 
@@ -6791,7 +6800,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `SummaryNounsOf`
 
@@ -7595,8 +7606,9 @@ wrappedLabelRoom(label: string, room: number, max?: number): number
 ```
 
 The fewest characters a line of a label wrapped onto at most `max` lines needs (see `cardLabelLines`): its whole
-length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
-name takes a balanced block, not one long line and a short one.
+length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, between its
+words, so a long name takes a balanced block, not one long line and a short one. A label with a word longer than
+`room` has no narrower block: it takes all of `room`, so the word breaks inside as little as it can.
 
 ### `wrapRows`
 
@@ -7618,9 +7630,23 @@ Data text on lines of at most `limit` characters, broken only where `textBreaks`
 segments fill each line (`aws_cloudwatch_metric_alarm` reads `aws_cloudwatch_metric_` then `alarm`, and
 `OrderFulfillmentService` `OrderFulfillment` then `Service`), and spaces at a break stay at the end of their line,
 not counted against the limit. A line never breaks inside a word: a segment longer than a whole line is cut there
-with an ellipsis and the text ends, so show the whole text where the reader can find it (a tooltip, the details).
+with an ellipsis and the text ends (a title breaks it instead, `wrapTitle`), so show the whole text where the reader
+can find it (a tooltip, the details).
 Otherwise nothing is dropped and joining the lines gives the text back (`wrapCut` says which). An empty text is one
 empty line.
+
+### `wrapTitle`
+
+```ts
+wrapTitle(text: string, limit: number): Array<string>
+```
+
+A title on lines of at most `limit` characters, as `wrapText` wraps data text, except that a segment longer than a
+whole line (the first word of `tracingpoliciesnamespaced.cilium.io`) breaks inside itself where its line ends, and
+the title goes on wrapping after it, so it keeps the rest (`cilium.io`) rather than ending in an ellipsis: a title is
+read whole, and its lines are cut only past their most (`cardLabelLines`). An opaque hash is still cut at its stable
+length, ending the text (the hash rule), and a line never splits a grapheme. Joining the lines gives the text back
+unless a hash was cut (`wrapCut`).
 
 ### `zoomControls`
 
@@ -7751,8 +7777,9 @@ CardGrid({ children, label }: { children: ReactNode; label?: string }): Element
 
 Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
 `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
-(`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
-under the Changes scope.
+(`GridFoldCard`), under the Changes scope too, as a graph canvas folds them. A run of a dozen or more unchanged ones
+folds into a band across the grid (`GridBand`), but not under the Changes scope, which shows its unchanged cards as
+context.
 
 ### `CardIconGlyph`
 
@@ -7940,9 +7967,10 @@ it has an expander, and activated by a click, Enter or Space. Its size is `compa
 CompactCardFace(props: CompactCardFaceProps): Element
 ```
 
-A compact card's surface and its one line, centred on the origin and sized by `compactCard`: the icon at its left
-inset, the label after it in the text font, and the expander, when it has one, at its right inset. It has no kind
-line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
+A compact card's surface and its label, centred on the origin and sized by `compactCard`: the icon at its left inset,
+the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text of its own,
+`wrapAttribute`), the icon level with its first line, and the expander, when it has one, at its right inset. It has
+no kind line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
 `CompactCard` and the graph canvas draw it), it is quieter than the cards around it.
 
 ### `CompactCardFaceProps`
@@ -7957,7 +7985,7 @@ What a compact card shows.
 |---|---|---|
 | `expanded` | `expanded?: boolean \| undefined` | Whether what it stands for is open (a collapse icon), or closed (expand); no expander when undefined. |
 | `icon` | `icon?: CardIconName \| undefined` | The icon at its left, such as its members' kind's. |
-| `label` | `label: string` | Its text, such as `2 unchanged packages`, cut short to fit as `compactCard` sizes it. |
+| `label` | `label: string` | Its text, such as `2 unchanged packages`, wrapped and cut short to fit as `compactCard` sizes it. |
 | `max` | `max?: number \| undefined` | The widest it may be (see `CompactCardText.max`). |
 | `textScale` | `textScale?: number \| undefined` | The theme's card text size over the default (see `GraphCardText.textScale`). |
 
@@ -7974,7 +8002,7 @@ A compact card as its own control, for a renderer that draws its own SVG cards.
 | `action` | `action?: string \| undefined` | Its accessible name, such as `Show 2 unchanged packages`; its label by default. |
 | `expanded` | `expanded?: boolean \| undefined` | Whether what it stands for is open (a collapse icon), or closed (expand); no expander when undefined. |
 | `icon` | `icon?: CardIconName \| undefined` | The icon at its left, such as its members' kind's. |
-| `label` | `label: string` | Its text, such as `2 unchanged packages`, cut short to fit as `compactCard` sizes it. |
+| `label` | `label: string` | Its text, such as `2 unchanged packages`, wrapped and cut short to fit as `compactCard` sizes it. |
 | `max` | `max?: number \| undefined` | The widest it may be (see `CompactCardText.max`). |
 | `onActivate` | `onActivate: () => void` | Activating it (a click, Enter or Space), such as to open or fold what it stands for. |
 | `textScale` | `textScale?: number \| undefined` | The theme's card text size over the default (see `GraphCardText.textScale`). |
@@ -8248,8 +8276,8 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
-| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
+| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word. |
+| `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word. |
 
 ### `Fact`
 
@@ -8574,7 +8602,7 @@ Props of `Group`: only `title` and `children` are required.
 | `selected` | `selected?: boolean` | Whether the item is the host's selection: its title is pressed. |
 | `style` | `style?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `title: ReactNode` | What the group holds, in a few words or as a code name. |
-| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. |
+| `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. Given, it is declared (`declaredFont`): the `code-font` check takes the title at its word. |
 
 ### `HeldPane`
 
@@ -8621,9 +8649,10 @@ HttpRoute({ method, path, was }: HttpRouteProps): Element
 
 A route as the request it answers: its method in a pill (`HttpMethod`), then its path in the code font on one line,
 cut short with an ellipsis where it is wider than its room, the whole route in its tooltip (in a held pane, as that
-side has it). Its own change (added,
-removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the text around it
-does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
+side has it). The cut keeps a list of routes one line a row, so it is marked a density cut (`densityCut`), which the
+`wrap-before-cut` check passes by; for a path that wraps instead, compose `HttpMethod` with an `Identifier`. Its own
+change (added, removed) is its container's (a `ValueList` item's, an `EntityCard`'s mark): the path takes it as the
+text around it does, struck through when removed, and the pill keeps clear of its hue. Parse a route's label with
 `parseHttpRoute`.
 
 ### `HttpRouteProps`
@@ -8830,7 +8859,7 @@ One axis of a `MatrixGrid`: its name, in words, and its values.
 | Member | Signature | Description |
 |---|---|---|
 | `code` | `code?: boolean` | The older spelling of `font: 'code'`, kept for renderers written before `font`. |
-| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. |
+| `font` | `font?: TextFont` | `text` (the default) for values in words; `code` for values that are code (identifiers, versions), in monospace. Given (or `code`), it is declared (`declaredFont`): the `code-font` check takes the values at their word. |
 | `name` | `name: ReactNode` | What the axis is ("os", "compiler"), in the label role. |
 | `values` | `values: ReadonlyArray<MatrixValue>` | The axis's values, in the order their headings run. |
 

@@ -57,8 +57,8 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   summary or statistics row—just name your kinds and provide any domain facts:
   - **Kinds:** pass `nouns` in view `options` or `mountRenderer`
     (`MountOptions.nouns`: `{kind: {singular, plural}}`, `false` to hide a
-    kind's count (structural kinds like `contains`), or `relationships:kind` for
-    a single collection; listed kinds come first in order, and kinds with
+    kind's count (structural kinds like `contains`), `relationships:kind` for
+    one collection, `parent` to [place](summary-bar-order.md) it, and kinds with
     identical names merge into one figure). To count a kind's items by a key, so
     items that share one count once, give it a `SummaryKindCount`:
     `{'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}}`
@@ -511,8 +511,8 @@ leave or change.
 ## HTTP routes
 
 `HttpRoute({method, path, was?})` draws a route as its method in a pill, then
-its path in the code font on one line, cut short where it doesn't fit (the whole
-route is its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
+its path as code on one line, a density cut (`densityCut`) where it doesn't fit
+(the whole route its tooltip); `HttpMethod` is the pill alone. `parseHttpRoute`
 (framework-free) splits `GET /api/orders/{id}` into `{method, path}`, or returns
 `undefined` for a label that doesn't start with one of `httpMethods`. A route
 several methods share (`POST|PUT /webhooks/:provider`) gets a pill for each.

@@ -4,7 +4,7 @@ pub use projections_extractor_conventions::Problems;
 use serde_json::Value;
 
 /// Checks a built-in extractor's `inputs` when its definition loads, beyond the definition schema: its conventions
-/// (`inputs.conventions`, docs/contracts/conventions.md), so an unknown convention or an ill-typed hook fails before
+/// (`inputs.conventions`, docs/contracts/conventions.md), so an unknown convention or a removed CEL hook fails before
 /// anything is extracted. Each problem names its pointer into the definition. A built-in that reads no conventions
 /// rejects them.
 pub fn check_inputs(id: &str, inputs: &Value) -> Result<(), Problems> {

@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use std::process::ExitCode;
 use std::rc::Rc;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "rails-routes";
 
 /// What the reader always leaves out, listed in `metadata.limitations`.
@@ -137,6 +137,9 @@ impl<'c> Routing<'c> {
             // A revision before the routes file existed has no routes.
             if cx.subject_exists(&path)? {
                 present.push(path);
+            } else {
+                // A declared one the revision lacks is a missing input even when another is there.
+                cx.missing_input(&path);
             }
         }
         Ok(present)
@@ -282,10 +285,10 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
-/// `main(|options| defaults(options)…)` with stages of its own.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`; an extension's is
+/// `run(|options| defaults(options)…)` with stages of its own.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

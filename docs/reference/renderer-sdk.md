@@ -620,7 +620,8 @@ What a Changes scope shows: the changes it is about and the unchanged items that
 codeIn(text: string): CodeMatch | undefined
 ```
 
-The first piece of `text` that looks like code, or nothing when it reads as words.
+The first piece of `text` that looks like code, or nothing when it reads as words. A version mentioned among words
+("introduced in v5.0", "Version 1.2.3") is part of them; alone, or as a range (`^18.2.0`), it is code.
 
 ### `CodeMatch`
 
@@ -1713,7 +1714,7 @@ Whether `text` reads as prose: a sentence of at least four plain words (letters 
 start, so no camelCase, acronyms, numbers or symbols) with a word such as "the" or "of" among them, starting with a
 capital or ending in a full stop; or at least six plain words. No code is among them, and no bracket, brace or `=`,
 so a command (`bundle exec rails server`), a type (`timestamp with time zone`), a query (`SELECT id FROM users`) or
-an expression (`name in (api, web)`) is not prose.
+an expression (`name in (api, web)`) is not prose; nor is a list of names between commas (`region, group, status`).
 
 ### `regenerated`
 
@@ -2199,6 +2200,16 @@ summaryDeltaWords(delta: "added" | "modified" | "removed", count: number, locale
 
 A change count in words, for accessible names: `2 added`, `1 removed`, `3 modified`.
 
+### `summaryFigureKey`
+
+```ts
+summaryFigureKey(item: SummaryItem): string
+```
+
+The key of the figure a host draws a summary item in: `fact:<id>` for a fact; for a count, `noun:<plural>` (its
+plural noun, lowercased), so counts named alike are one figure, else `kind:<collection>:<kind>` (`*` for a count of a
+kind in both collections). Hosts merge items by it, and `summaryItems` keeps the items of one figure together.
+
 ### `summaryItems`
 
 ```ts
@@ -2208,7 +2219,9 @@ summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Array<SummaryItem>
 A subject's summary, as a renderer posts it: a count figure (`type: 'count'`) per kind and collection (`summaryCounts`), worded with `nouns` where it gives
 a noun and without one otherwise (the host writes the kind as written, `kindCountText`), leaving out the kinds it maps to `false` and counting by key
 the kinds it maps to a `SummaryKindCount` as a fact in the kind's place (`keyedFact`). It leaves out the kinds
-whose noun says `summary: false` too. In count order, at most `rendererLimits.summaryItems` figures.
+whose noun says `summary: false` too. In count order, except that a count of a subset of another kind's items comes
+directly after that kind's count (`subsetOrder`): the parent a noun declares (`parent`), else the one the data shows.
+Counts named alike, which hosts draw as one figure, stay together. At most `rendererLimits.summaryItems` figures.
 
 ### `SummaryKindCount`
 
@@ -2224,6 +2237,7 @@ kind counted by key is sent as a fact (`keyedFact`) in the kind's place, filteri
 |---|---|---|
 | `distinct` | `distinct: (item: Entity \| Relationship) => string \| undefined` | The key an item of the kind counts by; `undefined` leaves the item out of the count. |
 | `noun` | `noun: SummaryNoun` | The kind's words. |
+| `parent` | `parent?: SummaryParent` | The kind whose count this one follows in the summary bar, or `false` for its own place (`SummaryParent`). |
 
 ### `SummaryNouns`
 
@@ -2235,7 +2249,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `summarySentence`
 
@@ -2710,11 +2726,12 @@ Each control's value from `options`, or its default when absent or invalid.
 ### `DeclaredNoun`
 
 ```ts
-type DeclaredNoun = SummaryNoun & { summary?: false }
+type DeclaredNoun = SummaryNoun & { parent?: SummaryParent; summary?: false }
 ```
 
 A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
-`14 triggers removed`) but never counts in the summary bar.
+`14 triggers removed`) but never counts in the summary bar. `parent` places the kind's count in the summary bar
+directly after another kind's (`SummaryParent`).
 
 ### `DeclaredNouns`
 
@@ -3310,7 +3327,8 @@ parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false
 ```
 
 Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
-collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false` and `parent` (a
+kind, or `false`).
 
 ### `parseDetails`
 
@@ -3915,6 +3933,17 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 | `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
 | `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
 
+### `SummaryParent`
+
+```ts
+type SummaryParent = false | string
+```
+
+The kind whose count a kind's count follows in the summary bar, as a count of a subset of it: a kind, or a collection
+and a kind (`relationships:precedes`), as `DeclaredNouns` keys name them (a bare kind names the entity kind when
+there is one). `false` keeps the count in its own place even where the summary would derive a parent for it
+(`summaryItems`). A kind the bar has no count of is no parent: the count keeps its own place.
+
 ### `supportedComparisonModes`
 
 ```ts
@@ -4375,19 +4404,21 @@ serves the renderer with hot updates instead; see `rendererDevServerPlugin`.
 The capabilities are declared here once: `renderer.json` and, with `view`,
 the generated entry both take them from these options.
 
-With `{source}`, or without `name`, it reads the manifest's fields from the
-package's source `renderer.json` instead (see `RendererSource`), the file the
-CLI reads too, and takes the rest of the build from these options:
-`rendererConfig({view: 'src/view.tsx'})`. Its default output directory is the
-source's `build.output`.
+A package with a source `renderer.json` (see `RendererSource`), the file the
+CLI reads too, or one named by `{source}`, keeps the manifest's fields there:
+`rendererConfig({view: 'src/view.tsx'})` reads them, and takes the rest of the
+build from these options. Its default output directory is the source's
+`build.output`. A manifest field given here as well joins the source's, field
+by field: a field only one of them gives is taken from it, and one both give
+must be the same, or the build fails naming it. A package without one, as the
+built-in renderers are, gives its whole manifest here, `name` and `title`
+included.
 
 ```ts
-// vite.config.ts
+// vite.config.ts, beside the package's renderer.json
 import {defineConfig} from 'vite'
 import {rendererConfig} from '@githubnext/projections-sdk/vite'
-export default defineConfig(
-  rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
-)
+export default defineConfig(rendererConfig({view: 'src/view.tsx', capabilities: {drawsRelationships: false}}))
 ```
 
 ### `rendererDevContentSecurityPolicy`
@@ -4522,12 +4553,14 @@ The fields a source adds to the manifest; the build leaves them out of the manif
 ### `RendererSourceBuildOptions`
 
 ```ts
-type RendererSourceBuildOptions = Omit<RendererBuildOptions, "accepts" | "comparisonModes" | "handles" | "name" | "nests" | "nouns" | "outDir" | "title"> & { outDir?: string; source?: string }
+type RendererSourceBuildOptions = Omit<RendererBuildOptions, "accepts" | "comparisonModes" | "handles" | "name" | "nests" | "nouns" | "outDir" | "title"> & Partial<Pick<RendererBuildOptions, "accepts" | "comparisonModes" | "handles" | "name" | "nests" | "nouns" | "title">> & { outDir?: string; source?: string }
 ```
 
 A renderer build whose manifest comes from the package's source `renderer.json` (see `RendererSource`), and whose
 view or entry, JSX settings, stylesheets and capabilities come from code, in the team's Vite config, where its dev
-server reads them too.
+server reads them too. A manifest field given here as well joins the source's: a field only one of them gives is
+taken from it, and one both give must be the same, or the build fails naming it. So `{view, name}` is one: its
+`title` comes from the source, and without a source the build fails asking for it.
 
 ### `rendererSourceOptions`
 
@@ -4535,8 +4568,8 @@ server reads them too.
 rendererSourceOptions(source: RendererSource, file: string, options?: Omit<RendererSourceBuildOptions, "source">): RendererBuildOptions
 ```
 
-The build options for the renderer source read from `file`: its manifest's fields, with `options` (the view or
-entry, and the rest of the build) from code.
+The build options for the renderer source read from `file`: its manifest's fields, joined with any `options` gives
+(see `RendererSourceBuildOptions`), and the rest of the build (the view or entry) from code.
 
 ### `rendererStyleLintPlugin`
 

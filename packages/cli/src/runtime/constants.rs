@@ -1,4 +1,4 @@
-//! Sizes and names the runtime's failure reporting uses.
+//! Sizes and names the runtime uses: its failure reporting, and the command lines it gives Git.
 
 /// The most characters a failed process's reason keeps in the run's log line that names it: a reason is one line
 /// someone reads.
@@ -65,3 +65,50 @@ pub(super) const HOME_VARIABLES: &[&str] = &["HOME", "USERPROFILE"];
 
 /// What a failure's log says when the extractor wrote nothing to stderr, so the file the pointer names is honest.
 pub(super) const NOTHING_ON_STDERR: &str = "The extractor wrote nothing to stderr.";
+
+/// The most of the extractor's modules check reads to learn which packages its code imports ([`super::own_files`]):
+/// beyond it, every workspace package lent to the copy counts as one it may load.
+pub(super) const MOST_SCANNED_OWN_FILES: usize = 5_000;
+
+/// The most installed packages' manifests check reads to follow what the packages the extractor's code imports depend
+/// on ([`super::own_files`]): beyond it, every workspace package lent to the copy counts as one it may load.
+pub(super) const MOST_READ_MANIFESTS: usize = 10_000;
+
+/// The most names and files a failed extraction says it couldn't find that are looked up for that: the first errors
+/// say why it failed.
+pub(super) const MOST_MISSING_READ: usize = 32;
+
+/// The most bytes of paths one Git command line carries after its `--` ([`super::Runner::git_paths`]); a longer list is
+/// split across several runs. Linux caps a command line and its environment together at a quarter of the stack limit
+/// (often 2 MiB, never less than 128 KiB), macOS at 1 MiB, and Windows at 32,767 characters, so a scope that matches
+/// tens of thousands of files would otherwise fail to start with "Argument list too long".
+#[cfg(not(windows))]
+pub(super) const PATH_ARGUMENT_BYTES: usize = 128 * 1024;
+
+/// [`PATH_ARGUMENT_BYTES`] on Windows, half its whole command-line limit, leaving room for Git's path and options.
+#[cfg(windows)]
+pub(super) const PATH_ARGUMENT_BYTES: usize = 16 * 1024;
+
+/// What each path costs a command line besides its bytes: its pointer and terminating NUL on Unix, its separator and
+/// quotes on Windows, with room to spare.
+pub(super) const PATH_ARGUMENT_OVERHEAD: usize = 16;
+
+/// How many of its paths the note on a copy of only a projection's scope names before saying how many more: a scope can
+/// match tens of thousands of files, and the note is one line of the extraction's limitations.
+pub(super) const NOTED_PATHS: usize = 20;
+
+/// The most bytes a failure report an extractor publishes may hold, whatever its extraction may: a report saying the
+/// extraction was too large is larger than the smallest `execution.maxOutputBytes`. The bound
+/// `projections_extractor_sdk::read_failure_report` reads a report within, so none the runner accepts loses its reason.
+pub(super) const MAX_FAILURE_REPORT_BYTES: u64 = 256 * 1024;
+
+/// How long removing what a container left in the result directory may take.
+pub(super) const CLEANUP_TIMEOUT_MS: u64 = 30_000;
+
+/// How often, at most, the runner looks at an extractor's result directory while it runs, to stop one that writes more
+/// there than a result may hold.
+pub(super) const RESULT_WATCH_MS: u64 = 20;
+
+/// The smallest a container's per-file size limit (`--ulimit fsize`) is: what its `/tmp` tmpfs already holds, so the
+/// limit, there to bound the result directory, never bounds a file the container could write before.
+pub(super) const MIN_CONTAINER_FILE_BYTES: u64 = 64 * 1024 * 1024;

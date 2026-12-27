@@ -3,8 +3,13 @@
        extension conformance harness. The base class library and the SDK alone. -->
   <PropertyGroup>
     <RootNamespace>GitHubNext.Projections.Extractor.Testing</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <Description>Testing helpers for Projections extractors and their extensions in .NET: the extension conformance harness.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../GitHubNext.Projections.Extractor/GitHubNext.Projections.Extractor.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 </Project>

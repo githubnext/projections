@@ -522,6 +522,30 @@ fn placed_generic_parameters_on_one_side_only_are_no_change() {
 }
 
 #[test]
+fn placed_constraints_on_one_side_only_are_no_change() {
+    let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
+    let declared = |placed: Value| {
+        item(json!({"contract": {
+            "declaration": "method",
+            "signatures": [{"parameters": [], "returns": {"text": "System.Void"},
+                "typeParameters": [{"name": "T", "constraints": ["System.IComparable<T>"]}]}],
+            "native": {"placed": placed},
+        }}))
+    };
+    let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
+    // An older extraction placed a generic method's types, but not its constraints.
+    let older = json!({"returns": "System.Void"});
+    let placed = json!({"returns": "System.Void", "constraints": [["System.IComparable<`0.0>"]]});
+    assert!(assess(declared(older.clone()), declared(placed.clone())).unchanged());
+    assert!(assess(declared(placed.clone()), declared(older.clone())).unchanged());
+    // Both sides placed: a generic parameter that moved is a change, and so is the rest of `placed`.
+    let moved = json!({"returns": "System.Void", "constraints": [["System.IComparable<`0.1>"]]});
+    assert!(!assess(declared(placed), declared(moved)).unchanged());
+    let retyped = json!({"returns": "`0.0", "constraints": [["System.IComparable<`0.0>"]]});
+    assert!(!assess(declared(older), declared(retyped)).unchanged());
+}
+
+#[test]
 fn private_member_names_on_one_side_only_are_no_change() {
     let declarations = declarations_of(&normalized(json!([]), json!([])), &normalized(json!([]), json!([])));
     let declared = |native: Value| item(json!({"contract": {"declaration": "class", "native": native}}));

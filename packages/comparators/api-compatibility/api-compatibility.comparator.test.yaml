@@ -329,14 +329,16 @@ cases:
   # reads `List<A>` while `A` moves) is CP0007, Constrained's and Sorter.Sort's constraints CP0021, Marked's and Shell's
   # interfaces CP0008, all breaking (binary, source); Renamed, RenamedByName, Outer.Inner and Sorter.Order, renamed in
   # place, are compatible. Picked's constraint moves to another generic parameter with the name it constrains, which
-  # breaks by position as before.
+  # breaks by position as before. Sorter.Mixed's constraint names `global::Item` beside a generic parameter `Item`,
+  # placed only after, as beside an older extraction, and Downgraded's supertypes are placed only before: both sides
+  # are read by name, so only their new attributes are found.
   - name: .NET type rules
     before: fixtures/dotnet-types-before.json
     after: fixtures/dotnet-types-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 16, additive: 2, compatible: 17, unknown: 0}
+          counts: {breaking: 16, additive: 2, compatible: 19, unknown: 0}
       changes:
         - id: T:Point
           summary: >-

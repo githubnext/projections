@@ -39,7 +39,9 @@
     {"id":"T:Shell`2.Middle","kind":"type","label":"Middle","data":{"signature":"public class Shell<T, A>.Middle : IMarker<A>","contract":{"declaration":"class","term":"class","visibility":"public","supertypes":[{"relation":"implements","type":"IMarker<A>"}]}}},
     {"id":"T:Shell`2.Middle.Deep","kind":"type","label":"Deep","data":{"signature":"public class Shell<T, A>.Middle.Deep : IMarker<A>","contract":{"declaration":"class","term":"class","visibility":"public","supertypes":[{"relation":"implements","type":"IMarker<A>"}]}}},
     {"id":"T:Kept`1","kind":"type","label":"Kept`1","data":{"signature":"public class Kept<T> : List<T>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"T"}],"supertypes":[{"relation":"extends","type":"System.Collections.Generic.List<T>"}],"native":{"placed":{"supertypes":["System.Collections.Generic.List<`0.0>"]}}}}},
-    {"id":"T:Sorter","kind":"type","label":"Sorter","data":{"signature":"public static class Sorter","contract":{"declaration":"class","term":"class","visibility":"public"}}}
+    {"id":"T:Sorter","kind":"type","label":"Sorter","data":{"signature":"public static class Sorter","contract":{"declaration":"class","term":"class","visibility":"public"}}},
+    {"id":"M:Sorter.Mixed``2","kind":"method","label":"Mixed","data":{"signature":"public static void Sorter.Mixed<Item, T>() where T : System.IEquatable<global::Item>","contract":{"declaration":"method","term":"method","visibility":"public","static":true,"signatures":[{"parameters":[],"returns":{"text":"System.Void"},"typeParameters":[{"constraints":[],"name":"Item"},{"constraints":["System.IEquatable<Item>"],"name":"T"}]}],"native":{"placed":{"returns":"System.Void","constraints":[[],["System.IEquatable<Item>"]]}},"attributes":["System.ObsoleteAttribute"]}}},
+    {"id":"T:Downgraded`1","kind":"type","label":"Downgraded`1","data":{"signature":"public class Downgraded<T> : IMarker<T>","contract":{"declaration":"class","term":"class","visibility":"public","typeParameters":[{"constraints":[],"name":"T"}],"supertypes":[{"relation":"implements","type":"IMarker<T>"}],"attributes":["System.ObsoleteAttribute"]}}}
   ],
   "relationships": [
     {"id":"contains:IStore:Node","kind":"contains","from":"T:IStore","to":"T:IStore.Node"},
@@ -51,6 +53,7 @@
     {"id":"contains:T:Shell`2:T:Shell`2.Middle","kind":"contains","from":"T:Shell`2","to":"T:Shell`2.Middle"},
     {"id":"contains:T:Shell`2.Middle:T:Shell`2.Middle.Deep","kind":"contains","from":"T:Shell`2.Middle","to":"T:Shell`2.Middle.Deep"},
     {"id":"contains:T:Sorter:M:Sorter.Sort``2","kind":"contains","from":"T:Sorter","to":"M:Sorter.Sort``2"},
-    {"id":"contains:T:Sorter:M:Sorter.Order``1","kind":"contains","from":"T:Sorter","to":"M:Sorter.Order``1"}
+    {"id":"contains:T:Sorter:M:Sorter.Order``1","kind":"contains","from":"T:Sorter","to":"M:Sorter.Order``1"},
+    {"id":"contains:T:Sorter:M:Sorter.Mixed``2","kind":"contains","from":"T:Sorter","to":"M:Sorter.Mixed``2"}
   ]
 }

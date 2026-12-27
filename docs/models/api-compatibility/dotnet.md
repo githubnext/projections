@@ -141,7 +141,8 @@ rename of a generic parameter of a type nested deeper is still a break (CP0002,
 or CP0007, CP0008 or CP0021 in a type's supertypes and constraints), because the
 rules can't follow an unbounded chain. When only one side has `native.placed`,
 as beside an older extraction, both sides are read from the names, and
-`native.placed` alone is no change.
+`native.placed` alone is no change. The same holds for its `supertypes` and
+`constraints`, which an older extraction's `native.placed` doesn't have.
 
 A type's supertypes and its generic parameters' constraints (a generic method's
 too) are compared by place the same way. From `Derived<A, B> : List<A>` to

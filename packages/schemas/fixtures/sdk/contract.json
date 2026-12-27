@@ -610,7 +610,8 @@
         "python": ["Written"],
         "rust": ["Written"],
         "go": ["Written"],
-        "dotnet": ["Written"]
+        "dotnet": ["Written"],
+        "java": ["Written"]
       }
     },
     {
@@ -620,7 +621,8 @@
         "python": ["written_text()"],
         "rust": ["written_text"],
         "go": ["WrittenText"],
-        "dotnet": ["Written.Text()"]
+        "dotnet": ["Written.Text()"],
+        "java": ["Written.text()"]
       }
     },
     {

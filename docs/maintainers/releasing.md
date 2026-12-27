@@ -271,12 +271,12 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk` and the .NET extractor SDK's packages. Once all
-   checks pass, it pauses at **Release approval / Approve and attest**
-   (`release-approval.yml`, a dist publish job) until a `release` environment
-   reviewer approves it. Only after approval does it attest the assets and draft
-   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
-   announce job publishes containing:
+   `@githubnext/projections-sdk`, the .NET extractor SDK's packages and the Java
+   and Elixir extractor SDKs. Once all checks pass, it pauses at **Release
+   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
+   until a `release` environment reviewer approves it. Only after approval does
+   it attest the assets and draft the `v0.2.0` GitHub release with its
+   [notes](#release-notes), which dist's announce job publishes containing:
 
    | Asset                                                           | What                                                                      |
    | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -289,6 +289,7 @@ first release:
    | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
    | `githubnext-projections-swift-<version>.tar.gz`                 | the Swift extractor SDK's source archive, a SwiftPM package               |
+   | `githubnext_projections-<version>.tar`                          | the Elixir extractor SDK's Hex package, which hex.pm publishing publishes |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -341,6 +342,7 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+
    `githubnext-projections-swift-<version>.tar.gz` is the Swift extractor SDK's
    SwiftPM package, the one its mirror repository holds at the version. The
    release proof's `swift-package` job packs it and proves it with
@@ -348,15 +350,23 @@ first release:
    files, its README's links at the tag, and an extractor outside the repository
    built on it by path ([the Swift mirror](swift-mirror.md)).
 
+   `githubnext_projections-<version>.tar` is the Elixir extractor SDK's Hex
+   package, packed reproducibly in Node from the files `mix.exs` lists, as Hex's
+   specification recommends. The `hex-package` job proves it on Elixir 1.16 with
+   `node packages/extractors/sdk-elixir/scripts/check-hex.mjs --tar`: its format
+   and inner checksum, its metadata at the release's version, Hex unpacking it,
+   and an extractor built on it alone.
+
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
-   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
-   extractor SDK, sync the Swift extractor SDK's mirror repository once it's
-   configured ([the Swift mirror](swift-mirror.md)), and — for stable releases —
-   advance the major-version tag (`v0`) that `uses: githubnext/projections@v0`
-   tracks.
+   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), publish
+   the attached Hex package to hex.pm once configured
+   ([Hex publishing](hex-publishing.md)), tag the Go extractor SDK, sync the
+   Swift extractor SDK's mirror repository once it's configured
+   ([the Swift mirror](swift-mirror.md)), and — for stable releases — advance
+   the major-version tag (`v0`) that `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

@@ -55,7 +55,10 @@ publish-jobs = ["./release-approval"]
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
 # itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the .NET packages the release attached
 # to NuGet.org (publish-nuget.yml, docs/maintainers/nuget-publishing.md; inert until NuGet.org publishing is approved,
-# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Go extractor SDK is tagged
+# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Elixir SDK's package
+# the release attached to hex.pm (publish-hex.yml, docs/maintainers/hex-publishing.md; inert until hex.pm publishing is
+# configured, then it dispatches itself as publish-nuget.yml does, verifies the release's attestation and publishes
+# through hex.pm's workload identity, or an API key for the first release), the Go extractor SDK is tagged
 # packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), the Swift extractor SDK's source archive is
 # committed and tagged in its mirror repository, githubnext/projections-swift, which SwiftPM resolves (sync-swift-mirror.yml,
 # docs/maintainers/swift-mirror.md; inert until configured, and it verifies the release's attestation), and a stable release moves its major
@@ -65,6 +68,7 @@ post-announce-jobs = [
   "./publish-schemas",
   "./publish-npm",
   "./publish-nuget",
+  "./publish-hex",
   "./tag-go-module",
   "./sync-swift-mirror",
   "./move-major-tag",
@@ -77,6 +81,7 @@ schemas-pages = { actions = "write", contents = "read", deployments = "read", id
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
 publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
+publish-hex = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 tag-go-module = { contents = "write" }
 sync-swift-mirror = { attestations = "read", contents = "read" }
 move-major-tag = { contents = "read" }

@@ -125,7 +125,7 @@ variances:
     reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift SDK's) add lines rather than logic."
     metrics:
       scc.code_lines:
-        max: 505
+        max: 502
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
@@ -264,12 +264,6 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 423
-  packages/schemas/src/sdk-concepts.ts:
-    kind: declarative
-    reason: "The SDK concept table's source: one row per concept with a cell for every extractor SDK, which docs/contracts/extractors.md and the SDK contract are generated from. A row reads best whole, beside its concept."
-    metrics:
-      scc.code_lines:
-        max: 501
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."

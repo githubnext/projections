@@ -50,6 +50,7 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-go/extractor/**',
       'packages/extractors/sdk-swift/Package.swift',
       'packages/extractors/sdk-swift/Sources/**',
+      'packages/extractors/sdk-elixir/lib/**',
       'packages/cli/python/projections/**',
       'packages/extractors/sdk-php/src/**',
       'docs/setup/**',

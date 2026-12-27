@@ -3496,9 +3496,6 @@
     }
   },
   "packages/renderers/kit/src/graph-canvas/badges.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 5
-    },
     "ternaries/no-returned-after-if": {
       "count": 2
     }

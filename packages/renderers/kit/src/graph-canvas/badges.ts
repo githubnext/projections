@@ -152,7 +152,8 @@ export function badgeRoom(cardWidth: number): number {
 
 /**
  * How much taller each card grows for its badge rows: as many rows as either revision's badges need (both together in
- * the diff, `diffBadges`, given each row's presentation fields), so a card never resizes while scrubbing. Rows without
+ * the diff, `diffBadges`, either way round, given each row's presentation fields), so a card never resizes while
+ * scrubbing and a reversed comparison sizes it alike. Rows without
  * badges grow nothing.
  */
 export function badgeGrowth(
@@ -164,11 +165,14 @@ export function badgeGrowth(
 ): Map<string, number> {
   const growth = new Map<string, number>()
   for (const row of rows) {
-    const [before, after] = [row.before, row.after].map(side => (side ? (badges(side) ?? []) : []))
+    const before = row.before ? (badges(row.before) ?? []) : []
+    const after = row.after ? (badges(row.after) ?? []) : []
     const room = badgeRoom(widths.get(row.id) ?? 0)
-    const count = (values: readonly CardBadge[]) => (values.length ? placeBadges(values, room, textScale).at(-1)!.row + 1 : 0)
-    const united = diffBadges(before!, after!, presentation?.(row)).badges
-    const lines = Math.max(count(before!), count(after!), count(united))
+    const count = (values: readonly CardBadge[]) => (placeBadges(values, room, textScale).at(-1)?.row ?? -1) + 1
+    // The diff in either direction, so a reversed comparison sizes its cards alike.
+    const quiet = presentation?.(row)
+    const united = [diffBadges(before, after, quiet), diffBadges(after, before, quiet)].map(diffed => count(diffed.badges))
+    const lines = Math.max(count(before), count(after), ...united)
     if (lines) growth.set(row.id, lines * badgeMetrics.row)
   }
   return growth

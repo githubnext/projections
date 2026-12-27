@@ -807,6 +807,13 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
     ).badges.map(badge => badge.text),
     ['silver', 'gold'],
   )
+  // Cards are as tall whichever way the comparison runs, though the diff draws only one revision's presentation badges.
+  const {badgeGrowth} = await import('../dist/graph-canvas/badges.js')
+  const many = {...row.before, data: {...row.before.data, display: ['v1', 'v1.0.0-long-name', 'v1.0.0-longer-name']}}
+  const listed = item => [...[item.data.display].flat().map(text => ({text, field: 'display'})), {text: item.data.tier, field: 'tier'}]
+  const grown = (first, second) =>
+    badgeGrowth([{id: 'a', before: first, after: second}], listed, new Map([['a', 232]]), 1, () => new Set(['display'])).get('a')
+  assert.equal(grown(many, row.after), grown(row.after, many))
   const nested = item => [{path: '/data/size/value', unit: 'KB', value: item.data.size}].filter(metric => metric.value !== undefined)
   assert.deepEqual(
     metricLayout({...gone, presentation: new Set(['size'])}, nested, true, 1).slots.map(slot => slot.unit),

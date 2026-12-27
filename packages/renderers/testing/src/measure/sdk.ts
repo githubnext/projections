@@ -1,11 +1,5 @@
-import {drawnSinceSdk} from '@githubnext/projections-renderer-sdk/protocol'
+import {drawnSinceSdk, sdkVersionMeta} from '@githubnext/projections-renderer-sdk/protocol'
 import {sdkVersionLength} from '../constants.js'
-
-/**
- * The `<meta>` name under which a renderer document records the renderer SDK it was built with, its semver version as
- * `content` (docs/contracts/renderer-frames.md): the SDK's build writes it.
- */
-const sdkVersionMeta = 'projections-renderer-sdk'
 
 /** A semver version: a release, with an optional prerelease and build (`0.12.1`, `0.12.1-dev.21c523a`). */
 const semver = /^(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u

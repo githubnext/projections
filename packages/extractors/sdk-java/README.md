@@ -52,6 +52,21 @@ doing in your words, leads the summary with it
 
 ## Installing
 
+To start a projection's extractor in Java,
+`projections init <id> --language java` writes a starter, `Extract.java`, that
+Java's source launcher runs (Java 17 or newer, no build step): a pipeline of a
+`READ` stage, where your own reader goes, and a `DRAW` stage. It is the only
+file the starter writes: the Projections CLI embeds this SDK's jar and puts it
+on the class path of a custom extractor whose command starts with `java`, after
+any class path the command names, so a build that pins the SDK runs with its own
+copy. `projections __java-class-path` prints the jar's path, to run the
+extractor by hand. Until the SDK publishes to Maven Central, this is interim
+([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)):
+the starter will then depend on the SDK from Maven Central instead.
+
+For a build of your own, a Maven or Gradle project, add the release's Maven
+repository instead.
+
 Until Maven Central is approved, every release attaches the SDK as a Maven
 repository, `githubnext-projections-maven-<version>.zip`, with its `.sha256`:
 every artifact's jars, sources and javadoc jars and POMs, with the checksums
@@ -196,8 +211,9 @@ Java the command starts
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
 `spring-di` built-in's library, `jpa/` a port of the `jpa-schema` built-in's
-library (not published; the built-in is still Rust), `conformance/` the suite's
-driver, and `extractor/src/test/` the SDK's own tests.
+library (not published; the built-in is still Rust), `cmd/` the built-ins'
+programs, `conformance/` the suite's driver, and `extractor/src/test/` the SDK's
+own tests.
 
 ## Built-ins in Java
 
@@ -211,6 +227,17 @@ nothing else; its extension test (`@Test`) is in another package and uses the
 composition through the library; each `STAGE_*` name has a public factory
 returning its `Stage`; and only an `*Options.java` file reads the definition's
 inputs.
+
+The built-in's program is a project of its own under `cmd/<built-in>`, its one
+entry in a package of its own (`com.githubnext.projections.cmd.springdi.Main`
+for `spring-di`) that runs the library's default composition.
+`scripts/publish.mjs` builds each program, with its library and the SDK, into
+one jar of first-party code, for Java 17 with the JDK alone, in the gitignored
+`cmd/publish/`, which the CLI embeds; `npm run build` runs it, and omits the
+programs with a warning without a JDK 17 or newer, unless
+`PROJECTIONS_REQUIRE_HELPERS=1`, which releases and CI set. The built-in's Rust
+crate describes it and runs its jar with the repository's own JDK
+([`java-support`](../java-support/README.md)).
 
 ## Building and testing
 

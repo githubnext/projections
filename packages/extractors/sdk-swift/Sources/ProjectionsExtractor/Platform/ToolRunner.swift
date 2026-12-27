@@ -182,7 +182,7 @@ enum ToolRunner {
         #endif
     }()
 
-    private static func ignoreBrokenPipes() {
+    static func ignoreBrokenPipes() {
         _ = brokenPipesIgnored
     }
 

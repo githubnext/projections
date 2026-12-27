@@ -122,13 +122,21 @@ Validation, with the codes the Engine reports:
 | `invalid-generated-path` | `path` or `basis` isn't a pointer under `/data/`, or `basis` uses a `*` its `path` lacks |
 | `duplicate-generated` | Two declarations share collection, kinds and path |
 | `generated-limit` | More than 256 declarations |
-| `generated-volatile` (new) | A `generated` path overlaps a `volatile` path for a collection and kinds both cover (a `*` overlaps any segment). No value is both |
+| `generated-volatile` (new) | A `generated` path overlaps a `volatile` path for a collection and kinds both cover (a `*` overlaps any segment). No value is both. Only a declaration in the new list is checked; see below |
 | `generated-basis` (new) | A `generated` path, its own or another's, is a basis path, inside one or contains one |
 | `volatile-basis` | A `volatile` path overlaps a basis, as today |
 | `invalid-basis`, `missing-basis`, `orphan-basis` | Unchanged |
 
 `invalid-generated` and `invalid-type` on `generated` stay for the deprecated
 form only.
+
+The new checks apply only to declarations in the new `generated` list. A
+deprecated `volatile[].generated` declaration keeps today's rules until
+`extraction/v1`: today a generated `/data/summary` for `class` may sit beside a
+plain volatile declaration of the same path for every kind, the generated one
+winning, and rejecting that now would invalidate saved extractions and a pull
+request's base artifact. An extraction that uses both forms is checked across
+them: a new-form declaration may not overlap an old-form one.
 
 ### 2. No value is two kinds
 
@@ -188,8 +196,11 @@ report it as equal.
 
 ### 4. Reruns
 
-`vary` reports generated values in their own `generated` list, with the same
-entry shape, beside `within` and `beyond`. `projections check` passes on
+`vary` reports generated values in their own `generated` list, beside `within`
+and `beyond`. A rerun compares items by ID across the whole extraction, so each
+entry carries the item's `collection` and `id`, as `within` and `beyond` entries
+do today, then the judgment fields it shares with a comparison's entry:
+`{collection, id, path, basis, because?}`. `projections check` passes on
 `basis: "equal"`, fails on `"changed"`, and keeps its tip about reusing values
 through the generation store. Its warning for a `pure` definition that writes
 generated values is unchanged.
@@ -268,7 +279,7 @@ Drafted fragments for the step 2 pull request (`behaviour-changes` and
 section: behaviour-changes
 ---
 
-- **Generated values have their own declaration, apart from volatile values** (#NNNN). A generated value, text a language model wrote about the system, is declared in the extraction's new top-level `generated` list (`{"kinds": ["class"], "path": "/data/summary", "basis": "/data/summaryBasis"}`) instead of with `"generated": true` on a `volatile` declaration. The old form still works in `extraction/v0` and is judged exactly as before, but it's deprecated: the CLI warns, and every SDK marks `Volatile`'s `generated` and `basis` deprecated, which fails a build that treats warnings as errors (removal: #MMMM). Moving to the new form changes an extraction's digest once. Two declarations can no longer cover one value as both volatile and generated (`generated-volatile`). See [special values](docs/concepts/special-values.md).
+- **Generated values have their own declaration, apart from volatile values** (#NNNN). A generated value, text a language model wrote about the system, is declared in the extraction's new top-level `generated` list (`{"kinds": ["class"], "path": "/data/summary", "basis": "/data/summaryBasis"}`) instead of with `"generated": true` on a `volatile` declaration. The old form still works in `extraction/v0` and is judged exactly as before, but it's deprecated: the CLI warns, and every SDK marks `Volatile`'s `generated` and `basis` deprecated, which fails a build that treats warnings as errors (removal: #MMMM). Moving to the new form changes an extraction's digest once. A declaration in the new list can't cover a value a `volatile` declaration also covers (`generated-volatile`). See [special values](docs/concepts/special-values.md).
 - **Comparisons report generated values in `generated`, not `varied`** (#NNNN). Each change lists its generated values as `{path, basis: "equal" | "changed" | "before-only" | "after-only", because?}`, and the comparison's new `generation` summary counts them; `varied` and `variation` now cover volatile values only. In rules comparators, read `change.generated` instead of `Varied.generated` and `Varied.because`, which are gone; `generated.because` and `generated.only` are unchanged.
 ```
 
@@ -303,7 +314,7 @@ section: renderer-authors
 
 Read on December 26, 2026, from the branches of
 [#1616](https://github.com/githubnext/projections/pull/1616) (presentation,
-0074, last pushed at 2:08 PM) and
+0074, last pushed at 4:15 PM) and
 [#1660](https://github.com/githubnext/projections/pull/1660) (derived, 0077,
 last pushed at 4:07 PM). Both are still being revised; this list is for their
 authors and the owner to settle, not settled here.
@@ -319,11 +330,13 @@ authors and the owner to settle, not settled here.
    Once generated has its own list, 0074 needs to say "a `volatile` or
    `generated` path", or a field could be both generated and presentation. #1660
    already says "a volatile path, a generated value or its basis".
-3. **Presentation's reason.** #1616's 0074 says presentation "only shows facts
-   the item holds elsewhere" and argues from where the declaration should live.
-   The owner's reason, that ecosystems have idioms it would be exhausting to
-   derive from standardized structured data, so an extractor may include text in
-   them for display only, is in #1660's definitions but not yet in 0074.
+3. **What presentation may say.** 0074, as revised at 4:15 PM, lets an idiom say
+   more than the structured fields model: "a change only in what it says is
+   shown, never counted". #1660's decision test asks whether the item's
+   structured data "already carries" the text's meaning, which would class such
+   a field as ordinary data. The page follows 0074. Both now give the owner's
+   reason, ecosystem idioms that would be exhausting to model as structured
+   data.
 4. **"Basis" means two things.** A generated basis judges the value, and its
    parts must be strings. #1660's derived basis only attributes a change, and
    its parts may be objects (`{"item": "<id>"}`). Both proposals agree that no

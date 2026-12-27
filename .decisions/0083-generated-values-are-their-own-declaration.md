@@ -64,8 +64,10 @@ comparison reports them in their own `generated` entries on a change, not in
 `varied`. Volatile values keep tolerances only.
 
 Volatile and generated are peers: neither is a subset of the other, and no value
-is both. The Engine rejects an extraction that declares one value both volatile
-and generated.
+is both. The Engine rejects an extraction whose `generated` list covers a value
+a `volatile` declaration also covers. A deprecated `volatile[].generated`
+declaration keeps today's precedence rules until `extraction/v1`, so saved
+extractions stay valid.
 
 Status: proposed. It supersedes no record. When accepted, it reverses the
 rejected alternative "A separate `generated` list beside `volatile`" in the

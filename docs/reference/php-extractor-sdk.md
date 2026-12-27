@@ -420,6 +420,23 @@ none can.
 | `ToolOutputTooLargeException::$limit` | `public readonly int $limit` |  |
 | `ToolOutputTooLargeException::$written` | `public readonly ?int $written` |  |
 
+### `Written`
+
+```php
+final class Written
+```
+
+A declaration's written form (`api/v0`'s `data.written`, docs/design/signature-pieces.md), built a fragment at a time,
+so `signature()` and `fragments()` come from the same calls and always agree: its text as its language writes it, as
+ordered fragments that join to exactly `data.signature`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Written::fragments()` | `public function fragments(): array` | The fragments so far, in order: `data.written`. |
+| `Written::push()` | `public function push(string $text, ?string $of = null, ?string $kind = null): self` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind`, and returns this written form, to push the next fragment. Empty text appends nothing. |
+| `Written::signature()` | `public function signature(): string` | The declaration's text: the fragments' texts joined, `data.signature`. |
+| `Written::text()` | `public static function text(iterable $fragments, ?string $of = null): string` | A written form's text: only the fragments that belong to the structure whose JSON Pointer is `of` (whose `of` is that pointer or one inside it), or every fragment's when `of` is null. |
+
 ## Testing (`GitHubNext\Projections\Extractor\Testing`)
 
 ### `Testing\Composition`

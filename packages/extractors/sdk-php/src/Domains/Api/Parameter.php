@@ -8,7 +8,10 @@ namespace GitHubNext\Projections\Extractor\Domains\Api;
 
 use GitHubNext\Projections\Extractor\Json;
 
-/** A parameter, in position order. */
+/**
+ * A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by
+ * name.
+ */
 final readonly class Parameter implements \JsonSerializable
 {
     public function __construct(

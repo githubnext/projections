@@ -25,8 +25,34 @@ pub(super) fn host(url: &str) -> &str {
 /// `url` as a download keeps it: without credentials (`https://${TOKEN}@host`, `https://user:password@host`), query or
 /// fragment, where signed URLs and tokens go (`?token=…`, `?X-Amz-Signature=…`), so the extraction never holds one.
 pub(super) fn shown_url(url: &str) -> String {
-    let url = template_url_without_credentials(url);
+    let url = without_user_information(&template_url_without_credentials(url));
     url.split(['?', '#']).next().unwrap_or(&url).to_owned()
+}
+
+/// `url` without what a URL parser would leave before its host: everything up to the last `@` before the first `/`,
+/// even past a `?` or `#` (`https://user:p#ss@host/…`, which a parser reads as host `user` and fragment `ss@host/…`),
+/// and any `${…}` there that holds an `@` (`https://${X:+user:pass@}host/…`). Nothing is lost that a download's URL
+/// needs: a host never holds an `@`, `?` or `#`.
+fn without_user_information(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_owned();
+    };
+    let end = rest.find('/').unwrap_or(rest.len());
+    let (authority, path) = rest.split_at(end);
+    let mut kept = String::new();
+    let mut remaining = authority;
+    while let Some(start) = remaining.find("${") {
+        let Some(length) = remaining[start..].find('}') else { break };
+        let element = &remaining[start..=start + length];
+        kept.push_str(&remaining[..start]);
+        if !element.contains('@') {
+            kept.push_str(element);
+        }
+        remaining = &remaining[start + length + 1..];
+    }
+    kept.push_str(remaining);
+    let host = kept.rsplit_once('@').map_or(kept.as_str(), |(_, host)| host);
+    format!("{scheme}://{host}{path}")
 }
 
 pub(super) fn is_url(word: &str) -> bool {
@@ -111,6 +137,32 @@ mod tests {
             "https://example.com/tool.tgz"
         );
         assert_eq!(shown_url("https://example.com/tool.tgz"), "https://example.com/tool.tgz");
+    }
+
+    #[test]
+    fn a_password_with_a_query_or_fragment_mark_is_removed_whole() {
+        for url in [
+            "https://user:p#ss@example.test/tool.tgz",
+            "https://user:p?ss@example.test/tool.tgz",
+            "https://user:p#s?s@example.test/tool.tgz",
+            "https://${X:+user:pass@}example.test/tool.tgz",
+            "https://${USER}:${X:+p@ss}@example.test/tool.tgz",
+        ] {
+            assert_eq!(shown_url(url), "https://example.test/tool.tgz", "{url}");
+        }
+    }
+
+    #[test]
+    fn an_at_sign_in_the_path_or_a_plain_variable_host_is_kept() {
+        assert_eq!(
+            shown_url("https://registry.example.test/@scope/pkg-1.0.0.tgz"),
+            "https://registry.example.test/@scope/pkg-1.0.0.tgz"
+        );
+        assert_eq!(
+            shown_url("https://${MIRROR}/tool/1.0.0/tool.tgz"),
+            "https://${MIRROR}/tool/1.0.0/tool.tgz"
+        );
+        assert_eq!(shown_url("https://example.test"), "https://example.test");
     }
 
     #[test]

@@ -39,6 +39,21 @@ fn a_url_without_a_path_is_named_by_its_host_never_its_credentials() {
 }
 
 #[test]
+fn a_password_holding_a_query_or_fragment_mark_never_reaches_the_extraction() {
+    let extraction = extraction(
+        "FROM alpine:3.20\nRUN curl -fsSLO 'https://reader:fixture#password@example.test/tool/1.0.0/tool.tgz'\n\
+         ADD https://reader:fixture?password@example.test/helper/2.0.0/helper.sh /opt/helper.sh\n\
+         RUN curl -fsSLO 'https://${X:+reader:fixture-password@}example.test/cli/3.0.0/cli.tgz'\n",
+    );
+    let text = extraction.to_string();
+    assert!(!text.contains("fixture"), "{text}");
+    assert!(!text.contains("reader"), "{text}");
+    let mut names: Vec<String> = downloads(&extraction).into_iter().map(|(_, name)| name).collect();
+    names.sort();
+    assert_eq!(names, ["cli", "helper", "tool"]);
+}
+
+#[test]
 fn a_url_without_a_file_is_named_by_the_file_it_writes() {
     let extraction = extraction(
         "FROM alpine:3.20\nRUN curl -fsSL 'https://reader:fixture-password@example.test/' -o /tmp/tool-1.2.3.tgz\n\

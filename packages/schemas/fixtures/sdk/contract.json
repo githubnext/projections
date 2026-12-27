@@ -9,6 +9,7 @@
     {"language":"dotnet","title":"C#"},
     {"language":"java","title":"Java"},
     {"language":"swift","title":"Swift"},
+    {"language":"elixir","title":"Elixir"},
     {"language":"php","title":"PHP"}
   ],
   "constants": [
@@ -365,6 +366,7 @@
         "dotnet": ["Request.ReadStdin()","Request.Read()"],
         "java": ["Request.readStdin()","Request.read()"],
         "swift": ["Request.readStandardInput()"],
+        "elixir": ["Request.read_stdin!()","Request.read!()"],
         "php": ["Request::readStdin()","Request::read()"]
       }
     },
@@ -378,6 +380,7 @@
         "dotnet": ["Request.Root"],
         "java": ["Request.root()"],
         "swift": ["Request.root"],
+        "elixir": ["Request.root()"],
         "php": ["Request::root()"]
       }
     },
@@ -391,6 +394,7 @@
         "dotnet": ["Request.RepositoryRoot"],
         "java": ["Request.repositoryRoot()"],
         "swift": ["Request.repositoryRoot"],
+        "elixir": ["Request.repository_root()"],
         "php": ["Request::repositoryRoot()"]
       }
     },
@@ -404,6 +408,7 @@
         "dotnet": ["Request.Project"],
         "java": ["Request.project()"],
         "swift": ["Request.project"],
+        "elixir": ["Request.project()"],
         "php": ["Request::project()"]
       }
     },
@@ -417,6 +422,7 @@
         "dotnet": ["Request.Files()"],
         "java": ["Request.files()"],
         "swift": ["Request.files()"],
+        "elixir": ["Request.files()"],
         "php": ["Request::files()"]
       }
     },
@@ -430,6 +436,7 @@
         "dotnet": ["Request.Definition"],
         "java": ["Request.definition()"],
         "swift": ["Request.definition"],
+        "elixir": ["Request.definition()"],
         "php": ["Request::definition()"]
       }
     },
@@ -443,6 +450,7 @@
         "dotnet": ["Request.Inputs"],
         "java": ["Request.inputs()"],
         "swift": ["Request.inputs"],
+        "elixir": ["Request.inputs()"],
         "php": ["Request::inputs()"]
       }
     },
@@ -456,6 +464,7 @@
         "dotnet": ["Request.Checkout"],
         "java": ["Request.checkout()"],
         "swift": ["Request.checkout"],
+        "elixir": ["Request.checkout()"],
         "php": ["Request::checkout()"]
       }
     },
@@ -469,6 +478,7 @@
         "dotnet": ["Request.CacheDirectory"],
         "java": ["Request.cacheDirectory()"],
         "swift": ["Request.cacheDirectory"],
+        "elixir": ["Request.cache_directory()"],
         "php": ["Request::cacheDirectory()"]
       }
     },
@@ -482,6 +492,7 @@
         "dotnet": ["Request.Trusted"],
         "java": ["Request.trusted()"],
         "swift": ["Request.trusted"],
+        "elixir": ["Request.trusted?()"],
         "php": ["Request::trusted()"]
       }
     },
@@ -495,6 +506,7 @@
         "dotnet": ["Request.Run()"],
         "java": ["Request.run()","ToolCommand"],
         "swift": ["Request.run()","ToolCommand"],
+        "elixir": ["Request.run()"],
         "php": ["Request::run()"]
       }
     },
@@ -508,6 +520,7 @@
         "dotnet": ["Request.SubjectExists()"],
         "java": ["Request.subjectExists()"],
         "swift": ["Request.subjectExists()"],
+        "elixir": ["Request.subject_exists?()"],
         "php": ["Request::subjectExists()"]
       }
     },
@@ -521,6 +534,7 @@
         "dotnet": ["Request.SubjectMatches()"],
         "java": ["Request.subjectMatches()"],
         "swift": ["Request.subjectMatches()"],
+        "elixir": ["Request.subject_matches?()"],
         "php": ["Request::subjectMatches()"]
       }
     },
@@ -534,6 +548,7 @@
         "dotnet": ["Request.Finish()"],
         "java": ["Request.finish()"],
         "swift": ["Request.finish()"],
+        "elixir": ["Request.finish()"],
         "php": ["Request::finish()"]
       }
     },
@@ -547,6 +562,7 @@
         "dotnet": ["Request.Finish()"],
         "java": ["Request.finish()"],
         "swift": ["Request.finish()"],
+        "elixir": ["Request.finish()"],
         "php": ["Request::finish()"]
       }
     },
@@ -560,6 +576,7 @@
         "dotnet": ["Request.Write()"],
         "java": ["Request.write()"],
         "swift": ["Request.encode()"],
+        "elixir": ["Request.write()"],
         "php": ["Request::write()"]
       }
     },
@@ -573,6 +590,7 @@
         "dotnet": ["Extractor.Run()","Extractor.RunAsync()"],
         "java": ["Extractor.run()"],
         "swift": ["Extractor.run()"],
+        "elixir": ["Extractor.run()"],
         "php": ["Extractor::run()"]
       }
     },
@@ -588,6 +606,7 @@
         "dotnet": ["Presentation"],
         "java": ["Presentation"],
         "swift": ["Presentation"],
+        "elixir": ["Presentation"],
         "php": ["Presentation"]
       }
     },
@@ -601,6 +620,7 @@
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": {"gap":"not yet: the generated-values tier comes next"},
         "php": ["Basis::of()"]
       }
     },
@@ -614,6 +634,7 @@
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": {"gap":"not yet: the generated-values tier comes next"},
         "php": ["Basis::digest()"]
       }
     },
@@ -627,6 +648,7 @@
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": {"gap":"not yet: the generated-values tier comes next"},
         "php": ["Generations::read()"]
       }
     },
@@ -640,6 +662,7 @@
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": {"gap":"not yet: the generated-values tier comes next"},
         "php": ["Generations::generate()"]
       }
     },
@@ -653,6 +676,7 @@
         "dotnet": ["CanonicalJson.Write()"],
         "java": ["CanonicalJson.write()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": {"gap":"not yet: the generated-values tier comes next"},
         "php": ["CanonicalJson::encode()"]
       }
     },
@@ -667,6 +691,7 @@
         "dotnet": ["Written"],
         "java": ["Written"],
         "swift": ["Written"],
+        "elixir": ["Written"],
         "php": ["Written"]
       }
     },
@@ -680,6 +705,7 @@
         "dotnet": ["Written.Text()"],
         "java": ["Written.text()"],
         "swift": ["Written.text()"],
+        "elixir": ["Written.text()"],
         "php": ["Written::text()"]
       }
     },
@@ -693,6 +719,7 @@
         "dotnet": ["Pipeline"],
         "java": ["Pipeline"],
         "swift": ["Pipeline"],
+        "elixir": ["Pipeline"],
         "php": ["Pipeline"]
       }
     },
@@ -706,6 +733,7 @@
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
         "swift": {"gap":"not yet: the pipeline tier comes next"},
+        "elixir": {"gap":"not yet: the pipeline tier comes next"},
         "php": ["Preservation::compose()"]
       }
     },
@@ -719,6 +747,7 @@
         "dotnet": ["Request.Warn()"],
         "java": ["Request.warn()"],
         "swift": ["Request.warn()"],
+        "elixir": ["Request.warn()"],
         "php": ["Request::warn()"]
       }
     },
@@ -732,6 +761,7 @@
         "dotnet": ["Diagnostic"],
         "java": ["Diagnostic"],
         "swift": ["Diagnostic"],
+        "elixir": ["Diagnostic"],
         "php": ["Diagnostic"]
       }
     },
@@ -746,6 +776,7 @@
         "dotnet": ["Extractor.Log()"],
         "java": ["Extractor.log()"],
         "swift": ["Extractor.log()"],
+        "elixir": ["Extractor.log()"],
         "php": ["Extractor::log()"]
       }
     },
@@ -759,6 +790,7 @@
         "dotnet": ["Extractor.Fail()"],
         "java": ["Extractor.fail()"],
         "swift": ["Extractor.fail()"],
+        "elixir": ["Extractor.fail()"],
         "php": ["Extractor::fail()"]
       }
     },
@@ -772,6 +804,7 @@
         "dotnet": ["ExtractorFailedException"],
         "java": ["ExtractorFailedException"],
         "swift": ["ExtractorFailure"],
+        "elixir": ["ExtractorFailedError"],
         "php": ["ExtractorFailedException"]
       }
     },
@@ -785,6 +818,7 @@
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": {"gap":"not yet: the tokens tier comes next"},
         "php": ["Request::estimateTokens()"]
       }
     },
@@ -798,6 +832,7 @@
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": {"gap":"not yet: the tokens tier comes next"},
         "php": ["Tokens::estimate()"]
       }
     },
@@ -811,6 +846,7 @@
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": {"gap":"not yet: the tokens tier comes next"},
         "php": ["Tokens::estimators()"]
       }
     }

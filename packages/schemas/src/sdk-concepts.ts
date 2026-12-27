@@ -291,6 +291,17 @@ export const sdkConcepts: readonly SdkConcept[] = [
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
   {
+    concept: "Write to the run's log",
+    cells: {
+      typescript: ['log()'],
+      python: ['log()'],
+      rust: {gap: "`eprintln!` writes to stderr, the run's log"},
+      go: ['Log'],
+      dotnet: ['Extractor.Log()'],
+      java: ['Extractor.log()'],
+    },
+  },
+  {
     concept: 'Report a failure',
     cells: {
       typescript: ['fail()'],

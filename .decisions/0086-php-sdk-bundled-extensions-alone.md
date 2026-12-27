@@ -23,6 +23,8 @@ keywords:
   - json_decode
   - stdClass
   - Laravel
+  - fstat
+  - inode
 paths:
   - 'packages/extractors/sdk-php/**'
   - '.sdks/php.yaml'
@@ -87,9 +89,13 @@ names follow PHP's idioms where they differ from the other SDKs':
   PHP.
 - PHP has no error that holds several, so the conformance cases that need one
   are declared gaps, as they are for Java.
-- PHP can't open a file relative to a directory without following a link, so
-  reading a revision's files needs the runner's help or a check that fails
-  closed; the paths tier decides which.
+- PHP can't open a file relative to a held directory without following a link
+  ([0073](0073-reads-open-relative-to-each-directory.md)), so a read checks each
+  component with `lstat`, opens the file, and reads it only when `fstat` says
+  the file it opened is the one it checked (its device and inode). A component
+  swapped for a link in between reaches another file, which is refused; a
+  directory swapped and swapped back can at most refuse a read, never redirect
+  one. Where the platform gives no inode, a read is refused.
 
 ## Rejected alternatives
 
@@ -99,5 +105,7 @@ names follow PHP's idioms where they differ from the other SDKs':
   they lose `{}`, and nothing tells an editor or a reader their fields.
 - A JSON library or PHPUnit from Packagist: a dependency for every team, from a
   registry our builds don't reach.
+- `openat` through the FFI extension: often missing or disabled, so it would be
+  a dependency in all but name.
 - Mirroring .NET's or Java's names exactly (`Request.Root`, `Summaries.SDK`):
   they aren't PHP's case.

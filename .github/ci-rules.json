@@ -182,7 +182,7 @@
       }
     },
     "platform-dependent": {
-      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths, Java's spring and jpa libraries (tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java and PHP SDKs' processes, tools and paths, Java's spring and jpa libraries (tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {
@@ -214,6 +214,8 @@
               "packages/extractors/sdk-java/spring/src/**",
               "packages/extractors/sdk-java/jpa/src/**",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
+              "packages/extractors/sdk-php/src/**",
+              "packages/extractors/sdk-php/tests/**",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",

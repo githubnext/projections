@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GitHubNext\Projections\Extractor\Tests;
+
+use GitHubNext\Projections\Extractor\ExtractorInputException;
+use GitHubNext\Projections\Extractor\Json;
+use GitHubNext\Projections\Extractor\Request;
+use GitHubNext\Projections\Extractor\Testing\Fixtures;
+
+/** Reading the revision's files: within the repository and its scope, never through a link, and only its own files. */
+final class PathsTest
+{
+    private string $root;
+
+    public function __construct()
+    {
+        $this->root = sys_get_temp_dir() . '/projections-php-paths-' . bin2hex(random_bytes(6));
+        mkdir("{$this->root}/app/src", 0o777, true);
+        mkdir("{$this->root}/outside");
+        file_put_contents("{$this->root}/app/composer.json", '{"name": "a/b"}');
+        file_put_contents("{$this->root}/app/src/App.php", "<?php\n");
+        file_put_contents("{$this->root}/outside/secret.txt", 'secret');
+        if (PHP_OS_FAMILY !== 'Windows') {
+            symlink("{$this->root}/outside", "{$this->root}/app/linked");
+            symlink("{$this->root}/outside/secret.txt", "{$this->root}/app/secret.txt");
+        }
+    }
+
+    public function __destruct()
+    {
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->root, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($files as $file) {
+            if ($file->isLink() || !$file->isDir()) {
+                unlink($file->getPathname());
+            } else {
+                rmdir($file->getPathname());
+            }
+        }
+        rmdir($this->root);
+    }
+
+    /** A request for the project `app`, its scope `scope` when there is one. */
+    private function request(?array $scope = null): Request
+    {
+        return Request::read(Json::encode([
+            'protocolVersion' => 0,
+            'projection' => ['id' => 'paths', 'definition' => ['id' => 'paths']],
+            'repository' => [
+                'mode' => 'materialized',
+                'root' => $this->root,
+                'project' => 'app',
+                'revision' => ['kind' => 'commit', 'ref' => 'HEAD', 'commit' => str_repeat('0', 40), 'dirty' => false],
+                ...($scope === null ? [] : ['scope' => $scope]),
+            ],
+            'capabilities' => ['trusted' => false, 'network' => false],
+        ]));
+    }
+
+    public function testItReadsTheProjectsFilesByTheirProjectRelativePaths(): void
+    {
+        Assert::same("<?php\n", $this->request()->readText('./src/../src/App.php'));
+        Assert::same('app/src/App.php', $this->request()->repositoryPath('src/App.php'));
+        Assert::same(['composer.json', 'src/App.php'], array_values(array_diff(Fixtures::request("{$this->root}/app")->files(), ['linked', 'secret.txt'])));
+    }
+
+    public function testAPathLeavingTheRepositoryOrItsScopeIsRefused(): void
+    {
+        Assert::throws(ExtractorInputException::class, 'Path must stay within the repository: ../../etc/passwd', fn () => $this->request()->readBytes('../../etc/passwd'));
+        Assert::throws(ExtractorInputException::class, 'Path must stay within the repository: /etc/passwd', fn () => $this->request()->readBytes('/etc/passwd'));
+        Assert::throws(
+            ExtractorInputException::class,
+            "The extractor read app/composer.json, outside its declared scope (app/src); declare it in the definition's scope",
+            fn () => $this->request(['app/src'])->readBytes('composer.json'),
+        );
+        Assert::same("<?php\n", $this->request(['app/src'])->readText('src/App.php'));
+    }
+
+    public function testAFileOverItsBoundOrNotTheRevisionsIsRefused(): void
+    {
+        Assert::throws(\RuntimeException::class, '…', fn () => $this->request()->readBytes('composer.json', 4));
+        Assert::throws(ExtractorInputException::class, 'Cannot access extractor input app/missing.php', fn () => $this->request()->readBytes('missing.php'));
+    }
+
+    public function testALinkIsNeverFollowed(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+        Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/linked/secret.txt', fn () => $this->request()->readBytes('linked/secret.txt'));
+        Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/secret.txt', fn () => $this->request()->readBytes('secret.txt'));
+        Assert::same(true, in_array('secret.txt', $this->request()->files(), true), 'a link is listed, as Git lists it');
+    }
+}

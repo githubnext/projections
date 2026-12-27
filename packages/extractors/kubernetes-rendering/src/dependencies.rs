@@ -41,6 +41,12 @@ impl Dependency {
         self.repository.starts_with(LOCAL_SCHEME)
     }
 
+    /// Where it is, as `helm dependency build` reads it: its repository without one `file://`, as Helm strips only one
+    /// (`file://file://../common` is `file://../common`, under the chart's directory).
+    pub(crate) fn local_path(&self) -> &str {
+        self.repository.strip_prefix(LOCAL_SCHEME).unwrap_or(&self.repository)
+    }
+
     /// Whether `helm dependency build` can get it: from a repository it names by URL, or a directory. One that names
     /// none, or names a repository by the alias `helm repo add` gave it (`@stable`, `alias:stable`), it can't.
     pub fn fetchable(&self) -> bool {
@@ -277,7 +283,8 @@ pub fn needs(directory: &Path) -> Needs {
     let vendored = vendored(directory, &names);
     let mut needs = Needs {
         // A lock that leaves one out, as a stale one does, pins none of them as far as fetching goes.
-        locked: locked.is_some() && pins.iter().all(Option::is_some),
+        // One whose version is left out or empty pins nothing, as Helm then takes any version.
+        locked: locked.is_some() && pins.iter().all(|pin| pin.is_some_and(|pin| !pin.version.trim().is_empty())),
         ..Needs::default()
     };
     for (mut dependency, pin) in listing.clone().into_iter().zip(pins) {
@@ -493,5 +500,8 @@ mod tests {
         assert!(!partly.locked);
         assert_eq!(partly.absent[0].version, "6.4.1", "what it pins is still the version looked for");
         assert!(!needs(&chart_of(&[("Chart.yaml", CHART), ("Chart.lock", "dependencies: []\n")]).0).locked);
+        // Helm takes any version for one the lock gives none.
+        let unversioned = LOCK.replace("version: 6.4.1", "version: \"\"");
+        assert!(!needs(&chart_of(&[("Chart.yaml", CHART), ("Chart.lock", &unversioned)]).0).locked);
     }
 }

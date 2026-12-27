@@ -1,6 +1,6 @@
 //! Where building a chart's dependencies may read and write: only inside the repository.
 
-use crate::dependencies::{self, Dependency};
+use crate::dependencies::Dependency;
 use projections_extractor_sdk::Context;
 use std::path::Path;
 
@@ -18,7 +18,7 @@ const MOST_CHECKED_ENTRIES: usize = 10_000;
 /// The repository's root and where the local dependency `dependency` of the chart at `relative` (`file://../common`)
 /// is under it: `None` for an absolute path (`file:///srv/common`, `file://C:/common`) or one that leaves it.
 fn place(cx: &Context, relative: &str, dependency: &Dependency) -> Option<(std::path::PathBuf, std::path::PathBuf)> {
-    let path = dependency.repository.trim_start_matches(dependencies::LOCAL_SCHEME);
+    let path = dependency.local_path();
     let drive = path.as_bytes().get(1) == Some(&b':');
     if path.starts_with(['/', '\\']) || drive {
         return None;

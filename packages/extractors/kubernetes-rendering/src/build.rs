@@ -2,7 +2,7 @@
 //! copy of the chart, and only with the network the run allows ([`dependencies`]).
 
 use crate::bounds;
-use crate::dependencies::{self, Dependency, needs};
+use crate::dependencies::{Dependency, needs};
 use crate::failure::{self, failing};
 use crate::{Built, Chart, Fetching, HELM_HOMES, run_tool};
 use anyhow::{Context as _, Result, anyhow};
@@ -214,7 +214,7 @@ fn copied(cx: &Context, relative: &str, listed: &[Dependency], values: &[String]
     let chart = within_chart(project, relative);
     copy_tree(root, &copy.0, &chart)?;
     for dependency in listed.iter().filter(|dependency| dependency.local()) {
-        let path = dependency.repository.trim_start_matches(dependencies::LOCAL_SCHEME);
+        let path = dependency.local_path();
         // One outside the repository isn't copied, and `helm dependency build` says it is missing.
         if let Some(local) = joined(&chart, path) {
             copy_tree(root, &copy.0, &local)?;
@@ -403,6 +403,10 @@ mod tests {
         {
             std::os::unix::fs::symlink("/etc", root.0.join("charts/linked")).unwrap();
             assert!(!crate::bounds::in_repository(&cx, "charts/app", &local("file://../linked")));
+            // Helm strips one `file://`, so this one is `charts/app/escape`, which leads out, not an absent `charts/escape`.
+            fs::create_dir_all(root.0.join("charts/app")).unwrap();
+            std::os::unix::fs::symlink("/etc", root.0.join("charts/app/escape")).unwrap();
+            assert!(!crate::bounds::in_repository(&cx, "charts/app", &local("file://file://../escape")));
             // Inside it, its contents may not lead out either, through a link to a directory of the repository too.
             assert!(!crate::bounds::links_out(&cx, "charts/app", &local("file://../common")));
             fs::create_dir_all(root.0.join("shared")).unwrap();

@@ -31,6 +31,21 @@ for (const name of required) {
   if (!['dotnet', 'go', 'java', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
 }
 
+/** The oldest JDK spring-di's program runs on: the Java SDK's floor. */
+const JAVA_FLOOR = 17
+
+/**
+ * The feature release of the `java` in `directory` (`17` for `17.0.2`, `8` for `1.8.0`), or null when it doesn't run,
+ * as macOS's `/usr/bin/java` stub doesn't without a JDK.
+ */
+function javaFeature(directory) {
+  const result = spawnSync(path.join(directory, `java${exe}`), ['-version'], {encoding: 'utf8'})
+  const version = /version "(\d+)(?:\.(\d+))?/u.exec(result.stderr ?? '')
+  if (result.status !== 0 || !version) return null
+  else if (version[1] === '1') return Number(version[2])
+  else return Number(version[1])
+}
+
 /** The first executable named `name` on the caller's PATH. */
 function find(name) {
   for (const directory of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
@@ -295,7 +310,10 @@ try {
 
   // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build.
   const javaDirectory = await toolDirectory('java')
+  const javaRelease = javaDirectory && javaFeature(javaDirectory)
   if (!javaDirectory) skip('java', 'java is not on PATH')
+  else if (!javaRelease) skip('java', `${path.join(javaDirectory, 'java')} doesn't run`)
+  else if (javaRelease < JAVA_FLOOR) skip('java', `java is ${javaRelease}, and spring-di needs a JDK ${JAVA_FLOOR} or newer`)
   else {
     await mkdir(path.join(repo, 'spring'), {recursive: true})
     await writeFile(path.join(repo, 'spring/README.md'), '# Not a build\n')

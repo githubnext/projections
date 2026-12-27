@@ -79,9 +79,45 @@ fn a_long_value_copied_line_after_line_is_skipped_past_the_file_limit() {
     let limitations = limitations(&extraction);
     let past = format!("whose variables expand past the {MAX_FILE_EXPANDED} bytes a file's may expand to in all");
     let skipped: Vec<&String> = limitations.iter().filter(|note| note.contains(&past)).collect();
-    assert!(skipped.first().is_some_and(|note| note.starts_with("Skipped the ENV on line ")), "{limitations:#?}");
-    assert!(limitations.iter().any(|note| note.starts_with("Skipped ") && note.ends_with(" more.")), "{limitations:#?}");
+    assert!(
+        skipped.first().is_some_and(|note| note.starts_with("Skipped the ENV on line ")),
+        "{limitations:#?}"
+    );
+    assert!(
+        limitations
+            .iter()
+            .any(|note| note.starts_with("Skipped ") && note.ends_with(" more.")),
+        "{limitations:#?}"
+    );
     let text = extraction.to_string();
     assert!(!text.contains("fixture-secret"), "never quoted");
     assert!(text.contains("package:Dockerfile#alpine/apk/curl"), "what adds nothing still reads");
+}
+
+#[test]
+fn env_inherited_stage_after_stage_is_skipped_past_the_file_limit() {
+    let mut text = String::from("FROM alpine:3.20 AS s0\nARG A=fixture-secret-0123456789\n");
+    for _ in 0..11 {
+        text.push_str("ARG A=\"${A}${A}\"\n");
+    }
+    text.push_str("ENV A=$A\n");
+    // Each stage built on the one before copies its 60 KiB of ENV; 200 of them would hold 12 MiB.
+    for n in 1..200 {
+        text.push_str(&format!("FROM s{} AS s{n}\n", n - 1));
+    }
+    text.push_str("RUN apk add curl\n");
+    let started = Instant::now();
+    let extraction = extraction(&text);
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    let limitations = limitations(&extraction);
+    let past = format!("inherits, past the {MAX_FILE_EXPANDED} bytes a file's variables may expand to in all");
+    assert!(
+        limitations
+            .iter()
+            .any(|note| note.starts_with("Skipped the ENV the FROM on line ") && note.contains(&past)),
+        "{limitations:#?}"
+    );
+    let text = extraction.to_string();
+    assert!(!text.contains("fixture-secret"), "never quoted");
+    assert!(text.contains("package:Dockerfile#s199/apk/curl"), "{text}");
 }

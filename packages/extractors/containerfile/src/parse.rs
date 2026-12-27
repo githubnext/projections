@@ -2,7 +2,7 @@
 //! Nothing runs: variables are expanded only from the defaults the file itself declares (`ARG`, `ENV`), and one it
 //! declares none for stays as written.
 
-use crate::expand::{Budget, Expander, Scope, expand_within};
+use crate::expand::{Budget, Expander, MAX_FILE_EXPANDED, Scope, expand_within};
 use crate::model::{BuildStage, Containerfile, Flag, FromInstruction, ImageReference, Instruction, Variable};
 use crate::shell;
 use anyhow::{Result, anyhow};
@@ -43,17 +43,41 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
     };
     let budget = Budget::new();
     let mut globals = Scope::new();
+    // What is in scope in the stage being read: its ARGs and ENV; and its ENV alone, which a later stage built on it
+    // starts with. `envs` holds each earlier stage's ENV, by index.
     let mut scope = Scope::new();
+    let mut env = Scope::new();
+    let mut envs: Vec<Scope> = vec![];
     let mut cursor = root.walk();
     for node in root.named_children(&mut cursor) {
         match node.kind() {
             "comment" => {}
             "from_instruction" => {
-                scope = Scope::new();
+                if !file.stages.is_empty() {
+                    envs.push(std::mem::take(&mut env));
+                }
                 let (from, spent) = from(node, text, &globals, &budget);
                 if let Some(why) = spent {
                     file.skipped.push(too_long("FROM", from.line, &why));
                 }
+                // A stage built on an earlier one starts with its ENV, as the builder starts it from that stage's
+                // image; its ARGs aren't, each stage declaring its own. The copy draws on the file's budget.
+                if let Some(parent) = builds_on(&file.stages, &from.image) {
+                    let inherited = &envs[parent];
+                    let size = inherited
+                        .iter()
+                        .map(|(name, value)| name.len() + value.as_ref().map_or(0, String::len))
+                        .sum();
+                    if budget.take(size) {
+                        env = inherited.clone();
+                    } else {
+                        file.skipped.push(format!(
+                            "the ENV the FROM on line {} inherits, past the {MAX_FILE_EXPANDED} bytes a file's variables may expand to in all",
+                            from.line
+                        ));
+                    }
+                }
+                scope = env.clone();
                 let name = node.child_by_field_name("as").map(|alias| source(alias, text).to_owned());
                 let index = file.stages.len();
                 file.stages.push(BuildStage {
@@ -75,8 +99,20 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
                 };
                 let mut instruction = instruction(node, text, escape, &scope, &budget, &mut file.skipped);
                 match instruction.keyword.as_str() {
-                    "ARG" => declare(&mut scope, &instruction.variables, Some(&globals)),
-                    "ENV" => declare(&mut scope, &instruction.variables, None),
+                    // ENV wins over an ARG of the same name, whichever comes first, as the builder has it.
+                    "ARG" => {
+                        let args: Vec<Variable> = instruction
+                            .variables
+                            .iter()
+                            .filter(|arg| !env.contains_key(&arg.name))
+                            .cloned()
+                            .collect();
+                        declare(&mut scope, &args, Some(&globals));
+                    }
+                    "ENV" => {
+                        declare(&mut scope, &instruction.variables, None);
+                        declare(&mut env, &instruction.variables, None);
+                    }
                     "RUN" => {
                         let script = run_script(node, text, escape);
                         let expander = Expander::new(&scope, &budget);
@@ -275,6 +311,15 @@ fn joined(written: &str, escape: char) -> String {
         continuing = line.trim_end().ends_with(escape);
     }
     out.trim_end().to_owned()
+}
+
+/// The index of the earlier stage `image` names, if it names one: by its name, whatever its case, with no tag or
+/// digest, as [`crate::recognizers::base_images`] reads it.
+fn builds_on(earlier: &[BuildStage], image: &ImageReference) -> Option<usize> {
+    if image.tag.is_some() || image.digest.is_some() {
+        return None;
+    }
+    earlier.iter().find(|stage| stage.is_named(&image.name)).map(|stage| stage.index)
 }
 
 /// Declares `variables` in `scope`: an `ARG` without a default takes the global one's (`globals`), if there is one.

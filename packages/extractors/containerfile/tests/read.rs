@@ -392,3 +392,69 @@ fn exec_form_and_powershell_runs_are_a_limitation_not_a_download() {
     let limitations = extraction["metadata"]["limitations"].to_string();
     assert!(limitations.contains("exec form"), "{limitations}");
 }
+
+/// The IDs of the packages in `extraction`.
+fn packages(extraction: &Value) -> Vec<String> {
+    let entities = extraction["entities"].as_array().unwrap().iter();
+    entities
+        .filter(|entity| entity["kind"] == "package")
+        .map(|entity| entity["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_stage_built_on_an_earlier_one_starts_with_its_env_along_the_chain() {
+    let text = "FROM alpine:3.20 AS base\nENV DEPS=\"curl jq\"\nENV TOOL=git\n\
+                FROM base AS tools\nRUN apk add $DEPS\n\
+                FROM tools AS final\nENV TOOL=make\nRUN apk add $DEPS $TOOL\n";
+    let packages = packages(&extraction(text));
+    for id in [
+        "package:Dockerfile#tools/apk/curl",
+        "package:Dockerfile#tools/apk/jq",
+        "package:Dockerfile#final/apk/curl",
+        "package:Dockerfile#final/apk/jq",
+        "package:Dockerfile#final/apk/make",
+    ] {
+        assert!(packages.contains(&id.to_owned()), "no {id} in {packages:#?}");
+    }
+    assert!(!packages.iter().any(|id| id.ends_with("/git")), "{packages:#?}");
+}
+
+#[test]
+fn a_stage_built_on_an_earlier_one_declares_its_own_args() {
+    let text = "ARG GLOBAL=make\nFROM alpine:3.20 AS base\nARG TOOL=jq\nARG GLOBAL\n\
+                FROM base AS plain\nRUN apk add $TOOL $GLOBAL\n\
+                FROM base AS redeclared\nARG TOOL=curl\nARG GLOBAL\nRUN apk add $TOOL $GLOBAL\n";
+    let packages = packages(&extraction(text));
+    // Unexpanded, they stay as written.
+    let plain: Vec<&String> = packages.iter().filter(|id| id.starts_with("package:Dockerfile#plain/")).collect();
+    assert_eq!(
+        plain,
+        ["package:Dockerfile#plain/apk/$GLOBAL", "package:Dockerfile#plain/apk/$TOOL"]
+    );
+    assert!(
+        packages.contains(&"package:Dockerfile#redeclared/apk/curl".to_owned()),
+        "{packages:#?}"
+    );
+    assert!(
+        packages.contains(&"package:Dockerfile#redeclared/apk/make".to_owned()),
+        "{packages:#?}"
+    );
+    assert!(!packages.iter().any(|id| id.ends_with("/jq")), "{packages:#?}");
+}
+
+#[test]
+fn env_wins_over_an_arg_of_its_name_and_only_a_stage_built_on_passes_it() {
+    let text = "FROM alpine:3.20 AS base\nENV DEPS=\"curl jq\"\n\
+                FROM base AS child\nARG DEPS=git\nRUN apk add $DEPS\n\
+                FROM alpine:3.20 AS other\nCOPY --from=base /etc /etc\nRUN apk add $DEPS\n\
+                FROM base:1 AS tagged\nRUN apk add $DEPS\n";
+    let packages = packages(&extraction(text));
+    assert!(packages.contains(&"package:Dockerfile#child/apk/curl".to_owned()), "{packages:#?}");
+    assert!(!packages.iter().any(|id| id.ends_with("/git")), "{packages:#?}");
+    assert!(
+        packages.contains(&"package:Dockerfile#other/apk/$DEPS".to_owned())
+            && packages.contains(&"package:Dockerfile#tagged/apk/$DEPS".to_owned()),
+        "a copy or an image of the same name inherits nothing: {packages:#?}"
+    );
+}

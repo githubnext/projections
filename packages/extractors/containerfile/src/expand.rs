@@ -12,8 +12,9 @@ pub(crate) type Scope = BTreeMap<String, Option<String>>;
 /// naming its line.
 pub const MAX_EXPANDED: usize = 64 * 1024;
 
-/// The most the expansions of one file's instructions may add to their text in all, in bytes. Past it, each
-/// instruction that would add more is skipped with a warning naming its line.
+/// The most the expansions of one file's instructions may add to their text in all, in bytes, the `ENV` a stage
+/// copies from the one it is built on included. Past it, each instruction that would add more is skipped with a
+/// warning naming its line.
 pub const MAX_FILE_EXPANDED: usize = 64 * MAX_EXPANDED;
 
 /// What is left of one file's [`MAX_FILE_EXPANDED`] bytes.

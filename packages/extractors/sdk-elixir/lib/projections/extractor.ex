@@ -171,6 +171,8 @@ defmodule Projections.Extractor do
     Exception.format(kind, reason, stacktrace) <> Enum.join(causes)
   rescue
     _ -> FailureSummary.message_of(error)
+  catch
+    _, _ -> FailureSummary.message_of(error)
   end
 
   # `line` bounded as the runner reads an extractor's stderr: a word the cut falls inside is left out, since a URL cut

@@ -38,12 +38,12 @@ defmodule Projections.Schema.Extraction do
     fields: [
       {:protocol_version, "protocolVersion", :value},
       {:schema, "schema", :value},
-      {:vocabularies, "vocabularies", :value},
+      {:vocabularies, "vocabularies", {:list, :value}},
       {:entities, "entities", {:list, Projections.Schema.Entity}},
       {:relationships, "relationships", {:list, Projections.Schema.Relationship}},
       {:volatile, "volatile", {:list, Projections.Schema.Volatile}},
       {:presentation, "presentation", {:list, Projections.Schema.Presentation}},
-      {:missing_inputs, "missingInputs", :value},
+      {:missing_inputs, "missingInputs", {:list, :value}},
       {:presence, "presence", :value},
       {:metadata, "metadata", :value}
     ],

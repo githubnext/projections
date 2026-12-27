@@ -21,7 +21,7 @@ defmodule Projections.Schema.Presentation do
   use Projections.Record,
     fields: [
       {:collection, "collection", :value},
-      {:kinds, "kinds", :value},
+      {:kinds, "kinds", {:list, :value}},
       {:field, "field", :value}
     ],
     required: [:field]

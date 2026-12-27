@@ -45,9 +45,10 @@ module GitHubNext
 
       module_function
 
-      # Records that a pipeline raised `error` for a stage that failed, saying `words`.
+      # Records that a pipeline raised `error` for a stage that failed, saying `words`: a frozen copy, so text added to
+      # the error's message after it was raised never reaches a summary as the pipeline's.
       def stage_failed(error, words)
-        STAGES[error] = words
+        STAGES[error] = words.dup.freeze
       end
 
       # The summary of `error`, as `summaries` (`:sdk` or `:messages`) says.

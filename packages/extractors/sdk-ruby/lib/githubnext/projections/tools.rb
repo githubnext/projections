@@ -19,8 +19,9 @@ module GitHubNext
         super(message)
         @tool = tool
         @purpose = Tools.one_line(purpose)
-        # What a failure's summary says of it: the SDK's words alone.
-        @words = words
+        # What a failure's summary says of it: the SDK's words alone, a frozen copy, so text added to the message the
+        # error was raised with never reaches a summary.
+        @words = words.dup.freeze
       end
     end
 
@@ -352,8 +353,8 @@ module GitHubNext
           stdout_read.close
         end
         _, status = Process.wait2(pid)
-        if output[:counted] > MAX_STDOUT && !threads.last.join(OVERFLOW_GRACE_SECONDS)
-          # A child it started still holds stderr (or stdin): stop reading and writing them rather than wait on it.
+        if output[:counted] > MAX_STDOUT && !threads.all? { |thread| thread.join(OVERFLOW_GRACE_SECONDS) }
+          # A child it started still holds stdin or stderr: stop writing and reading them rather than wait on it.
           [stdin_write, stderr_read].each(&:close)
         end
         threads.first.join

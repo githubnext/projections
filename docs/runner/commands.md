@@ -336,7 +336,10 @@ ASCII art, or symbols that depend on sight. `show` groups entities by kind and
 lists each entity's outgoing relationships beneath it. `compare` prints both
 revisions, the comparator and definition digest, any definition notices, status
 counts, and each step in order with its changes (`Added`, `Removed`, `Changed`,
-`Renamed`, `Split`, `Merged`) and summaries.
+`Renamed`, `Split`, `Merged`) and summaries. Both end with the limitations the
+extractor declares in `metadata.limitations`, such as a dependency list it
+couldn't read, each once: a comparison without changes may only mean that what
+changed wasn't read.
 
 Pass `--json` to print the structured document instead: `projections.extraction`
 (version 0), `projections.comparison` (version 0), or—for `--all` and

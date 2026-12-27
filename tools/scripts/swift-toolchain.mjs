@@ -7,7 +7,17 @@
 //   node tools/scripts/swift-toolchain.mjs --version  print the pinned version
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
-import {appendFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync} from 'node:fs'
+import {
+  appendFileSync,
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {Readable} from 'node:stream'
@@ -18,10 +28,21 @@ const release = `swift-${version}-RELEASE`
 const base = `https://download.swift.org/swift-${version}-release`
 // Computed from swift.org's release files when the version was pinned.
 const archives = {
-  'linux-x64': [`ubuntu2404/${release}/${release}-ubuntu24.04.tar.gz`, 'd43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6'],
-  'linux-arm64': [
+  'linux-x64-ubuntu24.04': [
+    `ubuntu2404/${release}/${release}-ubuntu24.04.tar.gz`,
+    'd43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6',
+  ],
+  'linux-arm64-ubuntu24.04': [
     `ubuntu2404-aarch64/${release}/${release}-ubuntu24.04-aarch64.tar.gz`,
     '7c3c966b31d94e26f526cf47d930b2915f7c1019e1090a84051b02eae689c211',
+  ],
+  'linux-x64-ubuntu26.04': [
+    `ubuntu2604/${release}/${release}-ubuntu26.04.tar.gz`,
+    '4d585ff0964a88f96e9fce4bda9a749b5256533d3353510f6246707099d2db57',
+  ],
+  'linux-arm64-ubuntu26.04': [
+    `ubuntu2604-aarch64/${release}/${release}-ubuntu26.04-aarch64.tar.gz`,
+    '04645491cee39843790ae611ad9d1e91734cd62ab26c3a387963926d704f63a6',
   ],
   darwin: [`xcode/${release}/${release}-osx.pkg`, '8ecb914aee986ea04776d845a1c9409293ff125e212945763bb6890756c005e1'],
   'win32-x64': [`windows10/${release}/${release}-windows10.exe`, 'ead2fd8269437d2fbb993f076f05d04824a93b685f0d290d0cedf4c35a51a525'],
@@ -31,11 +52,23 @@ const archives = {
   ],
 }
 
+/**
+ * This machine's toolchain, as `archives` keys it: on Linux by its Ubuntu release, as swift.org builds one per release,
+ * each linked to that release's libraries.
+ */
+function platform() {
+  if (process.platform === 'darwin') return 'darwin'
+  if (process.platform !== 'linux') return `${process.platform}-${process.arch}`
+  const osRelease = existsSync('/etc/os-release') ? readFileSync('/etc/os-release', 'utf8') : ''
+  const field = name => new RegExp(`^${name}="?([^"\\n]*)"?$`, 'mu').exec(osRelease)?.[1]
+  return `linux-${process.arch}-${field('ID')}${field('VERSION_ID')}`
+}
+
 /** Where the toolchain is installed: the user cache, by version. */
 function cacheDirectory() {
   const cache =
     process.platform === 'darwin' ? join(homedir(), 'Library', 'Caches') : (process.env['XDG_CACHE_HOME'] ?? join(homedir(), '.cache'))
-  return join(cache, 'projections', 'swift', version)
+  return join(cache, 'projections', 'swift', version, platform())
 }
 
 /** The version `swift` reports, when it runs. */
@@ -82,9 +115,10 @@ async function install() {
   const directory = cacheDirectory()
   const installed = existsSync(directory) ? binIn(directory) : undefined
   if (installed) return installed
-  const platform = process.platform === 'darwin' ? 'darwin' : `${process.platform}-${process.arch}`
-  const archive = archives[platform]
-  if (!archive) throw new Error(`No Swift ${version} toolchain is pinned for ${platform}`)
+  const archive = archives[platform()]
+  if (!archive) {
+    throw new Error(`No Swift ${version} toolchain is pinned for ${platform()}; these are: ${Object.keys(archives).join(', ')}`)
+  }
   if (process.platform === 'win32') {
     throw new Error(`Install Swift ${version} on Windows with its installer: ${base}/${archive[0]}`)
   }

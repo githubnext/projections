@@ -1857,6 +1857,14 @@ test("a compact name leads with the declaration's own name, then what contains i
     leaf: '.ctor(String, Int32?)',
     container: 'Redis.RedisResource',
   })
+  // A label that holds its argument list.
+  assert.deepEqual(leafName('Redis.Builder.AddRedis(String, Int32?)', 'AddRedis(String, Int32?)'), {
+    leaf: 'AddRedis(String, Int32?)',
+    container: 'Redis.Builder',
+  })
+  // A label inside a quoted parameter is never where the name splits.
+  assert.deepEqual(leafName('Tools.make("other.make(")', 'make'), {leaf: 'make("other.make(")', container: 'Tools'})
+  assert.equal(leafName('Tools.build("other.make(")', 'make'), undefined)
   // Nothing to split: a top-level name, a label that is the whole name, or one the name doesn't end in.
   assert.equal(leafName('ledgerkit', 'ledgerkit'), undefined)
   assert.equal(leafName('.memo', 'memo'), undefined)

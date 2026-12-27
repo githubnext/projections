@@ -484,14 +484,19 @@ test("a compact name leads with the declaration's own name; cut to one line, wha
         ...declaration(`${container} field${index}`, `field${index}: string`, 'property'),
         label: `field${index}`,
       })),
+      // A name of its own wider than a phone's cell, in one unbreakable segment.
+      {...declaration(`${container} ${'x'.repeat(80)}`, 'long: string', 'property'), label: 'x'.repeat(80)},
     ],
-    Array.from({length: 35}, (_, index) => ({
-      id: `c${index}`,
-      kind: 'contains',
-      from: container,
-      to: `${container} field${index}`,
-      confidence: 'authoritative' as const,
-    })),
+    [
+      ...Array.from({length: 35}, (_, index) => ({
+        id: `c${index}`,
+        kind: 'contains',
+        from: container,
+        to: `${container} field${index}`,
+        confidence: 'authoritative' as const,
+      })),
+      {id: 'long', kind: 'contains', from: container, to: `${container} ${'x'.repeat(80)}`, confidence: 'authoritative' as const},
+    ],
   )
   await page.setViewportSize({width: 1280, height: 900})
   const renderer = await openRenderer(page, {renderer: 'api', extraction: surface})
@@ -527,6 +532,15 @@ test("a compact name leads with the declaration's own name; cut to one line, wha
   const narrow = await parts()
   expect(narrow).toMatchObject({leafWhole: true, containerCut: false, inCell: true})
   expect(narrow.lines).toBeGreaterThan(1)
+  // A name of its own wider than the cell stays inside it (its segment ends in an ellipsis, whole in its title).
+  const long = renderer.frame.locator(`[data-entity-id="${container} ${'x'.repeat(80)}"] .api-leaf-name`)
+  expect(
+    await long.evaluate(element => {
+      const cell = element.closest('.api-declaration-name')?.getBoundingClientRect()
+      const drawn = [element, ...element.querySelectorAll('.api-leaf, .api-leaf .pk-breakable')]
+      return cell ? drawn.every(part => part.getBoundingClientRect().right <= cell.right + 1) : false
+    }),
+  ).toBe(true)
 })
 
 test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {

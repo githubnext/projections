@@ -11,12 +11,30 @@ export interface LeafName {
   container: string
 }
 
-/** Where a declaration's own name starts in its compact name: its label at its end, or before its argument list. */
+/** Where a name's argument list opens: its first `(` outside a quoted string, or -1 when it has none. */
+function argumentsStart(name: string): number {
+  let quote: string | undefined
+  for (let index = 0; index < name.length; index += 1) {
+    const character = name[index]
+    if (quote !== undefined) {
+      if (character === '\\') index += 1
+      else if (character === quote) quote = undefined
+    } else if (character === '"' || character === "'" || character === '`') quote = character
+    else if (character === '(') return index
+  }
+  return -1
+}
+
+/**
+ * Where a declaration's own name starts in its compact name: its label at its end (one that holds its own argument
+ * list too), or just before the argument list an overload's name ends in (`RedisResource..ctor(String, ParameterResource)`), never inside a quoted parameter.
+ */
 function leafStart(name: string, label: string): number | undefined {
-  if (name.endsWith(label)) return name.length - label.length
-  // An overload's name ends in its argument list (`RedisResource..ctor(String, ParameterResource)`).
-  const at = name.lastIndexOf(`${label}(`)
-  if (at >= 0 && name.endsWith(')')) return at
+  const open = argumentsStart(name)
+  const end = name.length - label.length
+  // The label ends the name (an overload's label may hold its own argument list), starting before any argument list.
+  if (name.endsWith(label) && (open < 0 || end <= open)) return end
+  if (open >= 0 && name.endsWith(')') && name.slice(0, open).endsWith(label)) return open - label.length
   return undefined
 }
 

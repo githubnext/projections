@@ -184,8 +184,10 @@
   direction: ltr;
   text-align: left;
 }
-.api-leaf-name > .api-container {
+.api-leaf-name > :is(.api-leaf, .api-container) {
   min-width: 0;
+}
+.api-leaf-name > .api-container {
   color: var(--muted);
   font-weight: var(--projections-font-weight-normal);
 }

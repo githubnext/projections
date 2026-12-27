@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {joinStatusLabels, statusLine, svgStatusWidth} from '../dist/index.js'
-import {ChangeFooter, ChangeGlyph, StatusTab, SvgChangeStatus} from '../dist/react.js'
+import {Badge, ChangeFooter, ChangeGlyph, Chip, StatusTab, SvgChangeStatus} from '../dist/react.js'
 
 const status = props => renderToStaticMarkup(createElement('svg', null, createElement(SvgChangeStatus, {emphasis: 1, y: 30, ...props})))
 const words = markup => [...markup.matchAll(/<text[^>]*>([^<]*)<\/text>/gu)].map(match => match[1])
@@ -211,4 +211,24 @@ test("no status draws more than one icon: parts are joined into one string with 
   assert.deepEqual(statusLine(parts), {status: 'modified', glyph: '~', icon: 'modified', label: 'Moved, minor upgrade and superseded'})
   // A later word keeps an acronym's capitals, and a repeated word is said once.
   assert.equal(joinStatusLabels(['Added', 'MCP tool', 'Added']), 'Added and MCP tool')
+})
+
+test('a badge, a glyph cell and a chip mark the element that holds their status words, so a check reads them in any language', () => {
+  const marked = markup => [...markup.matchAll(/data-change-status="([a-z]+)"[^>]*>([^<]*)/gu)].map(match => [match[1], match[2].trim()])
+  assert.deepEqual(marked(renderToStaticMarkup(createElement(Badge, {status: 'modified', renamed: true}))), [
+    ['renamed', ''],
+    ['modified', ''],
+  ])
+  assert.match(
+    renderToStaticMarkup(createElement(Badge, {status: 'added'})),
+    /data-change-status="added"[^>]*><span class="pk-label">Added</u,
+  )
+  assert.match(
+    renderToStaticMarkup(createElement(ChangeGlyph, {change: {status: 'removed'}, emphasis: 1})),
+    /class="pk-status-text" data-change-status="removed".*<span class="sr-only">Removed<\/span>/u,
+  )
+  assert.match(
+    renderToStaticMarkup(createElement(Chip, {label: 'a', id: 'a', change: 'added'})),
+    /<span class="sr-only" data-change-status="added">Added:/u,
+  )
 })

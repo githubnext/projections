@@ -20,6 +20,11 @@ export function joinStatusLabels(labels: readonly string[]): string {
   return `${[first, ...later.slice(0, -1)].join(', ')} and ${later.at(-1) ?? ''}`
 }
 
+/** Whether `statusLine`'s second argument is the kit's words (`KitMessages`), not an index. */
+function isWords(given: unknown): given is KitMessages {
+  return typeof given === 'object' && given !== null
+}
+
 /**
  * The kit's whole message for `parts` when they are its own renamed and changed parts, worded in `messages`
  * (`status.renamed-and-modified`): never two of its words put together.
@@ -41,7 +46,12 @@ function renamedAnd(parts: readonly StatusPart[], messages: KitMessages): string
  * changed parts in `messages` (the kit's English by default), else every part's words joined (`joinStatusLabels`). It
  * explains the change when any part does. Undefined for none.
  */
-export function statusLine(parts: readonly StatusPart[], messages: KitMessages = kitMessages): StatusPart | undefined {
+export function statusLine(parts: readonly StatusPart[]): StatusPart | undefined
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `statuses.map(statusLine)`
+export function statusLine(parts: readonly StatusPart[], messages: KitMessages): StatusPart | undefined
+export function statusLine(parts: readonly StatusPart[], given?: unknown): StatusPart | undefined {
+  // Passed straight to `Array.map`, it is given the index there, not words: English.
+  const messages = isWords(given) ? given : kitMessages
   const last = parts.at(-1)
   if (last === undefined || parts.length === 1) return last
   else {

@@ -2,7 +2,7 @@
 import {use, useEffect, useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusParts} from '../../emphasis.js'
+import {statusLine, statusParts, type StatusPart} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition} from '../../graph-transition.js'
 import {cardWidthRange, entityKindLine} from '../../card-text.js'
@@ -10,6 +10,7 @@ import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
 import {inKitWords, useKitMessages} from '../messages.js'
+import type {KitMessages} from '../../messages.js'
 import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
@@ -46,6 +47,11 @@ import {isIdenticalGroup} from '../../change-groups/model.js'
 import {DefinedFieldPhrases, useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
+/** A status's parts as the footer draws them, one line in `messages` (`statusLine`), so a card is sized for that line. */
+function drawnLine(parts: readonly StatusPart[], messages: KitMessages): StatusPart[] {
+  const line = statusLine(parts, messages)
+  return line ? [line] : []
+}
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
  * top of what its text needs, even at the widest text width (`cardWidthRange`).
@@ -210,7 +216,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
         // Measured in the words the footer draws.
-        status: inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages),
+        status: drawnLine(inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages), messages),
         statusFit: text.props.statusFit,
         change: row,
         textScale,
@@ -230,7 +236,8 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
     const {kindLine, kindLabel, detail, prose, labelRuns, method, describeStatus} = text.props
     // Measured in the words the footer draws.
-    const status = (row: EntityChange<Entity>) => inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages)
+    const status = (row: EntityChange<Entity>) =>
+      drawnLine(inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages), messages)
     const statusFit = text.props.statusFit
     const rowText = {
       kindLine,

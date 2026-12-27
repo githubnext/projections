@@ -133,6 +133,8 @@ export function Chip({
   const messages = useKitMessages()
   const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus, messages) : undefined
   const said = statusSays ?? (changed ? messages[statusMessageIds[change]] : undefined)
+  // The change it says, which marks its words as status (`data-change-status`) in any language.
+  const saidChange = statusSays && shownStatus ? classifyChange(shownStatus) : change
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
@@ -171,7 +173,11 @@ export function Chip({
           <span className="pk-chip-dot" data-projections-category={category ?? dot} style={{background: dot}} aria-hidden="true" />
         )}
         {signed && <ChangeSign change={change} className="pk-chip-sign" joined={false} />}
-        {said && <span className="sr-only">{said}: </span>}
+        {said && (
+          <span className="sr-only" data-change-status={saidChange}>
+            {`${said}: `}
+          </span>
+        )}
         <span
           className="pk-chip-label pk-label"
           {...(font === 'code' ? identifierAttributes : {})}

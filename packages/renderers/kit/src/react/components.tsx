@@ -38,12 +38,12 @@ export function Badge({
   return (
     <>
       {renamed && (
-        <span className="badge renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
+        <span className="badge renamed" data-change-status="renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
           <span className="pk-label">{messages[statusMessageIds.renamed]}</span>
         </span>
       )}
       {(!renamed || status !== 'unchanged') && (
-        <span className={`badge ${status}`} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
+        <span className={`badge ${status}`} data-change-status={status} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
           <span className="pk-label">{messages[statusMessageIds[status]]}</span>
         </span>
       )}
@@ -120,8 +120,14 @@ export function ChangeGlyph({
   return (
     <span className={`pk-change-glyph${className ? ` ${className}` : ''}`} data-change-footer="" title={words} {...surfaceMark('status')}>
       {line && words && (
-        <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
-          <span className={`pk-status-part ${line.status}`} data-change-status={line.status} aria-hidden="true">
+        <span
+          className="pk-status-text"
+          // Marked where its words are, for assistive technology, beside its icon.
+          data-change-status={line.status}
+          style={{opacity: Math.min(1, emphasis)}}
+          aria-hidden={!isAnnounced(emphasis)}
+        >
+          <span className={`pk-status-part ${line.status}`} aria-hidden="true">
             <Icon name={line.icon} />
           </span>
           <span className="sr-only">{words}</span>

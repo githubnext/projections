@@ -1,7 +1,7 @@
 // The kit's words inside a renderer: the shell provides them, the renderer's replacements (`MountOptions.messages`)
 // applied, and every component reads them here.
 import {createContext, use, type CSSProperties} from 'react'
-import {kitMessages, type KitMessageId, type KitMessages} from '../messages.js'
+import {kitMessageIds, kitMessages, type KitMessageId, type KitMessages} from '../messages.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
 import {wideCharacterAdvance} from '../constants/react.js'
 
@@ -58,13 +58,21 @@ export function statusWordsExtra(messages: KitMessages): number {
   return Math.max(0, longestStatusWord(messages) - longestStatusWord(kitMessages))
 }
 
+/** The IDs of the words a status line may say: every status word but the volatile marker's name. */
+const statusLineIds = kitMessageIds.filter(id => id.startsWith('status.') && id !== 'status.varied-beyond-tolerance')
+
+/** Whether `messages` words a status the kit draws its own way (`status.added`, `status.renamed-and-modified`, …). */
+function ownStatusWords(messages: KitMessages): boolean {
+  return statusLineIds.some(id => messages[id] !== kitMessages[id])
+}
+
 /**
  * What the renderer's root says of its words for status cells: the room they keep beyond the English status words
  * (`--pk-status-extra`, `statusWordsExtra`), and whether the renderer words the kit's words itself (`data-kit-words`),
  * which a table's Change column widens for only so far (status.css).
  */
 export function statusRoom(messages: KitMessages): {style?: CSSProperties & Record<'--pk-status-extra', string>; 'data-kit-words'?: 'own'} {
-  if (messages === kitMessages) return {}
+  if (!ownStatusWords(messages)) return {}
   const extra = statusWordsExtra(messages)
   return {...(extra > 0 ? {style: {'--pk-status-extra': `${extra}ch`}} : {}), 'data-kit-words': 'own'}
 }

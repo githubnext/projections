@@ -193,7 +193,8 @@ export function shownStatusParts(
   const source = worded ?? statusParts(change, messages)
   const line = statusLine(source, messages)
   const all = line ? [line] : []
-  const wraps = source.length > 1 || variedBeyond(change)
+  // A renderer's own words may be wider than the room its holder keeps for a lone English word, so they're kept too.
+  const wraps = source.length > 1 || variedBeyond(change) || messages !== kitMessages
   return {parts: drawn || (reserve && wraps) ? all : [], drawn}
 }
 

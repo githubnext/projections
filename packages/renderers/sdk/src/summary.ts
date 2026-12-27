@@ -109,7 +109,8 @@ export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Sum
   const own = (key: string) => (nouns && typeof nouns === 'object' && Object.hasOwn(nouns, key) ? nouns[key] : undefined)
   const lookup = (count: SummaryCount) =>
     typeof nouns === 'function' ? nouns(count.kind, count.collection) : (own(`${count.collection}:${count.kind}`) ?? own(count.kind))
-  const figures: PlacedFigure<SummaryItem>[] = []
+  // Items are built only for the figures kept: a keyed fact reads every item of its kind.
+  const figures: PlacedFigure<() => SummaryItem>[] = []
   for (const count of counts) {
     const entry = lookup(count)
     if (entry === false || (!isKindCount(entry) && entry?.summary === false) || count.kind.length > rendererLimits.summaryKind) continue
@@ -117,14 +118,17 @@ export function summaryItems(subject: SummarySubject, nouns?: SummaryNouns): Sum
     const noun = words && {singular: clip(words.singular), plural: clip(words.plural)}
     const placed = {count, parent: entry?.parent}
     if (isKindCount(entry) && noun && keyedFactId(count).length <= rendererLimits.summaryKind) {
-      const item = keyedFact(subject, count, entry.distinct, noun)
-      figures.push({...placed, item, group: summaryFigureKey(item), distinct: entry.distinct})
+      const {distinct} = entry
+      const item = () => keyedFact(subject, count, distinct, noun)
+      figures.push({...placed, item, group: summaryFigureKey({type: 'fact', id: keyedFactId(count), count: 0, noun}), distinct})
     } else {
       const item: SummaryItem = {type: 'count', ...count, ...(noun ? {noun} : {})}
-      figures.push({...placed, item, group: summaryFigureKey(item)})
+      figures.push({...placed, item: () => item, group: summaryFigureKey(item)})
     }
   }
-  return subsetOrder(subject, figures).slice(0, rendererLimits.summaryItems)
+  return subsetOrder(subject, figures)
+    .slice(0, rendererLimits.summaryItems)
+    .map(item => item())
 }
 
 /**

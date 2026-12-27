@@ -321,6 +321,41 @@ test('subsets of one parent keep their default order, a subset may have its own,
   )
 })
 
+test('a long chain of parents is placed without overflowing the stack', () => {
+  const length = 20_000
+  const kind = index => `k${String(index).padStart(5, '0')}`
+  const chain = extraction(Array.from({length}, (_, index) => entity(`e${index}`, kind(index))))
+  // Each kind follows the next one, so the last kind leads and the rest follow it in reverse.
+  const placed = summaryItems({mode: 'extraction', extraction: chain}, name => {
+    const index = Number(name.slice(1))
+    return index < length - 1 ? {...noun(name, name), parent: kind(index + 1)} : undefined
+  })
+  assert.deepEqual(
+    placed.map(item => item.kind),
+    Array.from({length: rendererLimits.summaryItems}, (_, at) => kind(length - 1 - at)),
+  )
+})
+
+test('only the kinds the summary keeps are counted by key', () => {
+  const kinds = rendererLimits.summaryItems + 5
+  const kind = index => `kind-${String(index).padStart(2, '0')}`
+  const keyed = extraction(Array.from({length: kinds}, (_, index) => entity(`e${index}`, kind(index))))
+  const read = new Set()
+  const items = summaryItems({mode: 'extraction', extraction: keyed}, name => ({
+    noun: noun(name, name),
+    distinct: item => {
+      read.add(item.kind)
+      return item.id
+    },
+  }))
+  assert.equal(items.length, rendererLimits.summaryItems)
+  assert.deepEqual(
+    [...read].toSorted(),
+    Array.from({length: rendererLimits.summaryItems}, (_, index) => kind(index)),
+  )
+  assert.ok(items.every(item => item.type === 'fact' && item.count === 1))
+})
+
 test('counts the host draws as one figure stay together, and a subset of either follows them', () => {
   const kinds = [
     ...['p1', 'p2', 'p3', 'p4', 'p5', 'p6'].map(id => entity(id, 'public-job')),

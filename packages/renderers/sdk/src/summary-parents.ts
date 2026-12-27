@@ -71,14 +71,19 @@ interface Group<T> {
 function treeOrder<T>(groups: ReadonlyMap<string, Group<T>>): Group<T>[] {
   const links = new Map<string, string>()
   for (const [key, {parent}] of groups) if (parent !== undefined && groups.has(parent)) links.set(key, parent)
+  // Drop the links of every group on a loop, walking each chain once.
+  const done = new Set<string>()
   for (const key of groups.keys()) {
-    const seen = new Set([key])
-    let next = links.get(key)
-    while (next !== undefined && !seen.has(next)) {
-      seen.add(next)
+    const path: string[] = []
+    const onPath = new Map<string, number>()
+    let next: string | undefined = key
+    while (next !== undefined && !done.has(next) && !onPath.has(next)) {
+      onPath.set(next, path.length)
+      path.push(next)
       next = links.get(next)
     }
-    if (next === key) links.delete(key)
+    if (next !== undefined && onPath.has(next)) for (const looped of path.slice(onPath.get(next))) links.delete(looped)
+    for (const walked of path) done.add(walked)
   }
   const children = new Map<string, string[]>()
   for (const [key, parent] of links) {
@@ -86,15 +91,18 @@ function treeOrder<T>(groups: ReadonlyMap<string, Group<T>>): Group<T>[] {
     if (found) found.push(key)
     else children.set(parent, [key])
   }
+  // Depth first with an explicit stack, so a long chain of parents can't overflow the call stack.
   const ordered: Group<T>[] = []
-  const place = (key: string, group: Group<T>) => {
-    ordered.push(group)
-    for (const child of children.get(key) ?? []) {
-      const found = groups.get(child)
-      if (found) place(child, found)
+  for (const root of groups.keys()) {
+    if (links.has(root)) continue
+    const stack = [root]
+    for (let key = stack.pop(); key !== undefined; key = stack.pop()) {
+      const group = groups.get(key)
+      if (!group) continue
+      ordered.push(group)
+      for (const child of (children.get(key) ?? []).toReversed()) stack.push(child)
     }
   }
-  for (const [key, group] of groups) if (!links.has(key)) place(key, group)
   return ordered
 }
 

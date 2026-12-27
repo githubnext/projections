@@ -35,6 +35,11 @@ test("HaloText's halo copies its children drawn only, and the ref stays on the l
   const [haloText, inkText] = HaloText({ref, children: 'docs'}).props.children
   assert.equal(haloText.props.ref, undefined)
   assert.equal(inkText.props.ref, ref)
+  const [haloSpan, inkSpan] = HaloText({children: createElement('tspan', {ref}, 'docs')}).props.children.map(
+    pass => [pass.props.children].flat()[0],
+  )
+  assert.equal(haloSpan.props.ref ?? undefined, undefined, "a child's ref stays off the halo")
+  assert.equal(inkSpan.props.ref, ref)
   const markup = renderToStaticMarkup(
     createElement(
       HaloText,

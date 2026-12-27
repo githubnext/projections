@@ -23,6 +23,9 @@ function reachable(name: string): boolean {
 /** `props` without the ones that make an element reachable (`reachable`), for the halo. */
 const drawnOnly = (props: Record<string, unknown>) => Object.fromEntries(Object.entries(props).filter(([name]) => !reachable(name)))
 
+/** What clears a prop in `cloneElement`: `null` for `ref`, which it keeps when given `undefined`. */
+const clearedValue = (name: string) => (name === 'ref' ? null : undefined)
+
 /** The halo's copy of `children`: each element in it (a `tspan`, a `textPath`) and those inside, without what's `reachable`. */
 function drawnChildren(children: ReactNode): ReactNode {
   return Children.map(children, child => {
@@ -30,7 +33,7 @@ function drawnChildren(children: ReactNode): ReactNode {
     const cleared = Object.fromEntries(
       Object.keys(child.props)
         .filter(reachable)
-        .map(name => [name, undefined]),
+        .map(name => [name, clearedValue(name)]),
     )
     return cloneElement(child, cleared, drawnChildren(child.props.children))
   })

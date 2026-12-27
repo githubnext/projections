@@ -80,11 +80,9 @@ seven need code regularly: the four dependency injection built-ins,
 built-in runs through the extractor protocol in process, each with its own
 version. Then they move out, one at a time, to extractors in their ecosystems:
 the .NET ones first, on the .NET SDK (`net10.0`), from which they require a .NET
-10 runtime; Java (`spring-di`) next; and the Ruby, Elixir, PHP and Swift SDKs
-start now, beside Java, so every built-in that reads an ecosystem's source or
-runs its toolchain moves, none waiting for demand: the repository models the
-architecture contributors should copy
-([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)). GORM
+10 runtime; Java (`spring-di`) next, with the Ruby, Elixir, PHP and Swift SDKs
+beside it. Every built-in that reads an ecosystem's source or runs its toolchain
+moves ([0018](../../../.decisions/0018-integrations-as-extractors.md)). GORM
 moves to the Go SDK, which exists, and Drizzle and NestJS routes to TypeScript.
 Prisma stays bundled: a Prisma 8 project commits its schema as `contract.json`,
 a language-neutral format the Rust built-in reads
@@ -554,9 +552,9 @@ extractor, is removed
 3. **New built-ins start in their ecosystem.** A new built-in for a code
    ecosystem is written on that ecosystem's SDK; while the SDK isn't released,
    it starts with an issue, not a Rust source reader
-   ([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)).
-   Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
-   bundled before this, and moves out to TypeScript
+   ([0018](../../../.decisions/0018-integrations-as-extractors.md)). Drizzle
+   ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
+   bundled, and moves out to TypeScript
    ([#1842](https://github.com/githubnext/projections/pull/1842)).
 
 [The problem](#the-problem)'s table lists where each built-in is today and where
@@ -1233,7 +1231,7 @@ Until then:
   SDK isn't released yet, they start with an issue, as
   [#1217](https://github.com/githubnext/projections/pull/1217)'s interim
   guidance says, never as a new Rust source reader
-  ([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)).
+  ([0018](../../../.decisions/0018-integrations-as-extractors.md)).
 
 The release that removes one says so as a behavior change, with a migration
 note: the package that replaces it, its stage names beside the Rust ones, and
@@ -1243,9 +1241,7 @@ to add. The extractor's own extraction doesn't change.
 
 How a moved extractor reads its source is its choice: the ecosystem's own tools
 where they exist, or a port of today's Rust reader. The Ruby, Elixir and JPA
-readers are thousands of lines each, so those moves are the largest, but none
-waits for demand: leaving them in Rust would leave contributors a Rust reader to
-extend ([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)).
+readers are thousands of lines each, so those moves are the largest.
 
 **Bundled extractors keep their Rust libraries**: `kubernetes`, `terraform-*`,
 `github-actions`, `openapi`, `arm`, `tetragon`, `graphql`, `sql-ddl`,
@@ -1331,8 +1327,7 @@ no ecosystem language to write them in, and no ecosystem package manager to
 install them with. Their conventions are options, so a team's rare code is a
 local Rust extractor that composes the bundled extractor's stages.
 `aspire-app-model` is the exception: AppHosts are C#, so it moves out to a C#
-extractor
-([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)) and
+extractor ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and
 stays bundled until then.
 
 ### What their conventions look like
@@ -1597,9 +1592,8 @@ What that means for the SDKs:
   (`rails-routes`), **Elixir** (`phoenix-routes`), then **PHP**
   (`laravel-routes`) and, rarely, **Python** (`django-migrations`). That's where
   a team's code conventions concentrate, but it doesn't set the order: every
-  ecosystem's built-ins move, and the Ruby, Elixir, PHP and Swift SDKs start
-  beside Java
-  ([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)).
+  ecosystem's built-ins move, and the Ruby, Elixir, PHP and Swift SDKs come
+  beside Java.
 - When an ecosystem's SDK arrives, its integrations move out to it one at a
   time, schemas and public APIs included, even where their conventions are only
   options: an extractor is written in its ecosystem's language. Configuration's
@@ -1803,10 +1797,9 @@ It comes after phase 1, beside Java:
 Each later SDK repeats phase 1's list: the core and driver, `tools` support, a
 CI job, its extractors, the gate adapter, `.sdks/<language>.yaml`, publishing
 and documentation, with its integrations moving out one at a time. Java is next,
-and the Ruby, Elixir, PHP and Swift SDKs start beside it (2026-12-26). None
-waits for demand: every built-in that reads an ecosystem's source or runs its
-toolchain moves, so the repository shows contributors one model to copy
-([0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)):
+and the Ruby, Elixir, PHP and Swift SDKs come beside it. Every built-in that
+reads an ecosystem's source or runs its toolchain moves to its ecosystem's SDK
+([0018](../../../.decisions/0018-integrations-as-extractors.md)):
 
 1. **Java**: `spring-di`'s helper is already Java, so `spring-beans` moves to a
    Java extractor, with the helper inside it, as `dotnet-services` does, and is
@@ -1902,10 +1895,8 @@ The owner's decisions:
    decision 19 for expressions).
 5. **Migration with no big bang.** Every built-in first runs through the
    protocol in process, with its own version; then they move out, one at a time.
-   Before 1.0, a move may break. A new built-in may start bundled (amended
-   2026-12-26: a new built-in for a code ecosystem starts on that ecosystem's
-   SDK, with an issue first while the SDK isn't released;
-   [0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md)).
+   Before 1.0, a move may break. A new built-in for a code ecosystem starts on
+   that ecosystem's SDK, with an issue first while the SDK isn't released.
 6. **Rust libraries that move** are removed in the release that ships their
    extractor ([built-ins that move out](#built-ins-that-move-out)).
 7. **The held libraries** (`efcore-schema`,
@@ -1930,13 +1921,8 @@ The owner's decisions:
     the Release workflow, built only when each SDK starts.
 13. **Typed Rust.** Generate the typed `schema` module and adopt it
     incrementally: new or touched built-ins use it; no migration all at once.
-14. **The order after .NET** (amended 2026-12-26). Java is next. It said that
-    after Java, demand would decide (issues, discussions, contributors, trials),
-    defaulting to where code is needed most: Ruby and Elixir, then Python and
-    PHP. Amended by
-    [0085](../../../.decisions/0085-every-ecosystem-built-in-moves-now.md): no
-    move waits for demand. The Ruby, Elixir, PHP and Swift SDKs start beside
-    Java, and every built-in that reads an ecosystem's source or runs its
+14. **The order after .NET.** Java is next, with the Ruby, Elixir, PHP and Swift
+    SDKs beside it; every built-in that reads an ecosystem's source or runs its
     toolchain moves to its ecosystem's SDK. Options ship alongside the .NET
     phase.
 15. **A .NET 10 runtime for the .NET extractors.** `dotnet-di`, `efcore-schema`

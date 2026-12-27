@@ -190,6 +190,8 @@ fn masked(versions: &Versions, item: &Value) -> Value {
         return item;
     };
     fields.remove("evidence");
+    // The IDs it claims from the other revision only match it, and a copy's name its version (`package:b@2.1.0`).
+    fields.remove("previousIds");
     let label = fields.get("label").cloned();
     if label.as_ref().is_some_and(|label| {
         label.is_string()

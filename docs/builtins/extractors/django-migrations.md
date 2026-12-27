@@ -1,11 +1,12 @@
 # Django migrations
 
 This extractor replays the migrations a Django project or reusable library
-commits, without running Python, and maps out the tables a new database would
-have: columns with their database types, keys, indexes, constraints, and foreign
-keys. Compared across a pull request, it shows what the change's migrations do
-to your schema: which tables and columns are added, removed or renamed, and how
-types, nullability, constraints, and relations shift.
+commits, reading them as text without importing them, and maps out the tables a
+new database would have: columns with their database types, keys, indexes,
+constraints, and foreign keys. Compared across a pull request, it shows what the
+change's migrations do to your schema: which tables and columns are added,
+removed or renamed, and how types, nullability, constraints, and relations
+shift.
 
 <!-- generated: facts -->
 
@@ -30,10 +31,16 @@ Django. When the project's settings set `AUTH_USER_MODEL`, the proposal sets
 Use this extractor in any Django project or reusable Django library to review
 model changes as an entity-relationship diagram. Every app commits its
 migrations, so the schema is already in the repository: Projections reads it
-without Python, your project's dependencies, its settings or a database, and
-without `--trust`. It runs in seconds, works safely on pull requests from forks,
-and reads any commit in your history, even one whose dependencies no longer
-install.
+without your project's dependencies, its settings or a database, and without
+`--trust`. It runs in seconds, works safely on pull requests from forks, and
+reads any commit in your history, even one whose dependencies no longer install.
+
+It needs Python 3.9 or newer on `PATH`, outside the repository: the built-in is
+a Python program that reads the migrations as text with Python's standard
+library, so you customize it in the language your project already uses. Your CI
+job and your machine have Python already for a Django project; Projections never
+installs it. Earlier releases needed no Python
+([0067](https://github.com/githubnext/projections/pull/1844)).
 
 A library's own apps are read and its test apps left out by default, so the
 diagram shows what the library ships. Use `apps` to choose which apps to read.
@@ -117,13 +124,13 @@ links to nothing.
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`django`](../../../packages/extractors/django/README.md) library. When your
-migrations use operation classes Django doesn't define (your project's own, such
-as one that installs an audit trigger and adds its column, or another
+The built-in is composable: it is composed from the public Python library
+[`projections_django.migrations`](../../../packages/extractors/sdk-python/django/README.md#migrations).
+When your migrations use operation classes Django doesn't define (your project's
+own, such as one that installs an audit trigger and adds its column, or another
 library's), teach the reader each one: say what it does to the schema, usually
-by naming the Django operations it stands for. You write this in a small typed
-program, run as a custom extractor, without forking the built-in; it keeps every
+by naming the Django operations it stands for. You write this in a few lines of
+Python, run as a custom extractor, without forking the built-in; it keeps every
 table, column and key the built-in draws, under the same IDs. See
 [Extending](../../../packages/extractors/django-migrations/README.md#extending).
 

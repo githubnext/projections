@@ -48,7 +48,9 @@ function setting(toml, key) {
         .split('\n')
         .map(item => item.trim())
         .filter(Boolean)
-        .join(' ')}]`,
+        .join(' ')
+        // A multi-line array's last item may end with a comma, as the formatter writes it.
+        .replace(/,$/u, '')}]`,
   )
   return new RegExp(`^${key}\\s*=\\s*(.+?)\\s*$`, 'm').exec(joined)?.[1]
 }

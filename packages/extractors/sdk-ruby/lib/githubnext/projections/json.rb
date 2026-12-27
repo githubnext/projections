@@ -32,9 +32,10 @@ module GitHubNext
 
       module_function
 
-      # The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one.
+      # The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one,
+      # such as a number too large for a double, which JSON's numbers, finite, never are.
       def parse(text)
-        plain(::JSON.parse(text, **STRICT, allow_nan: false, max_nesting: false))
+        finite(plain(::JSON.parse(text, **STRICT, allow_nan: false, max_nesting: false)))
       rescue ::JSON::ParserError, EncodingError => error
         raise ParseError, error.message
       end
@@ -42,6 +43,16 @@ module GitHubNext
       # `value` as compact JSON, as the other SDKs write it.
       def generate(value)
         ::JSON.generate(jsonable(value), allow_nan: false, max_nesting: false)
+      end
+
+      # `value`, failing on a number that isn't finite in it.
+      def finite(value)
+        case value
+        when Hash then value.each_value { |item| finite(item) }
+        when Array then value.each { |item| finite(item) }
+        when Float then raise ParseError, Messages.say(:number_not_finite, value: value.to_s) unless value.finite?
+        end
+        value
       end
 
       # `value` with every object a plain `Hash`: what `parse` gives.

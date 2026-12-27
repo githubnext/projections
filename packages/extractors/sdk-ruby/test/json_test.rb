@@ -10,6 +10,11 @@ class JsonTest < Minitest::Test
     assert_match(/\Aduplicate key "b"/, error.message)
   end
 
+  def test_a_number_too_large_for_a_double_is_refused
+    error = assert_raises(Json::ParseError) { Json.parse('{"value": [1e400]}') }
+    assert_equal "JSON numbers are finite, not Infinity", error.message
+  end
+
   def test_objects_are_plain_hashes
     parsed = Json.parse('{"a": [{"b": 1}]}')
 

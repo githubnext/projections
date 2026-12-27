@@ -101,7 +101,8 @@ module GitHubNext
           end
           index += 1
         end
-        Regexp.new("#{source}\\z")
+        # `.` matches a line feed too, as a file's name may hold one.
+        Regexp.new("#{source}\\z", Regexp::MULTILINE)
       end
 
       private

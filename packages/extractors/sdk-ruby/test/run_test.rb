@@ -85,6 +85,22 @@ class RunTest < Minitest::Test
     assert_equal "", stdout
   end
 
+  def test_a_glob_anchor_matches_a_name_holding_a_line_feed
+    skip "Windows allows no line feed in a file's name" if Gem.win_platform?
+    FileUtils.mkdir_p(File.join(@root, "a\nb"))
+    File.write(File.join(@root, "a\nb/Gemfile"), "")
+
+    assert Fixtures.request(@root).subject_matches?("**/Gemfile")
+  end
+
+  def test_a_stage_failure_is_summarized_whatever_the_error_says_of_its_hash
+    error = Class.new(StandardError) { def hash = raise("no hash") }
+    stage = Projections::Stage.new("bundler/gems") { raise error }
+
+    _, stdout, = Fixtures.run(@root) { Projections::Pipeline.new([stage]).run(Object.new) }
+    assert_match(/\AStage "bundler\/gems" failed/, Projections::Json.parse(stdout)["failure"]["summary"])
+  end
+
   def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
     error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
     assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message

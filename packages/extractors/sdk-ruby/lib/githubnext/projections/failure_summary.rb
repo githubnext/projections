@@ -38,8 +38,9 @@ module GitHubNext
       private_constant :CAUSE, :CLASS, :NAME, :TO_S, :HELD
 
       # The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever
-      # it says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed.
-      STAGES = ObjectSpace::WeakKeyMap.new
+      # it says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed, and
+      # by identity, so no error's own `hash` or `eql?` runs.
+      STAGES = ObjectSpace::WeakMap.new
       private_constant :STAGES
 
       module_function

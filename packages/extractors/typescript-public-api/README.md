@@ -189,12 +189,13 @@ export entities retain `data.contract.native.nominalBrand` and
 member's key as the declaration file writes it (quoted when it isn't an
 identifier, a symbol key in brackets), its own or inherited, and `#private` for
 any number of `#private` members the class declares itself, which declaration
-emit writes as one line (an inherited one is its base's). A consumer's subclass
-that declares a member of one of those names doesn't compile, and code can read
-a `private` member with bracket access, so the names are part of the API;
-private members' types, values and bodies, and `#private` names, never are.
-Protected members remain because they affect subclass consumers. Source evidence
-can change without semantic equality changing.
+emit writes as one line (an inherited one is its base's); two symbol keys that
+print alike are each listed. A consumer's subclass that declares a member of one
+of those names doesn't compile, and code can read a `private` member with
+bracket access, so the names are part of the API; private members' types, values
+and bodies, and `#private` names, never are. Protected members remain because
+they affect subclass consumers. Source evidence can change without semantic
+equality changing.
 
 When the tsconfig a program is read with sets `stripInternal`, what the compiler
 leaves out of the declaration files it emits is left out of the API too, since

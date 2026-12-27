@@ -2192,18 +2192,25 @@ functions:
         holds(d, side[1]): null,
       }, [])
   typescriptPrivateNames:
-    description: "One side's private member names, gained and lost; nothing unless both revisions list them."
+    description: >-
+      One side's private member names, gained and lost, counted: two symbol keys that print alike
+      are two entries. Nothing unless both revisions list them.
     params: ['olds', 'news', 'nominal', 'scope', 'after']
     body: |-
       olds == null || news == null ? []
-        : missing(news, olds).filter(name, nominal || name != '#private').map(name, typescriptPrivateGained(name, scope))
-          + missing(olds, news).filter(name, nominal || name != '#private')
+        : typescriptMore(news, olds).filter(name, nominal || name != '#private').map(name, typescriptPrivateGained(name, scope))
+          + typescriptMore(olds, news).filter(name, nominal || name != '#private')
             .map(name, typescriptPrivateLost(name, scope, typescriptAnswers(after, name, scope)))
+  typescriptMore:
+    description: The entries one list holds more of than another, each once, in order.
+    params: ['items', 'others']
+    body: |-
+      items.distinct().filter(item, size(items.filter(x, x == item)) > size(others.filter(x, x == item)))
   typescriptAnswers:
     description: >-
       What still answers bracket access by a lost private member's name, as its list writes it,
       static or not as `scope` says: a `member` of that name (public or protected, an entity the
-      class contains), an `index` signature whose key accepts any string, or null.
+      class contains), an `index` signature whose key may accept it, or null.
     params: ['d', 'name', 'scope']
     variables:
       - name: members
@@ -2212,23 +2219,27 @@ functions:
             .map(id, decl(lookup[d.side].entities[id], d.side)).filter(m, is(m, 'static') == (scope == 'static '))
     body: |-
       cond({
-        variables.members.exists(m, kind(m) != 'index' && name in [m.item.label, typescriptQuoted(m.item.label)]):
-          'member',
-        variables.members.exists(m, kind(m) == 'index' && typescriptStringIndex(m)): 'index',
+        variables.members.exists(m, kind(m) != 'index' && name in [m.item.label, json(m.item.label)]): 'member',
+        variables.members.exists(m, kind(m) == 'index' && typescriptIndexAccepts(m, name)): 'index',
       }, null)
-  typescriptStringIndex:
+  typescriptIndexAccepts:
     description: >-
-      Whether an index signature's key accepts any string, so it answers bracket access by a
-      member's name: a `number`, symbol or template-pattern key may not.
-    params: ['m']
+      Whether an index signature may answer bracket access by a private member's name, as its list
+      writes it: a symbol key (`[ key ]`) by a `symbol` key, a quoted name (a numeric one among
+      them) by a `string` or `number` key, an identifier by a `string` key; a template-pattern
+      key may, which the rules can't tell.
+    params: ['m', 'name']
+    variables:
+      - name: keys
+        expression: |-
+          facts(m).?signatures.orValue([]).map(s, s.?parameters.orValue([]).map(p,
+            p.?type.?union.orValue([]).map(c, c.?text.orValue('')))).flatten().flatten()
     body: |-
-      facts(m).?signatures.orValue([]).exists(s, s.?parameters.orValue([]).exists(p,
-        p.?type.?union.orValue([]).exists(c, c.?text.orValue('') in ['string', 'any'])))
-  typescriptQuoted:
-    description: A member's label as a quoted key, escaped as JSON escapes a string.
-    params: ['label']
-    body: |-
-      '"' + label.replace('\\', '\\\\').replace('"', '\\"') + '"'
+      variables.keys.exists(k, k == 'any' || k.startsWith('`'))
+      || variables.keys.exists(k, k in cond({
+        name.startsWith('['): ['symbol'],
+        name.startsWith('"'): ['string', 'number'],
+      }, ['string']))
   typescriptPrivateGained:
     params: ['name', 'scope']
     body: |-

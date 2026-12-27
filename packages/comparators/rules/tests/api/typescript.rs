@@ -319,6 +319,9 @@ fn private_member_names_of_nominal_classes() {
             class("Indexed", "class Indexed", named(&["other", "secret"])),
             class("NumberIndexed", "class NumberIndexed", named(&["other", "secret"])),
             class("Inherited", "class Inherited", named(&[])),
+            class("Numeric", "class Numeric", named(&["\"0\"", "other"])),
+            class("Newline", "class Newline", named(&["\"a\\nb\"", "other"])),
+            class("Doubled", "class Doubled", named(&["[ key ]"])),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -359,6 +362,14 @@ fn private_member_names_of_nominal_classes() {
             ),
             // Nominal only by an inherited `#private` member, it declares one of its own.
             class("Inherited", "class Inherited", named(&["#private"])),
+            // A `number` key still answers a numeric name.
+            class("Numeric", "class Numeric", named(&["other"])),
+            member("Numeric.[number]", "Numeric", "member", "[key: number]: unknown", index("number")),
+            // A key escaped as JSON escapes it, a control character too.
+            class("Newline", "class Newline", named(&["other"])),
+            member("Newline.a\nb", "Newline", "member", "\"a\\nb\": string", property(false)),
+            // Two symbol keys that print alike are two entries.
+            class("Doubled", "class Doubled", named(&["[ key ]", "[ key ]"])),
         ],
     );
     assert_eq!(
@@ -404,6 +415,9 @@ fn private_member_names_of_nominal_classes() {
     assert_eq!(verdict(&comparison, "Indexed").0, "unknown");
     assert_eq!(verdict(&comparison, "NumberIndexed").0, "breaking");
     assert_eq!(verdict(&comparison, "Inherited").0, "unknown");
+    assert_eq!(verdict(&comparison, "Numeric").0, "unknown");
+    assert_eq!(verdict(&comparison, "Newline").0, "unknown");
+    assert_eq!(verdict(&comparison, "Doubled").1, ["private-member-added"]);
     assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");
     assert_eq!(verdict(&comparison, "Shadowed").0, "breaking");
     assert_eq!(verdict(&comparison, "Shadowed").1, ["private-member-removed"]);

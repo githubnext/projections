@@ -144,16 +144,18 @@ export function propertyKey(symbol: ts.Symbol): string {
  * The private members a class's declaration file lists, by name, sorted: each `private` member's key as it writes it
  * (`privateKey`), its own or inherited, and `#private` for any number of `#private` members the class declares itself
  * (`owners` are its declarations), which declaration emit writes as that one line; an inherited one is its base's. Only
- * names: a consumer's subclass that declares a member of one of them doesn't compile. `kept` picks the private members
- * to list.
+ * names: a consumer's subclass that declares a member of one of them doesn't compile. Distinct symbol keys that print
+ * alike are each listed. `kept` picks the private members to list.
  */
 export function privateNames(
   properties: readonly ts.Symbol[],
   owners: readonly ts.Node[],
   kept: (symbol: ts.Symbol) => boolean = privateMember,
 ): string[] {
-  const names = properties.filter(kept).flatMap(symbol => privateEntry(symbol, owners))
-  return [...new Set(names)].toSorted()
+  const entries = properties.filter(kept).flatMap(symbol => privateEntry(symbol, owners))
+  // One `#private` for all of them; two symbol keys that print the same stay two entries.
+  const hashes = entries.includes('#private') ? ['#private'] : []
+  return [...hashes, ...entries.filter(entry => entry !== '#private')].toSorted()
 }
 
 /** A private member's entry in its class's list: its key, `#private` for one the class declares, or none. */

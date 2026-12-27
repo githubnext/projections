@@ -807,6 +807,25 @@ test('private and hash-private nominal brands change class APIs, listing private
     ),
   )
   assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '#private', '[ key ]', 'new']})
+  // Two symbol keys that print alike (an inherited `[key]` and its own, of another module's `key`) are two entries, so the
+  // second is a change.
+  const symbols = async (members: string) =>
+    collectTypeScript(
+      await fixture(
+        t,
+        {
+          'one.ts': 'export const key: unique symbol = Symbol();',
+          'two.ts': 'export const key: unique symbol = Symbol();',
+          'base.ts': `import {key} from './one.js'; export class Base { private [key] = 1 }`,
+          'index.ts': `import {key} from './two.js'; import {Base} from './base.js'; export class Token extends Base { ${members} }`,
+        },
+        'typescript-public-api',
+      ),
+    )
+  const single = await symbols('')
+  const double = await symbols('private [key] = 2;')
+  assert.deepEqual(native(token(double)), {nominalBrand: true, privateMembers: ['[ key ]', '[ key ]']})
+  assert.deepEqual([...modifiedLabels(await compareExtractions(single, double), double)], ['Token'])
   // Declaration emit writes `#private;` only in the class that declares them: a class nominal by an inherited one lists
   // none of its own, and gains `#private` when it declares one.
   const inheriting = async (own: string) =>

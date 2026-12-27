@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
 import {comparisonModel} from '@githubnext/projections-renderer-kit'
+import {entityFieldLines} from '../../kit/dist/graph-canvas/presented-lines.js'
 import {parseControls} from '@githubnext/projections-renderer-sdk/protocol'
 import {languageColor, languageNamed} from '@githubnext/projections-renderer-sdk/languages'
 import {
@@ -312,7 +313,7 @@ test("a modified card names the data changes it doesn't mark itself by their key
   const listed = comparisonModel(listBefore, listAfter, await engine.compare(listBefore, listAfter)).entities[0]
   assert.deepEqual(cardChanges(listed, [], 'en'), [
     {key: 'args', before: '["a", "b"]', after: '["c", "d", "e"]', members: {added: ['c', 'd', 'e'], removed: ['a', 'b']}},
-    {key: 'payload[1].type', before: 'string', after: 'number'},
+    {key: 'payload[1].type', before: 'string', after: 'number', dataField: 'payload'},
     {
       key: 'suggests',
       before: '["illuminate/http", "league/flysystem", "symfony/mime"]',
@@ -330,10 +331,21 @@ test("a modified card names the data changes it doesn't mark itself by their key
   const eventAfter = extraction([unit({payload: {'Ordering.API': '', 'Payment.API': 'int OrderId'}, owner: {team: 'b'}})], [])
   const event = comparisonModel(eventBefore, eventAfter, await engine.compare(eventBefore, eventAfter)).entities[0]
   assert.deepEqual(cardChanges(event, [], 'en'), [
-    {key: 'owner.site', before: 'x'},
-    {key: 'owner.team', before: 'a', after: 'b'},
-    {key: 'payload.Payment.API', before: '', after: 'int OrderId'},
+    {key: 'owner.site', before: 'x', dataField: 'owner'},
+    {key: 'owner.team', before: 'a', after: 'b', dataField: 'owner'},
+    {key: 'payload.Payment.API', before: '', after: 'int OrderId', dataField: 'payload'},
   ])
+  // A place says the field it lies in, so a presentation field named like its path (`config.port`) doesn't hide it.
+  const presentation = [{field: 'config.port', collection: 'entities'}]
+  const portBefore = {...extraction([unit({config: {port: 1}, 'config.port': 'a'})], []), presentation}
+  const portAfter = {...extraction([unit({config: {port: 2}, 'config.port': 'b'})], []), presentation}
+  const port = comparisonModel(portBefore, portAfter, await engine.compare(portBefore, portAfter))
+  assert.deepEqual(
+    entityFieldLines(port, (picked, context) => cardChanges(picked, [], 'en', [], [], context.presentation))
+      .get('u')
+      ?.map(line => [line.key, line.dataField]),
+    [['config.port', 'config']],
+  )
   // A generated value's basis, whose parts are hashes, is only named however few of its places changed.
   const basis = input => ({input: `sha256:${input}`, model: 'fake@1'})
   const summaryBefore = {
@@ -360,8 +372,8 @@ test("a modified card names the data changes it doesn't mark itself by their key
   const nested = comparisonModel(nestedBefore, nestedAfter, await engine.compare(nestedBefore, nestedAfter))
   assert.deepEqual(basisFields(nested, nested.entities[0]).toSorted(), ['methods.add.basis', 'methods.remove.basis'])
   assert.deepEqual(cardChanges(nested.entities[0], [], 'en', [], basisFields(nested, nested.entities[0])), [
-    {key: 'methods.add.summary', before: 'a', after: 'b'},
-    {key: 'changed', field: 'methods.add.basis', before: '', after: '', summary: true},
+    {key: 'methods.add.summary', before: 'a', after: 'b', dataField: 'methods'},
+    {key: 'changed', field: 'methods.add.basis', before: '', after: '', summary: true, dataField: 'methods'},
   ])
   // A method added or removed whole holds its basis: it is named, never its hashes.
   const withMethods = declared => ({...nestedBefore, entities: [unit({methods: declared})]})
@@ -374,7 +386,7 @@ test("a modified card names the data changes it doesn't mark itself by their key
     const [b, a] = [withMethods(from), withMethods(to)]
     const methodModel = comparisonModel(b, a, await engine.compare(b, a))
     const lines = cardChanges(methodModel.entities[0], [], 'en', [], basisFields(methodModel, methodModel.entities[0]))
-    assert.deepEqual(lines, [{key: words, field: 'methods.remove', before: '', after: '', summary: true}])
+    assert.deepEqual(lines, [{key: words, field: 'methods.remove', before: '', after: '', summary: true, dataField: 'methods'}])
   }
   // A list that holds bases and changed in more places than a card shows is only named, never drawn whole with its hashes.
   const listed3 = input => ['a', 'b', 'c'].map(name => ({name, summary: input, basis: basis(input)}))
@@ -457,6 +469,20 @@ test('a changed large number reads as precisely as it takes to differ, never `1.
   const card = side => ({...side.entities[0], id: 'pk-same:u'})
   const [was, now] = [wider.detail(card(widerBefore)), wider.detail(card(widerAfter))]
   assert.notEqual(was, now)
+})
+
+test('an unchanged card stays compact when it shares a changed metric', async () => {
+  const neighbor = entity('docs', 'path', {files: 2893})
+  const metricsBefore = extraction([entity('fixtures', 'path', {files: 2893}), neighbor], [])
+  const metricsAfter = extraction([entity('fixtures', 'path', {files: 2890}), neighbor], [])
+  const metricsModel = comparisonModel(metricsBefore, metricsAfter, await engine.compare(metricsBefore, metricsAfter))
+  const options = {badges: 'none', colorBy: 'none', kinds: [], colorMode: 'light', locale: 'en'}
+  const facts = cardFacts(metricsModel, {...options, sizeBy: '/data/files'})
+  assert.deepEqual([facts.detail(metricsBefore.entities[0]), facts.detail(metricsAfter.entities[0])], ['2.893K', '2.89K'])
+  assert.equal(facts.detail(neighbor), '2.9K')
+
+  const named = cardFacts(metricsModel, {...options, metrics: [{field: 'files', unit: 'files'}]})
+  assert.deepEqual(named.metrics(neighbor), [{path: '/data/files', unit: 'files', value: '2.9K'}])
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {

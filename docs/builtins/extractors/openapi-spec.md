@@ -43,15 +43,17 @@ with both can keep both projections to see the drift.
 ## What it reads
 
 Point `document` at the file. `projections explore` proposes one projection per
-API: any file named `openapi` or `swagger` (`.json`, `.yaml` or `.yml`), and any
-JSON or YAML file whose top level declares `openapi: 3.x` or `swagger: "2.0"`,
-skipping tests, fixtures, examples, vendored code and scaffolding templates.
-Documents with the same title and operations (each method and path, under its
-base path) describe the same API, such as a Swagger 2.0 source and the OpenAPI 3
-document generated from it: explore proposes the source (Swagger 2.0 before
-OpenAPI 3, then one outside generated or build output) and names the others. The
-document is also the projection's scope, so commits that don't touch it reuse
-the previous extraction.
+API: any JSON or YAML file whose top level declares `openapi: 3.x` or
+`swagger: "2.0"`, whatever it's named, skipping GitHub Actions workflows (an
+`openapi.yml` under `.github/workflows/` is one), tests, fixtures, examples,
+vendored code and scaffolding templates. Test fixtures include directories such
+as `test-fixtures/` and `testdata/`, named in any case (`testData/`,
+`Fixtures/`). Documents with the same title and operations (each method and
+path, under its base path) describe the same API, such as a Swagger 2.0 source
+and the OpenAPI 3 document generated from it: explore proposes the source
+(Swagger 2.0 before OpenAPI 3, then one outside generated or build output) and
+names the others. The document is also the projection's scope, so commits that
+don't touch it reuse the previous extraction.
 
 Each operation is a row labeled with its method and path (`GET /pets`). Its
 signature reads like a function: its `operationId`, its parameters (each with
@@ -61,6 +63,12 @@ code:
 ```text
 listPets(query limit?: integer(minimum: 1, maximum: 100) = 20) → 200: Pet[], default: Error
 ```
+
+An operation's own parameters, and the properties of an object its request body
+or a response declares in place (a multipart form's fields included), are
+entities the operation contains. The [`api`](../renderers/api.md) renderer draws
+them inside the operation's row, under **Parameters** or **Parameters and
+properties**, never as routes of their own.
 
 Each named schema (`components.schemas`, or Swagger's `definitions`) is a row
 too. An object schema contains a row for each of its properties

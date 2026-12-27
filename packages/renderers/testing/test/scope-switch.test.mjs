@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {mock, test} from 'node:test'
-import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks} from '../dist/src/checks/frame/scope-switch.js'
+import {blinkingLabels, hoppingLabels, jumpedItems, scopeSwitchChecks, vanishedItems} from '../dist/src/checks/frame/scope-switch.js'
 
 const viewport = {width: 800, height: 600}
 /** A recording of one item at each of `ys` in turn, a frame every `ms`. */
@@ -26,6 +26,26 @@ test('an item that swings past where it goes and back moves, though one of its s
 
 test('a quick move drawn through a few frames moves', () => {
   assert.deepEqual(moved(path([100, ...glide(100, 300, 4), 300]), viewport), [])
+})
+
+test("an arrow whose end sweeps past its fixed start's side moves, though its box's near side gets there in a frame", () => {
+  // From a start fixed at (640, 437), its end sweeping from (610, 525) to (776, 533), a frame every 33 ms as a busy
+  // machine paints them: the box's left side is the nearer end, which crosses the start between two frames and stops
+  // there, while its right side follows the end the rest of the way (graph/storage-module's storage->db).
+  const arrow = ends =>
+    ends.map(([x, y], index) => ({
+      ms: index * 33,
+      items: {arrow: [Math.min(640, x), 437, Math.abs(x - 640), y - 437]},
+    }))
+  const sweep = [610, 610, 611, 645, 680, 715, 745, 765, 776, 776].map((x, index) => [x, 525 + index])
+  assert.deepEqual(moved(arrow(sweep)), [])
+  // Its end half its way a frame: the near side crosses in one step and the far side in the next, so the box never
+  // goes there whole in one.
+  const staggered = [610, 610, 640, 670, 670].map(x => [x, 525])
+  assert.deepEqual(moved(arrow(staggered)), [])
+  // Drawn at its new end at once, both sides cross together: it jumps.
+  const leap = [610, 610, 610, 776, 776].map((x, index) => [x, index < 3 ? 525 : 533])
+  assert.deepEqual(moved(arrow(leap)), [{item: 'arrow', px: 30, ms: 33}])
 })
 
 test('on a machine that paints few frames, a jump between close frames jumps; one between distant frames is not read', () => {
@@ -180,6 +200,62 @@ test('an item only one end draws arrives or leaves, which is not a jump', () => 
     {ms: 16, items: {kept: [0, 0, 10, 10], added: [0, 40, 10, 10]}},
   ]
   assert.deepEqual(moved(frames), [])
+})
+
+test('an item only the old scope draws that is gone the next frame vanishes; one that fades out first leaves', () => {
+  const row = [10, 100, 200, 30]
+  const gone = [
+    {ms: 0, items: {kept: row, row}},
+    {ms: 16, items: {kept: row}},
+  ]
+  assert.deepEqual(vanishedItems(gone, viewport), [{item: 'row', ms: 0}], 'last drawn as the switch starts')
+  const fading = [
+    {ms: 0, items: {kept: row, row}},
+    {ms: 16, items: {kept: row, row}, fading: ['row']},
+    {ms: 32, items: {kept: row}},
+  ]
+  assert.deepEqual(vanishedItems(fading, viewport), [])
+})
+
+test('an item that leaves the view, or whose last frame is too far from the next to tell, does not vanish', () => {
+  const below = [
+    {ms: 0, items: {row: [10, 100, 200, 30]}},
+    {ms: 16, items: {row: [10, 700, 200, 30]}},
+    {ms: 32, items: {}},
+  ]
+  assert.deepEqual(vanishedItems(below, viewport), [])
+  const slow = [
+    {ms: 0, items: {row: [10, 100, 200, 30]}},
+    {ms: 400, items: {}},
+  ]
+  assert.deepEqual(vanishedItems(slow, viewport), [])
+})
+
+test('an item drawn another way the next frame, a link between other rows of its relationship, is still drawn', () => {
+  const frames = [
+    {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},
+    {ms: 16, items: {'rel→column': [10, 120, 200, 30]}, drawings: {'rel→column': 'rel'}},
+  ]
+  assert.deepEqual(vanishedItems(frames, viewport), [])
+  // Its element still drawn where it was, no longer naming it (a key marker the new scope keeps), it is still drawn.
+  const unnamed = [frames[0], {ms: 16, items: {}, unnamed: ['rel→table']}]
+  assert.deepEqual(vanishedItems(unnamed, viewport), [])
+  // Drawn another way, then gone at once in turn, it vanishes.
+  const thenGone = [...frames, {ms: 32, items: {}}]
+  assert.deepEqual(vanishedItems(thenGone, viewport), [{item: 'rel→table', ms: 16}])
+  // Drawn two ways, one of which stays to the end, it is still drawn.
+  const oneStays = [
+    {ms: 0, items: {'rel→table': [10, 100, 200, 30]}, drawings: {'rel→table': 'rel'}},
+    {ms: 16, items: {'rel→column': [10, 120, 200, 30], 'rel→row': [10, 160, 200, 30]}, drawings: {'rel→column': 'rel', 'rel→row': 'rel'}},
+    {ms: 32, items: {'rel→row': [10, 160, 200, 30]}, drawings: {'rel→row': 'rel'}},
+  ]
+  assert.deepEqual(vanishedItems(oneStays, viewport), [])
+  // Both going at once in turn, it vanishes when the last does.
+  const bothGo = [...oneStays, {ms: 48, items: {}}]
+  assert.deepEqual(vanishedItems(bothGo, viewport), [{item: 'rel→table', ms: 32}])
+  // Another item's new drawing doesn't keep it.
+  const other = [frames[0], {ms: 16, items: {'fk→column': [10, 120, 200, 30]}, drawings: {'fk→column': 'fk'}}]
+  assert.deepEqual(vanishedItems(other, viewport), [{item: 'rel→table', ms: 0}])
 })
 
 test('a switch whose new scope is still drawn busy when the wait ends fails as one that never lands', async () => {

@@ -42,7 +42,11 @@ conventions on top of it (see [Extending](#extending)).
 - **Workflows**: every `.md` the `paths` globs select (default
   `.github/workflows/*.md`, gh-aw's own non-recursive discovery), minus
   `exclude` and `README.md`. A file whose front matter has no `on` is a shared
-  component (or a `redirect:` stub) and isn't a workflow of its own.
+  component (or a `redirect:` stub) and isn't a workflow of its own. Explore
+  proposes the built-in only where a file is a workflow by this rule
+  (`is_workflow`), so a `README.md` or other markdown beside a repository's
+  Actions workflows proposes nothing. A revision without one has no workflows
+  (`presence: absent`).
 - **Front matter**, read as gh-aw v1.3.0 reads it: `on` (triggers, and the
   activation settings gh-aw adds under it: roles, bots, reactions, skip
   conditions, manual approval), `engine` and `model`, `tools` (with
@@ -167,7 +171,7 @@ A convention of your own, such as showing the team that owns each workflow or
 flagging a workflow whose network reaches beyond your organization's allowlist,
 is a stage over the workflows the built-in reads. The extension is a custom
 extractor: a small Rust program that runs the
-[`agentic-workflows`](../agentic-workflows/README.md) library's `main` with the
+[`agentic-workflows`](../agentic-workflows/README.md) library's `run` with the
 default composition and your stage. It draws every workflow and group the
 built-in draws, under the same IDs, with what your stage adds:
 
@@ -184,7 +188,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners]))
 }
 ```
 

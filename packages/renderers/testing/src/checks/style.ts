@@ -2,7 +2,7 @@
 import type {ComparisonMode} from '@githubnext/projections-renderer-sdk/protocol'
 import type {StageSubject, StageSurfaceMeasurement, StyledElement, StyleMeasurement, StyleTokens} from '../types.js'
 import type {CheckDriver} from './catalog.js'
-import {Passed, progressModes, limit, type Checks} from './support.js'
+import {progressModes, limit, type Checks} from './support.js'
 import {
   channelMax,
   colorTolerance,
@@ -263,10 +263,6 @@ function spacingFailures(measured: StyleMeasurement, where: string, findings: Fi
   }
 }
 
-function exemptionNotes(measured: StyleMeasurement[]): string[] {
-  return [...new Set(measured.flatMap(item => item.exemptions))].map(item => `Exempt (data-projections-off-system): ${item}`)
-}
-
 /** Where a renderer's field paints something other than the stage, one line per point. */
 function stageSurfaceFailures(measured: StageSurfaceMeasurement, where: string): string[] {
   const stage = rgba(measured.stage)
@@ -283,12 +279,10 @@ function stageSurfaceFailures(measured: StageSurfaceMeasurement, where: string):
 export const styleChecks: Pick<Checks, 'palette' | 'stage-surface' | 'type-scale' | 'spacing'> = {
   async palette(driver, subject, {modes, phoneWidth}) {
     const findings = new Findings()
-    const measured: StyleMeasurement[] = []
     for (const view of stylePresentations(subject, modes)) {
       for (const width of [undefined, phoneWidth]) {
         const light = await stylesAt(driver, subject, view, width, 'light')
         const dark = await stylesAt(driver, subject, view, width, 'dark')
-        measured.push(light, dark)
         paletteFailures(
           themeColors(light.tokens, dark.tokens),
           light,
@@ -298,7 +292,7 @@ export const styleChecks: Pick<Checks, 'palette' | 'stage-surface' | 'type-scale
         )
       }
     }
-    return withExemptions(findings, measured)
+    return findings.result()
   },
   async 'stage-surface'(driver, subject, {modes}) {
     const [view] = stylePresentations(subject, modes)
@@ -318,37 +312,22 @@ export const styleChecks: Pick<Checks, 'palette' | 'stage-surface' | 'type-scale
   },
   async 'type-scale'(driver, subject, {modes, phoneWidth}) {
     const findings = new Findings()
-    const measured: StyleMeasurement[] = []
     for (const view of stylePresentations(subject, modes)) {
       for (const width of [undefined, phoneWidth]) {
         const styles = await stylesAt(driver, subject, view, width, 'light')
-        measured.push(styles)
         typeFailures(styles, `${view.where}${width !== undefined && width !== 0 ? ` at ${width}px` : ''}`, findings)
       }
     }
-    return withExemptions(findings, measured)
+    return findings.result()
   },
   async spacing(driver, subject, {modes, phoneWidth}) {
     const findings = new Findings()
-    const measured: StyleMeasurement[] = []
     for (const view of stylePresentations(subject, modes)) {
       for (const width of [undefined, phoneWidth]) {
         const styles = await stylesAt(driver, subject, view, width, 'light')
-        measured.push(styles)
         spacingFailures(styles, `${view.where}${width !== undefined && width !== 0 ? ` at ${width}px` : ''}`, findings)
       }
     }
-    return withExemptions(findings, measured)
+    return findings.result()
   },
-}
-
-/**
- * A styling check's failures; exemptions are listed after them, so a review sees what was left out. A check with no
- * failures passes even with exemptions, which are reported then too (see `runChecks`).
- */
-function withExemptions(findings: Findings, measured: StyleMeasurement[]): string[] {
-  const failures = findings.result()
-  const notes = exemptionNotes(measured)
-  if (!failures.length && notes.length) throw new Passed(notes)
-  return failures.length ? [...failures, ...notes] : []
 }

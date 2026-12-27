@@ -61,6 +61,25 @@ fn python_toolchain() -> bool {
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
+/// Whether Go new enough to build `go-orm-schema`'s program is on PATH, which runs it.
+fn go() -> bool {
+    let Ok(output) = Command::new("go").args(["env", "GOVERSION"]).output() else {
+        return false;
+    };
+    let version = String::from_utf8_lossy(&output.stdout);
+    let mut parts = version.trim().trim_start_matches("go").split('.');
+    let number = |part: Option<&str>| {
+        part.map(|part| part.chars().take_while(char::is_ascii_digit).collect::<String>())
+            .and_then(|digits| digits.parse::<u64>().ok())
+    };
+    output.status.success()
+        && (number(parts.next()), number(parts.next()))
+            >= (
+                Some(projections_extractor_go_support::MINIMUM_GO.0),
+                Some(projections_extractor_go_support::MINIMUM_GO.1),
+            )
+}
+
 fn node() -> bool {
     Command::new("node")
         .arg("--version")
@@ -226,7 +245,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("laravel-schema", json!({"application": "laravel"})),
         ("laravel-routes", json!({"application": "laravel"})),
         ("nestjs-routes", json!({"sources": "nestjs/src"})),
-        ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
@@ -277,6 +295,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         // The fixture server, a dependency-free Node script, started by its own command.
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
+    }
+    if go() {
+        cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));
+    } else {
+        eprintln!("go-orm-schema is not compared: it needs Go on PATH, which runs its program");
     }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
@@ -361,6 +384,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
+        .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| node() || *id != "mcp-server")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
@@ -394,4 +418,98 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         assert_eq!(builtin["digest"], custom["digest"], "{id}");
         assert_eq!(builtin["provenance"]["extractor"]["id"], *id);
     }
+}
+
+/// A commit that isn't checked out is extracted from a copy that borrows the working tree's installed packages
+/// (`node_modules`, which Git ignores) as links into it. The TypeScript helper reads a dependency's declarations through
+/// those links as it reads them in place, rather than refusing them as links that leave the repository.
+#[test]
+fn typescript_public_api_compares_a_copy_that_borrows_installed_packages() {
+    if !node_toolchain() {
+        eprintln!("typescript-public-api is not compared: it needs Node.js and the built Node helper (npm run build)");
+        return;
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().join("repository");
+    let opensource = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    copy(&opensource.join("node_modules/typescript"), &root.join("node_modules/typescript"));
+    for (file, text) in [
+        (".gitignore", "node_modules\n"),
+        ("package.json", r#"{"name":"ledger","types":"./index.ts"}"#),
+        (
+            "tsconfig.json",
+            // No `types`, so the compiler reads every package under `node_modules/@types`, as most projects do.
+            r#"{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noEmit":true},"include":["index.ts"]}"#,
+        ),
+        (
+            "index.ts",
+            "import type {Money} from 'money'\nexport function total(rate: Money): number { return rate.amount }\n",
+        ),
+        ("node_modules/money/package.json", r#"{"name":"money","types":"./index.d.ts"}"#),
+        (
+            "node_modules/money/index.d.ts",
+            "export interface Money { amount: number; currency: string }\n",
+        ),
+        (
+            "node_modules/@types/ledger-env/package.json",
+            r#"{"name":"@types/ledger-env","types":"./index.d.ts"}"#,
+        ),
+        (
+            "node_modules/@types/ledger-env/index.d.ts",
+            "declare interface LedgerEnvironment { region: string }\n",
+        ),
+        (
+            ".projections/api/projection.json",
+            r#"{"id":"api","extractor":"typescript-public-api","renderer":"graph","inputs":{"tsconfig":"tsconfig.json"},"execution":{"timeoutMs":120000}}"#,
+        ),
+    ] {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    }
+    let commit = |root: &Path| {
+        git(root, &["add", "--all"]);
+        git(
+            root,
+            &[
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "commit",
+                "-qm",
+                "fixture",
+            ],
+        );
+    };
+    git(&root, &["init", "-q"]);
+    commit(&root);
+    fs::write(
+        root.join("index.ts"),
+        "import type {Money} from 'money'\nexport function total(rate: Money): number { return rate.amount }\nexport function currency(rate: Money): string { return rate.currency }\n",
+    )
+    .unwrap();
+    commit(&root);
+
+    let output = Command::new(EXECUTABLE)
+        .args(["compare", "HEAD~1..HEAD", "-p", "api", "--trust", "--no-cache", "--json"])
+        .args(["--workspace", "fresh"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    // The base side was extracted from a copy, borrowing the working tree's packages.
+    assert_eq!(document["before"]["provenance"]["execution"]["strategy"], "fresh", "{document}");
+    let changes = document["comparison"]["changes"].as_array().unwrap();
+    assert!(
+        changes
+            .iter()
+            .any(|change| change["id"].as_str().is_some_and(|id| id.contains("currency"))),
+        "{document}"
+    );
 }

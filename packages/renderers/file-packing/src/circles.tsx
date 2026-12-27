@@ -1,14 +1,21 @@
-import {memo, useEffect, type CSSProperties, type KeyboardEvent} from 'react'
+import {memo, useEffect, useId, useMemo, type CSSProperties, type KeyboardEvent} from 'react'
 import {classifyChange, isDrawn, otherToken} from '@githubnext/projections-renderer-kit'
 import {categoryOf, identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {flagLimit, flagDotMetrics, offsetRing, removedGhostFade, ringClearance} from './constants.js'
+import {flagLimit, flagDotMetrics, leavingArcPrefix, offsetRing, removedGhostFade, ringClearance} from './constants.js'
 import {fillInset, gapRing, ringRoom} from './ring.js'
 import type {ChangePart} from './changes.js'
 import {StatusGlyph, StatusLine} from './status.js'
 import type {Ink} from './ink.js'
 import type {MutedPaint} from './accent.js'
+
+/**
+ * The arc a folder's name is set along when the document has none for it: a folder only the old scope drew, leaving
+ * (`morphPacking`). Named by this drawing (`drawing`, a React ID) and the folder's place among what it draws (`index`),
+ * so it is unique in the page however many packings it holds.
+ */
+const leavingArc = (drawing: string, index: number) => `${leavingArcPrefix}${drawing.replaceAll(/[^\w-]/gu, '')}-${index}`
 
 /** A flag a leaf carries (`data.flags`) as drawn: its key and its palette paint. */
 export interface DrawnFlag {
@@ -130,6 +137,9 @@ export const Circles = memo(
     font: number
   }) => {
     const selectControl = useSelectControl()
+    const drawing = useId()
+    // Each circle's place among those drawn, by its ID: a leaving folder's arc is named by it.
+    const places = useMemo(() => new Map(drawn.map(({id}, index) => [id, index])), [drawn])
     useEffect(() => {
       performance.mark(drawMark)
     })
@@ -239,11 +249,19 @@ export const Circles = memo(
                         <>
                           <defs>
                             {/* Left to right over the top, or under the bottom, so the name reads upright either way. */}
-                            <path id={arcIds.get(id)} d={`M ${-r} 0 A ${r} ${r} 0 0 ${arc === 'bottom' ? 0 : 1} ${r} 0`} />
+                            <path
+                              id={arcIds.get(id) ?? leavingArc(drawing, places.get(id) ?? 0)}
+                              d={`M ${-r} 0 A ${r} ${r} 0 0 ${arc === 'bottom' ? 0 : 1} ${r} 0`}
+                            />
                           </defs>
                           <text className="fp-label fp-folder-label" data-arc={arc} dominantBaseline="central" {...identifier}>
                             {/* WebKit doesn't inherit dominant-baseline into a textPath: without its own, the name sits above the outline. */}
-                            <textPath href={`#${arcIds.get(id)}`} startOffset="50%" textAnchor="middle" dominantBaseline="central">
+                            <textPath
+                              href={`#${arcIds.get(id) ?? leavingArc(drawing, places.get(id) ?? 0)}`}
+                              startOffset="50%"
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                            >
                               {text}
                             </textPath>
                           </text>

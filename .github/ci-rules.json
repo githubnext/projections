@@ -26,6 +26,7 @@
     "when": {"if": "platform-dependent"},
     "jobs": {
       "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"],
+      "dotnet": ["windows-2025"],
       "windows": true,
       "windows-node": true,
       "windows-integration": ["browser", "VS Code"]
@@ -156,6 +157,24 @@
         "any": [{"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]}, {"touches": "crates"}]
       }
     },
+    "java-os-specific": {
+      "description": "The Java SDK's no-follow reads and processes, the Java libraries that read a revision (spring, jpa), and their tests: what macOS checks beyond Linux for Java, whose reads there go through openat (PosixReads) or SecureDirectoryStream by Java version, or from a revision on disk are refused on Java 17 to 21, which the libraries' tests assert",
+      "when": {
+        "changes": [
+          "packages/extractors/sdk-java/extractor/src/main/java22/**",
+          "packages/extractors/sdk-java/extractor/src/test/java22/**",
+          "packages/extractors/sdk-java/extractor/src/main/java/**/NoFollow.java",
+          "packages/extractors/sdk-java/extractor/src/main/java/**/NativeReads.java",
+          "packages/extractors/sdk-java/extractor/src/main/java/**/RepositoryPaths.java",
+          "packages/extractors/sdk-java/extractor/src/main/java/**/Tool*.java",
+          "packages/extractors/sdk-java/extractor/src/test/java/**/PathsTest.java",
+          "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
+          "packages/extractors/sdk-java/spring/pom.xml",
+          "packages/extractors/sdk-java/spring/src/**",
+          "packages/extractors/sdk-java/jpa/src/**"
+        ]
+      }
+    },
     "os-specific": {
       "description": "Rust, the GitHub Action or the CLI's packaging scripts: what macOS checks beyond Linux",
       "when": {
@@ -163,7 +182,7 @@
       }
     },
     "platform-dependent": {
-      "description": "Code whose behaviour depends on the operating system: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the SDK's processes, tools and paths, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust and Java SDKs' processes, tools and paths, Java's spring and jpa libraries (tests included), the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {
@@ -179,6 +198,22 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
+              "packages/extractors/swift-api/src/locations.rs",
+              "packages/extractors/swift-public-api/tests/swift.rs",
+              "packages/extractors/sdk-java/extractor/src/main/java22/**",
+              "packages/extractors/sdk-java/extractor/src/test/java22/**",
+              "packages/extractors/sdk-java/extractor/src/main/java/**/NoFollow.java",
+              "packages/extractors/sdk-java/extractor/src/main/java/**/NativeReads.java",
+              "packages/extractors/sdk-java/extractor/src/main/java/**/RepositoryPaths.java",
+              "packages/extractors/sdk-java/extractor/src/main/java/**/Windows*.java",
+              "packages/extractors/sdk-java/extractor/src/main/java/**/Tool*.java",
+              "packages/extractors/sdk-java/extractor/src/test/java/**/PathsTest.java",
+              "packages/extractors/sdk-java/extractor/src/test/java/**/ToolsAndAnchorsTest.java",
+              "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
+              "packages/extractors/sdk-java/spring/pom.xml",
+              "packages/extractors/sdk-java/spring/src/**",
+              "packages/extractors/sdk-java/jpa/src/**",
+              "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",
@@ -189,6 +224,7 @@
               "packages/cli/tests/environment.rs",
               "packages/cli/tests/execution.rs",
               "packages/cli/tests/generated.rs",
+              "packages/cli/tests/result_file.rs",
               "**/*_linux*.go",
               "**/*_darwin*.go",
               "**/*_bsd*.go",
@@ -241,6 +277,51 @@
           "with": {"os": "ubuntu-latest", "part": "rust"}
         },
         {
+          "name": "ubuntu-latest, Rust offline",
+          "description": "Rust sources and manifests: the Rust suites with only loopback, so a test that reaches the network fails unless it says so (docs/runner/network.md#checking-it-in-ci)",
+          "when": {
+            "changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]
+          },
+          "with": {
+            "os": "ubuntu-latest",
+            "part": "rust-offline"
+          }
+        },
+        {
+          "name": "ubuntu-latest, upgrade",
+          "description": "The upgrade test (tools/scripts/upgrade.mjs): the pinned release's extractions of the built-ins' fixtures, compared by this checkout's CLI. A change to what extracts or compares (extractors and their fixtures, the Engine, comparators, schemas, the SDK's extractors, the CLI) or to the test",
+          "when": {
+            "changes": [
+              "packages/extractors/**/*.rs",
+              "packages/extractors/**/*.ts",
+              "packages/extractors/**/*.mjs",
+              "packages/extractors/**/*.go",
+              "packages/extractors/**/*.py",
+              "packages/extractors/**/*.cs",
+              "packages/extractors/**/*.csproj",
+              "packages/extractors/**/Cargo.toml",
+              "packages/extractors/**/tests/fixtures/**",
+              "packages/extractors/**/tests/cases/**",
+              "packages/extractors/**/src/**/*.json",
+              "packages/extractors/typescript-support/test/fixtures/**",
+              "packages/extractors/**/vendor/**",
+              "packages/engine/**/*.rs",
+              "packages/comparators/**/*.rs",
+              "packages/comparators/**/*.yaml",
+              "packages/schemas/schemas/**",
+              "packages/schemas/src/**",
+              "packages/sdk/src/extractor.ts",
+              "packages/sdk/src/extractor/**",
+              "packages/sdk/src/extractors/**",
+              "packages/cli/src/**/*.rs",
+              "packages/cli/node/**",
+              "tools/scripts/upgrade.mjs",
+              "tools/scripts/upgrade/**"
+            ]
+          },
+          "with": {"os": "ubuntu-latest", "part": "upgrade"}
+        },
+        {
           "name": "macos-latest, Rust 1/2",
           "description": "Rust, the GitHub Action or the CLI's packaging scripts: the build and nextest's first slice of the Rust suites, then the doctests, rules coverage, rustfmt and Clippy",
           "when": {"if": "os-specific"},
@@ -254,15 +335,28 @@
         },
         {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action or the CLI's packaging scripts: the checks, the Node suites and the installed CLI",
-          "when": {"if": "os-specific"},
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, or the Java SDK's no-follow reads and processes and the Java libraries that read a revision: the checks (the Java SDK's tests among them), the Node suites and the installed CLI",
+          "when": {"any": [{"if": "os-specific"}, {"if": "java-os-specific"}]},
           "with": {"os": "macos-latest", "part": "checks node"}
         }
       ]
     },
     "dotnet": {
-      "description": "The .NET solutions' build with warnings as errors, dotnet format and tests, on the .NET SDK their global.json pins: a .NET solution",
-      "when": {"touches": "dotnet"}
+      "description": "The .NET solutions' build with warnings as errors, dotnet format and tests, on the .NET SDK their global.json pins: a .NET solution, on Linux and, with the platforms, on Windows",
+      "matrix": [
+        {
+          "name": "ubuntu-24.04",
+          "description": "A .NET solution: its build, format and tests on Linux",
+          "when": {"touches": "dotnet"},
+          "with": {"os": "ubuntu-24.04"}
+        },
+        {
+          "name": "windows-2025",
+          "description": "A .NET solution: its build, format and tests on Windows, where the extractor SDK's reads refuse junctions and open each component relative to its parent's handle",
+          "when": {"touches": "dotnet"},
+          "with": {"os": "windows-2025"}
+        }
+      ]
     },
     "verus": {
       "description": "Verus proofs of the Engine's verified crate: the Engine's crates",

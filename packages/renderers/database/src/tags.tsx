@@ -2,7 +2,6 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPropertie
 import type {Entity} from '@githubnext/projections-schemas'
 import {changedValue, identifier, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {
-  balancedWrap,
   changeMark,
   classifyChange,
   describeChange,
@@ -19,19 +18,14 @@ import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {tagLimit, resizeHysteresis, tagValueLimit, renameFade} from './constants.js'
+import {wrapTags, type TagSizes, type TagSlot} from './tag-wrap.js'
+import {useTagMove} from './tag-move.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 export {tagLimit} from './constants.js'
 
 const unchanged = {status: 'unchanged'} as const
 
 const tagClass = 'database-tag'
-
-/** Each tag's slot: the pill plus its status tab's reserved room, in canvas coordinates. */
-interface TagSlot {
-  x: number
-  y: number
-  width: number
-}
 
 /**
  * What changed in a modified tag, under its name in the diff: each changed field by name, its old value struck
@@ -98,12 +92,6 @@ export function admittedTagIds(transition: Pick<DatabaseTransition, 'tags' | 'ta
 }
 
 type Tag = ReturnType<typeof allTags>[number]
-interface Sizes {
-  widths: number[]
-  height: number
-  columnGap: number
-  rowGap: number
-}
 
 /** Measures every slot once, in content units, again as fonts load. */
 function useSlotSizes(
@@ -112,7 +100,7 @@ function useSlotSizes(
   measures: RefObject<HTMLDivElement | null>,
   diff: boolean,
 ) {
-  const [sizes, setSizes] = useState<Sizes>()
+  const [sizes, setSizes] = useState<TagSizes>()
   useLayoutEffect(() => {
     const measure = () => {
       const container = measures.current,
@@ -174,24 +162,12 @@ function useTagLayout(tags: readonly Tag[], frame: SchemaFrame, diff: boolean) {
     return () => observer.disconnect()
   }, [])
   // Only the tags this frame shows are wrapped, so no line has a hole; the set changes only as a tag fades in or out.
-  const present = frame.tags.map(tag => tag.change.id).join('\u0000')
-  const layout = useMemo(() => {
-    if (!sizes || available === undefined || sizes.widths.length !== tags.length) return undefined
-    const shown = new Set(present.split('\u0000'))
-    const indexes = tags.flatMap((tag, index) => (shown.has(tag.id) ? [index] : []))
-    const widths = indexes.map(index => sizes.widths[index]!)
-    const wrap = balancedWrap(widths, sizes.columnGap, available)
-    const slots = new Map<string, TagSlot>()
-    wrap.lines.forEach((line, row) => {
-      let x = Math.max(0, (available - wrap.widths[row]!) / 2)
-      for (const index of line) {
-        slots.set(tags[indexes[index]!]!.id, {x, y: row * (sizes.height + sizes.rowGap), width: widths[index]!})
-        x += widths[index]! + sizes.columnGap
-      }
-    })
-    const height = wrap.lines.length ? wrap.lines.length * sizes.height + (wrap.lines.length - 1) * sizes.rowGap : 0
-    return {slots, height, widths: wrap.widths}
-  }, [sizes, available, tags, present])
+  const present = (frame.tagMove?.to ?? frame.tags.map(tag => tag.change.id)).join('\u0000')
+  const wrapped = useMemo(
+    () => (sizes && available !== undefined && sizes.widths.length === tags.length ? wrapTags(tags, sizes, available, present) : undefined),
+    [sizes, available, tags, present],
+  )
+  const layout = useTagMove(frame, wrapped)
   useEffect(() => {
     if (layout && available !== undefined) placed.current = {lines: layout.widths, available}
   }, [layout, available])
@@ -305,7 +281,7 @@ export function DatabaseTags({
   const changes = useMemo(() => new Map(transition.tags.map(change => [change.id, change])), [transition])
   const tags = useMemo(() => allTags(transition, changes), [transition, changes])
   const {room, measures, layout} = useTagLayout(tags, frame, diff)
-  if (!tags.length) return null
+  if (!tags.length && !frame.tags.length) return null
   return (
     <div ref={room} className="database-tags" role="list" aria-label="Keys and indexes" style={{height: layout?.height, minWidth}}>
       <div ref={measures} className="database-tags-measure" aria-hidden="true" inert>

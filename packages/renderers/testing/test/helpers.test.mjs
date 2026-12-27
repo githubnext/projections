@@ -3,7 +3,16 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
+import {
+  allChecks,
+  behaviorChecks,
+  checkGroups,
+  checkTitles,
+  lookChecks,
+  ProbeUnanswered,
+  runChecks,
+  selectedChecks,
+} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
@@ -54,6 +63,7 @@ function fakeDriver(
   {
     clipped = [],
     drawn = [],
+    presents = {},
     capabilities = {},
     opening = () => ({viewport: {width: 1280, height: 650}, canvases: []}),
     overflow = () => ({scrollWidth: 300, clientWidth: 300, offenders: []}),
@@ -61,7 +71,17 @@ function fakeDriver(
 ) {
   const loads = []
   let mode
-  const sample = (id, paint) => ({key: id, id, box: [0, 0, 10, 10], opacity: 1, paint, text: id, parts: [], categories: {}})
+  const sample = (id, paint) => ({
+    key: id,
+    id,
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: id,
+    parts: [],
+    categories: {},
+    ...(presents[id] ? {aliases: presents[id]} : {}),
+  })
   return {
     loads,
     driver: {
@@ -479,6 +499,33 @@ test('quiet-endpoints reads a status word in the name of what an item relates as
   assert.match(loose.details[0], /shows "Added"/u)
 })
 
+test('quiet-endpoints reads a status word that ends a segment of an identifier the item holds as its name', async () => {
+  const setting = 'setting:MetadataConfiguration.UseFileCreationTimeForDateAdded'
+  const settings = {
+    ...extraction([]),
+    entities: [
+      {id: setting, kind: 'setting', label: 'UseFileCreationTimeForDateAdded'},
+      {id: 'setting:Library.dateadded', kind: 'setting', label: 'dateadded'},
+    ],
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
+        : []
+    const compared = {mode: 'comparison', before: settings, after: settings, comparison: {protocolVersion: 0, changes: [], steps: []}}
+    return (await runChecks(driver, compared, {checks: ['quiet-endpoints']}))[0]
+  }
+  // A code cell breaks an identifier between its segments, so its text reads "…ForDate Added": the word is the name's.
+  const named = await run([{key: setting, id: setting, text: 'UseFileCreationTimeForDate Added'}])
+  assert.equal(named.status, 'pass', named.details.join('\n'))
+  // A name that holds the letters in another word, or in lowercase, doesn't hold the status word.
+  const loose = await run([{key: 'setting:Library.dateadded', id: 'setting:Library.dateadded', text: 'dateadded Added'}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
 test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
   const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
   const run = async units => {
@@ -648,6 +695,17 @@ test('the relationships check expects a drawn relationship between drawn entitie
   assert.equal((await run({drawn: ['a', 'b'], capabilities: {drawsRelationships: false}})).status, 'skip')
 })
 
+test('the relationships check counts a relationship a drawn card presents in its aliases, as in an unchanged comparison', async () => {
+  // Nothing changed: a card presents the relationship that puts it in its group, and draws nothing of its own for it.
+  const linked = {...extraction(['a', 'b']), relationships: [{id: 'contains:a->b', kind: 'contains', from: 'a', to: 'b'}]}
+  const unchanged = {mode: 'comparison', before: linked, after: linked, comparison: {protocolVersion: 0, changes: [], steps: []}}
+  const run = async options => (await runChecks(fakeDriver(['diff'], options).driver, unchanged, {checks: ['relationships']}))[0]
+  assert.equal((await run({drawn: ['a', 'b'], presents: {b: ['contains:a->b']}})).status, 'pass')
+  const missing = await run({drawn: ['a', 'b']})
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /data-entity-aliases/u)
+})
+
 test('the relationships check expects only the relationships the presentation draws', async () => {
   const linked = {
     mode: 'extraction',
@@ -674,8 +732,11 @@ test('the relationships check expects only the relationships the presentation dr
   assert.equal((await run(['a', 'b', 'c'], {showRelationships: false})).status, 'skip')
 })
 
-/** A stage whose renderer document measures as `elements(colorMode)`, with a small theme. */
-function styledDriver(elements, exemptions = []) {
+/**
+ * A stage whose renderer document measures as `elements(colorMode)`, with a small theme, its subtrees marked off the
+ * design system `offSystem`, and its cards set evenly on the stage.
+ */
+function styledDriver(elements, offSystem = []) {
   let colorMode = 'light'
   const tokens = mode => ({
     colors:
@@ -695,7 +756,9 @@ function styledDriver(elements, exemptions = []) {
       return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
     },
     async measure(call) {
-      if (call === 'styles') return {tokens: tokens(colorMode), elements: elements(colorMode), exemptions}
+      if (call === 'styles') return {tokens: tokens(colorMode), elements: elements(colorMode)}
+      if (call === 'offSystem') return offSystem
+      if (call === 'stageInsets') return {cards: 1, first: 'div.panel', insets: {top: 12, right: 12, bottom: 12, left: 12}}
       return undefined
     },
     sleep: () => Promise.resolve(),
@@ -832,14 +895,34 @@ test('stage-insets passes equal insets, names uneven ones and skips fitted drawi
   assert.equal(bare.status, 'skip')
 })
 
-test('an exempted subtree passes the styling checks and is listed with its reason', async () => {
+test('every check is a look or a behavior check, and only the look checks pass a subtree off the design system by', () => {
+  assert.deepEqual(Object.keys(checkGroups).toSorted(), [...allChecks].toSorted())
+  for (const id of allChecks) assert.ok(['look', 'behavior'].includes(checkGroups[id]), `${id} has no group`)
+  assert.deepEqual([...lookChecks, ...behaviorChecks].toSorted(), [...allChecks].toSorted())
+})
+
+test('a look check lists the subtrees off the design system it passed by, with their reasons; a behavior check does not', async () => {
   const driver = styledDriver(
-    mode => [element(0, {colors: {color: mode === 'light' ? '#111111' : '#eeeeee'}})],
-    ['div.heatmap: values are colored by magnitude'],
+    mode => [element(0, {colors: {color: mode === 'light' ? '#111111' : '#eeeeee'}}), element(1, {spacing: {'padding-top': 5}})],
+    [
+      {element: 'div.heatmap', reason: 'values are colored by magnitude'},
+      {element: 'div.swatch', reason: ''},
+    ],
   )
-  const [result] = await runChecks(driver, {mode: 'extraction', extraction: extraction(['a'])}, {checks: ['palette']})
-  assert.equal(result.status, 'pass')
-  assert.deepEqual(result.details, ['Exempt (data-projections-off-system): div.heatmap: values are colored by magnitude'])
+  const checks = ['palette', 'spacing', 'stage-insets']
+  const results = await runChecks(driver, {mode: 'extraction', extraction: extraction(['a'])}, {checks})
+  const by = Object.fromEntries(results.map(result => [result.id, result]))
+  const listed = [
+    'Exempt (data-projections-off-system): div.heatmap: values are colored by magnitude',
+    'Exempt (data-projections-off-system): div.swatch: (no reason given)',
+  ]
+  // A look check that passes lists them; one that fails lists them after what it found, once each.
+  assert.equal(by.palette.status, 'pass')
+  assert.deepEqual(by.palette.details, listed)
+  assert.equal(by.spacing.status, 'fail')
+  assert.match(by.spacing.details[0], /span\.part1 padding-top is 5px, off the space scale/u)
+  assert.deepEqual(by.spacing.details.slice(1), listed)
+  assert.deepEqual(by['stage-insets'], {...by['stage-insets'], status: 'pass', details: []})
 })
 
 test('a summary the renderer sends must count what the documents have, per kind', async () => {

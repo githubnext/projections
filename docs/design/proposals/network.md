@@ -2,13 +2,19 @@
 
 Status: **Adopted 2026-12-19
 ([0040](../../../.decisions/0040-no-surprise-network-use.md),
-[0041](../../../.decisions/0041-ci-flag-becomes-remote.md)). Nothing here is
-implemented yet.** [Network call sites](../network-inventory.md) lists where
-each access is in the code and which rule it falls under, for
-[#1489](https://github.com/githubnext/projections/issues/1489). This records an
-audit of every place Projections uses the network, directly or through a tool it
-runs, and proposes one product-wide rule so that network use is never a
-surprise. It was prompted by two decisions:
+[0041](../../../.decisions/0041-ci-flag-becomes-remote.md)), and implemented for
+[#1489](https://github.com/githubnext/projections/issues/1489):
+[network use](../../runner/network.md) says how it works, and
+[network call sites](../network-inventory.md) lists where each access is in the
+code and which rule it falls under.** Two parts are deferred. A comparison that
+needs an install fails without `--remote`, with a "hold the extractor fixed"
+mode, rather than borrowing the working tree's packages labeled `approximate`;
+that is [#1567](https://github.com/githubnext/projections/issues/1567). And
+`dotnet-public-api` has no offline mode yet (`dotnet build --no-restore`), so
+`--offline` refuses it, naming `snapshot`. This records an audit of every place
+Projections uses the network, directly or through a tool it runs, and proposes
+one product-wide rule so that network use is never a surprise. It was prompted
+by two decisions:
 
 - interactive hosts (the viewer, VS Code, the Copilot canvas) would fetch the
   base side of a comparison from CI's published extractions by default when `gh`

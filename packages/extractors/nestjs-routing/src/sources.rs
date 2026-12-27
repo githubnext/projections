@@ -45,6 +45,33 @@ pub fn source_file(path: &str) -> bool {
         && ![".d.ts", ".d.mts", ".d.cts"].iter().any(|extension| name.ends_with(extension))
 }
 
+/// Why a `.ts` file that is a video segment isn't read, as `metadata.skipped` lists it.
+pub const VIDEO_SEGMENT: &str = "an MPEG transport stream (video), not TypeScript";
+
+/// Why another file named as TypeScript that isn't UTF-8 isn't read, as `metadata.skipped` lists it.
+pub const NOT_UTF8: &str = "not UTF-8 text, so not TypeScript source";
+
+/// Why a file named as TypeScript whose `bytes` aren't UTF-8 isn't TypeScript source: [`VIDEO_SEGMENT`] or
+/// [`NOT_UTF8`].
+pub fn not_typescript(bytes: &[u8]) -> &'static str {
+    if video_segment(bytes) { VIDEO_SEGMENT } else { NOT_UTF8 }
+}
+
+/// Whether `bytes` are an MPEG transport stream, which shares TypeScript's `.ts` extension: it holds at least one whole
+/// packet, and each of its first [`MPEG_TS_PACKETS_CHECKED`] whole packets (or all of them, when there are fewer)
+/// starts with the sync byte. A shorter file starting with `G` (`0x47`) is text, not a video.
+fn video_segment(bytes: &[u8]) -> bool {
+    use crate::constants::{MPEG_TS_PACKET_BYTES, MPEG_TS_PACKETS_CHECKED, MPEG_TS_SYNC_BYTE};
+
+    bytes.len() >= MPEG_TS_PACKET_BYTES
+        && bytes
+            .as_chunks::<MPEG_TS_PACKET_BYTES>()
+            .0
+            .iter()
+            .take(MPEG_TS_PACKETS_CHECKED)
+            .all(|packet| packet[0] == MPEG_TS_SYNC_BYTE)
+}
+
 /// Whether `path` is a test file: `*.spec.ts`, `*.test.ts`, `*.e2e-spec.ts`.
 pub fn test_file(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
@@ -71,6 +98,8 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
     let trimmed = selection.trim_start_matches("./").trim_end_matches('/');
     if glob(trimmed) {
         if !cx.subject_matches(trimmed, files)? {
+            // A declared one the revision lacks is a missing input even when another is there.
+            cx.missing_input(trimmed);
             return Ok((Vec::new(), Vec::new()));
         }
         let pattern = projections_extractor_sdk::glob(trimmed)?;
@@ -79,6 +108,7 @@ fn selected(cx: &Context, files: &[String], selection: &str) -> Result<(Vec<Stri
     }
     // A revision without the file or folder (one before it was added) has nothing there.
     if !cx.subject_exists(trimmed)? {
+        cx.missing_input(trimmed);
         return Ok((Vec::new(), Vec::new()));
     }
     if cx.is_dir(trimmed)? {
@@ -136,7 +166,8 @@ pub fn select(cx: &Context, sources: Option<&[String]>) -> Result<(Vec<String>, 
 
 #[cfg(test)]
 mod tests {
-    use super::{discovered, unsupported};
+    use super::{NOT_UTF8, VIDEO_SEGMENT, discovered, not_typescript, unsupported};
+    use crate::constants::{MPEG_TS_PACKET_BYTES, MPEG_TS_SYNC_BYTE};
 
     #[test]
     fn discovery_reads_application_source_only() {
@@ -157,5 +188,20 @@ mod tests {
         assert!(!unsupported("src/orders/orders.controller.ts"));
         assert!(!unsupported("src/orders/orders.controller.mts"));
         assert!(!unsupported("src/app.tsx"));
+    }
+
+    #[test]
+    fn a_file_whose_packets_start_with_the_sync_byte_is_a_video_segment() {
+        let mut packet = vec![0xff_u8; MPEG_TS_PACKET_BYTES];
+        packet[0] = MPEG_TS_SYNC_BYTE;
+        assert_eq!(not_typescript(&packet), VIDEO_SEGMENT);
+        assert_eq!(not_typescript(&packet.repeat(8)), VIDEO_SEGMENT);
+        let mut shifted = packet.repeat(2);
+        shifted.insert(0, b' ');
+        assert_eq!(not_typescript(&shifted), NOT_UTF8);
+        assert_eq!(not_typescript(b"export const caf\xe9 = 1;"), NOT_UTF8);
+        assert_eq!(not_typescript(&[]), NOT_UTF8);
+        // Text shorter than a packet that starts with the sync byte's `G` isn't a video.
+        assert_eq!(not_typescript(b"Get('/caf\xe9');"), NOT_UTF8);
     }
 }

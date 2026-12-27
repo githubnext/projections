@@ -156,6 +156,10 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
     {name: 'ubuntu-latest, Node', os: 'ubuntu-latest', part: 'node'},
     {name: 'ubuntu-latest, Rust', os: 'ubuntu-latest', part: 'rust'},
   ]
+  // A Rust source runs the Rust suites offline too.
+  const offline = [{name: 'ubuntu-latest, Rust offline', os: 'ubuntu-latest', part: 'rust-offline'}]
+  // So does the code that extracts and compares: the upgrade test.
+  const upgrade = [{name: 'ubuntu-latest, upgrade', os: 'ubuntu-latest', part: 'upgrade'}]
   const macos = [
     {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
     {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
@@ -163,9 +167,9 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
-  assert.deepEqual(include(['packages/engine/src/lib.rs']), linux)
-  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...macos])
-  assert.deepEqual(include([], 'schedule'), [...linux, ...macos])
+  assert.deepEqual(include(['packages/engine/src/lib.rs']), [...linux, ...offline, ...upgrade])
+  assert.deepEqual(include(['packages/engine/src/lib.rs'], 'pull_request', ['ci:platforms']), [...linux, ...offline, ...upgrade, ...macos])
+  assert.deepEqual(include([], 'schedule'), [...linux, ...offline, ...upgrade, ...macos])
   // A job's decision is a string GitHub Actions compares with 'true'.
   assert.equal(planOutputs(ciPlan(facts, rules, {paths: ['README.md']})).docs, 'true')
 })

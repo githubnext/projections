@@ -20,6 +20,8 @@ _OMITTED = "[earlier output omitted]\n"
 _SHOWN_BYTES = 3 * 1024
 # How much of a pipe one read takes.
 _CHUNK_BYTES = 8 * 1024
+# The characters cmd.exe reads as syntax in a batch file's arguments.
+_BATCH_SYNTAX = frozenset('"%&|<>^!\r\n')
 # A kibibyte and a mebibyte, for sizes said to people.
 _KIBIBYTE = 1024
 _MEBIBYTE = 1024 * 1024
@@ -33,7 +35,7 @@ ToolOutput.__doc__ = """What a tool wrote, when it ran to a usable result: its `
 # the Windows directory, the temporary directory the runner gives the extractor, the toolchain caches the runner gives
 # every extractor (Go's build and module caches, Cargo's target directory, and the list of those it set), and on Windows
 # the machine's locations and settings the runner gives every extractor and the empty stand-ins for the user's data
-# folders it gives one unless the definition grants the real ones.
+# folders it gives one unless the definition grants the real ones, and the ecosystems' offline variables the runner sets.
 _BASE_VARIABLES = (
     "PATH",
     "SystemRoot",
@@ -62,6 +64,17 @@ _BASE_VARIABLES = (
     "OS",
     "APPDATA",
     "LOCALAPPDATA",
+    # Set only offline (--offline), by the runner, so the tools an extractor runs download nothing where they can.
+    "CARGO_NET_OFFLINE",
+    "GOPROXY",
+    "GONOPROXY",
+    "npm_config_offline",
+    "YARN_ENABLE_OFFLINE_MODE",
+    "PIP_NO_INDEX",
+    "UV_OFFLINE",
+    "COMPOSER_DISABLE_NETWORK",
+    "MAVEN_ARGS",
+    "GIT_NO_LAZY_FETCH",
 )
 
 
@@ -287,6 +300,19 @@ def _write(pipe, data):
             pass
 
 
+def _check_batch_arguments(program, arguments):
+    """Refuses arguments a Windows batch file could not receive literally, without quoting their contents."""
+    if not program.lower().endswith((".cmd", ".bat")):
+        return
+    for position, argument in enumerate(arguments, 1):
+        if _BATCH_SYNTAX.intersection(argument):
+            raise ValueError(
+                f"Argument {position} of a batch file holds a character cmd.exe reads as syntax "
+                '(" % & | < > ^ ! or a line break), which no argument list can pass to it as given: '
+                "run cmd.exe itself with the command line you mean, or a program rather than a batch file"
+            )
+
+
 def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extraction_limit=None):
     """Runs `tool` with `arguments` in `cwd` with exactly `environment`, writing `stdin` to it, and waits for it. Stdout is
     bounded to `limit` bytes (at most `MAX_STDOUT`): a tool that writes more fails, saying how much it wrote, counted up
@@ -295,6 +321,9 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
     argv = [tool, *arguments]
     if not tool or not all(isinstance(part, str) and "\0" not in part for part in argv):
         raise ValueError("Extractor command must be a nonempty argv without NULs")
+    if os.name == "nt":
+        # Popen uses CreateProcess without a shell: bare names try .exe, not PATHEXT's batch files.
+        _check_batch_arguments(tool, arguments)
     limit = min(max(limit, 0), MAX_STDOUT)
     data = stdin.encode("utf-8") if isinstance(stdin, str) else bytes(stdin or b"")
     pipe = subprocess.PIPE

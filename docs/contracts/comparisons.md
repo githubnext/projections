@@ -47,12 +47,14 @@ when its content is equal modulo variation within tolerance, so an item whose
 differences are all within tolerance is `unchanged` with `varied`. A `modified`
 change may also carry `varied` entries with `within: false` alongside
 `within: true` entries. Splits, merges, additions, and removals never carry
-`varied`. Unchanged pairs with no volatile differences are still omitted, while
-pairs with volatile differences must be listed so no comparator can hide
-variation. Whenever any change has `varied`, the comparison includes
-`variation`, where `within` counts `unchanged` changes with `varied` and
-`beyond` counts `modified` changes with at least one `within: false` entry;
-otherwise `variation` is omitted.
+`varied`. Unchanged pairs with no volatile differences are still omitted,
+including pairs whose only differences are
+[presentation](extractions.md#presentation-data) fields, while pairs with
+volatile differences must be listed so no comparator can hide variation.
+Whenever any change has `varied`, the comparison includes `variation`, where
+`within` counts `unchanged` changes with `varied` and `beyond` counts `modified`
+changes with at least one `within: false` entry; otherwise `variation` is
+omitted.
 
 Any change whose status or identity changed may carry `context`: the IDs of
 surrounding items someone needs to understand it in each revision (`before` and
@@ -447,13 +449,14 @@ unknown, never a difference. `status` is `differs` with any difference, else
 compared, since every extraction records one.
 
 When it differs, the comparison's first notice says so, and every viewer (the
-CLI's text output, the Inspector and VS Code) leads with it, apart from and
-before the other notices: "The extractor's configuration changed
-(`rewrite.yml`): these 52 changes may come from it rather than from the code."
-An unrecorded side gets a quieter note after the other notices. It names at most
-five configuration files, only those whose paths are at most 256 bytes, and
-counts the rest, so it fits a notice's 4,096 characters. Pictures (`--png`,
-snapshots) draw the stage and its summary alone, without any notices.
+CLI's text output, the Inspector, VS Code and the GitHub Action's pull request
+comment) leads with it, apart from and before the other notices: "The
+extractor's configuration changed (`rewrite.yml`): these 52 changes may come
+from it rather than from the code." An unrecorded side gets a quieter note after
+the other notices. It names at most five configuration files, only those whose
+paths are at most 256 bytes, and counts the rest, so it fits a notice's 4,096
+characters. Pictures (`--png`, snapshots) draw the stage and its summary alone,
+without any notices.
 [`attribution-notices.json`](../../packages/schemas/fixtures/attribution-notices.json)
 holds the CLI's and the hosts' wording to the same cases. It informs review and
 never fails a comparison. The definition and its extractor's and comparator's

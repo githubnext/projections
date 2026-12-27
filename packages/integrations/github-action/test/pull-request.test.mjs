@@ -34,6 +34,8 @@ import {
   projectionPlan,
   failureText,
   maxFailureText,
+  maxNotices,
+  maxNoticeText,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
@@ -1267,7 +1269,8 @@ function collect(directory, repo, eventName, event, env) {
  * with `base` projections (none by default) and a head with `head` (each `[id, document]`), and the comparator files
  * resolve.mjs read (`comparators`: `[file, contents]`, or `[file, {problem}]`), and what the plan's base adds
  * (`planBase`). The stand-in's compare writes a
- * comparison of one added item, and STAND_IN_ARGS names a file it appends its arguments to.
+ * comparison of one added item, or STAND_IN_COMPARISON's, and STAND_IN_ARGS names a file it appends its arguments to.
+ * STAND_IN_TEXT is what its show prints in place of `printed` bytes.
  */
 function renderInputs(directory, head, printed, {base = [], comparators = [], planBase = {}, renderer} = {}) {
   const inputs = path.join(directory, 'inputs')
@@ -1280,10 +1283,10 @@ const {writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
 if (process.env.STAND_IN_ARGS) require('node:fs').appendFileSync(process.env.STAND_IN_ARGS, JSON.stringify(args) + '\\n')
 if (args[0] === 'compare') {
-  writeFileSync(args[args.indexOf('--output') + 1], JSON.stringify({comparison: {changes: [{status: 'added'}]}}))
+  writeFileSync(args[args.indexOf('--output') + 1], process.env.STAND_IN_COMPARISON || JSON.stringify({comparison: {changes: [{status: 'added'}]}}))
   process.exit(0)
 }
-process.stdout.write('x'.repeat(${printed}) + '\\n')
+process.stdout.write(process.env.STAND_IN_TEXT ?? 'x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
 const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
 if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
@@ -1302,18 +1305,26 @@ if (args.includes('--png')) {
   for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 }
 if (args.includes('--apng')) {
-  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; fail-<theme> fails recording that theme.
+  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-theme refuses two themes for it as a CLI from
+  // before recording both in one run does; fail-<theme> fails recording that theme.
   if (process.env.STAND_IN_APNG === 'old') {
     process.stderr.write("error: unexpected argument '--apng' found\\n")
     process.exit(2)
   }
-  if (process.env.STAND_IN_APNG === 'fail-' + themes[0]) {
+  if (process.env.STAND_IN_APNG === 'one-theme' && themes.length > 1) {
+    process.stderr.write('projections: --frames and --apng draw one --theme\\n')
+    process.exit(1)
+  }
+  if (themes.some(theme => process.env.STAND_IN_APNG === 'fail-' + theme)) {
     process.stderr.write('projections: The renderer did not finish painting\\n')
     process.exit(1)
   }
   const bytes = Buffer.alloc(Number(process.env.STAND_IN_APNG_BYTES || 16))
   Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1').copy(bytes)
-  writeFileSync(args[args.indexOf('--apng') + 1], bytes)
+  // With more than one theme, the CLI writes each theme's recording beside --apng, the theme before its extension.
+  const apng = args[args.indexOf('--apng') + 1]
+  const files = themes.length > 1 ? themes.map(theme => apng.replace(/\\.png$/u, '.' + theme + '.png')) : [apng]
+  for (const file of files) writeFileSync(file, bytes)
 }
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
   process.stderr.write('projections: the viewer could not be written\\n')
@@ -1476,6 +1487,103 @@ test(
 )
 
 test(
+  "the comment leads a projection's changes with its comparison's notices, such as a changed recipe, in the CLI's words",
+  {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
+  async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-render-'))
+    const document = JSON.stringify({projection: {title: 'Recipes'}})
+    const lead = "The extractor's configuration changed (`rewrite.yml`): these 51 changes may come from it rather than from the code."
+    const unrecorded =
+      "The before extraction was saved before Projections recorded what produced it, so whether its configuration or extractor release differs from the other side's is unknown."
+    // #1637: a pull request that narrows one pattern in rewrite.yml and changes no Java. The CLI's text says the notice
+    // above its count, where the change list starts.
+    const changes = [...Array.from({length: 35}, () => ({status: 'removed'})), ...Array.from({length: 16}, () => ({status: 'modified'}))]
+    const render = (name, saved, text) =>
+      script('pull-request/render.mjs', {
+        PROJECTIONS_INPUTS: renderInputs(path.join(directory, name), [['recipes', document]], 1, {base: [['recipes', document]]}),
+        RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+        STAND_IN_COMPARISON: JSON.stringify(saved),
+        STAND_IN_TEXT: text,
+      })
+    const recipe = await render(
+      'recipe',
+      {comparison: {changes}, notices: [lead, unrecorded]},
+      [
+        'Recipes (projection recipes)',
+        'Comparing aaaaaaa with ccccccc.',
+        'Comparator: default. Definition: sha256:1234.',
+        `Note: ${lead}`,
+        `Note: ${unrecorded}`,
+        '51 changes in 2 steps: 35 removed, 16 modified.',
+        '',
+        'Step 1 of 2: Removed tables',
+        '  Removed table [table:orders]',
+      ].join('\n'),
+    )
+    assert.equal(recipe.status, 0, recipe.stderr)
+    const index = checkIndex(JSON.parse(readFileSync(path.join(recipe.outputs.directory, comparisonIndex), 'utf8')))
+    const [projection] = index.projections
+    assert.deepEqual(projection.counts, {added: 0, removed: 35, modified: 16})
+    // From the saved comparison, in its order, whatever its text says.
+    assert.deepEqual(projection.notices, [lead, unrecorded])
+    assert.ok(projection.text.startsWith('51 changes in 2 steps: 35 removed, 16 modified.'), projection.text)
+    assert.doesNotMatch(projection.text, /Note:/u)
+    const images = Object.fromEntries(projection.images.map(file => [file.path, `https://example.invalid/${file.path}`]))
+    const body = comparisonComment(index, {images})
+    // Under the counts, before the images and the change list, said as the CLI says it.
+    assert.ok(
+      body.includes(
+        "\n\n35 removed, 16 modified.\n\n> **Note:** The extractor's configuration changed \\(\\`rewrite.yml\\`\\): these 51 changes may come from it rather than from the code.\n> **Note:** The before extraction",
+      ),
+      body,
+    )
+    assert.ok(body.indexOf('> **Note:** The extractor') < body.indexOf('<picture>'), body)
+
+    // A comparison that adds what its projection describes summarizes it in place of the count: the change list starts
+    // there too, so the comment doesn't say the notices twice.
+    const presence = await render(
+      'presence',
+      {comparison: {changes: [{status: 'added'}]}, notices: [lead]},
+      [
+        'Recipes (projection recipes)',
+        'Comparator: default. Definition: sha256:1234.',
+        `Note: ${lead}`,
+        'Added in this change: 7 items.',
+      ].join('\n'),
+    )
+    assert.equal(presence.status, 0, presence.stderr)
+    const added = JSON.parse(readFileSync(path.join(presence.outputs.directory, comparisonIndex), 'utf8')).projections[0]
+    assert.equal(added.text, 'Added in this change: 7 items.')
+    assert.deepEqual(added.notices, [lead])
+
+    // A lead the CLI allows (five configuration paths of up to 256 bytes, then its other clauses) stays whole, past the
+    // length of a note, in the index and the comment.
+    const paths = Array.from({length: 5}, (_, digit) => `\`${String(digit).repeat(233)}.yml\``).join(', ')
+    const long = `The extractor's configuration changed (${paths}); the extractor writes IDs differently: these 51 changes may come from them rather than from the code.`
+    assert.ok(long.length > 1000 && long.length <= maxNoticeText)
+    const whole = await render('whole', {comparison: {changes}, notices: [long]}, '51 changes in 2 steps: 35 removed, 16 modified.')
+    assert.equal(whole.status, 0, whole.stderr)
+    const kept = checkIndex(JSON.parse(readFileSync(path.join(whole.outputs.directory, comparisonIndex), 'utf8')))
+    assert.deepEqual(kept.projections[0].notices, [long])
+    assert.match(comparisonComment(kept), /> \*\*Note:\*\* The extractor's configuration changed .*rather than from the code\.\n/u)
+
+    // A comparison without notices, as a CLI from before them saves it, adds none.
+    const plain = await render('plain', {comparison: {changes}}, '51 changes in 2 steps: 35 removed, 16 modified.')
+    assert.equal(plain.status, 0, plain.stderr)
+    const unqualified = JSON.parse(readFileSync(path.join(plain.outputs.directory, comparisonIndex), 'utf8')).projections[0]
+    assert.equal(unqualified.notices, undefined)
+    assert.doesNotMatch(comparisonComment(checkIndex({...index, projections: [unqualified]})), /\*\*Note:\*\*/u)
+    rmSync(directory, {recursive: true, force: true})
+  },
+)
+
+test("the comment keeps as many notices, each as long, as the comparison document's schema allows", () => {
+  const schema = JSON.parse(readFileSync(path.join(root, 'packages/schemas/schemas/comparison-document/v0.json'), 'utf8'))
+  assert.equal(maxNotices, schema.properties.notices.maxItems)
+  assert.equal(maxNoticeText, schema.properties.notices.items.maxLength)
+})
+
+test(
   'render records each changed projection as an animated PNG with apng, and changes nothing without it',
   {skip: process.platform === 'win32' && 'Stands in for the CLI with a Node script'},
   async () => {
@@ -1522,18 +1630,11 @@ test(
     assert.doesNotMatch(read(off, snapshotIndex), /animat/u)
     assert.deepEqual(off.outputs, {...unset.outputs, directory: off.outputs.directory, 'html-directory': off.outputs['html-directory']})
 
-    // On: the changed projection's playback, one theme a run, capped at max-width as its images are.
+    // On: the changed projection's playback, both themes in one run, capped at max-width as its images are.
     const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
     assert.equal(on.status, 0, on.stderr)
-    for (const theme of ['light', 'dark']) {
-      assert.match(
-        on.stdout,
-        new RegExp(
-          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme} --max-width 1600$`,
-          'mu',
-        ),
-      )
-    }
+    assert.equal(on.stdout.match(/ --apng /gu).length, 1)
+    assert.match(on.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --theme light,dark --max-width 1600$/mu)
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
     const index = JSON.parse(read(on, comparisonIndex))
@@ -1592,10 +1693,54 @@ test(
     const oldIndex = JSON.parse(read(old, comparisonIndex))
     assert.deepEqual(oldIndex.notes, ['Not animated: apng needs Projections 0.7.0 or later, and this comparison used 0.5.0.'])
     assert.ok(oldIndex.projections.every(projection => !projection.animations && projection.images.length === 2))
+    // A projection whose stills have another's intermediate recording names keeps them: each records on its own.
+    const collide = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(
+        path.join(directory, 'collide'),
+        [
+          ['teams', document],
+          ['teams.animated', document],
+        ],
+        1,
+        {
+          base: [
+            ['teams', document],
+            ['teams.animated', document],
+          ],
+        },
+      ),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      INPUT_APNG: 'true',
+    })
+    assert.equal(collide.status, 0, collide.stderr)
+    const collided = JSON.parse(read(collide, comparisonIndex)).projections
+    for (const id of ['teams', 'teams.animated']) {
+      const projection = collided.find(candidate => candidate.id === id)
+      assert.equal(projection.animations?.length, 2, `${id}: ${JSON.stringify(projection.notes)}`)
+      for (const still of projection.images) assert.ok(files(collide).includes(still.path), still.path)
+    }
+    // A CLI that records one theme a run records each on its own, under the same names.
+    const oneTheme = await render('one-theme', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-theme'})
+    assert.equal(oneTheme.status, 0, oneTheme.stderr)
+    for (const theme of ['light', 'dark']) {
+      assert.match(
+        oneTheme.stdout,
+        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme}$`, 'mu'),
+      )
+    }
+    assert.match(oneTheme.stdout, /^This CLI records one theme a run, so each theme is recorded on its own$/mu)
+    const oneThemeTeams = JSON.parse(read(oneTheme, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.deepEqual(
+      oneThemeTeams.animations.map(recorded => recorded.path),
+      ['teams.light.animated.png', 'teams.dark.animated.png'],
+    )
     // A theme that fails records neither: both themes' readers see the stills, with a note why.
     const failed = await render('failed', {INPUT_APNG: 'true', STAND_IN_APNG: 'fail-dark'})
     assert.equal(failed.status, 0, failed.stderr)
-    assert.match(failed.stdout, /::warning title=Projection teams::Couldn't animate it \(dark\): The renderer did not finish painting/u)
+    assert.match(
+      failed.stdout,
+      /::warning title=Projection teams::Couldn't animate it \(light and dark\): The renderer did not finish painting/u,
+    )
     const failedTeams = JSON.parse(read(failed, comparisonIndex)).projections.find(projection => projection.id === 'teams')
     assert.equal(failedTeams.animations, undefined)
     assert.ok(failedTeams.notes.includes("Couldn't animate it: The renderer did not finish painting"))
@@ -1628,7 +1773,19 @@ test(
     assert.equal(timeouts.length, 1)
     assert.ok(timeouts[0] > 0 && timeouts[0] <= 60_000, `timeout ${timeouts[0]}`)
     assert.equal(overrun.animations, undefined)
-    assert.deepEqual(overrunNotes, ["Couldn't animate it: it was still recording at the end of the comparison's 15 minutes of recording"])
+    assert.deepEqual(overrunNotes, [
+      "Couldn't animate it: it was still recording at the end of its share of the comparison's 15 minutes of recording",
+    ])
+    // Several still to record share what is left equally, this one included: the first can't spend the others' time.
+    const shared = []
+    const sharing = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const timed = async (drawing, {timeout}) => {
+      shared.push(timeout)
+      return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
+    }
+    await animateProjection(directory, sharing, timed, {notes: [], failure: cliFailure, spent: maxAnimationSeconds - 600, sharing: 4})
+    assert.equal(shared.length, 1)
+    assert.ok(shared[0] > 149_000 && shared[0] <= 150_000, `timeout ${shared[0]}`)
     // One stopped by anything else says so, in words: never the run's result itself.
     const killedNotes = []
     const killed = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}

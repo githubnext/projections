@@ -13,13 +13,14 @@ import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {drawThemes, predatesPlainPrArtifact, predatesRendererBundle, projectionId, refusedOption, sha256, snapshotIndex} from '../lib.mjs'
 import {maxWidthInput} from '../max-width.mjs'
-import {animateProjection, publishedAnimations} from './animations.mjs'
+import {animatesProjection, animateProjections, publishedAnimations} from './animations.mjs'
 import {
   annotation,
   artifactManifest,
   keepNotes,
   changeCounts,
   comparisonIndex,
+  comparisonNotices,
   failureText,
   htmlName,
   imageName,
@@ -203,6 +204,12 @@ async function draw(id, document) {
   return {images, text, notes}
 }
 
+/** Has `show` draw with `renderer`'s custom renderer, when it has one that is drawable (`rendererArguments`). */
+function useRenderer(renderer) {
+  const {directory} = drawable(renderer)
+  rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
+}
+
 /** A CLI from before --apng: it animates nothing for the rest of the run, which the comment's notes say. */
 function refuseAnimation() {
   animates = false
@@ -243,12 +250,19 @@ function exportPrArtifact(id, document) {
 }
 
 /**
+ * The first line of the CLI's account of a comparison's changes: its count (`3 changes in 1 step: …`), or, for a
+ * comparison that adds or removes what its projection describes, the summary that stands in for it.
+ */
+const changeListStart = /^(?:\d+ changes? in \d+ steps?|(?:Added|Removed) in this change: |Not in either revision\.)/u
+
+/**
  * The CLI's account of a comparison from its count of changes on (`3 changes in 1 step: …` and each step), without
- * the lines before it, which name the projection, the commits and the definition the comment already shows.
+ * the lines before it, which name the projection, the commits and the definition the comment already shows, and say
+ * its notices, which the comment shows from the comparison itself (`comparisonNotices`).
  */
 function changeList(text) {
   const lines = text.split(/\r?\n/u)
-  const start = lines.findIndex(line => /^\d+ changes? in \d+ steps?/u.test(line))
+  const start = lines.findIndex(line => changeListStart.test(line))
   return lines.slice(Math.max(start, 0)).join('\n').trim()
 }
 
@@ -256,7 +270,8 @@ const projections = []
 const withheld = new Set(plan.base.withheld ?? [])
 const ids = plan.base.missing ? [] : [...new Set([...heads.keys(), ...bases.keys()])].toSorted()
 let drawn = 0
-let animationSeconds = 0
+// The changed projections to record once every projection is drawn, with what each needs to record (see below).
+const recordings = []
 for (const id of ids) {
   const head = heads.get(id)
   const base = bases.get(id)
@@ -274,8 +289,7 @@ for (const id of ids) {
     revision: plan.base.revision,
     extractions,
   })
-  const {directory} = drawable(renderer)
-  rendererArguments = directory ? ['--renderer-bundle', path.join(inputs, directory)] : []
+  useRenderer(renderer)
   const titled = headDocument ?? baseDocument
   const saved = titled ? savedDocument(titled) : {}
   if (saved.problem) console.log(annotation('warning', `Projection ${id}`, `Its saved document isn't JSON: ${saved.problem}`))
@@ -315,9 +329,12 @@ for (const id of ids) {
       Object.assign(projection, redefined(message) ? {status: 'redefined', notable: true} : {status: 'error', notable: true, message})
       if (redefined(message)) drawing = headDocument
     } else {
-      const counts = changeCounts(JSON.parse(readFileSync(comparison, 'utf8')))
+      const compared = JSON.parse(readFileSync(comparison, 'utf8'))
+      const counts = changeCounts(compared)
       const changed = counts.added + counts.removed + counts.modified > 0
       Object.assign(projection, changed ? {status: 'changed', notable: true, counts} : {status: 'unchanged'})
+      // What qualifies the changes, such as a changed extractor configuration, leads them, as the CLI's text does.
+      projection.notices = comparisonNotices(compared)
       if (changed) drawing = comparison
       else rmSync(comparison)
     }
@@ -327,18 +344,9 @@ for (const id of ids) {
     const {images, text, notes} = await draw(id, drawing)
     if (images.length) projection.images = images
     if (text && projection.status === 'changed') projection.text = changeList(text).slice(0, maxChangeText)
-    if (animates) {
-      const recorded = await animateProjection(out, projection, (options, limits) => show(drawing, [...options, ...testFps], limits), {
-        maxWidth,
-        notes,
-        failure,
-        spent: animationSeconds,
-      })
-      if (recorded.refused) refuseAnimation()
-      animationSeconds += recorded.seconds
-    }
     notes.unshift(...drawable(renderer).notes)
     if (notes.length) projection.notes = notes
+    if (animates && animatesProjection(projection)) recordings.push({projection, drawing, renderer, notes})
     if (exportsHtml) {
       const viewer = await exportHtml(id, drawing)
       if (viewer) projection.html = viewer
@@ -351,6 +359,17 @@ for (const id of ids) {
   }
   projections.push(projection)
 }
+
+// Recorded once every projection is drawn, so the run's recording time is shared fairly (animateProjections).
+const animationSeconds = await animateProjections(out, recordings, {
+  maxWidth,
+  failure,
+  refuse: refuseAnimation,
+  show: ({drawing, renderer}) => {
+    useRenderer(renderer)
+    return (options, limits) => show(drawing, [...options, ...testFps], limits)
+  },
+})
 
 const animated = publishedAnimations(out, projections, animationSeconds)
 

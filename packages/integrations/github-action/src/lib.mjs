@@ -446,29 +446,7 @@ export function animationName(id, theme) {
   return `${id}.${theme}.animated.png`
 }
 
-/**
- * Draws the playback of the comparison `id` in every theme (`snapshotThemes`) into `directory`, as one looping animated
- * PNG each at its `animationName`, by calling `run` with the `show` options that say what to draw where: the CLI
- * records one theme a run (`--apng FILE --theme THEME`), with the same `maxWidth` as `drawThemes`. A CLI from before
- * `--apng` refuses it before doing anything (`predatesAnimation`), and the next theme isn't tried. Returns each run's
- * `{theme, result}`.
- * @param {string} directory
- * @param {string} id
- * @param {(drawing: string[]) => any} run
- * @param {{maxWidth?: string}} [options]
- */
-export async function drawAnimations(directory, id, run, {maxWidth} = {}) {
-  const sizing = maxWidthArguments(maxWidth)
-  const runs = []
-  for (const theme of snapshotThemes) {
-    const result = explainMaxWidth(await run(['--apng', joinPath(directory, animationName(id, theme)), '--theme', theme, ...sizing]))
-    runs.push({theme, result})
-    if (result.status !== 0) break
-  }
-  return runs
-}
-
-/** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see `drawAnimations`). */
+/** Whether a CLI run refused `--apng`, as a CLI from before it (0.7.0) does (see pull-request/animations.mjs's `drawAnimations`). */
 export function predatesAnimation(result) {
   return result.status === 2 && /unexpected argument '--apng'/u.test(String(result.stderr ?? ''))
 }

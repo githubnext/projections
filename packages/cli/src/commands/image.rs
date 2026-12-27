@@ -97,11 +97,17 @@ impl Png {
     /// The images `--png` writes: one for each `--theme`, in its order, at FILE itself for one theme, else at
     /// `themed_path`.
     fn images(&self) -> Vec<(Theme, PathBuf)> {
-        let Some(path) = &self.png else {
+        self.themed(self.png.as_deref())
+    }
+
+    /// What `path` (`--png FILE`, `--apng FILE` or `--frames DIR`) writes for each `--theme`, in its order: `path`
+    /// itself for one theme, else `themed_path`; nothing without it.
+    fn themed(&self, path: Option<&Path>) -> Vec<(Theme, PathBuf)> {
+        let Some(path) = path else {
             return Vec::new();
         };
         match self.theme.as_slice() {
-            [theme] => vec![(*theme, path.clone())],
+            [theme] => vec![(*theme, path.to_owned())],
             themes => themes.iter().map(|theme| (*theme, themed_path(path, *theme))).collect(),
         }
     }
@@ -164,7 +170,8 @@ pub struct Png {
     pub fps: f64,
     /// The theme to draw in, or both, comma-separated (light,dark): both lays the image out once, in the first, and
     /// redraws it in the second at the same size rather than drawing it again from scratch; --png FILE then writes one
-    /// image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png)
+    /// image for each, the theme before FILE's extension (--png files.png writes files.light.png and files.dark.png), and
+    /// --apng FILE and --frames DIR likewise record the playback in each, on the same page
     #[arg(
         long,
         value_enum,
@@ -387,19 +394,25 @@ pub(super) async fn draw_with(
         cancel,
     };
     if png.plays() {
-        let recording = snapshot::record(request, 1000.0 / png.fps).await?;
+        let also: Vec<snapshot::Theme> = png.theme[1..].iter().map(|theme| theme.snapshot()).collect();
+        let recording = snapshot::record(request, 1000.0 / png.fps, &also).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {notice}");
         }
         for warning in &recording.warnings {
             eprintln!("projections: warning: {warning}");
         }
-        if let Some(directory) = &png.frames {
-            write_frames(directory, &recording.frames)?;
-            eprintln!("Wrote {} frames to {}", recording.frames.len(), directory.display());
-        }
-        if let Some(path) = &png.apng {
-            write_apng(path.clone(), recording.frames).await?;
+        let recorded = std::iter::once(recording.frames).chain(recording.others);
+        let directories = png.themed(png.frames.as_deref());
+        let animations = png.themed(png.apng.as_deref());
+        for (index, frames) in recorded.enumerate() {
+            if let Some((_, directory)) = directories.get(index) {
+                write_frames(directory, &frames)?;
+                eprintln!("Wrote {} frames to {}", frames.len(), directory.display());
+            }
+            if let Some((_, path)) = animations.get(index) {
+                write_apng(path.clone(), frames).await?;
+            }
         }
         return Ok(Drawn::Complete);
     }
@@ -507,7 +520,6 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         png.theme.len() == 1 || (png.theme.len() == 2 && png.theme[0] != png.theme[1]),
         "--theme names light or dark, or both once each"
     );
-    ensure!(png.theme.len() == 1 || !png.plays(), "--frames and --apng draw one --theme");
     ensure!(
         comparison || !matches!(png.focus, Some(FocusOn::Changes)),
         "--focus changes applies to comparisons"
@@ -523,12 +535,10 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
     pages::ready(png)?;
-    let images: Vec<PathBuf> = png
-        .images()
+    let images: Vec<PathBuf> = [png.png.as_deref(), png.frames.as_deref(), png.apng.as_deref()]
         .into_iter()
+        .flat_map(|path| png.themed(path))
         .map(|(_, path)| path)
-        .chain(png.frames.clone())
-        .chain(png.apng.clone())
         .collect();
     if images.is_empty() {
         return Ok(());

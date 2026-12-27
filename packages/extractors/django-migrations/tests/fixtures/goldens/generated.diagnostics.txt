@@ -1,0 +1,2 @@
+regions/migrations/0002_generated.py:6: dependencies lists helper(), not an (app, migration) pair; it is passed over
+regions/migrations/0002_generated.py:6: operations can't be read without running Python: build_operations() isn't a list; none of its operations apply, and it is listed in metadata.opaque

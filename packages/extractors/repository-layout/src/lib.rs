@@ -8,7 +8,7 @@
 //! `inputs.lines` asks ([`line_count`]), and [`STAGE_TREE`] ([`tree`]) draws the directories and files, each inside its
 //! parent. A team's conventions are stages of its own:
 //! one after [`STAGE_FILES`] can leave files out, and the directories only they were in aren't drawn; one before
-//! [`STAGE_TREE`] can add to what each file's entity shows ([`File::data`]). [`main`] runs a composition as an
+//! [`STAGE_TREE`] can add to what each file's entity shows ([`File::data`]). [`run`] runs a composition as an
 //! extractor.
 //!
 //! ```no_run
@@ -20,7 +20,7 @@
 //!         layout.files.retain(|file| !file.path.split('/').any(|segment| segment == "generated"));
 //!         Ok(())
 //!     });
-//!     projections_extractor_repository_layout::main(|options| defaults(options).after(STAGE_FILES, [without_generated]))
+//!     projections_extractor_repository_layout::run(|options| defaults(options).after(STAGE_FILES, [without_generated]))
 //! }
 //! ```
 
@@ -243,16 +243,16 @@ impl<'c> Layout<'c> {
         self.entities.push(json!({"id":directory_id(ROOT),"kind":DIRECTORY,"label":ROOT}));
         let mut directories = BTreeSet::from([ROOT.to_owned()]);
         for (index, file) in self.files.iter().enumerate() {
-            if let Some(stopped) = self.lines_stopped {
-                if index >= stopped.files {
-                    return Err(fail(
-                        format!(
-                            "{STAGE_LINES} stopped counting lines at its entity limit ({}), but {STAGE_TREE} draws more files: make both stages with the same limit",
-                            stopped.limit
-                        ),
-                        None,
-                    ));
-                }
+            if let Some(stopped) = self.lines_stopped
+                && index >= stopped.files
+            {
+                return Err(fail(
+                    format!(
+                        "{STAGE_LINES} stopped counting lines at its entity limit ({}), but {STAGE_TREE} draws more files: make both stages with the same limit",
+                        stopped.limit
+                    ),
+                    None,
+                ));
             }
             let path = &file.path;
             let p = parent(path);
@@ -341,10 +341,10 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`; an extension's is
-/// `main(|options| defaults(options)…)` with stages of its own.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`; an extension's is
+/// `run(|options| defaults(options)…)` with stages of its own.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }
 
 #[cfg(test)]

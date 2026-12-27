@@ -136,6 +136,10 @@ export const panicMessageReach = 4
 export const nodeTestBlockReach = 40
 /** Where the search for a spec reporter failure's error and stack ends, in lines past its `test at` line. */
 export const specReporterBlockReach = 60
+/** Where the search for a `dotnet test` failure's message and stack ends, in lines past its `failed` line. */
+export const dotnetTestBlockReach = 60
+/** Lines of a `dotnet test` failure's message kept: an assertion's summary and its expected and actual values. */
+export const dotnetTestMessageLines = 3
 
 // Docs (lib/docs.ts, tools docs)
 
@@ -209,6 +213,8 @@ export const browserDeathLinesShown = 20
 
 /** Lines of context around a changed line that the CI rules' `contains` reads, as Git's default hunks show them (ci-guards.ts). */
 export const hunkContext = 3
+/** Tokens ci-rust-extent.ts reads past a visibility to tell what an OS guard applies to: a name, its `:`, and a `::`. */
+export const attributeLookahead = 4
 /** Lines at a Go file's start where a build constraint (`//go:build`) may be, after its copyright header (ci-guards.ts). */
 export const goBuildLines = 5
 

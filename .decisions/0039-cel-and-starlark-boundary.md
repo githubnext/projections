@@ -44,6 +44,7 @@ paths:
   - docs/design/proposals/extractor-sdks.md
 links:
   - "https://github.com/githubnext/projections/pull/1343"
+  - ".decisions/0068-extractors-take-data-conventions-not-hooks.md"
   - docs/design/proposals/embedded-transform-language.md
 ---
 
@@ -69,6 +70,10 @@ versioning.
 
 ## Implications
 
+- Scope note (2026-12-26): extractor options no longer take CEL at all
+  ([0068](0068-extractors-take-data-conventions-not-hooks.md)), so the
+  `prisma-schema` and `go-orm-schema` hooks below are removed. This record still
+  sets the size of a structural rule's or custom comparator's expression.
 - Whether an extractor's options accept an expression at all is still its own
   choice ([0029](0029-cel-is-each-extractors-choice.md)); this record sets the
   size of what an expression may do.

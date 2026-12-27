@@ -14,7 +14,7 @@ use crate::validate::{MAX_ENTITIES, MAX_EXTRACTION_BYTES, MAX_RELATIONSHIPS, SCH
 use crate::volatility::check_bases;
 use crate::{Failure, Path, fail, fail_at, pointer};
 use serde_json::Value;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// At most this many missing inputs are recorded on an extraction.
 pub const MAX_MISSING_INPUTS: usize = 256;
@@ -125,7 +125,9 @@ fn correspondence(value: &Value, path: &str, extraction: &Extraction) -> Result<
                 "Correspondence must claim at least one previous ID",
             ));
         }
-        if let Some(index) = claims.iter().position(|claim| !previous.contains(claim)) {
+        // Indexed once, so a long `previousIds` and a long list of claims stay linear.
+        let previous: HashSet<&str> = previous.iter().map(String::as_str).collect();
+        if let Some(index) = claims.iter().position(|claim| !previous.contains(claim.as_str())) {
             return Err(fail(
                 "invalid-correspondence",
                 &pointer(&path, &index.to_string()),

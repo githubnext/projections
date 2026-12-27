@@ -124,7 +124,7 @@ export interface Decoration {
   /** Which wording of a modified item's change its status line draws (`ChangeWordings`). */
   wording?: Wording
   statusY: number
-  /** Half the width and height of the box its status takes, as placed: a file's icons alone, the box they paint. */
+  /** Half the width and height of the box its status takes, as placed. */
   statusHalf?: {width: number; height: number}
 }
 
@@ -190,8 +190,6 @@ interface StatusCandidate {
   wording?: Wording
   y: number
   width: number
-  /** Half the box its icons paint, without the padding that keeps others clear of it: a file's icons alone. */
-  painted?: {width: number; height: number}
 }
 
 /**
@@ -205,9 +203,9 @@ function statusCandidates(circle: Circle, named: boolean, font: number, changes:
   // One icon, for its one status line (`statusLine`).
   const iconRow = statusLine(statusParts(circle.row)) ? font * statusIcon.size : 0
   const glyph = iconRow + glyphPadding
-  const painted = {width: iconRow / 2, height: (font * statusIcon.size) / 2}
   // A file's icons alone lie on the fill its ring and gap leave uncovered (`visibleFill`), or aren't drawn: never across them.
-  const onFill = (y: number) => liesWithin(visibleFill(r, {folder: false, changed: true}), y, painted)
+  const onFill = (y: number) =>
+    liesWithin(visibleFill(r, {folder: false, changed: true}), y, {width: iconRow / 2, height: (font * statusIcon.size) / 2})
   // A line at `y` in each wording whose width `fits`, most complete first.
   const lines = (y: number, fits: (width: number) => boolean): StatusCandidate[] =>
     lineWordings(changes).flatMap(([wording, parts]) => {
@@ -218,9 +216,9 @@ function statusCandidates(circle: Circle, named: boolean, font: number, changes:
     ? [
         ...(r >= filledLine.radius ? lines(font * filledLine.y, width => chord(r, font * filledLine.chordDepth) >= width) : []),
         ...(named && r >= namedGlyph.radius && onFill(namedGlyphY(r, font))
-          ? [{status: 'glyph' as const, y: namedGlyphY(r, font), width: glyph, painted}]
+          ? [{status: 'glyph' as const, y: namedGlyphY(r, font), width: glyph}]
           : []),
-        ...(!named && r >= unnamedGlyph.radius && onFill(0) ? [{status: 'glyph' as const, y: 0, width: glyph, painted}] : []),
+        ...(!named && r >= unnamedGlyph.radius && onFill(0) ? [{status: 'glyph' as const, y: 0, width: glyph}] : []),
       ]
     : [
         ...(r >= folderLine.radius ? lines(r - font, width => chord(r, r - font) >= width + 2) : []),
@@ -309,7 +307,7 @@ export function placeLabels(
         status: candidate.status,
         ...(candidate.wording ? {wording: candidate.wording} : {}),
         statusY: candidate.y,
-        statusHalf: candidate.painted ?? {width: candidate.width / 2, height: (box.bottom - box.top) / 2},
+        statusHalf: {width: candidate.width / 2, height: (box.bottom - box.top) / 2},
       })
       break
     }

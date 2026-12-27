@@ -464,8 +464,6 @@ test("an icon alone lies on a file's uncovered fill or isn't drawn, and a folder
     const fits = liesWithin(visibleFill(r, {folder: false, changed: true}), 0, {width: 6, height: 6})
     assert.equal(decoration.status, fits ? 'glyph' : undefined, `r=${r}`)
     if (fits) assert.equal(decoration.statusY, 0, `r=${r}: centred`)
-    // Every icon drawn alone lies on its fill, so it takes its label's ink there: measured by what it paints, not its padding.
-    if (fits) assert.deepEqual(decoration.statusHalf, {width: 6, height: 6}, `r=${r}: its painted box`)
   }
   // A new folder whose bottom holds a file: its status goes nowhere over it.
   const folder = {id: 'd', row: added('d', 'group'), x: 0, y: 0, r: 30, value: 2, depth: 1, filled: false, local: 1, opacity: 1}

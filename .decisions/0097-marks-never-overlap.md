@@ -1,0 +1,102 @@
+---
+id: '0097'
+title: Marks never overlap other marks
+status: proposed
+date: 2026-12-27
+kind: decision
+supersedes: []
+superseded_by: []
+keywords:
+  - overlap
+  - overlaps
+  - overlapping
+  - collision
+  - collide
+  - occlude
+  - occlusion
+  - cover
+  - covered
+  - drawn over
+  - on top
+  - crossing
+  - crosses
+  - clutter
+  - legibility
+  - legible
+  - fit
+  - shrink to fit
+  - shrink
+  - left out
+  - omit
+  - mark
+  - marks
+  - icon
+  - glyph
+  - lone icon
+  - label
+  - text
+  - dot
+  - ring
+  - outline
+  - badge
+  - halo
+  - knockout
+  - knocked out
+  - renderer design
+paths:
+  - "packages/renderers/**"
+  - packages/cli/templates/SKILL.md
+  - docs/agents/create-projection.md
+links:
+  - .decisions/0025-change-hues-never-nest.md
+  - https://github.com/githubnext/projections/pull/1920
+---
+
+# Marks never overlap other marks
+
+## Decision
+
+A renderer never draws one mark over another. A mark (an icon, a word or line of
+text, a dot, a ring or outline, a badge) that doesn't fit where it goes shrinks,
+moves or is left out; it is never drawn across something else. What a mark left
+out would have said stays in its item's accessible name and tooltip.
+
+## Why
+
+The owner ruled that marks shouldn't overlap anything. A mark drawn over another
+hides part of both, so a reader can't tell what either says, and its color is
+judged against whatever it happens to cross rather than the surface it was
+designed for. Fitting each mark to the room it has, or dropping it, keeps
+everything drawn whole and legible, and keeps contrast a property of the
+renderer's design rather than of where an item lands.
+
+## Implications
+
+- What a mark sits on isn't a mark it overlaps: text on a card's surface, or an
+  icon on a circle's fill, is placed on its ground. The same icon crossing the
+  circle's ring, or a name running into a neighboring item, overlaps.
+- A mark sized to its room has a floor. For an icon it is the kit's smallest
+  icon size; below it, the mark is left out rather than drawn smaller. File
+  packing's icon alone shrinks to fit inside its change ring, down to that size,
+  and is left out below it
+  ([#1920](https://github.com/githubnext/projections/pull/1920)).
+- A built-in measures where its marks fall in a browser test, at several widths,
+  rather than trusting its layout arithmetic: a mark's drawn box, or its ink,
+  against what it must stay clear of.
+- Text knocked out of a line it crosses with a halo (`HaloText`) still overlaps
+  that line. The built-ins do this today: file packing's folder names along
+  their outlines and its folders' status at their foot, and the kit's boundary
+  headings over the relationships they cross. Each is brought under this rule,
+  or named here as an exception, in its own pull request.
+- Change hues never stack (0025) still holds; this rule is about any two marks,
+  whatever their colors.
+
+## Rejected alternatives
+
+- A halo or knockout wherever marks meet: it hides what lies beneath and still
+  crowds the two together; it patches an overlap rather than fitting the mark.
+- Shrinking a mark without a floor: below a legible size it says less than
+  leaving it out and keeping its words in the accessible name.
+- Leaving overlaps to each renderer's judgment: a rule each renderer keeps by
+  itself drifts, as change status did before the kit held it to one icon and one
+  string (0076).

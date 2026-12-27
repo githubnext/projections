@@ -14,7 +14,7 @@ passes every tier of the
 (`.sdks/ruby.yaml`; the cases Ruby rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Every release attaches it
 as a gem ([installing](#installing)). Why it is built this way is
-[decision 0086](../../../.decisions/0086-ruby-sdk-standard-library-alone.md).
+[decision 0088](../../../.decisions/0088-ruby-sdk-standard-library-alone.md).
 
 ```ruby
 require "githubnext/projections"

@@ -1,5 +1,5 @@
 ---
-id: '0086'
+id: '0088'
 title: The Ruby extractor SDK is the githubnext-projections gem, for Ruby 3.3 with its standard library alone, in Ruby's idiom
 status: accepted
 date: 2026-12-27

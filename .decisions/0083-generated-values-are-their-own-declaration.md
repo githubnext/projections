@@ -46,10 +46,14 @@ paths:
   - docs/design/generated-values.md
   - docs/design/proposals/generated-declarations.md
   - docs/concepts/special-values.md
+  - packages/schemas/removed-in-v1.json
+  - tools/scripts/check-removed-in-v1.mjs
+  - tools/scripts/removed-in-v1.mjs
 links:
   - docs/design/proposals/generated-declarations.md
   - docs/concepts/special-values.md
   - docs/design/generated-values.md
+  - packages/schemas/removed-in-v1.json
 ---
 
 # Generated values are declared in their own list, as a peer of volatile values, never a kind of them
@@ -68,6 +72,21 @@ is both. The Engine rejects an extraction whose `generated` list covers a value
 a `volatile` declaration also covers. A deprecated `volatile[].generated`
 declaration keeps today's precedence rules until `extraction/v1`, so saved
 extractions stay valid.
+
+The move happens in three steps, each additive within its schema's major version
+([0012](0012-additive-schemas.md)):
+
+1. **Read.** The next release's readers (the Engine, rules, renderer SDK, hosts
+   and CLI) accept both forms. Writers still write only the old one, so no
+   reader from an earlier release meets a field it can't read.
+2. **Write.** The release after that, writers (the Engine's comparisons, the
+   SDKs, the examples and fixtures) write only the new `generated` lists.
+   Readers still accept the old form, which is deprecated, and the CLI warns
+   when an extraction uses it.
+3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
+   fields out of the schema entirely. v1 code reads a v0 artifact through one
+   upgrade step at its edge, which moves each old-form declaration and entry to
+   the new lists; nothing past that step knows the old form.
 
 Status: proposed. It supersedes no record. When accepted, it reverses the
 rejected alternative "A separate `generated` list beside `volatile`" in the
@@ -89,16 +108,14 @@ meaning visible where it's declared, where it's compared and where it's drawn.
 
 ## Implications
 
-- The schemas stay additive ([0012](0012-additive-schemas.md)). `extraction/v0`
-  gains the optional `generated` list and `comparison/v0` an optional
-  `generated` list on a change, read by one release before anything writes them.
-  `volatile[].generated` and `volatile[].basis`, and `varied[].generated` and
-  `varied[].because`, stay valid in v0, marked deprecated, and the Engine judges
-  them exactly as today. They go in `extraction/v1` and `comparison/v1`.
+- Every deprecated field is listed, with its v1 replacement and its upgrade, in
+  the "removed in v1" ledger, `packages/schemas/removed-in-v1.json`, which
+  starts with `volatile[].generated` and `basis` and `varied[].generated` and
+  `because`. A check fails when a schema marks a field deprecated without an
+  entry there, so nothing deprecated can outlive v0 unnoticed.
 - The deprecation ships with an open removal issue
-  ([0048](0048-deprecation-optional-before-1-0.md)): the CLI warns when an
-  extraction uses the old form and names the new one, and the release notes list
-  the move under behavior changes and for renderer authors.
+  ([0048](0048-deprecation-optional-before-1-0.md)), closed by step 3. The
+  release notes list step 2 under behavior changes and for renderer authors.
 - Normalization keeps each form as written, so existing extractions and CI
   artifacts keep their bytes and digests, and a pull request's base artifact
   from an older release still compares
@@ -129,6 +146,9 @@ meaning visible where it's declared, where it's compared and where it's drawn.
   as `--ci` was ([0041](0041-ci-flag-becomes-remote.md)): removing a field
   within a major version breaks 0012, and a pull request's base artifact written
   by the previous release would stop comparing.
+- Keeping the old form in v1, deprecated: v1 would carry every v0 mistake
+  forward, and each reader would handle two forms for as long as v1 lasts. One
+  upgrade step at the edge confines the old form to one place.
 - Rewriting the old form into the new list during normalization: every existing
   extraction that uses it would change digest, and cached and CI artifacts would
   disagree with what they recorded.

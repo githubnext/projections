@@ -236,20 +236,39 @@ fails the rules check, with a message that names `change.generated`.
 
 ### 7. Rollout
 
-Two releases, so that no Engine sees a field it can't read (0012, as 0074 does
-for `presentation`):
+Three steps, the first two in consecutive releases, so that no Engine sees a
+field it can't read (0012, as 0074 does for `presentation`):
 
-1. **Read.** The Engine, rules, renderer SDK, hosts and CLI read
+1. **Read.** The next release's Engine, rules, renderer SDK, hosts and CLI read
    `extraction.generated` and `change.generated`, and keep reading the old form.
-   Nothing writes the new form yet.
-2. **Write.** The Engine writes `change.generated` and stops writing generated
-   entries in `varied`. The SDKs, examples (`class-summaries`, `model-upgrades`)
-   and fixtures write `extraction.generated`. The CLI warns when an extraction
-   uses `volatile[].generated`, naming the replacement, as it warns about the
-   flat layout (`packages/cli/src/layout.rs:185`). The pull request opens the
-   removal issue (0048).
-3. **v1.** `extraction/v1` and `comparison/v1` drop the old fields, closing the
-   issue.
+   Writers still write only the old form. The schemas mark the old fields
+   `deprecated`.
+2. **Write.** The release after that, the Engine writes `change.generated` and
+   stops writing generated entries in `varied`. The SDKs, examples
+   (`class-summaries`, `model-upgrades`) and fixtures write
+   `extraction.generated`. Readers still accept the old form. The CLI warns when
+   an extraction uses `volatile[].generated`, naming the replacement, as it
+   warns about the flat layout (`packages/cli/src/layout.rs:185`). The pull
+   request opens the removal issue (0048).
+3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
+   fields out entirely. v1 code reads a v0 artifact through one upgrade step at
+   its edge, which moves each old-form declaration and entry to the new lists,
+   so nothing past that step knows the old form. That closes the issue.
+
+### The "removed in v1" ledger
+
+[`packages/schemas/removed-in-v1.json`](../../../packages/schemas/removed-in-v1.json)
+lists every field a v0 schema keeps only for compatibility: its schema, its JSON
+pointer, what replaces it, how the v1 upgrade step handles it, and the decision
+behind it. It starts with this proposal's four fields and the four conventions
+hooks 0068 retired, which `conventions/v0` already marks `deprecated`. An entry
+may come before the release that marks its field.
+
+The `removed-in-v1` gate (`npm run check:removed-in-v1`, part of
+`tools check --fast`) fails when a schema marks a node `deprecated` without an
+entry, or when an entry names a node its v0 schema doesn't have. When a v1
+schema is written, the ledger is its list of what to leave out and what its
+upgrade step must handle.
 
 No built-in extractor writes generated values today
 ([design](../generated-values.md#hashing-a-basis)), so only custom extractors

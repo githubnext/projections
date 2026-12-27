@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {deprecatedPointers, ledgerProblems} from './removed-in-v1.mjs'
+
+const schema = {
+  $defs: {
+    volatile: {properties: {path: {type: 'string'}, generated: {type: 'boolean', deprecated: true}}},
+    'a/b': {anyOf: [{type: 'string'}, {type: 'object', deprecated: true}]},
+  },
+}
+const entry = (pointer, fields = {}) => ({
+  schema: 'extraction/v0',
+  pointer,
+  replacement: 'The top-level list.',
+  upgrade: 'Moves there.',
+  decision: '0083',
+  ...fields,
+})
+
+test('deprecated nodes are found as escaped pointers, in document order', () => {
+  assert.deepEqual(deprecatedPointers(schema), ['/$defs/volatile/properties/generated', '/$defs/a~1b/anyOf/1'])
+})
+
+test('a deprecated node without a ledger entry fails, and one with an entry passes', () => {
+  const both = {removals: [entry('/$defs/volatile/properties/generated'), entry('/$defs/a~1b/anyOf/1')]}
+  assert.deepEqual(ledgerProblems({'extraction/v0': schema}, both), [])
+  const problems = ledgerProblems({'extraction/v0': schema}, {removals: [entry('/$defs/volatile/properties/generated')]})
+  assert.deepEqual(
+    problems.map(problem => problem.pointer),
+    ['/$defs/a~1b/anyOf/1'],
+  )
+  assert.match(problems[0].message, /no entry/u)
+})
+
+test('an entry may precede its mark, but must name a node of a v0 schema and say what replaces it', () => {
+  const schemas = {'extraction/v0': schema, 'extraction/v1': {}}
+  const listed = [entry('/$defs/volatile/properties/generated'), entry('/$defs/a~1b/anyOf/1')]
+  assert.deepEqual(ledgerProblems(schemas, {removals: [...listed, entry('/$defs/volatile/properties/path')]}), [])
+  const messages = removals => ledgerProblems(schemas, {removals: [...listed, ...removals]}).map(problem => problem.message)
+  assert.match(messages([entry('/$defs/volatile/properties/basis')])[0], /no node at/u)
+  assert.match(messages([entry('/$defs/volatile/properties/path', {schema: 'comparison/v0'})])[0], /no schema/u)
+  assert.match(messages([entry('/$defs', {schema: 'extraction/v1'})])[0], /only a v0 schema/u)
+  assert.match(messages([entry('/$defs/volatile/properties/path', {upgrade: ' '})])[0], /lacks upgrade/u)
+  assert.match(messages([entry('/$defs/volatile/properties/generated')])[0], /listed twice/u)
+})

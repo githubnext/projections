@@ -20,11 +20,19 @@ keywords:
   - major version
   - migration
   - TypeBox
+  - deprecated
+  - deprecation
+  - removed in v1
+  - ledger
+  - upgrade step
+  - before 1.0
+  - pre-1.0
 paths:
   - "packages/schemas/**"
 links:
   - "CONTRIBUTING.md#invariants"
   - docs/maintainers/schema-publishing.md
+  - packages/schemas/removed-in-v1.json
 ---
 
 # JSON Schemas evolve strictly additively within a major version
@@ -43,3 +51,13 @@ against an older commit's artifact, and by other people's tools.
 - Add optional fields; never remove, rename or narrow one within a major
   version.
 - A breaking change is a new major version of the schema.
+- Before 1.0, breaking changes are allowed
+  ([0048](0048-deprecation-optional-before-1-0.md)) in behavior and output: what
+  the Engine judges, what a command prints, what a writer emits. They never
+  reach a schema: a schema doesn't drop or narrow anything an older release
+  wrote until that schema's next major version.
+- A field to retire is marked `deprecated` in its schema and listed, with its
+  replacement and upgrade, in `packages/schemas/removed-in-v1.json`. The next
+  major version leaves it out, and code for that version reads older documents
+  through one upgrade step at its edge
+  ([0083](0083-generated-values-are-their-own-declaration.md), proposed).

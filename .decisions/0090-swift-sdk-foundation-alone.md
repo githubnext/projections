@@ -97,6 +97,11 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   `Package.swift` at its root, and a source archive attached to each release.
 - An error holding several has no standard Swift form, so the conformance cases
   that need one are declared gaps.
+- Foundation has no no-follow open on Windows (`openat` with `O_NOFOLLOW`, or
+  `NtCreateFile` relative to a directory's handle), so a read from a revision on
+  disk is refused there rather than risked; Git objects read everywhere.
+- Foundation has no SHA-256 on Linux or Windows, so the SDK carries one for a
+  basis's digest.
 
 ## Rejected alternatives
 

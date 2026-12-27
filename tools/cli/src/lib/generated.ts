@@ -149,6 +149,7 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/*.java',
       'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/*.swift',
       'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/Domains/*.swift',
+      'packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/Generated/Messages.swift',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

@@ -4,8 +4,6 @@ import type {SdkConcept} from './sdk.js'
 
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
-const swiftGenerated = {gap: 'not yet: the generated-values tier comes next'}
-const swiftTokens = {gap: 'not yet: the tokens tier comes next'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -236,7 +234,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['NewBasis'],
       dotnet: ['Basis.Of()'],
       java: ['Basis.of()'],
-      swift: swiftGenerated,
+      swift: ['Basis'],
     },
   },
   {
@@ -248,7 +246,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['BasisDigest'],
       dotnet: ['Basis.Digest()'],
       java: ['Basis.digest()'],
-      swift: swiftGenerated,
+      swift: ['Basis.digest'],
     },
   },
   {
@@ -260,7 +258,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['LoadGenerations'],
       dotnet: ['Generations.Read()'],
       java: ['Generations.read()'],
-      swift: swiftGenerated,
+      swift: ['Generations.read()'],
     },
   },
   {
@@ -272,7 +270,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Generate'],
       dotnet: ['Generations.Generate()'],
       java: ['Generations.generate()'],
-      swift: swiftGenerated,
+      swift: ['Generations.generate()'],
     },
   },
   {
@@ -284,7 +282,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['CanonicalJSON'],
       dotnet: ['CanonicalJson.Write()'],
       java: ['CanonicalJson.write()'],
-      swift: swiftGenerated,
+      swift: ['JSONValue.canonicalJSON'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -309,7 +307,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
-      swift: {gap: 'not yet: the pipeline tier comes next'},
+      swift: ['Preservation.compose()'],
     },
   },
   {
@@ -382,7 +380,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.EstimateTokens'],
       dotnet: ['Request.EstimateTokens()'],
       java: ['Request.estimateTokens()'],
-      swift: swiftTokens,
+      swift: ['Request.estimateTokens()'],
     },
   },
   {
@@ -394,7 +392,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['EstimateTokens'],
       dotnet: ['Tokens.Estimate()'],
       java: ['Tokens.estimate()'],
-      swift: swiftTokens,
+      swift: ['Tokens.estimate()'],
     },
   },
   {
@@ -406,7 +404,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['TokenEstimators'],
       dotnet: ['Tokens.Estimators'],
       java: ['Tokens.ESTIMATORS'],
-      swift: swiftTokens,
+      swift: ['Tokens.estimators'],
     },
   },
 ]

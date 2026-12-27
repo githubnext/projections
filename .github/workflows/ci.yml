@@ -421,6 +421,10 @@ jobs:
           npm run --silent check:links
           npm run --silent check:versions
           npm run --silent check:comparators
+      # The Swift SDK's tests (test:swift, below; reads from a revision on disk refused) on the check action's toolchain.
+      - name: Swift
+        shell: bash
+        run: node tools/scripts/swift-toolchain.mjs install
       - name: Node suites
         shell: bash
         run: |
@@ -436,6 +440,7 @@ jobs:
           PROJECTIONS_REQUIRE_HELPERS=1 npm run test:installed || status=1
           # The Java SDK's tests, its Windows reads (NtCreateFile, junctions) among them.
           npm run test:java || status=1
+          npm run test:swift || status=1
           exit $status
   # Native Windows, end to end, as two parallel jobs (windows-integration's matrix in .github/ci-rules.json). browser:
   # the CLI's browser suite (its view server, starter renderer and Inspector in Chromium) and one renderer's browser

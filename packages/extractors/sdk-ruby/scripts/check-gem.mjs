@@ -5,7 +5,7 @@
 // attaches (`--gem`).
 //
 //   node packages/extractors/sdk-ruby/scripts/check-gem.mjs [--gem <file>]
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -79,7 +79,7 @@ function installed(file, version, scratch) {
   const extractor = `
     gem "${name}", "= ${version}"
     require "githubnext/projections"
-    raise "loaded #{$LOADED_FEATURES.grep(/projections\\.rb/)}" unless $LOADED_FEATURES.grep(/githubnext\\/projections\\.rb/).all? { |path| path.start_with?(ENV["GEM_HOME"]) }
+    raise "loaded #{$LOADED_FEATURES.grep(/projections\\.rb/)}" unless $LOADED_FEATURES.grep(/githubnext\\/projections\\.rb/).all? { |path| path.start_with?(File.realpath(ENV["GEM_HOME"])) }
     GitHubNext::Projections.run do |request|
       {entities: request.files.map { |path| {id: "file:#{path}", kind: "file", label: request.read_text(path).strip} }}
     end`
@@ -99,7 +99,8 @@ function installed(file, version, scratch) {
 function main() {
   const {values} = parseArgs({options: {gem: {type: 'string'}}})
   const version = gemVersion()
-  const scratch = mkdtempSync(join(tmpdir(), 'projections-gem-'))
+  // Its real path: macOS's temporary directory is under /var, a link to /private/var, where Ruby loads files from.
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'projections-gem-')))
   try {
     let file = values.gem
     if (!file) {

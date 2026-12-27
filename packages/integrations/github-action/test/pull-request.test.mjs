@@ -1352,9 +1352,12 @@ test("the comment command takes a stacked comparison from the run below's comple
     // its comparison decides.
     api.state.comments.splice(0)
     api.state.runs.push({...stack.runs.lower, id: 105, event: 'push', pull_requests: [], artifacts: [{id: 105, name: 'projections'}]})
+    const listedBefore = api.state.requests.filter(request => request.path.endsWith('/actions/runs/100/artifacts')).length
     const deleted = await post(stack.runs.lower, partialBase)
     assert.match(deleted.stdout, /base branch run 105 has uploaded a newer artifact/u)
     assert.equal(api.state.comments.length, 0)
+    // Once one artifact decides, no more runs' artifacts are listed: here, those of the pull request below's runs.
+    assert.equal(api.state.requests.filter(request => request.path.endsWith('/actions/runs/100/artifacts')).length, listedBefore)
     // One that looked at every artifact comments, and records that it is partial.
     assert.equal((await post(stack.runs.lower, {...partialBase, seen: 105})).status, 0)
     assert.match(api.state.comments[0].body, /base=partial -->/u)

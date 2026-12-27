@@ -128,8 +128,13 @@ async function currentInputs(current) {
     number: index.number,
   }
   const headRuns = []
+  const baseRuns = []
+  // Each run's artifacts, a listing a run, only until one decides (newerInput): no more requests once one is found.
+  const decided = () => newerInput(index, {headRuns, baseRuns})
+  const currentBase = await mergedInto(current)
   for (const value of stackedRuns(ownRuns, own).filter(entry => entry.id >= index.head.run)) {
     headRuns.push({id: value.id, artifacts: await artifactIds(value.id)})
+    if (decided()) return {headRuns, baseRuns, currentBase}
   }
   const events = await baseEvents(current)
   const runs = []
@@ -155,15 +160,21 @@ async function currentInputs(current) {
   const below = events.includes('pull_request')
     ? stackedRuns(runs, {revision: index.base.revision, branch: index.base.ref, repository, workflowId, number: index.base.stacked})
     : []
-  const baseArtifacts = []
-  for (const value of [...pushed, ...below]) baseArtifacts.push({id: value.id, artifacts: await artifactIds(value.id)})
-  let currentBase
+  for (const value of [...pushed, ...below]) {
+    baseRuns.push({id: value.id, artifacts: await artifactIds(value.id)})
+    if (decided()) break
+  }
+  return {headRuns, baseRuns, currentBase}
+}
+
+/** The commit pull request `current`'s merge commit merges into now, from GitHub's API; undefined when it can't say. */
+async function mergedInto(current) {
   try {
-    if (current.merge_commit_sha) currentBase = (await client.request(`/commits/${current.merge_commit_sha}`)).parents?.[0]?.sha
+    if (current.merge_commit_sha) return (await client.request(`/commits/${current.merge_commit_sha}`)).parents?.[0]?.sha
   } catch (error) {
     if (![403, 404, 422].includes(error.status)) throw error
   }
-  return {headRuns, baseRuns: baseArtifacts, currentBase}
+  return undefined
 }
 
 /**

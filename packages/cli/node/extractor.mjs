@@ -226,25 +226,28 @@ function kept(value) {
 function writtenFields(fields, key) {
   const effective = serialized(fields, key)
   if (!isFields(effective)) return effective
-  else return Object.fromEntries(Object.entries(kept(effective)).map(([name, item]) => [name, writtenValue(item)]))
+  const path = /* @__PURE__ */ new Set([effective])
+  return Object.fromEntries(Object.entries(kept(effective)).map(([name, item]) => [name, writtenValue(item, path)]))
 }
 /**
  * A value `JSON.stringify` has already read (`serialized`) as the writer writes it: its numbers written, and among each
- * object's fields, read the same way before an escape is decided, its reserved forms escaped.
+ * object's fields, read the same way before an escape is decided, its reserved forms escaped. `path` holds the objects
+ * and arrays the walk is in: one that holds itself is left as it is, for `JSON.stringify` to reject as it did before.
  */
-function writtenValue(value) {
+function writtenValue(value, path) {
   if (value instanceof HeldNumber) return exact(value.text)
   if (typeof value === 'number' || typeof value === 'bigint') {
     const text = exactText(value)
     if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
     else return exact(text)
   }
-  if (typeof value !== 'object' || value === null) return value
-  if (Array.isArray(value)) return value.map((item, index) => writtenValue(serialized(item, String(index))))
+  if (typeof value !== 'object' || value === null || path.has(value)) return value
+  const within = /* @__PURE__ */ new Set([...path, value])
+  if (Array.isArray(value)) return value.map((item, index) => writtenValue(serialized(item, String(index)), within))
   const fields = kept(value)
   const escaped = colliding(fields)
-  if (escaped === void 0) return Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, writtenValue(item)]))
-  else return {[`~${escaped[0]}`]: writtenValue(escaped[1])}
+  if (escaped === void 0) return Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, writtenValue(item, within)]))
+  else return {[`~${escaped[0]}`]: writtenValue(escaped[1], within)}
 }
 /**
  * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is

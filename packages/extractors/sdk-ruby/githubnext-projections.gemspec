@@ -13,7 +13,7 @@ Gem::Specification.new do |gem|
   gem.homepage = "https://github.com/githubnext/projections/tree/main/packages/extractors/sdk-ruby"
   gem.license = "MIT"
   gem.required_ruby_version = ">= 3.3"
-  gem.files = Dir["lib/**/*.rb", "README.md"].sort
+  gem.files = Dir["lib/**/*.rb", "README.md", "LICENSE"].sort
   gem.require_paths = ["lib"]
   # Ruby's own foreign function interface, which Ruby ships with every install: reads of the revision open each
   # directory relative to the one before it (openat, NtCreateFile), which Ruby's File can't.

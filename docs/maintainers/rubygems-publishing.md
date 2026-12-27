@@ -16,9 +16,9 @@ for how a team installs it.
 
 ## The gem
 
-`githubnext-projections` holds the SDK's library (`lib/`) and its README, at the
-release version, in lockstep with the CLI: `VERSION` in
-`lib/githubnext/projections/version.rb`, which
+`githubnext-projections` holds the SDK's library (`lib/`), its README and the
+repository's MIT license, at the release version, in lockstep with the CLI:
+`VERSION` in `lib/githubnext/projections/version.rb`, which
 `npm run tools -- version <version>` writes and `tools version --tag` checks
 (see [releasing](releasing.md)). It needs Ruby 3.3 or later and depends on
 Fiddle alone, which every Ruby installs
@@ -32,10 +32,11 @@ entry is stamped with it and building a commit twice gives the same bytes.
 
 `node packages/extractors/sdk-ruby/scripts/check-gem.mjs` builds the gem twice
 and fails unless both are the same bytes, the gem holds exactly the library's
-files Git tracks and the README, at the release version, for Ruby 3.3 and later,
-depending on Fiddle alone, and, installed by RubyGems into an empty directory,
-it runs an extractor that reads a file of its revision and an extension test,
-outside the repository. The `ruby` gate runs it on every change to the SDK.
+files Git tracks, the README and the license, at the release version, for Ruby
+3.3 and later, depending on Fiddle alone, and, installed by RubyGems into an
+empty directory, it runs an extractor that reads a file of its revision and an
+extension test, outside the repository. The `ruby` gate runs it on every change
+to the SDK.
 
 ## How a release attaches it
 

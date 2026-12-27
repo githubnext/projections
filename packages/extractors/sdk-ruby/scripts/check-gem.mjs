@@ -1,5 +1,5 @@
 // Proves the Ruby extractor SDK's gem as the release attaches it: built twice from this commit, the same bytes; holding
-// the SDK's library and README alone, at the release's version, for Ruby 3.3 and later, depending on Fiddle alone; and,
+// the SDK's library, README and license alone, at the release's version, for Ruby 3.3 and later, depending on Fiddle alone; and,
 // installed by RubyGems into an empty directory, running an extractor that reads a file of its revision and an
 // extension test, outside this repository. The `ruby` gate runs it, and the release proof runs it on the gem it
 // attaches (`--gem`), which it builds once more to compare.
@@ -34,11 +34,11 @@ export function inspectGem(file) {
   return JSON.parse(run('ruby', ['-e', script, file]))
 }
 
-/** The files the gem must hold: the SDK's library and its README, as Git tracks them. */
+/** The files the gem must hold: the SDK's library, its README and the license, as Git tracks them. */
 function trackedFiles() {
-  return run('git', ['ls-files', '-z', '--', 'lib', 'README.md'], {cwd: sdk})
+  return run('git', ['ls-files', '-z', '--', 'lib', 'README.md', 'LICENSE'], {cwd: sdk})
     .split('\0')
-    .filter(path => path.endsWith('.rb') || path === 'README.md')
+    .filter(path => path.endsWith('.rb') || path === 'README.md' || path === 'LICENSE')
     .toSorted()
 }
 
@@ -52,7 +52,7 @@ export function gemProblems(facts, version, files) {
   }
   const extra = facts.files.filter(file => !files.includes(file))
   const missing = files.filter(file => !facts.files.includes(file))
-  if (extra.length) problems.push(`the gem holds ${extra.join(', ')}, which isn't the SDK's library or README`)
+  if (extra.length) problems.push(`the gem holds ${extra.join(', ')}, which isn't the SDK's library, README or license`)
   if (missing.length) problems.push(`the gem lacks ${missing.join(', ')}`)
   return problems
 }

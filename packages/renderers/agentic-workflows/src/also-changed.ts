@@ -57,26 +57,24 @@ const shownPatterns = [/^imports$/u, /^imports\[\d+\]\.(?:path|found|classes)(?:
 /** A finding's field, by path: `findings[2].compiledWith`. */
 const findingField = /^findings\[(\d+)\]\.([^.[]+)$/u
 
-/** Whether the warning drawn for a finding shows this field of it, in either revision (`shownFields`). */
-function warningShows(path: string, revisions: readonly Data[]): boolean {
+/** Whether the warning this revision draws for a finding shows this field of it (`shownFields`). */
+function warningShows(path: string, data: Data): boolean {
   const [, index, field] = findingField.exec(path) ?? []
   if (index === undefined || field === undefined) return false
-  return revisions.some(data => {
-    const findings = Array.isArray(data.findings) ? data.findings : []
-    return shownFields(findings[Number(index)]).has(field)
-  })
+  const findings = Array.isArray(data.findings) ? data.findings : []
+  return shownFields(findings[Number(index)]).has(field)
 }
 
-const shown = (path: string, revisions: readonly Data[]) =>
+const shown = (path: string, data: Data) =>
   shownPaths.some(prefix => path === prefix || path.startsWith(`${prefix}.`) || path.startsWith(`${prefix}[`)) ||
   shownPatterns.some(pattern => pattern.test(path)) ||
-  warningShows(path, revisions)
+  warningShows(path, data)
 
 /** Whatever else changed between this revision's data and the other's, each path with its value here. */
 export function otherChanges(data: Data, theirs?: Data): Value[] {
   if (!theirs) return []
   return leafChanges(theirs, data, '')
-    .filter(change => !shown(change.key, [data, theirs]) && change.after !== undefined)
+    .filter(change => !shown(change.key, data) && change.after !== undefined)
     .map(change => ({
       key: `other:${change.key}`,
       text: `${codeSpan(change.key)} ${code(change.after)}`,

@@ -500,6 +500,10 @@ test('warnings that repeat stay distinct, and one not worded from facts is ident
   for (const kind of ['constructor', 'toString', '__proto__']) {
     assert.equal(sentence(warningsOf(entity([{kind, message: 'Its own.'}]))[0]), 'Its own.')
   }
+  // A fact whose value the wording has no words for, even one named like an object's own property, reads as the message.
+  for (const cause of ['constructor', '__proto__', 'unknown']) {
+    assert.equal(sentence(warningsOf(entity([{...stale, cause}]))[0]), 'x')
+  }
   // So is a known kind whose facts are missing (an extraction from before they were stated).
   assert.equal(sentence(warningsOf(entity([{kind: 'newer-compiler', message: 'Compiled by gh-aw `v9`.'}]))[0]), 'Compiled by gh-aw `v9`.')
 })
@@ -544,5 +548,25 @@ test('a finding field its warning does not show is listed under Also changed', a
   assert.deepEqual(
     sections.find(section => section.spec.id === 'other').entries.map(entry => entry.key),
     ['other:findings[0].count'],
+  )
+})
+
+test("Also changed hides a finding field only where this revision's warning shows it", async () => {
+  const extraction = finding => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [
+      {id: 'workflow:.github/workflows/a.md', kind: 'workflow', label: 'a', data: {path: '.github/workflows/a.md', findings: [finding]}},
+    ],
+    relationships: [],
+  })
+  // The before revision's `invalid` warning shows its reason; the after revision's own finding doesn't.
+  const old = extraction({kind: 'invalid', reason: 'old', message: "Its front matter can't be read, so gh-aw can't compile it: old"})
+  const now = extraction({kind: 'open-network', reason: 'new', message: 'It allows any domain.'})
+  const sections = buildModel(comparisonModel(old, now, await interpreted(old, now)), 'diff').groups[0].workflows[0].sections
+  assert.deepEqual(
+    sections.find(section => section.spec.id === 'other').entries.map(entry => [entry.key, entry.text]),
+    [['other:findings[0].reason', '`findings[0].reason` `new`']],
   )
 })

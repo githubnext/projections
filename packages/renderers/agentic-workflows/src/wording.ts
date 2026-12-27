@@ -62,8 +62,10 @@ const wordings = new Map<string, (facts: Facts) => Part[]>(
 export function shown(part: FactPart, facts: Facts): string | undefined {
   const value = facts[part.fact]
   if (typeof value !== 'string') return undefined
-  if (part.words) return part.words[value]
-  return value
+  if (!part.words) return value
+  // Only the words for a value the wording names: never one an object inherits (`constructor`).
+  if (Object.hasOwn(part.words, value)) return part.words[value]
+  return undefined
 }
 
 /** A warning's sentence from its facts, or `undefined` when its kind isn't worded or a fact its sentence needs is missing. */

@@ -13,7 +13,7 @@ projections_extractor_containerfile::collect(cx, defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`. It uses the
+its own, run as an extractor process by `run`. It uses the
 [Rust extractor SDK](../sdk/README.md). Add both from this repository at the
 release of the Projections that runs it:
 
@@ -114,7 +114,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_containerfile::main(|options| {
+    projections_extractor_containerfile::run(|options| {
         defaults(options)
             .after(STAGE_CURL_DOWNLOADS, [install_script])
             .after(STAGE_REGISTRIES, [mirror_rule])

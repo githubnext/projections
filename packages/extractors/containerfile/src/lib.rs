@@ -10,7 +10,7 @@
 //! [`base_images`], [`copies`], [`registries`], [`curl_downloads`], [`add_downloads`], [`apt_packages`] and
 //! [`apk_packages`] ([`STAGE_BASE_IMAGES`] and the rest). Every recognizer is a pure function from a read file to
 //! [`Fact`]s ([`recognizers`]); a team's idiom is one more, made a stage with [`recognizer`]. The definition's inputs
-//! are read once, into [`Options`]. [`main`] runs a composition as an extractor.
+//! are read once, into [`Options`]. [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_containerfile::{At, Download, Fact, STAGE_CURL_DOWNLOADS, defaults, recognizer, recognizers};
@@ -38,7 +38,7 @@
 //!         }
 //!         facts
 //!     });
-//!     projections_extractor_containerfile::main(|options| defaults(options).after(STAGE_CURL_DOWNLOADS, [installs]))
+//!     projections_extractor_containerfile::run(|options| defaults(options).after(STAGE_CURL_DOWNLOADS, [installs]))
 //! }
 //! ```
 
@@ -68,7 +68,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::process::ExitCode;
 
-/// The built-in's name, which [`main`] reports its failures under.
+/// The built-in's name, which [`run`] reports its failures under.
 pub const EXTRACTOR: &str = "container-images";
 
 /// The files read when `inputs.paths` names none.
@@ -194,7 +194,7 @@ pub fn collect(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout (see
-/// [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| collect(cx, compose))
+/// [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| collect(cx, compose))
 }

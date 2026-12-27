@@ -323,13 +323,17 @@ shaped like a generated value's basis. Each part is one of:
 ```json
 "propagatedFrom": {
   "chartLabel": {"chart": "shop-2.5.3"},
-  "configChecksum": {"config": {"item": "ConfigMap:shop/shop-config"}}
+  "configChecksum": {"config": {"item": "ConfigMap:shop/shop-config"}, "chart": "shop-2.5.3"}
 }
 ```
 
-- A cause holds only its value's own inputs. Two values with different inputs
-  get separate causes, as above, so a chart bump is never blamed for a checksum
-  and a ConfigMap change is never blamed for a chart label.
+- A cause holds only its value's own inputs, and all of them. Two values with
+  different inputs get separate causes, as above, so a ConfigMap change is never
+  blamed for a chart label. The checksum's cause names the chart too, because
+  the hashed ConfigMap carries its own `helm.sh/chart` label. A chart bump
+  changes that label, which is propagated and so doesn't count as the
+  ConfigMap's change. Without the chart part, the checksum would have no changed
+  cause and would count.
 - A cause has 1 to 16 parts. Part names follow a generated basis's rules.
 - A declaration with a `cause` covers only items that carry one. On other items,
   the path compares as ordinary data. This is how the Helm extractor scopes its
@@ -493,14 +497,15 @@ cause, so it covers only values whose inputs the extractor established:
   version as Helm writes them (`shop-2.5.3`).
 - A `checksum/*` annotation gets a cause only when the extractor recomputes it
   from a named resource's rendered text in the same render and gets the same
-  value, and that text is fully covered by the resource's extracted values. A
-  resource with a redacted value, such as a ConfigMap's `DB_PASSWORD`, or with
-  content the extractor drops or reformats, isn't covered: its checksum gets no
-  cause and stays ordinary. The rule above, that a difference with no changed
-  cause part counts, is the safety net for anything this check misses. A chart
-  can instead put a literal rollout token there, changed on purpose to restart
-  pods. That value matches no input, gets no cause, and stays an ordinary
-  change.
+  value, and that text is fully covered by the cause: the resource's ordinary
+  extracted values, plus each outside fact in it, such as the chart when the
+  resource carries a `helm.sh/chart` label. A resource with a redacted value,
+  such as a ConfigMap's `DB_PASSWORD`, or with content the extractor drops or
+  reformats, isn't covered: its checksum gets no cause and stays ordinary. The
+  rule above, that a difference with no changed cause part counts, is the safety
+  net for anything this check misses. A chart can instead put a literal rollout
+  token there, changed on purpose to restart pods. That value matches no input,
+  gets no cause, and stays an ordinary change.
 - Annotations the extractor treats as sensitive, such as `checksum/secret`, are
   never propagated. This is settled: they keep reading `(sensitive value)`, so
   they never differ. Copying a checksum through would let anyone holding two

@@ -214,6 +214,7 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
     )
     writeFileSync(join(root, 'packages/py/pyproject.toml'), '[project]\nname = "x-sdk"\nversion = "0.0.9"\n')
     writeFileSync(join(root, 'packages/py-shop/pyproject.toml'), '[project]\nname = "x-shop"\nversion = "0.0.9"\n')
+    writeFileSync(join(root, 'packages/rb/lib/x/version.rb'), 'module X\n  VERSION = "0.0.9"\nend\n')
     writeFileSync(
       join(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.0.9</Version>\n  </PropertyGroup>\n</Project>\n',
@@ -229,6 +230,7 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'Cargo.lock: Cargo.lock has engine 0.0.9, not 0.1.0: run cargo update --workspace',
       'packages/py/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/py-shop/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
+      'packages/rb/lib/x/version.rb: The Ruby gem is 0.0.9, not the release version 0.1.0: set VERSION',
       'packages/cs/Directory.Build.props: The .NET packages are 0.0.9, not the release version 0.1.0: set <Version>',
       'packages/java/testing/pom.xml: The Maven artifact is 0.0.9, not the release version 0.1.0: set its <version>',
       'packages/java/testing/pom.xml: The Maven artifact depends on core 0.0.8, which releases with it at 0.1.0',
@@ -241,6 +243,14 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'package-lock.json: package-lock.json records @x/sdk (packages/js/sdk) at another version or with other workspace dependencies: run npm install --package-lock-only',
       'package-lock.json: package-lock.json records @x/tools (tools/cli) at another version or with other workspace dependencies: run npm install --package-lock-only',
     ])
+    writeFileSync(join(root, 'packages/rb/lib/x/version.rb'), 'module X\nend\n')
+    assert.ok(
+      versionProblems(root).some(
+        problem =>
+          problem.file === 'packages/rb/lib/x/version.rb' &&
+          problem.message === 'The Ruby gem is unversioned, not the release version 0.1.0: set VERSION',
+      ),
+    )
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

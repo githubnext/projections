@@ -601,7 +601,7 @@
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
         "elixir": ["Basis.new()"],
-        "php": {"gap":"not yet: the generated-values tier comes next"}
+        "php": ["Basis::of()"]
       }
     },
     {
@@ -614,7 +614,7 @@
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
         "elixir": ["Basis.digest()"],
-        "php": {"gap":"not yet: the generated-values tier comes next"}
+        "php": ["Basis::digest()"]
       }
     },
     {
@@ -627,7 +627,7 @@
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
         "elixir": ["Generations.read()"],
-        "php": {"gap":"not yet: the generated-values tier comes next"}
+        "php": ["Generations::read()"]
       }
     },
     {
@@ -640,7 +640,7 @@
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
         "elixir": ["Generations.generate()"],
-        "php": {"gap":"not yet: the generated-values tier comes next"}
+        "php": ["Generations::generate()"]
       }
     },
     {
@@ -706,7 +706,7 @@
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
         "elixir": ["Preservation.compose()"],
-        "php": {"gap":"not yet: the pipeline tier comes next"}
+        "php": ["Preservation::compose()"]
       }
     },
     {
@@ -785,7 +785,7 @@
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
         "elixir": ["Request.estimate_tokens()"],
-        "php": {"gap":"not yet: the tokens tier comes next"}
+        "php": ["Request::estimateTokens()"]
       }
     },
     {
@@ -798,7 +798,7 @@
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
         "elixir": ["Tokens.estimate()"],
-        "php": {"gap":"not yet: the tokens tier comes next"}
+        "php": ["Tokens::estimate()"]
       }
     },
     {
@@ -811,7 +811,7 @@
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
         "elixir": ["Tokens.estimators()"],
-        "php": {"gap":"not yet: the tokens tier comes next"}
+        "php": ["Tokens::estimators()"]
       }
     }
   ],

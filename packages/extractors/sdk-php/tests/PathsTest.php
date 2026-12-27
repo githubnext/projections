@@ -7,6 +7,7 @@ namespace GitHubNext\Projections\Extractor\Tests;
 use GitHubNext\Projections\Extractor\ExtractorInputException;
 use GitHubNext\Projections\Extractor\Json;
 use GitHubNext\Projections\Extractor\Request;
+use GitHubNext\Projections\Extractor\RepositoryPaths;
 use GitHubNext\Projections\Extractor\Testing\Fixtures;
 
 /** Reading the revision's files: within the repository and its scope, never through a link, and only its own files. */
@@ -58,8 +59,18 @@ final class PathsTest
         ]));
     }
 
-    public function testItReadsTheProjectsFilesByTheirProjectRelativePaths(): void
+    /** Whether this platform reads a revision's files from disk: only Linux says where a file it opened is. */
+    private static function reads(): bool
     {
+        return PHP_OS_FAMILY === 'Linux';
+    }
+
+    public function testItReadsTheProjectsFilesByTheirProjectRelativePathsOnLinuxAlone(): void
+    {
+        if (!self::reads()) {
+            Assert::throws(ExtractorInputException::class, 'PHP on ' . PHP_OS_FAMILY . ' can\'t tell a file it opened from one a link led to…', fn () => $this->request()->readText('src/App.php'));
+            return;
+        }
         Assert::same("<?php\n", $this->request()->readText('./src/../src/App.php'));
         Assert::same('app/src/App.php', $this->request()->repositoryPath('src/App.php'));
         Assert::same(['composer.json', 'src/App.php'], array_values(array_diff(Fixtures::request("{$this->root}/app")->files(), ['linked', 'secret.txt'])));
@@ -74,12 +85,16 @@ final class PathsTest
             "The extractor read app/composer.json, outside its declared scope (app/src); declare it in the definition's scope",
             fn () => $this->request(['app/src'])->readBytes('composer.json'),
         );
-        Assert::same("<?php\n", $this->request(['app/src'])->readText('src/App.php'));
+        if (self::reads()) {
+            Assert::same("<?php\n", $this->request(['app/src'])->readText('src/App.php'));
+        }
     }
 
     public function testAFileOverItsBoundOrNotTheRevisionsIsRefused(): void
     {
-        Assert::throws(\RuntimeException::class, '…', fn () => $this->request()->readBytes('composer.json', 4));
+        if (self::reads()) {
+            Assert::throws(\RuntimeException::class, '…', fn () => $this->request()->readBytes('composer.json', 4));
+        }
         Assert::throws(ExtractorInputException::class, 'Cannot access extractor input app/missing.php', fn () => $this->request()->readBytes('missing.php'));
     }
 
@@ -91,5 +106,21 @@ final class PathsTest
         Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/linked/secret.txt', fn () => $this->request()->readBytes('linked/secret.txt'));
         Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/secret.txt', fn () => $this->request()->readBytes('secret.txt'));
         Assert::same(true, in_array('secret.txt', $this->request()->files(), true), 'a link is listed, as Git lists it');
+    }
+
+    public function testAFileAParentSwappedForALinkLedToIsntTheFileAtItsPath(): void
+    {
+        if (!self::reads()) {
+            return;
+        }
+        // As a read sees it when a directory becomes a link after its check: the path leads to the file outside.
+        $root = realpath($this->root);
+        $handle = fopen("{$root}/app/linked/secret.txt", 'rb');
+        try {
+            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/linked/secret.txt"));
+            Assert::same(true, RepositoryPaths::opens($handle, "{$root}/outside/secret.txt"));
+        } finally {
+            fclose($handle);
+        }
     }
 }

@@ -26,7 +26,9 @@ final class Golden
         $text = Json::encode($value, JSON_PRETTY_PRINT) . "\n";
         if (getenv(self::UPDATE) === '1') {
             @mkdir(dirname($file), 0o777, true);
-            file_put_contents($file, $text);
+            if (@file_put_contents($file, $text) !== strlen($text)) {
+                throw new \AssertionError("Couldn't write the golden file {$file}");
+            }
             return;
         }
         $expected = @file_get_contents($file);

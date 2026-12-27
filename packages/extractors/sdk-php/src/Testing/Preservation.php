@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GitHubNext\Projections\Extractor\Testing;
 
 use GitHubNext\Projections\Extractor\CanonicalJson;
+use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\Json;
 use GitHubNext\Projections\Extractor\Messages;
 use GitHubNext\Projections\Extractor\Order;
@@ -36,7 +37,7 @@ final class Preservation
     {
         // Checked and copied before the extension runs, which could change what the built-in's run shares with it.
         $before = self::normalized($builtIn());
-        $drawn = Json::tree($extend());
+        $drawn = self::finished($extend());
         if (!$drawn instanceof \stdClass || $before->schema !== ($drawn->schema ?? null)) {
             throw new \InvalidArgumentException(Messages::EXTENSION_CHANGED_SCHEMA);
         }
@@ -77,12 +78,23 @@ final class Preservation
     }
 
     /**
+     * `document`, what an extractor's function returns (an `Extraction`, or its fields with items listed or keyed by
+     * ID), as the protocol's JSON the entry point would write, without what a request found of its subject.
+     */
+    private static function finished(mixed $document): mixed
+    {
+        return $document instanceof Extraction || is_array($document) || $document instanceof \stdClass
+            ? Extractor::normalize($document)
+            : Json::tree($document);
+    }
+
+    /**
      * `document` checked as an extraction and copied, its items in ID order, so nothing the extractor holds is shared
      * with it.
      */
     private static function normalized(mixed $document): \stdClass
     {
-        $normalized = Json::tree($document);
+        $normalized = self::finished($document);
         if (!$normalized instanceof \stdClass) {
             throw new \InvalidArgumentException('Extraction is not well formed: an extraction is an object');
         }

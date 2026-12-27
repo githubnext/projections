@@ -39,7 +39,7 @@ RFC 8785 canonical JSON: the bytes the Engine hashes, as every SDK writes them.
 
 | Member | Signature | Description |
 |---|---|---|
-| `CanonicalJson::encode()` | `public static function encode(mixed $value): string` | `value` as RFC 8785 canonical JSON: object keys in UTF-16 code-unit order, numbers and strings as JavaScript's `JSON.stringify` writes them, no white space. An array that is a list is an array, any other array or object an object (a `\JsonSerializable` as what it serializes to). |
+| `CanonicalJson::encode()` | `public static function encode(mixed $value): string` | `value` as RFC 8785 canonical JSON: object keys in UTF-16 code-unit order, numbers and strings as JavaScript's `JSON.stringify` writes them, no white space. An array that is a list is an array, any other array or object an object (a `\JsonSerializable` as what it serializes to, a backed enum as its value). |
 
 ### `Contract`
 

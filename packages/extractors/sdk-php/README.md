@@ -88,10 +88,12 @@ tree read from Git's objects, or the revision on disk.
 `$request->readBytes('composer.json')` and `readText` read one of them: within
 the repository and its declared scope, only the revision's own files, and never
 through a symbolic link. PHP can't open a file relative to a held directory, so
-a read checks each component without following it, opens the file, and reads it
-only when the file it opened is the very file it checked, by its device and
-inode: a component swapped for a link in between leads to another file, and the
-read is refused.
+a read checks each component without following it, opens the file by its path,
+and reads it only when Linux says the file it opened is at that path: a
+component swapped for a link in between leads to a file at another path, and the
+read is refused. Only Linux tells PHP where a file it opened is, so on macOS and
+Windows a read from disk fails closed; a revision the runner gives as Git
+objects reads everywhere.
 
 ## Generated values and tokens
 

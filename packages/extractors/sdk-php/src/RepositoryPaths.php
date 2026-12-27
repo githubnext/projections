@@ -8,8 +8,9 @@ namespace GitHubNext\Projections\Extractor;
  * Paths in the examined revision (the paths-and-processes tier, docs/contracts/extractors.md#conformance):
  * repository-relative paths that never leave the repository, and files read without following a symbolic link. PHP
  * can't open a file relative to a held directory, so a read checks each component without following it, opens the
- * file, and reads it only when what it opened is the very file it checked (its device and inode): a component swapped
- * for a link in between leads elsewhere, to another file, and the read is refused (decision 0086).
+ * file by its path, and reads it only when Linux says the file it opened is at that path: a component swapped for a
+ * link in between leads to a file at another path, and the read is refused. Other platforms can't say, so there a read
+ * is refused (decision 0086).
  *
  * @internal
  */
@@ -132,12 +133,17 @@ final class RepositoryPaths
         return ($entry['mode'] & 0o170000) === 0o120000 || is_link($path) || (self::windows() && @readlink($path) !== false);
     }
 
+    /** The directory whose links name what each of this process's descriptors opened: Linux's. */
+    private const string DESCRIPTORS = '/proc/self/fd';
+
     /**
      * The bytes of the regular file `relative` (repository-relative) under `root`, at most `maxBytes`, never through a
-     * link at any component below `root`, even one swapped in after the path was checked.
+     * link at any component below `root`, even one swapped in after the path was checked: the file is opened by its
+     * path and read only when the kernel says the file it opened is at that path, through no link. Only Linux says so
+     * to PHP (`/proc/self/fd`), so elsewhere a read is refused.
      *
-     * @throws ExtractorInputException a component is a link, or isn't a directory
-     * @throws \RuntimeException it can't be read, isn't the file checked, isn't a regular file, or holds more
+     * @throws ExtractorInputException a component is a link, or isn't a directory, or this platform can't tell
+     * @throws \RuntimeException it can't be read, isn't a regular file, or holds more
      */
     public static function readBeneath(string $root, string $relative, int $maxBytes, string $given): string
     {
@@ -146,7 +152,16 @@ final class RepositoryPaths
         if ($checked !== false && ($checked['mode'] & 0o170000) !== 0o100000) {
             throw new \RuntimeException("Not a regular file: {$path}");
         }
-        $handle = $checked === false ? false : @fopen($path, 'rb');
+        if (PHP_OS_FAMILY !== 'Linux' || !is_dir(self::DESCRIPTORS)) {
+            throw new ExtractorInputException(
+                "PHP on " . PHP_OS_FAMILY . " can't tell a file it opened from one a link led to, so the SDK doesn't read "
+                    . "{$relative} from disk there: run the extractor on Linux",
+                $given,
+            );
+        }
+        $base = realpath($root);
+        $expected = $base === false ? false : $base . '/' . implode('/', self::segments($relative));
+        $handle = $expected === false || $checked === false ? false : @fopen($expected, 'rb');
         if ($handle === false) {
             throw new \RuntimeException("Cannot open {$path}");
         }
@@ -155,9 +170,9 @@ final class RepositoryPaths
             if ($opened === false || ($opened['mode'] & 0o170000) !== 0o100000) {
                 throw new \RuntimeException("Not a regular file: {$path}");
             }
-            // The file opened is the one checked, unless a component became a link in between and led elsewhere.
-            if ($opened['ino'] === 0 || $opened['dev'] !== $checked['dev'] || $opened['ino'] !== $checked['ino']) {
-                throw new ExtractorInputException("Extractor input changed while it was read, through a link: {$relative}", $given);
+            // A component swapped for a link after it was checked leads to a file at another path.
+            if (!self::opens($handle, $expected)) {
+                throw new ExtractorInputException("Extractor input may not traverse symlinks: {$relative}", $given);
             }
             if ($opened['size'] > $maxBytes) {
                 throw new \RuntimeException("{$path} exceeds {$maxBytes} bytes");
@@ -179,5 +194,26 @@ final class RepositoryPaths
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * Whether `handle`, an open file, is the file at `expected`, an absolute path without a link in it, as Linux says:
+     * a descriptor of this process holding the same file (device and inode) names `expected` as where it was opened.
+     * A file reached through a link is named by where it really is.
+     *
+     * @param resource $handle
+     */
+    public static function opens($handle, string $expected): bool
+    {
+        $opened = fstat($handle);
+        foreach (@scandir(self::DESCRIPTORS) ?: [] as $descriptor) {
+            $link = self::DESCRIPTORS . "/{$descriptor}";
+            $held = preg_match('/^\\d+$/', $descriptor) === 1 ? @stat($link) : false;
+            if ($held !== false && $opened !== false && $held['dev'] === $opened['dev'] && $held['ino'] === $opened['ino'] && @readlink($link) === $expected) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

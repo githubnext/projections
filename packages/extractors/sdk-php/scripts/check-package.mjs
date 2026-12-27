@@ -17,6 +17,7 @@ import {crc32} from 'node:zlib'
 import {packComposer, sdkVersion} from './release-asset.mjs'
 
 /** ZIP record signatures and sizes, as release-asset.mjs writes them. */
+const localHeader = 0x04034b50
 const directoryEntry = 0x02014b50
 const endOfDirectory = 0x06054b50
 const directoryEntryBytes = 46
@@ -53,7 +54,11 @@ export function entries(archive) {
     const offset = archive.readUInt32LE(at + 42)
     const name = archive.subarray(at + directoryEntryBytes, at + directoryEntryBytes + nameLength).toString('utf8')
     if (method !== 0) throw new Error(`${name} is compressed; the archive stores its files`)
-    const start = offset + localHeaderBytes + archive.readUInt16LE(offset + 26) + archive.readUInt16LE(offset + 28)
+    if (archive.readUInt32LE(offset) !== localHeader) throw new Error(`${name}'s local header isn't where the central directory says`)
+    const localNameLength = archive.readUInt16LE(offset + 26)
+    const localName = archive.subarray(offset + localHeaderBytes, offset + localHeaderBytes + localNameLength).toString('utf8')
+    if (localName !== name) throw new Error(`${name}'s local header names ${localName}`)
+    const start = offset + localHeaderBytes + localNameLength + archive.readUInt16LE(offset + 28)
     const bytes = archive.subarray(start, start + size)
     if (crc32(bytes) !== checksum) throw new Error(`${name}'s bytes don't match its checksum`)
     files.set(name, bytes)
@@ -78,9 +83,12 @@ export function problems(files, version) {
   return found
 }
 
+/** `text` as a PHP single-quoted string, which interpolates nothing. */
+const phpString = text => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
+
 /** An extractor on the SDK: the files of its revision as entities. */
 const extractor = autoload => `<?php
-require ${JSON.stringify(autoload)};
+require ${phpString(autoload)};
 use GitHubNext\\Projections\\Extractor\\{Extractor, Request};
 use GitHubNext\\Projections\\Extractor\\Schema\\{Entity, Extraction};
 Extractor::run(fn (Request $request): Extraction => new Extraction(

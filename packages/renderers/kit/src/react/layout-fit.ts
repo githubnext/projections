@@ -21,6 +21,19 @@ function contentWidth(box: Element): number {
   return box.getBoundingClientRect().width - sides.reduce((sum, side) => sum + (Number.parseFloat(style[side]) || 0), 0)
 }
 
+/** Each kind of layout fit waiting for its microtask to measure what a commit drew (`settleLayoutFits`). */
+const pending = new Set<() => void>()
+
+/**
+ * Measures and marks now what each kind of layout fit would after this commit, in a microtask: so what reads the page as
+ * it is about to be painted (the page glide, measuring where each block goes) reads it fitted, as painted.
+ */
+export function settleLayoutFits(): void {
+  // Each run takes itself out of the set: iterate a copy.
+  const runs = Array.from(pending)
+  for (const run of runs) run()
+}
+
 /**
  * A kind of layout fit: `measure` reads and marks every registered element that is still on the page, all at once, so
  * the page lays out twice however many there are. Returns the hook that registers an element (its ref) while `active`.
@@ -61,6 +74,7 @@ export function layoutFit(measure: (elements: HTMLElement[]) => void): (active: 
   /** Reads and marks every registered element still on the page, then watches the boxes their lines are in. */
   function run(): void {
     scheduled = false
+    pending.delete(run)
     const elements = [...registered].filter(element => element.isConnected)
     measure(elements)
     watch(new Set(elements.map(lineBox).filter(box => box !== undefined)))
@@ -70,7 +84,11 @@ export function layoutFit(measure: (elements: HTMLElement[]) => void): (active: 
   const schedule = (): void => {
     if (scheduled) return
     scheduled = true
-    queueMicrotask(run)
+    pending.add(run)
+    // Unless something settled it first (`settleLayoutFits`).
+    queueMicrotask(() => {
+      if (scheduled) run()
+    })
   }
 
   /** Measures again when a font arrives: an element's width is its font's. */

@@ -1,0 +1,12 @@
+// How a page glide draws what arrives or leaves while what moves passes over it (glide-cover.ts).
+
+/**
+ * How far a moving block may share with one that arrives or leaves, CSS px, down or across, before it passes over it:
+ * touching edges don't.
+ */
+export const glideCoverSlackPx = 1
+/**
+ * How far past either side a block that arrives or leaves is still drawn while what moves past it hides part of it, as
+ * a share of its width: what it draws beyond its box across (a halo, a long name) isn't cut.
+ */
+export const glideCoverOutsideShare = 1

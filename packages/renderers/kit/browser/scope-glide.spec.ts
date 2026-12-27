@@ -262,7 +262,7 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
       named: document.querySelectorAll('[data-renderer="glide"]').length,
       ownClip: ownClip ? [getComputedStyle(ownClip).clipPath, getComputedStyle(ownClip).maskSize] : undefined,
       leaves: leaves ? getComputedStyle(leaves).color : undefined,
-      clipped: clipped ? getComputedStyle(clipped).clipPath : undefined,
+      clipped: clipped ? [getComputedStyle(clipped).clipPath, getComputedStyle(clipped).maskSize] : undefined,
       moded: moded ? getComputedStyle(moded).color : undefined,
       wrapped: ghost('wrapped') !== null,
       shrunk: shrunk?.width,
@@ -275,7 +275,9 @@ test('what leaves is drawn as it was: through a wrapper, at its scale, in its pl
   expect(was.striped?.background, 'striped as the second of its list').toBe('rgb(200, 0, 0)')
   expect(ghosts.striped, 'still the second of its list').toBe('rgb(200, 0, 0)')
   expect(ghosts.faint, 'no more present than it was').toBeLessThanOrEqual(0.51)
-  expect(ghosts.clipped, 'clipped as what it sat in clipped it').toContain('150px')
+  // By its own clip, or, where a block sliding past it hides part of it (its clip then the glide's), by a mask.
+  const [clip = '', mask = ''] = ghosts.clipped ?? []
+  expect(clip.includes('150px') || mask.startsWith('50px 20px'), `clipped as what it sat in clipped it (${clip}; ${mask})`).toBe(true)
   expect(ghosts.moded, 'styled by what it sat in as that was then').toBe('rgb(0, 0, 200)')
   expect(ghosts.ownClip?.[0], 'its own clip kept').toBe('inset(0px 0px 5px)')
   expect(ghosts.ownClip?.[1], 'and clipped as what held it clipped it').toBe('50px 20px')

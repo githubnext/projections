@@ -1,0 +1,99 @@
+// The scope cover page's script (scope-cover.spec.ts bundles it): a list that glides across a switch between Changes
+// and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
+// pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
+// commit is drawn, as a long token or a wrapping replacement does, before paint.
+import {createElement as h, useRef} from 'react'
+import {flushSync} from 'react-dom'
+import {createRoot} from 'react-dom/client'
+import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
+import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
+import {useScopeGlide} from '../src/react/shell/scope-glide.js'
+import {layoutFit} from '../src/react/layout-fit.js'
+
+declare global {
+  var scopeCover: {render: (scoped: boolean) => void; send: (message: HostMessage) => void}
+}
+
+const listeners = new Set<(message: HostMessage) => void>()
+const ignore = () => undefined
+/** A client that tells the glide only what the test sends, and reports nothing. */
+const client: RendererClient = {
+  channel: 'scope-cover',
+  subscribe(listener) {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  },
+  rendered: ignore,
+  select: ignore,
+  annotation: ignore,
+  legend: ignore,
+  summary: ignore,
+  scope: ignore,
+  drawn: ignore,
+  details: ignore,
+  height: ignore,
+  aspect: ignore,
+  width: ignore,
+  steps: ignore,
+  open: ignore,
+  error: ignore,
+  hover: ignore,
+  anchor: ignore,
+  viewport: ignore,
+  declareOptions: ignore,
+  setControl: ignore,
+  requestDocument: () => Promise.resolve(''),
+  observeHeight: () => ignore,
+  dispose: ignore,
+}
+
+/** Marks each fitted row tall that asks to be, after the commit that draws it, as the kit's layout fits mark theirs. */
+const useTallFit = layoutFit(rows => {
+  for (const row of rows) row.toggleAttribute('data-tall', row.dataset.wants === 'tall')
+})
+
+/** A row both scopes draw, taller in All once its fit has run. */
+function Fitted({scoped}: {scoped: boolean}) {
+  const ref = useTallFit(true)
+  // The fit's ref is typed for a span: the row is one, drawn as a list item.
+  return h(
+    'span',
+    {ref, role: 'listitem', className: 'row fitted', 'data-entity-id': 'fitted', 'data-wants': scoped ? 'short' : 'tall'},
+    'Fitted',
+  )
+}
+
+/** The rows only All draws, between the fitted row and the two that slide past them. */
+const arriving = ['new-1', 'new-2', 'new-3']
+
+function View({scoped}: {scoped: boolean}) {
+  const page = useRef<HTMLDivElement>(null)
+  useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
+  const row = (id: string) => h('li', {key: id, className: 'row', 'data-entity-id': id}, `Row ${id}`)
+  return h(
+    'div',
+    {ref: page, className: 'page'},
+    h(
+      'ul',
+      {className: 'list'},
+      row('first'),
+      h(Fitted, {key: 'fitted', scoped}),
+      ...(scoped ? [] : arriving.map(row)),
+      row('second'),
+      row('third'),
+    ),
+  )
+}
+
+const container = document.getElementById('root')
+if (!container) throw new Error('The page has no #root')
+const root = createRoot(container)
+flushSync(() => root.render(h(View, {scoped: false})))
+globalThis.scopeCover = {
+  render: scoped => flushSync(() => root.render(h(View, {scoped}))),
+  send(message) {
+    for (const listener of listeners) listener(message)
+  },
+}

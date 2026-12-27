@@ -4,15 +4,18 @@
 import {ownViewChangeAttribute, viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {glideFrames, planGlide, type GlideBox, type GlideItem} from '../scope-glide.js'
-import {waitingFrames} from '../glide-reveal.js'
+import {glideMixes, waitingFrames} from '../glide-reveal.js'
+import {glideStarts} from '../glide-cover.js'
 import {viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 import {heldWhole, pageBlocks, unmeasured} from './glide-blocks.js'
 import {drawGhosts, layerOf} from './scope-ghosts.js'
 import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
 import {holdAnchor} from './glide-anchor.js'
+import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
+import {arrivalClips, coverClips, glideMovers, heldBy} from './glide-covers.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -135,6 +138,9 @@ function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGEle
 export function playGlide(root: Element, captured: GlideCapture): void {
   stopMoves(root)
   dropReturning(root)
+  // Where each block goes is where the page is painted: with what the kit marks after a commit, before paint (a token
+  // longer than its line, a replacement that wraps), which can change a row's height.
+  settleLayoutFits()
   const held = heldWhole.get(captured)
   const page = pageBlocks(root, held && {whole: held.whole, opened: captured.children})
   if (!page) return
@@ -165,6 +171,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     items.push(item)
   }
   const {steps, duration} = planGlide(items)
+  // What moves past what arrives or leaves, which is drawn over it: each of those shows only what none passes over.
+  const movers = glideMovers(items)
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
   const tables = tableClips(items, duration)
@@ -173,18 +181,21 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const folds = new Map<string, GlideBox>()
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
   const layer = ghostLayer(root, captured)
-  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root))
+  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root), (element, path, mixes) =>
+    coverClips(movers, path, mixes, false, mover => heldBy(captured.parents, element, mover)),
+  )
   if (!ghosts.length) layer.remove()
   if (!steps.length && !ghosts.length) return
   const animations: Animation[] = []
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
     const animation = element.animate(
-      frames.map(({offset, x, y, opacity, maskPosition}) => ({
+      frames.map(({offset, x, y, opacity, maskPosition, clipPath}) => ({
         offset,
         translate: `${x / sx}px ${y / sy}px`,
         opacity,
         ...(maskPosition === undefined ? {} : {maskPosition}),
+        ...(clipPath === undefined ? {} : {clipPath}),
       })),
       // Held at its end once finished, gone, until its layer is removed: unfilled, it would be drawn whole a frame.
       {duration, id: viewChangeAnimationId, fill: 'forwards'},
@@ -196,6 +207,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   if (ghosts.length) {
     void Promise.allSettled(animations.slice(0, ghosts.length).map(animation => animation.finished)).then(() => layer.remove())
   }
+  const starts = glideStarts(items)
+  const mixes = glideMixes(duration)
   for (const step of steps) {
     const own = step.arrives ? Number(getComputedStyle(step.key).opacity) : 1
     const shows = reveals.get(step.key)
@@ -220,6 +233,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
           timing,
         ),
       )
+      const clips = arrivalClips(movers, step, drawn.get(step.key), starts, mixes)
+      if (clips) animations.push(step.key.animate(clips, timing))
     }
   }
   animations.push(...tableClipAnimations(tables, items, duration))

@@ -376,7 +376,7 @@ export const ExtractorHelpersSchema = Closed({
 
 const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
 const Kebab = Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'})
-const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'elixir'])
+const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'elixir', 'php'])
 const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
 
 /**
@@ -402,7 +402,7 @@ export const SdkContractSchema = Closed({
     Type.Union([
       Closed({
         concept: Text,
-        cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell, java: Cell, elixir: Cell}),
+        cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell, java: Cell, elixir: Cell, php: Cell}),
       }),
       Closed({
         concept: Text,
@@ -416,6 +416,7 @@ export const SdkContractSchema = Closed({
             dotnet: Type.Optional(Text),
             java: Type.Optional(Text),
             elixir: Type.Optional(Text),
+            php: Type.Optional(Text),
           }),
         ),
       }),
@@ -456,6 +457,7 @@ export const SdkGapsSchema = Closed({
     dotnet: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     java: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     elixir: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    php: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
   }),
 })
 

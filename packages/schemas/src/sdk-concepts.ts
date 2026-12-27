@@ -6,6 +6,9 @@ const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
 const elixirGenerated = {gap: 'not yet: the generated-values tier comes next'}
 const elixirTokens = {gap: 'not yet: the tokens tier comes next'}
+const phpGenerated = {gap: 'not yet: the generated-values tier comes next'}
+const phpPipeline = {gap: 'not yet: the pipeline tier comes next'}
+const phpTokens = {gap: 'not yet: the tokens tier comes next'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -19,6 +22,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.ReadStdin()', 'Request.Read()'],
       java: ['Request.readStdin()', 'Request.read()'],
       elixir: ['Request.read_stdin!()', 'Request.read!()'],
+      php: ['Request::readStdin()', 'Request::read()'],
     },
   },
   {
@@ -31,6 +35,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Root'],
       java: ['Request.root()'],
       elixir: ['Request.root()'],
+      php: ['Request::root()'],
     },
   },
   {
@@ -43,6 +48,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.RepositoryRoot'],
       java: ['Request.repositoryRoot()'],
       elixir: ['Request.repository_root()'],
+      php: ['Request::repositoryRoot()'],
     },
   },
   {
@@ -55,6 +61,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Project'],
       java: ['Request.project()'],
       elixir: ['Request.project()'],
+      php: ['Request::project()'],
     },
   },
   {
@@ -67,6 +74,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Files()'],
       java: ['Request.files()'],
       elixir: ['Request.files()'],
+      php: ['Request::files()'],
     },
   },
   {
@@ -79,6 +87,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Definition'],
       java: ['Request.definition()'],
       elixir: ['Request.definition()'],
+      php: ['Request::definition()'],
     },
   },
   {
@@ -91,6 +100,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Inputs'],
       java: ['Request.inputs()'],
       elixir: ['Request.inputs()'],
+      php: ['Request::inputs()'],
     },
   },
   {
@@ -103,6 +113,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Checkout'],
       java: ['Request.checkout()'],
       elixir: ['Request.checkout()'],
+      php: ['Request::checkout()'],
     },
   },
   {
@@ -115,6 +126,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.CacheDirectory'],
       java: ['Request.cacheDirectory()'],
       elixir: ['Request.cache_directory()'],
+      php: ['Request::cacheDirectory()'],
     },
   },
   {
@@ -127,6 +139,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Trusted'],
       java: ['Request.trusted()'],
       elixir: ['Request.trusted?()'],
+      php: ['Request::trusted()'],
     },
   },
   {
@@ -139,6 +152,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Run()'],
       java: ['Request.run()', 'ToolCommand'],
       elixir: ['Request.run()'],
+      php: ['Request::run()'],
     },
   },
   {
@@ -151,6 +165,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.SubjectExists()'],
       java: ['Request.subjectExists()'],
       elixir: ['Request.subject_exists?()'],
+      php: ['Request::subjectExists()'],
     },
   },
   {
@@ -163,6 +178,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.SubjectMatches()'],
       java: ['Request.subjectMatches()'],
       elixir: ['Request.subject_matches?()'],
+      php: ['Request::subjectMatches()'],
     },
   },
   {
@@ -175,6 +191,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
       elixir: ['Request.finish()'],
+      php: ['Request::finish()'],
     },
   },
   {
@@ -187,6 +204,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
       elixir: ['Request.finish()'],
+      php: ['Request::finish()'],
     },
   },
   {
@@ -199,6 +217,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
       elixir: ['Request.write()'],
+      php: ['Request::write()'],
     },
   },
   {
@@ -211,6 +230,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
       java: ['Extractor.run()'],
       elixir: ['Extractor.run()'],
+      php: ['Extractor::run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -225,6 +245,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Presentation'],
       java: ['Presentation'],
       elixir: ['Presentation'],
+      php: ['Presentation'],
     },
   },
   {
@@ -237,6 +258,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Basis.Of()'],
       java: ['Basis.of()'],
       elixir: elixirGenerated,
+      php: phpGenerated,
     },
   },
   {
@@ -249,6 +271,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Basis.Digest()'],
       java: ['Basis.digest()'],
       elixir: elixirGenerated,
+      php: phpGenerated,
     },
   },
   {
@@ -261,6 +284,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Generations.Read()'],
       java: ['Generations.read()'],
       elixir: elixirGenerated,
+      php: phpGenerated,
     },
   },
   {
@@ -273,6 +297,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Generations.Generate()'],
       java: ['Generations.generate()'],
       elixir: elixirGenerated,
+      php: phpGenerated,
     },
   },
   {
@@ -285,6 +310,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['CanonicalJson.Write()'],
       java: ['CanonicalJson.write()'],
       elixir: elixirGenerated,
+      php: ['CanonicalJson::encode()'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -298,6 +324,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Written'],
       java: ['Written'],
       elixir: ['Written'],
+      php: ['Written'],
     },
   },
   {
@@ -310,6 +337,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Written.Text()'],
       java: ['Written.text()'],
       elixir: ['Written.text()'],
+      php: ['Written::text()'],
     },
   },
   {
@@ -322,6 +350,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Pipeline'],
       java: ['Pipeline'],
       elixir: ['Pipeline'],
+      php: ['Pipeline'],
     },
   },
   {
@@ -334,6 +363,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
       elixir: {gap: 'not yet: the pipeline tier comes next'},
+      php: phpPipeline,
     },
   },
   {
@@ -346,6 +376,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.Warn()'],
       java: ['Request.warn()'],
       elixir: ['Request.warn()'],
+      php: ['Request::warn()'],
     },
   },
   {
@@ -358,6 +389,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Diagnostic'],
       java: ['Diagnostic'],
       elixir: ['Diagnostic'],
+      php: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
@@ -371,6 +403,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Extractor.Log()'],
       java: ['Extractor.log()'],
       elixir: ['Extractor.log()'],
+      php: ['Extractor::log()'],
     },
   },
   {
@@ -383,6 +416,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Extractor.Fail()'],
       java: ['Extractor.fail()'],
       elixir: ['Extractor.fail()'],
+      php: ['Extractor::fail()'],
     },
   },
   {
@@ -395,6 +429,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['ExtractorFailedException'],
       java: ['ExtractorFailedException'],
       elixir: ['ExtractorFailedError'],
+      php: ['ExtractorFailedException'],
     },
   },
   {
@@ -407,6 +442,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.EstimateTokens()'],
       java: ['Request.estimateTokens()'],
       elixir: elixirTokens,
+      php: phpTokens,
     },
   },
   {
@@ -419,6 +455,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Tokens.Estimate()'],
       java: ['Tokens.estimate()'],
       elixir: elixirTokens,
+      php: phpTokens,
     },
   },
   {
@@ -431,6 +468,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Tokens.Estimators'],
       java: ['Tokens.ESTIMATORS'],
       elixir: elixirTokens,
+      php: phpTokens,
     },
   },
 ]

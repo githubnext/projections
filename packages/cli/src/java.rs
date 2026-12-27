@@ -140,10 +140,32 @@ pub fn takes_class_path(argv: &[String]) -> bool {
 /// command would replace it, so the command runs as written.
 pub fn options_name_class_path(options: Option<&str>) -> bool {
     options.is_some_and(|options| {
-        options
-            .split_whitespace()
+        launcher_options(options)
+            .iter()
             .any(|option| is_class_path_option(option) || option.starts_with("--class-path="))
     })
+}
+
+/// `options` split as the launcher splits [`OPTIONS_VARIABLE`]: at white space outside quotes, a pair of single or
+/// double quotes grouping what is between them into the option and dropped.
+fn launcher_options(options: &str) -> Vec<String> {
+    let mut split = Vec::new();
+    let mut current: Option<String> = None;
+    let mut quote: Option<char> = None;
+    for character in options.chars() {
+        match quote {
+            Some(open) if character == open => quote = None,
+            Some(_) => current.get_or_insert_default().push(character),
+            None if matches!(character, '"' | '\'') => {
+                quote = Some(character);
+                current.get_or_insert_default();
+            }
+            None if character.is_whitespace() => split.extend(current.take()),
+            None => current.get_or_insert_default().push(character),
+        }
+    }
+    split.extend(current);
+    split
 }
 
 /// `argv` with `jar` on its class path, joined with `separator`: last on the class path it names, else on
@@ -270,10 +292,22 @@ mod tests {
 
     #[test]
     fn launcher_options_that_name_a_class_path_keep_it() {
-        for options in ["-cp /opt/libs/*", "-Xmx1g --class-path=/opt/a.jar", "-classpath a"] {
+        for options in [
+            "-cp /opt/libs/*",
+            "-Xmx1g --class-path=/opt/a.jar",
+            "-classpath a",
+            "\"-cp\" \"/opt/lib/*\"",
+            "'--class-path=/opt/my libs/*'",
+        ] {
             assert!(options_name_class_path(Some(options)), "{options}");
         }
-        for options in [None, Some(""), Some("-Xmx1g -Dcp=x")] {
+        for options in [
+            None,
+            Some(""),
+            Some("-Xmx1g -Dcp=x"),
+            Some("-Dmessage=\"use -cp here\""),
+            Some("'-Dnote=a -classpath b'"),
+        ] {
             assert!(!options_name_class_path(options), "{options:?}");
         }
     }

@@ -48,6 +48,7 @@ tester.run('logical/inline-styles', rule, {
     {code: "const a = <div style={{padding: '4px 8px'}} />", errors: [{messageId: 'shorthand'}]},
     {code: `const a = <div style={{margin: \`0 \${gap}px\`}} />`, errors: [{messageId: 'shorthand'}]},
     {code: "const a = <div style={{maxHeight: '80vh'}} />", errors: [{messageId: 'unit', data: {unit: 'vh', logical: 'vb'}}]},
+    {code: `const a = <div style={{height: \`\${size}vh\`}} />`, errors: [{messageId: 'unit', data: {unit: 'vh', logical: 'vb'}}]},
     // Through a condition, a spread, a logical and, `as` and `satisfies`.
     {code: 'const a = <div style={shrink ? {paddingTop: 4} : undefined} />', errors: [{messageId: 'property'}]},
     {

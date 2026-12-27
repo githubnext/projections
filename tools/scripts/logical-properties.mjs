@@ -60,10 +60,13 @@ export const unitPattern = new RegExp(`\\d(${Object.keys(units).join('|')})\\b`,
 /** `margin-left` → `marginLeft`, as `style.setProperty` names what a style object calls `marginLeft`. */
 export const camel = name => name.replaceAll(/-([a-z])/gu, (_, letter) => letter.toUpperCase())
 
-/** The string a value is written as: a string literal, or a template literal's text (its expressions as `x`). */
+/**
+ * The string a value is written as: a string literal, or a template literal's text with each expression as `0`, a
+ * number, so a unit written after one (`${size}vh`) reads as the unit it is.
+ */
 export function text(value) {
   if (value.type === 'Literal' && typeof value.value === 'string') return value.value
-  else if (value.type === 'TemplateLiteral') return value.quasis.map(quasi => quasi.value.cooked).join('x')
+  else if (value.type === 'TemplateLiteral') return value.quasis.map(quasi => quasi.value.cooked).join('0')
   else return undefined
 }
 

@@ -289,18 +289,25 @@ included, when a noun has a field they don't know. So the extended noun is
 negotiated: the host says in `init` that it reads extended summary nouns, and
 the kit sends them only to a host that said so, and the legacy
 `{singular, plural}` shape to any other. The `messages` field follows the
-protocol's existing rules for adding an `init` field. A cross-version check is
-part of this slice: a new renderer under an older host keeps its whole summary,
-and an older renderer under a new host draws as it did.
+protocol's existing rules for adding an `init` field. It stays bounded. A
+definition's noun travels as a reference to the entry the host already holds,
+never as data. Only a renderer's own nouns travel inline, and only for the
+locales in the frame's chain, within a per-noun size limit in the renderer SDK's
+constants. A summary that would still exceed the protocol's 64 KiB limit drops
+its extended nouns first, keeping each one's `{singular, plural}`, so its
+figures always arrive. A cross-version check is part of this slice: a new
+renderer under an older host keeps its whole summary, and an older renderer
+under a new host draws as it did.
 
 **Checks.** The resolver's fallback and precedence are unit tests in the
 renderer SDK, and the kit's and host core's use of it is tested in each,
 including a renderer's override that no kit default replaces, an English
 fallback formatted with English's plurals under a Japanese locale, a translated
 message that takes a definition noun's gender and case in the frame, and the
-host's summary bar saying a Polish noun's forms for 1, 2 and 5, and the
-cross-version check; the frames contract and the protocol schema describe
-`messages`; an `init` with and without `messages` draws the same English.
+host's summary bar saying a Polish noun's forms for 1, 2 and 5, the
+cross-version check, and an oversized summary that keeps its figures; the frames
+contract and the protocol schema describe `messages`; an `init` with and without
+`messages` draws the same English.
 
 ### 3. Catalog files for definitions
 

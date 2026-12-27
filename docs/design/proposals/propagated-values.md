@@ -297,17 +297,20 @@ empty list.
 A cause says what a propagated value is computed from, so a view can say why it
 changed. The idea comes from generated values' basis: both name the inputs a
 value came from. The use differs. A generated value's wording can't be compared,
-so its basis decides whether a change counts. A propagated value can be compared
-directly, so its cause only says what changed it. It never decides whether a
-difference counts.
+so its basis stands in for comparing it: an equal basis means no change. A
+propagated value is still compared, and its difference is still shown. Its cause
+explains that difference ("changed because ConfigMap `shop-config` changed").
+The cause plays one part in counting, as a safety check: a difference counts as
+an ordinary change unless some part of its cause changed too (see Comparison).
+It can never excuse a difference that nothing visible explains.
 
 That's why it has its own name. `cause` is a noun parallel to `basis`, and it
 matches the comparison output's `because`. Generated values' `Basis` is already
-public in the SDKs, so reusing the word for something that doesn't judge would
-give one public name two meanings. Other names considered: `from` reads as a
-preposition and is already a relationship endpoint; `origin` suggests where a
-value was written, not what it follows; `provenance` suggests who produced it
-and how, as in supply-chain attestations.
+public in the SDKs, so reusing the word for something that explains rather than
+stands in for a comparison would give one public name two meanings. Other names
+considered: `from` reads as a preposition and is already a relationship
+endpoint; `origin` suggests where a value was written, not what it follows;
+`provenance` suggests who produced it and how, as in supply-chain attestations.
 
 `cause` is a `/data/` pointer in the same item to an object of named parts,
 shaped like a generated value's basis. Each part is one of:

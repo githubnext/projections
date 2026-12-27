@@ -49,9 +49,10 @@ change on its own.
 - An extraction declares propagated `/data/` paths in a top-level `propagated`
   list of `{path, kinds?, collection?, cause?}`.
 - An optional `cause` points to named parts in the same item: the items or
-  outside facts the value is computed from. The cause only says what changed it
-  ("changed because ConfigMap `shop-config` changed"). It never decides whether
-  the difference counts.
+  outside facts the value is computed from. The cause explains the difference
+  ("changed because ConfigMap `shop-config` changed"). It also acts as a safety
+  check: a difference counts as an ordinary change unless some part of its cause
+  changed too.
 - A path is propagated for a matched pair only when both versions declare it,
   with the same cause pointer or none, and both items carry the cause when one
   is named. On an item without it, such as a plain manifest, the path is
@@ -111,9 +112,9 @@ ordinary data, and runs it on 16 examples.
   comparison field is `propagated`. The design records why not "derived" or the
   other candidates.
 - The pointer is named `cause`: a noun parallel to generated values' `basis`,
-  matching the comparison's `because`. A basis decides whether a change counts;
-  a cause only says what changed it. Generated values' `Basis` is already public
-  in the SDKs, so it keeps its one meaning.
+  matching the comparison's `because`. A basis stands in for comparing the
+  value; a cause explains a difference the comparison still shows. Generated
+  values' `Basis` is already public in the SDKs, so it keeps its one meaning.
 - Exact visuals return to the owner before anything ships.
 
 ## Rejected alternatives
@@ -122,8 +123,9 @@ ordinary data, and runs it on 16 examples.
   a checksum change that restarts pods would go unseen.
 - Treating it as volatile: nothing about it varies between runs, and no
   tolerance applies.
-- A cause that judges, as a generated value's basis does: a propagated value can
-  be compared directly, so a second judge would only add ways to disagree.
+- A cause that stands in for comparing the value, as a generated value's basis
+  does: a propagated value can be compared directly, and its difference should
+  stay visible. The cause only checks that something visible explains it.
 - Naming the pointer `basis`, `from`, `origin` or `provenance`: `basis` would
   give one public name two meanings, `from` is a relationship endpoint, and
   `origin` and `provenance` suggest who wrote a value, not what it follows.

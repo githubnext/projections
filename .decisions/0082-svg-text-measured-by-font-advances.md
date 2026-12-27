@@ -1,5 +1,5 @@
 ---
-id: '0081'
+id: '0082'
 title: 'SVG text is measured with the bundled fonts'' own glyph advances, never a character count'
 status: proposed
 date: 2026-12-26

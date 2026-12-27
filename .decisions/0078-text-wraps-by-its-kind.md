@@ -80,7 +80,7 @@ line rule with five kinds, shared by HTML and SVG:
 A line breaks at the most preferred opportunity that leaves it something to
 hold, and at a less preferred one only inside a piece the preferred ones can't
 fit on a line of its own. Anywhere is every kind's last resort, so no text
-leaves its box (0079). A hash inside any kind keeps the hash rule.
+leaves its box (0080). A hash inside any kind keeps the hash rule.
 
 ## Why
 

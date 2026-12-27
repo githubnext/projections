@@ -1,5 +1,5 @@
 ---
-id: '0079'
+id: '0080'
 title: 'Text the kit draws never leaves its box, at any width'
 status: proposed
 date: 2026-12-26

@@ -3,10 +3,10 @@
 Status: **proposed**. Nothing here is implemented. It records four proposed
 decisions: [0078](../../../.decisions/0078-text-wraps-by-its-kind.md) (text
 wraps by its kind),
-[0079](../../../.decisions/0079-text-never-leaves-its-box.md) (text never leaves
-its box), [0080](../../../.decisions/0080-key-value-lists-stack-when-narrow.md)
+[0080](../../../.decisions/0080-text-never-leaves-its-box.md) (text never leaves
+its box), [0081](../../../.decisions/0081-key-value-lists-stack-when-narrow.md)
 (key-value lists stack where narrow) and
-[0081](../../../.decisions/0081-svg-text-measured-by-font-advances.md) (SVG text
+[0082](../../../.decisions/0082-svg-text-measured-by-font-advances.md) (SVG text
 is measured with the fonts' own advances).
 
 The kit decides where a line of text may break from the characters in it. A
@@ -114,7 +114,7 @@ One function lays out every kind, given a width to fill and a way to measure:
    dots. This is the token rule (`betweenTokens`) applied at every level.
 2. Anywhere is the last level: between graphemes, never starting a line with
    closing punctuation (`, . ; : ) ] }`) or splitting an escape (`\.`), unless
-   nothing else fits at all, since containment comes first (0079).
+   nothing else fits at all, since containment comes first (0080).
 3. A value that needs more than one line, other than prose, is laid out on a
    **balanced block**: the narrowest width that needs no more lines. A pattern
    then reads `(?:www|mo` / `bile|m)\.` rather than a full line and `\.` alone.
@@ -127,7 +127,7 @@ One function lays out every kind, given a width to fill and a way to measure:
 5. HTML values wrap as far as they need: a changed value is never cut, except a
    hash. Where lines are limited (SVG titles at 3 lines, density cuts), the last
    line is cut as the table says. Breaking and cutting are the two ways text
-   stays in its box (0079); which one applies is the kind's and the place's, and
+   stays in its box (0080); which one applies is the kind's and the place's, and
    a cut always keeps the whole text in its title.
 
 ### API
@@ -199,7 +199,7 @@ so both surfaces follow one rule:
 
 The browser lays out; no script computes HTML lines except to mark a piece long.
 
-### SVG and how it measures (0081)
+### SVG and how it measures (0082)
 
 SVG has no line breaking, so the kit computes lines with `textKindLines` and
 measures with a generated table instead of counting characters:
@@ -257,7 +257,7 @@ Every kit caller that counts characters today, and changes to widths:
 Layouts change wherever a label's width changes, so every graph scenario's PNG
 baseline is regenerated once, in the pull request that switches.
 
-## Containment (0079)
+## Containment (0080)
 
 Today a word shorter than the kit's cut length (12 characters) is drawn whole,
 and a flex or grid item's automatic minimum width can hold it wider than its
@@ -275,7 +275,7 @@ that, three still spill by up to 12 px and are fixed in the same change:
 such as `://` (`pk-joined`, `white-space: nowrap`), and `ProseDiff` text. Every
 kind laid out by the prototype's line rule is contained at every width.
 
-## Key-value lists stack (0080)
+## Key-value lists stack (0081)
 
 `Fields` already stacks a list whose longest key doesn't fit half its width, or
 leaves its values a column narrower than 12 characters. `Facts` gets the same
@@ -286,13 +286,13 @@ regular expression under it, whatever the value's kind.
 
 In order, each a pull request of its own:
 
-1. **Containment and stacking** (0079, 0080): the CSS last resort, `Facts`
+1. **Containment and stacking** (0080, 0081): the CSS last resort, `Facts`
    stacking, the three remaining spills, and the width-sweep test. The
    `text-breaks` check (`breaksWord` in `measure/text-breaks.ts`, its probe,
    contract and tests) accepts a break inside a word only where the word is
    wider than its whole line, so a necessary last resort passes and an avoidable
    split still fails. No API change.
-2. **Measuring** (0081): the generated table, `textWidth`, and every caller
+2. **Measuring** (0082): the generated table, `textWidth`, and every caller
    above moved off character counts; graph baselines regenerated.
 3. **Kinds** (0078): `textKindBreaks` and `textKindLines` replace `textBreaks`,
    `textSegments` and `wrapText` (kept as `name`-kind wrappers for one minor
@@ -336,9 +336,9 @@ What becomes of the motivating pull requests:
 - **Break all code anywhere**: simple, but splits `DiscountRules` and
   `packages/` mid-word where a dot or a slash would do.
 - **Canvas measuring at run time**: exact for the drawn font, but not
-  deterministic across font loading and unavailable in Node (0081).
+  deterministic across font loading and unavailable in Node (0082).
 - **A container-query breakpoint for key-value lists**: one width can't suit
-  both short and long keys (0080).
+  both short and long keys (0081).
 
 ## Open questions
 
@@ -360,7 +360,7 @@ could reasonably be read two ways.
    name, breaking at its spaces and dots. A separate `expression` kind would
    differ only once expressions have operators without spaces around them.
 4. **Side by side, then wrapping.** At 240 px a pattern sits beside its key and
-   wraps onto two lines, though stacked it would fit on one. 0080 reads the
+   wraps onto two lines, though stacked it would fit on one. 0081 reads the
    list's width, not its values, so that it never flips layout between the two
    sides of a comparison. Reading the widest value of either side would stack
    it, at the cost of measuring values.
@@ -368,4 +368,4 @@ could reasonably be read two ways.
    against literals) helps read a long regex. It needs a parser too, and must
    stay muted inside a change's hue (0025).
 6. **Theme fonts.** Whether any host sets its own font family for pictures. If
-   none does, the canvas opt-in in 0081 can wait.
+   none does, the canvas opt-in in 0082 can wait.

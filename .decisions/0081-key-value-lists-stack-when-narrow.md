@@ -1,5 +1,5 @@
 ---
-id: '0080'
+id: '0081'
 title: 'A key-value list stacks each value under its key where it is narrow, whatever the values are'
 status: proposed
 date: 2026-12-26

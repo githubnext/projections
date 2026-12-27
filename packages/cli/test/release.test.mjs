@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -48,7 +49,8 @@ function setting(toml, key) {
         .split('\n')
         .map(item => item.trim())
         .filter(Boolean)
-        .join(' ')}]`,
+        .join(' ')
+        .replace(/,$/u, '')}]`,
   )
   return new RegExp(`^${key}\\s*=\\s*(.+?)\\s*$`, 'm').exec(joined)?.[1]
 }
@@ -82,7 +84,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./publish-hex", "./tag-go-module", "./move-major-tag"]',
   )
 })
 
@@ -92,7 +94,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|publish-hex|tag-go-module|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -127,6 +129,7 @@ test('the generated workflow pins every action and announces only after every pr
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
     ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-hex', {actions: 'read', attestations: 'read', contents: 'read'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -574,6 +577,192 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
 })
 
+test('every release attaches the Elixir SDK as a Hex package, proved on Elixir 1.16 with Hex', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['hex-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  const beam = steps.find(step => step.uses?.startsWith('erlef/setup-beam@'))
+  assertLocked('release-proof.yml', beam.uses)
+  assert.deepEqual(beam.with, {'otp-version': '25', 'elixir-version': '1.16'}, "the SDK's floor")
+  assert.notEqual(beam.with['install-hex'], false, 'Hex unpacks the tarball')
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const pack = steps.find(step => step.name === 'Pack and prove the Hex package')
+  assert.equal(pack.env.CI, 'true', 'the proof requires Hex')
+  assert.match(pack.run, /node packages\/extractors\/sdk-elixir\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(pack.run, /node packages\/extractors\/sdk-elixir\/scripts\/check-hex\.mjs --tar "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-hex-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test("the Hex package is the same bytes every time, in Hex's format, with mix.exs's files", async () => {
+  const {packageFiles, packageTarball, sdkVersion} = await import('../../extractors/sdk-elixir/scripts/release-asset.mjs')
+  const {metadataProblems} = await import('../../extractors/sdk-elixir/scripts/check-hex.mjs')
+  const tarball = packageTarball('1.2.3')
+  assert.deepEqual(packageTarball('1.2.3'), tarball)
+  const entries = []
+  for (let at = 0; tarball[at];) {
+    const name = tarball.toString('utf8', at, at + 100).replace(/\0.*$/su, '')
+    const size = Number.parseInt(tarball.toString('ascii', at + 124, at + 135), 8)
+    assert.equal(tarball.toString('ascii', at + 136, at + 147), '07033241600', `${name}: 2000-01-01`)
+    entries.push([name, tarball.subarray(at + 512, at + 512 + size)])
+    at += 512 + Math.ceil(size / 512) * 512
+  }
+  assert.deepEqual(
+    entries.map(([name]) => name),
+    ['VERSION', 'CHECKSUM', 'metadata.config', 'contents.tar.gz'],
+  )
+  const [version, checksum, config, contents] = entries.map(([, bytes]) => bytes)
+  assert.equal(String(version), '3')
+  assert.equal(
+    String(checksum),
+    createHash('sha256')
+      .update(Buffer.concat([version, config, contents]))
+      .digest('hex')
+      .toUpperCase(),
+  )
+  assert.deepEqual([...contents.subarray(4, 10)], [0, 0, 0, 0, 2, 0], 'no gzip time, and OS 0')
+  assert.match(String(config), /^\{<<"version">>,<<"1\.2\.3">>\}\.$/mu)
+  assert.match(String(config), /^\{<<"requirements">>,\[\]\}\.$/mu, 'it depends on nothing')
+  const files = packageFiles()
+  assert.ok(files.includes('lib/projections/extractor.ex') && files.includes('LICENSE') && files.includes('mix.exs'))
+  assert.ok(!files.some(file => /^(?:test|conformance|scripts)\//u.test(file)), 'the tests, driver and scripts never ship')
+  const said = (lines, held = files) => [...lines, ...held.map(file => `file ${file}`), 'hex yes'].join('\n')
+  const good = ['name githubnext_projections', 'app githubnext_projections', `version ${sdkVersion()}`, 'requirements 0']
+  assert.deepEqual(metadataProblems(said(good), sdkVersion()), [])
+  assert.deepEqual(metadataProblems(said(good), '9.9.9'), [`The package's version is ${sdkVersion()}, not 9.9.9`])
+  assert.match(metadataProblems(said(good, files.slice(1)), sdkVersion())[0], /^The package holds /u)
+  assert.match(metadataProblems(said([...good.slice(0, 3), 'requirements 1']), sdkVersion())[0], /requirements is 1, not 0/u)
+})
+
+test('Hex publishing is inert until configured, needs a protected environment, and publishes only the attested release asset', async t => {
+  const hex = await workflow('publish-hex.yml')
+  assert.deepEqual(hex.permissions, {})
+  assert.deepEqual(Object.keys(hex.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, publish} = hex.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.HEX_PUBLISHING }}')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'hex', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'hex')
+  assert.match(configured.steps[0].run, /^\s+key\) echo ready=true/mu, 'an API key is the only method')
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true'/u)
+  assert.equal(publish.environment, 'hex', 'only the protected environment holds the key')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read'})
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'it runs no action beside the key')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  assert.ok(names.indexOf("Download and verify the release's package") < names.indexOf('Publish with the API key'))
+  assert.equal(
+    publish.steps.findIndex(step => step.env?.HEX_API_KEY),
+    names.indexOf('Publish with the API key'),
+    'only the publish step sees the key',
+  )
+})
+
+test("Hex publishing verifies the attestation exactly, and publishes a version only once, with the release's bytes", async t => {
+  const steps = (await workflow('publish-hex.yml')).jobs.publish.steps
+  const verify = steps.find(step => step.name === "Download and verify the release's package").run
+  const publish = steps.find(step => step.name === 'Publish with the API key').run
+  const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-hex-'))
+  t.after(() => rm(directory, {recursive: true, force: true}))
+  const bin = path.join(directory, 'bin')
+  await mkdir(bin)
+  // A fake gh: `release download` writes the tarball with its .sha256; `attestation verify` reports CERTIFICATE.
+  await writeFile(
+    path.join(bin, 'gh'),
+    `#!/usr/bin/env node
+const {createHash} = require('node:crypto')
+const {mkdirSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+if (args[0] === 'release') {
+  const dir = args[args.indexOf('--dir') + 1]
+  const name = 'githubnext_projections-1.2.3.tar'
+  mkdirSync(dir, {recursive: true})
+  writeFileSync(dir + '/' + name, 'package')
+  writeFileSync(dir + '/' + name + '.sha256', createHash('sha256').update('package').digest('hex') + '  ' + name + '\\n')
+} else {
+  process.stdout.write(JSON.stringify([{verificationResult: {signature: {certificate: JSON.parse(process.env.CERTIFICATE)}}}]))
+}
+`,
+  )
+  // A fake curl: hex.pm answers a release's GET with EXISTING (a status and checksum), and records a publish.
+  await writeFile(
+    path.join(bin, 'curl'),
+    `#!/usr/bin/env node
+const {appendFileSync, writeFileSync} = require('node:fs')
+const args = process.argv.slice(2)
+const output = args[args.indexOf('-o') + 1]
+if (args.includes('POST')) {
+  appendFileSync('posted', args.find(arg => arg.startsWith('@')) + ' ' + args.at(-1) + '\\n')
+  writeFileSync(output, JSON.stringify({html_url: 'https://hex.pm/packages/githubnext_projections/1.2.3'}))
+  process.stdout.write('201')
+} else {
+  const [status, checksum] = process.env.EXISTING.split(' ')
+  writeFileSync(output, JSON.stringify(checksum ? {checksum} : {}))
+  process.stdout.write(status)
+}
+`,
+  )
+  await chmod(path.join(bin, 'gh'), 0o755)
+  await chmod(path.join(bin, 'curl'), 0o755)
+  const approved = {
+    issuer: 'https://token.actions.githubusercontent.com',
+    subjectAlternativeName: 'https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v1.2.3',
+    sourceRepositoryRef: 'refs/tags/v1.2.3',
+    sourceRepositoryIdentifier: 1457238537,
+  }
+  const run = async (name, {certificate = approved, existing = '404', key = 'key'} = {}) => {
+    const cwd = path.join(directory, name)
+    await mkdir(cwd)
+    const env = {
+      ...process.env,
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      GH_TOKEN: 'token',
+      TAG: 'v1.2.3',
+      VERSION: '1.2.3',
+      REPOSITORY: 'githubnext/projections',
+      REPOSITORY_ID: '1457238537',
+      CERTIFICATE: JSON.stringify(certificate),
+      GITHUB_ENV: path.join(cwd, 'github-env'),
+      EXISTING: existing,
+      HEX_API_KEY: key,
+    }
+    const verified = spawnSync('bash', ['-c', verify], {cwd, encoding: 'utf8', env})
+    const published =
+      verified.status === 0
+        ? spawnSync('bash', ['-c', publish], {cwd, encoding: 'utf8', env: {...env, PACKAGE: 'package/githubnext_projections-1.2.3.tar'}})
+        : verified
+    const posted = await readFile(path.join(cwd, 'posted'), 'utf8').catch(() => '')
+    return {code: published.status, output: verified.stdout + verified.stderr + published.stdout + published.stderr, posted}
+  }
+  const checksum = createHash('sha256').update('package').digest('hex')
+  const first = await run('first')
+  assert.equal(first.code, 0, first.output)
+  assert.equal(first.posted, '@package/githubnext_projections-1.2.3.tar https://hex.pm/api/publish?replace=false\n')
+  const again = await run('again', {existing: `200 ${checksum}`})
+  assert.equal(again.code, 0, again.output)
+  assert.equal(again.posted, '', 'a version already on hex.pm is left as it is')
+  for (const [why, options] of [
+    ['other bytes on hex.pm', {existing: `200 ${'0'.repeat(64)}`}],
+    ['hex.pm unreachable', {existing: '503'}],
+    ['no key', {key: ''}],
+    ['another tag', {certificate: {...approved, sourceRepositoryRef: 'refs/tags/v1.2.2'}}],
+    [
+      'another workflow',
+      {certificate: {...approved, subjectAlternativeName: approved.subjectAlternativeName.replace('approval', 'proof')}},
+    ],
+  ]) {
+    const failed = await run(why.replaceAll(' ', '-'), options)
+    assert.equal(failed.code, 1, `${why}: ${failed.output}`)
+    assert.match(failed.output, /Nothing was published/u, why)
+    assert.equal(failed.posted, '', why)
+  }
+})
+
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
   const {contentProblems, describe} = await import('../../extractors/sdk-dotnet/scripts/packages.mjs')
   const {helperFiles} = await import('../../extractors/dotnet-support/scripts/publish.mjs')
@@ -683,7 +872,7 @@ test("the Maven proof finds Java 17 by setup-java's x64 and Arm names", async ()
 })
 
 /**
- * Holds an environment check (release-approval.yml's, publish-npm.yml's, publish-nuget.yml's) to failing closed: it passes only when the
+ * Holds an environment check (release-approval.yml's, publish-npm.yml's, publish-nuget.yml's, publish-hex.yml's) to failing closed: it passes only when the
  * environment `name` exists, requires a reviewer and lets only v*.*.* tags deploy.
  */
 async function assertEnvironmentCheck(t, run, name) {

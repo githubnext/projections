@@ -400,6 +400,15 @@ defmodule Projections.Request do
   end
 
   @doc false
+  # The declared scope's paths, normalized, as a set: what `read_file/3` checks a path and its parents against.
+  @spec scope_set(t()) :: MapSet.t(String.t())
+  def scope_set(request) do
+    cached(request, :scope_set, fn ->
+      MapSet.new(repository(request)["scope"] || [], &Projections.Paths.normalize/1)
+    end)
+  end
+
+  @doc false
   # The revision's own files, normalized, as a set: those `read_file/3` may read, in the project or outside it.
   @spec revision_set(t()) :: MapSet.t(String.t())
   def revision_set(request) do

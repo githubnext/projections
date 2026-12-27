@@ -81,6 +81,19 @@ defmodule Projections.ExtractorTest do
     assert report["failure"]["summary"] == "The stage `acme/read` failed: the file is empty"
   end
 
+  test "normalizing refuses a field given twice or a schema that isn't a name, never dropping one" do
+    for given <- [
+          %{:entities => [], "entities" => []},
+          %{:missing_inputs => [], "missingInputs" => []},
+          [entities: [], entities: []]
+        ] do
+      assert_raise ArgumentError, ~r/field twice/, fn -> Extractor.normalize(given) end
+    end
+
+    assert_raise ArgumentError, fn -> Extractor.normalize(%{schema: false}) end
+    assert Extractor.normalize(%{schema: nil})["schema"] == "graph/v0"
+  end
+
   test "a pipeline composes by name, and refuses a name it lacks before any stage runs" do
     stage = fn name -> Stage.new(name, &(&1 ++ [name])) end
     pipeline = Pipeline.new([stage.("a"), stage.("b")])

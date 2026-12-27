@@ -24,10 +24,9 @@ defmodule Projections.ToolProcess do
       {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
       {output, counted, status, ""}
     else
-      directory = System.tmp_dir!()
-      unique = "projections-tool-#{System.unique_integer([:positive])}"
-      input = if stdin, do: Path.join(directory, unique <> "-stdin"), else: "/dev/null"
-      errors = Path.join(directory, unique <> "-stderr")
+      directory = private_directory()
+      input = if stdin, do: Path.join(directory, "stdin"), else: "/dev/null"
+      errors = Path.join(directory, "stderr")
 
       try do
         if stdin, do: File.write!(input, stdin)
@@ -39,9 +38,30 @@ defmodule Projections.ToolProcess do
         {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
         {output, counted, status, Projections.Tool.tail(read_end(errors), Contract.max_stderr())}
       after
-        if stdin, do: File.rm(input)
-        File.rm(errors)
+        File.rm_rf(directory)
       end
+    end
+  end
+
+  # A directory of this run's own for the tool's stdin and stderr: created afresh under the temporary directory, so no
+  # other process's file or link is there, with a name no one can guess, and readable by this user alone.
+  defp private_directory do
+    name = "projections-tool-" <> Base.encode16(:crypto.strong_rand_bytes(16), case: :lower)
+    directory = Path.join(System.tmp_dir!(), name)
+
+    case :file.make_dir(directory) do
+      :ok ->
+        File.chmod!(directory, 0o700)
+        directory
+
+      {:error, :eexist} ->
+        private_directory()
+
+      {:error, reason} ->
+        raise File.Error,
+          reason: reason,
+          action: "make a directory for a tool's stdin and stderr",
+          path: directory
     end
   end
 

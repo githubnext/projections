@@ -75,6 +75,15 @@ defmodule Projections.ToolTest do
       Request.run(request(root), "projections-no-such-tool")
     end
 
+    unless match?({:win32, _}, :os.type()) do
+      File.write!(Path.join(root, "not-executable"), "#!/bin/sh\n")
+      File.chmod!(Path.join(root, "not-executable"), 0o644)
+
+      assert_raise ToolNotStartedError, fn ->
+        Request.run(request(root), "./not-executable")
+      end
+    end
+
     untrusted = %{
       request(root)
       | json: put_in(request(root).json, ["capabilities", "trusted"], false)

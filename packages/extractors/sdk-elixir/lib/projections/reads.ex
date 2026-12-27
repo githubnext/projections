@@ -14,7 +14,7 @@ defmodule Projections.Reads do
   def read!(request, relative, max_bytes) do
     normalized = Request.repository_path(request, relative)
     repository = Request.repository(request)
-    in_scope!(normalized, relative, repository["scope"])
+    in_scope!(request, normalized, relative, repository["scope"])
 
     if repository["mode"] == @git_objects do
       case Projections.GitObjects.read(Projections.GitObjects.of(request), normalized, max_bytes) do
@@ -35,16 +35,20 @@ defmodule Projections.Reads do
   end
 
   # The repository-relative `normalized` path, when the extractor may read it: within `scope`, when the definition
-  # declares one.
-  defp in_scope!(_normalized, _relative, scope) when not is_list(scope), do: :ok
+  # declares one. The scope is indexed once per request, and each read looks up the path and its parents.
+  defp in_scope!(_request, _normalized, _relative, scope) when not is_list(scope), do: :ok
 
-  defp in_scope!(normalized, relative, scope) do
-    paths = Enum.map(scope, &Paths.normalize/1)
+  defp in_scope!(request, normalized, relative, scope) do
+    paths = Request.scope_set(request)
+    parts = String.split(normalized, "/")
 
-    unless Enum.any?(paths, &(normalized == &1 or String.starts_with?(normalized, &1 <> "/"))) do
+    unless Enum.any?(
+             1..length(parts),
+             &MapSet.member?(paths, parts |> Enum.take(&1) |> Enum.join("/"))
+           ) do
       raise ExtractorInputError,
         message:
-          "The extractor read #{normalized}, outside its declared scope (#{Enum.join(paths, ", ")}); declare it in the definition's scope",
+          "The extractor read #{normalized}, outside its declared scope (#{Enum.map_join(scope, ", ", &Paths.normalize/1)}); declare it in the definition's scope",
         path: relative
     end
   end

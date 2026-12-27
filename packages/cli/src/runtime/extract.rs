@@ -307,7 +307,7 @@ impl Runner {
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
             .flatten();
-        let java = self.java_sdk(custom, argv)?;
+        let java = self.java_sdk(custom, argv, &environment)?;
         let timeout = timeout_ms(definition);
         // Stdout is the extraction, bounded by the definition; stderr is never a
         // failure, its end kept and the rest written to this run's log.

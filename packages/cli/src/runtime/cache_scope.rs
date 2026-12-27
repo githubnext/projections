@@ -74,11 +74,18 @@ impl Runner {
     }
 
     /// The Java extractor SDK's jar ([`crate::java::jar_in`]), unpacked in this runner's cache, when a custom
-    /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]), or the failure that says this
-    /// CLI was built without it. Interim, `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
-    pub(super) fn java_sdk(&self, custom: bool, argv: &[String]) -> anyhow::Result<Option<PathBuf>> {
+    /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]) and the launcher options its
+    /// `environment` passes name none, or the failure that says this CLI was built without it. Interim,
+    /// `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    pub(super) fn java_sdk(
+        &self,
+        custom: bool,
+        argv: &[String],
+        environment: &BTreeMap<String, String>,
+    ) -> anyhow::Result<Option<PathBuf>> {
         use anyhow::Context as _;
-        if !custom || !crate::java::takes_class_path(argv) {
+        let options = environment.get(crate::java::OPTIONS_VARIABLE).map(String::as_str);
+        if !custom || !crate::java::takes_class_path(argv) || crate::java::options_name_class_path(options) {
             return Ok(None);
         }
         let jar = crate::java::jar_in(self.cache_base().ok().as_deref())?.context(crate::java::MISSING)?;

@@ -30,6 +30,9 @@ pub const CONTAINER_JAR: &str = "/projections/java/projections-extractor.jar";
 /// The variable a class path may come from when the command names none, as `java` reads it.
 pub const VARIABLE: &str = "CLASSPATH";
 
+/// The variable the JDK's launcher reads more options from, before the command's own.
+pub const OPTIONS_VARIABLE: &str = "JDK_JAVA_OPTIONS";
+
 /// Why a Java extractor can't run with this CLI, and what to do about it.
 pub const MISSING: &str = "This Projections CLI was built without the Java extractor SDK's jar, which the runner puts on \
                            a Java extractor's class path. Install a release of Projections, or build the CLI from its \
@@ -131,6 +134,16 @@ fn is_class_path_option(argument: &str) -> bool {
 /// Whether `argv` runs with a class path the runner adds the jar to ([`class_path`]).
 pub fn takes_class_path(argv: &[String]) -> bool {
     placement(argv).is_some()
+}
+
+/// Whether launcher options from [`OPTIONS_VARIABLE`] name a class path: a class path option the runner added to the
+/// command would replace it, so the command runs as written.
+pub fn options_name_class_path(options: Option<&str>) -> bool {
+    options.is_some_and(|options| {
+        options
+            .split_whitespace()
+            .any(|option| is_class_path_option(option) || option.starts_with("--class-path="))
+    })
 }
 
 /// `argv` with `jar` on its class path, joined with `separator`: last on the class path it names, else on
@@ -253,6 +266,16 @@ mod tests {
             argv(&["java", "-cp", ".:/sdk.jar", "--add-modules", "@modules", "-cp", "x", "Main"]),
             "an argument file as an option's value is opaque too"
         );
+    }
+
+    #[test]
+    fn launcher_options_that_name_a_class_path_keep_it() {
+        for options in ["-cp /opt/libs/*", "-Xmx1g --class-path=/opt/a.jar", "-classpath a"] {
+            assert!(options_name_class_path(Some(options)), "{options}");
+        }
+        for options in [None, Some(""), Some("-Xmx1g -Dcp=x")] {
+            assert!(!options_name_class_path(options), "{options:?}");
+        }
     }
 
     #[test]

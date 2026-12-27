@@ -74,8 +74,9 @@ the class path of a custom extractor whose command starts with the bare name
 environment passes (in a container, else the one its image sets), or the current
 directory that `java` searches without one, in a `-cp` of its own. A command
 that runs a jar (`-jar`) or a module (`-m`), or reads its class path from an
-argument file (`-cp @file`), runs as written; the runner leaves an argument file
-and what follows it as written.
+argument file (`-cp @file`), or whose launcher options from `JDK_JAVA_OPTIONS`
+name a class path, runs as written; the runner leaves an argument file and what
+follows it as written.
 
 `projections init --language java` writes only the team's own source: one
 `Extract.java` that Java's source launcher runs (Java 17 or newer, no build

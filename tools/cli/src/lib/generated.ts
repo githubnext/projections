@@ -118,7 +118,8 @@ export const generators: Generator[] = [
   {
     name: 'sdkgen',
     description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of every SDK, the protocol's and domain schemas' types (Go and Swift structs, Rust's schema module, Python's TypedDicts, C# classes, Java records), and the concept table in the extractor contract",
+      "What every extractor SDK shares, from one source: the SDK contract's constants, shared messages and token weight tables as modules of every SDK, " +
+      "the protocol's and domain schemas' types (Go and Swift structs, Rust's schema module, Python TypedDicts, C# classes, Java records over JSON, PHP readonly classes), and the extractor contract's concept table",
     outputs: [
       'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
@@ -152,6 +153,12 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/*.swift',
       'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/Domains/*.swift',
       'packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/Generated/Messages.swift',
+      'packages/extractors/sdk-php/src/Contract.php',
+      'packages/extractors/sdk-php/src/Messages.php',
+      'packages/extractors/sdk-php/src/TokenWeights.php',
+      'packages/extractors/sdk-php/src/Schema/*.php',
+      'packages/extractors/sdk-php/src/Domains/*.php',
+      'packages/extractors/sdk-php/src/Domains/*/*.php',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

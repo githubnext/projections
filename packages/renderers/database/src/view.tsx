@@ -47,25 +47,21 @@ const moveFrameMs = moveMs / moveFrames
  */
 function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, reducedMotion: boolean): [SchemaFrame, boolean] {
   const drawn = useRef(frame)
-  // The frame it moves to, as the move starts: its phases set how long the move takes (`morphMs`).
-  const target = useRef(frame)
-  const seen = useRef({layout, document})
-  const [move, setMove] = useState<{from: SchemaFrame; mix: number}>()
-  // Before the move's effect, in the same commit.
-  useLayoutEffect(() => {
-    target.current = frame
-  })
-  useLayoutEffect(() => {
-    const same = seen.current.document === document
-    if (seen.current.layout === layout || !same || reducedMotion) {
-      seen.current = {layout, document}
-      setMove(undefined)
-      return undefined
-    }
-    seen.current = {layout, document}
-    // From what was drawn last, which may itself be mid-move.
+  const [seen, setSeen] = useState({layout, document})
+  // The move under way: the frame it starts from, how far it has gone (`mix`, of its time) and how long it takes.
+  const [move, setMove] = useState<{from: SchemaFrame; mix: number; duration: number}>()
+  // A new layout starts its move in the render that draws it, so no frame ever draws the new layout unmoved: the
+  // stage, which keeps a card in view as the drawing moves, never sees the schema jump there and back.
+  if (seen.layout !== layout || seen.document !== document) {
+    setSeen({layout, document})
+    // eslint-disable-next-line react-hooks/refs -- the frame drawn last, which the move starts from in this very render
     const from = drawn.current
-    const duration = morphMs(from, target.current)
+    const moves = seen.document === document && !reducedMotion
+    setMove(moves ? {from, mix: 0, duration: morphMs(from, frame)} : undefined)
+  }
+  const duration = move?.duration
+  useLayoutEffect(() => {
+    if (duration === undefined) return undefined
     let last: number | undefined
     let elapsed = 0
     let handle = 0
@@ -78,13 +74,12 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
       // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
       // The move's phases ease themselves (`morphPhase`).
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
-      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: t}))
+      flushSync(() => setMove(previous => (t >= 1 || !previous ? undefined : {...previous, mix: t})))
       if (t < 1) handle = requestAnimationFrame(step)
     }
-    setMove({from, mix: 0})
     handle = requestAnimationFrame(step)
     return () => cancelAnimationFrame(handle)
-  }, [layout, document, reducedMotion])
+  }, [duration, layout, document])
   const shown = move ? morphSchemaFrame(move.from, frame, move.mix) : frame
   useLayoutEffect(() => {
     drawn.current = shown

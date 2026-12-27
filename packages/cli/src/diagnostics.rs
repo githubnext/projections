@@ -69,11 +69,11 @@ pub fn report(error: &anyhow::Error) -> Value {
             "diagnostics": [],
         });
     }
-    if error.chain().any(|cause| cause.is::<InstallNeedsNetwork>()) {
+    if let Some(blocked) = error.chain().find_map(|cause| cause.downcast_ref::<InstallNeedsNetwork>()) {
         return json!({
             "code": "INSTALL_NEEDS_NETWORK",
             "message": message,
-            "hint": "Allow the install with --remote, or hold the extractor fixed with --hold-extractor.",
+            "hint": blocked.hint(),
             "diagnostics": [],
         });
     }

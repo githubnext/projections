@@ -88,6 +88,19 @@ pub struct InstallNeedsNetwork {
 const HOLD: &str =
     "or pass --hold-extractor to run the working tree's installed packages, and the extractor they hold, over this commit's files";
 
+impl InstallNeedsNetwork {
+    /// What to do, in a line: allow the install, as its cause needs (`--remote`, and offline instead of `--offline`),
+    /// or hold the extractor fixed.
+    pub fn hint(&self) -> &'static str {
+        match self.cause {
+            Blocked::NotRemote => "Allow the install with --remote, or hold the extractor fixed with --hold-extractor.",
+            Blocked::OfflineUnsupported(_) | Blocked::OfflineFailed(_) => {
+                "Run with --remote instead of --offline to install them, or hold the extractor fixed with --hold-extractor."
+            }
+        }
+    }
+}
+
 impl std::fmt::Display for InstallNeedsNetwork {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let Self { commit, lockfiles, cause } = self;
@@ -146,4 +159,22 @@ pub(super) fn offline(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Blocked, InstallNeedsNetwork};
+
+    #[test]
+    fn the_hint_is_the_remedy_its_cause_needs() {
+        let blocked = |cause: Blocked| InstallNeedsNetwork {
+            commit: "abc1234".into(),
+            lockfiles: "package-lock.json".into(),
+            cause,
+        };
+        assert!(blocked(Blocked::NotRemote).hint().starts_with("Allow the install with --remote"));
+        for cause in [Blocked::OfflineUnsupported("bun"), Blocked::OfflineFailed("no cache".into())] {
+            assert!(blocked(cause).hint().contains("--remote instead of --offline"));
+        }
+    }
 }

@@ -20,6 +20,15 @@ final readonly class ExportData implements \JsonSerializable
         /** The facts compatibility rules read about the declaration, in terms every ecosystem shares. */
         public ?Contract $contract = null,
         /**
+         * The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a
+         * declaration with a written form always has), each pointing into `contract` at the structure it writes: each
+         * structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation:
+         * a difference in it is never a change.
+         *
+         * @var list<WrittenFragment>|null
+         */
+        public ?array $written = null,
+        /**
          * The fields the schema doesn't name, which this record keeps.
          *
          * @var array<string, mixed>
@@ -38,7 +47,8 @@ final readonly class ExportData implements \JsonSerializable
         return new self(
             signature: Json::string($fields['signature'] ?? null) ?? '',
             contract: Json::record($fields['contract'] ?? null, Contract::fromJson(...)),
-            additionalProperties: Json::others($fields, ['signature', 'contract']),
+            written: Json::list($fields['written'] ?? null, WrittenFragment::fromJson(...)),
+            additionalProperties: Json::others($fields, ['signature', 'contract', 'written']),
         );
     }
 
@@ -48,6 +58,7 @@ final readonly class ExportData implements \JsonSerializable
         return Json::set([
             'signature' => $this->signature,
             'contract' => $this->contract,
+            'written' => $this->written,
         ], $this->additionalProperties);
     }
 }

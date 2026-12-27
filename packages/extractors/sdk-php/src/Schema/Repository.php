@@ -69,6 +69,12 @@ final readonly class Repository implements \JsonSerializable
          * path. Absent in `git-objects` mode, where the Git tree is the list.
          */
         public ?FileList $files = null,
+        /**
+         * A copy of the revision's files with no links in it, for an extractor whose definition declares
+         * `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to
+         * refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+         */
+        public ?LinkFreeCopy $linkFree = null,
     ) {}
 
     /**
@@ -90,6 +96,7 @@ final readonly class Repository implements \JsonSerializable
             declaredScope: Json::list($fields['declaredScope'] ?? null, Json::string(...)),
             buildOutputs: Json::list($fields['buildOutputs'] ?? null, Json::string(...)),
             files: Json::record($fields['files'] ?? null, FileList::fromJson(...)),
+            linkFree: Json::record($fields['linkFree'] ?? null, LinkFreeCopy::fromJson(...)),
         );
     }
 
@@ -107,6 +114,7 @@ final readonly class Repository implements \JsonSerializable
             'declaredScope' => $this->declaredScope,
             'buildOutputs' => $this->buildOutputs,
             'files' => $this->files,
+            'linkFree' => $this->linkFree,
         ]);
     }
 }

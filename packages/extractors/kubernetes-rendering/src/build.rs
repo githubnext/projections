@@ -91,7 +91,10 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
     // Helm moves archives into `charts/`, so through a link there it would write outside the revision: a copy then.
     // A local dependency may hold links Helm would follow out of the repository, which a copy leaves out.
     let in_place = bounds::real_or_absent(&directory.join("charts"))
-        && !needs.listed.iter().any(Dependency::local)
+        && !needs
+            .listed
+            .iter()
+            .any(|dependency| dependency.local() && bounds::links_out(cx, relative, dependency))
         && (cx.mode() != IN_PLACE || (needs.locked && ignored(cx, relative, &directory, &needs.listed)));
     let built = if in_place {
         Built::in_place(cx)
@@ -400,6 +403,13 @@ mod tests {
         {
             std::os::unix::fs::symlink("/etc", root.0.join("charts/linked")).unwrap();
             assert!(!crate::bounds::in_repository(&cx, "charts/app", &local("file://../linked")));
+            // Inside it, its contents may not lead out either, through a link to a directory of the repository too.
+            assert!(!crate::bounds::links_out(&cx, "charts/app", &local("file://../common")));
+            fs::create_dir_all(root.0.join("shared")).unwrap();
+            std::os::unix::fs::symlink(root.0.join("shared"), root.0.join("charts/common/shared")).unwrap();
+            assert!(!crate::bounds::links_out(&cx, "charts/app", &local("file://../common")));
+            std::os::unix::fs::symlink("/etc/hosts", root.0.join("shared/hosts")).unwrap();
+            assert!(crate::bounds::links_out(&cx, "charts/app", &local("file://../common")));
         }
     }
 

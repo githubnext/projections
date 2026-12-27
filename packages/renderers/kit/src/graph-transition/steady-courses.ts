@@ -7,7 +7,7 @@ import {samePoint} from '../tolerance.js'
 import {pixelTolerance} from '../constants.js'
 import {extentOf, linesAlong} from './held-lines.js'
 import {passedThrough} from './held-crossings.js'
-import {blockOf, sameBlock, sameRoute} from './held-routes.js'
+import {blockOf, sameBlock, samePorts, sameRoute} from './held-routes.js'
 import type {Ends} from './timing.js'
 
 /** A course a relationship could keep throughout, with its ports, from the layout that routed it. */
@@ -76,11 +76,11 @@ export function fits(layout: GraphLayout, key: string, course: Course, looks: Re
   return [...runs(new Map(layout.routes).set(key, course.route))].every(other => allowed.has(other))
 }
 
-/** `layouts` with `key` drawn along `course` in each. */
+/** `layouts` with `key` drawn along `course`, with its ports, in each: a frame draws a route that is one S from its ports. */
 export function withCourse(layouts: readonly GraphLayout[], key: string, course: Course): GraphLayout[] {
   return layouts.map(layout => {
     const route = layout.routes.get(key)
-    if (route && sameRoute(route, course.route)) return layout
+    if (route && sameRoute(route, course.route) && samePorts(layout.ports.get(key), course.ports)) return layout
     const ports = new Map(layout.ports)
     if (course.ports) ports.set(key, course.ports)
     else ports.delete(key)

@@ -57,14 +57,13 @@ export async function chooseHead({candidates, requested, triggered, download, ch
 /**
  * Why the attempt artifact `manifest` says uploaded it can't be run `head`'s: the rank orders comparisons by it, so it
  * must be one the run has had (an earlier one's artifact is kept while a re-run goes). Undefined when it can, or says
- * none. A run that doesn't say how many attempts it has had (GitHub's always does) may have had any.
+ * none.
  */
 function attemptProblem(manifest, head) {
   const attempt = manifest.run?.attempt
   if (attempt === undefined) return undefined
-  const attempts = head.run_attempt
-  if (Number.isSafeInteger(attempt) && attempt >= 1 && (attempts === undefined || attempt <= attempts)) return undefined
-  if (attempts === undefined) return `it says attempt ${attempt} uploaded it, which no run has had`
+  const attempts = head.run_attempt ?? 1
+  if (Number.isSafeInteger(attempt) && attempt >= 1 && attempt <= attempts) return undefined
   return `it says attempt ${attempt} uploaded it, and the run has had ${attempts}`
 }
 

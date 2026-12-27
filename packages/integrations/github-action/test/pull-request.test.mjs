@@ -282,10 +282,6 @@ test("a head artifact's attempt must be one its run has had, an earlier one's wh
   for (const attempt of [undefined, 1, 2]) assert.equal(problem(attempt), undefined, String(attempt))
   const impossible = /attempt .* uploaded it, and the run has had 2/u
   for (const attempt of [3, 999_999_999, 0, 1.5]) assert.match(problem(attempt), impossible, String(attempt))
-  // A run that doesn't say how many attempts it has had may have had any, but never a nonpositive or fractional one.
-  const unknown = attempt => headProblem(manifest(attempt), {id: 5, head_sha: sha('b')}, {repository, artifactName: 'projections'}).problem
-  for (const attempt of [undefined, 1, 2, 3]) assert.equal(unknown(attempt), undefined, String(attempt))
-  for (const attempt of [0, 1.5]) assert.match(unknown(attempt), /attempt .* uploaded it, which no run has had/u, String(attempt))
 })
 
 test('compare takes the newest run whose artifact it can, naming the newer ones it refused', async () => {

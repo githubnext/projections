@@ -276,19 +276,18 @@ fn create_argv(
     if crate::swift::runs_package(&argv) {
         create.extend(["--tmpfs".into(), crate::swift::CONTAINER_SCRATCH_MOUNT.into()]);
         let own = crate::swift::names_sdk(image_environment);
-        match swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
-            Some(package) if !own => {
-                create.extend([
-                    "--mount".into(),
-                    format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
-                ]);
-                container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
-            }
-            // The host's path to the bundled package means nothing in the container.
-            Some(_) => {
-                container_environment.remove(crate::swift::VARIABLE);
-            }
-            None => {}
+        let mounted = swift.and_then(Path::to_str).filter(|package| !package.contains(','));
+        if let Some(package) = mounted
+            && !own
+        {
+            create.extend([
+                "--mount".into(),
+                format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
+            ]);
+            container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+        } else if swift.is_some() {
+            // The runner named the host's path to the bundled package, which means nothing in the container.
+            container_environment.remove(crate::swift::VARIABLE);
         }
         container_environment.insert("TMPDIR".to_owned(), crate::swift::CONTAINER_TEMPORARY.to_owned());
         argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
@@ -540,6 +539,24 @@ mod tests {
                 .any(|pair| pair == ["--tmpfs", crate::swift::CONTAINER_SCRATCH_MOUNT]),
             "{own:?}"
         );
+        // Nor does the host path the runner named for a package it can't mount, here one whose path has a comma.
+        let comma = root.path().join("projections,swift");
+        let injected = BTreeMap::from([(crate::swift::VARIABLE.to_owned(), comma.display().to_string())]);
+        let unmounted = super::ContainerRun {
+            environment: &injected,
+            swift: Some(&comma),
+            ..run
+        };
+        let paths = super::paths(&unmounted).unwrap();
+        for image in [&image[..], &[]] {
+            let created = super::create_argv("docker", "image", "name", &unmounted, paths, image).unwrap();
+            assert!(
+                !created
+                    .iter()
+                    .any(|argument| argument.starts_with(&format!("{}=", crate::swift::VARIABLE))),
+                "{created:?}"
+            );
+        }
         assert!(
             created.ends_with(
                 &[

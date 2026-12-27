@@ -23,6 +23,12 @@ class PathsTest < Minitest::Test
     Fixtures.request(@root, **options)
   end
 
+  # A directory junction at `path` to `target`, which needs no privilege, unlike a symbolic link.
+  def junction(path, target)
+    _, status = Open3.capture2e("cmd", "/c", "mklink", "/J", path.tr("/", "\\"), target.tr("/", "\\"))
+    flunk "mklink /J #{path} failed" unless status.success?
+  end
+
   def test_a_file_of_the_revision_is_read_by_its_path_in_the_project
     assert_equal "class User; end\n", request.read_text("app/models/user.rb")
     nested = request(repository: {"project" => "app"})
@@ -57,6 +63,15 @@ class PathsTest < Minitest::Test
     # What a check by path would let through: the read itself opens each directory without following a link.
     error = assert_raises(IOError) { Projections.const_get(:Paths).read_beneath(@root, "swapped/secret.rb") }
     assert_match(/\ACannot open #{Regexp.escape(File.join(@root, 'swapped/secret.rb'))}/, error.message)
+  end
+
+  def test_a_junction_is_never_read_through
+    skip "a junction is Windows'" unless Gem.win_platform?
+    junction(File.join(@root, "linked"), @outside)
+
+    assert_raises(Projections::ExtractorInputError, IOError) { request.read_text("linked/secret.rb") }
+    # What a check by path would let through: the read itself opens each directory as itself, never a junction's target.
+    assert_raises(IOError) { Projections.const_get(:Paths).read_beneath(@root, "linked/secret.rb") }
   end
 
   def test_a_file_outside_the_scope_or_the_revision_is_refused

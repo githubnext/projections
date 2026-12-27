@@ -30,7 +30,8 @@ module GitHubNext
       end
 
       def object(value)
-        members = value.map { |key, item| [Json.member(key), item] }
+        # A string key and a symbol of the same name are one member, the last given, as `Json.jsonable` makes them.
+        members = value.to_h { |key, item| [Json.member(key), item] }
         sorted = members.sort_by { |key, _| key.encode(Encoding::UTF_16BE).b }
         "{#{sorted.map { |key, item| "#{string(key)}:#{write(item)}" }.join(',')}}"
       end

@@ -21,6 +21,7 @@ class GenerationsTest < Minitest::Test
   def test_canonical_json_writes_as_javascript_writes
     assert_equal %({"z":[1e+21,0.1,0],"é":"\u2028\\n"}), Projections.canonical_json({"é" => "\u2028\n", z: [1e21, 0.1, -0.0]})
     assert_raises(RangeError) { Projections.canonical_json(Float::NAN) }
+    assert_equal '{"a":2}', Projections.canonical_json({:a => 1, "a" => 2})
   end
 
   def test_a_basis_part_kept_verbatim_is_a_short_string
@@ -33,7 +34,7 @@ class GenerationsTest < Minitest::Test
     Dir.mktmpdir do |directory|
       file = File.join(directory, "generations.jsonl")
       stored = {"path" => "/data/summary", "basis" => Projections.basis_digest(basis), "value" => "stored"}
-      File.write(file, "#{Projections::Json.generate(stored)}\n{not json\n")
+      File.binwrite(file, "#{Projections::Json.generate(stored)}\n{not json\n\xFF damaged\n".b)
       generations = Projections::Generations.read(Fixtures.request(directory, generations: {"file" => file}))
 
       assert_equal 1, generations.size

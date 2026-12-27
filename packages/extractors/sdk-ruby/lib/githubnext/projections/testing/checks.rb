@@ -59,7 +59,8 @@ module GitHubNext
           canonical(document)
           depth(document, 0)
           check_extraction(document)
-          copy = Json.plain(document)
+          # A copy of every value, strings included, so nothing the extractor holds and later changes is shared with it.
+        copy = Json.parse(Json.generate(document))
           %w[entities relationships].each { |field| copy[field] = copy[field].sort_by { |item| Normalization.order(item["id"]) } }
           check_ids(copy)
           copy

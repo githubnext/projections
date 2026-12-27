@@ -38,6 +38,29 @@ class TestingTest < Minitest::Test
     assert_equal "The extension lost built-in item service:db", error.message
   end
 
+  def test_a_graph_takes_the_domain_factories_items_and_keeps_their_label_formats
+    graph = Projections::Graph.new(["db"])
+    column = Projections::Domains::Database.column("team:users.id", "id", Projections::Domains::Database::ColumnData.new(type: "int"))
+    column.label_format = Projections::Schema::LabelFormat::TEXT
+    graph.draw(column)
+    graph.entity({id: "team:users", kind: "table", label: "users"})
+    graph.connect(Projections::Domains::Database.foreign_key("fk", "team:users.id", "team:users", Projections::Domains::Database::ForeignKeyData.new))
+
+    assert_equal "text", graph.entities.find { |entity| entity["id"] == "team:users.id" }["labelFormat"]
+    assert_equal ["fk"], graph.relationships.map { |relationship| relationship["id"] }
+  end
+
+  def test_an_extension_that_changes_a_shared_string_in_place_is_caught
+    label = +"api"
+    built_in = -> { {entities: [{id: "a", kind: "k", label:}]} }
+    extend = lambda do
+      label.replace("changed")
+      {entities: [{id: "a", kind: "k", label:}]}
+    end
+    error = assert_raises(Testing::PreservationError) { Testing.compose(built_in, extend) }
+    assert_equal "The extension changed built-in item a", error.message
+  end
+
   def test_a_golden_file_is_written_on_request_and_compared_otherwise
     Dir.mktmpdir do |directory|
       file = File.join(directory, "golden/extraction.json")

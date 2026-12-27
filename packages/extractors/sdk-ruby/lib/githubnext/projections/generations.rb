@@ -27,7 +27,7 @@ module GitHubNext
         end
         new(text.each_line.each_with_object({}) do |line, values|
           entry = begin
-            Json.parse(line) unless line.strip.empty?
+            Json.parse(line) if line.valid_encoding? && !line.strip.empty?
           rescue Json::ParseError
             nil
           end

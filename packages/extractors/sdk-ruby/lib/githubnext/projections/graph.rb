@@ -29,8 +29,8 @@ module GitHubNext
     # How a graph checks and orders the items it keeps.
     module Items
       # The fields an item may have besides the ones its kind needs, as the extraction's schema names them.
-      ENTITY_FIELDS = %w[id kind label data evidence confidence previousIds].freeze
-      RELATIONSHIP_FIELDS = %w[id kind from to label data evidence confidence previousIds].freeze
+      ENTITY_FIELDS = %w[id kind label labelFormat labelParts data evidence confidence previousIds].freeze
+      RELATIONSHIP_FIELDS = %w[id kind from to label labelFormat labelParts data evidence confidence previousIds].freeze
 
       module_function
 
@@ -80,7 +80,7 @@ module GitHubNext
 
       # Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; fails on a reserved one.
       def draw(node)
-        id = Json.jsonable(node)["id"] if node.is_a?(Hash)
+        id = Json.jsonable(node)["id"] if node.is_a?(Hash) || node.is_a?(Schema::Entity)
         raise ArgumentError, "Node #{Messages.quoted(id)} needs a namespace" unless id.is_a?(String) && id.include?(":")
 
         namespace, key = id.split(":", 2)
@@ -100,7 +100,7 @@ module GitHubNext
 
       # Adds a relationship; its ID is `kind:from->to` unless the edge gives one.
       def connect(edge)
-        edge = edge.is_a?(Hash) ? Json.jsonable(edge) : nil
+        edge = edge.is_a?(Hash) || edge.is_a?(Schema::Relationship) ? Json.jsonable(edge) : nil
         unless edge && %w[kind from to].all? { |field| Items.text?(edge[field]) }
           raise TypeError, "An edge needs a kind and both endpoints"
         end

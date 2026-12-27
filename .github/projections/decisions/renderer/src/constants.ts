@@ -37,7 +37,7 @@ export const STATUS_CHANGE_WORDS: Record<string, string> = {
 /**
  * The `data` fields a status change brings with it, which leave it worded as the status change alone: the records
  * that supersede it (a record is superseded exactly when it names them) and its date (the day it last changed). A
- * change to any other field is an edit as well, which the footer adds as `Modified`.
+ * change to any other field is an edit as well, which the footer adds (`Superseded and modified`).
  */
 export const STATUS_CHANGE_FIELDS = new Set(['status', 'supersededBy', 'date'])
 

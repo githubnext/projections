@@ -293,9 +293,9 @@ export interface EntityCardProps {
   change?: StatusChange
   /**
    * Its change in its domain's own words, in the footer (see `StatusPart`), such as a decision record's `Superseded`:
-   * each part in the hue of the change it stands for. The generic words (`Modified`) otherwise.
+   * one icon and one string, in the hue of the change it stands for. The generic words (`Modified`) otherwise.
    */
-  status?: readonly StatusPart[] | undefined
+  status?: StatusPart | undefined
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
   /** In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). */
@@ -377,7 +377,7 @@ export function EntityCard({
         'pk-entity-card',
         // A card that shows status is a frame, so its edge is drawn over the band's corners.
         change && 'pk-frame',
-        // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
+        // Renamed and changed: no one hue is right, so the card is neutral; its one status line takes its content's hue.
         change && mixedChange(change) && 'pk-mixed-change',
         region !== undefined && 'pk-region',
         selected && 'selected',
@@ -416,7 +416,7 @@ export function EntityCard({
       <DrawnContext value={reportWithin}>{children}</DrawnContext>
       {change && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={footerEmphasis} parts={status} />
+          <ChangeFooter change={change} emphasis={footerEmphasis} status={status} />
         </div>
       )}
     </li>

@@ -23,7 +23,7 @@ import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, LINK_EXISTS, NO_DECISION
 import {alternativeText, linkFragment, linkedFile, recordOf, type Alternative, type DecisionRecord} from './data.js'
 import {members, reordered} from './members.js'
 import {Paths, type GovernedPath} from './paths.js'
-import {recordStatusParts} from './status.js'
+import {recordStatus} from './status.js'
 
 type Row = ComparisonModel['entities'][number]
 
@@ -73,7 +73,7 @@ const keyword = (value: string): ReactNode => (CODE_KEYWORD.test(value) ? <Ident
  * superseded by and links to (each with its title), the paths it governs, its keywords and file, then its rejected
  * alternatives, each with its reason. In a comparison a changed value shows its old and new value, a list the members
  * it gained and lost, and the Decision a word diff; its footer names a status change in the records' own words
- * (`recordStatusParts`).
+ * (`recordStatus`).
  */
 export function DecisionCard(props: CardProps) {
   const {row, changes, titles, files} = props
@@ -195,7 +195,7 @@ export function DecisionCard(props: CardProps) {
       selected={props.selectedId === row.id}
       onSelect={props.onSelect}
       change={row}
-      status={recordStatusParts(row)}
+      status={recordStatus(row)}
       emphasis={props.emphasis(row)}
       mark={props.mark}
     >

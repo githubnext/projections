@@ -89,11 +89,10 @@ for (const [scenario, cards] of Object.entries(FOOTER_WORDS)) {
     const stage = await openStage(page, inspector, {scenario, comparisonMode: 'diff', progress: 1})
     for (const [id, words] of Object.entries(cards)) {
       const footer = stage.frame.locator(`[data-entity-id="${id}"] .pk-entity-card-foot`)
-      await expect(footer.locator('.pk-status-word')).toHaveText(words)
-      await expect(footer.locator('[data-change-status]')).toHaveCount(words.length)
-      for (const part of await footer.locator('[data-change-status]').all()) {
-        await expect(part).toHaveAttribute('data-change-status', 'modified')
-      }
+      await expect(footer.locator('.pk-status-word')).toHaveText([words])
+      // One icon, then one string, in the modified hue.
+      await expect(footer.locator('[data-icon]')).toHaveCount(1)
+      await expect(footer.locator('[data-change-status]')).toHaveAttribute('data-change-status', 'modified')
     }
   })
 }

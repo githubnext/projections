@@ -63,7 +63,7 @@ defmodule Projections.Request do
     version = Contract.protocol_version()
 
     case Map.fetch(value, "protocolVersion") do
-      {:ok, ^version} ->
+      {:ok, actual} when is_number(actual) and actual == version ->
         :ok
 
       {:ok, other} ->
@@ -382,17 +382,13 @@ defmodule Projections.Request do
     cached(request, :files, fn ->
       repository = repository(request)
       scope = repository["scope"]
+      scope = if is_list(scope), do: MapSet.new(scope), else: nil
       project = project(request)
       prefix = if project == "", do: "", else: project <> "/"
 
-      in_scope? = fn path ->
-        not is_list(scope) or
-          Enum.any?(scope, &(path == &1 or String.starts_with?(path, &1 <> "/")))
-      end
-
       request
       |> revision_names()
-      |> Enum.filter(&(String.starts_with?(&1, prefix) and in_scope?.(&1)))
+      |> Enum.filter(&(String.starts_with?(&1, prefix) and in_scope?(&1, scope)))
       |> Enum.map(&binary_part(&1, byte_size(prefix), byte_size(&1) - byte_size(prefix)))
       |> Enum.uniq()
       |> Enum.sort()
@@ -415,6 +411,15 @@ defmodule Projections.Request do
     cached(request, :revision_set, fn ->
       MapSet.new(revision_names(request), &Projections.Paths.normalize/1)
     end)
+  end
+
+  defp in_scope?(_path, nil), do: true
+
+  defp in_scope?(path, scope) do
+    MapSet.member?(scope, path) or
+      Enum.any?(:binary.matches(path, "/"), fn {index, _} ->
+        MapSet.member?(scope, binary_part(path, 0, index))
+      end)
   end
 
   # The revision's own files, repository-relative, with the build outputs the definition declares: what `files/1` lists,

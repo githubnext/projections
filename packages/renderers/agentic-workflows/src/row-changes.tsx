@@ -6,6 +6,7 @@ import {facts, lockText} from './facts.js'
 import {sentence, warningChanges, type WarningChange} from './warnings.js'
 import {WarningText} from './warning-text.js'
 import {NamedChange} from './named-change.js'
+import {proseItem} from './card.js'
 
 /** A section's entry that changed, as an item of a list of changes: one changed in place reads old → new. */
 function listedItem(entry: Entry): ValueItem {
@@ -59,10 +60,23 @@ export function RowChanges({item}: {item: WorkflowItem}) {
       ? [{key: 'lock', label: <ValueChange variant="text" before={lockText(was.lock)} after={lockText(now.lock)} />}]
       : []),
   ]
-  const listed = entries.map(listedItem)
+  const listed = entries.filter(entry => !entry.prose).map(listedItem)
   // Then the extractor's warnings it gained, changed and resolved.
   const warnings = warningChanges(item.before, item.after).flatMap(warningItem)
-  const items = [...changedFacts, ...listed, ...warnings]
-  if (!items.length) return null
-  return <ValueList className="aw-matrix-changes" items={items} label="What changed" layout="stack" />
+  // Prose a person wrote, as passages: a reworded one a word diff of its two wordings.
+  const passages = entries.filter(entry => entry.prose).map(entry => proseItem(entry, 'diff'))
+  const lists = (
+    [
+      ['stack', [...changedFacts, ...listed, ...warnings]],
+      ['lines', passages],
+    ] as const
+  ).filter(([, items]) => items.length > 0)
+  if (!lists.length) return null
+  return (
+    <>
+      {lists.map(([layout, items]) => (
+        <ValueList key={layout} className="aw-matrix-changes" items={items} label="What changed" layout={layout} />
+      ))}
+    </>
+  )
 }

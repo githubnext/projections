@@ -22,6 +22,8 @@ export interface Entry {
    * and its value in each, so it reads as its name once and its value old → new.
    */
   named?: {name: string; was: string; now: string}
+  /** Prose a person wrote, in either revision (`Value.prose`). */
+  prose?: true
 }
 
 /** What the agentic-workflows comparator found (`metadata.agenticWorkflows.interpretations`). */
@@ -137,12 +139,19 @@ export function directionOf(finding: Finding): Direction {
 
 const byKey = (values: readonly Value[]) => new Map(values.map(value => [value.key, value.text]))
 
+/** The keys of entries that are prose in either revision. */
+const proseKeys = (...sides: (readonly Value[] | undefined)[]) =>
+  new Set(sides.flatMap(values => (values ?? []).filter(value => value.prose).map(value => value.key)))
+
 /**
  * A section's entries for the frame. The diff lists the after revision's, then those that left; a pane lists its
  * own, marked against the other revision. A workflow on one side only marks nothing: the card states its change.
  */
 export function entries(before: readonly Value[] | undefined, after: readonly Value[] | undefined, side: Side): Entry[] {
-  return withNames(markedEntries(before, after, side), before, after, side)
+  const prose = proseKeys(before, after)
+  return withNames(markedEntries(before, after, side), before, after, side).map(entry =>
+    prose.has(entry.key) ? {...entry, prose: true} : entry,
+  )
 }
 
 function markedEntries(before: readonly Value[] | undefined, after: readonly Value[] | undefined, side: Side): Entry[] {

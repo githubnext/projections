@@ -70,15 +70,19 @@ const shown = (path: string, data: Data) =>
   shownPatterns.some(pattern => pattern.test(path)) ||
   warningShows(path, data)
 
+/** Paths whose value is prose a person wrote, drawn as a passage in the body font, never as code. */
+const prosePaths = new Set(['description'])
+
 /** Whatever else changed between this revision's data and the other's, each path with its value here. */
 export function otherChanges(data: Data, theirs?: Data): Value[] {
   if (!theirs) return []
   return leafChanges(theirs, data, '')
     .filter(change => !shown(change.key, data) && change.after !== undefined)
-    .map(change => ({
-      key: `other:${change.key}`,
-      text: `${codeSpan(change.key)} ${code(change.after)}`,
-      name: change.key,
-      value: formatValue(change.after),
-    }))
+    .map((change): Value => {
+      const key = `other:${change.key}`
+      if (prosePaths.has(change.key) && typeof change.after === 'string') {
+        return {key, text: `${codeSpan(change.key)} ${change.after}`, prose: true}
+      }
+      return {key, text: `${codeSpan(change.key)} ${code(change.after)}`, name: change.key, value: formatValue(change.after)}
+    })
 }

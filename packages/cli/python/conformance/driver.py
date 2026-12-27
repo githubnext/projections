@@ -55,7 +55,11 @@ def _native(value, store, request):
         return float(text) if kind == "double" else int(text)
     if list(value) == ["replayed"]:
         path, model = value["replayed"]
-        return store.generate(path, projections.basis({"model": model}), lambda: None)
+
+        def missing():
+            raise KeyError(f"the generation store holds no value for {path} and a basis of model {model}")
+
+        return store.generate(path, projections.basis({"model": model}), missing)
     if list(value) == ["input"]:
         return request.inputs[value["input"]]
     return {key: _native(item, store, request) for key, item in value.items()}

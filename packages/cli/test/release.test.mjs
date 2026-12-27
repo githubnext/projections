@@ -633,6 +633,33 @@ test('rubygems.org publishing is inert until configured, needs a protected envir
   assert.match(push, /any\(\.\[\]\?; \.number == \$version\)/u, 'a version already published is left as it is')
 })
 
+test("the gem proof refuses a gem whose version, Ruby, dependencies or files aren't the release's", async () => {
+  const {expected, gemProblems} = await import('../../extractors/sdk-ruby/scripts/check-gem.mjs')
+  const files = ['README.md', 'lib/githubnext/projections.rb', 'lib/githubnext/projections/version.rb']
+  const facts = {...expected, version: '1.2.3', files}
+  assert.deepEqual(gemProblems(facts, '1.2.3', files), [])
+  assert.deepEqual(
+    gemProblems(
+      {
+        ...facts,
+        version: '1.2.2',
+        requiredRuby: '>= 3.2',
+        dependencies: [...expected.dependencies, ['json', '>= 0']],
+        files: [...files.slice(0, 2), 'test/run_test.rb'],
+      },
+      '1.2.3',
+      files,
+    ),
+    [
+      'requiredRuby is ">= 3.2", not ">= 3.3"',
+      'dependencies is [["fiddle","~> 1.1"],["json",">= 0"]], not [["fiddle","~> 1.1"]]',
+      'version is "1.2.2", not "1.2.3"',
+      "the gem holds test/run_test.rb, which isn't the SDK's library or README",
+      'the gem lacks lib/githubnext/projections/version.rb',
+    ],
+  )
+})
+
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
   const {contentProblems, describe} = await import('../../extractors/sdk-dotnet/scripts/packages.mjs')
   const {helperFiles} = await import('../../extractors/dotnet-support/scripts/publish.mjs')

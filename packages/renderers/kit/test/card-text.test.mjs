@@ -836,6 +836,17 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
     ['Reaches', ''],
     ['y', ''],
   ])
+  // Nor is one whose section keeps only a note, and a caption showing a presentation field keeps the badges under it.
+  const more = {text: '+6', tone: 'note'}
+  assert.deepEqual(marks(diffBadges([reaches, {text: 'x', field: 'display'}, more], [], new Set(['display']))), [])
+  const heading = name => ({text: name, tone: 'caption', field: 'display'})
+  assert.deepEqual(
+    marks(diffBadges([heading('v1'), {text: 'gold', field: 'tier'}], [heading('v2'), {text: 'gold', field: 'tier'}], new Set(['display']))),
+    [
+      ['v2', ''],
+      ['gold', ''],
+    ],
+  )
   // Without presentation fields, a caption that came or went with its badges is marked as they are.
   assert.deepEqual(marks(diffBadges([], [reaches, {text: 'y', field: 'tier'}])), [
     ['Reaches', 'added'],

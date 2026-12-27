@@ -41,12 +41,23 @@ function sections(badges: readonly CardBadge[]): Section[] {
   return all
 }
 
-/** `badges` without those `drop` says, and without a caption all of whose badges it drops. */
+/** Whether a badge stands for a value: a note only says something about the others. */
+const counted = (badge: CardBadge) => tone(badge) !== 'note'
+
+/**
+ * `badges` without those `drop` says, and without a section (its caption and notes too) all of whose badges but its
+ * notes it drops.
+ */
 function without(badges: readonly CardBadge[], drop: (badge: CardBadge) => boolean): CardBadge[] {
   return sections(badges).flatMap(({caption, items}) => {
     const kept = items.filter(badge => !drop(badge))
-    const emptied = items.length > 0 && kept.length === 0
-    return caption !== undefined && !emptied ? [caption, ...kept] : kept
+    if (items.some(counted) && !kept.some(counted)) {
+      return []
+    } else if (caption === undefined) {
+      return kept
+    } else {
+      return [caption, ...kept]
+    }
   })
 }
 
@@ -65,7 +76,8 @@ function captionChange(badges: readonly CardBadge[], own: readonly BadgeChange[]
  * caption, its text and the field it shows (`CardBadge.field`), so the same words from another field are another
  * badge. A note is never marked. Nor is a badge of one of the pair's `presentation` fields, whose differences are never
  * a change: of those, only the after revision's are drawn (none where it has none), so the diff shows the after
- * revision's values, as it does for a field that didn't change. A caption is marked only as the badges under it are.
+ * revision's values, as it does for a field that didn't change, and a caption showing one is the after revision's. A
+ * section left with only its notes goes too. A caption is marked only as the badges under it are.
  */
 export function diffBadges(
   before: readonly CardBadge[],
@@ -76,8 +88,11 @@ export function diffBadges(
     const shown = field(badge)
     return shown !== undefined && presentation?.has(shown) === true
   }
-  const badges = unionBadges(without(before, quiet), after, identity)
-  const was = new Set(keysOf(before)),
+  // A presentation field's caption is the after revision's, so the badges under it keep their identity.
+  const captions = new Map(after.filter(badge => tone(badge) === 'caption' && quiet(badge)).map(badge => [field(badge), badge]))
+  const aligned = before.map(badge => (tone(badge) === 'caption' && quiet(badge) ? (captions.get(field(badge)) ?? badge) : badge))
+  const badges = unionBadges(without(aligned, quiet), after, identity)
+  const was = new Set(keysOf(aligned)),
     now = new Set(keysOf(after))
   const keys = keysOf(badges)
   const own = badges.map((badge, index): BadgeChange => {

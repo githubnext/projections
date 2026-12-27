@@ -474,6 +474,61 @@ test('a compact name wraps where its row has room, and is a density cut only whe
   await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
 })
 
+test("a compact name leads with the declaration's own name; cut to one line, what contains it gives way first", async ({page}) => {
+  const container = 'AnUnreasonablyLongContainerNameThatTakesMoreThanTheWholeNameColumnOnItsOwnAndThenSomeMore'
+  const surface = extraction(
+    'api/v0',
+    [
+      {...declaration(container, 'object', 'schema'), label: container},
+      ...Array.from({length: 35}, (_, index) => ({
+        ...declaration(`${container} field${index}`, `field${index}: string`, 'property'),
+        label: `field${index}`,
+      })),
+    ],
+    Array.from({length: 35}, (_, index) => ({
+      id: `c${index}`,
+      kind: 'contains',
+      from: container,
+      to: `${container} field${index}`,
+      confidence: 'authoritative' as const,
+    })),
+  )
+  await page.setViewportSize({width: 1280, height: 900})
+  const renderer = await openRenderer(page, {renderer: 'api', extraction: surface})
+  const button = renderer.frame.locator(`[data-entity-id="${container} field3"] .api-leaf-name`)
+  await expect(button).toBeVisible()
+  const parts = () =>
+    button.evaluate(element => {
+      const box = (selector: string) => element.querySelector(selector)?.getBoundingClientRect()
+      const [leaf, held] = [element.querySelector<HTMLElement>('.api-leaf'), element.querySelector<HTMLElement>('.api-container')]
+      const cell = element.closest('.api-declaration-name')?.getBoundingClientRect()
+      return {
+        text: element.textContent,
+        leafWhole: leaf ? leaf.scrollWidth <= leaf.clientWidth : false,
+        containerCut: held ? held.scrollWidth > held.clientWidth : false,
+        leafFirst: (box('.api-leaf')?.left ?? Number.NaN) < (box('.api-container')?.left ?? Number.NaN),
+        inCell: cell ? element.getBoundingClientRect().right <= cell.right + 1 : false,
+        lines: Math.round(element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).lineHeight)),
+      }
+    })
+  // One line beside a one-line signature: its own name whole, first, and what contains it cut, inside its cell.
+  await expect(button).toHaveAttribute('data-projections-cut', 'density')
+  expect(await parts()).toEqual({
+    text: `field3 in ${container}`,
+    leafWhole: true,
+    containerCut: true,
+    leafFirst: true,
+    inCell: true,
+    lines: 1,
+  })
+  // Stacked under its name in a narrow frame, the row has room: it wraps, its own name still first, nothing cut.
+  await page.setViewportSize({width: 390, height: 900})
+  await expect(button).not.toHaveAttribute('data-projections-cut')
+  const narrow = await parts()
+  expect(narrow).toMatchObject({leafWhole: true, containerCut: false, inCell: true})
+  expect(narrow.lines).toBeGreaterThan(1)
+})
+
 test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {
   const name = (index: number) => `fn${String(index).padStart(3, '0')}`
   const declarations = Array.from({length: 600}, (_, index) => declaration(name(index), `${name(index)}(): void`))

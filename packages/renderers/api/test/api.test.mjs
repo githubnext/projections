@@ -28,6 +28,7 @@ import {ApiView} from '../node_modules/.cache/test/view.js'
 import {declarationSections, rowSection} from '../node_modules/.cache/test/sections.js'
 import {nameFit} from '../node_modules/.cache/test/name-fit.js'
 import {compactRows} from '../node_modules/.cache/test/constants.js'
+import {leafName} from '../node_modules/.cache/test/leaf-name.js'
 import {DeclarationName} from '../node_modules/.cache/test/name-view.js'
 import {packageName, packageNames} from '../node_modules/.cache/test/names.js'
 import {routeMethod, sharedRoutePrefix, withoutRoutePrefix} from '../node_modules/.cache/test/routes.js'
@@ -512,11 +513,14 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   const short = render(props(await comparison(schema(29), schema(29)), {diff: true}))
   assert.doesNotMatch(short, /data-density/u)
   assert.match(rowsOf(short)['Pet field3'], /title="field3"[^>]*>field3<\/button><\/span><code class="semantic-id"/u)
-  // Past them, rows are compact, and a nested name is its qualified name alone.
+  // Past them, rows are compact, and a nested name is on one line: its own name, then what contains it.
   const long = render(props(await comparison(schema(30), schema(31)), {diff: true}))
   assert.match(long, /<div class="api-declarations" data-status-column="" data-density="compact">/u)
   // Unmeasured (drawn without layout), a compact name wraps, so what tells it apart is never hidden.
-  assert.match(rowsOf(long)['Pet field3'], /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.match(
+    rowsOf(long)['Pet field3'],
+    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf"><span class="pk-breakable">field3<\/span><\/span><span class="sr-only"> in <\/span><span class="api-container"><span class="pk-breakable">Pet<\/span>/u,
+  )
   assert.doesNotMatch(long, /data-projections-cut/u)
   // What it shows is its accessible name; its whole name, its title, describes it.
   assert.doesNotMatch(rowsOf(long)['Pet field3'], /aria-label/u)
@@ -841,7 +845,12 @@ test('a compact name is cut only where wrapping would make a one-line row taller
     renderToStaticMarkup(
       createElement(DeclarationName, {entity: {id: 'field3', kind: 'field', label: 'field3'}, qualified, select: {}, onClick: noop}),
     )
-  assert.match(name('Pet.field3'), /class="entity-link api-compact-name"[^>]*title="Pet\.field3"[^>]*><span class="pk-breakable">/u)
+  assert.match(
+    name('Pet.field3'),
+    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf">/u,
+  )
+  // A compact name that doesn't end in its label is drawn whole.
+  assert.match(name('Pet.other'), /class="entity-link api-compact-name"[^>]*title="Pet\.other"[^>]*><span class="pk-breakable">/u)
   assert.match(name(undefined), /class="entity-link pk-truncate"[^>]*title="field3"[^>]*>field3</u)
   assert.doesNotMatch(name(undefined), /data-projections-cut/u)
   // A route that leaves out its section's prefix shows less than its whole name: what it shows is its text, and so its
@@ -1837,4 +1846,20 @@ test('a line break ends a part, and is kept between parts, so each overload star
 test('a list item that is a string is quoted, so it never reads as another scalar', () => {
   assert.deepEqual(itemTexts([1, '1', true, 'true', null]), ['1', '"1"', 'true', '"true"', 'null'])
   assert.deepEqual(itemTexts([{kind: 'namespace', line: 3}]), ['{ kind: "namespace", line: 3 }'])
+})
+
+test("a compact name leads with the declaration's own name, then what contains it", () => {
+  assert.deepEqual(leafName('ledgerkit.Entry.memo', 'memo'), {leaf: 'memo', container: 'ledgerkit.Entry'})
+  assert.deepEqual(leafName('client/dynamic.New', 'New'), {leaf: 'New', container: 'client/dynamic'})
+  assert.deepEqual(leafName('Pets::Store#list', 'list'), {leaf: 'list', container: 'Pets::Store'})
+  // An overload keeps its argument list with its name; a constructor's label starts with its own separator.
+  assert.deepEqual(leafName('Redis.RedisResource..ctor(String, Int32?)', '.ctor'), {
+    leaf: '.ctor(String, Int32?)',
+    container: 'Redis.RedisResource',
+  })
+  // Nothing to split: a top-level name, a label that is the whole name, or one the name doesn't end in.
+  assert.equal(leafName('ledgerkit', 'ledgerkit'), undefined)
+  assert.equal(leafName('.memo', 'memo'), undefined)
+  assert.equal(leafName('ledgerkit.Entry.memo', 'Memo'), undefined)
+  assert.equal(leafName('ledgerkit.Entrymemo', 'memo'), undefined)
 })

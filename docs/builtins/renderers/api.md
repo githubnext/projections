@@ -99,32 +99,34 @@ extractor declares in words or as runs of words and code (`labelFormat`,
 truncate with an ellipsis only when the column runs out of room, with the full
 label in a tooltip. Signatures wrap between their parameters, so each moves to
 the next line whole. Containment relationships aren't drawn. A list of more than
-30 rows is compact: rows sit closer, and a nested declaration is named by its
-qualified name alone instead of its label with the qualified name underneath.
-The density, the name column's width and the status column's width follow the
-whole list, so the Changes scope looks like All's list and switching between
-them never resizes a row. That name starts from the declaration's package
-(`dynamic.RequestMirror.DeepCopyInto`, not
-`github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror.DeepCopyInto`),
-since the package's own row above it gives the rest. Two packages of the same
-own name are written by as much of their paths as tells them apart
-(`client/dynamic.New`, `server/dynamic.New`). Where a row is taller than a line
-anyway (its signature wraps, or sits under the name in a narrow frame), the name
-wraps too, after `.` and `, ` and before an argument list, so the part that
-tells overloads apart is never hidden. Only a row that would otherwise be one
-line keeps its name to one line, cut at its start
-(`…RequestMirror.DeepCopyInto`) so its end, where names differ, stays. The whole
-name is in the tooltip; the name a screen reader or voice command uses is the
-one the row shows. A path prefix every route shares, such as Rails' optional
-`(/locale/:locale)`, is shown once on the Routes section
-(`Routes under (/locale/:locale)`) instead of on every row. The prefix comes
-from the revision shown (After in the diff), and a removed route outside it
-keeps its whole path and says so (`GET /resource0 (not under /api)`), so it
-doesn't read as one under it. A route or operation leads with its request method
-in the renderer kit's pill (`HttpMethod`), then its path; a cut name never cuts
-the method. The list caps at 500 declarations with a notice, but always draws
-every change with the declarations containing it, so truncation only drops
-unchanged rows.
+30 rows is compact: rows sit closer, and a nested declaration is named on one
+line by its own name, then what contains it, muted
+(`DeepCopyInto  dynamic.RequestMirror`), instead of its label with the qualified
+name underneath. The density, the name column's width and the status column's
+width follow the whole list, so the Changes scope looks like All's list and
+switching between them never resizes a row. What contains the declaration starts
+from its package (`dynamic.RequestMirror`, not
+`github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror`), since the
+package's own row above it gives the rest. Two packages of the same own name are
+written by as much of their paths as tells them apart (`New  client/dynamic`,
+`New  server/dynamic`). Where a row is taller than a line anyway (its signature
+wraps, or sits under the name in a narrow frame), the name wraps too, after `.`
+and `, ` and before an argument list, so the part that tells overloads apart is
+never hidden. Only a row that would otherwise be one line keeps its name to one
+line: what contains it is cut first, at its start
+(`DeepCopyInto  …RequestMirror`), and the declaration's own name only once that
+is gone, also at its start, so its end, where names differ, stays. The whole
+qualified name is in the tooltip; the name a screen reader or voice command uses
+is the one the row shows (`DeepCopyInto in dynamic.RequestMirror`). A path
+prefix every route shares, such as Rails' optional `(/locale/:locale)`, is shown
+once on the Routes section (`Routes under (/locale/:locale)`) instead of on
+every row. The prefix comes from the revision shown (After in the diff), and a
+removed route outside it keeps its whole path and says so
+(`GET /resource0 (not under /api)`), so it doesn't read as one under it. A route
+or operation leads with its request method in the renderer kit's pill
+(`HttpMethod`), then its path; a cut name never cuts the method. The list caps
+at 500 declarations with a notice, but always draws every change with the
+declarations containing it, so truncation only drops unchanged rows.
 
 ### An MCP server's surface
 

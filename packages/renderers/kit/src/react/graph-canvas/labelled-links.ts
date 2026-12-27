@@ -21,6 +21,7 @@ import {squareMorph} from '../../graph-transition/morph.js'
 import type {GraphFrame, GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import type {ComparisonModel} from '../../model.js'
 import {drawnLinks, type DrawnLink} from './graph-link.js'
+import {separateFallbacks} from './fallback-ports.js'
 import type {Drawing} from './drawing.js'
 
 /** What the canvas draws for its edge labels: its links (each labelled pair merged into one), and the labels placed and left out. */
@@ -251,11 +252,16 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
     // The relationships drawn as one arrow, which their own routes give way to.
     const replaced = new Set(groups.flat().map(link => link.edge.key))
     const merged = groups.flat()
-    const drawn = [
-      ...merged.filter(link => link.mergedInto),
-      ...links.filter(link => !replaced.has(link.edge.key)),
-      ...merged.filter(link => !link.mergedInto),
-    ]
+    // A label's relationships drawn apart again (no room for it) each take a port of their own (`separateFallbacks`).
+    const drawn = separateFallbacks(
+      [
+        ...merged.filter(link => link.mergedInto),
+        ...links.filter(link => !replaced.has(link.edge.key)),
+        ...merged.filter(link => !link.mergedInto),
+      ],
+      labels.filter(label => unmerged.has(label.key)),
+      context,
+    )
     const routes = new Map(drawn.map(link => [link.edge.key, link.arrow.shaft]))
     const {placed, hidden} = placeEdgeLabels(
       merging.flatMap(label => {

@@ -240,6 +240,58 @@ test('a label on an S-bend sits on its curve, and never covers another line or c
   for (const one of kept) assert.ok(one.box.x >= outline.x || one.box.x + one.box.width <= outline.x, 'it straddles the outline')
 })
 
+test('a labelled pair drawn apart again, its label left out, takes a port each, not the one its arrow would have', async () => {
+  const {labelLinks} = await import('../dist/react/graph-canvas/labelled-links.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const {orthogonalSpline, arrowHeadReach, isDrawnSquare, squareRoute} = await import('../dist/index.js')
+  // Two aligned cards, and two relationships the layout routed as the one arrow their label names: one port each end.
+  const node = (id, y) => ({id, x: 100, y, width: 160, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const shared = orthogonalSpline(
+    [
+      {x: 100, y: 70},
+      {x: 100, y: 380},
+    ],
+    {lead: arrowHeadReach},
+  )
+  const link = kind => {
+    const edge = {key: kind[0], id: kind[0], fromId: 'web', toId: 'api', opacity: 1, points: shared}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind},
+      name: kind,
+      emphasis: 0,
+      change: 'modified',
+      paint: {},
+      crosses: [],
+    }
+  }
+  const canvas = {
+    comparing: false,
+    model: aspire,
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blocks: [],
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  // Left out throughout a transition (or with no room), the label leaves each relationship an arrow of its own.
+  const apart = labelLinks([link('references'), link('waits-for')], {...canvas, hidden: new Set(['r'])})
+  assert.deepEqual(apart.placed, [])
+  const [first, second] = ['r', 'w'].map(key => apart.links.find(drawn => drawn.edge.key === key))
+  assert.ok(first && second && !first.mergedInto && !second.mergedInto && !first.members && !second.members)
+  const tip = drawn => drawn.arrow.tip
+  // Each enters the card at a port of its own, a port spacing apart about the one they shared, and leaves where it did.
+  assert.ok(Math.abs(tip(first).x - tip(second).x) >= 15, `tips at ${tip(first).x} and ${tip(second).x}`)
+  assert.ok(Math.abs((tip(first).x + tip(second).x) / 2 - 100) < 1e-6)
+  for (const drawn of [first, second]) {
+    assert.deepEqual(drawn.edge.points[0], shared[0])
+    assert.ok(squareRoute(drawn.edge.points) || isDrawnSquare(drawn.edge.points), 'its route stays square')
+  }
+})
+
 test('a wide label fits on a short route running across it, keeping clear of its ends only along the route', () => {
   // A route between two layers of cards 100 units apart, with a small jog (no straight run), and a pill wider than the
   // route is long.

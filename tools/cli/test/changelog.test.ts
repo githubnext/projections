@@ -427,6 +427,10 @@ test('a credit written by hand fails the check, pointing to "credit:", so no ent
     /no credit/u,
   )
   assert.match(String(messages('changelog.d/60.md', fragment('fixes', '- **Fix** (#60). Thanks  to\t@outsider.'))[0]?.[1]), /no credit/u)
+  assert.match(
+    String(messages('changelog.d/60.md', fragment('fixes', '- **Fix** (#60). Refs #59; thanks to @reporter for raising it.'))[0]?.[1]),
+    /no credit/u,
+  )
   // Prose that thanks something else is no credit.
   assert.deepEqual(messages('changelog.d/60.md', fragment('fixes', '- **Faster** (#60). Thanks to the cache, it is faster.')), [])
   // A credit moved to front matter is the entry's only one.

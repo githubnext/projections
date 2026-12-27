@@ -197,6 +197,17 @@ export const sdkConcepts: readonly SdkConcept[] = [
   {concept: "The protocol's version", constants: ['protocolVersion']},
   {concept: 'The default schema', constants: ['defaultSchema']},
   {
+    concept: 'A presentation declaration',
+    cells: {
+      typescript: ['Presentation'],
+      python: ['Presentation'],
+      rust: ['Presentation'],
+      go: ['Presentation'],
+      dotnet: ['Presentation'],
+      java: ['Presentation'],
+    },
+  },
+  {
     concept: "A generated value's basis",
     cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
   },
@@ -294,11 +305,11 @@ export const sdkConcepts: readonly SdkConcept[] = [
     concept: "Write to the run's log",
     cells: {
       typescript: ['log()'],
-      python: {gap: 'none yet: write to `sys.stderr`'},
+      python: ['log()'],
       rust: {gap: "`eprintln!` writes to stderr, the run's log"},
-      go: {gap: 'none yet: write to `os.Stderr`'},
-      dotnet: {gap: 'none yet: write to `Console.Error`'},
-      java: {gap: 'none yet: write to `System.err`'},
+      go: ['Log'],
+      dotnet: ['Extractor.Log()'],
+      java: ['Extractor.log()'],
     },
   },
   {

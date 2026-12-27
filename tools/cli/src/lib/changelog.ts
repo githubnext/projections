@@ -84,8 +84,8 @@ function alphabetical(left: string, right: string): number {
   return left > right ? 1 : 0
 }
 
-/** The files in changelog.d/ that aren't fragments: the format, and whom credit leaves out. */
-const notFragments = new Set(['README.md', creditFile.slice(fragmentDirectory.length + 1)])
+/** The files in changelog.d/ that aren't fragments: the format, and whom credit leaves out with its schema. */
+const notFragments = new Set(['README.md', 'credit.json', 'credit.schema.json'])
 
 /** The fragment files in changelog.d/, in assembly order. */
 export function fragmentFiles(root: string): string[] {

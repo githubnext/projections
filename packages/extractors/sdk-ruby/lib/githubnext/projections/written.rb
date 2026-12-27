@@ -16,7 +16,7 @@ module GitHubNext
       def push(text, of: nil, kind: nil)
         raise TypeError, "A written fragment's text is a string" unless text.is_a?(String)
 
-        @fragments << Domains::Api::WrittenFragment.new(text:, of:, kind:) unless text.empty?
+        @fragments << Domains::Api::WrittenFragment.new(text: text.dup, of: of&.dup, kind: kind&.dup) unless text.empty?
         self
       end
 
@@ -25,9 +25,9 @@ module GitHubNext
         Written.text(@fragments)
       end
 
-      # The fragments so far, in order, as new `Domains::Api::WrittenFragment`s: `data.written`.
+      # The fragments so far, in order, as new `Domains::Api::WrittenFragment`s (copies, strings and all): `data.written`.
       def fragments
-        @fragments.map { |fragment| Domains::Api::WrittenFragment.from_h(fragment.to_h) }
+        @fragments.map { |fragment| Domains::Api::WrittenFragment.from_h(fragment.to_h.transform_values(&:dup)) }
       end
 
       # A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments

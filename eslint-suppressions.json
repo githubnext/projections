@@ -300,10 +300,10 @@
   },
   "packages/extractors/typescript-support/test/collectors-typescript.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/extractors/typescript-support/test/nestjs.test.ts": {
@@ -2904,9 +2904,6 @@
   "packages/renderers/file-packing/src/labels.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/file-packing/src/pack/arrange.ts": {

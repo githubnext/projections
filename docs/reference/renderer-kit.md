@@ -6106,13 +6106,13 @@ leave) has no direction to read, so it is absorbed into its neighbour.
 ### `shownStatusParts`
 
 ```ts
-shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean): { drawn: boolean; parts: Array<StatusPart> }
+shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean, worded?: ReadonlyArray<StatusPart>): { drawn: boolean; parts: Array<StatusPart> }
 ```
 
 The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
 with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
 unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
-none.
+none. `worded` is a domain's own wording of the change (see `StatusPart`), its generic parts otherwise.
 
 ### `showsNoChanges`
 
@@ -7788,15 +7788,16 @@ How a `ChangeArrow` points: `across` (→) to a value beside it, `down` (↳) to
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter({ change, emphasis, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
+ChangeFooter({ change, emphasis, parts, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number; parts?: ReadonlyArray<StatusPart> | undefined }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
 Its height is always reserved, for unchanged items too and at every
 progress, so status appearing or fading never moves anything. It shows the
 status (see `StatusText`) while the change is emphasized: empty at both
-endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
-the change; give them the same fade.
+endpoints and with highlighting off. `parts` words the change in its domain's own words (see `StatusPart`), such as
+a decision record's `Superseded`, each in the hue of the change it stands for; the generic words otherwise.
+`children` follow the status in the strip, such as a domain's own verdict on the change; give them the same fade.
 
 ### `ChangeGlyph`
 
@@ -8191,7 +8192,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, status, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -8228,6 +8229,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `onSelect` | `onSelect: (id: string) => void` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
+| `status` | `status?: ReadonlyArray<StatusPart> \| undefined` | Its change in its domain's own words, in the footer (see `StatusPart`), such as a decision record's `Superseded`: each part in the hue of the change it stands for. The generic words (`Modified`) otherwise. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
 | `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word. |
 | `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word. |

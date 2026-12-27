@@ -16,7 +16,7 @@ import {tmpdir} from 'node:os'
 import {delimiter, join, relative, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
-import {artifacts, checksums, groupId, packMaven, pomVersion, sdkVersion} from './release-asset.mjs'
+import {artifacts, checksums, groupId, jdkFeature, packMaven, pomVersion, sdkVersion, versionedRelease} from './release-asset.mjs'
 
 /** The SDK's directory. */
 const sdk = fileURLToPath(new URL('..', import.meta.url))
@@ -45,7 +45,7 @@ public final class Proof {
         if (!SpringDi.defaults().names().contains(SpringDi.STAGE_METADATA)) {
             throw new IllegalStateException("spring-di's library composes " + SpringDi.defaults());
         }
-        Extractor.main(request -> {
+        Extractor.run(request -> {
             Preservation.compose(() -> extract(request, false), () -> extract(request, true));
             return extract(request, false);
         });
@@ -139,9 +139,27 @@ function artifactProblems(repository, artifact, version) {
       }
     }
   }
+  const jar = join(directory, `${base}.jar`)
+  if (artifact.directory === 'extractor' && existsSync(jar)) {
+    const listed = execFileSync('jar', ['--list', '--file', jar], {encoding: 'utf8'}).split(/\r?\n/u)
+    const native = `META-INF/versions/${versionedRelease}/com/githubnext/projections/extractor/NativeReads.class`
+    if (!listed.includes(native)) {
+      problems.push(`${artifact.artifactId}: its jar has no ${native}, which Java ${versionedRelease} reads with`)
+    }
+    const unpacked = mkdtempSync(join(tmpdir(), 'projections-manifest-'))
+    try {
+      execFileSync('jar', ['--extract', '--file', jar, 'META-INF/MANIFEST.MF'], {cwd: unpacked})
+      if (!/^Multi-Release: true$/mu.test(readFileSync(join(unpacked, 'META-INF/MANIFEST.MF'), 'utf8'))) {
+        problems.push(
+          `${artifact.artifactId}: its jar isn't marked Multi-Release, so Java ${versionedRelease} wouldn't read its versioned classes`,
+        )
+      }
+    } finally {
+      rmSync(unpacked, {recursive: true, force: true})
+    }
+  }
   const pom = join(directory, `${base}.pom`)
   if (existsSync(pom)) problems.push(...pomProblems(readFileSync(pom, 'utf8'), artifact, version))
-  const jar = join(directory, `${base}.jar`)
   if (existsSync(jar)) problems.push(...resourceProblems(jar, artifact))
   return problems
 }
@@ -158,8 +176,23 @@ function resourceProblems(jar, artifact) {
     .map(name => `${artifact.artifactId}: its jar lacks the resource ${name}`)
 }
 
-/** Compiles and runs the proof against the repository's jars: what's wrong, if anything. */
-function runProblems(repository, version, scratch) {
+/**
+ * The JDK of the SDK's floor (Java 17) where CI installed it beside a newer one, as setup-java names it on x64 and on
+ * Arm (AARCH64; ARM64 as well, in case a runner names it so); undefined elsewhere. tools/cli's floorJdk reads the same
+ * names for `tools test`, but a package script can't import tools/.
+ */
+export function floorJdk(env = process.env) {
+  return env.JAVA_HOME_17_X64 ?? env.JAVA_HOME_17_AARCH64 ?? env.JAVA_HOME_17_ARM64
+}
+
+/** This JDK's java, and the floor's too where CI installed it beside a newer one. */
+function proofJavas() {
+  const floor = floorJdk()
+  return ['java', ...(floor ? [join(floor, 'bin', 'java')] : [])]
+}
+
+/** Compiles and runs the proof against the repository's jars on each of `javas`: what's wrong, if anything. */
+function runProblems(repository, version, scratch, javas) {
   const jars = artifacts.map(artifact =>
     join(repository, ...groupId.split('.'), artifact.artifactId, version, `${artifact.artifactId}-${version}.jar`),
   )
@@ -178,17 +211,25 @@ function runProblems(repository, version, scratch) {
   const revision = join(scratch, 'revision')
   mkdirSync(revision, {recursive: true})
   writeFileSync(join(revision, 'README.md'), '# Proof\n')
-  const output = execFileSync('java', ['-cp', [classes, classpath].join(delimiter), 'Proof'], {
-    input: request(revision),
-    encoding: 'utf8',
+  return javas.flatMap(java => {
+    const output = execFileSync(java, ['-cp', [classes, classpath].join(delimiter), 'Proof'], {
+      input: request(revision),
+      encoding: 'utf8',
+    })
+    const ids = JSON.parse(output).entities?.map(entity => entity.id)
+    return JSON.stringify(ids) === JSON.stringify(['file:README.md'])
+      ? []
+      : [`The proof extractor on ${java} wrote ${output}, not the README's entity`]
   })
-  const extraction = JSON.parse(output)
-  const ids = extraction.entities?.map(entity => entity.id)
-  return JSON.stringify(ids) === JSON.stringify(['file:README.md']) ? [] : [`The proof extractor wrote ${output}, not the README's entity`]
 }
 
 function main() {
   const {values} = parseArgs({options: {zip: {type: 'string'}}})
+  // Packing the jar's Java 22 classes needs JDK 22: on an older one, a developer's gate skips what CI proves.
+  if (!values.zip && !process.env.CI && jdkFeature() < versionedRelease) {
+    console.log(`Skipped: packing the SDK needs JDK ${versionedRelease} or newer, and this is JDK ${jdkFeature()}`)
+    return
+  }
   const scratch = mkdtempSync(join(tmpdir(), 'projections-maven-check-'))
   try {
     const zip = values.zip ? resolve(values.zip) : join(scratch, packMaven(scratch))
@@ -196,13 +237,14 @@ function main() {
     const repository = join(scratch, 'repository')
     mkdirSync(repository)
     execFileSync('jar', ['--extract', '--file', zip], {cwd: repository})
+    const javas = proofJavas()
     const problems = [
       ...artifacts.flatMap(artifact => artifactProblems(repository, artifact, version)),
-      ...runProblems(repository, version, scratch),
+      ...runProblems(repository, version, scratch, javas),
     ]
     for (const problem of problems) console.error(problem)
     if (problems.length) process.exitCode = 1
-    else console.log(`${zip}: ${artifacts.length} artifacts at ${version}, and an extractor built on them runs`)
+    else console.log(`${zip}: ${artifacts.length} artifacts at ${version}, and an extractor built on them runs on ${javas.join(' and ')}`)
   } finally {
     rmSync(scratch, {recursive: true, force: true})
   }

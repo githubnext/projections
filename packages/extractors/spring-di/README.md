@@ -42,7 +42,7 @@ The built-in is composable: it is the default composition of the public
 [`projections-spring`](../sdk-java/spring/README.md) Java library's stages, on
 the [Java extractor SDK](../sdk-java/README.md). Its program
 ([`sdk-java/cmd/spring-di`](../sdk-java/cmd/spring-di)) is that composition,
-`SpringDi.main(SpringDi::defaults)`, prebuilt into one jar of first-party code
+`SpringDi.run(SpringDi::defaults)`, prebuilt into one jar of first-party code
 that the CLI embeds and runs with the repository's own JDK. This crate only
 describes the built-in, reads a snapshot, checks the inputs and looks for the
 project before anything runs, and runs the program
@@ -257,7 +257,7 @@ annotated with, and each attribute as Spring merges it) in the bean model, so a
 stage reads them without starting the application again. The extension is a
 custom extractor: a small Java program on the
 [`projections-spring`](../sdk-java/spring/README.md) library that runs
-`SpringDi.main` with the default composition and your stage. It draws every item
+`SpringDi.run` with the default composition and your stage. It draws every item
 the built-in draws, under the same IDs, plus what your stage adds:
 
 ```java
@@ -282,7 +282,7 @@ public final class Beans {
                 }
             }
         });
-        SpringDi.main(options -> SpringDi.defaults(options).after(SpringDi.STAGE_REGISTRATIONS, contexts));
+        SpringDi.run(options -> SpringDi.defaults(options).after(SpringDi.STAGE_REGISTRATIONS, contexts));
     }
 }
 ```

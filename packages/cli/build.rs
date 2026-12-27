@@ -120,11 +120,26 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        ("helpers/python", "../extractors/django-models/helper", "The Django helper"),
+        // Interim, until the Python extractors publish to PyPI (.decisions/0061-python-extractors-bundled-until-pypi.md).
         (
-            "helpers/python-public-api",
-            "../extractors/python-api/helper",
-            "The Python public API helper",
+            "helpers/python-sdk/projections",
+            "../cli/python/projections",
+            "The Python SDK's module, which the Python built-ins' programs import",
+        ),
+        (
+            "helpers/python-extractors/cmd",
+            "../extractors/sdk-python/cmd",
+            "The Python built-ins' programs",
+        ),
+        (
+            "helpers/python-extractors/django/projections_django",
+            "../extractors/sdk-python/django/projections_django",
+            "The Django built-ins' library (django-schema's, with its helper, and django-migrations')",
+        ),
+        (
+            "helpers/python-extractors/python/projections_python",
+            "../extractors/sdk-python/python/projections_python",
+            "The Python built-ins' library, with python-public-api's helper",
         ),
         (
             "helpers/java-programs",

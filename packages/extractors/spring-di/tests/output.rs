@@ -136,6 +136,12 @@ fn snapshots_inputs_and_trust() {
     pinned("include-invalid", json!({"project": "app", "include": "some"}));
     pinned("properties-not-strings", json!({"project": "app", "properties": {"a": 1}}));
     pinned("properties-multiline", json!({"project": "app", "properties": {"a": "x\ny"}}));
+    // A carriage return would start a property of its own in the file the helper reads, overriding a default.
+    let action = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
+    pinned(
+        "properties-carriage-return",
+        json!({"project": "app", "properties": {"zzz": format!("x\r{action}=create")}}),
+    );
     pinned("profiles-invalid", json!({"project": "app", "profiles": "demo"}));
 }
 

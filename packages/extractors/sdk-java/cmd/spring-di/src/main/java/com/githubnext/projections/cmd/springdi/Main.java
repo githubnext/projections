@@ -15,6 +15,6 @@ public final class Main {
      * @param arguments none
      */
     public static void main(String[] arguments) {
-        SpringDi.main(SpringDi::defaults);
+        SpringDi.run(SpringDi::defaults);
     }
 }

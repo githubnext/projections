@@ -36,7 +36,7 @@ import java.util.function.Function;
  *         }
  *     }
  * });
- * SpringDi.main(options -> SpringDi.defaults(options).after(SpringDi.STAGE_REGISTRATIONS, contexts));
+ * SpringDi.run(options -> SpringDi.defaults(options).after(SpringDi.STAGE_REGISTRATIONS, contexts));
  * }</pre>
  */
 public final class SpringDi {
@@ -193,13 +193,13 @@ public final class SpringDi {
 
     /**
      * Runs {@code compose(options)} as an extractor process, reading the request on stdin and writing the extraction on
-     * stdout ({@link Extractor#main}): the built-in is {@code SpringDi.main(SpringDi::defaults)}, and an extension's
+     * stdout ({@link Extractor#run}): the built-in is {@code SpringDi.run(SpringDi::defaults)}, and an extension's
      * the defaults with stages of its own.
      *
      * @param compose the composition for the options
      */
-    public static void main(Function<SpringDiOptions, Pipeline<Container>> compose) {
-        Extractor.main(request -> extract(request, compose));
+    public static void run(Function<SpringDiOptions, Pipeline<Container>> compose) {
+        Extractor.run(request -> extract(request, compose));
     }
 
     /**

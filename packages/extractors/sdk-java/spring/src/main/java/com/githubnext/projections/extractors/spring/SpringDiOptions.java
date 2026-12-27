@@ -254,12 +254,21 @@ public record SpringDiOptions(
         return null;
     }
 
-    /** That the property {@code name} set to {@code value} maps a property name to a single-line value. */
+    /**
+     * That the property {@code name} set to {@code value} maps a property name to a single-line value: neither holds a
+     * line terminator the helper's {@code Files.readAllLines} splits on ({@code \n} or {@code \r}), which would let a
+     * value add a property of its own.
+     */
     private static Void checkProperty(String name, String value) {
-        if (name.isEmpty() || name.indexOf('=') >= 0 || name.indexOf('\n') >= 0 || value.indexOf('\n') >= 0) {
+        if (name.isEmpty() || name.indexOf('=') >= 0 || breaksLine(name) || breaksLine(value)) {
             throw new IllegalArgumentException("inputs.properties must map property names to single-line values");
         }
         return null;
+    }
+
+    /** Whether {@code text} holds a line terminator {@code Files.readAllLines} splits on. */
+    private static boolean breaksLine(String text) {
+        return text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
     private static Map<String, String> withoutServices() {

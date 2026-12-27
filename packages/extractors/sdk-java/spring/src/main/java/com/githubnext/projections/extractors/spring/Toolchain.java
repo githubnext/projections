@@ -36,7 +36,8 @@ final class Toolchain {
             def buildRoot = new File(options['projections.buildRoot'])
             def selected = new File(options['projections.project']).canonicalFile
             gradle.allprojects { project ->
-                project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace(':', '_')))
+                // A build directory of its own per project: '_' doubled and ':' as '_-', so no two project paths share one.
+                project.layout.buildDirectory.set(new File(buildRoot, project.path == ':' ? '_root' : project.path.substring(1).replace('_', '__').replace(':', '_-')))
                 // Every Java compilation is quiet: as it starts, after the build's own configuration, without the lint it enables.
                 project.tasks.withType(JavaCompile).configureEach { task ->
                     task.doFirst {
@@ -71,19 +72,20 @@ final class Toolchain {
     record Classpath(List<Path> runtime, List<Path> classes) {}
 
     /**
-     * The project's build wrapper ({@code gradlew}, {@code mvnw}) in the project or a parent directory within the
-     * repository at {@code root}, or the tool on PATH. On Windows the wrapper is Gradle's {@code gradlew.bat} or
-     * Maven's {@code mvnw.cmd}.
+     * The project's build wrapper ({@code gradlew}, {@code mvnw}) in the project or a parent directory up to the
+     * repository's root, {@code root}, and never above it, or the tool on PATH. Both paths are compared made absolute
+     * and normalized, so a root spelled {@code /repo/.} is still the boundary; a project outside the root finds no
+     * wrapper. On Windows the wrapper is Gradle's {@code gradlew.bat} or Maven's {@code mvnw.cmd}.
      */
     static String launcher(Path root, Path project, String wrapper, String tool) {
         String named = ToolErrors.WINDOWS ? wrapper + (wrapper.equals("gradlew") ? ".bat" : ".cmd") : wrapper;
-        for (Path directory = project; directory != null; directory = directory.getParent()) {
+        Path boundary = root.toAbsolutePath().normalize();
+        for (Path directory = project.toAbsolutePath().normalize();
+                directory != null && directory.startsWith(boundary);
+                directory = directory.getParent()) {
             Path candidate = directory.resolve(named);
             if (Files.isRegularFile(candidate)) {
                 return candidate.toString();
-            }
-            if (directory.equals(root)) {
-                break;
             }
         }
         return tool;

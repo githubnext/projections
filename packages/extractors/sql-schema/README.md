@@ -180,7 +180,12 @@ changes nothing.
   MySQL's `MODIFY` and `CHANGE` with `FIRST`/`AFTER`), set and drop defaults and
   `NOT NULL`, add and drop constraints, foreign keys, indexes and the primary
   key, rename constraints and the table. Keys to a renamed table or column
-  follow it, and a dropped column takes its indexes and keys with it.
+  follow it, and a dropped column takes its indexes and keys with it. For
+  PostgreSQL, `DROP CONSTRAINT ... CASCADE` follows the index a foreign key
+  bound to at declaration. A table rename keeps the generated primary key name.
+  Extractions from v0.12.0 can still show keys that the database dropped. For
+  histories with these drops, re-extract both revisions with the same updated
+  CLI so a replay correction doesn't look like a new schema change.
 - `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
   order and collation), `ALTER INDEX ... RENAME`, `DROP INDEX`. A key's columns
   may have an order and a collation too.
@@ -259,13 +264,20 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
   name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
-  unnamed one by its expression or columns. Data: `table`, `type`
-  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
-  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
-  `deferrable` and `notValid` as declared; a foreign key's `target`,
-  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
-  ...).
+  unnamed one by its expression or columns. The first unnamed index keeps that
+  ID; later collisions use the normalized predicate (empty for a plain index).
+  Removing or reordering the first declaration can therefore change which index
+  owns the original ID. For example, v0.12.0 recorded only the first of two
+  unnamed indexes on `t(x)` with predicates `x > 0` and `x < 0`. Comparing that
+  extraction with a new one can report an unchanged index as added or miss the
+  removal of the second index. Re-extract both revisions with the same updated
+  CLI when indexes collide; the old extraction lacks that history. Data:
+  `table`, `type` (`primary-key`, `unique`, `index`, `check`, `exclusion` or
+  `foreign-key`), `columns`, `databaseName`, and `expression`, `where`, `using`,
+  `include`, `order`, `collation`, `opclass`, `length`, `indexType`,
+  `nullsNotDistinct`, `deferrable` and `notValid` as declared; a foreign key's
+  `target`, `references`, `onDelete` and `onUpdate` (`cascade`, `set null`,
+  `restrict`, ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the
@@ -280,7 +292,7 @@ Teams often encode conventions in their SQL that no database knows: an owner in
 a comment above each table, a tag beside each column that holds personal data, a
 helper function their migrations call. Read them with a stage of your own on top
 of the built-in. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your stages. It draws
+runs the library's `run` with the default composition and your stages. It draws
 every table, column and key the built-in draws, under the same IDs, plus what
 your stages add:
 
@@ -303,7 +315,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags]))
+    projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [tags]))
 }
 ```
 

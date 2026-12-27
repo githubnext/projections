@@ -4,7 +4,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `projections-spring` Java library
 //! (`packages/extractors/sdk-java/spring`), and its extraction is that library's
-//! default composition, `SpringDi.main(SpringDi::defaults)`, as a custom extractor
+//! default composition, `SpringDi.run(SpringDi::defaults)`, as a custom extractor
 //! that composes its own conventions on top runs it. This crate only describes it,
 //! reads a pre-exported snapshot, checks the inputs (with the library's checks and
 //! words, which the program makes again) and looks for the project before anything
@@ -66,7 +66,7 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     inputs.get("snapshot").is_none().then_some(Network {
         reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
         kind: NetworkKind::Application,
-        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
     })
 }
 
@@ -223,7 +223,8 @@ fn read_properties(value: &Value, properties: &mut BTreeMap<String, String>) -> 
         let value = value
             .as_str()
             .with_context(|| format!("inputs.properties.{name} must be a string"))?;
-        if name.is_empty() || name.contains(['=', '\n']) || value.contains('\n') {
+        // The helper reads the properties with `Files.readAllLines`, which ends a line at `\n` or `\r`.
+        if name.is_empty() || name.contains(['=', '\n', '\r']) || value.contains(['\n', '\r']) {
             return Err(anyhow!("inputs.properties must map property names to single-line values"));
         }
         properties.insert(name.clone(), value.to_owned());

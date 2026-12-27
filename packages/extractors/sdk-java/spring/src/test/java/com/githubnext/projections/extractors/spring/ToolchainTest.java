@@ -3,6 +3,7 @@ package com.githubnext.projections.extractors.spring;
 import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
+import com.githubnext.projections.extractor.Request;
 import com.githubnext.projections.extractor.TestRunner.Test;
 import com.githubnext.projections.extractor.ToolNotStartedException;
 import com.githubnext.projections.extractor.json.Json;
@@ -64,6 +65,40 @@ public final class ToolchainTest {
         // The wrapper in a parent directory within the repository.
         assertEqual(root.resolve(wrapper).toString(), Toolchain.launcher(root, gradle, "gradlew", "gradle"));
         LiveRuns.remove(root);
+    }
+
+    @Test
+    void theWrapperSearchStopsAtTheRepositoryRootHoweverItIsSpelled() throws IOException {
+        Path parent = LiveRuns.directory("spring-wrapper-boundary");
+        Path repository = Files.createDirectories(parent.resolve("repo"));
+        Path project = Files.createDirectories(repository.resolve("services").resolve("shop"));
+        String wrapper = ToolErrors.WINDOWS ? "gradlew.bat" : "gradlew";
+        // A wrapper above the repository is never the project's, however the root is spelled.
+        Files.writeString(parent.resolve(wrapper), "");
+        for (Path spelled : List.of(repository, repository.resolve("."), repository.resolve("services").resolve(".."))) {
+            assertEqual("gradle", Toolchain.launcher(spelled, project, "gradlew", "gradle"));
+            assertEqual("gradle", Toolchain.launcher(spelled, project.resolve("."), "gradlew", "gradle"));
+        }
+        // Nor is one for a project outside the repository.
+        assertEqual("gradle", Toolchain.launcher(repository, parent, "gradlew", "gradle"));
+        // The repository root's own wrapper serves a project directories below it.
+        Files.writeString(repository.resolve(wrapper), "");
+        assertEqual(repository.resolve(wrapper).toString(),
+                Toolchain.launcher(repository.resolve("."), project, "gradlew", "gradle"));
+        LiveRuns.remove(parent);
+    }
+
+    @Test
+    void theRepositoryRootNotTheDefinitionsProjectBoundsTheWrapperSearch() {
+        Path repository = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().resolve("repo");
+        String json = "{\"protocolVersion\":0,\"projection\":{\"id\":\"beans\",\"definition\":"
+                + "{\"id\":\"beans\",\"extractor\":\"spring-di\",\"inputs\":{}}},"
+                + "\"repository\":{\"mode\":\"materialized\",\"root\":" + Json.quote(repository.resolve(".").toString())
+                + ",\"project\":\"services/shop\","
+                + "\"revision\":{\"kind\":\"working-tree\",\"ref\":\"working-tree\","
+                + "\"commit\":\"0000000000000000000000000000000000000000\",\"dirty\":false}},"
+                + "\"capabilities\":{\"trusted\":true,\"network\":false}}";
+        assertEqual(repository.normalize(), Helper.repositoryRoot(Request.read(json)));
     }
 
     @Test

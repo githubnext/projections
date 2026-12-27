@@ -23,7 +23,7 @@ the JDK alone, from Java 17. It's released with the SDK
 ```
 
 The `spring-di` built-in is this library's default composition: its program,
-[`cmd/spring-di`](../cmd/spring-di), is `SpringDi.main(SpringDi::defaults)`,
+[`cmd/spring-di`](../cmd/spring-di), is `SpringDi.run(SpringDi::defaults)`,
 which the CLI embeds as a jar (`../scripts/publish.mjs`) and runs with the
 repository's JDK ([`spring-di`](../../spring-di/README.md) describes the
 built-in). It draws exactly what the built-in's Rust implementation drew before
@@ -104,8 +104,8 @@ library, is bundled.
   `BeanModelSource` of your own instead. A pre-exported snapshot
   (`inputs.snapshot`) is the extraction as it is, without the stages; a revision
   without the snapshot, or without the project, has no beans.
-  `SpringDi.main(compose)` runs `extract` as the extractor process, so the
-  built-in is `SpringDi.main(SpringDi::defaults)`.
+  `SpringDi.run(compose)` runs `extract` as the extractor process, so the
+  built-in is `SpringDi.run(SpringDi::defaults)`.
 
 ## Stages
 
@@ -187,7 +187,7 @@ static Pipeline<Container> conventions(SpringDiOptions options) {
 }
 
 public static void main(String[] args) {
-    SpringDi.main(Conventions::conventions);
+    SpringDi.run(Conventions::conventions);
 }
 ```
 

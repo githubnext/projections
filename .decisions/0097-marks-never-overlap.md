@@ -42,6 +42,8 @@ keywords:
   - halo
   - knockout
   - knocked out
+  - shared boundary
+  - junction
   - renderer design
 paths:
   - "packages/renderers/**"
@@ -49,6 +51,8 @@ paths:
   - docs/agents/create-projection.md
 links:
   - .decisions/0025-change-hues-never-nest.md
+  - .decisions/0050-junction-takes-majority-hue.md
+  - docs/guides/renderer-kit-components.md
   - https://github.com/githubnext/projections/pull/1920
 ---
 
@@ -75,6 +79,12 @@ renderer's design rather than of where an item lands.
 - What a mark sits on isn't a mark it overlaps: text on a card's surface, or an
   icon on a circle's fill, is placed on its ground. The same icon crossing the
   circle's ring, or a name running into a neighboring item, overlaps.
+- A boundary two items share is one line, not two marks: the kit draws one line
+  between adjacent rows, cards and panels, and a change region's edge over a
+  neighbor's rule
+  ([renderer kit components](../docs/guides/renderer-kit-components.md)), with
+  the hue at a junction settled by 0050. That compositing draws one line where
+  two would meet, so this rule doesn't forbid it.
 - A mark sized to its room has a floor. For an icon it is the kit's smallest
   icon size; below it, the mark is left out rather than drawn smaller. File
   packing's icon alone shrinks to fit inside its change ring, down to that size,
@@ -84,10 +94,9 @@ renderer's design rather than of where an item lands.
   rather than trusting its layout arithmetic: a mark's drawn box, or its ink,
   against what it must stay clear of.
 - Text knocked out of a line it crosses with a halo (`HaloText`) still overlaps
-  that line. The built-ins do this today: file packing's folder names along
-  their outlines and its folders' status at their foot, and the kit's boundary
-  headings over the relationships they cross. Each is brought under this rule,
-  or named here as an exception, in its own pull request.
+  that line: the halo hides the part of the line it covers. File packing's
+  folder names along their outlines, its folders' status at their foot, and the
+  kit's boundary headings over the relationships they cross are such overlaps.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 

@@ -263,8 +263,9 @@ pub fn needs(directory: &Path) -> Needs {
     for (mut dependency, pin) in listing.clone().into_iter().zip(pins) {
         if let Some(pin) = pin {
             dependency.version.clone_from(&pin.version);
-            // Helm builds from where the lock says, so that is what fetching and the repository's bounds are about.
-            if !pin.repository.is_empty() {
+            // Helm builds from where the lock says, so that is what fetching and the repository's bounds are about; an
+            // alias (`@stable`) it still resolves by its name, so that stays.
+            if !pin.repository.is_empty() && dependency.fetchable() {
                 dependency.repository.clone_from(&pin.repository);
             }
         }
@@ -406,6 +407,18 @@ mod tests {
         let listed = needs(&chart.0).listed;
         assert_eq!(listed[0].repository, "oci://registry.example/charts");
         assert!(listed[0].remote() && !listed[0].local());
+        // But an alias Helm resolves by its name stays, whatever URL the lock resolved it to.
+        let aliased = chart_of(&[
+            (
+                "Chart.yaml",
+                "name: app\ndependencies:\n  - name: common\n    version: 1.0.0\n    repository: '@stable'\n",
+            ),
+            (
+                "Chart.lock",
+                "dependencies:\n  - name: common\n    version: 1.0.0\n    repository: https://charts.example/stable\n",
+            ),
+        ]);
+        assert_eq!(needs(&aliased.0).listed[0].repository, "@stable");
     }
 
     #[test]

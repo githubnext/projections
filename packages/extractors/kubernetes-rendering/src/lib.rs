@@ -5,6 +5,7 @@
 //! chart's dependencies its `charts/` directory lacks, which `helm dependency build` fetches as the chart's lock pins
 //! them only when the run allows it ([`helm_network`]).
 
+mod bounds;
 mod build;
 mod dependencies;
 mod failure;

@@ -1,6 +1,7 @@
 //! Building a chart's dependencies before it renders: `helm dependency build`, as its lock pins them, in place or in a
 //! copy of the chart, and only with the network the run allows ([`dependencies`]).
 
+use crate::bounds;
 use crate::dependencies::{self, Dependency, needs};
 use crate::failure::{self, failing};
 use crate::{Built, Chart, Fetching, HELM_HOMES, run_tool};
@@ -41,7 +42,7 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
     if let Some(outside) = needs
         .listed
         .iter()
-        .find(|dependency| dependency.local() && !in_repository(cx, relative, dependency))
+        .find(|dependency| dependency.local() && !bounds::in_repository(cx, relative, dependency))
     {
         return Err(failing(
             &format!(
@@ -87,7 +88,9 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
             anyhow!("The chart's dependencies aren't in its charts/ directory"),
         ));
     }
-    let in_place = cx.mode() != IN_PLACE || (needs.locked && ignored(cx, relative, &directory, &needs.listed));
+    // Helm moves archives into `charts/`, so through a link there it would write outside the revision: a copy then.
+    let in_place = bounds::real_or_absent(&directory.join("charts"))
+        && (cx.mode() != IN_PLACE || (needs.locked && ignored(cx, relative, &directory, &needs.listed)));
     let built = if in_place {
         Built::in_place(cx)
     } else {
@@ -116,29 +119,6 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         )));
     }
     Ok(built)
-}
-
-/// Whether the local dependency `dependency` of the chart at `relative` (`file://../common`) is in the repository: a
-/// relative path that stays within it, and, where it exists, really is there through any links on the way. An absolute
-/// one (`file:///srv/common`, `file://C:/common`) never is.
-fn in_repository(cx: &Context, relative: &str, dependency: &Dependency) -> bool {
-    let path = dependency.repository.trim_start_matches(dependencies::LOCAL_SCHEME);
-    let drive = path.as_bytes().get(1) == Some(&b':');
-    if path.starts_with(['/', '\\']) || drive {
-        return false;
-    }
-    let (root, project) = match cx.repository_root() {
-        Some(root) => (root, cx.project()),
-        None => (cx.root(), ""),
-    };
-    let Some(local) = joined(&within_chart(project, relative), path) else {
-        return false;
-    };
-    match (root.join(&local).canonicalize(), root.canonicalize()) {
-        (Ok(place), Ok(root)) => place.starts_with(root),
-        // One that isn't there is no read outside it: Helm says it is missing.
-        _ => true,
-    }
 }
 
 /// `program` as a run in `built` starts it: a path relative to the revision's root (`tools/helm`) stays one in a copy
@@ -203,7 +183,7 @@ fn ignored(cx: &Context, relative: &str, directory: &Path, listed: &[Dependency]
 }
 
 /// `path` in the chart at `relative` (`""` for the root's), from the root; `relative` itself when `path` is empty.
-fn within_chart(relative: &str, path: &str) -> String {
+pub(crate) fn within_chart(relative: &str, path: &str) -> String {
     if relative.is_empty() {
         path.to_owned()
     } else if path.is_empty() {
@@ -241,7 +221,7 @@ fn copied(cx: &Context, relative: &str, listed: &[Dependency], values: &[String]
 }
 
 /// `path`, relative to the directory `base`, as a path from the root: `None` when it leaves the root.
-fn joined(base: &str, path: &str) -> Option<String> {
+pub(crate) fn joined(base: &str, path: &str) -> Option<String> {
     let mut parts: Vec<&str> = vec![];
     for part in base.split('/').chain(path.split('/')) {
         match part {
@@ -356,6 +336,19 @@ mod tests {
     }
 
     #[test]
+    fn a_chart_builds_in_place_only_into_a_real_charts_directory() {
+        let root = Scratch::temporary("charts-directory").unwrap();
+        assert!(crate::bounds::real_or_absent(&root.0.join("charts")));
+        fs::create_dir(root.0.join("real")).unwrap();
+        assert!(crate::bounds::real_or_absent(&root.0.join("real")));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.0.join("real"), root.0.join("charts")).unwrap();
+            assert!(!crate::bounds::real_or_absent(&root.0.join("charts")));
+        }
+    }
+
+    #[test]
     fn a_local_dependency_is_built_only_from_inside_the_repository() {
         let root = Scratch::temporary("local-dependencies").unwrap();
         fs::create_dir_all(root.0.join("charts/common")).unwrap();
@@ -365,14 +358,14 @@ mod tests {
             version: "1.0.0".into(),
             repository: repository.into(),
         };
-        assert!(super::in_repository(&cx, "charts/app", &local("file://../common")));
+        assert!(crate::bounds::in_repository(&cx, "charts/app", &local("file://../common")));
         for outside in ["file:///etc", "file://C:/common", "file://../../../outside"] {
-            assert!(!super::in_repository(&cx, "charts/app", &local(outside)), "{outside}");
+            assert!(!crate::bounds::in_repository(&cx, "charts/app", &local(outside)), "{outside}");
         }
         #[cfg(unix)]
         {
             std::os::unix::fs::symlink("/etc", root.0.join("charts/linked")).unwrap();
-            assert!(!super::in_repository(&cx, "charts/app", &local("file://../linked")));
+            assert!(!crate::bounds::in_repository(&cx, "charts/app", &local("file://../linked")));
         }
     }
 

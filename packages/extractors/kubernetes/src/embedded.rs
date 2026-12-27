@@ -44,17 +44,22 @@ pub(crate) fn embedded(name: &str, text: &str) -> Option<Value> {
 /// `clientSecret`) replaced by [`SENSITIVE`] whole, so neither what it holds nor the names of its fields and items is read as fields.
 fn redacted(value: Value) -> Value {
     match value {
-        Value::Object(fields) => Value::Object(
-            fields
-                .into_iter()
-                .map(|(key, value)| {
-                    // A boolean too, which the fields read later keep as it is, unlike a string or a number.
-                    let hidden = sensitive_name(&key) && (value.is_object() || value.is_array() || value.is_boolean());
-                    let value = if hidden { json!(SENSITIVE) } else { redacted(value) };
-                    (key, value)
-                })
-                .collect(),
-        ),
+        Value::Object(fields) => {
+            // `{name: clientSecret, value: …}`: the value is what its name says, as the fields read later take it.
+            let named = fields.get("name").and_then(Value::as_str).is_some_and(sensitive_name);
+            Value::Object(
+                fields
+                    .into_iter()
+                    .map(|(key, value)| {
+                        let secret = sensitive_name(&key) || (named && key == "value");
+                        // A boolean too, which the fields read later keep as it is, unlike a string or a number.
+                        let hidden = secret && (value.is_object() || value.is_array() || value.is_boolean());
+                        let value = if hidden { json!(SENSITIVE) } else { redacted(value) };
+                        (key, value)
+                    })
+                    .collect(),
+            )
+        }
         Value::Array(items) => Value::Array(items.into_iter().map(redacted).collect()),
         value => value,
     }
@@ -114,6 +119,9 @@ mod tests {
         let flagged = config(json!({"config": "sso:\n  clientSecret: true\n  enabled: true\n"}));
         assert_eq!(flagged["data.config.sso.clientSecret"], SENSITIVE);
         assert_eq!(flagged["data.config.sso.enabled"], true);
+        // And a structured value of an entry whose name is secret-sounding.
+        let entries = config(json!({"config": "settings:\n  - name: clientSecret\n    value:\n      encoded: hunter2\n"}));
+        assert!(entries.values().all(|value| value != "hunter2"), "{entries:?}");
         assert_eq!(read["data[app.json].retries"], 3);
         assert_eq!(read["data[app.json].servers[a].port"], 80);
         assert!(!read.contains_key("data.config"), "{read:?}");

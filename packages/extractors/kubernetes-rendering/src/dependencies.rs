@@ -276,6 +276,14 @@ pub fn needs(directory: &Path) -> Needs {
             Some(_) => {}
         }
     }
+    // Helm builds every dependency its lock lists, so one this can't read in the chart (written through a YAML merge
+    // key, say) still counts, as the lock names it.
+    for pin in locked.iter().flatten().filter(|pin| !names.contains(&pin.name.as_str())) {
+        needs.listed.push(pin.clone());
+        if !vendored.contains_key(&pin.name) {
+            needs.absent.push(pin.clone());
+        }
+    }
     needs
 }
 
@@ -419,6 +427,30 @@ mod tests {
             ),
         ]);
         assert_eq!(needs(&aliased.0).listed[0].repository, "@stable");
+    }
+
+    #[test]
+    fn a_dependency_only_the_lock_names_is_still_built() {
+        // The chart's second dependency is written through a merge key, which isn't read; the lock still lists it.
+        let chart = chart_of(&[
+            (
+                "Chart.yaml",
+                "name: app\ndependencies:\n  - name: common\n    version: 1.0.0\n    repository: file://../common\n  - <<: {name: metrics, version: 6.4.1, repository: 'oci://registry.example/charts'}\n",
+            ),
+            (
+                "Chart.lock",
+                "dependencies:\n  - name: common\n    version: 1.0.0\n    repository: file://../common\n  - name: metrics\n    version: 6.4.1\n    repository: oci://registry.example/charts\n",
+            ),
+        ]);
+        let needs = needs(&chart.0);
+        assert!(
+            needs
+                .listed
+                .iter()
+                .any(|dependency| dependency.name == "metrics" && dependency.remote()),
+            "{:?}",
+            needs.listed
+        );
     }
 
     #[test]

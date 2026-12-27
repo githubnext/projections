@@ -278,6 +278,17 @@ fn static_companion_members_on_interfaces_do_not_trigger_implementer_rules() {
 }
 
 #[test]
+fn numeric_private_member_names() {
+    let numeric = |name: &str| function_value(&format!("typescriptNumericName({})", serde_json::to_string(name).unwrap()));
+    for name in ["\"0\"", "\"15\"", "\"1.5\"", "\"-1\""] {
+        assert_eq!(numeric(name), json!(true), "{name}");
+    }
+    for name in ["\"a-b\"", "\"\"", "\"-\"", "\".5x\"", "secret", "[ key ]", "\".\""] {
+        assert_eq!(numeric(name), json!(false), "{name}");
+    }
+}
+
+#[test]
 fn private_member_names_of_nominal_classes() {
     // Declaration emit lists private members by name: a consumer's subclass that declares a
     // member of a name the class gains no longer compiles (TS2415; TS2417 on the static side),
@@ -322,6 +333,7 @@ fn private_member_names_of_nominal_classes() {
             class("Numeric", "class Numeric", named(&["\"0\"", "other"])),
             class("Newline", "class Newline", named(&["\"a\\nb\"", "other"])),
             class("Doubled", "class Doubled", named(&["[ key ]"])),
+            class("Dashed", "class Dashed", named(&["\"a-b\"", "other"])),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -370,6 +382,9 @@ fn private_member_names_of_nominal_classes() {
             member("Newline.a\nb", "Newline", "member", "\"a\\nb\": string", property(false)),
             // Two symbol keys that print alike are two entries.
             class("Doubled", "class Doubled", named(&["[ key ]", "[ key ]"])),
+            // A `number` key doesn't answer a name that isn't a number's.
+            class("Dashed", "class Dashed", named(&["other"])),
+            member("Dashed.[number]", "Dashed", "member", "[key: number]: unknown", index("number")),
         ],
     );
     assert_eq!(
@@ -416,6 +431,7 @@ fn private_member_names_of_nominal_classes() {
     assert_eq!(verdict(&comparison, "NumberIndexed").0, "breaking");
     assert_eq!(verdict(&comparison, "Inherited").0, "unknown");
     assert_eq!(verdict(&comparison, "Numeric").0, "unknown");
+    assert_eq!(verdict(&comparison, "Dashed").0, "breaking");
     assert_eq!(verdict(&comparison, "Newline").0, "unknown");
     assert_eq!(verdict(&comparison, "Doubled").1, ["private-member-added"]);
     assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");

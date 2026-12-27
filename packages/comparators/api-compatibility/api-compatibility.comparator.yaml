@@ -2225,9 +2225,9 @@ functions:
   typescriptIndexAccepts:
     description: >-
       Whether an index signature may answer bracket access by a private member's name, as its list
-      writes it: a symbol key (`[ key ]`) by a `symbol` key, a quoted name (a numeric one among
-      them) by a `string` or `number` key, an identifier by a `string` key; a template-pattern
-      key may, which the rules can't tell.
+      writes it: a symbol key (`[ key ]`) by a `symbol` key, a number's name by a `string` or
+      `number` key, any other by a `string` key; a template-pattern key may, which the rules
+      can't tell.
     params: ['m', 'name']
     variables:
       - name: keys
@@ -2238,8 +2238,22 @@ functions:
       variables.keys.exists(k, k == 'any' || k.startsWith('`'))
       || variables.keys.exists(k, k in cond({
         name.startsWith('['): ['symbol'],
-        name.startsWith('"'): ['string', 'number'],
+        typescriptNumericName(name): ['string', 'number'],
       }, ['string']))
+  typescriptNumericName:
+    description: >-
+      Whether a private member's name, as its list writes it, is a number's (`"0"`, `"1.5"`), which
+      a `number` index signature answers: quoted, and only digits beside at most a point and a
+      leading minus.
+    params: ['name']
+    variables:
+      - name: inner
+        expression: 'name.startsWith(''"'') && size(name) > 2 ? name.substring(1, size(name) - 1) : '''''
+    body: |-
+      size(variables.inner) > 0 && !variables.inner.startsWith('.')
+      && variables.inner.replace('0', '').replace('1', '').replace('2', '').replace('3', '').replace('4', '')
+        .replace('5', '').replace('6', '').replace('7', '').replace('8', '').replace('9', '') in ['', '.', '-', '-.']
+      && variables.inner != '-'
   typescriptPrivateGained:
     params: ['name', 'scope']
     body: |-

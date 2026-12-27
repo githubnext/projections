@@ -2,10 +2,14 @@
 // (`shownBands`): only what none of them passes over, so their text never runs through each other.
 import type {Point} from '../edge-arrows.js'
 import type {GlideItem, GlideStep} from '../scope-glide.js'
-import {bandClips, glideStarts, shownBands, type GlidePath} from '../glide-cover.js'
-import {glideKeyframes, glideLeastMovePx} from '../constants.js'
+import {bandClips, denseMixes, glideStarts, shownBands, type GlidePath} from '../glide-cover.js'
+import {glideCoverSteps} from '../constants/glide-cover.js'
+import {glideLeastMovePx} from '../constants.js'
 
-/** A block both views draw that moves across the change, drawn where something that arrives or leaves may be. */
+/**
+ * A block both views draw, which something that arrives or leaves may pass, or be passed by: as it moves across the
+ * change, or as what moves goes by where it stays, or where it is drawn larger than it was.
+ */
 export interface Mover {
   key: Element
   /** The block that carries it. */
@@ -15,7 +19,7 @@ export interface Mover {
   path: GlidePath
 }
 
-const moves = (offset: Point) => Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= glideLeastMovePx
+const travels = (offset: Point) => Math.max(Math.abs(offset.x), Math.abs(offset.y)) >= glideLeastMovePx
 
 /** Whether `element` is drawn at all: not hidden, and not wholly transparent. */
 function drawn(element: Element): boolean {
@@ -26,17 +30,17 @@ function drawn(element: Element): boolean {
 /** Whether `element` already clips itself, which a clip of the glide's would replace. */
 export const clipsItself = (element: Element) => getComputedStyle(element).clipPath !== 'none'
 
-/** The blocks of a glide (`items`) both views draw that move, and are drawn, with each one's path on screen. */
+/** The blocks of a glide (`items`) both views draw that are drawn, with each one's path on screen. */
 export function glideMovers(items: readonly GlideItem<Element>[]): Mover[] {
   const starts = glideStarts(items)
   const movers: Mover[] = []
-  const moving = new Set<Element>()
+  const listed = new Set<Element>()
   for (const item of items) {
     const start = starts.get(item.key)
-    if (!item.was || item.own || !start || !moves(start) || !item.now.width || !item.now.height || !drawn(item.key)) continue
-    const carried = item.parent === undefined || !moving.has(item.parent) ? undefined : starts.get(item.parent)
-    const rigid = carried !== undefined && !moves({x: start.x - carried.x, y: start.y - carried.y})
-    moving.add(item.key)
+    if (!item.was || item.own || !start || !item.now.width || !item.now.height || !drawn(item.key)) continue
+    const carried = item.parent === undefined || !listed.has(item.parent) ? undefined : starts.get(item.parent)
+    const rigid = carried !== undefined && !travels({x: start.x - carried.x, y: start.y - carried.y})
+    listed.add(item.key)
     movers.push({key: item.key, carrier: item.parent, rigid, path: {box: item.now, offset: start}})
   }
   return movers
@@ -55,7 +59,8 @@ const meet = (a: [number, number], b: [number, number]) => a[0] < b[1] && b[0] <
  * The `clip-path` of each of a glide's frames (`mixes`) for a block on `path` that `arrives` or leaves, so it shows only
  * what no mover passes over (`shownBands`); undefined when none does. `nested` says whether an element holds the block
  * or is held by it: those move with it rather than past it. A mover that moves only as its carrier does is the
- * carrier's, unless the carrier holds the block.
+ * carrier's, unless the carrier holds the block. One that stays covers it where the block moves past it (with the block
+ * it sits in, say, as the page keeps the reader's row where it was), or where it is drawn larger than it was.
  */
 export function coverClips(
   movers: readonly Mover[],
@@ -76,9 +81,25 @@ export function coverClips(
 }
 
 /**
- * The keyframes that draw a block arriving (`step`, from its `item`) only where no mover passes over it (`coverClips`),
- * one at each of the glide's frames (`mixes`), its path starting where the glide starts it (`starts`); none where
- * nothing passes over it, or it clips itself.
+ * The keyframes, evenly spaced in time, of the `clip-path` that keeps a block on `path` that `arrives` or leaves out
+ * from under the movers (`coverClips`) over a glide whose own frames are `mixes`: `glideCoverSteps` to each of them, so
+ * where two edges meet between the glide's frames, the clip follows closely. None where nothing passes over it.
+ */
+export function coverKeyframes(
+  movers: readonly Mover[],
+  path: GlidePath,
+  mixes: readonly number[],
+  arrives: boolean,
+  nested: (element: Element) => boolean,
+): Keyframe[] | undefined {
+  const clips = coverClips(movers, path, denseMixes(mixes, glideCoverSteps), arrives, nested)
+  return clips?.map((clipPath, index) => ({offset: index / Math.max(1, clips.length - 1), clipPath}))
+}
+
+/**
+ * The keyframes that draw a block arriving (`step`, from its `item`) only where no mover passes over it
+ * (`coverKeyframes`), over the glide's frames (`mixes`), its path starting where the glide starts it (`starts`); none
+ * where nothing passes over it, or it clips itself.
  */
 export function arrivalClips(
   movers: readonly Mover[],
@@ -90,7 +111,7 @@ export function arrivalClips(
   if (!item || clipsItself(step.key)) return undefined
   const path = {box: item.now, offset: starts.get(step.key) ?? {x: 0, y: 0}}
   const nested = (mover: Element) => mover.contains(step.key) || step.key.contains(mover)
-  return coverClips(movers, path, mixes, true, nested)?.map((clipPath, index) => ({offset: index / glideKeyframes, clipPath}))
+  return coverKeyframes(movers, path, mixes, true, nested)
 }
 
 /**
@@ -104,11 +125,7 @@ export function heldBy(parents: ReadonlyMap<Element, Element>, element: Element,
   return false
 }
 
-/**
- * Each of a ghost's frames' `clipPath` (`clips`, from `coverClips`), as a part of its keyframe: none where nothing
- * passes over it, or it clips itself.
- */
-export function ghostClips(ghost: Element, clips: readonly string[] | undefined): {clipPath?: string}[] {
-  if (!clips || clipsItself(ghost)) return []
-  return clips.map(clipPath => ({clipPath}))
+/** A ghost's `clip-path` keyframes (`coverKeyframes`), unless it clips itself. */
+export function ghostClips(ghost: Element, clips: Keyframe[] | undefined): Keyframe[] | undefined {
+  return clips && !clipsItself(ghost) ? clips : undefined
 }

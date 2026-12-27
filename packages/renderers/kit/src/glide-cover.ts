@@ -156,17 +156,35 @@ export function shownBands(
 
 /**
  * Where a stretch a frame doesn't show (`frames[index]` undefined, one hidden between two movers that meet) is drawn as
- * nothing, so a player interpolating between frames shrinks it into, or grows it out of, where they meet: the middle of
- * the nearest frame's that shows it (a later one, at the same distance).
+ * nothing, so a player interpolating between frames shrinks it into, or grows it out of, the edge that stays: the
+ * nearest frame's that shows it (a later one, at the same distance), at whichever of its edges moves less toward the
+ * frame beyond it, or its middle when there is none.
  */
 function collapsed(frames: readonly (Band | undefined)[], index: number, height: number): Band {
   for (let distance = 1; distance < frames.length; distance++) {
-    const near = frames[index + distance] ?? frames[index - distance]
+    const step = frames[index + distance] ? 1 : -1
+    const near = frames[index + step * distance]
     if (!near) continue
-    const middle = (near[0] + near[1]) / 2
-    return [middle, middle]
+    const beyond = frames[index + step * (distance + 1)]
+    const [top, bottom] = near
+    if (!beyond) return [(top + bottom) / 2, (top + bottom) / 2]
+    if (Math.abs(beyond[0] - top) <= Math.abs(beyond[1] - bottom)) return [top, top]
+    return [bottom, bottom]
   }
   return [height, height]
+}
+
+/**
+ * `mixes` (a glide's frames, evenly spaced in time) with `steps` frames to each between two of them, each as far
+ * through the change as a player interpolating between them draws it: what a block's straight path puts there.
+ */
+export function denseMixes(mixes: readonly number[], steps: number): number[] {
+  const last = mixes.at(-1)
+  const dense = mixes.slice(0, -1).flatMap((mix, index) => {
+    const next = mixes[index + 1] ?? mix
+    return Array.from({length: steps}, (_, step) => mix + ((next - mix) * step) / steps)
+  })
+  return last === undefined ? dense : [...dense, last]
 }
 
 /**

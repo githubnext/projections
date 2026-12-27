@@ -24,18 +24,18 @@ export interface GhostCapture {
 /** A ghost drawn, and its frames over the change: as `departureFrames`, `x` and `y` from where it was, on screen. */
 export interface Ghost {
   element: Element
-  /**
-   * As `departureFrames`, with where its mask is in each, where it is clipped as it moves (`MaskAt`), and the part of it
-   * each draws (`clipPath`), where what moves past it covers some (`GhostClips`).
-   */
-  frames: {offset: number; x: number; y: number; opacity: number; maskPosition?: string; clipPath?: string}[]
+  /** As `departureFrames`, with where its mask is in each, where it is clipped as it moves (`MaskAt`). */
+  frames: {offset: number; x: number; y: number; opacity: number; maskPosition?: string}[]
+  /** The part of it the glide draws (`clip-path` keyframes), where what moves past it covers some (`GhostClips`). */
+  clip?: Keyframe[] | undefined
 }
 
 /**
- * The `clip-path` of each of a ghost's frames (`mixes`, 0 to 1 through the change) that keeps it out from under what
- * moves past it, for the block the old view drew (`element`) leaving along `path`; undefined where nothing does.
+ * The `clip-path` keyframes that keep a ghost out from under what moves past it, over the frames of its departure
+ * (`mixes`, 0 to 1 through the change), for the block the old view drew (`element`) leaving along `path`; undefined
+ * where nothing does.
  */
-export type GhostClips = (element: Element, path: GlidePath, mixes: readonly number[]) => string[] | undefined
+export type GhostClips = (element: Element, path: GlidePath, mixes: readonly number[]) => Keyframe[] | undefined
 
 /** Attributes a ghost doesn't copy: an element's `id` is its own, and a copy isn't focused, announced or selected. */
 const uncopied = new Set(['id', 'tabindex', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'data-entity-aliases'])
@@ -351,14 +351,12 @@ export function drawGhosts(
     placed.push([ghost, was, scale])
     copies.push([ghost, element])
     const presence = captured.opacities.get(element) ?? 1
-    const clipped = ghostClips(ghost, covered)
-    const frames = departure.map((each, index) => ({
+    const frames = departure.map(each => ({
       ...each,
       opacity: each.opacity * presence,
       ...(maskAt ? {maskPosition: maskAt(each.x, each.y, each.mix)} : {}),
-      ...clipped[index],
     }))
-    return [{element: ghost, frames}]
+    return [{element: ghost, frames, clip: ghostClips(ghost, covered)}]
   })
   untransform(placed)
   // Then each ghost's own blocks, read through its transform as now drawn, and then theirs.

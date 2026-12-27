@@ -10,3 +10,8 @@ export const glideCoverSlackPx = 1
  * a share of its width: what it draws beyond its box across (a halo, a long name) isn't cut.
  */
 export const glideCoverOutsideShare = 1
+/**
+ * How many keyframes a clip that keeps what arrives or leaves out from under what moves is written as between each two of
+ * the glide's own: where two of its edges meet between them, it is that much nearer to exact.
+ */
+export const glideCoverSteps = 8

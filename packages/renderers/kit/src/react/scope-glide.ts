@@ -15,7 +15,7 @@ import {holdAnchor} from './glide-anchor.js'
 import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
-import {arrivalClips, coverClips, glideMovers, heldBy} from './glide-covers.js'
+import {arrivalClips, coverKeyframes, glideMovers, heldBy} from './glide-covers.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -182,7 +182,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
   const layer = ghostLayer(root, captured)
   const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root), (element, path, mixes) =>
-    coverClips(movers, path, mixes, false, mover => heldBy(captured.parents, element, mover)),
+    coverKeyframes(movers, path, mixes, false, mover => heldBy(captured.parents, element, mover)),
   )
   if (!ghosts.length) layer.remove()
   if (!steps.length && !ghosts.length) return
@@ -190,12 +190,11 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
     const animation = element.animate(
-      frames.map(({offset, x, y, opacity, maskPosition, clipPath}) => ({
+      frames.map(({offset, x, y, opacity, maskPosition}) => ({
         offset,
         translate: `${x / sx}px ${y / sy}px`,
         opacity,
         ...(maskPosition === undefined ? {} : {maskPosition}),
-        ...(clipPath === undefined ? {} : {clipPath}),
       })),
       // Held at its end once finished, gone, until its layer is removed: unfilled, it would be drawn whole a frame.
       {duration, id: viewChangeAnimationId, fill: 'forwards'},
@@ -206,6 +205,13 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   // What it drew leaving goes once it has left, or its glide is stopped.
   if (ghosts.length) {
     void Promise.allSettled(animations.slice(0, ghosts.length).map(animation => animation.finished)).then(() => layer.remove())
+  }
+  // Each drawn only where what moves past it hasn't been, held at its end with the rest of it.
+  for (const {element, clip} of ghosts) {
+    if (!clip) continue
+    const animation = element.animate(clip, {duration, id: viewChangeAnimationId, fill: 'forwards'})
+    leaving.add(animation)
+    animations.push(animation)
   }
   const starts = glideStarts(items)
   const mixes = glideMixes(duration)

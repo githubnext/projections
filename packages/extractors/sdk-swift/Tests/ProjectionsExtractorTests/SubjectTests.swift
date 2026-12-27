@@ -11,7 +11,16 @@ import Testing
             let path = root.appendingPathComponent(file)
             try FileManager.default.createDirectory(
                 at: path.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data().write(to: path)
+            #if os(Windows)
+                try Data().write(to: path)
+            #else
+                // Named by its exact bytes: Foundation on macOS decomposes a name it writes.
+                let descriptor = open(root.path + "/" + file, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+                guard descriptor >= 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
+                close(descriptor)
+            #endif
         }
         return (try Request(data: request(root: root.path, extra: extra)), root)
     }
@@ -25,7 +34,9 @@ import Testing
     @Test func listsFilesInByteOrderAndTellsCanonicallyEquivalentNamesApart() throws {
         let (request, root) = try revision(["b.txt", "a/\u{E9}.txt", "A.txt"])
         defer { try? FileManager.default.removeItem(at: root) }
-        #expect(try request.files() == ["A.txt", "a/\u{E9}.txt", "b.txt"])
+        // Byte for byte: String equality would take a decomposed name for the composed one.
+        let listed = try request.files().map { Array($0.utf8) }
+        #expect(listed == ["A.txt", "a/\u{E9}.txt", "b.txt"].map { Array($0.utf8) })
         #expect(try request.subjectExists("a"))
         #expect(try request.subjectMatches("**/*.txt"))
         #expect(try !request.subjectExists("a/e\u{301}.txt"))

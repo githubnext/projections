@@ -502,8 +502,8 @@ test('a list is as dense, and its name column as wide, in the Changes scope as i
       nameWidth: (await name.boundingBox())?.width,
       sizers: await renderer.frame.locator('.api-name-sizer').count(),
       rowFont: await fontOf('.api-declaration'),
-      sizerFont: await fontOf('.api-name-sizer'),
-      lastIsSizer: await list.evaluate(element => element.lastElementChild?.classList.contains('api-name-sizer') ?? false),
+      sizerFont: await fontOf('.api-name-sizers > .api-name-sizer'),
+      lastIsSizer: await list.evaluate(element => element.lastElementChild?.classList.contains('api-name-sizers') ?? false),
     }
   }
   const all = await drawn(false)
@@ -532,6 +532,32 @@ test("past the list's limit, a section All doesn't draw at all sizes its name co
   await expect(name).toBeVisible()
   // Its own column, as wide as its name, not collapsed to nothing.
   expect((await name.boundingBox())?.width ?? 0, 'its name column holds its name').toBeGreaterThan(100)
+})
+
+test("switching from Changes to All, the hidden names that size the column take none of the leaving folds' fades", async ({page}) => {
+  // 450 unchanged declarations before one that changes: Changes folds them into one fold and draws 450 hidden names.
+  const unchanged = Array.from({length: 450}, (_, index) => declaration(`a${String(index).padStart(3, '0')}`, 'a(): void'))
+  const was = extraction('api/v0', [...unchanged, declaration('zz', 'zz(): void')])
+  const now = extraction('api/v0', [...unchanged, declaration('zz', 'zz(x: number): void')])
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: was,
+    after: now,
+    filter: {query: '', changesOnly: true, ids: null, scope: null},
+  })
+  await expect(renderer.frame.locator('.pk-fold')).toBeVisible()
+  // Watch for the fold drawn leaving, which fades out where it was, from the moment the switch starts.
+  await renderer.frame.locator('body').evaluate(body => {
+    new MutationObserver(() => {
+      // Drawn leaving, not a hidden stand-in for its old place (which the layer holds for every block it held).
+      const fold = [...body.querySelectorAll('[data-projections-glide-ghosts] .pk-fold')].some(
+        ghost => getComputedStyle(ghost).display !== 'none',
+      )
+      if (fold) body.dataset.foldLeaving = ''
+    }).observe(body, {childList: true, subtree: true})
+  })
+  await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
+  await expect(renderer.frame.locator('body'), 'the fold fades out where it was').toHaveAttribute('data-fold-leaving', '')
 })
 
 test("past the list's limit, a route All draws for its changed part sizes the name column itself", async ({page}) => {

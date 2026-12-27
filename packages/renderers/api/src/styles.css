@@ -66,7 +66,7 @@
  * that size too.
  */
 .api-declarations[data-density='compact']
-  > :is(.api-declaration, .api-name-sizer)
+  > :is(.api-declaration, .api-name-sizers)
   .api-declaration-head
   :is([data-projections-identifier], .api-compact-name) {
   font-size: var(--projections-font-size-xs);
@@ -94,18 +94,23 @@
   contain: inline-size;
 }
 /*
- * A name the whole list draws that this scope leaves out, hidden, so the name column is as wide in either scope
- * (`NameSizers`): a row of the shared columns, as padded across as a row, that takes no height and draws nothing.
+ * The names the whole list draws that this scope leaves out, hidden, so the name column is as wide in either scope
+ * (`NameSizers`): in a holder of the shared columns that takes no height and draws nothing, each a row of them, as
+ * padded across as a row.
  */
-.api-declarations > .api-name-sizer {
+.api-declarations > .api-name-sizers,
+.api-name-sizers > .api-name-sizer {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: subgrid;
+}
+.api-declarations > .api-name-sizers {
   height: 0;
-  padding-inline: var(--projections-space-4);
   overflow: hidden;
   visibility: hidden;
-  pointer-events: none;
+}
+.api-name-sizers > .api-name-sizer {
+  padding-inline: var(--projections-space-4);
 }
 /* A fold (the Changes scope) spans the row, aligned with the names, and separates like a row. */
 .api-declarations > .pk-fold {
@@ -252,7 +257,6 @@
   display: inline-flex;
   align-items: baseline;
   direction: ltr;
-  text-align: left;
   /* Each part cuts itself, with its own ellipsis: the button only holds them. */
   text-overflow: clip;
 }
@@ -263,13 +267,10 @@
   white-space: nowrap;
   direction: rtl;
 }
-/* The name doesn't shrink while what contains it has room to give: it is only ever as wide as the button. */
+/* The name doesn't shrink while what contains it (which does) has room to give: it is only ever as wide as the button. */
 .api-leaf-name[data-projections-cut='density'] > .api-leaf {
   flex: none;
   max-width: 100%;
-}
-.api-leaf-name[data-projections-cut='density'] > .api-container {
-  flex: 0 1 auto;
 }
 .api-leaf-name[data-projections-cut='density'] > :is(.api-leaf, .api-container) > .pk-breakable {
   direction: ltr;

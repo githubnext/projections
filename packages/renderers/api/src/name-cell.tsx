@@ -3,7 +3,7 @@
 // whole list draws that a scope leaves out, so the name column is as wide in either scope (`NameSizers`).
 import type {CSSProperties, HTMLAttributes} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {BreakableText, Replacement} from '@githubnext/projections-renderer-kit/react'
 import {routeMethod} from './routes.js'
 import {showsPreviousLabel, type RoutePill} from './route-pill.js'
@@ -92,12 +92,18 @@ const ignore = () => undefined
 /**
  * Hidden copies of name cells (`cells`, each by its key): rows that take no height, hidden from sight, pointer, focus
  * and assistive technology, that the name column still sizes itself by. Each scope's list draws those of the whole
- * list it leaves out, so the column is as wide in either scope and a switch never rewraps a signature.
+ * list it leaves out, so the column is as wide in either scope and a switch never rewraps a signature. They sit in one
+ * holder that every scope draws, empty in All, which the page's glide leaves alone (`ownViewChange`): what it holds
+ * draws nothing, so a switch neither moves it nor spends a leaving fade (of the few the glide draws) on it.
  */
 export function NameSizers({cells}: {cells: readonly (Omit<NameCellProps, 'select' | 'onClick'> & {key: string})[]}) {
-  return cells.map(({key, ...cell}) => (
-    <div key={key} className="api-name-sizer" aria-hidden="true" inert>
-      <NameCell {...cell} select={unselectable} onClick={ignore} />
+  return (
+    <div className="api-name-sizers" aria-hidden="true" inert {...ownViewChange}>
+      {cells.map(({key, ...cell}) => (
+        <div key={key} className="api-name-sizer">
+          <NameCell {...cell} select={unselectable} onClick={ignore} />
+        </div>
+      ))}
     </div>
-  ))
+  )
 }

@@ -8,6 +8,9 @@ supersedes: []
 superseded_by: []
 keywords:
   - presentation
+  - idiom
+  - local idiom
+  - ecosystem idiom
   - presentation data
   - display data
   - written
@@ -38,8 +41,17 @@ links:
 
 ## Decision
 
-A top-level `data` field is presentation when it only shows facts the item holds
-elsewhere.
+Some of what people need to see of an item is best said in its ecosystem's own
+idiom: a declaration as its language writes it, a version constraint in its
+package manager's syntax, a setting in its tool's notation. Modeling every such
+idiom as structured data would be exhausting, and would build each ecosystem's
+semantics into extractors and renderers alike. So an extractor may supply a
+value in its ecosystem's idiom specifically for presentation: renderers show it
+as it is, and nothing has to understand it.
+
+A top-level `data` field that holds such a value is **presentation**. The item's
+structured fields stay the semantic source of truth: they are what a comparison
+judges, and a presentation field never adds to or overrides them.
 
 - A schema declares presentation for the fields it defines, with
   `presentation: true` on the data rule's field.
@@ -48,13 +60,21 @@ elsewhere.
 - A field is presentation for a matched pair when it is for both versions, each
   marked by the schema or declared by its own extraction.
 
-A difference in a presentation field on a matched item is never a change,
-whether both sides have the value or only one does. It isn't listed in `varied`,
-and it can't hide or make a change. An added or removed item is still a change.
-Presentation is still validated, and it stays in the canonical form and digest.
-Two runs at one revision must still agree on it.
+A difference in a presentation field on a matched item is never a change on its
+own, whether both sides have the value or only one does. It isn't listed in
+`varied`, and it can't hide or make a change. Its value is still shown. An added
+or removed item is still a change. Presentation is still validated, and it stays
+in the canonical form and digest. Two runs at one revision must still agree on
+it.
 
 ## Why
+
+Presentation lets an extractor say what its ecosystem says the way that
+ecosystem says it, without first turning each idiom into structured data that
+every extractor and renderer would then need ecosystem-specific semantics to
+produce and read. The structured fields carry what a comparison must judge, so a
+presentation field can vary with its idiom (a printer's spacing, a different but
+equivalent spelling) without that being a change.
 
 Whether a field is presentation is part of what the field means, so whoever
 defines the field says so, in the open, where schemas, extractors and renderers
@@ -67,6 +87,9 @@ can all read it.
 
 ## Implications
 
+- What a comparison judges is what the structured fields model. An idiom can say
+  more than they do; a change only in what it says is shown, never counted. An
+  extractor that needs such a change counted models it as structured data.
 - `api/v0`'s `written` (0049) is presentation through its data rule, with no
   list in Engine code.
 - An extraction can't declare a field any rule of its schema defines, in any
@@ -85,6 +108,9 @@ can all read it.
 
 ## Rejected alternatives
 
+- Modeling each ecosystem's idioms as structured data, for renderers to derive
+  what people read: exhausting, and it builds every ecosystem's semantics into
+  extractors and renderers.
 - Extraction-only declarations, with SDK builders such as `Written` adding them:
   they restate schema facts, fail silently when an extractor omits them, and
   would make #1360 wait a release.

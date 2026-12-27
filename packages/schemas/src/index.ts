@@ -134,8 +134,9 @@ export interface Entity extends Static<typeof EntitySchema> {}
 /** Data an extraction declares may vary between runs at one revision, and how much. */
 export interface Volatile extends Static<typeof VolatileSchema> {}
 /**
- * A `data` field an extraction declares only shows facts the item holds elsewhere: a difference in it is never a
- * change when both extractions of a comparison declare it (decision 0074).
+ * A `data` field an extraction supplies in its ecosystem's own idiom for presentation, beside the structured fields a
+ * comparison judges: a difference in it is never a change when both extractions of a comparison declare it (decision
+ * 0074).
  */
 export interface Presentation extends Static<typeof PresentationSchema> {}
 /**

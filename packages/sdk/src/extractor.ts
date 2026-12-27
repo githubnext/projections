@@ -31,9 +31,9 @@ export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from '.
 export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
 
 /**
- * A presentation declaration, one of an extraction's `presentation`: a top-level `data` field that only shows facts its
- * item holds elsewhere, so a difference in it on a matched item is never a change when it is presentation for both
- * versions.
+ * A presentation declaration, one of an extraction's `presentation`: a top-level `data` field the extractor supplies in
+ * its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in it
+ * on a matched item is never a change when it is presentation for both versions.
  */
 export type Presentation = PresentationDeclaration
 

@@ -26,8 +26,8 @@ type Extraction struct {
 	Vocabularies []string
 	// Volatile declares data that may vary between runs at the same revision, and how much.
 	Volatile []Volatile
-	// Presentation declares top-level data fields that only show facts the item holds elsewhere, so a difference in
-	// one is never a change.
+	// Presentation declares top-level data fields the extractor supplies in its ecosystem's own idiom for presentation,
+	// beside the structured fields a comparison judges, so a difference in one is never a change.
 	Presentation []Presentation
 	// MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have.
 	MissingInputs []string

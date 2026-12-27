@@ -189,9 +189,9 @@ pub struct Extraction {
     /// the digest.
     #[serde(rename = "volatile", default, skip_serializing_if = "Option::is_none")]
     pub volatile: Option<Vec<Volatile>>,
-    /// Data fields the extractor owns that only show facts held elsewhere: a difference in one is never a change when
-    /// it is presentation for both versions of an item. A schema declares its own fields' presentation in its data
-    /// rules. Part of the digest.
+    /// Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+    /// fields a comparison judges: a difference in one is never a change when it is presentation for both versions of
+    /// an item. A schema declares its own fields' presentation in its data rules. Part of the digest.
     #[serde(rename = "presentation", default, skip_serializing_if = "Option::is_none")]
     pub presentation: Option<Vec<Presentation>>,
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
@@ -394,9 +394,11 @@ pub struct Tolerance {
     pub factor: Option<f64>,
 }
 
-/// A `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A difference in it
-/// on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared
-/// by its own extraction. It is still validated, part of the digest and checked by reruns.
+/// A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+/// declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+/// fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+/// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+/// shown, validated, part of the digest and checked by reruns.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Presentation {
     /// Defaults to `entities`.

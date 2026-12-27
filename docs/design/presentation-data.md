@@ -6,8 +6,17 @@ Decision: [0074](../../.decisions/0074-presentation-data.md).
 
 ## The problem
 
-Some `data` only shows facts the item already holds elsewhere. The first case is
-an `api/v0` declaration's `written` (decision 0049, in
+Ecosystems have semantics and idioms that would be exhausting to represent as
+derivations of standardized structured data: a declaration as its language
+writes it, a version constraint in its package manager's syntax, a setting in
+its tool's notation. Modeling each of them would build every ecosystem's
+semantics into extractors and renderers alike. It is simpler to let an extractor
+include such a value in its ecosystem's own idiom, on the understanding that it
+is there specifically for presentation: renderers show it, and nothing has to
+understand it. The item's structured fields stay the semantic source of truth,
+and they are what a comparison judges.
+
+The first case is an `api/v0` declaration's `written` (decision 0049, in
 [#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
 language writes it, each fragment pointing into `contract`. When a printer
 changes its spacing, `written` changes and `contract` doesn't. That must never
@@ -86,7 +95,7 @@ the mark doesn't cover: then the field compares like data.
 
 |                                       | volatile                                                  | generated                          | **presentation**                                |
 | ------------------------------------- | --------------------------------------------------------- | ---------------------------------- | ----------------------------------------------- |
-| What it says                          | may vary between runs at one revision                     | worded freely from a basis         | shows facts held elsewhere                      |
+| What it says                          | may vary between runs at one revision                     | worded freely from a basis         | shows the item in its ecosystem's idiom         |
 | Difference in a comparison            | expected variation, within or beyond tolerance (`varied`) | a change only if the basis changed | **never a change, and not listed in `varied`**  |
 | On one side only                      | a change                                                  | a change                           | **not a change**                                |
 | Rerun check, two runs at one revision | `within` or `beyond` its tolerance                        | `within` if the basis is equal     | **`beyond`**: output must still be reproducible |

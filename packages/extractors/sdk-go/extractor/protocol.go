@@ -243,9 +243,11 @@ type Tolerance struct {
 	Factor *float64 `json:"factor,omitempty"`
 }
 
-// Presentation is a `data` field that only shows facts the item holds elsewhere, such as text formatted from them. A
-// difference in it on a matched item is never a change when it is presentation for both versions, each marked by the
-// schema or declared by its own extraction. It is still validated, part of the digest and checked by reruns.
+// Presentation is a `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation,
+// such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's
+// structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+// shown, validated, part of the digest and checked by reruns.
 type Presentation struct {
 	// Collection is defaults to `entities`.
 	Collection string `json:"collection,omitempty"`

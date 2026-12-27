@@ -170,6 +170,20 @@ class ResultTest(unittest.TestCase):
         written = json.loads(stdout.buffer.getvalue().decode("utf-8"))
         self.assertEqual(written["entities"][0]["data"]["v"], {"exactNumber": "9.223372036854776e+18"})
 
+    def test_writes_a_number_subclass_by_its_value_not_its_display_text(self):
+        class Shown(int):
+            def __str__(self):
+                return "large"
+
+        class Drawn(float):
+            def __repr__(self):
+                return "large"
+
+        with fresh_result() as stdout:
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"i": Shown(2**63), "f": Drawn(1e308)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))["entities"][0]["data"]
+        self.assertEqual(written, {"i": {"exactNumber": "9223372036854775808"}, "f": {"exactNumber": "1e+308"}})
+
     def test_reads_an_exact_number_whose_text_isnt_canonical_as_an_ordinary_object(self):
         from projections._exact_numbers import _decoded
 

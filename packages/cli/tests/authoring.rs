@@ -276,8 +276,21 @@ fn the_swift_starter_runs_as_scaffolded() {
     for name in ["HOME", "LOCALAPPDATA", "DEVELOPER_DIR", "SDKROOT"] {
         assert!(granted.contains(&json!(name)), "{name}: {definition}");
     }
-    if Command::new("swift").arg("--version").output().is_err() {
+    // The SDK, and so the starter, needs Swift 6.4 or newer; a runner's older Xcode toolchain skips the run.
+    let Some(version) = Command::new("swift")
+        .arg("--version")
+        .output()
+        .ok()
+        .and_then(|output| swift_version(&output.stdout))
+    else {
         eprintln!("skipping the Swift starter's run: swift is not on PATH");
+        return;
+    };
+    if version < (6, 4) {
+        eprintln!(
+            "skipping the Swift starter's run: it needs Swift 6.4 or newer, and swift is {}.{}",
+            version.0, version.1
+        );
         return;
     }
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
@@ -290,6 +303,15 @@ fn the_swift_starter_runs_as_scaffolded() {
     // SwiftPM built outside the repository, which holds only the starter's own source.
     assert!(!root.join(".github/projections/layout/.build").exists());
     assert!(!root.join(".github/projections/layout/Package.resolved").exists());
+}
+
+/// The major and minor version `swift --version` printed ("Swift version 6.4.4 (swift-6.4.4-RELEASE)", or Apple's
+/// "swift-driver version: 1.120.5 Apple Swift version 6.3.3 (swiftlang-6.3.3.2.1 clang-1700.3.19.1)").
+fn swift_version(output: &[u8]) -> Option<(u32, u32)> {
+    let text = String::from_utf8_lossy(output);
+    let version = text.split("Swift version ").nth(1)?.split_whitespace().next()?;
+    let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
+    Some((parts.next()??, parts.next().flatten().unwrap_or(0)))
 }
 
 fn read(root: &Path, path: &str) -> Value {

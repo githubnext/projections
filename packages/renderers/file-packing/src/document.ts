@@ -176,15 +176,18 @@ export function sizeWords(
  * weighted hierarchy's item's every change (`hidden → pre-release, Secret added`), as its weight is rarely what changed.
  * A file says the change its status line names, as that line is hidden from assistive technology, where its sizes
  * read the same rounded (`31.6 KB`) and the line names the exact bytes (`32,387 → 32,397 B`), or where what its
- * circles are sized by didn't change.
+ * circles are sized by didn't change. Whatever else its line names (a flag gained or lost) follows its size change.
  */
 export function changeWords(sizes: SizeWords, changes: ChangeWordings, mode: CategoryMode): string | undefined {
   const named = changes.full.length ? changes.full.map(changeText).join(', ') : undefined
   if (mode === 'kind' && named) return named
+  // `circleChanges` puts a size change first, and only a size change has a compact wording: the rest follow it.
+  const others = (changes.compact.length ? changes.full.slice(1) : changes.full).map(changeText)
   // Rounded sizes that read the same say nothing: the exact bytes the status line names are the change.
   const exactBytes = changes.full.find(part => part.type === 'value' && part.unit === 'B')
-  if (exactBytes) return changeText(exactBytes)
-  return sizes.change ?? named
+  const size = exactBytes ? changeText(exactBytes) : sizes.change
+  if (size === undefined) return named
+  return [size, ...others].join(', ')
 }
 
 /** Everything one circle is drawn with that doesn't depend on hover or focus. */

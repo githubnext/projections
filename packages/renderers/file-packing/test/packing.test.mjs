@@ -357,6 +357,30 @@ test("a modified file's status line names how its size changed, and a settings k
     name: key => key,
   })
   assert.equal(changeWords({now: '31.6 KB', change: '+10 B (was 31.6 KB)'}, specBytes, 'files'), '32,387 → 32,397 B')
+  // A file whose size and flags both changed keeps its flag change after its size's, as its status line names both.
+  const sizeAndFlag = {
+    status: 'modified',
+    before: {id: 'f', kind: 'file', label: 'f', data: {size: 2100, flags: ['generated']}},
+    after: {id: 'f', kind: 'file', label: 'f', data: {size: 2440}},
+  }
+  const both = circleChanges(sizeAndFlag, {measure: 'bytes', mode: 'files', locale: 'en-US', name: key => key})
+  assert.equal(changeWords({now: '2.4 KB', change: '+340 B (was 2.1 KB)'}, both, 'files'), '+340 B (was 2.1 KB), generated removed')
+})
+
+test('a held pane draws the flag its side has as its value, with no sign', async () => {
+  const {changePiece} = await import('../node_modules/.cache/test/status.js')
+  const modified = {status: 'modified', glyph: '', icon: 'diff-modified', label: 'Modified'}
+  const gained = {type: 'flag', flag: 'Secret', gained: true}
+  assert.deepEqual(
+    changePiece('s', modified, gained, undefined).map(piece => [piece.part.status, piece.icon]),
+    [['added', true]],
+    'the diff draws its change icon before it',
+  )
+  assert.deepEqual(
+    changePiece('s', modified, gained, 'after').map(piece => [piece.part.status, piece.icon]),
+    [['modified', false]],
+  )
+  assert.deepEqual(changePiece('s', modified, gained, 'before'), [], 'Before never had it')
 })
 
 test('distinctNumbers keeps the digits that tell values apart, and a non-zero one non-zero', () => {

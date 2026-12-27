@@ -134,9 +134,9 @@ function StatusRow({pieces, look}: {pieces: readonly StatusPiece[]; look: Status
 /**
  * A change a modified item's status line names, as a piece of it: a value's change states itself (`77 → 158 lines`,
  * `+340 B`), so it has no icon; a flag gained or lost is a word, so its change's icon goes before it, as a status
- * word's does. A held pane draws only the flags its side has.
+ * word's does. A held pane draws only the flags its side has, as its side's value: no sign is drawn in a held pane.
  */
-function changePiece(id: string, modified: StatusPart, change: ChangePart, pane: 'before' | 'after' | undefined): StatusPiece[] {
+export function changePiece(id: string, modified: StatusPart, change: ChangePart, pane: 'before' | 'after' | undefined): StatusPiece[] {
   const words = (
     <tspan {...(pane ? {} : changedValueOf([id]))}>
       <ChangeSpans part={change} pane={pane} />
@@ -146,6 +146,7 @@ function changePiece(id: string, modified: StatusPart, change: ChangePart, pane:
     return [{part: modified, icon: false, text: `${pane ?? ''}${changeText(change)}`, words}]
   }
   if (pane && pane !== (change.gained ? 'after' : 'before')) return []
+  if (pane) return [{part: modified, icon: false, text: change.flag, words}]
   const status = change.gained ? 'added' : 'removed'
   return [{part: {status, glyph: '', icon: statusIcons[status], label: change.flag}, icon: true, text: change.flag, words}]
 }

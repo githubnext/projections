@@ -194,6 +194,8 @@ export const Circles = memo(
                     data-change-hue={classifyChange(row)}
                     data-projections-edge=""
                     r={Math.max(0, folder ? r - 1 : r - offsetRing.width / 2)}
+                    // A file's ring is as wide as its gap and fill are laid out for (`gapRing`), whatever the theme's strokes.
+                    style={folder ? undefined : {strokeWidth: offsetRing.width}}
                     opacity={Math.min(1, emphasis)}
                   />
                 )}

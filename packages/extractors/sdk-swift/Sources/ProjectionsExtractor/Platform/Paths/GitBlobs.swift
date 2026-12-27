@@ -39,7 +39,11 @@ final class GitBlobs: @unchecked Sendable {
 
     private func blob(_ id: String, _ maxBytes: Int) throws -> Data {
         try start()
-        try input?.write(contentsOf: Data("\(id)\n".utf8))
+        do {
+            try input?.write(contentsOf: Data("\(id)\n".utf8))
+        } catch {
+            throw ExtractorInputError(message: "git cat-file ended", path: id)
+        }
         let header = String(decoding: try line(), as: UTF8.self).split(separator: " ")
         guard header.count == 3, header[0] == id, header[1] == "blob", let size = Int(header[2]) else {
             throw ExtractorInputError(message: "Git object \(id) is missing from the tree \(tree.tree)", path: id)
@@ -63,6 +67,8 @@ final class GitBlobs: @unchecked Sendable {
         else {
             throw ExtractorInputError(message: "Could not start git, which reading the revision needs", path: "")
         }
+        // A batch that ends early fails the read writing to it, rather than ending the extractor by SIGPIPE.
+        ToolRunner.ignoreBrokenPipes()
         let started = Process()
         started.executableURL = URL(fileURLWithPath: program)
         started.arguments = GitTree.arguments(tree.directory, ["cat-file", "--batch"])

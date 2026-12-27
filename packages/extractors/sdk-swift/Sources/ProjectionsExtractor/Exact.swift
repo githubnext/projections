@@ -18,6 +18,14 @@ extension String {
         utf8.count >= suffix.utf8.count && utf8.reversed().starts(with: suffix.utf8.reversed())
     }
 
+    /// This string's parts between the scalars `isSeparator` matches, empty ones kept. A `/` followed by a combining
+    /// mark separates two parts here, as file systems read paths, though Swift reads the two as one character.
+    func exactSplit(where isSeparator: (Unicode.Scalar) -> Bool) -> [String] {
+        unicodeScalars.split(omittingEmptySubsequences: false, whereSeparator: isSeparator).map {
+            String(String.UnicodeScalarView($0))
+        }
+    }
+
     /// This string after its first `count` UTF-8 bytes, which end a prefix it starts with exactly.
     func dropping(prefix: String) -> String {
         String(decoding: utf8.dropFirst(prefix.utf8.count), as: UTF8.self)

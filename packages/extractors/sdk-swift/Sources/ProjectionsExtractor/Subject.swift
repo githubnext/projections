@@ -43,7 +43,7 @@ struct Subject {
             throw invalid
         }
         if anchor.startsExactly(with: "/")
-            || anchor.split(separator: "/", omittingEmptySubsequences: false).contains("..")
+            || anchor.exactSplit(where: { $0 == "/" }).contains(where: { $0.isExactly("..") })
         {
             throw ProtocolError(Words.say(Messages.anchorOutsideProject, ["anchor": Words.quoted(anchor)]))
         }

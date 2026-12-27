@@ -48,7 +48,8 @@ import Testing
     }
 
     @Test func refusesAnAnchorOutsideTheProject() throws {
-        for anchor in ["/etc", "../x", "a/../../b", " "] {
+        // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
+        for anchor in ["/etc", "../x", "a/../../b", " ", "../\u{301}x"] {
             #expect(throws: ProtocolError.self, "\(anchor)") { try Subject.anchorName(anchor, glob: false) }
         }
         #expect(try Subject.anchorName("./a/", glob: false) == "a")

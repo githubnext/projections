@@ -120,7 +120,7 @@ enum WindowsNames {
     /// Whether Windows can't create the file `name`: a character it doesn't allow, a trailing dot or space, or a
     /// reserved device name in one of its segments.
     static func refused(_ name: String) -> Bool {
-        name.split(separator: "/", omittingEmptySubsequences: false).contains { segment in
+        name.exactSplit(where: { $0 == "/" }).contains { segment in
             if segment.unicodeScalars.contains(where: { $0.value < 32 }) || segment.contains(where: forbidden.contains)
             {
                 return true

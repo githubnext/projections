@@ -716,6 +716,77 @@ fn a_projection_stops_once_it_fails_the_same_way_on_consecutive_revisions() {
     assert!(stops.skip("slow", "next").is_none());
     assert!(stops.skip("p", "next").is_some());
     assert_eq!(super::stops::same_reason(&json!({"error": "Not extracted"})), "Not extracted");
+    // Failed comparisons run among changes, apart from failed extractions, which number revisions.
+    let memory = "Comparator api-compatibility failed (memory-limit)";
+    let stops = super::stops::Stops::new(super::StopEarly::OnRepeatedFailures);
+    failed(&stops, 0, "Comparator api-compatibility failed (memory-limit)");
+    stops.compare_failed("p", Some(1), memory);
+    stops.compare_failed("p", Some(2), memory);
+    assert!(stops.skip("p", "next").is_none());
+    stops.compare_failed("p", Some(3), memory);
+    assert!(
+        stops.skip("p", "next").unwrap()["error"]
+            .as_str()
+            .unwrap()
+            .contains("comparing 3 consecutive changes")
+    );
+    let stops = super::stops::Stops::new(super::StopEarly::Never);
+    for index in 0..5 {
+        stops.compare_failed("p", Some(index), memory);
+    }
+    assert!(stops.skip("p", "next").is_none());
+}
+
+#[test]
+fn failures_are_the_same_whatever_revision_or_limit_they_name() {
+    // A Git command that timed out on each revision names it, in full or abbreviated.
+    let commit = "4c8be4122a5f0e1d2c3b4a5968778695a4b3c2d1";
+    let timed_out = |commit: &str| format!("`git ls-tree -r -z {commit}` timed out after 60000 ms (at {})", &commit[..12]);
+    assert_eq!(
+        super::stops::without_revision(&timed_out(commit), commit),
+        "`git ls-tree -r -z <revision>` timed out after 60000 ms (at <revision>)"
+    );
+    let other = "9f0e8d7c6b5a4938271605f4e3d2c1b0a9876543";
+    assert_eq!(
+        super::stops::without_revision(&timed_out(commit), commit),
+        super::stops::without_revision(&timed_out(other), other)
+    );
+    // Hex digits that aren't the commit's, or too few of them, stay.
+    assert_eq!(
+        super::stops::without_revision("deadbeef 4c8be4 added", commit),
+        "deadbeef 4c8be4 added"
+    );
+    // A comparator out of memory fails the same way whatever limit its input's size gave it; other failures by their
+    // whole message.
+    let failed = |code: &'static str, message: &str| {
+        anyhow::Error::new(crate::artifact::ComparatorFailed {
+            comparator: "Comparator api-compatibility".to_owned(),
+            code,
+            message: message.to_owned(),
+        })
+    };
+    let limit = |bytes: usize| {
+        failed(
+            "memory-limit",
+            &format!("comparator tried to grow its memory beyond the {bytes}-byte limit"),
+        )
+    };
+    assert_eq!(
+        super::stops::comparison_reason(&limit(268_435_456)),
+        "Comparator api-compatibility failed (memory-limit)"
+    );
+    assert_eq!(
+        super::stops::comparison_reason(&limit(268_435_456)),
+        super::stops::comparison_reason(&limit(301_989_888))
+    );
+    assert_eq!(
+        super::stops::comparison_reason(&failed("comparator-error", "no rule for kind")),
+        "Comparator api-compatibility failed (comparator-error): no rule for kind"
+    );
+    assert_eq!(
+        format!("{:#}", limit(268_435_456)),
+        "Comparator api-compatibility failed (memory-limit): comparator tried to grow its memory beyond the 268435456-byte limit"
+    );
 }
 
 #[test]
@@ -807,6 +878,37 @@ fn an_action_bump_only_moves_versions() {
     // A word that only starts like a pre-release is no version.
     assert!(!versions(json!({"name": "3.4cache"}), json!({"name": "3.4clean"})));
     assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
+}
+
+#[test]
+fn a_pep_440_suffix_that_appears_or_disappears_only_moves_versions() {
+    use super::versions::version_only;
+    let cases: serde_json::Value =
+        serde_json::from_str(include_str!("../../../schemas/fixtures/pep440-versions.json")).expect("the PEP 440 cases");
+    // As python-project extracts a project's own version: it may gain or drop a `.dev` suffix with nothing else moving.
+    let root = |version: &str| {
+        json!({"extraction": {"entities": [{"id": "project:click", "kind": "project", "label": "click",
+                                            "data": {"name": "click", "version": version}}]}})
+    };
+    let project = compared(&[("entities", "project:click", "modified")]);
+    let versions = |before: &str, after: &str| version_only(&["version"], &project, &root(before), &root(after));
+    let order: Vec<&str> = cases["order"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let changes = cases["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|case| (case["before"].as_str().unwrap(), case["after"].as_str().unwrap()));
+    for (before, after) in order.windows(2).map(|pair| (pair[0], pair[1])).chain(changes) {
+        assert!(versions(before, after), "{before} -> {after}");
+    }
+    // A word that only starts like a suffix is no version's: `devops` and `postops` aren't `.dev` and `.post` with `ops`.
+    assert!(!versions("1.0.devops", "1.0.postops"));
+    assert!(!versions("1.0aloha", "1.0bloha"));
 }
 
 #[test]
@@ -1235,6 +1337,45 @@ fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
     let mut retyped = exact("\"v0.19.4\"");
     retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
     assert!(!versions(&exact("\"v0.19.3\""), &retyped));
+}
+
+#[test]
+fn a_python_release_that_only_moves_its_version_is_version_only_and_never_bookmarked() {
+    use super::versions::{attributes, version_only};
+    // The definition explore proposes for python-public-api, and its `__version__` as the extractor writes it.
+    let catalog = projections_extractor_catalog::catalog();
+    let definition = &catalog["extractors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|extractor| extractor["id"] == "python-public-api")
+        .unwrap()["template"];
+    let release = |value: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "python:httpx:__version__", "kind": "variable", "label": "__version__",
+             "data": {"signature": format!("__version__ = {value}"),
+                      "contract": {"declaration": "variable", "term": "variable", "visibility": "public", "value": value}}},
+        ], "relationships": []}})
+    };
+    let change = compared(&[("entities", "python:httpx:__version__", "modified")]);
+    let versions = |before: &str, after: &str| version_only(&attributes(definition), &change, &release(before), &release(after));
+    assert!(versions("'1.0.0'", "'1.1.0'"));
+    assert!(!versions("'httpx'", "'httpx2'"));
+    // So adopt bookmarks nothing for it.
+    let bump = Change {
+        before: "a0".into(),
+        after: "a1".into(),
+        title: "Release 1.1.0".into(),
+        number: Some(3871),
+        kind: "merge",
+        date: String::new(),
+        author: None,
+        bot: false,
+    };
+    let cell = json!({"projection": "python-public-api", "before": "a0", "after": "a1", "status": "changed", "changes": 1,
+        "versionOnly": versions("'1.0.0'", "'1.1.0'")});
+    let found = crate::onboard::bookmarks::highlights("python-public-api", &[bump], &[cell], 3, &mut crate::onboard::bookmarks::unmeasured);
+    assert!(found.found.is_empty());
 }
 
 #[test]
@@ -1681,13 +1822,144 @@ fn a_reused_change_between_failures_breaks_their_run() {
     };
     let (kept, swept) = sweep(&changes[1..2], super::StopEarly::Never, None);
     assert_eq!(kept[0]["status"], "unchanged", "{kept:?}");
-    let results = super::Results::new(&swept.digests, &kept);
+    let results = super::Results::new(&swept.digests, &kept, false);
 
     let (cells, swept) = sweep(&changes, super::StopEarly::OnRepeatedFailures, Some(&results));
     assert_eq!(cells.len(), 3, "{cells:?}");
     assert!(cells.iter().all(|cell| cell.get("skipped").is_none()), "{cells:?}");
     assert_eq!(cells.iter().filter(|cell| cell["status"] == "failed").count(), 2, "{cells:?}");
     assert!(swept.notes.is_empty(), "{:?}", swept.notes);
+}
+
+/// Sweeps, newest first, the changes between consecutive commits of `contents` (each a revision's `file.txt`) with a
+/// projection `a` whose comparator file can't compile, so every comparison fails the same way: its cells, what the
+/// sweep says, and how many extractions it ran.
+#[cfg(unix)]
+fn broken_comparator_sweep(contents: &[&str]) -> (Vec<serde_json::Value>, super::Swept, usize) {
+    let repository = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let root = repository.path();
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    git(&["init", "-q", "-b", "main"]);
+    // Every revision extracts, each extraction counted in a log outside the repository; comparing any two fails.
+    let log = cache.path().join("extractions.log");
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("cat >/dev/null; echo x >> '{}'; printf '%s' '{extraction}'", log.display());
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(root.join(".projections/broken.comparator.yaml"), "rules: [").unwrap();
+    std::fs::write(
+        root.join(".projections/a.json"),
+        json!({"id": "a", "title": "A", "renderer": "graph", "comparator": ".projections/broken.comparator.yaml",
+            "extractor": {"command": ["/bin/sh", "-c", script]}})
+        .to_string(),
+    )
+    .unwrap();
+    let revisions: Vec<String> = contents
+        .iter()
+        .enumerate()
+        .map(|(revision, content)| {
+            std::fs::write(root.join("file.txt"), content).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "--allow-empty", "-m", &revision.to_string()]);
+            git(&["rev-parse", "HEAD"])
+        })
+        .collect();
+    let changes: Vec<Change> = (0..revisions.len() - 1)
+        .rev()
+        .map(|before| super::Change {
+            before: revisions[before].clone(),
+            after: revisions[before + 1].clone(),
+            title: String::new(),
+            number: None,
+            kind: "commit",
+            date: String::new(),
+            author: None,
+            bot: false,
+        })
+        .collect();
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache.path());
+    let cells = std::sync::Mutex::new(Vec::new());
+    let swept = super::run(
+        &runner,
+        super::Request {
+            projections: vec!["a".to_owned()],
+            changes,
+            cache: &Cache::default(),
+            concurrency: 1,
+            stop_early: super::StopEarly::OnRepeatedFailuresOrTimeouts,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| cells.lock().unwrap().push(cell.value),
+    )
+    .unwrap();
+    let extractions = std::fs::read_to_string(&log).map_or(0, |log| log.lines().count());
+    (cells.into_inner().unwrap(), swept, extractions)
+}
+
+/// A projection whose comparator fails the same way on 3 consecutive changes, though both revisions of each extracted,
+/// has the rest of its revisions skipped rather than extracted only for its comparator to fail again, each skipped cell
+/// and the sweep's note saying why.
+#[test]
+#[cfg(unix)]
+fn a_comparator_that_fails_the_same_way_three_changes_running_skips_the_rest() {
+    let (cells, swept, extractions) = broken_comparator_sweep(&["0", "1", "2", "3", "4", "5", "6"]);
+    assert_eq!(cells.len(), 6, "{cells:?}");
+    assert!(cells.iter().all(|cell| cell["status"] == "failed"), "{cells:?}");
+    let (skipped, compared): (Vec<_>, Vec<_>) = cells.iter().partition(|cell| cell["skipped"] == true);
+    // The 3 newest changes compared and failed; the 3 older ones were skipped, never extracting their 3 older revisions.
+    assert_eq!((compared.len(), skipped.len()), (3, 3), "{cells:?}");
+    let reason = compared[0]["error"].as_str().unwrap();
+    assert!(compared.iter().all(|cell| cell["error"] == reason), "{cells:?}");
+    assert_eq!(
+        skipped[0]["error"],
+        format!("Skipped: it failed the same way comparing 3 consecutive changes before this one: {reason}")
+    );
+    assert_eq!(extractions, 4);
+    assert_eq!(
+        swept.notes,
+        vec![format!(
+            "a failed the same way comparing 3 consecutive changes, so the sweep skipped its other 3 changes: {reason}"
+        )]
+    );
+}
+
+/// Once its comparisons stopped a projection, a change whose revisions it already holds (here, every one: the
+/// revisions alternate between two trees, so all but two come from the sweep's cache) is skipped too, rather than
+/// compared only to fail again.
+#[test]
+#[cfg(unix)]
+fn a_stopped_comparator_skips_changes_whose_revisions_are_cached() {
+    let (cells, swept, extractions) = broken_comparator_sweep(&["a", "b", "a", "b", "a", "b", "a"]);
+    assert_eq!(extractions, 2);
+    let (skipped, compared): (Vec<_>, Vec<_>) = cells.iter().partition(|cell| cell["skipped"] == true);
+    assert_eq!((compared.len(), skipped.len()), (3, 3), "{cells:?}");
+    assert!(
+        skipped.iter().all(|cell| cell["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("Skipped: it failed the same way comparing 3")),
+        "{cells:?}"
+    );
+    assert_eq!(swept.notes.len(), 1, "{:?}", swept.notes);
+    assert!(
+        swept.notes[0].contains("so the sweep skipped its other 3 changes"),
+        "{:?}",
+        swept.notes
+    );
 }
 
 #[test]
@@ -1744,7 +2016,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     // A failed cell isn't kept, so nothing below would be reused: say why (such as an unbuilt default comparator).
     assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
     assert!(swept.reuse.is_empty());
-    let results = super::Results::new(&swept.digests, &cells);
+    let results = super::Results::new(&swept.digests, &cells, false);
     let reuse = |swept: &super::Swept, id: &str| swept.reuse.iter().find(|reuse| reuse.projection == id).cloned().unwrap();
 
     // The same changes and definitions: every cell reused, nothing extracted.
@@ -1854,7 +2126,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     assert_eq!(super::results::latest_at(&path), Some(results.clone()));
     let mut failed = cells.clone();
     failed[0]["status"] = json!("failed");
-    let kept = super::Results::new(&swept.digests, &failed);
+    let kept = super::Results::new(&swept.digests, &failed, false);
     assert_eq!(
         (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
         (Some("a"), 2)
@@ -1873,7 +2145,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         .iter()
         .map(|(id, kept)| (id.clone(), kept.digest.clone()))
         .collect();
-    let merged = results.clone().with(super::Results::new(&digests, &failed));
+    let merged = results.clone().with(super::Results::new(&digests, &failed, false));
     assert!(!merged.projections["a"].cells.contains_key(&key(&failed[index])));
     assert_eq!(merged.projections["b"].cells.len(), 3);
 }
@@ -1896,16 +2168,18 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
             .collect()
     };
     let digests = [("a".to_owned(), "d".to_owned())];
-    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"));
-    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"));
+    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"), false);
+    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"), false);
     let kept = &swept.with(adopted).projections["a"].cells;
     assert_eq!(kept.len(), super::MAX_LAST);
     // What adopt swept is all there, the newest; the sweep's fill the rest.
     assert_eq!(kept.values().filter(|cell| cell["status"] == "changed").count(), 10);
     // Another definition's results are replaced, not joined.
-    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"));
+    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"), false);
     assert_eq!(
-        super::Results::new(&digests, &cells(0..5, "unchanged")).with(other).projections["a"]
+        super::Results::new(&digests, &cells(0..5, "unchanged"), false)
+            .with(other)
+            .projections["a"]
             .cells
             .len(),
         1
@@ -2015,6 +2289,33 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
     assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
     // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
     assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
+    // Rare because changes seldom touch it, not because the changes that do seldom change it: its note says both.
+    let note_of = |changed: usize, of: usize, touching: usize, window: usize| {
+        let rare = tally("p", &cells("p", changed, of), touch(touching, window));
+        assert_eq!(rare.signal, Signal::Rare);
+        super::signal::note(&rare).unwrap()
+    };
+    assert_eq!(
+        note_of(18, 18, 18, 296),
+        "changes on every change to its files, and only 18 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(5, 5, 8, 296),
+        "changed on every one of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(3, 5, 8, 296),
+        "changed on 3 of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    // Rare among the changes that touch it too, it says so as before.
+    assert_eq!(
+        note_of(1, 5, 49, 475),
+        "changes only on a few changes, sampled from the 49 of 475 that touched its files, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(1, 5, 5, 5),
+        "changes only on a few changes, likely the structural ones: worth a look"
+    );
     let unknown = tally("p", &cells("p", 2, 2), touch(4, 10));
     assert_eq!(unknown.signal, Signal::Unknown);
     assert_eq!(
@@ -2518,7 +2819,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::signal::note(&missed)
     );
     let row = json!({"projection": "p"});
-    let advice = super::wording::advice(&[(&row, Some(missed))]);
+    let advice = super::advice::advice(&[(&row, Some(missed))]);
     assert!(
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
@@ -2547,7 +2848,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
         1
     );
-    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    let advice = super::advice::advice(&[(&row, Some(failed))]);
     assert!(
         advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
         "{advice}"
@@ -2782,10 +3083,13 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
         .collect();
     let declared = crate::runtime::definition_scope(definition).expect("a scoped proposal");
     let scope = crate::runtime::scope::expand(&declared, &files);
+    // Git's own spelling of its directory: on Windows the canonical root is a verbatim path (`\\?\C:\…`), which Git
+    // doesn't take as a repository.
+    let directory = output(&["rev-parse", "--absolute-git-dir"]).trim().to_owned();
     let request = json!({
         "protocolVersion": 0,
         "projection": {"id": definition["id"], "definition": definition},
-        "repository": {"mode": "git-objects", "git": {"directory": root.join(".git"), "tree": tree}, "scope": scope, "declaredScope": declared},
+        "repository": {"mode": "git-objects", "git": {"directory": directory, "tree": tree}, "scope": scope, "declaredScope": declared},
     });
     let cx = projections_extractor_sdk::Context::new("aspire-app-model", request).unwrap();
     let extraction = projections_extractor_catalog::collect("aspire-app-model", &cx).unwrap();
@@ -2933,7 +3237,7 @@ fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
     let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
     // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
-    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")], false);
     assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
     // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
     let mut first = first;
@@ -2946,7 +3250,36 @@ fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     let kept = super::results::latest_at(&path).unwrap();
     assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
     // A later sweep that tried one replaces what it says of that one only, in its own project.
-    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")], false));
     assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
     assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
+}
+
+#[test]
+fn kept_results_remember_which_blocked_candidates_an_offline_sweep_found() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "dotnet build failed"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Swept offline, a network need may be why they failed; `adopt` reads that from the kept results.
+    let offline = super::Results::new(&[], &[failed("dotnet-di"), failed("dotnet-public-api")], true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &offline).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept, offline, "read back as they were");
+    assert!(kept.blocked_offline_here("dotnet-di") && kept.blocked_offline_here("dotnet-public-api"));
+    let online = super::Results::new(&[], &[failed("dotnet-di")], false);
+    super::results::keep_at(&path, &online).unwrap();
+    assert_eq!(super::results::latest_at(&path), Some(online), "an online sweep's too");
+    // A later online sweep that finds one blocked again replaces its mode, and leaves the other's.
+    let merged = kept.with(super::Results::new(&[], &[failed("dotnet-di")], false));
+    assert!(!merged.blocked_offline_here("dotnet-di"));
+    assert!(merged.blocked_offline_here("dotnet-public-api"));
+    // One no longer blocked is neither.
+    let merged = merged.with(super::Results::new(&[], &[ran("dotnet-public-api")], true));
+    assert!(!merged.blocked_offline_here("dotnet-public-api"));
+    // A file from before the mode was kept has none: its candidates count as found online.
+    let older = json!({"format": "projections.sweep-results", "version": 0, "cliVersion": super::results::cli_version(),
+        "projections": {}, "blocked": {"": {"dotnet-di": "dotnet build failed"}}});
+    std::fs::write(&path, older.to_string()).unwrap();
+    assert!(super::results::latest_at(&path).is_some_and(|older| !older.blocked_offline_here("dotnet-di")));
 }

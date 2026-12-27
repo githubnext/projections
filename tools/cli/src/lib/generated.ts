@@ -116,7 +116,7 @@ export const generators: Generator[] = [
   {
     name: 'sdkgen',
     description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust and .NET SDKs, the protocol's and domain schemas' types (Go's protocol structs, the Rust SDK's schema module, the Python module's TypedDicts, C# classes), and the concept table in the extractor contract",
+      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust, .NET and Java SDKs, the protocol's and domain schemas' types (Go's structs, Rust's schema module, Python's TypedDicts, C# classes, Java records over JSON), and the concept table in the extractor contract",
     outputs: [
       'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
@@ -141,6 +141,12 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/EfCoreFacts.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/ApiFacts.cs',
       'packages/extractors/dotnet-support/helper/FactKinds.cs',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Contract.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Messages.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/TokenWeights.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/*.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/*.java',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator
@@ -291,6 +297,25 @@ export const generators: Generator[] = [
     check: {
       mode: 'script',
       commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications']}],
+    },
+    needs: ['rust'],
+    fix: true,
+  },
+  {
+    name: 'python-identifiers',
+    description:
+      "The Python library's table of an import name's letters and digits (projections_python/api/_identifiers.py), from the pinned Rust toolchain's char::is_alphabetic and char::is_alphanumeric",
+    outputs: ['packages/extractors/sdk-python/python/projections_python/api/_identifiers.py'],
+    inputs: ['rust-toolchain.toml', 'packages/extractors/python-api/tests/identifiers.rs'],
+    generate: [
+      {
+        argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers'],
+        env: {UPDATE_IDENTIFIERS: '1'},
+      },
+    ],
+    check: {
+      mode: 'script',
+      commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers']}],
     },
     needs: ['rust'],
     fix: true,

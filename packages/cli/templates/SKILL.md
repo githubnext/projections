@@ -266,8 +266,9 @@ adopt.
    repository code and needs `--trust`: ask before passing it; or `timedOut`
    when its extraction timed out on 3 consecutive revisions, so the sweep
    skipped the rest and says how many in `skipped`; one that failed the same
-   way on 3 consecutive revisions has the rest skipped too, each skipped cell
-   saying why); and the last, `summary`,
+   way on 3 consecutive revisions, or whose comparisons did on 3 consecutive
+   changes, has the rest skipped too, each skipped cell saying why); and the
+   last, `summary`,
    is the whole result, as `--json` prints it, with ready rows best first. A
    timed-out projection isn't quiet: it showed nothing because it never
    finished, so raise its `execution.timeoutMs` or leave it out. Each ready
@@ -507,8 +508,11 @@ compared and what you couldn't verify.
 
 ## Extractor
 
-The extractor reads one JSON request on stdin and writes one extraction on
-stdout; stderr is for diagnostics. It runs as argv (no shell) from the
+The extractor reads one JSON request on stdin and publishes one extraction to
+the file the request names in `result.file`: write `<file>.tmp`, close it, then
+rename it to `file`, once (without `result`, write it to stdout). The SDKs do
+this for you, so stdout is free for any output; diagnostics go to stderr (the
+SDKs' `log`). It runs as argv (no shell) from the
 definition's project (the directory holding its `.github/projections`; the
 repository root unless it is a nested project), with this repository's own
 toolchain: Projections never installs anything. Every path in the definition
@@ -518,7 +522,8 @@ toolchain: Projections never installs anything. Every path in the definition
 {"protocolVersion": 0, "projection": {"id": "...", "definition": {}},
  "repository": {"mode": "in-place", "root": "/abs/examined/revision", "project": "",
                 "revision": {"kind": "commit", "ref": "..."}, "checkout": "/abs/where/dependencies/are"},
- "capabilities": {"trusted": true, "network": false}}
+ "capabilities": {"trusted": true, "network": false},
+ "result": {"file": "/abs/private/extraction.json", "maxBytes": 67108864}}
 ```
 
 Read the examined revision under `repository.root`, the project's files in its
@@ -583,9 +588,10 @@ installs that commit's own, as CI would:
 Without it, other commits borrow the working tree's dependencies and are
 labelled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
-own packages when its JavaScript lockfile differs: with `--trust`, the runner
-installs them with scripts disabled (`npm ci --ignore-scripts` or the package
-manager's equivalent), and a failed install is a limitation that borrows the
+own packages when its JavaScript lockfile differs: with `--trust` and
+`--remote` (the install may download from the registry), the runner installs
+them with scripts disabled (`npm ci --ignore-scripts` or the package manager's
+equivalent), and a failed or refused install is a limitation that borrows the
 working tree's instead. Declare prepare steps when the install needs its
 scripts or a build. When the environment declares steps other projections
 need, name the ones this one does in `execution.prepare` (`["install"]`), and
@@ -651,7 +657,9 @@ a manifest the revision predates), check it before reading it:
 `subjectMatches` for a glob. If none of the anchors you checked exists, return
 no items. `result()` then writes `presence: "absent"` with the path in
 `missingInputs`, and hosts show the subject as added or removed rather than
-empty. Don't fail, and don't return a bare empty extraction.
+empty. Don't fail, and don't return a bare empty extraction. When one of them
+exists, such as a fallback location checked after the usual one, the extraction
+is `present` and the others aren't listed as missing.
 
 In other languages, write the JSON above, with `"presence": "absent"` and the
 missing path in `missingInputs` when the subject doesn't exist.
@@ -725,7 +733,7 @@ missing path in `missingInputs` when the subject doesn't exist.
 - Fail loudly (nonzero exit, a message on stderr). Never print an empty
   extraction to hide an error.
 - Limits: 30 s by default (`execution.timeoutMs`, up to 3600000), 64 MiB of
-  stdout (`execution.maxOutputBytes`, up to 134217728) and 50000 entities
+  extraction (`execution.maxOutputBytes`, up to 134217728; `result.maxBytes`) and 50000 entities
   (`execution.maxEntities`, up to 250000); stderr is unlimited. Declare what it reads in `execution.scope`, so other
   revisions check out only that (`--workspace sparse`): seconds, not minutes.
 - When it may read anywhere but what changes it usually lives in a few places,

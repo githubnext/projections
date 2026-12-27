@@ -35,6 +35,16 @@ declarations out, are stages it adds in a small custom extractor; see
   extraction reads (on Linux SwiftPM can't emit one for the test modules it
   synthesizes), the extraction uses them and records the failure as a warning.
   Importing `symbolGraphPath` needs no trust.
+- A build that fails is reported by its compiler errors (`swift-api`'s
+  `build.rs`): how many distinct located errors the compiler wrote and where the
+  first is, at its file when that is in the project, read from all SwiftPM said,
+  colors and its progress on the same line removed. The first error is in the
+  extractor's words (decision 0034): `no such module <name>` with a hint for a
+  missing module whose name is a Swift identifier, else `a compiler error`; the
+  compiler's text stays in the log. SwiftPM writes each failed compiler command
+  line after the errors, longer than the end of a tool's output a failure keeps,
+  so that end is only `error: Build failed`. All it said goes to the run's log
+  whole.
 - Symbol graph format 0.x; another major version fails rather than being
   misread.
 
@@ -52,6 +62,37 @@ make their requirement non-`abstract`. `conformsTo` and `inheritsFrom` become
 fallback name for types outside the selected modules. Extension block symbols
 (`swift.extension`) of types outside the graph are `extension` entities holding
 the conformances and members they add.
+
+Before that, the re-exports stage (`swift-api`'s `reexported.rs`) leaves out
+what a module re-exports from outside the package. A symbol is the package's
+when the module that declares it, read from its precise identifier as Swift
+demangles it (the module of the innermost extension it's in, a constrained
+extension's included, else the one the identifier starts in), is one of the
+package's. When the identifier doesn't say (an extension block of conformances
+alone, a C declaration, an identifier Swift's demangler wouldn't read), it's the
+package's when the compiler located it in one of the project's files (`files()`;
+under the package's directory when it was dumped here, else at any directory,
+for graphs generated elsewhere). A member of one of the package's symbols is the
+package's too, as an implicit `init(rawValue:)` is, unless its identifier names
+another module. The package's modules are every graph's when they were dumped
+(`dump-symbol-graph` writes none for dependencies); imported graphs can include
+dependencies' (`swift build -emit-symbol-graph` writes them all), so theirs are
+the modules read and those that declare something located in the package's files
+(the project's under `packagePath`, never another package's beside it),
+whichever graph holds it, or, for graphs imported without the package's sources
+(no Swift file but manifests there), every graph's, with every location counting
+as the package's. Everything else is left out: on Linux,
+`@_exported import FoundationNetworking` puts all of `FoundationNetworking` in
+the module's graph, and a source-built dependency's module comes with locations
+in its checkout. The package's members of a type left out move to a synthesized
+extension block of that type, as the compiler writes them for a module it
+doesn't re-export, with the conformances it adds to protocols of the package
+(one it adds to a protocol outside the package can't be told from the type's
+own, so it goes with the type). Its default implementation of a requirement left
+out is a declaration of its own. Each module left out is a `re-export` entity
+(`swift:Facade/import FoundationNetworking`, `source` the module), as
+`rust-public-api` and `python-public-api` draw another package's re-exports,
+including one that holds only extensions.
 
 Declarations that share a path share an ID and form a single entity. This
 includes overloads, a static and an instance property with the same name, and
@@ -82,7 +123,7 @@ Declarations a package marks as its own by convention, though `public` (a
 leading underscore, as the standard library does, or a naming of your own), are
 API to the built-in. Leave them out with a stage of your own before
 `declarations`, which removes their symbols from the graphs. The extension is a
-custom extractor: a small Rust program that runs the library's `main` with the
+custom extractor: a small Rust program that runs the library's `run` with the
 default composition and your stage. It draws every other declaration the
 built-in draws, under the same IDs:
 
@@ -94,7 +135,7 @@ fn main() -> std::process::ExitCode {
         retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
         Ok(())
     });
-    projections_extractor_swift_api::main(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
+    projections_extractor_swift_api::run(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored]))
 }
 ```
 
@@ -130,9 +171,17 @@ path: the same property, subscript, typealias and method in differently
 constrained extensions (`Sources/Repro/Repro.swift` is the package from #290),
 generic methods and subscripts with their own `where` clauses, static and
 instance properties, overloads, and members of constrained extensions of
-`Array`. `package.symbols` holds its graphs, made the same way. `tests/swift.rs`
-imports both fixtures' graphs, check that the Engine accepts every extraction,
-and compare `after` with `after.expected.json` and the package with
+`Array`. `package.symbols` holds its graphs, made the same way.
+`tests/fixtures/reexports/package` re-exports a module of its own (`Core`), two
+of a path dependency's (`DepKit`, and `DateExtras`, which only extends `Date`,
+in `tests/fixtures/reexports-dependency`, outside the project) and, on Linux,
+`FoundationNetworking`, and extends their types. `package.symbols` holds the
+graphs Swift 6.4.1's `swift package dump-symbol-graph` wrote for it and, as
+`swift build -emit-symbol-graph` would add, for the dependency's `DepKit`, on
+Linux (Ubuntu 24.04), with the absolute directories replaced by `/fixtures/...`
+and `FoundationNetworking` cut to a few declarations. `tests/swift.rs` imports
+the fixtures' graphs, check that the Engine accepts every extraction, and
+compare `after` with `after.expected.json` and each package with its
 `package.expected.json`. They also use a stand-in toolchain to check the
 commands the extractor runs. Regenerate the golden files with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-swift-public-api`.

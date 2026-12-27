@@ -74,16 +74,16 @@ impl Runner {
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
         // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
-        // nothing the key holds.
+        // nothing the key holds. One that holds the extractor fixed runs over them ([`Runner::may_lend`]).
         let cacheable = self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit());
         let key = (cacheable && !self.may_lend(examined, program, definition)?)
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
-        // environment file, so it doesn't stand for a run with another one.
+        // environment file, so it doesn't stand for a run with another one, nor for one that holds the extractor fixed.
         let mut unprojected = None;
-        if examined.is_commit() && self.same_environment(examined, program)? {
+        if self.ci_may_stand_for(examined, program, definition)? {
             match self.artifacts.find(
                 self,
                 examined.repository["commit"].as_str().unwrap_or_default(),
@@ -152,7 +152,7 @@ impl Runner {
             (Some(store), false) => store.snapshot_file().unwrap_or(None),
             _ => None,
         };
-        let mut request = self.placed_request(definition, &placement);
+        let mut request = self.placed_request(definition, &mut placement)?;
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
@@ -240,36 +240,6 @@ impl Runner {
         if let Some(store) = self.generation_store(definition) {
             let _ = store.harvest(&document["extraction"], source);
         }
-    }
-
-    /// The request for an extractor placed by [`Runner::place`].
-    pub(super) fn placed_request(&self, definition: &Value, placement: &Placement) -> Value {
-        let revision = self.current.lock().expect("revision lock").clone();
-        let mut repository = json!({"mode": placement.mode, "revision": revision, "project": crate::project::prefix()});
-        if let Some(root) = &placement.root {
-            repository["root"] = json!(root);
-        }
-        if let Some((directory, tree)) = &placement.git {
-            repository["git"] = json!({"directory": directory, "tree": tree});
-        }
-        if let Some(checkout) = &placement.checkout
-            && let Ok(checkout) = projections_extractor_sdk::canonical(checkout)
-        {
-            repository["checkout"] = json!(checkout);
-        }
-        if let Some(scope) = &placement.scope {
-            repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
-            // A glob that matches nothing here drops out of `scope`, so the SDKs check anchors against it as declared.
-            if let Some(declared) =
-                super::effective_scope(definition).filter(|declared| declared.iter().any(|path| super::scope::is_glob(path)))
-            {
-                repository["declaredScope"] = json!(declared);
-            }
-        }
-        placement.describe_files(&mut repository);
-        json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
-            "repository":repository,
-            "capabilities":{"trusted":self.trust,"network":crate::network::declared::allowed(self, definition, self.isolation.is_some())}})
     }
 
     /// Runs an extractor command on the examined revision `root` with the

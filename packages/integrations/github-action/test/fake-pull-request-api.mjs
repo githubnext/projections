@@ -62,11 +62,15 @@ export function filesOf(directory, prefix = '') {
   })
 }
 
+// A run as GitHub's API gives it: without its artifacts, and with the attempt it is on, which GitHub always says (the
+// first, when the run says none).
+const served = ({artifacts, ...run}) => ({run_attempt: 1, ...run})
+
 const gitBlobSha = bytes => createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex')
 
 /**
  * The fake API for `repository`. `state` holds what it serves, and tests change it between runs: `runs` (workflow
- * runs, each with its `artifacts`: `{id, name, directory}`), `commits` (sha → parents), `files` (a commit's sha →
+ * runs, each with its `artifacts`: `{id, name, directory}`, and its `run_attempt`, 1 when it has none), `commits` (sha → parents), `files` (a commit's sha →
  * its files, path → contents, served raw), `trees` (a commit's sha → its tree's, for the Git database), `pulls` (number → pull request), `comments` (issue comments), and the Git
  * database's `refs`. `onRequest(response)` runs once a request is handled and before its response is sent, so a client
  * that has the response finds what the request changed.
@@ -118,8 +122,7 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
     if (request.method === 'GET' && (match = /^\/actions\/runs\/(\d+)$/u.exec(route))) {
       const run = state.runs.find(value => value.id === Number(match[1]))
       if (!run) return reply(404)
-      const {artifacts, ...rest} = run
-      return reply(200, {repository: {full_name: repository}, ...rest})
+      return reply(200, {repository: {full_name: repository}, ...served(run)})
     }
     if (request.method === 'GET' && (match = /^\/actions\/runs\/(\d+)\/artifacts$/u.exec(route))) {
       const run = state.runs.find(value => value.id === Number(match[1]))
@@ -133,21 +136,50 @@ export async function fakeGitHub(repository, {onRequest} = {}) {
       return response.end()
     }
     if (request.method === 'GET' && (match = /^\/actions\/workflows\/(\d+)\/runs$/u.exec(route))) {
+      // Each filter the query gives: the head commit, the event, the head branch and when it was made (`>=`), newest first,
+      // a page at a time.
+      const filters = {head_sha: 'head_sha', event: 'event', branch: 'head_branch'}
+      const created = /^>=(.+)$/u.exec(url.searchParams.get('created') ?? '')?.[1]
+      const perPage = Number(url.searchParams.get('per_page') ?? Infinity)
+      const page = Number(url.searchParams.get('page') ?? 1)
       const runs = state.runs
         .filter(
           run =>
             run.workflow_id === Number(match[1]) &&
-            run.head_sha === url.searchParams.get('head_sha') &&
-            run.event === url.searchParams.get('event'),
+            Object.entries(filters).every(([name, field]) => !url.searchParams.has(name) || run[field] === url.searchParams.get(name)) &&
+            (!created || !run.created_at || Date.parse(run.created_at) >= Date.parse(created)),
         )
-        .map(({artifacts, ...run}) => run)
+        .toSorted((a, b) => b.id - a.id)
+        .slice((page - 1) * perPage, page * perPage)
+        .map(served)
       return reply(200, {total_count: runs.length, workflow_runs: runs})
     }
     if (request.method === 'GET' && route === '/actions/runs') {
       const runs = state.runs
         .filter(run => run.head_sha === url.searchParams.get('head_sha') && run.event === url.searchParams.get('event'))
-        .map(({artifacts, ...run}) => run)
+        .map(served)
       return reply(200, {total_count: runs.length, workflow_runs: runs})
+    }
+    if (request.method === 'GET' && (match = /^\/compare\/(\w+)\.\.\.(\w+)$/u.exec(route))) {
+      // How the head commit relates to the base, through the commits' parents.
+      const reaches = (from, to) => {
+        const seen = new Set()
+        const queue = [from]
+        while (queue.length) {
+          const at = queue.shift()
+          if (at === to) return true
+          if (seen.has(at)) continue
+          seen.add(at)
+          queue.push(...(state.commits.get(at) ?? []))
+        }
+        return false
+      }
+      const [, from, to] = match
+      if (!state.commits.has(from) || !state.commits.has(to)) return reply(404)
+      let status = 'diverged'
+      if (reaches(to, from)) status = 'ahead'
+      else if (reaches(from, to)) status = 'behind'
+      return reply(200, {status})
     }
     if (request.method === 'GET' && (match = /^\/commits\/(\w+)$/u.exec(route))) {
       const parents = state.commits.get(match[1])
@@ -244,7 +276,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [stateFile, repository, setupFile] = process.argv.slice(2)
   if (!setupFile) throw new Error('Usage: fake-pull-request-api.mjs STATE_FILE OWNER/NAME SETUP_FILE')
   const setup = JSON.parse(readFileSync(setupFile, 'utf8'))
-  const save = served => writeState(stateFile, {comments: served.state.comments, refs: Object.fromEntries(served.state.refs)})
+  const save = fake => writeState(stateFile, {comments: fake.state.comments, refs: Object.fromEntries(fake.state.refs)})
   const api = await fakeGitHub(repository, {onRequest: () => save(api)})
   api.state.runs.push(...setup.runs)
   for (const [sha, parents] of Object.entries(setup.commits ?? {})) api.state.commits.set(sha, parents)

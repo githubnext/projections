@@ -1,8 +1,8 @@
 ---
 id: '0077'
 title: A propagated difference stays visible, attributed to its cause, without counting as a change
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
 supersedes: []
 superseded_by: []
@@ -27,13 +27,13 @@ keywords:
 paths:
   - docs/contracts/extractions.md
   - docs/contracts/comparisons.md
-  - docs/design/proposals/propagated-values.md
+  - docs/design/propagated-values.md
   - "packages/engine/**"
   - "packages/schemas/**"
   - "packages/extractors/kubernetes/**"
   - "packages/renderers/**"
 links:
-  - docs/design/proposals/propagated-values.md
+  - docs/design/propagated-values.md
   - "https://github.com/githubnext/projections/pull/1616"
 ---
 

@@ -1,41 +1,39 @@
-# Proposal: propagated values
+# Propagated values
 
-Status: **proposed, for the owner's review.** Nothing here is implemented. The
-decision it would record is the proposed
-[decision 0077](../../../.decisions/0077-propagated-values.md). It builds on
-presentation data, decision 0074 in
-[#1616](https://github.com/githubnext/projections/pull/1616).
+Status: **accepted; not implemented.** It records
+[decision 0077](../../.decisions/0077-propagated-values.md), and builds on
+presentation data, [decision 0074](../../.decisions/0074-presentation-data.md).
 
 Some values change only because something else changed. A Helm pod template's
 `checksum/config` annotation changes when its ConfigMap does. A chart label
-changes on every resource when the chart's version does. This proposal keeps
-those differences visible and says what caused them, without counting them as
-changes of their own.
+changes on every resource when the chart's version does. This design keeps those
+differences visible and says what caused them, without counting them as changes
+of their own.
 
 ## Settled decisions this touches
 
-- [0004](../../../.decisions/0004-one-engine.md): the Engine supplies the same
+- [0004](../../.decisions/0004-one-engine.md): the Engine supplies the same
   semantics to native and Wasm hosts. Propagated values are judged there.
-- [0005](../../../.decisions/0005-separate-layers.md): extractors declare facts,
+- [0005](../../.decisions/0005-separate-layers.md): extractors declare facts,
   the Engine judges them, and renderers and hosts show the result. The Engine
   attributes a propagated difference; renderers only word it.
-- [0012](../../../.decisions/0012-additive-schemas.md): the new extraction and
+- [0012](../../.decisions/0012-additive-schemas.md): the new extraction and
   comparison fields are optional and additive.
-- [0021](../../../.decisions/0021-built-ins-from-public-parts.md): the Helm
+- [0021](../../.decisions/0021-built-ins-from-public-parts.md): the Helm
   built-in stays a composition of public parts.
-- [0043](../../../.decisions/0043-public-api-fidelity.md): `contract.printed` is
-  a compatibility fact, so it is never presentation or propagated.
-- [0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md):
-  a cause names items in the same extraction, never another extractor's output.
-- [0046](../../../.decisions/0046-layout-from-meaning.md): layout follows
+- [0043](../../.decisions/0043-public-api-fidelity.md): `contract.printed` is a
+  compatibility fact, so it is never presentation or propagated.
+- [0045](../../.decisions/0045-extractions-combine-within-one-extractor.md): a
+  cause names items in the same extraction, never another extractor's output.
+- [0046](../../.decisions/0046-layout-from-meaning.md): layout follows
   extraction meaning, not saved positions.
-- [0074](../../../.decisions/0074-presentation-data.md), presentation data:
+- [0074](../../.decisions/0074-presentation-data.md), presentation data:
   propagated values share its Engine path and stay a separate concept.
 - Proposed 0083, volatile, generated, propagated and presentation values are
   peers ([#1873](https://github.com/githubnext/projections/pull/1873)): it
   records how the four kinds relate, and #1873 adds the canonical special values
-  page, `docs/concepts/special-values.md`. This proposal doesn't restate or add
-  a second one.
+  page, `docs/concepts/special-values.md`. This design doesn't restate or add a
+  second one.
 
 ## The problem
 
@@ -57,7 +55,7 @@ record that they are peers is decision 0083,
 `.decisions/0083-special-values-are-peers.md`, and the canonical page is
 `docs/concepts/special-values.md`, both proposed in
 [#1873](https://github.com/githubnext/projections/pull/1873). This section and
-the table below are this proposal's own summary of them. Whichever of #1660 and
+the table below are this design's own summary of them. Whichever of #1660 and
 #1873 merges second turns these into links.
 
 **Volatile.** By the nature of the system under inspection, the value can simply
@@ -97,16 +95,16 @@ the system's own behavior, the other about a model's writing.
 ### A known mismatch in the shipped contract
 
 The shipped contract doesn't match the concepts above for generated values. In
-[`extractions.md`](../../contracts/extractions.md#generated-values), a generated
+[`extractions.md`](../contracts/extractions.md#generated-values), a generated
 value is a `volatile` declaration with `"generated": true`. It is defined as
 "something an extractor produced from an identifiable input, such as an
 LLM-written summary", which is broader than a language model's output.
-[`generated-values.md`](../generated-values.md) also describes it as volatile
-with "a different kind of tolerance". This proposal doesn't change that wire
-format. [#1873](https://github.com/githubnext/projections/pull/1873) would split
-it: proposed 0083 has each kind declared in its own list. The table below
-describes the concepts, not how the wire format nests them. If 0083 is accepted,
-a comparison lists generated values under `generated` rather than `varied`.
+[`generated-values.md`](generated-values.md) also describes it as volatile with
+"a different kind of tolerance". This design doesn't change that wire format.
+[#1873](https://github.com/githubnext/projections/pull/1873) would split it:
+proposed 0083 has each kind declared in its own list. The table below describes
+the concepts, not how the wire format nests them. If 0083 is accepted, a
+comparison lists generated values under `generated` rather than `varied`.
 
 ## Side by side
 
@@ -261,7 +259,7 @@ Considered and set aside:
   so "a dependent package" would read two ways.
 - **computed**: too broad. Nearly every extracted value is computed.
 
-## Proposal
+## Design
 
 ### 1. Declaration
 
@@ -521,8 +519,8 @@ that differ on every render are unchanged.
 
 ## Future candidates, not declarations
 
-Helm is the only built-in use this proposal would add. These are possibilities
-to investigate later, checked against the decision test. Before declaring any of
+Helm is the only built-in use this design adds. These are possibilities to
+investigate later, checked against the decision test. Before declaring any of
 them, show the computation is a fixed rule with pinned tools, that its inputs
 are named in the same extraction, and that a change with the same inputs would
 be a tool bug.
@@ -547,7 +545,7 @@ be a tool bug.
 
 The list doesn't declare these paths or commit to supporting these ecosystems.
 
-## Open for the owner
+## Decided and still open
 
 Decided by the owner on December 26:
 

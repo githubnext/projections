@@ -70,9 +70,18 @@ keeps by itself drifts, so the kit, which every status passes through, holds it.
   dependencies graph leads a source change with its warning icon
   (`New source host and patch upgrade`), and infrastructure joins a move as an
   action (`Move and replace`).
-- A table's Change column widens for the longest string rather than wrapping it;
-  a status in a holder that grows (a relationship row) wraps between its words
-  beside its icon; a footer strip keeps one line.
+- Where the string goes when it is long depends on its holder:
+  - A table's Change column widens for the longest string rather than wrapping
+    it.
+  - A status in a holder that grows (a relationship row) wraps between its words
+    beside its icon.
+  - An HTML card's footer strip (`ChangeFooter`, as `EntityCard` draws it) keeps
+    one line, its string ending in an ellipsis with the whole status as its
+    tooltip.
+  - A graph card whose status fits (`statusFit: 'fit'`, as the dependencies
+    graph's does) widens up to the widest card, then wraps its string between
+    words beside its icon, its footer growing for the second line, rather than
+    cutting it.
 - The renderer checks read a status word in any case, since a joined string
   continues in lower case.
 

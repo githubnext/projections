@@ -41,6 +41,16 @@ class ToolsTest < Minitest::Test
     assert_includes error.message, "set execution.maxOutputBytes to at least 3"
   end
 
+  def test_a_tool_whose_child_writes_past_the_most_anything_reads_fails_rather_than_waiting
+    child = "loop { $stdout.write(\"x\" * 65_536) }"
+    program, arguments = Fixtures.ruby("Process.wait(spawn(RbConfig.ruby, \"-e\", #{child.dump}))")
+
+    error = Timeout.timeout(120) do
+      assert_raises(Projections::ToolOutputTooLargeError) { Fixtures.request(@root).run(program, arguments) }
+    end
+    assert_nil error.written
+  end
+
   def test_a_tool_named_without_a_path_is_found_on_the_tool_environments_path
     error = assert_raises(Projections::ToolNotStartedError) do
       Fixtures.request(@root).run("projections-no-such-tool", purpose: "Listing the gems")

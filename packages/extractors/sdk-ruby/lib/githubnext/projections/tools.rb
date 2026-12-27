@@ -328,8 +328,12 @@ module GitHubNext
         [stdin_read, stdout_write, stderr_write].each(&:close)
         threads = [Thread.new { write(stdin_write, data) }, Thread.new { read_end(stderr_read) }]
         output = read_bounded(stdout_read, limit)
-        # Past the most anything reads, stop the tool rather than wait on a full pipe.
-        Process.kill(:KILL, pid) if output[:counted] > MAX_STDOUT
+        if output[:counted] > MAX_STDOUT
+          # Past the most anything reads, stop the tool rather than wait on a full pipe, and close the pipe: a child the
+          # tool started, still writing to it (and holding stderr), stops on a broken pipe rather than waiting forever.
+          Process.kill(:KILL, pid)
+          stdout_read.close
+        end
         _, status = Process.wait2(pid)
         threads.first.join
         ending = threads.last.value

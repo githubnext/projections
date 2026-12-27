@@ -3,6 +3,7 @@
 require "minitest/autorun"
 require "rbconfig"
 require "stringio"
+require "timeout"
 require "tmpdir"
 require "githubnext/projections"
 

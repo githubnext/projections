@@ -75,6 +75,10 @@ leads the summary with it
 - `Domains`: each domain schema's kinds, what their `data` holds, and a factory
   per kind
   (`Domains::Database.column(id, label, Domains::Database::ColumnData.new(type: "integer"))`).
+- `Written`: an `api/v0` declaration's signature and written form, built a
+  fragment at a time so they always agree
+  (`Written.new.push("def", kind: "keyword")`; `signature` and `fragments`), and
+  `Written.text`, the text of the fragments within one structure.
 - `Json`: JSON as the protocol reads it, refusing an object with a member twice
   as the Engine does, and writes it.
 

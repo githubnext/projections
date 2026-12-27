@@ -15,6 +15,12 @@ module GitHubNext
 
           # The facts compatibility rules read about the declaration, in terms every ecosystem shares.
           field :contract, "contract", :Contract
+
+          # The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a
+          # declaration with a written form always has), each pointing into `contract` at the structure it writes: each
+          # structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation:
+          # a difference in it is never a change.
+          field :written, "written", [:WrittenFragment]
         end
 
         # The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false.
@@ -158,7 +164,8 @@ module GitHubNext
           field :type_parameters, "typeParameters", [:TypeParameter]
         end
 
-        # A parameter, in position order.
+        # A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+        # by name.
         class Parameter < Record
           # The parameter's name. Required.
           field :name_, "name", :string, required: true
@@ -207,6 +214,23 @@ module GitHubNext
 
           # The type, as the language writes it. Required.
           field :type, "type", :string, required: true
+        end
+
+        # One fragment of a declaration as its language writes it.
+        class WrittenFragment < Record
+          # Its text, never empty. Required.
+          field :text, "text", :string, required: true
+
+          # The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`,
+          # `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`,
+          # `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer
+          # prefixes it. Absent: none.
+          field :of, "of", :string
+
+          # What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a
+          # `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's
+          # `*`), or a `separator` between two siblings of its structure. Absent: other text.
+          field :kind, "kind", :string
         end
 
         # An `export` entity, its `data` the ExportData given.

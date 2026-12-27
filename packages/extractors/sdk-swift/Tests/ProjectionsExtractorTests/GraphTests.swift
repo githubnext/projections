@@ -3,7 +3,7 @@ import Testing
 @testable import ProjectionsExtractor
 @testable import ProjectionsExtractorTesting
 
-@Suite struct GraphTests {
+@Suite(.watched) struct GraphTests {
     @Test func keepsItemsOnceByIDInOrder() throws {
         var graph = Graph(reserved: ["table"])
         try graph.add(Entity(id: "table:b", kind: "table", label: "B"))

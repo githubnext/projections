@@ -348,11 +348,15 @@ a generated value's basis. Each part is one of:
 ### 3. Comparison
 
 For a matched pair, a path is derived when both versions declare it, each in its
-own extraction and for its own item's kind, and each item carries the basis if
-the declaration names one. This is 0074's rule, not `volatile`'s either-side
-rule. The earlier draft of this proposal used either side. A newer extractor
-could then demote a fact the older extraction counted. The cost is one
-comparison that straddles the change and counts the difference once.
+own extraction and for its own item's kind, with the same `basis` pointer or
+none on both, and each item carries the basis if the declarations name one. If
+only one version names a basis, or they name different pointers, the path
+compares as ordinary data for that pair. This keeps a basis path from being
+skipped on a side where it's ordinary data. This is 0074's rule, not
+`volatile`'s either-side rule. The earlier draft of this proposal used either
+side. A newer extractor could then demote a fact the older extraction counted.
+The cost is one comparison that straddles the change and counts the difference
+once.
 
 When a derived value differs, including when it's on one side only, the change
 lists it in a separate additive `derived` field:
@@ -393,11 +397,12 @@ unchanged, listed, and attributed to that ConfigMap.
 
 The Engine builds one set per pair: the paths whose differences don't count. It
 holds presentation fields, derived paths, and the basis paths of values derived
-on both sides, each tagged with its reason. A basis's own differences are
-reported only through its value's `because`, so they must never make the pair
-`modified`. The code that judges content, decides whether two items have the
-same content, and checks a comparison's integrity skips that set once, for both
-reasons. Then the reason decides what's reported:
+on both sides, each tagged with its reason. A basis path joins the set only when
+both versions use it as the basis of the same derived path. A basis's own
+differences are reported only through its value's `because`, so they must never
+make the pair `modified`. The code that judges content, decides whether two
+items have the same content, and checks a comparison's integrity skips that set
+once, for both reasons. Then the reason decides what's reported:
 
 - presentation: nothing; the change signal is dropped;
 - derived: an entry in `derived`, with `because`.

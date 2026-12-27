@@ -49,7 +49,8 @@ change on its own.
   outside facts the value is computed from. The basis only attributes the change
   ("changed because ConfigMap `shop-config` changed"). It never decides whether
   the difference counts.
-- A path is derived for a matched pair only when both versions declare it.
+- A path is derived for a matched pair only when both versions declare it, with
+  the same basis pointer or none.
 - Comparisons list derived differences in a separate `derived` field, with
   `because` naming the basis parts that changed. Changes-only views fold
   derived-only items into a summary line. Text and agent views list them under

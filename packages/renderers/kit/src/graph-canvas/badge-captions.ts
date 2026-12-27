@@ -3,6 +3,7 @@ import type {CardBadge} from './badges.js'
 
 const text = (badge: CardBadge): string => (typeof badge === 'string' ? badge : badge.text)
 const tone = (badge: CardBadge) => (typeof badge === 'string' ? undefined : badge.tone)
+const field = (badge: CardBadge) => (typeof badge === 'string' ? undefined : badge.field)
 
 /** A card's badges by caption: those before any caption, then each caption's in turn, keyed by the caption's text. */
 function captionSections(badges: readonly CardBadge[]): Map<string, CardBadge[]> {
@@ -41,4 +42,46 @@ export function unionBadges(before: readonly CardBadge[], after: readonly CardBa
     united.push(...current, ...then.filter(badge => !seen.has(text(badge))))
   }
   return united
+}
+
+/** How a badge changed in the diff: one only the after revision has is `added`, one only the before revision has `removed`. */
+export type BadgeChange = 'added' | 'removed' | undefined
+
+/**
+ * A modified card's badges in the diff (`unionBadges`), and how each changed (`changes`, by index). A note is never
+ * marked. Nor is a badge of one of the pair's `presentation` fields (`CardBadge.field`), whose differences are never a
+ * change: of those, only the after revision's are drawn where it has any, else the before revision's, so the diff
+ * shows one revision's values, as it does for a field that didn't change.
+ */
+export function diffBadges(
+  before: readonly CardBadge[],
+  after: readonly CardBadge[],
+  presentation?: ReadonlySet<string>,
+): {badges: CardBadge[]; changes: BadgeChange[]} {
+  const quiet = (badge: CardBadge) => {
+    const shown = field(badge)
+    return shown !== undefined && presentation?.has(shown) === true
+  }
+  const afterFields = new Set(after.filter(quiet).map(field))
+  const badges = unionBadges(
+    before.filter(badge => !quiet(badge) || !afterFields.has(field(badge))),
+    after,
+  )
+  // A badge is its caption and its text: the same words under another caption are another badge.
+  const was = new Set(badgeKeys(before)),
+    now = new Set(badgeKeys(after))
+  const keys = badgeKeys(badges)
+  const changes = badges.map((badge, index): BadgeChange => {
+    const key = keys[index] ?? ''
+    if (tone(badge) === 'note' || quiet(badge)) {
+      return undefined
+    } else if (!was.has(key)) {
+      return 'added'
+    } else if (!now.has(key)) {
+      return 'removed'
+    } else {
+      return undefined
+    }
+  })
+  return {badges, changes}
 }

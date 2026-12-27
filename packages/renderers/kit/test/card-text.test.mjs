@@ -697,6 +697,104 @@ test('sparse metrics sharing a unit retain their field identity and tolerant cha
   assert.match(markup, />21<\/tspan> lines/u)
 })
 
+test('the diff never marks a presentation field shown as a badge, a header number or a detail, folded cards included', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {foldIdenticalChanges} = await import('../dist/index.js')
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const {CardBadges} = await import('../dist/react/graph-canvas/facts.js')
+  // `display` and `size` are presentation in both revisions; `tier` and `lines` are data.
+  const presentation = [{field: 'display'}, {field: 'size'}]
+  const service = (id, display, size, tier) => entity(id, 'service', {data: {display, size, tier, lines: size * 2}})
+  const before = {
+    ...extraction(
+      'graph/v0',
+      ['a', 'b'].map(id => service(id, 'v1', 10, 'gold')),
+    ),
+    presentation,
+  }
+  const after = {
+    ...extraction(
+      'graph/v0',
+      ['a', 'b'].map(id => service(id, 'v2', 12, 'silver')),
+    ),
+    presentation,
+  }
+  const model = comparisonModel(before, after, await compare(before, after))
+  const badges = item => [
+    {text: item.data.display, field: 'display'},
+    {text: item.data.tier, field: 'tier'},
+  ]
+  const badgeMarks = (shown, row) => {
+    const node = {...row, width: 240, height: 80, local: 1}
+    const drawing = {props: {model: shown, badges, badgeGrowth: new Map([[row.id, 40]]), textScale: 1, comparing: true}, diff: true}
+    const markup = renderToStaticMarkup(createElement(CardBadges, {node, drawing}))
+    return [...markup.matchAll(/class="node-badge( (added|removed))?".*?<text[^>]*>([^<]+)</gsu)].map(match => [match[3], match[2] ?? ''])
+  }
+  // A presentation field's badge shows the after revision's value, unmarked; a data field's change is marked.
+  const [row] = model.entities
+  assert.deepEqual(badgeMarks(model, row), [
+    ['v2', ''],
+    ['silver', 'added'],
+    ['gold', 'removed'],
+  ])
+  // Without the declarations, `display` is data: its change is marked as before.
+  const undeclared = {...model, before: {...before, presentation: []}, after: {...after, presentation: []}}
+  assert.deepEqual(
+    badgeMarks(undeclared, row).filter(([, mark]) => mark),
+    [
+      ['v2', 'added'],
+      ['silver', 'added'],
+      ['v1', 'removed'],
+      ['gold', 'removed'],
+    ],
+  )
+  // A card drawn for a group of identical changes holds its members' presentation fields by their kind.
+  const folded = foldIdenticalChanges(model, [{id: 'same', changes: ['a', 'b'], summary: 'Moved to silver'}]).model
+  const card = folded.entities.find(item => item.id.endsWith('same'))
+  assert.deepEqual(badgeMarks(folded, card), [
+    ['v2', ''],
+    ['silver', 'added'],
+    ['gold', 'removed'],
+  ])
+  // A header number showing a presentation field reads as the after revision's, unmarked; a data field's changes.
+  const metrics = item => [
+    {path: '/data/size', unit: 'KB', value: item.data.size},
+    {path: '/data/lines', unit: 'lines', value: item.data.lines},
+  ]
+  const numbers = (shown, local, diff) => {
+    const drawing = {props: {model: shown, metrics, textScale: 1}, kindOf: () => undefined}
+    const text = cardLinesLayout({...row, local, width: 320, height: 60}, row.after, drawing, diff)
+    return renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local}))
+  }
+  const diffed = numbers(model, 1, true)
+  assert.match(diffed, /text-anchor="end">12 KB/u)
+  assert.match(diffed, /pk-svg-was[^>]*>20<\/tspan>.*pk-svg-now[^>]*>24<\/tspan> lines/su)
+  assert.match(numbers(undeclared, 1, true), /pk-svg-was[^>]*>10<\/tspan>/u)
+  // While scrubbing, each revision still shows its own value.
+  assert.match(numbers(model, 0.5, false), />10 KB<.*>12 KB</su)
+  // A detail showing a presentation field reads as the after revision's, with no transition.
+  const detail = item => String(item.data.size)
+  const kindLine = (presented = new Set(['display', 'size'])) =>
+    diffCardText({
+      before: row.before,
+      after: row.after,
+      kind: {text: 'Service'},
+      detail,
+      detailField: 'size',
+      presentation: presented,
+    }).lines.find(line => line.className === 'node-detail')
+  assert.deepEqual(
+    kindLine().spans.map(span => span.text),
+    ['12'],
+  )
+  assert.notDeepEqual(
+    kindLine(new Set()).spans.map(span => span.text),
+    ['12'],
+  )
+})
+
 test('the graph renderer docs list exactly the card icons', () => {
   const docs = readFileSync(new URL('../../../../docs/builtins/renderers/graph/options.md', import.meta.url), 'utf8')
   const listed = /<!-- card-icons -->([\s\S]*?)<!-- end card-icons -->/u.exec(docs)?.[1] ?? ''

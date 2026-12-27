@@ -16,6 +16,7 @@ import type {FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
 import {summarySpans} from './summary.js'
 import {transitionText} from './transition.js'
+import {presented} from '../graph-canvas/presented-facts.js'
 import {cardTextMetrics, cardWidthStep, statusFitMetrics, svgMethodMetrics} from '../constants.js'
 
 /** The kind line of a card that isn't a file's: the kind, its note and its detail per revision. */
@@ -23,8 +24,10 @@ function kindLine(input: DiffCardInput): KindLine {
   const entity = (input.after ?? input.before)!
   const note = [input.kind?.note, entity.confidence === 'inferred' ? 'Inferred' : undefined].filter(Boolean).join(' · ')
   const details = [input.before, input.after].map(side => (side ? input.detail?.(side) : undefined))
-  // A detail one revision of the item has and the other doesn't (a version dropped or pinned again) changed too.
-  const changed = Boolean(input.before && input.after) && details[0] !== details[1]
+  // A detail one revision of the item has and the other doesn't (a version dropped or pinned again) changed too; one
+  // showing a presentation field never does.
+  const quiet = presented(input.detailField, input.presentation)
+  const changed = Boolean(input.before && input.after) && details[0] !== details[1] && !quiet
   return {
     kind: input.kind?.text ?? entity.kind,
     identifier: input.kind?.identifier ?? false,

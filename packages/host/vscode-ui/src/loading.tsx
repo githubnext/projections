@@ -70,8 +70,9 @@ function update() {
   if (still) Object.assign(bit.style, {insetInlineStart: '0', width: '100%', opacity: '0.5'})
   else {
     Object.assign(bit.style, {width: '30%', opacity: '1'})
-    if ('animate' in bit)
+    if ('animate' in bit) {
       bit.animate([{insetInlineStart: '-30%'}, {insetInlineStart: '100%'}], {duration: 1500, iterations: Infinity, easing: 'ease-in-out'})
+    }
   }
 }
 

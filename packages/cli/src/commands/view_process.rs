@@ -104,23 +104,11 @@ pub(super) fn replaces(record: &registry::Record, trust: bool) -> bool {
     (trust && !record.trust) || mismatch(record).is_some()
 }
 
-/// Why the running viewer `record` names can't run this command's extractions: the switch it was started with, or
-/// without, that this command differs on. Its runs take their switches from it, not from the command that asks.
+/// Why the running viewer `record` names can't run this command's extractions ([`registry::Record::mismatch`]).
 fn mismatch(record: &registry::Record) -> Option<String> {
-    let said = |switch: &str, running: bool| {
-        let (it, this) = if running { ("with", "without") } else { ("without", "with") };
-        format!(
-            "The running viewer was started {it} {switch}, and this command runs {this} it: run projections view show {this} it to restart the viewer, or this command {it} it"
-        )
-    };
-    if record.hold_extractor != crate::runtime::hold::held() {
-        return Some(said("--hold-extractor", record.hold_extractor));
-    }
-    (record.offline != crate::network::offline()).then(|| said("--offline", record.offline))
+    record.mismatch()
 }
 
-/// The running viewer `record` names, for a command that uses it as it is: a failure, saying why, when it differs from
-/// this command's switches ([`mismatch`]).
 /// Whether the viewer's tool `tool` extracts, with the switches the viewer was started with, so the command asking
 /// mustn't differ on them: every one but `current_view`, which only says what the viewer shows.
 fn extracts(tool: &str) -> bool {
@@ -139,6 +127,8 @@ pub(super) fn usable(record: registry::Record, tool: &str) -> Result<registry::R
     if extracts(tool) { matching(record) } else { Ok(record) }
 }
 
+/// The running viewer `record` names, for a command that uses it as it is: a failure, saying why, when it differs from
+/// this command's switches ([`mismatch`]).
 fn matching(record: registry::Record) -> Result<registry::Record> {
     match mismatch(&record) {
         Some(mismatch) => bail!("{mismatch}"),

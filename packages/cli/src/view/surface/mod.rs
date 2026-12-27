@@ -76,7 +76,11 @@ impl Views {
             .map_err(|error| error.to_string())?
             && record.pid != std::process::id()
         {
-            return Ok(Some(Target::Remote(record)));
+            // One started with other switches would run this process's extractions with its own.
+            return match record.mismatch() {
+                Some(mismatch) => Err(mismatch),
+                None => Ok(Some(Target::Remote(record))),
+            };
         }
         if !start {
             return Ok(None);

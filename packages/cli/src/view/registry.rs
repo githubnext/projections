@@ -31,6 +31,22 @@ pub struct Record {
 }
 
 impl Record {
+    /// Why this viewer can't run this process's extractions: the switch it was started with, or without, that this
+    /// process differs on (`--hold-extractor`, `--offline`). Its runs take their switches from it, not from whoever
+    /// asks.
+    pub fn mismatch(&self) -> Option<String> {
+        let said = |switch: &str, running: bool| {
+            let (it, this) = if running { ("with", "without") } else { ("without", "with") };
+            format!(
+                "The running viewer was started {it} {switch}, and this command runs {this} it: run projections view show {this} it to restart the viewer, or this command {it} it"
+            )
+        };
+        if self.hold_extractor != crate::runtime::hold::held() {
+            return Some(said("--hold-extractor", self.hold_extractor));
+        }
+        (self.offline != crate::network::offline()).then(|| said("--offline", self.offline))
+    }
+
     pub fn json(&self) -> Value {
         let mut value = json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust});
         if let Some(control) = &self.control {

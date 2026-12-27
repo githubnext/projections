@@ -111,13 +111,19 @@ MF2 messages in `kitMessages`, each a whole sentence.
 - A noun is an argument, not text spliced into English. The kit registers MF2
   functions of its own, under its own namespace as MF2 asks of custom functions:
   `:kit:noun` picks a noun's form for a count by `Intl.PluralRules`, and
-  `:kit:gender` selects on its grammatical gender. Until slice 3 gives nouns
-  more forms, a noun's `{singular, plural}` maps to CLDR's `one` and `other`.
+  `:kit:gender` selects on its grammatical gender. `:kit:noun` also takes a
+  grammatical case (`case=accusative`), for languages whose noun changes with
+  its role in the sentence: German's closed fold says `1 unveränderter Kunde`,
+  but its Hide button `1 unveränderten Kunden ausblenden`. Until slice 3 gives
+  nouns more forms, a noun's `{singular, plural}` maps to CLDR's `one` and
+  `other`, in every case.
 - A status joined from several parts (0076) is joined by a message
-  (`status.joined`), with the list formatted by `Intl.ListFormat`. Its English
-  keeps today's sentence case; other languages keep each part's own case, since
-  lower-casing every part after the first is English's rule (German capitalizes
-  nouns).
+  (`status.joined`). Its English keeps today's text exactly: sentence case, and
+  no serial comma (`Moved, minor upgrade and superseded`), so it doesn't use
+  `Intl.ListFormat('en')`, which adds one. Another language's message may format
+  the list with `Intl.ListFormat` for its own punctuation, and keeps each part's
+  own case, since lower-casing every part after the first is English's rule
+  (German capitalizes nouns).
 - `MountOptions.messages` takes MF2 for the messages with arguments. A
   replacement whose arguments differ from the English is an error in development
   and falls back to the English in production.
@@ -255,27 +261,36 @@ locale; the frames contract and the protocol schema describe `messages`; an
 
 ### 3. Catalog files for definitions
 
-A definition's text is worded by catalog files beside it, keyed by field path:
-`.github/projections/<id>/messages/<locale>.json`.
+A definition's text is worded by catalog files beside it,
+`.github/projections/<id>/messages/<locale>.json`, keyed by field path. A path
+is a JSON Pointer (RFC 6901) into the definition, so a kind or field whose name
+holds `.` or `/` has one key of its own (`/` is written `~1`, and `~` is written
+`~0`); a dotted path couldn't tell kind `a.fields.b`'s field `c` from kind `a`'s
+field `b.fields.c`. Since a pointer starts with `/` and a message ID never does,
+the two kinds of key can't collide in one catalog.
 
 ```json
 {
-  "title": "Flujos de trabajo de CI",
-  "presentation.noun": {"forms": {"one": "flujo de trabajo", "other": "flujos de trabajo"}, "gender": "masculine"},
-  "presentation.kinds.secret.noun": {"forms": {"one": "clave oculta", "other": "claves ocultas"}, "gender": "feminine"},
-  "presentation.kinds.dependency.fields.version.phrase": "requiere"
+  "/title": "Flujos de trabajo de CI",
+  "/presentation/noun": {"forms": {"one": "flujo de trabajo", "other": "flujos de trabajo"}, "gender": "masculine"},
+  "/presentation/kinds/secret/noun": {"forms": {"one": "clave oculta", "other": "claves ocultas"}, "gender": "feminine"},
+  "/presentation/kinds/dependency/fields/version/phrase": "requiere"
 }
 ```
 
-- **Which fields.** Every field of a definition a viewer reads: `title`,
-  `description`, `presentation.noun`, each kind's `noun`, and each field's
-  `phrase`. A path to any other field is an error.
+- **Which fields.** Every field of a definition a viewer reads: `/title`,
+  `/description`, `/presentation/noun`, each kind's `noun`, and each field's
+  `phrase`. A pointer to any other field is an error.
 - **Nouns.** A noun in a catalog has its forms, keyed by CLDR's plural
   categories for that language (`zero`, `one`, `two`, `few`, `many`, `other`;
   `other` is required), and optionally its `gender`, a word the language's
   messages select on (`masculine`, `feminine`, `neuter`, or the language's own).
-  Messages receive a noun whole and choose its form with `:kit:noun` and
-  `:kit:gender` (slice 1), so a renderer never picks a form itself.
+  A language whose nouns change with their case adds `cases`, the same plural
+  forms for each case its messages use, `forms` being the nominative:
+  `{"forms": {"one": "Kunde", "other": "Kunden"}, "cases": {"accusative": {"one": "Kunden", "other": "Kunden"}}, "gender": "masculine"}`.
+  A case a noun doesn't list falls back to `forms`, and the completeness check
+  reports it. Messages receive a noun whole and choose its form with `:kit:noun`
+  and `:kit:gender` (slice 1), so a renderer never picks a form itself.
 - **The definition's own English** stays in `projection.json`: the English
   catalog is derived from it, so a definition with no catalog files is
   unchanged. A definition may also add `messages/en.json` to add forms or a
@@ -289,7 +304,7 @@ A definition's text is worded by catalog files beside it, keyed by field path:
   from being compared, since words never change a comparison.
 
 **Checks.** The definition schema and the CLI's validation accept the folder and
-report unknown paths, nouns without `other`, and MF2 that doesn't parse; the
+report unknown pointers, nouns without `other`, and MF2 that doesn't parse; the
 English catalog derived from a definition matches what viewers show today.
 
 ### 4. Structured messages from the Engine, CLI and SDKs
@@ -315,8 +330,9 @@ English: an ID and its arguments.
   can't drift.
 - **A rule's own message.** A `message` a team writes as a CEL expression is the
   definition's words. It can be translated only through the definition's
-  catalog, keyed by the rule's path, with the violation's fields (`from`, `to`,
-  `entity`, `field`) as its arguments; see [open questions](#open-questions).
+  catalog, keyed by the rule's pointer, with the violation's fields (`from`,
+  `to`, `entity`, `field`) as its arguments; see
+  [open questions](#open-questions).
 - **The PR comment.** The Action words its comment from the structured messages
   in the CLI's JSON, instead of the CLI's text, in the `locale` slice 5 adds;
   the comment's own words move into a catalog of the Action's.

@@ -197,14 +197,14 @@ Readers-first holds automatically for #1360.
 ### SDK surface: the sign-off request
 
 Under 0035, a new SDK concept needs the owner's sign-off. The concept is "a
-presentation declaration", added in all five SDKs next to each SDK's existing
-`Volatile` type. Like `Volatile`, it's a protocol type plus an extraction field,
-generated from the schema, with no builder function. "Generated" covers the
-types only. Each SDK's emitter still needs code: Python's `_extraction.py`
-rejects unknown fields, and Go has its own wire encoder. Each SDK gets a
-round-trip test, and a test that an unset field is omitted. In Rust, a new
-public field on `Extraction` breaks struct literals that list every field. JSON
-stays compatible, but Rust source doesn't, so the changelog calls that out:
+presentation declaration", added in all six extractor SDKs next to each SDK's
+existing `Volatile` type. Like `Volatile`, it's a protocol type plus an
+extraction field, generated from the schema, with no builder function.
+"Generated" covers the types only. Each SDK's emitter still needs code: Python's
+`_extraction.py` rejects unknown fields, and Go has its own wire encoder. Each
+SDK gets a round-trip test, and a test that an unset field is omitted. In Rust,
+a new public field on `Extraction` breaks struct literals that list every field.
+JSON stays compatible, but Rust source doesn't, so the changelog calls that out:
 
 | SDK        | Type                       | Extraction field                          |
 | ---------- | -------------------------- | ----------------------------------------- |
@@ -270,7 +270,7 @@ Once this lands, #1360 rebases onto it:
    - Schema: the extraction field and the data-rule flag.
    - Engine: parse, validate (overlap, ownership and the cap), the union, and
      skips in comparison, integrity and rerun.
-   - SDK types in all five SDKs, and the renderer SDK helper.
+   - SDK types in all six extractor SDKs, and the renderer SDK helper.
    - Kit data rows.
    - Decision 0074, docs and a changelog fragment.
    - A failing-input test for every rule, and for the semantics: a both-sided

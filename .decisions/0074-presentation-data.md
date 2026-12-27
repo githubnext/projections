@@ -51,7 +51,8 @@ as it is, and nothing has to understand it.
 
 A top-level `data` field that holds such a value is **presentation**. The item's
 structured fields stay the semantic source of truth: they are what a comparison
-judges, and a presentation field never adds to or overrides them.
+judges. A presentation value may say more than they do, in its idiom, but that
+never adds to or overrides what the comparison judges.
 
 - A schema declares presentation for the fields it defines, with
   `presentation: true` on the data rule's field.
@@ -98,9 +99,10 @@ can all read it.
   Because a pair's field must be presentation for both versions, these per-side
   checks keep every volatile rule off it.
 - The rerun check never skips presentation.
-- All five SDKs gain a `Presentation` type and the extraction's `presentation`
-  field (0035 sign-off). The renderer SDK gains `presentationFields`, and the
-  kit's generic data rows skip presentation.
+- All six extractor SDKs (Rust, TypeScript, Python, Go, .NET and Java) gain a
+  `Presentation` type and the extraction's `presentation` field (0035 sign-off).
+  The renderer SDK gains `presentationFields`, and the kit's generic data rows
+  skip presentation.
 - `contract.printed`'s one-sided skip is not presentation. A printed change on
   both sides stays an API change (0043).
 - The new extraction field is read before any bundled extractor writes it, so

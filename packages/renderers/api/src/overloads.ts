@@ -33,6 +33,11 @@ export function overloadsOf(signature: string): Overload[] {
   for (const match of signature.matchAll(/\\.|[;\n]\s*|[\s\S]/gu)) {
     const [text] = match
     const character = text[0] ?? ''
+    if (quoted[match.index]) {
+      // A single-quoted string's characters are its value: they open, close and separate nothing.
+      previous = character
+      continue
+    }
     if (quote) {
       if (character === quote) quote = ''
     } else if (character === '"' || character === '`') quote = character
@@ -43,12 +48,7 @@ export function overloadsOf(signature: string): Overload[] {
       // Closes its own bracket, and any generic left open inside it.
       const at = open.findLastIndex(bracket => closers[bracket] === character)
       if (at >= 0) open.length = at
-    } else if (
-      !open.length &&
-      (character === ';' || character === '\n') &&
-      !quoted[match.index] &&
-      match.index + text.length < signature.length
-    ) {
+    } else if (!open.length && (character === ';' || character === '\n') && match.index + text.length < signature.length) {
       overloads.push({text: signature.slice(start, match.index), separator})
       separator = text
       start = match.index + text.length

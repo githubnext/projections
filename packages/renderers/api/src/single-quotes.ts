@@ -48,8 +48,23 @@ function closingQuote(text: string, at: number): number | undefined {
 }
 
 /**
+ * Where the double-quoted or backticked literal a quote at `at` opens closes: the next same quote no backslash escapes,
+ * else the text's end.
+ */
+function closingLiteral(text: string, at: number): number {
+  const quote = text.charAt(at)
+  for (let index = at + 1; index < text.length; index++) {
+    const character = text.charAt(index)
+    if (character === '\\') index++
+    else if (character === quote) return index
+  }
+  return text.length
+}
+
+/**
  * Which of a text's characters are in a single-quoted string, its quotes too (`opensString`): a `,` or `;` there is part
- * of a value (`'a,b'`), not a separator. Brackets are followed only to tell a generic's lifetimes (`<'a, 'b>`) apart.
+ * of a value (`'a,b'`), not a separator. A double-quoted or backticked literal, and a character a backslash escapes, holds
+ * no single-quoted string (`"['a"`). Brackets are followed only to tell a generic's lifetimes (`<'a, 'b>`) apart.
  */
 export function singleQuoted(text: string): boolean[] {
   const inside = Array.from({length: text.length}, () => false)
@@ -60,7 +75,9 @@ export function singleQuoted(text: string): boolean[] {
     if (end !== undefined) {
       inside.fill(true, at, end + 1)
       at = end
-    } else if (character === '<') {
+    } else if (character === '"' || character === '`') at = closingLiteral(text, at)
+    else if (character === '\\') at++
+    else if (character === '<') {
       if (generic.test(text.charAt(at - 1))) open.push(character)
     } else if ('([{'.includes(character)) open.push(character)
     else if (')]}'.includes(character) || (character === '>' && !'-='.includes(text.charAt(at - 1)))) open.pop()

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {plain} from '../../kit/test/markup.mjs'
+import {overloadsOf} from '../node_modules/.cache/test/overloads.js'
 import {Segments} from '../node_modules/.cache/test/runs.js'
 import {signatureLayout, signatureSegments, signatureTokens} from '../node_modules/.cache/test/signature.js'
 import {writtenOverloads} from '../node_modules/.cache/test/written.js'
@@ -265,6 +266,15 @@ test('overloads are merged parameter by parameter, each by its written run', () 
   assert.deepEqual(marks(segments), ['+memo: str = ...'])
   // A separator between two overloads both keep that changes only its text keeps its mark, or the change wouldn't show.
   assert.deepEqual(marks(signatureSegments('f(); g()', 'f()\ng()')), ['-; ', '+\n'])
+})
+
+test("a quoted literal's brackets, quotes and separators never join or split overloads", () => {
+  const split = text => overloadsOf(text).map(overload => overload.text)
+  assert.deepEqual(split(`f(x: str = '"'); g()`), [`f(x: str = '"')`, 'g()'])
+  assert.deepEqual(split("f(): '['; g()"), ["f(): '['", 'g()'])
+  // An apostrophe inside a double-quoted literal opens no single-quoted one.
+  assert.deepEqual(split(`f(x: "['a"): A; f(x: "b']"): B`), [`f(x: "['a"): A`, `f(x: "b']"): B`])
+  assert.deepEqual(split("f(x: Literal['a;b']); g(y: &'a str)"), ["f(x: Literal['a;b'])", "g(y: &'a str)"])
 })
 
 test('without a written form, the token diff still never marks a separator alone', () => {

@@ -27,7 +27,7 @@ defmodule Projections.Reads do
     else
       copy = link_free_root(repository)
 
-      unless MapSet.member?(revision(request), normalized),
+      unless MapSet.member?(Request.revision_set(request), normalized),
         do: raise(not_revision(normalized, relative))
 
       read_copied(copy, normalized, relative, max_bytes)
@@ -72,13 +72,6 @@ defmodule Projections.Reads do
     end
   end
 
-  # The revision's own files, repository-relative: those the extractor may read.
-  defp revision(request) do
-    project = Request.project(request)
-    prefix = if project == "", do: "", else: project <> "/"
-    MapSet.new(Request.files(request), &Paths.normalize(prefix <> &1))
-  end
-
   defp not_revision(normalized, relative) do
     %ExtractorInputError{
       message:
@@ -118,12 +111,18 @@ defmodule Projections.Reads do
 
   # The file read to its end, a chunk past the bound at most: it may grow while it is read.
   defp bounded(path, relative, max_bytes) do
-    {:ok, device} = :file.open(path, [:read, :binary, :raw])
+    case :file.open(path, [:read, :binary, :raw]) do
+      {:ok, device} ->
+        try do
+          read_chunks(device, [], 0, relative, max_bytes)
+        after
+          :file.close(device)
+        end
 
-    try do
-      read_chunks(device, [], 0, relative, max_bytes)
-    after
-      :file.close(device)
+      {:error, why} ->
+        raise ExtractorInputError,
+          message: "Cannot read extractor input #{relative}: #{reason(why)}",
+          path: relative
     end
   end
 

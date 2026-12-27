@@ -34,8 +34,10 @@ defmodule Projections.Testing.ExtractionItem do
       [] -> :ok
     end
 
-    if (field == "entities" or Map.has_key?(item, "label")) and not is_binary(item["label"]),
-      do: malformed("#{at}/label must be a string")
+    # An entity always has a label; a relationship has one when it has labelParts (extraction/v0's dependentRequired).
+    if (field == "entities" or Map.has_key?(item, "label") or Map.has_key?(item, "labelParts")) and
+         not is_binary(item["label"]),
+       do: malformed("#{at}/label must be a string")
 
     if Map.has_key?(item, "labelFormat") and item["labelFormat"] not in @label_formats,
       do: malformed("#{at}/labelFormat must be code or text")

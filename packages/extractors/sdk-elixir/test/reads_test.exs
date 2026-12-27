@@ -41,16 +41,23 @@ defmodule Projections.ReadsTest do
        %{tmp_dir: root} do
     write(root, "app/lib/a.ex", "defmodule A, do: nil")
     write(root, "app/mix.exs", "")
+    write(root, "shared/config.ex", "shared")
 
     request =
-      request(root, %{"project" => "app", "linkFree" => %{"root" => root}, "scope" => ["app/lib"]})
+      request(root, %{
+        "project" => "app",
+        "linkFree" => %{"root" => root},
+        "scope" => ["app/lib", "shared"]
+      })
 
     assert Request.read_text!(request, "lib/a.ex") == "defmodule A, do: nil"
+    # A file of the revision outside the project, within the scope.
+    assert Request.read_text!(request, "../shared/config.ex") == "shared"
 
     assert {:error, %ExtractorInputError{message: message}} =
              Request.read_file(request, "mix.exs")
 
-    assert message =~ "outside its declared scope (app/lib)"
+    assert message =~ "outside its declared scope (app/lib, shared)"
 
     assert_raise ExtractorInputError, ~r/must stay within the repository/, fn ->
       Request.read_file!(request, "../../etc/passwd")
@@ -62,6 +69,25 @@ defmodule Projections.ReadsTest do
 
     assert_raise ExtractorInputError, ~r/exceeds 3 bytes/, fn ->
       Request.read_file!(request, "lib/a.ex", max_bytes: 3)
+    end
+  end
+
+  @tag :unix
+  test "a file that can't be opened is an input error, not a crash", %{tmp_dir: root} do
+    write(root, "locked.txt", "secret")
+    File.chmod!(Path.join(root, "locked.txt"), 0o000)
+    request = request(root, %{"linkFree" => %{"root" => root}})
+
+    # Root opens any file, so there's nothing to refuse.
+    case File.read(Path.join(root, "locked.txt")) do
+      {:ok, _} ->
+        :ok
+
+      {:error, :eacces} ->
+        assert {:error, %ExtractorInputError{message: message}} =
+                 Request.read_file(request, "locked.txt")
+
+        assert message =~ "Cannot read extractor input locked.txt: permission denied"
     end
   end
 

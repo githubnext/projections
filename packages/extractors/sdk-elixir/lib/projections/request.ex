@@ -399,6 +399,15 @@ defmodule Projections.Request do
     end)
   end
 
+  @doc false
+  # The revision's own files, normalized, as a set: those `read_file/3` may read, in the project or outside it.
+  @spec revision_set(t()) :: MapSet.t(String.t())
+  def revision_set(request) do
+    cached(request, :revision_set, fn ->
+      MapSet.new(revision_names(request), &Projections.Paths.normalize/1)
+    end)
+  end
+
   # The revision's own files, repository-relative, with the build outputs the definition declares: what `files/1` lists,
   # before it narrows them to the project and the scope. Listed from the repository's root, so a revision from before a
   # nested project existed has no files in it.

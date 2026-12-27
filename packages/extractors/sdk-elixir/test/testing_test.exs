@@ -53,4 +53,30 @@ defmodule Projections.TestingTest do
       Preservation.compose(fn -> built_in end, fn -> changed end)
     end
   end
+
+  test "a relationship with labelParts needs a label, as the extraction schema requires" do
+    parts = [%{"text" => "uses", "format" => "text"}]
+
+    edge = %{
+      "id" => "uses:a->a",
+      "kind" => "uses",
+      "from" => "a",
+      "to" => "a",
+      "labelParts" => parts
+    }
+
+    extraction = %{
+      "protocolVersion" => 0,
+      "schema" => "graph/v0",
+      "entities" => [%{"id" => "a", "kind" => "k", "label" => "A"}],
+      "relationships" => [edge]
+    }
+
+    assert_raise PreservationError, ~r{/relationships/0/label must be a string}, fn ->
+      Preservation.compose(fn -> extraction end, fn -> extraction end)
+    end
+
+    labeled = %{extraction | "relationships" => [Map.put(edge, "label", "uses")]}
+    assert Preservation.compose(fn -> labeled end, fn -> labeled end).added == []
+  end
 end

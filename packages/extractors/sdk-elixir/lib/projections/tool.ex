@@ -183,7 +183,7 @@ defmodule Projections.Tool do
   defp executable(tool, cwd, path) do
     if String.contains?(tool, ["/", "\\"]) do
       program = Path.expand(tool, cwd)
-      if File.regular?(program), do: program
+      if File.regular?(program) and executable?(program), do: program
     else
       found =
         if path,
@@ -192,6 +192,16 @@ defmodule Projections.Tool do
 
       if found, do: List.to_string(found)
     end
+  end
+
+  # Whether the file `program` may be executed: on POSIX systems, it has an execute bit, so a file without one is a tool
+  # that never started rather than one `/bin/sh` reports as exit status 126. Windows reads no such bit.
+  defp executable?(program) do
+    windows?() or
+      match?(
+        {:ok, %File.Stat{mode: mode}} when Bitwise.band(mode, 0o111) != 0,
+        File.stat(program)
+      )
   end
 
   # Refuses arguments a Windows batch file could not receive literally, without quoting their contents.

@@ -24,9 +24,19 @@ defmodule Projections.JSONTest do
           ~s("a\nb"),
           "01",
           "1.",
+          "--1",
+          "-",
+          ~s("\\u+041"),
+          ~s("\\u-001"),
           <<34, 255, 34>>
         ] do
       assert {:error, %DecodeError{}} = JSON.decode(text), "#{inspect(text)} was read"
+    end
+  end
+
+  test "a map with a key given as a string and as an atom is refused, never one of them dropped" do
+    assert_raise ArgumentError, ~r/has the key "a" twice/, fn ->
+      JSON.to_term(%{"a" => 1, a: 2})
     end
   end
 

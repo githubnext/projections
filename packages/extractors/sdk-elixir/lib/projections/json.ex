@@ -73,8 +73,23 @@ defmodule Projections.JSON do
     end
   end
 
-  def to_term(value) when is_map(value),
-    do: Map.new(value, fn {key, item} -> {key(key), to_term(item)} end)
+  def to_term(value) when is_map(value) do
+    converted = Map.new(value, fn {key, item} -> {key(key), to_term(item)} end)
+
+    if map_size(converted) < map_size(value) do
+      [duplicate | _] =
+        value
+        |> Map.keys()
+        |> Enum.map(&key/1)
+        |> Enum.frequencies()
+        |> Enum.filter(&(elem(&1, 1) > 1))
+
+      raise ArgumentError,
+            "the map #{inspect(value)} has the key #{inspect(elem(duplicate, 0))} twice, as a string and an atom"
+    end
+
+    converted
+  end
 
   def to_term(value), do: raise(ArgumentError, "JSON can't hold #{inspect(value)}")
 
@@ -191,8 +206,8 @@ defmodule Projections.JSON do
   end
 
   defp hex_value(hex, text, rest) do
-    case Integer.parse(hex, 16) do
-      {code, ""} when byte_size(hex) == 4 ->
+    case byte_size(hex) == 4 and hex =~ ~r/\A[0-9a-fA-F]{4}\z/ and Integer.parse(hex, 16) do
+      {code, ""} ->
         code
 
       _ ->
@@ -225,15 +240,17 @@ defmodule Projections.JSON do
   end
 
   defp integer_part(<<?-, rest::binary>>, text) do
-    {digits, rest} = integer_part(rest, text)
+    {digits, rest} = unsigned_part(rest, text)
     {"-" <> digits, rest}
   end
 
-  defp integer_part(<<?0, rest::binary>>, _text), do: {"0", rest}
+  defp integer_part(rest, text), do: unsigned_part(rest, text)
 
-  defp integer_part(<<c, _::binary>> = rest, _text) when c in ?1..?9, do: digits(rest)
+  defp unsigned_part(<<?0, rest::binary>>, _text), do: {"0", rest}
 
-  defp integer_part(rest, text),
+  defp unsigned_part(<<c, _::binary>> = rest, _text) when c in ?1..?9, do: digits(rest)
+
+  defp unsigned_part(rest, text),
     do: fail("expected a digit, not #{describe(rest)}", at(text, rest))
 
   defp fraction_part(<<?., c, _::binary>> = rest, _text) when c in ?0..?9 do

@@ -29,6 +29,9 @@ class GenerationsTest < Minitest::Test
     assert_equal "Basis part model is kept verbatim, so it must be a nonempty string of at most 256 bytes", error.message
     assert_raises(ArgumentError) { Projections.basis({}) }
     assert_raises(EncodingError) { Projections.basis({source: "caf\xC3"}) }
+    latin1 = ("é" * 200).encode(Encoding::ISO_8859_1)
+    assert_raises(ArgumentError) { Projections.basis({model: latin1}) }
+    assert_equal({"model" => "é" * 100}, Projections.basis({model: ("é" * 100).encode(Encoding::ISO_8859_1)}))
   end
 
   def test_a_stored_value_is_reused_for_an_equal_basis_and_a_damaged_line_skipped

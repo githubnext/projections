@@ -92,9 +92,11 @@ module GitHubNext
       end
     end
 
-    # A part kept as written: a nonempty string of at most `MAX_BASIS_PART_BYTES`.
+    # A part kept as written: a nonempty string of at most `MAX_BASIS_PART_BYTES` in UTF-8, as the Engine counts them.
     def self.verbatim_part(name, value)
-      return value if value.is_a?(String) && !value.empty? && value.bytesize <= MAX_BASIS_PART_BYTES
+      text = value.encode(Encoding::UTF_8) if value.is_a?(String)
+      raise EncodingError, "Basis text is UTF-8, and #{value.inspect} isn't" if text && !text.valid_encoding?
+      return text if text && !text.empty? && text.bytesize <= MAX_BASIS_PART_BYTES
 
       raise ArgumentError, Messages.say(:basis_verbatim_part, name:, maxBasisPartBytes: MAX_BASIS_PART_BYTES)
     end

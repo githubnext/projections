@@ -23,6 +23,9 @@ function reachable(name: string): boolean {
 /** `props` without the ones that make an element reachable (`reachable`), for the halo. */
 const drawnOnly = (props: Record<string, unknown>) => Object.fromEntries(Object.entries(props).filter(([name]) => !reachable(name)))
 
+/** An SVG link's destination, which makes it focusable with no `tabIndex`: the halo's copy of a link has none. */
+const linkProps = ['href', 'xlinkHref']
+
 /** What clears a prop in `cloneElement`: `null` for `ref`, which it keeps when given `undefined`. */
 const clearedValue = (name: string) => (name === 'ref' ? null : undefined)
 
@@ -30,10 +33,10 @@ const clearedValue = (name: string) => (name === 'ref' ? null : undefined)
 function drawnChildren(children: ReactNode): ReactNode {
   return Children.map(children, child => {
     if (!isValidElement<{children?: ReactNode}>(child)) return child
+    // A link is focusable by its destination alone; a `textPath` keeps its `href`, the path it follows.
+    const destination = child.type === 'a' ? linkProps : []
     const cleared = Object.fromEntries(
-      Object.keys(child.props)
-        .filter(reachable)
-        .map(name => [name, clearedValue(name)]),
+      [...Object.keys(child.props).filter(reachable), ...destination].map(name => [name, clearedValue(name)]),
     )
     return cloneElement(child, cleared, drawnChildren(child.props.children))
   })
@@ -45,9 +48,9 @@ function drawnChildren(children: ReactNode): ReactNode {
  * run of glyphs, and along a `textPath`, or across `tspan`s, each glyph or span is a run of its own, so each one's halo
  * covers the edge of the letter before it. This draws the text twice instead, with the same children: a copy with its
  * stroke alone, hidden from assistive technology, never focused and never selected, then the text with its fill alone,
- * which keeps its `id`, `ref`, focus, role, accessible name and handlers, and its children's, and is the one read. A `textPath` inside may refer
- * to one path from both. An `opacity`, as a prop or in `style`, fades the two as one, in a group round them, so the
- * halo never shows through the letters.
+ * which keeps its `id`, `ref`, focus, role, accessible name and handlers, and its children's, and is the one read. A
+ * `textPath` inside may refer to one path from both. An `opacity`, as a prop or in `style`, fades the two as one, in a
+ * group round them, so the halo never shows through the letters.
  */
 export function HaloText({children, className, id, opacity, style, ...props}: SVGProps<SVGTextElement>) {
   const {opacity: styleOpacity, ...passStyle}: CSSProperties = style ?? {}

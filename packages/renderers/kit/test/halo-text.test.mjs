@@ -58,3 +58,13 @@ test("HaloText's halo copies its children drawn only, and the ref stays on the l
   assert.match(ink, /id="part"/u)
   assert.match(ink, /aria-label="docs folder"/u)
 })
+
+test("HaloText's halo copies a link without its destination, and a textPath with its path", () => {
+  const markup = renderToStaticMarkup(
+    createElement(HaloText, null, createElement('a', {href: '#docs'}, 'docs'), createElement('textPath', {href: '#arc'}, 'src')),
+  )
+  const [halo, ink] = markup.split('</text>')
+  assert.doesNotMatch(halo, /<a [^>]*href/u, halo)
+  assert.match(halo, /<textPath href="#arc"/u)
+  assert.match(ink, /<a href="#docs"/u)
+})

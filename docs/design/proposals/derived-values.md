@@ -350,12 +350,15 @@ lists it in a separate additive `derived` field:
   value's entry does. An item part changed when its reference changed (a
   different item, collection or path, compared after normalizing defaults).
   Otherwise, a part with a `path` changed only when the value at that path
-  differs, and a part without one changed when the comparison has a change for
-  that item. Helm's `checksum/config` names the whole ConfigMap, with no `path`,
-  because Helm hashes the whole rendered template. A checksum that switches from
-  ConfigMap A to ConfigMap B names its part, even if neither ConfigMap changed.
-  A string part changed when the two sides' strings differ. A part present on
-  one side only changed.
+  differs, and a part without one changed when the referenced item's content
+  differs between the two extractions, or it's in only one of them. The Engine
+  reads the referenced item from both extractions to decide this. It never
+  relies on whether a comparator listed that item, since a comparator may list
+  an unchanged item. Helm's `checksum/config` names the whole ConfigMap, with no
+  `path`, because Helm hashes the whole rendered template. A checksum that
+  switches from ConfigMap A to ConfigMap B names its part, even if neither
+  ConfigMap changed. A string part changed when the two sides' strings differ. A
+  part present on one side only changed.
 - An item part may name an item neither extraction holds. Views say that cause
   isn't in this extraction.
 - `because` is empty when no part changed, or when the declaration has no basis.

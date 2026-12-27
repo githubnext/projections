@@ -50,7 +50,9 @@ change on its own.
   ("changed because ConfigMap `shop-config` changed"). It never decides whether
   the difference counts.
 - A path is derived for a matched pair only when both versions declare it, with
-  the same basis pointer or none.
+  the same basis pointer or none, and both items carry the basis when one is
+  named. On an item without it, such as a plain manifest, the path is ordinary
+  data.
 - Comparisons list derived differences in a separate `derived` field, with
   `because` naming the basis parts that changed. Changes-only views fold
   derived-only items into a summary line. Text and agent views list them under

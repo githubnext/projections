@@ -445,6 +445,12 @@ test('a credit written by hand fails the check, pointing to "credit:", so no ent
   assert.match(String(credit('')[0]), /names whom to thank/u)
   // A slug fragment's entry cites its pull request, so the release knows whom to thank, and a number in code isn't one.
   assert.match(String(messages('changelog.d/slug.md', fragment('fixes', '- **Accepts ``#123`x``**.'))[0]?.[1]), /cites its pull request/u)
+  // An escaped backtick opens no span: the citation between it and a later backtick still counts.
+  assert.deepEqual(messages('changelog.d/slug.md', fragment('fixes', '- **Accepts \\` and** (#62) `x`.')), [])
+  assert.equal(
+    credited({'esc.md': fragment('fixes', '- **Escaped \\` then** (#30) `#7`.')}, lookupOf([people(30, 'cited')]))[0],
+    '- **Escaped \\` then** (#30) `#7`. Thanks to @cited.',
+  )
   // A backtick that opens no span is text, so the number after it is still a citation.
   assert.deepEqual(messages('changelog.d/slug.md', fragment('fixes', '- **A lone ` backtick** (#61).')), [])
   assert.match(String(messages('changelog.d/slug.md', fragment('fixes', '- **Fix**.'))[0]?.[1]), /cites its pull request, as \(#123\)/u)

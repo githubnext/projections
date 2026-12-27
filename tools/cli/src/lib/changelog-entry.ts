@@ -47,16 +47,19 @@ function backtickRun(line: string, index: number): number {
 
 /**
  * `line` without its inline code spans (`#123`, ``a`#1``), whose text cites nothing. As in CommonMark, a span opens
- * with a run of backticks and closes at the next run of exactly as many; a run that never closes is text.
+ * with a run of backticks and closes at the next run of exactly as many; a run that never closes, or an escaped
+ * backtick (\\`), is text.
  */
 export function withoutCodeSpans(line: string): string {
   let text = ''
   let index = 0
   while (index < line.length) {
-    const open = backtickRun(line, index)
+    // A backslash escapes the character after it, a backtick or another backslash, which then opens no span.
+    const escaped = line[index] === '\\' ? 2 : 0
+    const open = escaped ? 0 : backtickRun(line, index)
     if (open === 0) {
-      text += line[index] ?? ''
-      index += 1
+      text += line.slice(index, index + Math.max(escaped, 1))
+      index += Math.max(escaped, 1)
       continue
     }
     let close = index + open

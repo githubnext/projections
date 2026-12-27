@@ -20,15 +20,16 @@ internal static partial class ExactNumbers
     /// <summary>The largest integer JavaScript holds exactly, <c>Number.MAX_SAFE_INTEGER</c>.</summary>
     private static readonly BigInteger SafeInteger = (BigInteger.One << 53) - 1;
 
-    [GeneratedRegex("^-?[0-9]+$")]
+    // `\z`, not `$`, which also matches before a final newline.
+    [GeneratedRegex(@"^-?[0-9]+\z")]
     private static partial Regex IntegerText();
 
     /// <summary>An integer's text as an exact number writes it.</summary>
-    [GeneratedRegex("^-?(0|[1-9][0-9]*)$")]
+    [GeneratedRegex(@"^-?(0|[1-9][0-9]*)\z")]
     private static partial Regex CanonicalInteger();
 
     /// <summary>A double's text as an exact number writes it.</summary>
-    [GeneratedRegex(@"^-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$")]
+    [GeneratedRegex(@"^-?[1-9](\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)\z")]
     private static partial Regex ExponentText();
 
     /// <summary>

@@ -22,6 +22,32 @@ func collides(key string) bool {
 // writer writes one extraction's free-form data, and records whether it escaped or wrote any.
 type writer struct {
 	changed bool
+	// active holds the maps, slices and pointers on the path the walk is on, so a cycle ends it.
+	active map[reference]bool
+}
+
+// reference is a map, a slice or a pointer the walk is in: what it points to, its type and, for a slice, its length.
+type reference struct {
+	pointer uintptr
+	of      reflect.Type
+	length  int
+}
+
+// referenceOf is the reference a non-nil map, slice or pointer is, or false for any other value.
+func referenceOf(of reflect.Value) (reference, bool) {
+	switch of.Kind() {
+	case reflect.Map, reflect.Pointer:
+		if of.IsNil() {
+			return reference{}, false
+		}
+		return reference{of.Pointer(), of.Type(), 0}, true
+	case reflect.Slice:
+		if of.IsNil() || of.Len() == 0 {
+			return reference{}, false
+		}
+		return reference{of.Pointer(), of.Type(), of.Len()}, true
+	}
+	return reference{}, false
 }
 
 // fields writes each value of fields, never fields itself: an item's data and the metadata aren't forms.
@@ -73,6 +99,17 @@ func (w *writer) reflected(of reflect.Value, value any) any {
 	if marshals(of.Type()) || of.Kind() == reflect.Struct {
 		return w.marshaled(value)
 	}
+	if at, ok := referenceOf(of); ok {
+		// A value that holds itself is left as it is, for encoding/json to report the cycle as it did before.
+		if w.active[at] {
+			return value
+		}
+		if w.active == nil {
+			w.active = map[reference]bool{}
+		}
+		w.active[at] = true
+		defer delete(w.active, at)
+	}
 	switch of.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 		if text := exactInteger(big.NewInt(of.Int())); text != "" {
@@ -99,6 +136,11 @@ func (w *writer) reflected(of reflect.Value, value any) any {
 	case reflect.Slice, reflect.Array:
 		if of.Kind() == reflect.Slice && (of.IsNil() || of.Type().Elem().Kind() == reflect.Uint8) {
 			return value
+		}
+		// Items encoding/json writes its own way are written with their collection, whose items it can address, so a
+		// marshaler only a pointer has (on an item or on a struct item's field) still writes them.
+		if item := of.Type().Elem(); marshals(item) || item.Kind() == reflect.Struct || item.Kind() == reflect.Array {
+			return w.marshaled(value)
 		}
 		items := make([]any, of.Len())
 		for index := range items {

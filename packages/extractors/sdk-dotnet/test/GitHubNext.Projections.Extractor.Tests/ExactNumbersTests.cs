@@ -75,6 +75,19 @@ public class ExactNumbersTests
     }
 
     [Fact]
+    public void ATagWhoseTextEndsInANewlineIsAnOrdinaryObject()
+    {
+        foreach (var text in new[] { "9223372036854775807\n", "1e+400\n" })
+        {
+            var tag = new JsonObject { ["exactNumber"] = text };
+            var decoded = ExactNumbers.Decoded(tag.DeepClone());
+            Assert.True(JsonNode.DeepEquals(tag, decoded), decoded?.ToJsonString());
+            var written = Written(new JsonObject { ["value"] = decoded });
+            Assert.Equal(new JsonObject { ["value"] = new JsonObject { ["~exactNumber"] = text } }.ToJsonString(), written.ToJsonString());
+        }
+    }
+
+    [Fact]
     public void AReplayedDoublesTextNoDoubleWritesIsWrittenBackAsGiven()
     {
         foreach (var text in new[] { "1e+400", "1.00000000000000000001e+20" })

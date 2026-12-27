@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/big"
 	"os"
@@ -200,6 +201,49 @@ func TestValuesEncodingJSONWritesItsOwnWayAreWrittenAsItWritesThem(t *testing.T)
 		`"struct":{"N":{"exactNumber":"9223372036854775807"}}}}`
 	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
 		t.Fatalf("wrote %s", out.String())
+	}
+}
+
+func TestItemsOnlyAPointerMarshalsAreWrittenAsTheirCollectionWritesThem(t *testing.T) {
+	type holder struct{ H hidden }
+	var out bytes.Buffer
+	_, err := Write(&out, Extraction{Metadata: map[string]any{
+		"items":  []hidden{{N: 1}},
+		"fields": []holder{{H: hidden{N: 1}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `"metadata":{"fields":[{"H":{"n":{"exactNumber":"9223372036854775807"}}}],` +
+		`"items":[{"n":{"exactNumber":"9223372036854775807"}}]}}`
+	if !strings.HasSuffix(strings.TrimSpace(out.String()), want) {
+		t.Fatalf("wrote %s", out.String())
+	}
+}
+
+func TestAValueThatHoldsItselfIsAnErrorNamingItsItem(t *testing.T) {
+	cyclic := map[string]any{}
+	cyclic["self"] = cyclic
+	list := []any{nil}
+	list[0] = list
+	type node struct{ Next *node }
+	looped := &node{}
+	looped.Next = looped
+	for name, value := range map[string]any{"map": cyclic, "slice": list, "pointer": looped} {
+		entity := Entity{ID: "loop", Kind: "thing", Label: "Loop", Data: map[string]any{"value": value}}
+		_, err := Write(io.Discard, Extraction{Entities: []Entity{entity}})
+		if err == nil || !strings.Contains(err.Error(), `The item "loop" holds a value JSON can't represent`) {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestANumberThatIsntJSONIsAnError(t *testing.T) {
+	for _, text := range []string{"09007199254740992", "0x1p+60"} {
+		entity := Entity{ID: "n", Kind: "thing", Label: "N", Data: map[string]any{"value": json.Number(text)}}
+		if _, err := Write(io.Discard, Extraction{Entities: []Entity{entity}}); err == nil {
+			t.Fatalf("%s was written", text)
+		}
 	}
 }
 

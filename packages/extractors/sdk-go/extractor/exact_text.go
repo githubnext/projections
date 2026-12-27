@@ -50,6 +50,10 @@ func exactFloat(float float64) string {
 // as 1e+400); "" for one within the safe range, or text that isn't a JSON number.
 func exactNumberText(number json.Number) string {
 	text := string(number)
+	// Not a JSON number (07, 0x1p+60): left for encoding/json to reject, as it did before.
+	if !jsonNumber.MatchString(text) {
+		return ""
+	}
 	if integerPattern.MatchString(text) {
 		integer, ok := new(big.Int).SetString(text, 10)
 		if !ok {
@@ -58,7 +62,7 @@ func exactNumberText(number json.Number) string {
 		return exactInteger(integer)
 	}
 	float, err := strconv.ParseFloat(text, 64)
-	if err != nil && math.IsInf(float, 0) && jsonNumber.MatchString(text) {
+	if err != nil && math.IsInf(float, 0) {
 		return exponentForm(text)
 	}
 	if err != nil {

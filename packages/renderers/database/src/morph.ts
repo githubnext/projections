@@ -274,7 +274,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     ...to.links.map(link => {
       const was = previous.get(link.key)
       const [startTo, endTo] = ends(link, placed.to)
-      if (!was) return {...link, points: carried(link, startTo!, endTo!), opacity: link.opacity * phase.arrive * endPresence(link)}
+      if (!was) return {...link, points: carried(link, startTo!, endTo!), opacity: link.opacity * Math.min(phase.arrive, endPresence(link))}
       const [startFrom, endFrom] = ends(was, placed.from)
       // Each end between where it was and where it goes on its moving row, unless it changes sides: then on its new side.
       const start = was.sides[0] === link.sides[0] ? lerpPoint(startFrom!, startTo!, move) : startTo!
@@ -297,7 +297,7 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
       .filter(link => !taken.has(link.key))
       .map(link => {
         const [start, end] = ends(link, placed.from)
-        return {...link, points: carried(link, start!, end!), opacity: link.opacity * phase.leave * endPresence(link)}
+        return {...link, points: carried(link, start!, end!), opacity: link.opacity * Math.min(phase.leave, endPresence(link))}
       }),
   ]
   const groups = morphGroups(from.groups, to.groups, phase, tables)
@@ -308,7 +308,8 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
     // layout lands (`useKeptView`): a card on its way from a larger layout is drawn past them until it arrives.
     width: to.width,
     height: to.height,
-    tagsTop: lerp(from.height, to.height, move),
+    // From where the tags are drawn, which a move interrupted mid-way has between its two heights.
+    tagsTop: lerp(from.tagsTop ?? from.height, to.height, move),
     tables,
     links,
     groups,

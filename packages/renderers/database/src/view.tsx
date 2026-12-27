@@ -53,8 +53,8 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
   // The frame it moves to, as the move starts: its phases set how long the move takes (`morphMs`).
   const target = useRef(frame)
   const seen = useRef({layout, document})
-  // The move under way: the frame it starts from and how far it has gone (`mix`, of its time).
-  const [move, setMove] = useState<{from: SchemaFrame; mix: number}>()
+  // The move under way: the frame it starts from, how far it has gone (`mix`, of its time) and the layout it moves to.
+  const [move, setMove] = useState<{from: SchemaFrame; mix: number; layout: unknown}>()
   // Before the move's effect, in the same commit.
   useLayoutEffect(() => {
     target.current = frame
@@ -84,20 +84,23 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
       // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
       // The move's phases ease themselves (`morphPhase`).
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
-      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: t}))
+      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: t, layout}))
       if (t < 1) handle = requestAnimationFrame(step)
     }
-    setMove({from, mix: 0})
+    setMove({from, mix: 0, layout})
     handle = requestAnimationFrame(step)
     return () => cancelAnimationFrame(handle)
   }, [layout, document, reducedMotion])
-  const shown = move ? morphSchemaFrame(move.from, frame, move.mix) : frame
+  // A move toward another layout than this one is stale (a new scope landing mid-move, before its effect starts the
+  // next): the layout is drawn at rest, so the kept view measures where its cards go, as the kit's `useViewMorph` does.
+  const current = move?.layout === layout ? move : undefined
+  const shown = current ? morphSchemaFrame(current.from, frame, current.mix) : frame
   useLayoutEffect(() => {
     drawn.current = shown
   })
   // How far the cards themselves have moved (`morphPhase`): the kept view moves the drawing on their clock.
-  const moved = move ? morphPhase(move.from, frame, move.mix).move : 1
-  return [shown, move !== undefined, moved]
+  const moved = current ? morphPhase(current.from, frame, current.mix).move : 1
+  return [shown, current !== undefined, moved]
 }
 
 /**
@@ -319,8 +322,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
               </svg>
             </div>
           )}
-          {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`). */}
-          <div style={frame.tagsTop === undefined ? undefined : {marginTop: frame.tagsTop - frame.height}}>
+          {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`), offset with it by the kept view. */}
+          <div style={{...(frame.tagsTop === undefined ? {} : {marginTop: frame.tagsTop - frame.height}), ...kept}}>
             <DatabaseTags transition={tagSource} frame={frame} props={props} minWidth={frame.width} />
           </div>
           <Notice shown={Math.min(tagLimit, tagSource.tags.length)} total={tagSource.tags.length} noun="keys and indexes" />

@@ -18,7 +18,6 @@
 }
 .database-group-heading {
   font-size: var(--projections-font-size-xs);
-  paint-order: stroke;
   stroke: var(--stage);
   stroke-width: 4px;
   stroke-linejoin: round;

@@ -3,6 +3,7 @@
 // Neither takes a change color: a box holds changes, it never is one (decision 0025). Both are hidden from assistive
 // technology, which can't tell from a heading's place which cards are under it: each card names its namespace instead
 // (`cardName` in `table.tsx`).
+import {HaloText} from '@githubnext/projections-renderer-kit/react'
 import type {FrameGroup} from './frame.js'
 import {groupMetrics, namespaceNoun} from './constants.js'
 
@@ -37,7 +38,9 @@ export function GroupHeadings({groups, width, height}: GroupsProps) {
   return (
     <svg className="database-groups database-group-headings" width={width} height={height} aria-hidden="true">
       {groups.map(group => (
-        <text
+        // The kit's `HaloText`: a halo pass under both runs, then their letters, so the noun's halo never covers the
+        // name's last letter.
+        <HaloText
           key={group.name}
           className="database-group-heading"
           data-namespace={group.name}
@@ -47,7 +50,7 @@ export function GroupHeadings({groups, width, height}: GroupsProps) {
         >
           <tspan className="database-group-name">{group.name}</tspan>
           <tspan className="database-group-kind">{namespaceNoun}</tspan>
-        </text>
+        </HaloText>
       ))}
     </svg>
   )

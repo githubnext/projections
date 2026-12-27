@@ -13,7 +13,7 @@ It passes the `core` tier of the
 (`.sdks/swift.yaml`; the cases Swift rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). It isn't published yet.
 Why it is built this way is
-[decision 0087](../../../.decisions/0087-swift-sdk-foundation-alone.md).
+[decision 0090](../../../.decisions/0090-swift-sdk-foundation-alone.md).
 
 ```swift
 import ProjectionsExtractor

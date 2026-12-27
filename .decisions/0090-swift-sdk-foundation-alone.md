@@ -1,5 +1,5 @@
 ---
-id: '0087'
+id: '0090'
 title: The Swift extractor SDK depends on Foundation alone, needs Swift 6.4, and names things as Swift's API guidelines do
 status: accepted
 date: 2026-12-27

@@ -35,6 +35,10 @@ defmodule Projections.Schema.Repository do
     whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files
     under `root` that aren't listed (prepare output) can still be read by path. Absent in
     `git-objects` mode, where the Git tree is the list.
+  * `:link_free` (`"linkFree"`): A copy of the revision's files with no links in it, for an
+    extractor whose definition declares `extractor.linkFree` for this operating system: read the
+    revision's files here by path, without needing to refuse links yourself. Tools still run in
+    `root`. Absent otherwise, and in `git-objects` mode.
   """
 
   use Projections.Record,
@@ -48,7 +52,8 @@ defmodule Projections.Schema.Repository do
       {:scope, "scope", :value},
       {:declared_scope, "declaredScope", :value},
       {:build_outputs, "buildOutputs", :value},
-      {:files, "files", Projections.Schema.FileList}
+      {:files, "files", Projections.Schema.FileList},
+      {:link_free, "linkFree", Projections.Schema.LinkFreeCopy}
     ],
     required: [:mode, :revision]
 
@@ -63,6 +68,7 @@ defmodule Projections.Schema.Repository do
           declared_scope: [String.t()] | nil,
           build_outputs: [String.t()] | nil,
           files: Projections.Schema.FileList.t() | nil,
+          link_free: Projections.Schema.LinkFreeCopy.t() | nil,
           extra: %{optional(String.t()) => term()}
         }
 end

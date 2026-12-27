@@ -33,6 +33,7 @@ public final class Check {
                 read.put("thread", Thread.currentThread().getName());
                 read.put("active", String.valueOf(context.isActive()));
                 read.put("greeting", String.valueOf(context.getEnvironment().getProperty("app.greeting")));
+                read.put("profiles", String.join(",", context.getEnvironment().getActiveProfiles()));
                 read.put("uninitialized", String.join(",", launched.uninitialized()));
                 read.put("factory", launched.factory() == null ? "spring" : "launch");
                 read.put("arguments", String.join(",", options.arguments()));

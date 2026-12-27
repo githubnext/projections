@@ -54,7 +54,9 @@ public final class Start {
      * catch to start again or to exit. Main runs on a thread of its own named {@code main}, as its class need not be
      * public; only the first application it runs is read, not one that starts inside it; the reader is called on that
      * thread, which then closes the context and never returns, so the helper ends the JVM ({@link Launch#main} does).
-     * The properties are put first again once the context is loaded, and the shutdown hook isn't registered.
+     * The properties are put first before Spring Boot reads the configuration files (so a profile they name wins over
+     * one main's own arguments name), after every other listener, and again once the context is loaded; the shutdown
+     * hook isn't registered.
      */
     public Start holding() {
         return new Start(keepsWebType, true, beanFactory, needs, lifecycleProcessor, onContextLoaded);

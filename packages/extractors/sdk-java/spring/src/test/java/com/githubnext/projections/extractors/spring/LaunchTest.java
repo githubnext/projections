@@ -34,8 +34,10 @@ public final class LaunchTest {
             return;
         }
         Path root = LiveRuns.directory("spring-launch");
-        Map<String, String> read = started(revision(root), "abandon");
+        Map<String, String> read = started(revision(root), "abandon", "");
+        // No profile is requested, so the one main names is active.
         assertEqual(expected(Map.of(
+                        "profiles", "us",
                         "web", "none",
                         "factory", "launch",
                         "arguments", "abandon",
@@ -51,16 +53,18 @@ public final class LaunchTest {
             return;
         }
         Path root = LiveRuns.directory("spring-launch-held");
-        Map<String, String> read = started(revision(root), "hold");
+        Map<String, String> read = started(revision(root), "hold", ",\"profiles\":[\"eu\"]");
         // A servlet application with Spring's own bean factory, read on main's thread before main sees anything; its
-        // lifecycle processor started no server, and the callback ran once the context was loaded.
-        assertEqual(expected(Map.of(
-                        "web", "servlet",
-                        "factory", "spring",
-                        "arguments", "hold",
-                        "stand-in.server", "null",
-                        "app.caught", "null",
-                        "check.loaded", "true")),
+        // lifecycle processor started no server, and the callback ran once the context was loaded. The profile the
+        // definition requests wins over the one main's own arguments name, as the configuration files are read.
+        assertEqual(expected(Map.ofEntries(
+                        Map.entry("profiles", "eu"),
+                        Map.entry("web", "servlet"),
+                        Map.entry("factory", "spring"),
+                        Map.entry("arguments", "hold"),
+                        Map.entry("stand-in.server", "null"),
+                        Map.entry("app.caught", "null"),
+                        Map.entry("check.loaded", "true"))),
                 read);
         LiveRuns.remove(root);
     }
@@ -108,11 +112,11 @@ public final class LaunchTest {
         return expected;
     }
 
-    /** What the helper wrote, run in {@code mode} over {@code revision}. */
-    private static Map<String, String> started(Path revision, String mode) throws Exception {
+    /** What the helper wrote, run in {@code mode} over {@code revision}, with {@code inputs} (JSON members) as well. */
+    private static Map<String, String> started(Path revision, String mode, String inputs) throws Exception {
         String written = LiveRuns.run(
                 LaunchCheckExtractor.class,
-                Json.parse("{\"mode\":" + Json.quote(mode) + ",\"properties\":{\"app.greeting\":\"hello\"}}"),
+                Json.parse("{\"mode\":" + Json.quote(mode) + ",\"properties\":{\"app.greeting\":\"hello\"}" + inputs + "}"),
                 revision,
                 revision.resolve("bin"),
                 Path.of(System.getProperty("java.home")));

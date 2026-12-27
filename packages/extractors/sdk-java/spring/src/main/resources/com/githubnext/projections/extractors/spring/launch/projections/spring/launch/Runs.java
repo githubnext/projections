@@ -72,6 +72,7 @@ final class Runs {
         SpringApplicationHook hook = springApplication -> {
             if (insideAnotherRun()) return null;
             prepare(springApplication, start, created);
+            RunListener.firstBeforeConfigData(springApplication, properties);
             return RunListener.of(properties, start, untouched, true, (event, arguments) -> {
                 if (event.equals("started")) {
                     ConfigurableApplicationContext context = (ConfigurableApplicationContext) arguments[0];

@@ -5,4 +5,8 @@ public interface ConfigurableEnvironment {
     MutablePropertySources getPropertySources();
 
     String getProperty(String name);
+
+    String[] getActiveProfiles();
+
+    void setActiveProfiles(String... profiles);
 }

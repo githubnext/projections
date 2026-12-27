@@ -4,16 +4,45 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Proxy;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.boot.SpringApplication;
 import org.springframework.boot.SpringApplicationRunListener;
+import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
+import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.LifecycleProcessor;
 import org.springframework.context.support.AbstractApplicationContext;
+import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /** The listener of a launched run: the properties first in its environment, and {@link Start} applied once it's loaded. */
 final class RunListener {
     private RunListener() {}
+
+    /**
+     * Puts the properties first as the environment is prepared, before Spring Boot reads the configuration files, as a
+     * property may name a profile that main's own arguments name otherwise; then once more after every other listener,
+     * as one may put its own first, and Spring Boot reads spring.main's right after. The run listener's
+     * {@code environmentPrepared} comes after the configuration files are read.
+     */
+    static void firstBeforeConfigData(SpringApplication application, Map<String, Object> properties) {
+        MapPropertySource source = new MapPropertySource("projections", properties);
+        application.addListeners(
+            new PropertiesFirst(source, Ordered.HIGHEST_PRECEDENCE), new PropertiesFirst(source, Ordered.LOWEST_PRECEDENCE));
+    }
+
+    private record PropertiesFirst(MapPropertySource properties, int order)
+            implements ApplicationListener<ApplicationEnvironmentPreparedEvent>, Ordered {
+        @Override
+        public void onApplicationEvent(ApplicationEnvironmentPreparedEvent event) {
+            event.getEnvironment().getPropertySources().addFirst(properties);
+        }
+
+        @Override
+        public int getOrder() {
+            return order;
+        }
+    }
 
     /** What a listener does on its run's {@code event}, beside what every launch's listener does. */
     @FunctionalInterface

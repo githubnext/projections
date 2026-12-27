@@ -25,7 +25,7 @@ export {child, code, evidence, id, inputs, native, slash, sort} from '../typescr
 export type {Package, Project} from '../typescript/model.js'
 export {entryModule, entrySource} from '../typescript/modules.js'
 export {patternMatches} from '../typescript/patterns.js'
-export {textOrder} from '../typescript/printing.js'
+export {privateNames, textOrder} from '../typescript/printing.js'
 export {
   analysisFailure,
   ignoredTypes,
@@ -35,7 +35,7 @@ export {
   toleratedWarning,
 } from '../typescript/programs.js'
 export {projectFor} from '../typescript/project.js'
-export {privateNames, resolve} from '../typescript/symbols.js'
+export {resolve} from '../typescript/symbols.js'
 export {hasRuntimeSurface, isTypeOnlyExport} from '../typescript/type-only.js'
 export type {Unresolved} from '../typescript/unresolved.js'
 export {untypedModules} from '../typescript/untyped.js'

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import ts from 'typescript'
-import {memberName} from './symbols.js'
+import {hashPrivate, memberName, privateMember} from './symbols.js'
 import {printedBindings, printedParameter} from './synthetic.js'
 import type {typeParameterScopes} from './type-parameters.js'
 import {MAX_SINGLE_UNIT_CODE_POINT} from '../constants.js'
@@ -138,6 +138,17 @@ export function propertyKey(symbol: ts.Symbol): string {
   if (String(symbol.escapedName).startsWith('__@')) return name
   const construct = name === 'new' && Boolean(symbol.flags & ts.SymbolFlags.Method)
   return isIdentifier(name) && !construct ? name : JSON.stringify(name)
+}
+
+/**
+ * The private members a class's declaration file lists, by name, sorted: each `private` member's key as code writes it
+ * (`propertyKey`), and `#private` for any number of `#private` members, which declaration emit writes as that one line.
+ * Only names: a consumer's subclass that declares a member of one of them doesn't compile. `kept` picks the private
+ * members to list.
+ */
+export function privateNames(properties: readonly ts.Symbol[], kept: (symbol: ts.Symbol) => boolean = privateMember): string[] {
+  const names = properties.filter(kept).map(symbol => (hashPrivate(symbol) ? '#private' : propertyKey(symbol)))
+  return [...new Set(names)].toSorted()
 }
 
 /** Whether a name is an identifier, which a key needn't quote. */

@@ -292,6 +292,7 @@ fn private_member_names_of_nominal_classes() {
         )
     };
     let named = |names: &[&str]| json!({"nominalBrand": true, "privateMembers": names});
+    let property = |is_static: bool| json!({"declaration": "property", "term": "property", "type": ty("string"), "static": is_static});
     let comparison = pair(
         vec![
             class("Added", "class Added", named(&["other"])),
@@ -308,6 +309,8 @@ fn private_member_names_of_nominal_classes() {
             class("HashBranded", "class HashBranded", json!({})),
             class("Unbranded", "class Unbranded", named(&["secret"])),
             class("Older", "class Older", json!({"nominalBrand": true})),
+            class("Promoted", "class Promoted", named(&["other", "secret"])),
+            class("Shadowed", "class Shadowed", named(&["other", "secret"])),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -325,6 +328,12 @@ fn private_member_names_of_nominal_classes() {
             class("Unbranded", "class Unbranded", json!({})),
             // An extraction from before the names were recorded says nothing about them.
             class("Older", "class  Older", named(&["secret"])),
+            // `private secret` became public: bracket access still reaches it.
+            class("Promoted", "class Promoted", named(&["other"])),
+            member("Promoted.secret", "Promoted", "member", "secret: string", property(false)),
+            // A static member of the name doesn't replace an instance one.
+            class("Shadowed", "class Shadowed", named(&["other"])),
+            member("Shadowed.secret", "Shadowed", "member", "static secret: string", property(true)),
         ],
     );
     assert_eq!(
@@ -347,7 +356,8 @@ fn private_member_names_of_nominal_classes() {
         verdict(&comparison, "Renamed").1,
         ["private-member-added", "private-member-removed"]
     );
-    assert_eq!(verdict(&comparison, "Hashed").0, "compatible");
+    // Unless every other private member is inherited, gaining `#private` ones changes nothing.
+    assert_eq!(verdict(&comparison, "Hashed").0, "unknown");
     assert_eq!(verdict(&comparison, "Unhashed").0, "compatible");
     assert_eq!(
         verdict(&comparison, "Static").2,
@@ -357,6 +367,17 @@ fn private_member_names_of_nominal_classes() {
     assert_eq!(verdict(&comparison, "Branded").1, ["nominal", "private-member-added"]);
     assert_eq!(verdict(&comparison, "HashBranded").1, ["nominal"]);
     assert_eq!(verdict(&comparison, "Unbranded").1, ["private-member-removed"]);
+    assert_eq!(
+        verdict(&comparison, "Promoted"),
+        (
+            "compatible".into(),
+            vec!["private-member-removed".into()],
+            "Its member `secret` is no longer private".into()
+        )
+    );
+    assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");
+    assert_eq!(verdict(&comparison, "Shadowed").0, "breaking");
+    assert_eq!(verdict(&comparison, "Shadowed").1, ["private-member-removed"]);
     assert_eq!(
         verdict(&comparison, "Older"),
         (

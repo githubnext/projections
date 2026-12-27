@@ -186,7 +186,8 @@ export entities retain `data.contract.native.nominalBrand` and
 `staticNominalBrand` markers for private instance/static members, including
 `#private`, and list those members' names as a declaration file does
 (`native.privateMembers` and `staticPrivateMembers`, sorted): each `private`
-member's name, and `#private` for any number of `#private` members, which
+member's key as code writes it (quoted when it isn't an identifier, a symbol key
+in brackets), and `#private` for any number of `#private` members, which
 declaration emit writes as one line. A consumer's subclass that declares a
 member of one of those names doesn't compile, and code can read a `private`
 member with bracket access, so the names are part of the API; private members'

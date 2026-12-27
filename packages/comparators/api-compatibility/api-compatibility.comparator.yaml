@@ -2168,15 +2168,17 @@ functions:
       The private members a class's declaration file lists by name (`native.privateMembers`, and
       `native.staticPrivateMembers` for its static side). One gained breaks a consumer's subclass
       that declares a member of that name; one lost breaks code that reads it with bracket access,
-      which `private` allows. `#private` stands for any number of `#private` members, whose names
-      never reach a consumer and which bracket access can't reach, so gaining or losing it while the
-      class stays nominal changes nothing a consumer compiles (the `nominal` toggle reports a brand
-      gained or lost).
+      which `private` allows, unless a public or protected member of that name replaces it, whose
+      own change classifies the rest. `#private` stands for any number of `#private` members,
+      whose names never reach a consumer and which bracket access can't reach: losing it while the
+      class stays nominal changes nothing a consumer compiles, and gaining it does only when every
+      other private member is inherited, which the names can't tell (a value of the base class was
+      assignable to it). The `nominal` toggle reports a brand gained or lost.
     params: ['before', 'after']
     body: |-
       [['privateMembers', 'nominalBrand', ''], ['staticPrivateMembers', 'staticNominalBrand', 'static ']].map(side,
         typescriptPrivateNames(typescriptPrivates(before, side), typescriptPrivates(after, side),
-          holds(before, side[1]) && holds(after, side[1]), side[2])).flatten()
+          holds(before, side[1]) && holds(after, side[1]), side[2], after)).flatten()
   typescriptPrivates:
     description: >-
       One side's private member names (`side`: the list's fact, the brand's fact, the scope's word):
@@ -2190,27 +2192,43 @@ functions:
       }, [])
   typescriptPrivateNames:
     description: "One side's private member names, gained and lost; nothing unless both revisions list them."
-    params: ['olds', 'news', 'nominal', 'scope']
+    params: ['olds', 'news', 'nominal', 'scope', 'after']
     body: |-
       olds == null || news == null ? []
         : missing(news, olds).filter(name, nominal || name != '#private').map(name, typescriptPrivateGained(name, scope))
-          + missing(olds, news).filter(name, nominal || name != '#private').map(name, typescriptPrivateLost(name, scope))
+          + missing(olds, news).filter(name, nominal || name != '#private')
+            .map(name, typescriptPrivateLost(name, scope, typescriptHasMember(after, name, scope)))
+  typescriptHasMember:
+    description: >-
+      Whether a class has a public or protected member (an entity it contains) of a private
+      member's name, as its list writes it, static or not as `scope` says.
+    params: ['d', 'name', 'scope']
+    body: |-
+      graph.children(d.side, d.item.id, 'contains').exists(id, id in lookup[d.side].entities
+        && typescriptNamed(decl(lookup[d.side].entities[id], d.side), name, scope))
+  typescriptNamed:
+    params: ['m', 'name', 'scope']
+    body: |-
+      (m.item.label == name || '"' + m.item.label + '"' == name) && is(m, 'static') == (scope == 'static ')
   typescriptPrivateGained:
     params: ['name', 'scope']
     body: |-
       name == '#private'
-        ? compatible('private-member-added', template('Gained {scope}`#private` members; it was already nominal, and their names never reach consumers',
+        ? unknown('private-member-added', template('Gained {scope}`#private` members; if its other private members are all inherited, values of its base class are no longer assignable to it',
           {'scope': scope}))
         : breaking('private-member-added', template('Gained the private {scope}member {name}; a subclass declaring a {scope}member named {name} fails',
           {'scope': scope, 'name': prose.code(name)}))
   typescriptPrivateLost:
-    params: ['name', 'scope']
+    description: A private member name lost; `replaced` when a public or protected member of the name now stands for it.
+    params: ['name', 'scope', 'replaced']
     body: |-
-      name == '#private'
-        ? compatible('private-member-removed', template('Lost its {scope}`#private` members; its other private members keep it nominal',
-          {'scope': scope}))
-        : breaking('private-member-removed', template('Lost the private {scope}member {name}; code reading it with bracket access, which `private` allows, fails',
-          {'scope': scope, 'name': prose.code(name)}))
+      cond({
+        name == '#private': compatible('private-member-removed', template('Lost its {scope}`#private` members; its other private members keep it nominal',
+          {'scope': scope})),
+        replaced: compatible('private-member-removed', template('Its {scope}member {name} is no longer private',
+          {'scope': scope, 'name': prose.code(name)})),
+      }, breaking('private-member-removed', template('Lost the private {scope}member {name}; code reading it with bracket access, which `private` allows, fails',
+          {'scope': scope, 'name': prose.code(name)})))
   typescriptByDeclaration:
     params: ['before', 'after', 'declaration', 'owner']
     body: |-

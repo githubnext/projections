@@ -59,7 +59,7 @@ export function steadyRoutes(
     const tried = current.map(stage => replacement.get(stage) ?? stage)
     const after = redrawn(tried)
     if (after.some(each => [...picks.keys()].some(key => each.has(key))) || newlyRedrawn(after, redraws)) return false
-    const at = moveSamples(picks, tried, looks, transition)
+    const at = moveSamples(picks, tried, looks, transition, ends)
     if (!at || linesClash(picks, current, tried, at, looks, transition.frame)) return false
     layouts = trial
     current = tried
@@ -83,6 +83,7 @@ export function steadyRoutes(
   }
   if (firsts.size && !attempt(firsts)) {
     for (const key of keys) {
+      if (trials <= 0) break
       for (const course of fitting(key, layouts)) {
         if (trials <= 0 || attempt(new Map([[key, course]]))) break
       }

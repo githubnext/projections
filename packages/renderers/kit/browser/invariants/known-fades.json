@@ -89,6 +89,9 @@
       }
     },
     "graph/module-graph-layered": {
+      "AppAccounts->FeatureOnboarding": {
+        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
+      },
       "AppAccounts->KitFiles": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
@@ -202,10 +205,19 @@
       "FeatureCommands->CorePreferences": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
+      "FeatureContacts->KitCatalog": {
+        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
+      },
       "FeatureFavorites->KitThemes": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
       "FeatureFavorites31->CoreContacts": {
+        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
+      },
+      "FeatureFavorites31->KitLicensing": {
+        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
+      },
+      "FeatureFiles->KitLicensing": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
       "FeatureIndexing->CoreNotes": {
@@ -220,10 +232,19 @@
       "FeaturePreviews32->CoreSnippets": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
+      "FeaturePreviews32->KitLicensing": {
+        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
+      },
       "FeatureShortcuts->KitCatalog": {
         "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
       },
+      "FeatureSync->KitLicensing": {
+        "reason": "Every morph between its two routes either passes through a card drawn at that moment (a card's own move carries it across the route's course) or turns back on itself, so the route fades out on one course and in on the other."
+      },
       "FeatureTelemetry->KitSearch": {
+        "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
+      },
+      "FeatureThemes->KitCatalog": {
         "reason": "Every morph between its two routes passes through a card drawn at that moment: a card's own move carries it across the route's course, so the route fades out on one course and in on the other."
       },
       "FeatureWindows->CoreNotes": {

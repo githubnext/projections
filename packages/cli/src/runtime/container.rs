@@ -529,11 +529,8 @@ mod tests {
         let image = [format!("{}=/opt/projections-swift", crate::swift::VARIABLE)];
         let own = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &image).unwrap();
         assert!(!own.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{own:?}");
-        assert!(
-            !own.iter()
-                .any(|argument| argument.starts_with(&format!("{}=", crate::swift::VARIABLE))),
-            "{own:?}"
-        );
+        let named = format!("{}=", crate::swift::VARIABLE);
+        assert!(!own.iter().any(|argument| argument.starts_with(&named)), "{own:?}");
         assert!(
             own.windows(2)
                 .any(|pair| pair == ["--tmpfs", crate::swift::CONTAINER_SCRATCH_MOUNT]),
@@ -547,30 +544,19 @@ mod tests {
             swift: Some(&comma),
             ..run
         };
-        let paths = super::paths(&unmounted).unwrap();
         for image in [&image[..], &[]] {
-            let created = super::create_argv("docker", "image", "name", &unmounted, paths, image).unwrap();
-            assert!(
-                !created
-                    .iter()
-                    .any(|argument| argument.starts_with(&format!("{}=", crate::swift::VARIABLE))),
-                "{created:?}"
-            );
+            let created = super::create_argv("docker", "i", "n", &unmounted, super::paths(&unmounted).unwrap(), image).unwrap();
+            assert!(!created.iter().any(|argument| argument.starts_with(&named)), "{created:?}");
         }
-        assert!(
-            created.ends_with(
-                &[
-                    "image",
-                    "swift",
-                    "run",
-                    "--scratch-path",
-                    crate::swift::CONTAINER_SCRATCH,
-                    "--package-path",
-                    "p"
-                ]
-                .map(str::to_owned)
-            ),
-            "{created:?}"
-        );
+        let tail = [
+            "image",
+            "swift",
+            "run",
+            "--scratch-path",
+            crate::swift::CONTAINER_SCRATCH,
+            "--package-path",
+            "p",
+        ];
+        assert!(created.ends_with(&tail.map(str::to_owned)), "{created:?}");
     }
 }

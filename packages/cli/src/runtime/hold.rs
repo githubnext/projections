@@ -28,6 +28,17 @@ pub fn held() -> bool {
 }
 
 impl Runner {
+    /// Holds the extractor fixed when `hold`, as `--hold-extractor` does for every runner.
+    pub fn with_hold_extractor(mut self, hold: bool) -> Self {
+        self.hold_extractor = hold;
+        self
+    }
+
+    /// Whether this runner holds the extractor fixed: [`Runner::with_hold_extractor`], or [`held`].
+    pub(crate) fn holds_extractor(&self) -> bool {
+        self.hold_extractor || held()
+    }
+
     /// Whether this run holds the extractor fixed for `examined`, with `program`'s definition: a commit whose own Node
     /// packages the runner would otherwise install runs over the working tree's instead, so no extraction made with its
     /// own (the cache's, or CI's) stands for it. Not one that reads only files, nor one whose selected prepare steps a

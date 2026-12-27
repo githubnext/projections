@@ -53,6 +53,7 @@ pub mod sizes;
 mod stale_outputs;
 mod supplied;
 mod temporary;
+mod trials;
 mod unbuilt;
 mod unprepared;
 mod verify;
@@ -347,17 +348,6 @@ impl Runner {
         self
     }
 
-    /// Holds the extractor fixed ([`hold`]) when `hold`, as `--hold-extractor` does for every runner.
-    pub fn with_hold_extractor(mut self, hold: bool) -> Self {
-        self.hold_extractor = hold;
-        self
-    }
-
-    /// Whether this runner holds the extractor fixed: [`Runner::with_hold_extractor`], or [`hold::held`].
-    pub(crate) fn holds_extractor(&self) -> bool {
-        self.hold_extractor || hold::held()
-    }
-
     /// The commits whose own Node packages couldn't be installed since this was last called, each once, so the
     /// command that ran them can say why once ([`install_notices`]) rather than per extraction.
     pub fn take_install_failures(&self) -> Vec<InstallFailure> {
@@ -508,36 +498,6 @@ impl Runner {
     pub fn with_in_place(mut self, allowed: bool) -> Self {
         self.in_place_allowed = allowed;
         self
-    }
-
-    /// Adds trial definitions (each validated) that every revision defines
-    /// unless its own definitions use the same ID: explore's candidates.
-    pub fn with_trials(mut self, trials: Vec<Value>) -> Result<Self> {
-        let trials = trials
-            .iter()
-            .map(|trial| {
-                artifact::validate_definition(trial).with_context(|| {
-                    format!(
-                        "The trial definition {} is invalid",
-                        trial["id"].as_str().unwrap_or("without an ID")
-                    )
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        self.trials = Arc::new(trials);
-        Ok(self)
-    }
-
-    /// This runner without trial definitions: only what the repository defines.
-    pub fn without_trials(&self) -> Self {
-        let mut runner = self.clone();
-        runner.trials = Arc::new(Vec::new());
-        runner
-    }
-
-    /// The trial definitions this runner adds.
-    pub fn trials(&self) -> &[Value] {
-        &self.trials
     }
 
     /// A runner like this one (repository, trust, cancellation, executable,

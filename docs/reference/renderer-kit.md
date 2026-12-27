@@ -4477,6 +4477,34 @@ maxZoom(fit: number): number
 
 The largest zoom multiple for a stage fitted at `fit`.
 
+### `MergeableEdge`
+
+```ts
+interface MergeableEdge
+```
+
+What `mergeGroups` reads of a layout's edge: its key, its cards, its kind and how it is drawn.
+
+| Member | Signature | Description |
+|---|---|---|
+| `bundle` | `bundle?: string \| undefined` | How its route is drawn (`LayoutEdge.bundle`). |
+| `from` | `from: string` | The card it leaves. |
+| `id` | `id: string` | Its ID, as the groups `mergeGroups` returns are keyed. |
+| `kind` | `kind: string` | Its relationship's kind, as `kindLabel` names it. |
+| `to` | `to: string` | The card it enters. |
+
+### `mergeGroups`
+
+```ts
+mergeGroups(edges: ReadonlyArray<MergeableEdge>, kindLabel: (kind: string) => string | undefined): Map<string, string>
+```
+
+Which of a layout's edges `edgeLabels` will draw as one labelled arrow, by edge ID: those joining one card to another,
+of more than one kind (`kindsAmbiguous`) every one of which a declared vocabulary names, and drawn alike (one
+`bundle`). Each such group's members share one key, so the router gives them one port and lays them out as the one
+arrow they are drawn as, entering their target where a lone route would. Edges drawn as an arrow of their own have
+none.
+
 ### `methodLabel`
 
 ```ts

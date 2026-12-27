@@ -1,5 +1,6 @@
 import type {CardBox, EdgeMeasurement} from './edges.js'
 import type {FrameMeasurement} from './frame.js'
+import {levelWith} from './course-level.ts'
 
 /** An edge drawn at least this opaque is drawn in full. */
 const fullyDrawn = 0.999
@@ -40,12 +41,15 @@ const oppositeSides = new Map([
 
 /**
  * Which side of `card` a course passes: run from beyond one end of the card to beyond the other, every point level with
- * the card lying to one side of it. Undefined when it doesn't pass the card that way.
+ * the card lying to one side of it. The points level with it include where each step of the course crosses either end
+ * of the card's span, so a sparse course that cuts through the card between its points never reads as passing beside
+ * it. Undefined when it doesn't pass the card that way.
  */
 function sideOf(course: readonly Point[], card: CardBox): string | undefined {
   const along = (axis: 'x' | 'y', low: number, high: number, across: 'x' | 'y', before: number, after: number, names: [string, string]) => {
     if (!course.some(point => point[axis] < low) || !course.some(point => point[axis] > high)) return undefined
-    const level = course.filter(point => point[axis] >= low && point[axis] <= high)
+    // Never empty: running from beyond one end to beyond the other, the course crosses both.
+    const level = levelWith(course, axis, low, high)
     if (level.every(point => point[across] < before)) return names[0]
     if (level.every(point => point[across] > after)) return names[1]
     return undefined

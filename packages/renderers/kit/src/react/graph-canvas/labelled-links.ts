@@ -17,6 +17,7 @@ import {obstacleOpacity} from '../../constants/react.js'
 import {positionTolerance} from '../../constants.js'
 import {cardBorderOutset, type BorderWidths} from '../../border.js'
 import {interpolateSpline, type Spline} from '../../splines.js'
+import {squareMorph} from '../../graph-transition/morph.js'
 import type {GraphFrame, GraphTransition, TransitionBlock, TransitionNode} from '../../graph-transition.js'
 import type {ComparisonModel} from '../../model.js'
 import {drawnLinks, type DrawnLink} from './graph-link.js'
@@ -75,10 +76,19 @@ function drawnKindsBetween(links: readonly DrawnLink[]): Map<string, Set<string>
   return kinds
 }
 
-/** Routes in turn, each drawn toward by `weight` of the way: with every weight 1, the last route. */
-function foldRoutes(routes: readonly {points: Spline; weight: number}[]): Spline | undefined {
+/**
+ * One route drawn `weight` of the way toward another: corner by corner where both are square and line up
+ * (`squareMorph`), so a member arriving or leaving never cuts the arrow's quarter turns; point by point otherwise.
+ */
+function towardRoute(from: Spline, to: Spline, weight: number): Spline {
+  const square = squareMorph(from, to)
+  return square ? square.at(weight) : interpolateSpline(from, to, weight)
+}
+
+/** Routes in turn, each drawn toward by `weight` of the way (by `toward`): with every weight 1, the last route. */
+function foldRoutes(routes: readonly {points: Spline; weight: number}[], toward = towardRoute): Spline | undefined {
   let route: Spline | undefined
-  for (const {points, weight} of routes) route = route === undefined ? points : interpolateSpline(route, points, weight)
+  for (const {points, weight} of routes) route = route === undefined ? points : toward(route, points, weight)
   return route
 }
 
@@ -93,19 +103,24 @@ function straightAcrossOrAlong(route: Spline): boolean {
 }
 
 /**
- * One route for relationships merged into one arrow, drawn as the kit draws routes: where their routes in full average
- * to one straight run across or along the page (two mirrored S's into ports side by side), that run; otherwise one
- * member's own route, `choice` from the carrier's (the last) back, never an average of two that would be neither, its
- * turns no quarter turns. While one arrives or leaves, the arrow draws from each route in turn by how present its
- * relationship is toward that route by the least present, so it moves without a jump and settles on it once all are drawn.
+ * One route for relationships merged into one arrow, drawn as the kit draws routes: the `choice`th of its candidates,
+ * which are, in turn, where their routes in full average to one straight run across or along the page (two mirrored S's
+ * into ports side by side), that run; then each member's own route, from the carrier's (the last) back. Never an average
+ * of two that would be neither, its turns no quarter turns. Undefined past the last candidate. While one arrives or
+ * leaves, the arrow draws from each route in turn by how present its relationship is toward that route by the least
+ * present, so it moves without a jump and settles on it once all are drawn.
  */
 function weightedRoute(routes: readonly {points: Spline; weight: number}[], choice = 0): Spline | undefined {
   const present = foldRoutes(routes)
-  const average = foldRoutes(routes.map(({points}, index) => ({points, weight: 1 / (index + 1)})))
-  const carrier = routes.at(-1 - choice)?.points
-  if (!present || !average || !carrier) return present
-  const settled = straightAcrossOrAlong(average) ? average : carrier
-  return interpolateSpline(present, settled, Math.min(...routes.map(({weight}) => weight)))
+  const average = foldRoutes(
+    routes.map(({points}, index) => ({points, weight: 1 / (index + 1)})),
+    interpolateSpline,
+  )
+  if (!present || !average) return present
+  const candidates = [...(straightAcrossOrAlong(average) ? [average] : []), ...routes.map(({points}) => points).toReversed()]
+  const settled = candidates[choice]
+  if (!settled) return undefined
+  return towardRoute(present, settled, Math.min(...routes.map(({weight}) => weight)))
 }
 
 /**
@@ -215,11 +230,12 @@ export function labelLinks(links: readonly DrawnLink[], context: LabelContext): 
   // to their next member's route, or, with none left, leaves them out, their relationships then keeping their own
   // routes, until every label left has room. Each round moves or leaves out one at least, so it ends.
   const unmerged = new Set<string>()
-  // Which member's route each label's arrow takes (see `weightedRoute`): the carrier's, until it has no room there.
+  // Which candidate route each label's arrow takes (see `weightedRoute`): the first, until it has no room there. There
+  // is one for each member, and one more where their routes average to a straight run.
   const choices = new Map<string, number>()
   const nextRoute = (label: EdgeLabel) => {
     const next = (choices.get(label.key) ?? 0) + 1
-    if (next < label.members.length) choices.set(label.key, next)
+    if (next <= label.members.length) choices.set(label.key, next)
     else unmerged.add(label.key)
   }
   for (;;) {

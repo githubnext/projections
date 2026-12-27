@@ -140,9 +140,13 @@ export function edgeLabels(edges: readonly LabelledEdge[], context: EdgeLabelCon
 
 /** What `mergeGroups` reads of a layout's edge: its key, its cards, its kind and how it is drawn. */
 export interface MergeableEdge {
+  /** Its ID, as the groups `mergeGroups` returns are keyed. */
   id: string
+  /** The card it leaves. */
   from: string
+  /** The card it enters. */
   to: string
+  /** Its relationship's kind, as `kindLabel` names it. */
   kind: string
   /** How its route is drawn (`LayoutEdge.bundle`). */
   bundle?: string | undefined

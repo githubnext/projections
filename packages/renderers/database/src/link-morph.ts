@@ -27,7 +27,7 @@ import {lerp} from './fading.js'
 import type {FrameLink} from './frame.js'
 import type {LinkShape} from './links.js'
 import type {SchemaLayoutMode, SchemaPoint} from './schema.js'
-import {growingBendRoom, growingStub, growingStubParts, selfLoop} from './constants.js'
+import {growingBendRoom, growingRampShare, growingStub, growingStubParts, selfLoop} from './constants.js'
 
 /** One rank a link crosses: where it enters the rank and where it leaves it, in the order it travels. */
 type Crossing = readonly [SchemaPoint, SchemaPoint]
@@ -137,34 +137,23 @@ function grownRuns(morph: LinkMorph, shape: LinkShape, own: readonly Slot[]): Gr
 const bendRoom = (along: number) => along - Math.min(growingStub, along / growingStubParts)
 
 /**
- * The most a growing S shifts across in `room` along the axis, on its way to shifting `across` in `full`: what its
- * bends of the kit's one radius make there (`briefHeldShift`) until the room holds two full turns, then on from those
- * two turns' shift in proportion to the room it has gained since, so it reaches `across` at full room. Rising with
- * the room alone, it never steps: a cap lifted at once where the room first holds two turns would let the S jump to
- * its proportional shift in one frame.
- */
-function heldShift(room: number, full: number, across: number): number {
-  const brief = briefHeldShift(room)
-  const turns = 2 * routeRadius
-  if (Number.isFinite(brief) || across <= turns || full <= turns) return brief
-  return turns + ((across - turns) * Math.min(room - turns, full - turns)) / (full - turns)
-}
-
-/**
  * How far crossings growing out of an end have moved across, as a share of their full offset, when they are `share`
  * of the way out along the axis: not at all until each S growing with them has room to bend, so none is ever drawn
- * in less room than an S needs, then in proportion to that room, and never further than each S's bends of the kit's
- * one radius make in the room it has yet (`heldShift`), so a growing S is drawn with standard bends throughout.
+ * in less room than an S needs, then in proportion to that room. Until the last `growingRampShare` of the way, never
+ * further than each S's bends of the kit's one radius make in the room it has yet (`briefHeldShift`, at most two full
+ * turns' shift), so a growing S is drawn with standard bends; over that last share, rising evenly to its full shift.
+ * Rising with the share alone, it never steps: a cap lifted at once, where the room first holds two turns or at the
+ * end of the move, would let the S leap to its shift in one frame.
  */
 function rise(share: number, runs: readonly GrownRun[]): number {
   const room = Math.min(...runs.map(run => run.room))
   const proportional =
     !runs.length || room <= growingBendRoom ? share : Math.max(0, Math.min(1, (share * room - growingBendRoom) / (room - growingBendRoom)))
-  // Each S's shift so far over the shift it makes at full room: at most 1, so the S grown out reaches its own drawing.
-  const held = runs.map(({room: full, across}) => {
-    const most = bendRoom(full)
-    return across > 0 ? heldShift(bendRoom(share * full), most, across) / Math.min(across, heldShift(most, most, across)) : Infinity
-  })
+  const ramp = Math.max(0, Math.min(1, (share - (1 - growingRampShare)) / growingRampShare))
+  // Each S's shift so far over its full shift: what its bends make in its room yet, or the last share's even rise.
+  const held = runs.map(({room: full, across}) =>
+    across > 0 ? Math.max(Math.min(briefHeldShift(bendRoom(share * full)), 2 * routeRadius) / across, ramp) : Infinity,
+  )
   return Math.min(proportional, ...held)
 }
 

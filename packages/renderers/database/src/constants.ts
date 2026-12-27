@@ -174,6 +174,11 @@ export const growingBendRoom = 4
 export const growingStub = 8
 /** An S shorter than four stubs keeps a quarter of its length as its stub instead: the kit's `tailSpanParts`. */
 export const growingStubParts = 4
+/**
+ * The last share of its way out over which a growing S's shift may rise past what bends of the kit's one radius make
+ * in its room, evenly, so it reaches its full shift as it reaches its full room rather than leaping there at the end.
+ */
+export const growingRampShare = 0.25
 
 // measure.tsx
 

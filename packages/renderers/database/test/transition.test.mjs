@@ -700,18 +700,22 @@ test('a crossing growing out of a moving end rises with it frame by frame, never
     {x: 464, y: 6},
     {x: 265, y: 6},
   ]
-  const morph = linkMorph(shape({x: 530, y: 148}, lane), shape({x: 795, y: 148}, [{x: 729, y: 6}, {x: 530, y: 6}, ...lane]))
-  assert.ok(morph)
-  const steps = 500
-  const rises = []
-  for (let step = 0; step <= steps; step += 1) {
-    const mix = step / steps
-    rises.push(blendAt(morph, mix, {x: 530 + 265 * mix, y: 148}, {x: 207.5, y: 74}).route[0].y)
+  // The S it grows in has 66 px along the axis at full room, as in the scenario, or 48: just two full turns' room once
+  // the S keeps its stub, where its shift is held to what bends make there to the very end.
+  for (const enter of [729, 747]) {
+    const morph = linkMorph(shape({x: 530, y: 148}, lane), shape({x: 795, y: 148}, [{x: enter, y: 6}, {x: 530, y: 6}, ...lane]))
+    assert.ok(morph)
+    const steps = 500
+    const rises = []
+    for (let step = 0; step <= steps; step += 1) {
+      const mix = step / steps
+      rises.push(blendAt(morph, mix, {x: 530 + 265 * mix, y: 148}, {x: 207.5, y: 74}).route[0].y)
+    }
+    const moves = rises.slice(1).map((y, index) => Math.abs(y - rises[index]))
+    assert.ok(Math.abs(rises.at(-1) - 6) < 0.5, `${enter}: the crossing reaches the lane: ${rises.at(-1)}`)
+    // Its start moves about half a pixel a step; the crossing rises with it, faster, but never in one leap.
+    assert.ok(Math.max(...moves) < 5, `${enter}: largest rise in one step: ${Math.max(...moves).toFixed(1)} px`)
   }
-  const moves = rises.slice(1).map((y, index) => Math.abs(y - rises[index]))
-  assert.ok(Math.abs(rises.at(-1) - 6) < 0.5, `the crossing reaches the lane: ${rises.at(-1)}`)
-  // Its start moves about half a pixel a step; the crossing rises with it, a little faster, but never in one leap.
-  assert.ok(Math.max(...moves) < 5, `largest rise in one step: ${Math.max(...moves).toFixed(1)} px`)
 })
 
 test("diff mode's union draws every link as a revision does: legal ports, drafted S's on tracks, nothing crossed", async () => {

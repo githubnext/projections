@@ -77,10 +77,11 @@ structured data, such as a signature as the language writes it. An extractor may
 supply that text for display only, so extractors and renderers don't need deep
 ecosystem-specific semantics. The item's structured data stays the source of
 truth, and comparison judges that. A difference in the text alone isn't news,
-because the structured data is what a comparison judges. Whether the text may
-say more than the structured data is an open question, below. The value is still
-shown. Only its change signal is dropped. The schema declares it for fields it
-defines, or the extraction for fields it owns.
+because the structured data is what a comparison judges. Under 0074, the idiom
+may say more than the structured fields model; a change to that extra part is
+shown but not counted. The value is still shown. Only its change signal is
+dropped. The schema declares it for fields it defines, or the extraction for
+fields it owns.
 
 **Derived.** A value computed by a fixed rule from facts outside its item, such
 as a checksum of another resource. Its difference means something it depends on
@@ -134,11 +135,13 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
    **Volatile.**
 2. Did an external semantic computer, a language model, write it about the
    system? **Generated.**
-3. Is it ecosystem-idiomatic text the extractor supplies for display, whose
-   meaning the item's structured data already carries? **Presentation.** A
-   useful check: a renderer couldn't write the text from the structured data
-   without knowing the ecosystem. This step follows the narrower of two readings
-   of 0074; see "Can presentation say more than the structured data?" below.
+3. Is it a value the extractor supplies in its ecosystem's own idiom, for
+   display, saying something about the item whose structured fields a comparison
+   judges, such as a declaration as its language writes it or a version
+   constraint in its package manager's syntax? **Presentation.** This follows
+   0074: the idiom may say more than the structured fields model. A useful
+   check: a renderer couldn't write the value from the structured data without
+   knowing the ecosystem.
 4. Is it computed by a fixed rule from facts outside this item, so that a change
    with those facts unchanged would be a bug in a tool, not news, and does
    matching not read it? **Derived.** One exclusion: a value whose purpose is to
@@ -164,7 +167,7 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 | A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                               |
 | A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                          |
 | A count of other items, such as a package's number of dependents                               | Derived                   | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                          |
-| An OpenAPI `example` value on a schema property                                                | Ordinary data             | Step 3 fails. An author wrote it, and nothing else in the item carries what it says. Changing it changes the docs and the mocks built from them.                                                                                     |
+| An OpenAPI `example` value on a schema property                                                | Ordinary data, close call | Step 3 fails. It isn't the item said in its ecosystem's idiom. It's separate content an author wrote. Changing it changes the docs and the mocks built from them.                                                                    |
 | A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                                 |
 | A bundle's content hash, such as `app.8d31.js`                                                 | Derived, or data          | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                        |
 | `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                                  |
@@ -173,18 +176,19 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 
 ### Close calls
 
-None of the examples is left without an answer, but four needed care:
+None of the examples is left without an answer, but five needed care:
 
 - **A checksum of a Secret the extraction doesn't read.** The test says derived:
   Helm computes it by a fixed rule, and it changes only when the Secret does.
   Today the Kubernetes extractor replaces any value under a secret-sounding name
   with `(sensitive value)`, so `checksum/secret` never differs and nothing is
   reported, derived or not. This proposal keeps that. Showing it would need a
-  rule for copying a checksum the extractor has verified, which reveals nothing
-  new about the Secret but is still a change to what the extractor copies.
-  That's open for the owner. If it were copied, it would be the only sign the
-  Secret changed. The owner might then prefer to count it whenever its cause
-  isn't in the comparison.
+  rule for copying a checksum the extractor has verified. That has a security
+  cost: when the rest of the rendered template is known, a deterministic hash
+  lets someone test guesses of a low-entropy secret offline. Verifying the
+  checksum doesn't prevent that. That's open for the owner. If it were copied,
+  it would be the only sign the Secret changed. The owner might then prefer to
+  count it whenever its cause isn't in the comparison.
 - **A lockfile integrity hash.** It is computed from the package's bytes, so it
   reads like derived. It isn't: a published version is meant never to change,
   and the hash exists to catch it if it does. Step 4's exclusion covers it. The
@@ -196,29 +200,33 @@ None of the examples is left without an answer, but four needed care:
 - **A migration timestamp.** It looks like volatile because it's a time. It
   isn't: it doesn't vary between runs at one revision, and it isn't the system's
   own variation.
+- **An OpenAPI `example` value.** Under 0074, an idiom may say more than the
+  structured fields, and renderers show an example as it is, so it reads like
+  presentation. It isn't the item said in an idiom, though. It's content in its
+  own right, which docs and mock servers use. Counting its change is the safe
+  answer, per the red flag rule.
 
 ### Can presentation say more than the structured data?
 
-This is open, for the owner. 0074 as revised in
-[#1616](https://github.com/githubnext/projections/pull/1616) and step 3 above
-read it differently:
+Step 3 follows 0074 as revised in
+[#1616](https://github.com/githubnext/projections/pull/1616): the idiom may say
+more than the structured fields model. A narrower reading came up while writing
+this proposal, and it's left as a question for the owner:
 
-- **Step 3's reading: the structured data already carries the meaning.**
-  Presentation only restates what the structured fields say, in the ecosystem's
-  idiom. Dropping its change signal loses nothing, because any real change shows
-  in the structured fields. Idiomatic text that says more is ordinary data.
-- **Revised 0074's reading: the idiom may say more.** An extractor supplies the
-  value so that nothing has to understand it. It may hold what the structured
-  fields don't model, such as a version constraint in its package manager's
-  syntax. Its changes are shown but never counted, and the structured fields
-  stay the only thing a comparison judges.
+- **0074's reading, which step 3 uses: the idiom may say more.** An extractor
+  supplies the value so that nothing has to understand it. It may hold what the
+  structured fields don't model, such as a version constraint in its package
+  manager's syntax. Its changes are shown but never counted, and the structured
+  fields stay the only thing a comparison judges.
+- **The narrower reading: the structured data already carries the meaning.**
+  Presentation only restates what the structured fields say. Dropping its change
+  signal loses nothing. Idiomatic text that says more is ordinary data.
 
-The difference matters when only the extra part changes. Under step 3's reading,
-that is a counted change. Under 0074's, it is shown and not counted. The rest of
-this proposal works with either. If the owner picks 0074's reading, step 3
-becomes "Is it a value in the ecosystem's own idiom, supplied for display so
-nothing has to understand it?", and the printed signature, display name and
-OpenAPI example verdicts stay the same.
+The difference matters when only the extra part changes. Under 0074's reading,
+that is shown and not counted. Under the narrower one, it's a counted change.
+Adopting the narrower reading would supersede part of 0074 with a new record.
+The rest of this proposal works with either, and the printed signature, display
+name and OpenAPI example verdicts are the same under both.
 
 ## Precision over fewer concepts
 
@@ -296,10 +304,10 @@ An extraction carries a top-level `derived` list next to `volatile` and
 - There's no `tolerance` and no `generated`.
 
 Validation mirrors `volatile`: at most 256 declarations; `invalid-derived-path`,
-`duplicate-kind`, `duplicate-derived` and `derived-limit`; unknown fields are
-rejected; errors point at the declaration, such as `/derived/0/path`. The
-normalized form fills in the default collection, sorts kinds and declarations,
-and drops an empty list.
+`duplicate-kind`, `duplicate-derived`, `overlapping-derived` and
+`derived-limit`; unknown fields are rejected; errors point at the declaration,
+such as `/derived/0/path`. The normalized form fills in the default collection,
+sorts kinds and declarations, and drops an empty list.
 
 ### 2. Basis
 
@@ -405,9 +413,12 @@ kind a skipped difference was.
 Within one extraction, a derived path can't overlap a volatile path, a generated
 value or its basis, a tolerance input, a presentation field (marked by the
 schema or declared) or another derived declaration's basis. Each is rejected
-with the offending pointer. Two derived declarations whose paths overlap draw a
-warning that names both. Across artifacts, the both-sides rule means only paths
-both versions declare are skipped.
+with the offending pointer. Two derived declarations whose paths overlap, for a
+collection and kinds they both cover, are rejected too (`overlapping-derived`),
+naming both. A declaration without `kinds` and one for `resource` both cover
+resources, for example. So each derived value has exactly one declaration and
+one basis, and `because` part names are never ambiguous. Across artifacts, the
+both-sides rule means only paths both versions declare are skipped.
 
 Matching must not depend on a derived value. Comparator validation rejects an
 identity pass that reads a declared derived path.
@@ -498,9 +509,11 @@ The list doesn't declare these paths or commit to supporting these ecosystems.
 - A schema-level mark, like presentation's, if a schema ever defines a derived
   field.
 - The exact visuals.
-- Whether presentation may say more than the structured data (see above).
+- Whether to narrow presentation to values whose meaning the structured data
+  already carries, superseding part of 0074 (see above).
 - Whether the Kubernetes extractor may copy a `checksum/secret` it has verified,
-  and if so whether it should count when its cause isn't shown.
+  given that a known template lets someone test guesses of a weak secret
+  offline, and if so whether it should count when its cause isn't shown.
 - Separately: whether generated values should leave `volatile` in the wire
   format, proposed as 0083 in
   [#1873](https://github.com/githubnext/projections/pull/1873).

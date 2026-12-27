@@ -74,7 +74,8 @@ data, and runs it on 16 examples.
 - Identity, kinds, labels, relationship endpoints and anything matching reads
   can never be derived.
 - A derived path can't overlap a volatile path, a generated value or its basis,
-  a tolerance input or a presentation field.
+  a tolerance input, a presentation field or another derived declaration that
+  covers the same items, so each derived value has one basis.
 - The rerun check never skips a derived value. Two runs at one revision must
   still agree on it.
 - Derived values stay in the canonical form and digest.

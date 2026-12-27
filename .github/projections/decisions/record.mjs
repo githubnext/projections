@@ -19,6 +19,23 @@ const linkedFile = new RegExp(`^(\\d{${ID_DIGITS}})-.*\\.md$`, 'u')
 const fence = /^\s*(\x60{3,}|~{3,})([^\x60~]*)$/u
 const heading = /^(#{1,6})[ \t]+(\S.*)$/u
 const closingHashes = /[ \t]#+$/u
+/**
+ * A code span: a run of backticks, then text, closed by a run of the same length (`` a `b` c `` holds single backticks),
+ * neither run touching another backtick.
+ */
+const codeSpan = /(?<!\x60)(\x60+)(?!\x60)[\s\S]+?(?<!\x60)\1(?!\x60)/gu
+
+/** A text split at its code spans: `{code, text}` parts in order, `code` true for a span, kept as written. */
+function codeSpanParts(text) {
+  const parts = []
+  let from = 0
+  for (const match of text.matchAll(codeSpan)) {
+    parts.push({code: false, text: text.slice(from, match.index)}, {code: true, text: match[0]})
+    from = match.index + match[0].length
+  }
+  parts.push({code: false, text: text.slice(from)})
+  return parts
+}
 
 /** The front matter's YAML and the body after it, or no front matter when there's no leading `---` block. */
 export function splitFrontMatter(text) {
@@ -47,9 +64,8 @@ function frontMatter(yaml, parseYaml) {
 export function plain(markdown) {
   // Split at code spans (odd parts), which stay as written, their spaces included (`"a  b"` isn't `"a b"`): only the
   // text between them is simplified, and only its whitespace collapsed. A line break in a code span is a space.
-  const parts = markdown.split(/(\x60+[^\x60]*\x60+)/u)
-  return parts
-    .map((part, index) => (index % 2 === 1 ? part.replaceAll('\n', ' ') : simplified(part).replaceAll(/\s+/gu, ' ')))
+  return codeSpanParts(markdown)
+    .map(part => (part.code ? part.text.replaceAll('\n', ' ') : simplified(part.text).replaceAll(/\s+/gu, ' ')))
     .join('')
     .trim()
 }
@@ -222,14 +238,11 @@ function withoutCode(body) {
   return lines
     .map((line, index) => (code[index] ? '' : line))
     .join('\n')
-    .replaceAll(/\x60+[^\x60]*\x60+/gu, '')
+    .replaceAll(codeSpan, '')
 }
 
 /** An inline link's or image's target, without its optional `<…>` or title: `[text](target "title")`. */
-const inlineLink = /\]\(<?([^)\s>]+)>?(?:\s[^)]*)?\)/gu
-
-/** A link reference definition's target: `[name]: target "title"`, at the start of a line. */
-const referenceDefinition = /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu
+const inlineLink = /(?<!\\)\[(?:[^\]\\]|\\.)*\]\(<?([^)\s>]+)>?(?:\s[^)]*)?\)/gu
 
 /** A link reference definition's name and target. */
 const namedDefinition = /^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?/gmu
@@ -238,31 +251,35 @@ const namedDefinition = /^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?/gmu
  * A reference link's text and label: full (`[text][label]`), collapsed (`[text][]`) or shortcut (`[label]`, followed by
  * none of `(`, `[` or `:`, which would make it an inline link, a full reference or a definition).
  */
-const referenceLink = /\[([^\]]+)\](?:\[([^\]]*)\]|(?![([:]))/gu
+const referenceLink = /(?<!\\)\[([^\]]+)\](?:\[([^\]]*)\]|(?![([:]))/gu
 
-/** The targets of the links a body makes, outside code: inline links and link reference definitions. */
-function bodyLinks(body) {
-  const text = withoutCode(body)
-  return [...text.matchAll(inlineLink), ...text.matchAll(referenceDefinition)].map(match => match[1] ?? '')
+/** A body's link reference definitions, outside code, by their names in lowercase: `[name]: target "title"`. */
+function definitionsOf(body) {
+  return new Map([...withoutCode(body).matchAll(namedDefinition)].map(match => [(match[1] ?? '').toLowerCase(), match[2] ?? '']))
 }
 
 /**
- * Where the Decision section's links point, in order: its inline links' and images' targets, and its reference links'
- * targets as the body defines them. The Decision's text keeps only their words (`plain`), so a link that changes where
- * it points changes these.
+ * The targets of the links a text makes outside code, in order: inline links and images, then reference links as
+ * `definitions` give them. A definition no link uses makes no link, and a bracket escaped with `\` is no link.
  */
-function decisionLinks(body) {
-  const text = withoutCode(section(body, DECISION_SECTION, SECTION_LEVEL) ?? '')
-  const definitions = new Map(
-    [...withoutCode(body).matchAll(namedDefinition)].map(match => [(match[1] ?? '').toLowerCase(), match[2] ?? '']),
-  )
-  const inline = [...text.matchAll(inlineLink)].map(match => match[1] ?? '')
-  const referenced = [...text.matchAll(referenceLink)].flatMap(match => {
+function linkTargets(text, definitions) {
+  const plainText = withoutCode(text)
+  const inline = [...plainText.matchAll(inlineLink)].map(match => match[1] ?? '')
+  const referenced = [...plainText.matchAll(referenceLink)].flatMap(match => {
     const target = definitions.get((match[2] || match[1] || '').toLowerCase())
     return target === undefined ? [] : [target]
   })
   return [...inline, ...referenced]
 }
+
+/** The targets of the links a body makes. */
+const bodyLinks = body => linkTargets(body, definitionsOf(body))
+
+/**
+ * Where the Decision section's links point, in order, its reference links as the body defines them. The Decision's
+ * text keeps only their words (`plain`), so a link that changes where it points changes these.
+ */
+const decisionLinks = body => linkTargets(section(body, DECISION_SECTION, SECTION_LEVEL) ?? '', definitionsOf(body))
 
 /** The records a record links to: its `links` (repository-relative) and the links its body makes (file-relative). */
 function references(file, links, body) {

@@ -129,3 +129,24 @@ test("a governed path that changes on an unchanged record's card is reported as 
   const stage = await openStage(page, inspector, {renderer: 'decisions', before, after, comparisonMode: 'diff', progress: 1})
   await expect.poll(async () => (await stage.state()).drawn?.changes).toBeGreaterThan(0)
 })
+
+test('two links to one record that point to different parts of it read apart', async ({page, inspector}) => {
+  const parsed: unknown = JSON.parse(readFileSync(new URL('../../fixtures/after.json', import.meta.url), 'utf8'))
+  if (!isExtraction(parsed)) throw new Error('fixtures/after.json is not an extraction')
+  const linking = (fragment: string) => ({
+    ...parsed,
+    entities: parsed.entities.map(entity =>
+      entity.id === '0003' ? {...entity, data: {...entity.data, links: [`.decisions/0001-one-engine.md${fragment}`]}} : entity,
+    ),
+  })
+  const stage = await openStage(page, inspector, {
+    renderer: 'decisions',
+    before: linking('#decision'),
+    after: linking('#why'),
+    comparisonMode: 'diff',
+    progress: 1,
+  })
+  const links = stage.frame.locator('[data-entity-id="0003"] .pk-fact').filter({hasText: 'Links'})
+  await expect(links).toContainText('#decision')
+  await expect(links).toContainText('#why')
+})

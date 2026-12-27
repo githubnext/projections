@@ -68,6 +68,13 @@ export const pathId = (glob: string) => `${PATH_ID_PREFIX}${glob}`
 /** The repository file a repository-relative link names: without its fragment or a leading `./`. */
 export const linkedFile = (link: string) => (link.split('#')[0] ?? '').replace(/^(?:\.\/)+/u, '')
 
+/** The part of a file a link points to, its fragment with its `#` (`#why`), or empty when it points to the whole file. */
+export const linkFragment = (link: string) => {
+  const at = link.indexOf('#')
+  if (at < 0) return ''
+  else return link.slice(at)
+}
+
 /** A rejected alternative as one line of text: the alternative, then its reason. */
 export const alternativeText = (item: Alternative) => (item.reason ? `${item.alternative}: ${item.reason}` : item.alternative)
 

@@ -220,6 +220,23 @@ test('a body links to what its links name outside code: inline, with a title, or
   )
 })
 
+test('a code span closes only on its own run of backticks, an escaped bracket and an unused definition make no link', () => {
+  const body = [
+    '## Decision',
+    '',
+    'Write ``a `b` [example](0099-code.md)`` and \\[old](0098-escaped.md), then [real](0001-one.md).',
+    '',
+    '[unused]: 0097-unused.md',
+  ].join('\n')
+  const record = readRecord('.decisions/0009-x.md', recordText("id: '0009'", body), parseYaml)
+  assert.deepEqual(
+    record.references.map(reference => reference.id),
+    ['0001'],
+  )
+  assert.deepEqual(record.decisionLinks, ['0001-one.md'])
+  assert.match(record.decision, /\x60\x60a \x60b\x60 \[example\]\(0099-code\.md\)\x60\x60/u)
+})
+
 test('a record that can have neither its ID nor its file name is keyed by its path, so the rules still see it', async () => {
   const {entities} = await extract({
     '.decisions/0001-valid.md': recordText("id: '0001'\ntitle: Valid", sections),

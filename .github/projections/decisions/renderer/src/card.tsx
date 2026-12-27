@@ -20,7 +20,7 @@ import {
   type ValueItem,
 } from '@githubnext/projections-sdk/kit/react'
 import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, STATUS_WORDS} from './constants.js'
-import {alternativeText, linkedFile, recordOf, type Alternative} from './data.js'
+import {alternativeText, linkFragment, linkedFile, recordOf, type Alternative} from './data.js'
 import {members, reordered} from './members.js'
 import {Paths, type GovernedPath} from './paths.js'
 import {recordStatusParts} from './status.js'
@@ -99,11 +99,23 @@ export function DecisionCard(props: CardProps) {
       </>
     )
   }
-  // A link names a record by its ID or its file: either shows the record with its title.
+  // A link names a record by its ID or its file: either shows the record with its title, and the part of it the link
+  // points to (`#why`), so two links to one record in different places read apart.
   const link = (value: string): ReactNode => {
     const id = titles.has(value) ? value : files.get(linkedFile(value))
-    if (id !== undefined && titles.has(id)) return reference(id)
-    return <Identifier>{value}</Identifier>
+    if (id === undefined || !titles.has(id)) return <Identifier>{value}</Identifier>
+    const fragment = linkFragment(value)
+    return (
+      <>
+        {reference(id)}
+        {fragment && (
+          <>
+            {' '}
+            <Identifier>{fragment}</Identifier>
+          </>
+        )}
+      </>
+    )
   }
   const list = (
     key: 'supersedes' | 'supersededBy' | 'links' | 'keywords',

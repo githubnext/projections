@@ -39,6 +39,15 @@ defmodule Projections.RecordTest do
                "entities" => [],
                "relationships" => []
              }
+
+    assert Projections.Domains.Api.TypeParameter.to_json(%Projections.Domains.Api.TypeParameter{
+             name: "T"
+           }) == %{"name" => "T", "constraints" => []}
+  end
+
+  test "reading an absent required list preserves its absence" do
+    json = %{"protocolVersion" => 0, "schema" => "graph/v0", "entities" => []}
+    assert Extraction.to_json(Extraction.from_json(json)) == json
   end
 
   test "a domain's constructor makes the item of its kind, its data the record" do

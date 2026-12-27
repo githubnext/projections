@@ -25,7 +25,7 @@ defmodule Projections.Schema.Volatile do
   use Projections.Record,
     fields: [
       {:collection, "collection", :value},
-      {:kinds, "kinds", :value},
+      {:kinds, "kinds", {:list, :value}},
       {:path, "path", :value},
       {:tolerance, "tolerance", Projections.Schema.Tolerance},
       {:generated, "generated", :value},

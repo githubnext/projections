@@ -5,6 +5,12 @@ defmodule Projections.ExtractorTest do
 
   alias Projections.{Extractor, JSON, Pipeline, Request, Stage}
 
+  defmodule ThrowingMessage do
+    defexception [:kind]
+    def message(%{kind: :throw}), do: throw(:message_failed)
+    def message(%{kind: :exit}), do: exit(:message_failed)
+  end
+
   setup {Projections.Test.Requests, :tmp_dir}
 
   # An extractor run on a request for `root`, as a process runs it: its status, what it wrote and what it logged.
@@ -79,6 +85,15 @@ defmodule Projections.ExtractorTest do
       run(root, fn _request -> Pipeline.run(pipeline, nil) end, summaries: :messages)
 
     assert report["failure"]["summary"] == "The stage `acme/read` failed: the file is empty"
+  end
+
+  test "a message callback that throws or exits cannot prevent reporting", %{tmp_dir: root} do
+    for kind <- [:throw, :exit] do
+      {1, report, _} =
+        run(root, fn _request -> raise ThrowingMessage, kind: kind end, summaries: :messages)
+
+      assert report["failure"]["summary"] == "The extractor failed"
+    end
   end
 
   test "normalizing refuses a field given twice or a schema that isn't a name, never dropping one" do

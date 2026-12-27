@@ -53,8 +53,9 @@ const isPullRequestNode = shape({
  * isn't a pull request, or GitHub returned no merge commit for one that merged, whose co-authors would go unthanked.
  */
 function pullRequestPeople(node: unknown, number: number, repository: string): PullRequestPeople | string {
-  if (!isPullRequestNode(node))
+  if (!isPullRequestNode(node)) {
     return `#${number} isn't a pull request in ${repository}: an entry names the pull request it came from, as (#123)`
+  }
   if (node.merged && !node.mergeCommit) return `#${number} is merged, but GitHub returned no merge commit to read its co-authors from`
   const linked = new Map<string, string>()
   for (const author of node.mergeCommit?.authors.nodes ?? []) {

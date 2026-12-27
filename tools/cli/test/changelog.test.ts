@@ -517,6 +517,7 @@ test('gh lookups read the author and merge commit trailers, and fail on a number
     '* Second',
     '',
     'Co-authored-by: Second Person <2+second@users.noreply.github.com>',
+    'Co-authored-by: Renamed <3+former@users.noreply.github.com>',
     'Co-authored-by: Linked <linked@example.com>',
     'Co-authored-by: Agent <agent@example.com>',
   ].join('\n')
@@ -533,11 +534,16 @@ test('gh lookups read the author and merge commit trailers, and fail on a number
               nodes: [
                 {email: 'linked@example.com', user: {login: 'linked'}},
                 {email: 'agent@example.com', user: {login: 'someone'}},
+                // An email GitHub links to no account, which no trailer here names.
+                {email: 'unlinked@example.com', user: null},
+                // A noreply email made before its account was renamed into the team.
+                {email: '3+former@users.noreply.github.com', user: {login: 'Maintainer'}},
               ],
             },
           },
         },
         pr91: null,
+        pr92: {number: 92, merged: true, author: {__typename: 'User', login: 'outsider'}, mergeCommit: null},
       },
     },
     errors: [{type: 'NOT_FOUND', path: ['repository', 'pr91'], message: 'Could not resolve to a PullRequest with the number of 91.'}],
@@ -554,8 +560,14 @@ test('gh lookups read the author and merge commit trailers, and fail on a number
     said.push(line)
   }
   const lookup = ghCreditLookup(bin, 'owner/repo', say)
-  assert.throws(() => lookup([90, 91]), /#91 isn't a pull request in owner\/repo/u)
-  assert.match(said[0] ?? '', /Looking up 2 pull request\(s\) in owner\/repo on GitHub/u)
+  assert.throws(
+    () => lookup([90, 91, 92]),
+    (error: unknown) =>
+      error instanceof CreditError &&
+      error.problems.join('\n') ===
+        "#91 isn't a pull request in owner/repo: an entry names the pull request it came from, as (#123)\n#92 is merged, but GitHub returned no merge commit to read its co-authors from",
+  )
+  assert.match(said[0] ?? '', /Looking up 3 pull request\(s\) in owner\/repo on GitHub/u)
   const root = repository({'90.md': fragment('fixes', '- **Fix** (#90).')})
   t.after(() => rmSync(root, {recursive: true, force: true}))
   const lines = creditFragments(root, readFragments(root).fragments, {lookup: ghCreditLookup(root, 'owner/repo', say)})

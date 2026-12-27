@@ -48,9 +48,14 @@ const isPullRequestNode = shape({
   ),
 })
 
-/** A pull request as the lookup's query returns it, as the people who wrote it. */
-function pullRequestPeople(node: unknown, number: number): PullRequestPeople | undefined {
-  if (!isPullRequestNode(node)) return undefined
+/**
+ * A pull request as the lookup's query returns it, as the people who wrote it, or what keeps it from being read: it
+ * isn't a pull request, or GitHub returned no merge commit for one that merged, whose co-authors would go unthanked.
+ */
+function pullRequestPeople(node: unknown, number: number, repository: string): PullRequestPeople | string {
+  if (!isPullRequestNode(node))
+    return `#${number} isn't a pull request in ${repository}: an entry names the pull request it came from, as (#123)`
+  if (node.merged && !node.mergeCommit) return `#${number} is merged, but GitHub returned no merge commit to read its co-authors from`
   const linked = new Map<string, string>()
   for (const author of node.mergeCommit?.authors.nodes ?? []) {
     if (author.email && author.user) linked.set(author.email.toLowerCase(), author.user.login)
@@ -58,7 +63,8 @@ function pullRequestPeople(node: unknown, number: number): PullRequestPeople | u
   const coAuthors = coAuthorTrailers(node.mergeCommit?.message ?? '').map(({name, email}) => ({
     name,
     email,
-    login: noreplyLogin(email) ?? linked.get(email.toLowerCase()),
+    // The account GitHub links the email to first: a noreply email keeps the login it was made with after a rename.
+    login: linked.get(email.toLowerCase()) ?? noreplyLogin(email),
   }))
   return {
     number,
@@ -123,9 +129,9 @@ export function ghCreditLookup(root: string, repository: string, say: (line: str
         ])
       }
       for (const number of batch) {
-        const people = pullRequestPeople(repositoryNode[`pr${number}`], number)
-        if (people) found.set(number, people)
-        else problems.push(`#${number} isn't a pull request in ${repository}: an entry names the pull request it came from, as (#123)`)
+        const people = pullRequestPeople(repositoryNode[`pr${number}`], number, repository)
+        if (typeof people === 'string') problems.push(people)
+        else found.set(number, people)
       }
     }
     if (problems.length) throw new CreditError(problems)

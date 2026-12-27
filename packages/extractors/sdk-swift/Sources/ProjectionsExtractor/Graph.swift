@@ -16,12 +16,14 @@ public struct Graph: Sendable {
     /// - Throws: ``ProtocolError`` when its ID isn't in such a namespace, or ``add(_:)`` refuses it.
     @discardableResult
     public mutating func draw(_ entity: Entity) throws -> String {
-        guard let colon = entity.id.firstIndex(of: ":") else {
+        // By scalar: a colon before a combining mark is one character to Swift, but still the separator.
+        let scalars = entity.id.unicodeScalars
+        guard let colon = scalars.firstIndex(of: ":") else {
             throw ProtocolError(
                 "The entity \(Words.quoted(entity.id)) needs an ID in a namespace of its own, <namespace>:<key>")
         }
-        _ = try ExtensionNamespace(String(entity.id[..<colon]), reserved: reserved).id(
-            String(entity.id[entity.id.index(after: colon)...]))
+        _ = try ExtensionNamespace(String(scalars[..<colon]), reserved: reserved).id(
+            String(scalars[scalars.index(after: colon)...]))
         return try add(entity)
     }
 

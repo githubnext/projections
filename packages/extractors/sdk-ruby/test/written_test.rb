@@ -22,9 +22,14 @@ class WrittenTest < Minitest::Test
   end
 
   def test_the_fragments_given_are_copies
-    written = Projections::Written.new.push("a")
+    given = +"a"
+    written = Projections::Written.new.push(given, of: "/type")
     written.fragments.first.text = "b"
+    written.fragments.first.text.replace("c")
+    written.fragments.first.of.replace("/x")
+    given.replace("d")
 
     assert_equal "a", written.signature
+    assert_equal "a", Projections::Written.text(written.fragments, of: "/type")
   end
 end

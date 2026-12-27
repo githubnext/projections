@@ -322,13 +322,21 @@ cases:
         - id: rust:throttle::wait
           summary: 'Compatible: Parameter `millis` was renamed to `duration_ms`; arguments are passed by position.'
 
+  # A type's supertypes and its generic parameters' constraints compare by the place of each generic parameter they
+  # name: with `placed` (Derived, Constrained, Picked, Renamed, Sorter.Order), from names without it (Marked,
+  # Sorter.Sort, RenamedByName, Outer.Inner, and Shell's nested types, which name a containing type's), and `placed` on
+  # one side only (Kept) is no change. Their summaries are in the snapshot: Derived (the example of #1836, a base type that
+  # reads `List<A>` while `A` moves) is CP0007, Constrained's and Sorter.Sort's constraints CP0021, Marked's and Shell's
+  # interfaces CP0008, all breaking (binary, source); Renamed, RenamedByName, Outer.Inner and Sorter.Order, renamed in
+  # place, are compatible. Picked's constraint moves to another generic parameter with the name it constrains, which
+  # breaks by position as before.
   - name: .NET type rules
     before: fixtures/dotnet-types-before.json
     after: fixtures/dotnet-types-after.json
     expect:
       metadata:
         compatibility:
-          counts: {breaking: 9, additive: 2, compatible: 11, unknown: 0}
+          counts: {breaking: 16, additive: 2, compatible: 17, unknown: 0}
       changes:
         - id: T:Point
           summary: >-

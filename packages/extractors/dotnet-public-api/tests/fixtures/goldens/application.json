@@ -5987,6 +5987,11 @@
         "contract": {
           "declaration": "class",
           "native": {
+            "placed": {
+              "supertypes": [
+                "Fixture.IRepository<`0.0>"
+              ]
+            },
             "sealed": true
           },
           "sealed": true,
@@ -6374,6 +6379,12 @@
         "contract": {
           "declaration": "type",
           "native": {
+            "placed": {
+              "supertypes": [
+                "System.ICloneable",
+                "System.Runtime.Serialization.ISerializable"
+              ]
+            },
             "sealed": true
           },
           "sealed": true,

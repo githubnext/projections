@@ -349,8 +349,8 @@ side. A newer extractor could then demote a fact the older extraction counted.
 The cost is one comparison that straddles the change and counts the difference
 once.
 
-When a propagated value differs, including when it's on one side only, the
-change lists it in a separate additive `propagated` field:
+When a propagated value or its cause differs, including when it's on one side
+only, the change lists it in a separate additive `propagated` field:
 
 ```json
 {"id": "apps/Deployment:shop/api", "collection": "entities", "status": "unchanged",
@@ -375,8 +375,16 @@ change lists it in a separate additive `propagated` field:
   A value whose input isn't extracted is ordinary data, because its own change
   would be the only sign the input changed. A string part records an outside
   fact by value, so its old and new values show next to the difference.
-- `because` is empty when no part changed, or when the declaration has no cause.
-  Views then say no recorded cause changed. The difference still doesn't count.
+- If the value is the same but a cause part changed, such as a chart string, the
+  entry is still listed, with `because`. Skipping the cause path must never hide
+  an outside fact's change. The pair stays `unchanged`.
+- If the declaration names a cause and the value differs but no part changed,
+  nothing visible explains the difference. The path then compares as ordinary
+  data for that pair, and the pair is `modified`. A propagated difference is
+  never the only sign of a change. This catches inputs the cause doesn't cover,
+  such as formatting or a redacted value inside a hashed resource.
+- If the declaration names no cause, `because` is empty and views say no cause
+  is recorded.
 - If every difference on a pair is propagated, the pair is `unchanged` and still
   listed. It's not in a change step for that difference. A non-propagated
   difference still makes the pair `modified`, and its propagated entries are
@@ -463,9 +471,14 @@ cause, so it covers only values whose inputs the extractor established:
   version as Helm writes them (`shop-2.5.3`).
 - A `checksum/*` annotation gets a cause only when the extractor recomputes it
   from a named resource's rendered text in the same render and gets the same
-  value. A chart can instead put a literal rollout token there, changed on
-  purpose to restart pods. That value matches no input, gets no cause, and stays
-  an ordinary change.
+  value, and that text is fully covered by the resource's extracted values. A
+  resource with a redacted value, such as a ConfigMap's `DB_PASSWORD`, or with
+  content the extractor drops or reformats, isn't covered: its checksum gets no
+  cause and stays ordinary. The rule above, that a difference with no changed
+  cause part counts, is the safety net for anything this check misses. A chart
+  can instead put a literal rollout token there, changed on purpose to restart
+  pods. That value matches no input, gets no cause, and stays an ordinary
+  change.
 - Annotations the extractor treats as sensitive, such as `checksum/secret`, are
   never propagated. This is settled: they keep reading `(sensitive value)`, so
   they never differ. Copying a checksum through would let anyone holding two

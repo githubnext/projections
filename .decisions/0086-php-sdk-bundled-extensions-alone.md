@@ -92,14 +92,14 @@ names follow PHP's idioms where they differ from the other SDKs':
 - PHP can't open a file relative to a held directory without following a link
   ([0073](0073-reads-open-relative-to-each-directory.md)), so a read checks each
   component with `lstat`, opens the file by its path, and reads it only when
-  Linux says, through `/proc/self/fd`, that the file it opened is at that path:
-  a component swapped for a link in between leads to a file at another path,
-  which is refused. Comparing the opened file's inode with one found by path
-  isn't enough, since both lookups follow a parent swapped before them. No other
-  platform tells PHP where a file it opened is, so on macOS and Windows a read
-  from disk fails closed, as Java's does before Java 22
-  ([0060](0060-java-sdk-native-reads-from-java-22.md)); reads from Git objects
-  work everywhere.
+  Linux says, through `/proc/self/fd`, that the file it opened is at that path
+  and is the one `lstat` checked, still linked: a component swapped for a link
+  in between leads to a file at another path, which is refused. Comparing the
+  opened file's inode with one found by path isn't enough, since both lookups
+  follow a parent swapped before them. No other platform tells PHP where a file
+  it opened is, so on macOS and Windows a read from disk fails closed, as Java's
+  does before Java 22 ([0060](0060-java-sdk-native-reads-from-java-22.md));
+  reads from Git objects work everywhere.
 
 ## Rejected alternatives
 

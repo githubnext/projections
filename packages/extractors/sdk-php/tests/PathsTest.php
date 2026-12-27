@@ -117,8 +117,9 @@ final class PathsTest
         $root = realpath($this->root);
         $handle = fopen("{$root}/app/linked/secret.txt", 'rb');
         try {
-            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/linked/secret.txt"));
-            Assert::same(true, RepositoryPaths::opens($handle, "{$root}/outside/secret.txt"));
+            $checked = lstat("{$root}/app/linked/secret.txt");
+            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/linked/secret.txt", $checked));
+            Assert::same(true, RepositoryPaths::opens($handle, "{$root}/outside/secret.txt", $checked));
         } finally {
             fclose($handle);
         }
@@ -136,5 +137,44 @@ final class PathsTest
         Assert::same(true, $handle !== false);
         Assert::same(0o010000, fstat($handle)['mode'] & 0o170000);
         fclose($handle);
+    }
+
+    public function testAFileUnlinkedAfterItsOpenIsntTheFileNamedAsLinuxNamesIt(): void
+    {
+        if (!self::reads()) {
+            return;
+        }
+        // `input (deleted)` was checked; a link swapped in for it led to `input`, which was then unlinked, so Linux names
+        // the file opened `input (deleted)`.
+        $root = realpath($this->root);
+        file_put_contents("{$root}/app/input (deleted)", 'listed');
+        file_put_contents("{$root}/app/input", 'unlisted');
+        $checked = lstat("{$root}/app/input (deleted)");
+        $handle = fopen("{$root}/app/input", 'rb');
+        unlink("{$root}/app/input");
+        try {
+            Assert::same("{$root}/app/input (deleted)", readlink('/proc/self/fd/' . self::descriptor($handle)));
+            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/input (deleted)", $checked));
+            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/input (deleted)", fstat($handle)));
+            $listed = fopen("{$root}/app/input (deleted)", 'rb');
+            Assert::same(true, RepositoryPaths::opens($listed, "{$root}/app/input (deleted)", $checked));
+            fclose($listed);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /** The descriptor number of `handle`, as `/proc/self/fd` lists it. */
+    private static function descriptor($handle): int
+    {
+        $opened = fstat($handle);
+        foreach (scandir('/proc/self/fd') as $descriptor) {
+            $held = preg_match('/^\d+$/', $descriptor) === 1 ? @stat("/proc/self/fd/{$descriptor}") : false;
+            if ($held !== false && $held['ino'] === $opened['ino'] && $held['dev'] === $opened['dev']) {
+                return (int) $descriptor;
+            }
+        }
+
+        return -1;
     }
 }

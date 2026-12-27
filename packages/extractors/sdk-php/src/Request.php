@@ -245,7 +245,7 @@ final class Request
     {
         $git = $this->repository()->git;
 
-        return $this->gitTree ??= new GitTree($git?->directory ?? '', $git?->tree ?? '');
+        return $this->gitTree ??= new GitTree($git?->directory ?? '', $git?->tree ?? '', $this->log);
     }
 
     // Paths and reading files.

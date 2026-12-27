@@ -170,8 +170,8 @@ final class RepositoryPaths
             if ($opened === false || ($opened['mode'] & 0o170000) !== 0o100000) {
                 throw new \RuntimeException("Not a regular file: {$path}");
             }
-            // A component swapped for a link after it was checked leads to a file at another path.
-            if (!self::opens($handle, $expected)) {
+            // A component swapped for a link after it was checked leads to another file, or to one at another path.
+            if (!self::opens($handle, $expected, $checked)) {
                 throw new ExtractorInputException("Extractor input may not traverse symlinks: {$relative}", $given);
             }
             if ($opened['size'] > $maxBytes) {
@@ -208,19 +208,25 @@ final class RepositoryPaths
     }
 
     /**
-     * Whether `handle`, an open file, is the file at `expected`, an absolute path without a link in it, as Linux says:
-     * a descriptor of this process holding the same file (device and inode) names `expected` as where it was opened.
-     * A file reached through a link is named by where it really is.
+     * Whether `handle`, an open file, is the file at `expected`, an absolute path without a link in it, that `checked`
+     * (its `lstat` before it was opened) found: the same file (device and inode), still linked, and, as Linux says, a
+     * descriptor of this process holding it names `expected` as where it was opened. A file reached through a link is
+     * named by where it really is; one unlinked since is named with ` (deleted)` after it, which could be `expected`,
+     * so a file without a link left is refused.
      *
      * @param resource $handle
+     * @param array<int|string, int> $checked
      */
-    public static function opens($handle, string $expected): bool
+    public static function opens($handle, string $expected, array $checked): bool
     {
         $opened = fstat($handle);
+        if ($opened === false || $opened['dev'] !== $checked['dev'] || $opened['ino'] !== $checked['ino'] || $opened['nlink'] < 1) {
+            return false;
+        }
         foreach (@scandir(self::DESCRIPTORS) ?: [] as $descriptor) {
             $link = self::DESCRIPTORS . "/{$descriptor}";
             $held = preg_match('/^\\d+$/', $descriptor) === 1 ? @stat($link) : false;
-            if ($held !== false && $opened !== false && $held['dev'] === $opened['dev'] && $held['ino'] === $opened['ino'] && @readlink($link) === $expected) {
+            if ($held !== false && $held['dev'] === $opened['dev'] && $held['ino'] === $opened['ino'] && @readlink($link) === $expected) {
                 return true;
             }
         }

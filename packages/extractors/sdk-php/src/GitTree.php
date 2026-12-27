@@ -50,8 +50,13 @@ final class GitTree
      */
     private array $pipes = [];
 
-    /** The tree `tree` in the Git directory `directory`, listed now. */
-    public function __construct(private readonly string $directory, private readonly string $tree)
+    /**
+     * The tree `tree` in the Git directory `directory`, listed now; what Git says when it fails goes to `log`, the run's
+     * log (stderr when null).
+     *
+     * @param resource|null $log
+     */
+    public function __construct(private readonly string $directory, private readonly string $tree, private $log = null)
     {
         if (strlen($tree) < self::OBJECT_ID_DIGITS || preg_match('/^[0-9a-fA-F]+$/D', $tree) !== 1) {
             throw new \InvalidArgumentException('repository.git.tree must be a Git object ID');
@@ -160,7 +165,7 @@ final class GitTree
         if ($code !== 0) {
             // What Git wrote is the run's log, never the failure the extractor reports.
             rewind($stderr);
-            fwrite(STDERR, (string) stream_get_contents($stderr));
+            @fwrite($this->log ?? STDERR, (string) stream_get_contents($stderr));
             fclose($stderr);
             throw new \RuntimeException("git exited with exit code {$code}");
         }

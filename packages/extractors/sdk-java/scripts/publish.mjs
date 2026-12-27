@@ -100,7 +100,12 @@ function build(program, output, env) {
         .map(part => `"${part.replaceAll('\\', '\\\\')}"`)
         .join('\n'),
     )
-    run(tool('jar', env), ['--create', '--no-manifest', '--file', path.join(output, program.jar), `@${names}`], env)
+    // jar writes each entry's time in its JVM's time zone, so it packs in UTC wherever it runs.
+    run(
+      tool('jar', env),
+      ['-J-Duser.timezone=UTC', '--create', '--no-manifest', '--file', path.join(output, program.jar), `@${names}`],
+      env,
+    )
   } finally {
     rmSync(scratch, {recursive: true, force: true})
   }

@@ -496,6 +496,10 @@ test('warnings that repeat stay distinct, and one not worded from facts is ident
     warningChanges(custom('It allows any domain.'), custom('It allows every domain.')).map(({change}) => change),
     ['added', 'removed'],
   )
+  // Any kind is a stage's own, even one named like an object's own property.
+  for (const kind of ['constructor', 'toString', '__proto__']) {
+    assert.equal(sentence(warningsOf(entity([{kind, message: 'Its own.'}]))[0]), 'Its own.')
+  }
   // So is a known kind whose facts are missing (an extraction from before they were stated).
   assert.equal(sentence(warningsOf(entity([{kind: 'newer-compiler', message: 'Compiled by gh-aw `v9`.'}]))[0]), 'Compiled by gh-aw `v9`.')
 })
@@ -520,4 +524,25 @@ test('each warning the extractor states facts for reads as its message, worded f
     'unrecognized',
   ])
   for (const warning of warnings) assert.equal(sentence(warning), warning.message, JSON.stringify(warning.facts))
+})
+
+test('a finding field its warning does not show is listed under Also changed', async () => {
+  const extraction = findings => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['agentic-workflows/v0'],
+    entities: [{id: 'workflow:.github/workflows/a.md', kind: 'workflow', label: 'a', data: {path: '.github/workflows/a.md', findings}}],
+    relationships: [],
+  })
+  const finding = (count, compiledWith) => [
+    {kind: 'open-network', message: 'It allows any domain.', count},
+    {kind: 'newer-compiler', compiledWith, knownUpTo: 'v1.3.0', message: `Compiled by \`${compiledWith}\`.`},
+  ]
+  const [old, now] = [extraction(finding(1, 'v1.4.0')), extraction(finding(2, 'v1.4.8'))]
+  const sections = buildModel(comparisonModel(old, now, await interpreted(old, now)), 'diff').groups[0].workflows[0].sections
+  // A stage's own field is listed; the compiler's release and message are the warning's, drawn there.
+  assert.deepEqual(
+    sections.find(section => section.spec.id === 'other').entries.map(entry => entry.key),
+    ['other:findings[0].count'],
+  )
 })

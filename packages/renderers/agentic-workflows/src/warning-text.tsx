@@ -1,7 +1,8 @@
 // A warning's sentence as React: a modified warning's changed facts drawn as values that changed, old → new.
 import {Prose, ValueChange} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
-import {changedFacts, factText, factValue, sentence, type Warning} from './warnings.js'
+import {changedFacts, sentence, type Warning} from './warnings.js'
+import {factText, factValue} from './wording.js'
 
 /**
  * A warning's sentence. Given `was`, the same warning in the other revision, each fact that reads differently there

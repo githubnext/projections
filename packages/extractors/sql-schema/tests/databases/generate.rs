@@ -51,7 +51,7 @@ struct Avoid {
     unnamed_indexes: bool,
     /// Changing a serial column's type or default.
     serial_defaults: bool,
-    /// Dropping a constraint by a name PostgreSQL gave it, but a primary key's, or renaming one by such a name.
+    /// Dropping or renaming a constraint by a name PostgreSQL gave it, but a primary key's.
     implicit_names: bool,
     /// Dropping a renamed table's primary key by the name it would have under its new name.
     renamed_key: bool,
@@ -567,13 +567,14 @@ impl Generator {
         format!("ALTER TABLE {owner} ALTER COLUMN {} {change};", column.name)
     }
 
-    /// A name a constraint of `table` has, to drop it by, or to rename it by when `renaming`: one a statement gave, or
-    /// one PostgreSQL gives a constraint declared without a name, but those the generator avoids.
-    fn constraint_name(&mut self, table: usize, renaming: bool) -> String {
+    /// A name a constraint of `table` has, to drop or rename it by: one a statement gave, or one PostgreSQL gives a
+    /// constraint declared without a name, but those the generator avoids.
+    fn constraint_name(&mut self, table: usize) -> String {
         let owner = self.tables[table].name.clone();
         let mut names = Vec::new();
         let renamed = self.tables[table].renamed && self.avoid.renamed_key;
-        if !(renamed || renaming && self.avoid.implicit_names) {
+        // The model renames and drops an unnamed primary key by `<t>_pkey` (#1824).
+        if !renamed {
             names.push(format!("{owner}_pkey"));
         }
         if !self.avoid.implicit_names {
@@ -629,7 +630,7 @@ impl Generator {
 
     fn drop_constraint(&mut self, table: usize) -> String {
         let owner = self.tables[table].name.clone();
-        let name = self.constraint_name(table, false);
+        let name = self.constraint_name(table);
         let key = name.ends_with("_pkey");
         if key {
             self.tables[table].keyed = false;
@@ -644,7 +645,7 @@ impl Generator {
 
     fn rename_constraint(&mut self, table: usize) -> String {
         let owner = self.tables[table].name.clone();
-        let from = self.constraint_name(table, true);
+        let from = self.constraint_name(table);
         let to = self.fresh("k");
         self.tables[table].names.push(to.clone());
         format!("ALTER TABLE {owner} RENAME CONSTRAINT {from} TO {to};")

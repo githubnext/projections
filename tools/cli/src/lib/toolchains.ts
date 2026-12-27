@@ -117,6 +117,7 @@ export function optionalToolchains(root: string, skipDotnet = false): Toolchain[
     ['python', pin('python-version'), ['python3', '--version']],
     ['go', pin('go-version'), ['go', 'version']],
     ['java', pin('java-version'), ['java', '-version']],
+    ['ruby', pin('ruby-version'), ['ruby', '--version']],
     ['terraform', pin('terraform_version'), ['terraform', 'version']],
   ]
   return tools

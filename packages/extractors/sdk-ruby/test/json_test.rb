@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class JsonTest < Minitest::Test
+  Json = GitHubNext::Projections::Json
+
+  def test_an_object_with_a_member_twice_is_refused
+    error = assert_raises(Json::ParseError) { Json.parse('{"a": {"b": 1, "b": 2}}') }
+    assert_match(/\Aduplicate key "b"/, error.message)
+  end
+
+  def test_objects_are_plain_hashes
+    parsed = Json.parse('{"a": [{"b": 1}]}')
+
+    assert_instance_of Hash, parsed
+    assert_instance_of Hash, parsed["a"].first
+  end
+
+  def test_a_number_json_cannot_hold_is_refused_in_the_shared_words
+    error = assert_raises(RangeError) { Json.generate({"a" => Float::INFINITY}) }
+    assert_equal "JSON numbers are finite, not Infinity", error.message
+  end
+
+  def test_symbols_are_written_by_their_names
+    assert_equal '{"kind":"table","ids":["a"]}', Json.generate({kind: :table, ids: [:a]})
+  end
+
+  def test_a_value_json_cannot_hold_is_refused
+    assert_raises(TypeError) { Json.generate({"at" => Object.new}) }
+  end
+end

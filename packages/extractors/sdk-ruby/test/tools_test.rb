@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+class ToolsTest < Minitest::Test
+  Projections = GitHubNext::Projections
+
+  def setup
+    @root = Dir.mktmpdir
+  end
+
+  def teardown
+    FileUtils.remove_entry(@root)
+  end
+
+  def test_a_tool_runs_with_its_arguments_as_given_and_the_tool_environment
+    request = Fixtures.request(@root, definition: {"execution" => {"environment" => ["PROJECTIONS_TEST_GRANTED"]}})
+    script = 'print ARGV.join("|"), "|", ENV.key?("PROJECTIONS_TEST_GRANTED"), "|", ENV.key?("PROJECTIONS_TEST_OTHER")'
+    program, arguments = Fixtures.ruby(script)
+
+    with_environment("PROJECTIONS_TEST_GRANTED" => "1", "PROJECTIONS_TEST_OTHER" => "1") do
+      output = request.run(program, [*arguments, "a b", "$HOME"])
+      assert_equal "a b|$HOME|true|false", output.stdout
+    end
+  end
+
+  def test_a_tool_that_fails_says_how_it_ended_and_what_it_wrote
+    program, arguments = Fixtures.ruby('$stderr.puts "no such gem"; exit 3')
+
+    error = assert_raises(Projections::ToolFailedError) { Fixtures.request(@root).run(program, arguments) }
+    assert_equal 3, error.exit_status
+    assert_equal "#{program} exited with exit code 3: no such gem", error.message
+  end
+
+  def test_a_tool_over_the_extractions_limit_fails_saying_which_setting_raises_it
+    request = Fixtures.request(@root, definition: {"execution" => {"maxOutputBytes" => 2}})
+    program, arguments = Fixtures.ruby('print "abc"')
+
+    error = assert_raises(Projections::ToolOutputTooLargeError) { request.run(program, arguments) }
+    assert_equal 3, error.written
+    assert_includes error.message, "set execution.maxOutputBytes to at least 3"
+  end
+
+  def test_a_tool_named_without_a_path_is_found_on_the_tool_environments_path
+    error = assert_raises(Projections::ToolNotStartedError) do
+      Fixtures.request(@root).run("projections-no-such-tool", purpose: "Listing the gems")
+    end
+    assert_equal "Listing the gems", error.purpose
+    assert_equal "Could not start projections-no-such-tool", error.message
+  end
+
+  def test_an_untrusted_run_runs_no_tool
+    program, arguments = Fixtures.ruby("exit 0")
+
+    assert_raises(Projections::TrustRequiredError) { Fixtures.request(@root, trusted: false).run(program, arguments) }
+  end
+
+  def test_a_signal_is_said_by_its_name
+    assert_equal "SIGKILL", Projections::Tools.stopped_by(9)
+  end
+
+  private
+
+  def with_environment(values)
+    saved = values.keys.to_h { |name| [name, ENV.fetch(name, nil)] }
+    values.each { |name, value| ENV[name] = value }
+    yield
+  ensure
+    saved.each { |name, value| ENV[name] = value }
+  end
+end

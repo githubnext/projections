@@ -43,7 +43,10 @@ guards.
   tag such as `@v0` (when the Action runs from that tag; otherwise it fails
   rather than list releases), or `latest` (also what an Action pinned to a
   commit or branch installs) from where `releases/latest` redirects, refusing a
-  release older than the Action's own (`latestFloor`). It downloads
+  release older than the Action's own (`latestFloor`). Until the Action's own
+  release is published (its `.sha256` download answers 404, as between a version
+  bump and its release), it installs `latest` with a notice, but never one older
+  than the version just before it (`releaseBefore`). It downloads
   `gh-projections-<os>-<arch>[.exe]`, its `.sha256` and its attestation bundle
   (`<asset>.sigstore.json`, which the release workflow attaches) from that
   release with `curl` (`--disable` first, so no `.curlrc` adds a credential; it

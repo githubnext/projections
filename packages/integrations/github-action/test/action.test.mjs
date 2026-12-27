@@ -136,6 +136,7 @@ test('the install picks one release, verifies it to the approved job and tag, an
     majorFromCheckout,
     predatesBundles,
     projectionsRepositoryId,
+    releaseBefore,
     releaseDownloadUrl,
     releaseSignerIdentity,
   } = await import('../src/release.mjs')
@@ -246,6 +247,11 @@ test('the install picks one release, verifies it to the approved job and tag, an
   assert.equal(latestFloor('0.7.0-dev.abc1234'), 'v0.7.0')
   assert.equal(latestFloor('0.7.0-rc.1'), undefined)
   for (const version of [undefined, '', 'main', 'v0.7.0']) assert.equal(latestFloor(version), undefined, String(version))
+  // While the Action's own release isn't published, the latest release may be the version just before it.
+  assert.equal(releaseBefore('v0.13.0'), 'v0.12.0')
+  assert.equal(releaseBefore('v0.12.1'), 'v0.12.0')
+  assert.equal(releaseBefore('v0.12.3'), 'v0.12.2')
+  assert.equal(releaseBefore('v1.0.0'), 'v0.0.0')
   // Releases up to v0.6.0, and that release's prereleases, have no attached bundle, so the Action can't install them.
   for (const tag of ['v0.1.0', 'v0.5.0', 'v0.6.0-rc.1', 'v0.6.0']) assert.equal(predatesBundles(tag), true, tag)
   for (const tag of ['v0.6.1-rc.1', 'v0.6.1', 'v0.7.0', 'v0.10.0', 'v1.0.0', 'main', 'v0', undefined]) {
@@ -1243,33 +1249,78 @@ test('every host installs the same way: the release, its checksum and its bundle
     }
   }
   // The redirect chooses the release, so whoever can change it (a proxy that intercepts TLS) could offer an older one,
-  // still signed: latest is never older than the Action's own release, or a -dev version's base.
-  for (const [actionVersion, offered, refused] of [
-    ['0.8.0', 'v0.7.0', true],
-    ['0.8.0', 'v0.8.0-rc.1', true],
-    ['0.8.0-dev.abc1234', 'v0.7.0', true],
-    ['0.8.0', 'v0.9.0', false],
-    ['0.8.0-rc.1', 'v0.7.0', false],
+  // still signed: latest is never older than the Action's own release, or a -dev version's base, once that release is
+  // published. Between a version bump and its release the Action's own release isn't published yet (its .sha256 answers
+  // 404), so the latest release is the one before it, which the Action installs and says so; never one older still.
+  const latestPage = 'https://github.com/githubnext/projections/releases/latest'
+  const sums = tag => `https://github.com/githubnext/projections/releases/download/${tag}/${asset}.sha256`
+  for (const [actionVersion, offered, published, outcome] of [
+    ['0.8.0', 'v0.7.0', true, 'refused'],
+    ['0.8.0', 'v0.8.0-rc.1', true, 'refused'],
+    ['0.8.0-dev.abc1234', 'v0.7.0', true, 'refused'],
+    ['0.8.0', 'v0.9.0', true, 'installed'],
+    ['0.8.0-rc.1', 'v0.7.0', false, 'installed'],
+    ['0.8.0', 'v0.7.0', false, 'unpublished'],
+    ['0.8.0', 'v0.7.3', false, 'unpublished'],
+    ['0.8.0', 'v0.8.0-rc.1', false, 'unpublished'],
+    ['0.8.1', 'v0.8.0', false, 'unpublished'],
+    ['1.0.0', 'v0.12.0', false, 'unpublished'],
+    ['0.8.0', 'v0.6.9', false, 'too old'],
+    ['0.8.1', 'v0.7.9', false, 'too old'],
   ]) {
-    const result = fixture.install({INPUT_VERSION: 'latest'}, offered, {actionVersion})
-    const name = `${actionVersion} offered ${offered}`
-    if (refused) {
+    const floor = `v${actionVersion.replace(/-.*/u, '')}`
+    const ownRelease = published ? fixture.routes(floor) : {}
+    const result = fixture.install(
+      {INPUT_VERSION: 'latest', FAKE_ROUTES: JSON.stringify({...ownRelease, ...fixture.routes(offered)})},
+      offered,
+      {actionVersion},
+    )
+    const name = `${actionVersion} offered ${offered}${published ? '' : ', unpublished'}`
+    const escaped = text => text.replaceAll('.', '\\.')
+    if (outcome === 'refused') {
       assert.notEqual(result.status, 0, name)
       assert.match(
         result.stderr,
         new RegExp(
-          `redirected to ${offered.replaceAll('.', '\\.')}, older than this Action's own release v0\\.8\\.0, so the Action won't install it\\. Set version to an exact release tag`,
+          `redirected to ${escaped(offered)}, older than this Action's own release ${escaped(floor)}, so the Action won't install it\\. Set version to an exact release tag`,
           'u',
         ),
         name,
       )
-      assert.deepEqual(fixture.fetched(), ['https://github.com/githubnext/projections/releases/latest'], name)
+      assert.deepEqual(fixture.fetched(), [latestPage, sums(floor)], name)
       assert.deepEqual(fixture.calls(), [], name)
+    } else if (outcome === 'too old') {
+      assert.notEqual(result.status, 0, name)
+      assert.match(result.stderr, new RegExp(`redirected to ${escaped(offered)}, older than v0\\.\\d+\\.0, the release before`, 'u'), name)
+      assert.deepEqual(fixture.fetched(), [latestPage], name)
+      assert.deepEqual(fixture.calls(), [], name)
+    } else if (outcome === 'unpublished') {
+      assert.equal(result.status, 0, `${name}: ${result.stderr}`)
+      assert.match(
+        result.stdout,
+        new RegExp(
+          `::notice title=Projections CLI older than the Action::${escaped(floor)}, this Action's own release, isn't published yet, so the Action installs the latest release, ${escaped(offered)}`,
+          'u',
+        ),
+        name,
+      )
+      assert.deepEqual(fixture.fetched(), [latestPage, sums(floor), ...downloads(offered)], name)
+      assert.deepEqual(fixture.calls(), [verify(offered)], name)
     } else {
       assert.equal(result.status, 0, `${name}: ${result.stderr}`)
+      assert.doesNotMatch(result.stdout, /isn't published yet/u, name)
       assert.deepEqual(fixture.calls(), [verify(offered)], name)
     }
   }
+  // Only a 404 says the Action's own release isn't published: any other answer fails the install.
+  const unanswered = fixture.install(
+    {INPUT_VERSION: 'latest', FAKE_ROUTES: JSON.stringify({...fixture.routes('v0.7.0'), [sums('v0.8.0')]: {status: 500, json: ''}})},
+    'v0.7.0',
+  )
+  assert.notEqual(unanswered.status, 0)
+  assert.match(unanswered.stderr, /Couldn't check whether v0\.8\.0 is published: .*answered HTTP 500/u)
+  assert.doesNotMatch(unanswered.stdout, /Downloading/u)
+  assert.deepEqual(fixture.calls(), [])
   // A latest page that doesn't redirect to one of the repository's releases fails the install.
   for (const redirect of [{status: 200}, {status: 302, redirect: 'https://github.com/octo-org/other/releases/tag/v9.0.0'}]) {
     const page = {'https://github.com/githubnext/projections/releases/latest': {...redirect, json: ''}}

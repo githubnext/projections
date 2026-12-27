@@ -18,7 +18,8 @@ inputs:
       CLI release to install: a release tag such as v0.7.0, a major version such as v0 (only from an Action at that tag,
       where it's the Action's own release), or latest. Defaults to the Action's own version tag (for @v0, the release v0
       points to), else latest. latest trusts github.com's releases/latest redirect to choose the release, never older
-      than the Action's own; pin an exact tag where a rollback to an older signed release matters.
+      than the Action's own (until that's published, the release before it, which the log notes); pin an exact tag where
+      a rollback to an older signed release matters.
     default: ''
   build-from-source:
     description: Build the CLI from the action's source instead of installing a release (needs Rust; for testing unreleased versions)

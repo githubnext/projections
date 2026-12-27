@@ -1,5 +1,5 @@
 //! Interim, until the Swift extractor SDK's mirror repository publishes it
-//! (`.decisions/0087-sdks-bundled-until-their-registry-publishes.md`): the Swift extractor SDK's package
+//! (`.decisions/0091-sdks-bundled-until-their-registry-publishes.md`): the Swift extractor SDK's package
 //! (`packages/extractors/sdk-swift`), which lets a Swift extractor read its request and write its extraction without
 //! handling the protocol's JSON. SwiftPM finds a dependency only through the manifest that declares it, so the runner
 //! gives the package to a custom extractor run with `swift run` through the manifest's own environment: it sets

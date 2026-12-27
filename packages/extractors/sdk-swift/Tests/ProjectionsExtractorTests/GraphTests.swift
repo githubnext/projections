@@ -9,6 +9,7 @@ import Testing
         try graph.add(Entity(id: "table:b", kind: "table", label: "B"))
         try graph.add(Entity(id: "table:a", kind: "table", label: "A"))
         try graph.add(Entity(id: "table:a", kind: "table", label: "again"))
+        #expect(throws: ProtocolError.self) { try graph.add(Entity(id: "table:c", kind: "table", label: " ")) }
         try graph.draw(Entity(id: "acme:cache", kind: "cache", label: "Cache"))
         #expect(throws: ProtocolError.self) { try graph.draw(Entity(id: "table:c", kind: "table", label: "C")) }
         #expect(throws: ProtocolError.self) { try graph.draw(Entity(id: "Acme:c", kind: "k", label: "C")) }

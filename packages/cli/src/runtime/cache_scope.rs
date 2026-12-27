@@ -76,7 +76,7 @@ impl Runner {
     /// The Swift extractor SDK's package ([`crate::swift::package_in`]), unpacked in this runner's cache and named in
     /// `environment`'s [`crate::swift::VARIABLE`], when a custom extractor's `argv` builds and runs a package
     /// ([`crate::swift::runs_package`]), or the failure that says this CLI has no copy of it. Interim,
-    /// `.decisions/0087-sdks-bundled-until-their-registry-publishes.md`.
+    /// `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
     pub(super) fn swift_sdk(
         &self,
         custom: bool,

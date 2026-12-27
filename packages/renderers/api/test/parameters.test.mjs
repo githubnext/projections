@@ -299,6 +299,10 @@ test('without a written form, the token diff still never marks a separator alone
   ])
 })
 
+test("a backticked literal's `,` and `;` are its value, marked when they change", () => {
+  assert.deepEqual(marks(signatureSegments('type T = `a,b`', 'type T = `c;d`')), ['-a,b', '+c;d'])
+})
+
 test("a union's or a directive's new member is marked, never the `|` beside it", () => {
   assert.deepEqual(marks(signatureSegments('union SearchResult = Product | Category', 'union SearchResult = Product | Category | Brand')), [
     '+Brand',

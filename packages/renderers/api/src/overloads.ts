@@ -1,6 +1,6 @@
 // A signature's overloads: where one ends and the next begins.
 
-import {singleQuoted} from './single-quotes.js'
+import {quotedCharacters} from './single-quotes.js'
 
 /** One overload of a signature (`f(a: string): string; f(a: number): number`), with the separator before it. */
 export interface Overload {
@@ -19,11 +19,11 @@ const generic = /[\p{L}\p{N}_$]/u
  * (an object type's members, `{ a: string; b: number }`, stay in their overload). A `<` opens a bracket only right
  * after a name, so a comparison operator's overload (`static func < (lhs: A, rhs: A) -> Bool`) closes none, and a `>`
  * closes only a `<`, so an arrow (`=>`, `->`) closes nothing. A single quote quotes where it opens a string rather than
- * a lifetime (`singleQuoted`): `Literal['a;b']` is one overload, `&'a str` quotes nothing. One overload for a signature
+ * a lifetime (`quotedCharacters`): `Literal['a;b']` is one overload, `&'a str` quotes nothing. One overload for a signature
  * without any.
  */
 export function overloadsOf(signature: string): Overload[] {
-  const quoted = singleQuoted(signature)
+  const quoted = quotedCharacters(signature)
   const overloads: Overload[] = []
   const open: string[] = []
   let quote = '',

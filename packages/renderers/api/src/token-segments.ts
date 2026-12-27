@@ -1,7 +1,7 @@
 // Two texts merged token by token, a separator never marked on its own.
 
 import type {Segment, Side} from './signature.js'
-import {singleQuoted} from './single-quotes.js'
+import {quotedCharacters} from './single-quotes.js'
 import {tokenSteps, tokenize} from './tokens.js'
 
 /** How a merged signature's runs are added: in order, a run joined to the one before it when they are alike. */
@@ -14,7 +14,7 @@ export type Push = (text: string, kind: Segment['kind'], options?: {quiet?: bool
 const separator = /^[,;|]$/u
 const space = /^\s+$/u
 
-/** A changed token, and whether it is in a single-quoted string (`singleQuoted`), where a `,` separates nothing. */
+/** A changed token, and whether it is in a single-quoted string or a backticked literal (`quotedCharacters`), where a `,` separates nothing. */
 interface Changed {
   token: string
   kind: 'removed' | 'added'
@@ -48,8 +48,8 @@ export function tokenSegments(before: string, after: string, push: Push, joint =
     push(before, 'same')
     return
   }
-  const quotedBefore = singleQuoted(before),
-    quotedAfter = singleQuoted(after)
+  const quotedBefore = quotedCharacters(before),
+    quotedAfter = quotedCharacters(after)
   let was = 0,
     now = 0
   let run: Changed[] = []

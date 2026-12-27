@@ -1340,6 +1340,22 @@ test('operation parameters stay inside their operation in every comparison mode'
   }
 })
 
+test("a route part's written form is presentation, never one of its other changes", async () => {
+  const operation = {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'}
+  const doc = (type, written) => {
+    const filter = {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}
+    if (written) filter.data = {...filter.data, written: [{text: filter.data.signature}]}
+    return {
+      ...api([operation, filter]),
+      relationships: [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    }
+  }
+  const model = await comparison(doc('string', false), doc('number', true))
+  const markup = render(props(model, {diff: true}))
+  assert.match(markup, /class="api-route-part" data-entity-id="parameter:filter"/u)
+  assert.doesNotMatch(plain(markup), /written/u)
+})
+
 test('parameter-only changes keep their operation visible in Changes scope', async () => {
   const operation = {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'}
   const doc = type => ({

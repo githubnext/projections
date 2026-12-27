@@ -374,7 +374,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
   })
   const notices = (compatibility?.notices.length ?? 0) > 0 || total > drawn
-  const partOptions = {side, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId}
+  const partOptions = {side, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId, presentation}
   const row = (entry: Folded<EntityChange<Entity>>) => {
     if (entry.type === 'fold') {
       return (

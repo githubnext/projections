@@ -130,12 +130,13 @@ defmodule Projections.ReadsTest do
     {tree, 0} = System.cmd("git", ["write-tree"], cd: root)
     File.rm_rf!(Path.join(root, "src"))
 
-    request =
-      request(root, %{
-        "mode" => "git-objects",
-        "root" => nil,
-        "git" => %{"directory" => Path.join(root, ".git"), "tree" => String.trim(tree)}
-      })
+    objects = %{
+      "mode" => "git-objects",
+      "root" => nil,
+      "git" => %{"directory" => Path.join(root, ".git"), "tree" => String.trim(tree)}
+    }
+
+    request = request(root, objects)
 
     assert Request.files(request) == ["big.txt", "src/a.txt"]
     assert Request.read_text!(request, "src/a.txt") == "from the tree"
@@ -146,6 +147,18 @@ defmodule Projections.ReadsTest do
 
     # The batch stays in step after a blob it skipped.
     assert Request.read_text!(request, "src/a.txt") == "from the tree"
+
+    # A process that reads first and then crashes takes no reader the request's other processes share.
+    shared = request(root, objects)
+
+    {pid, monitor} =
+      spawn_monitor(fn ->
+        Request.read_text!(shared, "src/a.txt")
+        exit(:crashed)
+      end)
+
+    assert_receive {:DOWN, ^monitor, :process, ^pid, :crashed}
+    assert Request.read_text!(shared, "src/a.txt") == "from the tree"
 
     assert_raise ExtractorInputError, ~r/Cannot open/, fn ->
       Request.read_file!(request, "gone.txt")

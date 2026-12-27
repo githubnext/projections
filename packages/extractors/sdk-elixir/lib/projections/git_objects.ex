@@ -15,9 +15,11 @@ defmodule Projections.GitObjects do
   @timeout :infinity
 
   @doc false
-  # A reader of the tree `tree` in the Git directory `directory`, its files listed.
-  @spec start_link(String.t(), String.t()) :: GenServer.on_start()
-  def start_link(directory, tree) do
+  # A reader of the tree `tree` in the Git directory `directory`, its files listed, that lives as long as `owner`, the
+  # process that owns the request: never linked to whichever process asked first, so one that crashes takes no reader
+  # the request's other processes share.
+  @spec start(String.t(), String.t(), pid()) :: GenServer.on_start()
+  def start(directory, tree, owner) do
     unless is_binary(tree) and tree =~ ~r/\A[0-9a-fA-F]{40,}\z/ do
       raise Projections.RequestError, "repository.git.tree must be a Git object ID"
     end
@@ -26,21 +28,26 @@ defmodule Projections.GitObjects do
       raise Projections.RequestError, "A git-objects request names no repository.git.directory"
     end
 
-    GenServer.start_link(__MODULE__, {directory, tree, listed(directory, tree)})
+    GenServer.start(__MODULE__, {directory, tree, listed(directory, tree), owner})
   end
 
   @doc false
   # The examined commit's reader, in `git-objects` mode (`repository.git`), started once per request, whichever process
-  # asks first.
+  # asks first, and again should it have ended.
   @spec of(Projections.Request.t()) :: pid()
   def of(%Projections.Request{state: state} = request) do
     case :ets.lookup(state, :git_objects) do
-      [{_, reader}] ->
-        reader
+      [{_, reader} = entry] ->
+        if Process.alive?(reader) do
+          reader
+        else
+          :ets.delete_object(state, entry)
+          of(request)
+        end
 
       [] ->
         git = Projections.Request.repository(request)["git"] || %{}
-        {:ok, reader} = start_link(git["directory"], git["tree"])
+        {:ok, reader} = start(git["directory"], git["tree"], :ets.info(state, :owner))
 
         if :ets.insert_new(state, {:git_objects, reader}) do
           reader
@@ -95,8 +102,10 @@ defmodule Projections.GitObjects do
   defp windows?, do: match?({:win32, _}, :os.type())
 
   @impl true
-  def init({directory, tree, entries}),
-    do: {:ok, %{directory: directory, tree: tree, entries: entries, port: nil}}
+  def init({directory, tree, entries, owner}) do
+    Process.monitor(owner)
+    {:ok, %{directory: directory, tree: tree, entries: entries, port: nil, owner: owner}}
+  end
 
   @impl true
   def handle_call(:files, _from, state),
@@ -127,6 +136,10 @@ defmodule Projections.GitObjects do
   # The batch ended: the next read starts another.
   def handle_info({port, {:exit_status, _status}}, %{port: port} = state),
     do: {:noreply, %{state | port: nil}}
+
+  # The request's owner ended, and the request with it.
+  def handle_info({:DOWN, _ref, :process, owner, _reason}, %{owner: owner} = state),
+    do: {:stop, :normal, state}
 
   def handle_info(_message, state), do: {:noreply, state}
 

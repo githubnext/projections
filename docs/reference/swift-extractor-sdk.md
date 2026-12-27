@@ -433,7 +433,7 @@ digest, so the same declared path and basis reuse the stored value rather than g
 | `count` | `var count: Int { get }` | How many values the store holds. |
 | `generate(path:basis:_:)` | `func generate(path: String, basis: Basis, _ produce: () throws -> JSONValue) rethrows -> JSONValue` | The value stored for `path` and `basis`, or what `produce` generates when there is none. |
 | `read(file:)` | `static func read(file: String?) -> Generations` | The store in `file`, JSON Lines of `{"path", "basis", "value"}`, read as `read` reads it. |
-| `read(from:)` | `static func read(from request: Request) -> Generations` | The store the request names (`generations`), read: empty when it names none, and a line that isn't an entry is skipped, as the runner reads it. |
+| `read(from:)` | `static func read(from request: Request) -> Generations` | The store the request names (`generations`), read: empty when it names none or isn't UTF-8, and a line that isn't an entry is skipped, as the runner reads it. |
 | `value(path:basis:)` | `func value(path: String, basis: Basis) -> JSONValue?` | The value stored for `path` and `basis`, or nil. |
 
 ### `GenerationSnapshot`

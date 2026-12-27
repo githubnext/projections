@@ -3,8 +3,8 @@ import {classifyChange, isDrawn, otherToken} from '@githubnext/projections-rende
 import {categoryOf, identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {HaloText, plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
-import {flagLimit, flagDotMetrics, leavingArcPrefix, offsetRing, removedGhostFade, ringClearance} from './constants.js'
-import {fillInset, gapRing, ringRoom} from './ring.js'
+import {leavingArcPrefix, offsetRing, removedGhostFade} from './constants.js'
+import {fillInset, flagDots, gapRing, ringRoom} from './ring.js'
 import type {ChangePart} from './changes.js'
 import {StatusGlyph, StatusLine} from './status.js'
 import type {Ink} from './ink.js'
@@ -22,25 +22,6 @@ export interface DrawnFlag {
   key: string
   label: string
   paint: string
-}
-
-/**
- * Where a circle's flag dots go: a centred row near the bottom, inside the change ring, as many as fit (the
- * accessible name lists every flag); none on tiny circles. They keep `inset` in from its edge, clear of where a change
- * ring and its gap go (`ringRoom`), but whether it carries any is the whole circle's size.
- */
-export function flagDots(r: number, count: number, inset = 0): {x: number; y: number; r: number}[] {
-  const {leastRadius, least, most, share, spacing, reach: reachShare, lift} = flagDotMetrics
-  if (!count || r < leastRadius) return []
-  const inner = r - inset
-  const dot = Math.max(least, Math.min(most, inner * share))
-  const step = dot * spacing
-  const reach = inner - ringClearance - dot
-  let shown = Math.min(count, flagLimit)
-  while (shown > 1 && ((shown - 1) / 2) * step > reach * reachShare) shown--
-  const half = ((shown - 1) / 2) * step
-  const y = Math.min(inner - dot * lift, Math.sqrt(reach * reach - half * half))
-  return Array.from({length: shown}, (_, index) => ({x: (index - (shown - 1) / 2) * step, y, r: dot}))
 }
 
 /**

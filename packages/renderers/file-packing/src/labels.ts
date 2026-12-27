@@ -28,7 +28,8 @@ import {
 } from './constants.js'
 import {lineStatus, noChanges, widestText, type ChangePart, type ChangeWordings} from './changes.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
-import {visibleFill} from './ring.js'
+import {flagDots, ringRoom, visibleFill} from './ring.js'
+import {flagsOf} from './files.js'
 
 /** Truncates text to `room` characters with an ellipsis, or nothing when fewer than three fit. */
 export function fitText(text: string, room: number): string | undefined {
@@ -128,6 +129,10 @@ export interface Decoration {
   statusHalf?: {width: number; height: number}
 }
 
+/** How far a point lies from a box of half-size `half` centred `y` below a circle's centre: 0 inside it. */
+const boxReach = (point: {x: number; y: number}, y: number, half: {width: number; height: number}) =>
+  Math.hypot(Math.max(0, Math.abs(point.x) - half.width), Math.max(0, Math.abs(point.y - y) - half.height))
+
 /** Whether a box of half-size `half`, centred `y` below a circle's centre, lies inside a circle of radius `r`. */
 export const liesWithin = (r: number, y: number, half: {width: number; height: number}) =>
   Math.hypot(half.width, Math.abs(y) + half.height) <= r
@@ -203,9 +208,13 @@ function statusCandidates(circle: Circle, named: boolean, font: number, changes:
   // One icon, for its one status line (`statusLine`).
   const iconRow = statusLine(statusParts(circle.row)) ? font * statusIcon.size : 0
   const glyph = iconRow + glyphPadding
-  // A file's icons alone lie on the fill its ring and gap leave uncovered (`visibleFill`), or aren't drawn: never across them.
-  const onFill = (y: number) =>
-    liesWithin(visibleFill(r, {folder: false, changed: true}), y, {width: iconRow / 2, height: (font * statusIcon.size) / 2})
+  const painted = {width: iconRow / 2, height: (font * statusIcon.size) / 2}
+  // Its flag dots, where the circle draws them (`FlagDots`), which an icon alone never covers.
+  const dots = flagDots(r, flagsOf(crossfaded(circle.row, circle.local)).length, ringRoom(r))
+  const clearOfDots = (y: number) => dots.every(dot => boxReach(dot, y, painted) >= dot.r)
+  // A file's icons alone lie on the fill its ring and gap leave uncovered (`visibleFill`), clear of its flag dots, or
+  // aren't drawn: never across them.
+  const onFill = (y: number) => liesWithin(visibleFill(r, {folder: false, changed: true}), y, painted) && clearOfDots(y)
   // A line at `y` in each wording whose width `fits`, most complete first.
   const lines = (y: number, fits: (width: number) => boolean): StatusCandidate[] =>
     lineWordings(changes).flatMap(([wording, parts]) => {

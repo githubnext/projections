@@ -1,5 +1,6 @@
-// A changed file's ring, the gap of ground inside it and the fill they leave uncovered, which its status is placed on.
-import {offsetRing, offsetRingShare, ringUnderlay} from './constants.js'
+// A changed file's ring, the gap of ground inside it and the fill they leave uncovered, which its status is placed on,
+// and the flag dots kept clear of them.
+import {flagDotMetrics, flagLimit, offsetRing, offsetRingShare, ringClearance, ringUnderlay} from './constants.js'
 
 /**
  * The room a change ring and its gap take inside a circle's edge (less on a small circle). Every file's flag dots keep
@@ -35,4 +36,23 @@ export function gapRing(r: number, inset: number): {r: number; width: number} | 
   if (inset <= 0 || inside <= 0) return undefined
   const width = Math.min(Math.max(inset - offsetRing.width, ringUnderlay), inside)
   return {r: inside - width / 2, width}
+}
+
+/**
+ * Where a circle's flag dots go: a centred row near the bottom, inside the change ring, as many as fit (the
+ * accessible name lists every flag); none on tiny circles. They keep `inset` in from its edge, clear of where a change
+ * ring and its gap go (`ringRoom`), but whether it carries any is the whole circle's size.
+ */
+export function flagDots(r: number, count: number, inset = 0): {x: number; y: number; r: number}[] {
+  const {leastRadius, least, most, share, spacing, reach: reachShare, lift} = flagDotMetrics
+  if (!count || r < leastRadius) return []
+  const inner = r - inset
+  const dot = Math.max(least, Math.min(most, inner * share))
+  const step = dot * spacing
+  const reach = inner - ringClearance - dot
+  let shown = Math.min(count, flagLimit)
+  while (shown > 1 && ((shown - 1) / 2) * step > reach * reachShare) shown--
+  const half = ((shown - 1) / 2) * step
+  const y = Math.min(inner - dot * lift, Math.sqrt(reach * reach - half * half))
+  return Array.from({length: shown}, (_, index) => ({x: (index - (shown - 1) / 2) * step, y, r: dot}))
 }

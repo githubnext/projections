@@ -23,8 +23,7 @@ import {
   weightOf,
 } from '../node_modules/.cache/test/files.js'
 import {changeWords, listWords, packingDocument, packingPalette, withHolders} from '../node_modules/.cache/test/document.js'
-import {flagDots} from '../node_modules/.cache/test/circles.js'
-import {fillInset, gapRing, visibleFill} from '../node_modules/.cache/test/ring.js'
+import {fillInset, flagDots, gapRing, ringRoom, visibleFill} from '../node_modules/.cache/test/ring.js'
 import {packSnapshot} from '../node_modules/.cache/test/pack/packing.js'
 import {createPackingTransition, diffPacking} from '../node_modules/.cache/test/transition.js'
 import {sideSnapshot} from '../node_modules/.cache/test/snapshots.js'
@@ -440,6 +439,39 @@ test('a modified file takes the most complete wording that fits, else its icon b
   const tight = placed(31)
   assert.equal(tight.status, 'glyph')
   assert.ok(tight.statusY > tight.labelY, `the icon sits below the lifted name (${tight.statusY}, ${tight.labelY})`)
+})
+
+test("an icon alone never covers its file's flag dots", () => {
+  const leaf = (flags, r) => {
+    const entity = label => ({id: 'f', kind: 'setting', label, data: {value: 1, flags}})
+    return {
+      id: 'f',
+      row: {id: 'f', status: 'modified', renamed: true, before: entity('old'), after: entity('new')},
+      x: 0,
+      y: 0,
+      r,
+      value: 1,
+      depth: 2,
+      filled: true,
+      local: 1,
+      opacity: 1,
+    }
+  }
+  const font = 12
+  let moved = 0
+  for (let r = 20; r <= 60; r++) {
+    const plain = placeLabels([leaf([], r)], new Map(), 7.44, font).get('f')
+    const flagged = placeLabels([leaf(['secret'], r)], new Map(), 7.44, font).get('f')
+    if (flagged.status === 'glyph') {
+      for (const dot of flagDots(r, 1, ringRoom(r))) {
+        const dx = Math.max(0, Math.abs(dot.x) - font / 2),
+          dy = Math.max(0, Math.abs(dot.y - flagged.statusY) - font / 2)
+        assert.ok(Math.hypot(dx, dy) >= dot.r, `r=${r}: its icon clears the dot`)
+      }
+    }
+    if (plain.status === 'glyph' && flagged.status !== 'glyph') moved++
+  }
+  assert.ok(moved > 0, 'some icon would have covered a dot')
 })
 
 test("an icon alone lies on a file's uncovered fill or isn't drawn, and a folder's status keeps off what it holds", () => {

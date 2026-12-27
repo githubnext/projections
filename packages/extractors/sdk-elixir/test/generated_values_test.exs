@@ -64,4 +64,29 @@ defmodule Projections.GeneratedValuesTest do
 
     assert Projections.Stage.name("prisma", "tables") == "prisma/tables"
   end
+
+  test "graph items retain label formats and parts" do
+    parts = [%{"text" => "Item", "format" => "code"}]
+
+    graph =
+      Graph.new()
+      |> Graph.entity(%{
+        "id" => "a",
+        "kind" => "item",
+        "label" => "Item",
+        "labelFormat" => "code",
+        "labelParts" => parts
+      })
+      |> Graph.connect(%{
+        "kind" => "uses",
+        "from" => "a",
+        "to" => "a",
+        "label" => "Item",
+        "labelFormat" => "code",
+        "labelParts" => parts
+      })
+
+    assert [%{"labelFormat" => "code", "labelParts" => ^parts}] = Graph.entities(graph)
+    assert [%{"labelFormat" => "code", "labelParts" => ^parts}] = Graph.relationships(graph)
+  end
 end

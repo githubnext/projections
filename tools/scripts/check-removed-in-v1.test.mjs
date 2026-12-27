@@ -30,6 +30,8 @@ test('a deprecated node without a ledger entry fails, and one with an entry pass
     ['/$defs/a~1b/anyOf/1'],
   )
   assert.match(problems[0].message, /no entry/u)
+  // A later major's deprecations aren't removed in v1, so this ledger doesn't list them.
+  assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': schema}, both), [])
 })
 
 test('an entry may precede its mark, but must name a node of a v0 schema and say what replaces it', () => {

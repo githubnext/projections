@@ -154,8 +154,9 @@ Within one extraction the Engine rejects every overlap:
 
 A basis stays ordinary data. It isn't volatile, generated, presentation or
 propagated, and the Engine judges it only through its value, never as a data
-difference of its own. #1660 gives propagated values an optional `cause`, which
-only says what changed a value; the same rule covers it.
+difference of its own. #1660 gives propagated values a required `cause`, which
+explains a difference and lets it go uncounted only when a cause part changed
+too; the same rule covers it.
 
 Across the two sides of a pair, declarations from both apply, as today. When one
 side declares a path generated and the other declares it volatile (an extractor

@@ -23,8 +23,8 @@ kinds.
 | What it is                                 | A value the inspected system itself makes differ between runs at one revision | A value semantic compute outside the system, a language model, wrote about it         | How the ecosystem says it, in its own idiom; the facts belong in the structured fields, which are all a comparison judges | A fixed-rule consequence of facts outside the item    |
 | Who declares it                            | The extraction, in `volatile`                                                 | The extraction, in `generated` (today `volatile` with `"generated": true`)            | The schema, for fields it defines; the extraction, for whole fields it owns, in `presentation`                            | The extraction, in `propagated`                       |
 | Which side's declaration applies to a pair | Either side's                                                                 | Either side's                                                                         | Both versions must agree                                                                                                  | Both versions must agree                              |
-| A difference on a matched item             | Not a change within tolerance; a change beyond it                             | Not a change when the basis is equal; a change when it moved                          | Never a change, and not listed                                                                                            | Not a change by itself, but listed                    |
-| On one side only                           | Not a change without a tolerance; a change with one                           | A change                                                                              | Not a change                                                                                                              | Not a change by itself, but listed                    |
+| A difference on a matched item             | Not a change within tolerance; a change beyond it                             | Not a change when the basis is equal; a change when it moved                          | Never a change, and not listed                                                                                            | A change unless part of its cause changed too         |
+| On one side only                           | Not a change without a tolerance; a change with one                           | A change                                                                              | Not a change                                                                                                              | A change unless part of its cause changed too         |
 | Reported in a comparison                   | `varied`                                                                      | `generated` (today `varied` with `generated: true`), with `because`                   | Nowhere                                                                                                                   | `propagated`, with `because`                          |
 | Two runs at one revision (`check`)         | Excused within tolerance                                                      | Excused with an equal basis                                                           | Must reproduce                                                                                                            | Must reproduce                                        |
 | In the canonical form and digest           | Yes                                                                           | Yes                                                                                   | Yes                                                                                                                       | Yes                                                   |
@@ -151,16 +151,19 @@ from changed, and that change is judged where it appears. Showing the old and
 new values still helps explain a change.
 
 **Who declares it.** The extraction, in a `propagated` list of
-`{path, kinds?, collection?, cause?}`, with no tolerance. An optional `cause`
+`{path, cause, kinds?, collection?}`, with no tolerance. The required `cause`
 points to named parts in the same item (another item, or a fact outside the
-extraction) so a view can say what changed it. A generated value's basis decides
-whether a change counts; a cause never does. On an item that doesn't carry the
-named cause, the path is ordinary data.
+extraction) that the value is computed from. It explains a difference ("changed
+because ConfigMap `shop-config` changed"), and it guards one: a difference
+counts as an ordinary change unless some part of its cause changed too, so a
+cause can never excuse a difference nothing visible explains. On an item that
+doesn't carry the cause, the path is ordinary data.
 
-**In a comparison.** A propagated difference alone leaves the item `unchanged`,
-and the comparison lists the path in the change's `propagated` field, with
-`because` naming the cause's parts that changed. A real difference elsewhere
-still makes it `modified`.
+**In a comparison.** A propagated difference whose cause also changed leaves the
+item `unchanged`, and the comparison lists the path in the change's `propagated`
+field, with `because` naming the cause's parts that changed. A propagated
+difference with no changed cause part is an ordinary change, and a real
+difference elsewhere still makes the item `modified`.
 
 **In views.** Shown quietly, with its cause. Changes-only views fold
 propagated-only items into a line such as "5 resources: chart 2.5.2 → 2.5.3";

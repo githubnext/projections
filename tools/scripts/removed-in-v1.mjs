@@ -58,7 +58,8 @@ export function ledgerProblems(schemas, ledger) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `${entry.schema} has no node at ${entry.pointer}`})
     }
   }
-  for (const [id, schema] of Object.entries(schemas)) {
+  // The ledger covers what v1 leaves out, so only v0 schemas' deprecations need entries.
+  for (const [id, schema] of Object.entries(schemas).filter(([schemaId]) => /\/v0$/u.test(schemaId))) {
     for (const pointer of deprecatedPointers(schema)) {
       if (!listed.has(`${id}#${pointer}`)) {
         problems.push({

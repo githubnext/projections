@@ -34,10 +34,13 @@ paths:
   - packages/schemas/removed-in-v1.json
   - tools/scripts/removed-in-v1.mjs
   - tools/scripts/check-removed-in-v1.mjs
+  - tools/cli/src/lib/pending-removals.ts
+  - docs/maintainers/releasing.md
 links:
   - .decisions/0012-additive-schemas.md
   - packages/schemas/removed-in-v1.json
   - docs/contracts.md
+  - docs/maintainers/releasing.md
 ---
 
 # A schema field is replaced in three steps
@@ -76,6 +79,9 @@ spreading through the next major's code.
   documents keep their bytes and digests.
 - A deprecation in step 2 ships with an open removal issue
   ([0048](0048-deprecation-optional-before-1-0.md)), which step 3 closes.
+- A major release can't ship with removals pending: `tools version` refuses to
+  bump to a major, and the version check fails one, while that major's removal
+  ledger (`removed-in-v1.json` for 1.0.0) still has entries.
 - Each replacement's own schedule (which release reads, which writes) lives in
   its pull request and tracking issue, not in a record.
 

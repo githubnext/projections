@@ -31,17 +31,17 @@ test('a deprecated node without a ledger entry fails, and one with an entry pass
   )
   assert.match(problems[0].message, /no entry/u)
   // A later major's deprecations aren't removed in v1, so this ledger doesn't list them.
-  assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': schema}, both), [])
+  assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'comparison/v1': schema}, both), [])
 })
 
 test('an entry may precede its mark, but must name a node of a v0 schema and say what replaces it', () => {
-  const schemas = {'extraction/v0': schema, 'extraction/v1': {}}
+  const schemas = {'extraction/v0': schema, 'comparison/v1': {}}
   const listed = [entry('/$defs/volatile/properties/generated'), entry('/$defs/a~1b/anyOf/1')]
   assert.deepEqual(ledgerProblems(schemas, {removals: [...listed, entry('/$defs/volatile/properties/path')]}), [])
   const messages = removals => ledgerProblems(schemas, {removals: [...listed, ...removals]}).map(problem => problem.message)
   assert.match(messages([entry('/$defs/volatile/properties/basis')])[0], /no node at/u)
   assert.match(messages([entry('/$defs/volatile/properties/path', {schema: 'comparison/v0'})])[0], /no schema/u)
-  assert.match(messages([entry('/$defs', {schema: 'extraction/v1'})])[0], /only a v0 schema/u)
+  assert.match(messages([entry('/$defs', {schema: 'comparison/v1'})])[0], /only a v0 schema/u)
   assert.match(messages([entry('/$defs/volatile/properties/path', {upgrade: ' '})])[0], /lacks upgrade/u)
   assert.match(messages([entry('/$defs/volatile/properties/generated')])[0], /listed twice/u)
 })
@@ -54,4 +54,10 @@ test('literal values are not deprecations, and a deprecated root is listed with 
   assert.deepEqual(deprecatedPointers(named), ['/properties/default', '/$defs/enum'])
   const root = {deprecated: true}
   assert.deepEqual(ledgerProblems({'extraction/v0': root}, {removals: [entry('')]}), [])
+})
+
+test("once a schema's v1 ships, its v0 deprecations leave the ledger", () => {
+  assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': {}}, {removals: []}), [])
+  const stale = ledgerProblems({'extraction/v0': schema, 'extraction/v1': {}}, {removals: [entry('/$defs/volatile/properties/generated')]})
+  assert.match(stale[0].message, /has shipped without it/u)
 })

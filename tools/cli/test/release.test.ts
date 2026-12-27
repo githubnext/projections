@@ -292,3 +292,47 @@ test('the release bump fails when its notes would be too long for a GitHub relea
     rmSync(root, {recursive: true, force: true})
   }
 })
+
+test('a major release fails while its removal ledger still lists fields, naming each, and changes nothing', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    const ledger = {
+      description: 'Fields a v0 schema keeps only for compatibility.',
+      removals: [
+        {
+          schema: 'extraction/v0',
+          pointer: '/$defs/volatile/properties/generated',
+          replacement: 'The top-level `generated` list.',
+          upgrade: 'Moves there.',
+          decision: '0083',
+        },
+      ],
+    }
+    mkdirSync(join(root, 'packages/schemas'), {recursive: true})
+    writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), json(ledger))
+    const cargo = read(root, 'Cargo.toml')
+    // A minor release before 1.0 doesn't replace any schema version.
+    assert.deepEqual(versionProblems(root), [])
+    assert.throws(
+      () => versionReport(root, {set: '1.0.0', offline: true}),
+      (error: unknown) =>
+        error instanceof UsageError &&
+        error.message.includes('packages/schemas/removed-in-v1.json:6') &&
+        error.message.includes('extraction/v0 still has /$defs/volatile/properties/generated to remove'),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
+    // A major already set by hand fails the version check, listing the same entry.
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', 'version = "1.0.0-beta.1"'))
+    assert.ok(
+      versionProblems(root).some(
+        problem => problem.file === 'packages/schemas/removed-in-v1.json' && problem.message.includes('1.0.0-beta.1 is a major release'),
+      ),
+    )
+    // An empty ledger lets the major through.
+    writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), json({...ledger, removals: []}))
+    assert.ok(versionProblems(root).every(problem => problem.file !== 'packages/schemas/removed-in-v1.json'))
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})

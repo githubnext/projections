@@ -66,12 +66,19 @@ export function ledgerProblems(schemas, ledger) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `no schema ${entry.schema}`})
     } else if (!/\/v0$/u.test(entry.schema)) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: 'only a v0 schema has fields removed in v1'})
+    } else if (`${entry.schema.slice(0, -'v0'.length)}v1` in schemas) {
+      problems.push({
+        schema: entry.schema,
+        pointer: entry.pointer,
+        message: `${entry.schema.slice(0, -'v0'.length)}v1 has shipped without it: remove the entry`,
+      })
     } else if (resolve(schemas[entry.schema], entry.pointer) === undefined) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `${entry.schema} has no node at ${entry.pointer}`})
     }
   }
-  // The ledger covers what v1 leaves out, so only v0 schemas' deprecations need entries.
-  for (const [id, schema] of Object.entries(schemas).filter(([schemaId]) => /\/v0$/u.test(schemaId))) {
+  // The ledger covers what v1 leaves out, so only a v0 schema with no v1 yet needs entries for its deprecations.
+  const pendingV0 = ([schemaId]) => /\/v0$/u.test(schemaId) && !(`${schemaId.slice(0, -'v0'.length)}v1` in schemas)
+  for (const [id, schema] of Object.entries(schemas).filter(pendingV0)) {
     for (const pointer of deprecatedPointers(schema)) {
       if (!listed.has(`${id}#${pointer}`)) {
         problems.push({

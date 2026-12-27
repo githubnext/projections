@@ -289,7 +289,8 @@ export const gates: Gate[] = [
   },
   {
     name: 'swift',
-    fast: true,
+    // Not part of `check --fast`: it builds the packages, and the 6.4 toolchain it needs is installed only where the
+    // full checks run, not for a draft pull request's quick checks.
     description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
     plan: swiftPlan,
   },

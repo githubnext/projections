@@ -375,7 +375,8 @@ output or a secret, and a tool's failure still says only the SDK's words.
 def self.sha256(text)
 ```
 
-`sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes.
+`sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes; text that isn't valid UTF-8 is refused, as
+canonical JSON refuses it.
 
 ### `Projections.stage_names`
 
@@ -576,8 +577,8 @@ number). Its message ends with what it `said`: the end of its `stderr`, else of 
 | `#exit_status` | `attr_reader :exit_status` | Its exit status, or nil when a signal stopped it. |
 | `#said` | `attr_reader :said` | The end of its stderr, else of its stdout, as its message ends. |
 | `#signal` | `attr_reader :signal` | The number of the signal that stopped it, or nil. |
-| `#stderr` | `attr_reader :stderr` | What it wrote to stdout, and the end of what it wrote to stderr. |
-| `#stdout` | `attr_reader :stdout` | What it wrote to stdout, and the end of what it wrote to stderr. |
+| `#stderr` | `attr_reader :stderr` | The end of what it wrote to stderr (its last `MAX_STDERR` bytes, from the start of a line). |
+| `#stdout` | `attr_reader :stdout` | What it wrote to stdout. |
 
 ### `ToolNotStartedError`
 

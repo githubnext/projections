@@ -38,8 +38,10 @@ module GitHubNext
       attr_reader :exit_status
       # The number of the signal that stopped it, or nil.
       attr_reader :signal
-      # What it wrote to stdout, and the end of what it wrote to stderr.
-      attr_reader :stdout, :stderr
+      # What it wrote to stdout.
+      attr_reader :stdout
+      # The end of what it wrote to stderr (its last `MAX_STDERR` bytes, from the start of a line).
+      attr_reader :stderr
       # The end of its stderr, else of its stdout, as its message ends.
       attr_reader :said
 

@@ -1,7 +1,7 @@
 ---
 id: '0054'
 title: An arrow whose two layouts pass a card on opposite sides fades rather than crossing it
-status: proposed
+status: accepted
 date: 2026-12-21
 kind: decision
 supersedes: []

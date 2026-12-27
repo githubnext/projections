@@ -8,6 +8,7 @@
     {"language":"go","title":"Go"},
     {"language":"dotnet","title":"C#"},
     {"language":"java","title":"Java"},
+    {"language":"php","title":"PHP"},
     {"language":"ruby","title":"Ruby"}
   ],
   "constants": [
@@ -363,6 +364,7 @@
         "go": ["ReadRequest"],
         "dotnet": ["Request.ReadStdin()","Request.Read()"],
         "java": ["Request.readStdin()","Request.read()"],
+        "php": ["Request::readStdin()","Request::read()"],
         "ruby": ["Request.read","Request.parse"]
       }
     },
@@ -375,6 +377,7 @@
         "go": ["Request.Root"],
         "dotnet": ["Request.Root"],
         "java": ["Request.root()"],
+        "php": ["Request::root()"],
         "ruby": ["Request#root"]
       }
     },
@@ -387,6 +390,7 @@
         "go": ["Request.RepositoryRoot"],
         "dotnet": ["Request.RepositoryRoot"],
         "java": ["Request.repositoryRoot()"],
+        "php": ["Request::repositoryRoot()"],
         "ruby": ["Request#repository_root"]
       }
     },
@@ -399,6 +403,7 @@
         "go": ["Request.Project"],
         "dotnet": ["Request.Project"],
         "java": ["Request.project()"],
+        "php": ["Request::project()"],
         "ruby": ["Request#project"]
       }
     },
@@ -411,6 +416,7 @@
         "go": ["Request.Files"],
         "dotnet": ["Request.Files()"],
         "java": ["Request.files()"],
+        "php": ["Request::files()"],
         "ruby": ["Request#files"]
       }
     },
@@ -423,6 +429,7 @@
         "go": ["Request.Definition"],
         "dotnet": ["Request.Definition"],
         "java": ["Request.definition()"],
+        "php": ["Request::definition()"],
         "ruby": ["Request#definition"]
       }
     },
@@ -435,6 +442,7 @@
         "go": ["Request.Inputs","Request.DecodeInputs"],
         "dotnet": ["Request.Inputs"],
         "java": ["Request.inputs()"],
+        "php": ["Request::inputs()"],
         "ruby": ["Request#inputs"]
       }
     },
@@ -447,6 +455,7 @@
         "go": ["Request.Checkout"],
         "dotnet": ["Request.Checkout"],
         "java": ["Request.checkout()"],
+        "php": ["Request::checkout()"],
         "ruby": ["Request#checkout"]
       }
     },
@@ -459,6 +468,7 @@
         "go": ["Request.CacheDirectory"],
         "dotnet": ["Request.CacheDirectory"],
         "java": ["Request.cacheDirectory()"],
+        "php": ["Request::cacheDirectory()"],
         "ruby": ["Request#cache_directory"]
       }
     },
@@ -471,6 +481,7 @@
         "go": ["Request.Trusted"],
         "dotnet": ["Request.Trusted"],
         "java": ["Request.trusted()"],
+        "php": ["Request::trusted()"],
         "ruby": ["Request#trusted?"]
       }
     },
@@ -483,6 +494,7 @@
         "go": ["Request.Run"],
         "dotnet": ["Request.Run()"],
         "java": ["Request.run()","ToolCommand"],
+        "php": ["Request::run()"],
         "ruby": ["Request#run"]
       }
     },
@@ -495,6 +507,7 @@
         "go": ["Request.SubjectExists"],
         "dotnet": ["Request.SubjectExists()"],
         "java": ["Request.subjectExists()"],
+        "php": ["Request::subjectExists()"],
         "ruby": ["Request#subject_exists?"]
       }
     },
@@ -507,6 +520,7 @@
         "go": ["Request.SubjectMatches"],
         "dotnet": ["Request.SubjectMatches()"],
         "java": ["Request.subjectMatches()"],
+        "php": ["Request::subjectMatches()"],
         "ruby": ["Request#subject_matches?"]
       }
     },
@@ -519,6 +533,7 @@
         "go": ["Request.Finish"],
         "dotnet": ["Request.Finish()"],
         "java": ["Request.finish()"],
+        "php": ["Request::finish()"],
         "ruby": ["Request#finish"]
       }
     },
@@ -531,6 +546,7 @@
         "go": ["Extraction","Normalize"],
         "dotnet": ["Request.Finish()"],
         "java": ["Request.finish()"],
+        "php": ["Request::finish()"],
         "ruby": ["Request#finish","Projections.normalize"]
       }
     },
@@ -543,6 +559,7 @@
         "go": ["Result","Write"],
         "dotnet": ["Request.Write()"],
         "java": ["Request.write()"],
+        "php": ["Request::write()"],
         "ruby": ["Request#write"]
       }
     },
@@ -555,6 +572,7 @@
         "go": ["Run"],
         "dotnet": ["Extractor.Run()","Extractor.RunAsync()"],
         "java": ["Extractor.run()"],
+        "php": ["Extractor::run()"],
         "ruby": ["Projections.run"]
       }
     },
@@ -569,6 +587,7 @@
         "go": ["Presentation"],
         "dotnet": ["Presentation"],
         "java": ["Presentation"],
+        "php": ["Presentation"],
         "ruby": ["Schema::Presentation"]
       }
     },
@@ -581,6 +600,7 @@
         "go": ["NewBasis"],
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
+        "php": {"gap":"not yet: the generated-values tier comes next"},
         "ruby": ["Projections.basis"]
       }
     },
@@ -593,6 +613,7 @@
         "go": ["BasisDigest"],
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
+        "php": {"gap":"not yet: the generated-values tier comes next"},
         "ruby": ["Projections.basis_digest"]
       }
     },
@@ -605,6 +626,7 @@
         "go": ["LoadGenerations"],
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
+        "php": {"gap":"not yet: the generated-values tier comes next"},
         "ruby": ["Generations.read"]
       }
     },
@@ -617,6 +639,7 @@
         "go": ["Generate"],
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
+        "php": {"gap":"not yet: the generated-values tier comes next"},
         "ruby": ["Generations#generate"]
       }
     },
@@ -629,6 +652,7 @@
         "go": ["CanonicalJSON"],
         "dotnet": ["CanonicalJson.Write()"],
         "java": ["CanonicalJson.write()"],
+        "php": ["CanonicalJson::encode()"],
         "ruby": ["Projections.canonical_json"]
       }
     },
@@ -642,6 +666,7 @@
         "go": ["Written"],
         "dotnet": ["Written"],
         "java": ["Written"],
+        "php": ["Written"],
         "ruby": ["Written"]
       }
     },
@@ -654,6 +679,7 @@
         "go": ["WrittenText"],
         "dotnet": ["Written.Text()"],
         "java": ["Written.text()"],
+        "php": ["Written::text()"],
         "ruby": ["Written.text"]
       }
     },
@@ -666,6 +692,7 @@
         "go": ["pipeline.Pipeline"],
         "dotnet": ["Pipeline"],
         "java": ["Pipeline"],
+        "php": ["Pipeline"],
         "ruby": ["Pipeline"]
       }
     },
@@ -678,6 +705,7 @@
         "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
+        "php": {"gap":"not yet: the pipeline tier comes next"},
         "ruby": ["Testing.compose"]
       }
     },
@@ -690,6 +718,7 @@
         "go": ["Request.Warn"],
         "dotnet": ["Request.Warn()"],
         "java": ["Request.warn()"],
+        "php": ["Request::warn()"],
         "ruby": ["Request#warn"]
       }
     },
@@ -702,6 +731,7 @@
         "go": ["Diagnostic"],
         "dotnet": ["Diagnostic"],
         "java": ["Diagnostic"],
+        "php": ["Diagnostic"],
         "ruby": ["Diagnostic"]
       }
     },
@@ -715,6 +745,7 @@
         "go": ["Log"],
         "dotnet": ["Extractor.Log()"],
         "java": ["Extractor.log()"],
+        "php": ["Extractor::log()"],
         "ruby": ["Projections.log"]
       }
     },
@@ -727,6 +758,7 @@
         "go": ["Fail"],
         "dotnet": ["Extractor.Fail()"],
         "java": ["Extractor.fail()"],
+        "php": ["Extractor::fail()"],
         "ruby": ["Projections.fail"]
       }
     },
@@ -739,6 +771,7 @@
         "go": ["Failed"],
         "dotnet": ["ExtractorFailedException"],
         "java": ["ExtractorFailedException"],
+        "php": ["ExtractorFailedException"],
         "ruby": ["ExtractorFailedError"]
       }
     },
@@ -751,6 +784,7 @@
         "go": ["Request.EstimateTokens"],
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
+        "php": {"gap":"not yet: the tokens tier comes next"},
         "ruby": ["Request#estimate_tokens"]
       }
     },
@@ -763,6 +797,7 @@
         "go": ["EstimateTokens"],
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
+        "php": {"gap":"not yet: the tokens tier comes next"},
         "ruby": ["Projections.estimate_tokens"]
       }
     },
@@ -775,6 +810,7 @@
         "go": ["TokenEstimators"],
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
+        "php": {"gap":"not yet: the tokens tier comes next"},
         "ruby": ["TOKEN_ESTIMATORS"]
       }
     }

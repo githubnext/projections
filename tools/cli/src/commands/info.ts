@@ -13,8 +13,8 @@ import {readText, relativeTo} from '../lib/repo.ts'
 import {toolchains} from '../lib/toolchains.ts'
 import {areaDescriptionLength, contextCommitLength, contextPackagesListed, purposeLength, relatedTestsListed} from '../constants.ts'
 
-/** The kinds of project `tools test <path>` runs the tests of by their own toolchain: Go, .NET, Java and Ruby. */
-const testedByTools: ReadonlySet<Kind> = new Set(['go', 'dotnet', 'java', 'ruby'])
+/** The kinds of project `tools test <path>` runs the tests of by their own toolchain: Go, .NET, Java, PHP and Ruby. */
+const testedByTools: ReadonlySet<Kind> = new Set(['go', 'dotnet', 'java', 'php', 'ruby'])
 
 /** The repository's invariants: its accepted `kind: invariant` decision records (.decisions/), never this CLI. */
 export function invariants(root: string): string[] {

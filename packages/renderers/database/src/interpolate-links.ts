@@ -4,6 +4,7 @@ import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {sideX, turnRoom, type LinkShape} from './links.js'
 import {isBracket} from './brackets.js'
+import {cardsMoved} from './groups.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaPoint} from './schema.js'
@@ -93,6 +94,8 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
   const {boxes, tops, headers, columnOpacity} = placed
   const linkOf = (index: number, key: string) => models[index]!.links.find(link => link.key === key)
   const tableOpacity = new Map(tables.map(table => [table.change.id, table.opacity]))
+  // Links' waypoints move with the cards (`cardsMoved`).
+  const moving = {...stage, mix: cardsMoved(models[from], models[to], stage.mix)}
   const links: FrameLink[] = []
   for (const key of linkKeys) {
     const link = linkOf(to, key) ?? linkOf(from, key) ?? nearest(staged, from, index => linkOf(index, key))!
@@ -118,7 +121,7 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
       headers.get(link.principal)!,
     )
     const self = link.dependent === link.principal
-    const drawing = linkDrawingAt(staged, key, self, stage)
+    const drawing = linkDrawingAt(staged, key, self, moving)
     let linkOpacity = opacity * (drawing?.presence ?? 0)
     if (!drawing || linkOpacity <= VISIBLE) continue
     const sides = drawing.sides

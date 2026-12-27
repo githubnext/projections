@@ -4,7 +4,8 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {SchemaBox, SchemaLayout, SchemaModel} from './schema.js'
-import {groupMetrics, namespaceNoun} from './constants.js'
+import {groupMetrics, namespaceNoun, slideSpan, slideStart} from './constants.js'
+import {smooth} from './fading.js'
 import type {TextSizer} from './text.js'
 
 /** An entity's namespace, or '' for none. */
@@ -61,6 +62,23 @@ export function sharedOrder(models: readonly SchemaModel[]): readonly string[] |
 /** One stage's bands: each card in the namespace that stage gives it, in the shared order. */
 export function bandsOf(model: SchemaModel, order: readonly string[] | undefined): Bands | undefined {
   return order && {groupOf: card => model.namespaces.get(card) ?? '', order}
+}
+
+/** Whether `card` is drawn in both stages, in a different namespace in each. */
+export function movesNamespace(before: SchemaModel | undefined, after: SchemaModel | undefined, card: string): boolean {
+  if (!before?.tables.includes(card) || !after?.tables.includes(card)) return false
+  return (before.namespaces.get(card) ?? '') !== (after.namespaces.get(card) ?? '')
+}
+
+/**
+ * How far the cards have moved between two stages at `mix`. When a card changes namespace (`movesNamespace`), it would
+ * glide over the cards between its two boxes; instead it fades out of its box, as a row that changes order does
+ * (`jumperOpacity`), the other cards then slide, and it fades into its new box at its new place. Otherwise the cards
+ * move as the stage does.
+ */
+export function cardsMoved(before: SchemaModel | undefined, after: SchemaModel | undefined, mix: number): number {
+  const jumps = before?.tables.some(card => movesNamespace(before, after, card)) ?? false
+  return jumps ? smooth((mix - slideStart) / slideSpan) : mix
 }
 
 /** Whether a key joins two namespaces: it doesn't rank either table, or pull one toward the other. */

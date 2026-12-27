@@ -155,38 +155,64 @@ function movedInPlace(to) {
   }
 }
 
-for (const to of ['reference', 'catalog']) {
-  test(`a table that keeps its ID and moves to ${to} leaves one box and enters the other smoothly, held by one of them, both ways`, async () => {
+/** How far the card that moved most between two frames' cards (by ID) moved, of those drawn in both. */
+function fastestCard(earlier, later) {
+  const steps = [...later].map(([id, box]) => {
+    const was = earlier.get(id)
+    return was ? Math.hypot(box.x - was.x, box.y - was.y) : 0
+  })
+  return Math.max(0, ...steps)
+}
+
+// reference: a namespace of its own; catalog: the next box up; fulfillment: past billing's neighbours, the far box.
+for (const to of ['reference', 'catalog', 'fulfillment']) {
+  test(`a table that keeps its ID and moves to ${to} fades out of one box and into the other, never over another card, both ways`, async () => {
     const moved = movedInPlace(to)
-    for (const [a, b] of [
-      [commerceBefore, moved],
-      [moved, commerceBefore],
-    ]) {
-      const transition = await transitionOf(a, b, 1600)
-      let previous
-      let previousCard
-      for (let index = 0; index <= 1000; index++) {
-        const frame = transition(index / 1000)
-        const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
-        const cardStep = previousCard ? Math.hypot(card.box.x - previousCard.x, card.box.y - previousCard.y) : 0
-        previousCard = card.box
-        assert.ok(card && card.opacity > 0.99, `the moving table is drawn whole at ${index / 1000}`)
-        const groups = new Map(frame.groups.map(group => [group.name, group]))
-        const holding = ['billing', to].filter(name => groups.get(name) && inside(card.box, groups.get(name).box))
-        assert.ok(holding.length > 0, `the moving table is in neither box at ${index / 1000}`)
-        if (previous) {
-          for (const name of new Set([...groups.keys(), ...previous.keys()])) {
-            const [now, was] = [groups.get(name), previous.get(name)]
-            const step = Math.abs((now?.opacity ?? 0) - (was?.opacity ?? 0))
-            assert.ok(step < 0.1, `${name}'s box jumps from ${was?.opacity ?? 0} to ${now?.opacity ?? 0} at ${index / 1000}`)
-            // A box glides no faster than the cards it holds: it carries the moving table as that table moves.
-            const glide = Math.max(8, cardStep + 1)
-            if (now && was) {
-              assert.ok(Math.hypot(now.box.x - was.box.x, now.box.y - was.box.y) <= glide, `${name}'s box jumps at ${index / 1000}`)
+    for (const available of [390, 1600]) {
+      for (const [a, b] of [
+        [commerceBefore, moved],
+        [moved, commerceBefore],
+      ]) {
+        const [source, destination] = a === commerceBefore ? ['billing', to] : [to, 'billing']
+        const transition = await transitionOf(a, b, available)
+        let previous
+        let previousCards
+        let hidden = false
+        for (let index = 0; index <= 1000; index++) {
+          const progress = index / 1000
+          const frame = transition(progress)
+          const visible = frame.tables.filter(table => table.opacity > 0)
+          for (const [i, one] of visible.entries()) {
+            for (const other of visible.slice(i + 1)) {
+              assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id} at ${available}px, ${progress}`)
             }
           }
+          const groups = new Map(frame.groups.map(group => [group.name, group]))
+          // Drawn in its source's box until it fades out, then in its destination's.
+          const card = visible.find(table => table.change.id === 'table:billing.tax_rates')
+          if (!card) hidden = true
+          else {
+            const name = hidden ? destination : source
+            assert.ok(groups.get(name) && inside(card.box, groups.get(name).box), `outside ${name} at ${available}px, ${progress}`)
+          }
+          const cards = new Map(visible.map(table => [table.change.id, table.box]))
+          if (previous) {
+            // A box glides no faster than the cards drawn in both frames.
+            const cardStep = fastestCard(previousCards, cards)
+            for (const name of new Set([...groups.keys(), ...previous.keys()])) {
+              const [now, was] = [groups.get(name), previous.get(name)]
+              const step = Math.abs((now?.opacity ?? 0) - (was?.opacity ?? 0))
+              assert.ok(step < 0.1, `${name}'s box jumps from ${was?.opacity ?? 0} to ${now?.opacity ?? 0} at ${progress}`)
+              if (now && was) {
+                const glide = Math.hypot(now.box.x - was.box.x, now.box.y - was.box.y)
+                assert.ok(glide <= Math.max(8, cardStep + 1), `${name}'s box jumps at ${available}px, ${progress}`)
+              }
+            }
+          }
+          previous = groups
+          previousCards = cards
         }
-        previous = groups
+        assert.ok(hidden, `the moving table fades out on its way at ${available}px`)
       }
     }
   })
@@ -314,30 +340,24 @@ const header = (html, name) => {
   const start = html.indexOf('>', at) + 1
   return html.slice(start, html.indexOf('</header>', start))
 }
-/** The text a header shows, without its markup or what only assistive technology reads. */
-const shown = html =>
-  html
-    .replaceAll(/<span class="sr-only">[^<]*<\/span>/gu, '')
-    .replaceAll(/<[^>]*>/gu, '')
-    .trim()
-/** A renamed card's header: the old and the new name it shows. */
-const renamedAs = html => [/<del[^>]*>(.*?)<\/del>/u, /<ins[^>]*>(.*?)<\/ins>/u].map(pattern => shown(pattern.exec(html)[1]))
+/** The lines of a name a header draws: one for a name that fits, and a renamed card's old name, then its new one. */
+const drawn = html => [...html.matchAll(/<span class="database-line">([^<]*)<\/span>/gu)].map(match => match[1])
 
 test("a card in a namespace's box shows its name without the namespace, and keeps the whole name as its title and accessible name", async () => {
   for (const diff of [false, true]) {
     const html = await markup(commerceBefore, commerceAfter, diff)
     const products = header(html, 'Table catalog.products, in the catalog schema')
-    assert.equal(shown(products), 'products')
+    assert.deepEqual(drawn(products), ['products'])
     assert.match(products, /title="catalog\.products"/u)
     assert.match(products, /aria-label="catalog\.products"/u)
     // The table that moved: removed from billing's box and added to catalog's, each named there without its namespace.
-    assert.equal(shown(header(html, 'Table catalog.tax_rates, in the catalog schema')), 'tax_rates')
-    if (diff) assert.equal(shown(header(html, 'Table billing.tax_rates, in the billing schema')), 'tax_rates')
+    assert.deepEqual(drawn(header(html, 'Table catalog.tax_rates, in the catalog schema')), ['tax_rates'])
+    if (diff) assert.deepEqual(drawn(header(html, 'Table billing.tax_rates, in the billing schema')), ['tax_rates'])
     // An enum, in its namespace's box too.
-    assert.equal(shown(header(html, 'Enum billing.invoice_state, in the billing schema')), 'invoice_stateenum')
+    assert.deepEqual(drawn(header(html, 'Enum billing.invoice_state, in the billing schema')), ['invoice_state'])
     // The default schema's tables are in no box: named as they always were, with no title.
     const organizations = header(html, 'Table organizations')
-    assert.equal(shown(organizations), 'organizations')
+    assert.deepEqual(drawn(organizations), ['organizations'])
     assert.doesNotMatch(organizations, /title=/u)
     // A key between two namespaces is named to assistive technology with both tables' whole names.
     assert.match(html, /aria-label="Relationship from billing\.invoice_lines\.tax_rate_id to catalog\.tax_rates\.id"/u)
@@ -357,7 +377,8 @@ test('with one namespace there are no boxes, so a name keeps its namespace', asy
     )
   const html = await markup(qualified(before), qualified(after))
   const name = /aria-label="Table (billing\.[^"]+)"/u.exec(html)[1]
-  assert.equal(shown(header(html, `Table ${name}`)), name)
+  // Wrapped where the card is too narrow for it, but whole.
+  assert.equal(drawn(header(html, `Table ${name}`)).join(''), name)
 })
 
 /** commerce's Before with billing.tax_rates, keeping its ID, named `label` in the namespace `namespace`. */
@@ -374,16 +395,16 @@ test("a renamed table reads old → new in its box: without the box's namespace,
   // Renamed within billing: neither name repeats billing.
   const within = await markup(commerceBefore, renamedInPlace('billing.vat_rates', 'billing'), true)
   const vat = header(within, 'Table billing.vat_rates, in the billing schema')
-  assert.deepEqual(renamedAs(vat), ['tax_rates', 'vat_rates'])
+  assert.deepEqual(drawn(vat), ['tax_rates', 'vat_rates'])
   assert.match(vat, /title="billing\.vat_rates \(was billing\.tax_rates\)"/u)
   // Moved from billing to catalog with its ID: in catalog's box, its old name says it came from billing.
   const moved = await markup(commerceBefore, renamedInPlace('catalog.tax_rates', 'catalog'), true)
   const card = header(moved, 'Table catalog.tax_rates, in the catalog schema')
-  assert.deepEqual(renamedAs(card), ['billing.tax_rates', 'tax_rates'])
+  assert.deepEqual(drawn(card), ['billing.tax_rates', 'tax_rates'])
   assert.match(card, /aria-label="catalog\.tax_rates \(was billing\.tax_rates\)"/u)
   // And back: in billing's box, from catalog.
   const back = await markup(renamedInPlace('catalog.tax_rates', 'catalog'), commerceBefore, true)
-  assert.deepEqual(renamedAs(header(back, 'Table billing.tax_rates, in the billing schema')), ['catalog.tax_rates', 'tax_rates'])
+  assert.deepEqual(drawn(header(back, 'Table billing.tax_rates, in the billing schema')), ['catalog.tax_rates', 'tax_rates'])
 })
 
 test("a card in a namespace's box is sized for its name without the namespace, however long the namespace", async () => {

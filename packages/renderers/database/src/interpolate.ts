@@ -10,6 +10,7 @@ import {columnKey, type fades} from './stages.js'
 import {roleSource} from './role-lines.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {jumpFadeSpan, slideSpan, slideStart} from './constants.js'
+import {cardsMoved, movesNamespace} from './groups.js'
 
 /** Everything a frame is interpolated from: the stages, their layouts and drawings, and every item's fade. */
 export interface Staged extends ReturnType<typeof fades> {
@@ -125,24 +126,39 @@ function frameColumns(
   return columns
 }
 
-/** Every visible card at this frame, between its two stages' boxes, with its rows. */
+/**
+ * A card's place (or header) between two stages: `moved` of the way, or, for a card that changes namespace (no `moved`),
+ * at one stage's place or the other's, either side of the crossover, where it is faded out.
+ */
+function cardBetween<T>(x: T, y: T, blend: (x: T, y: T, t: number) => T, moved: number | undefined, mix: number): T {
+  if (moved === undefined) return showsAfter(mix) ? y : x
+  return blend(x, y, moved)
+}
+
+/**
+ * Every visible card at this frame, between its two stages' boxes, with its rows. A card that changes namespace fades
+ * out of its box and into the other at the crossover, while the others slide between (`cardsMoved`).
+ */
 export function frameTables(staged: Staged, t: number, stage: Stage, placed: Placed): FrameTable[] {
-  const {layouts, rows, tableIds, tableFade, timeline} = staged
+  const {layouts, models, rows, tableIds, tableFade, timeline} = staged
   const {from, to, mix} = stage
+  const moved = cardsMoved(models[from], models[to], mix)
   const tables: FrameTable[] = []
   for (const id of tableIds) {
+    const jumper = movesNamespace(models[from], models[to], id)
     const a = layouts[from]!.tables.get(id),
       b = layouts[to]!.tables.get(id)
-    const box = a && b ? lerpBox(a, b, mix) : (a ?? b ?? nearest(staged, from, index => layouts[index]!.tables.get(id))!)
+    const between = <T>(x: T, y: T, blend: (x: T, y: T, t: number) => T) => cardBetween(x, y, blend, jumper ? undefined : moved, mix)
+    const box = a && b ? between(a, b, lerpBox) : (a ?? b ?? nearest(staged, from, index => layouts[index]!.tables.get(id))!)
     placed.boxes.set(id, box)
     const ha = layouts[from]!.headers.get(id),
       hb = layouts[to]!.headers.get(id)
     const header =
       ha !== undefined && hb !== undefined
-        ? lerp(ha, hb, mix)
+        ? between(ha, hb, lerp)
         : (ha ?? hb ?? nearest(staged, from, index => layouts[index]!.headers.get(id)) ?? schemaMetrics.header)
     placed.headers.set(id, header)
-    const opacity = tableFade.get(id)!(t)
+    const opacity = tableFade.get(id)!(t) * jumperOpacity(jumper, mix)
     if (opacity <= VISIBLE) continue
     const change = rows.get(id)!
     const columns = frameColumns(staged, id, t, stage, {header, height: box.height}, placed)

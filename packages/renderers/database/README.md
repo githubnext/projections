@@ -86,6 +86,10 @@ shares the namespaces' order, and a box moves and fades with its cards. A schema
 with one namespace, or none, draws exactly as it would without them. A box is a
 container: it never takes a change color (decision 0025).
 
+A table that keeps its ID and changes namespace fades out of its box, the other
+cards close its gap and open one in the other box, and it fades in there, as a
+row that changes order does: it never glides over the cards between the boxes.
+
 In its box, a card's name leaves out the namespace the heading already says:
 `warehouses` in the catalog box, not `catalog.warehouses`. Its title and
 accessible name keep the whole name, as do the accessible names of keys, which

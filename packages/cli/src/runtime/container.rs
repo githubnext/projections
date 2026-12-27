@@ -240,8 +240,8 @@ fn create_argv(
         ]);
         argv = crate::node::preload(&argv, crate::node::CONTAINER_DIRECTORY, '/');
     }
-    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds in a tmpfs of its own
-    // that, unlike /tmp, may hold what it runs.
+    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds, and keeps its
+    // temporary files, in a tmpfs of its own that, unlike /tmp, may hold what it runs.
     if let Some(package) = swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
         create.extend([
             "--mount".into(),
@@ -250,6 +250,7 @@ fn create_argv(
             crate::swift::CONTAINER_SCRATCH_MOUNT.into(),
         ]);
         container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+        container_environment.insert("TMPDIR".to_owned(), crate::swift::CONTAINER_TEMPORARY.to_owned());
         argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
     }
     for (key, value) in container_environment {
@@ -391,6 +392,9 @@ mod tests {
         );
         let variable = format!("{}={}", crate::swift::VARIABLE, crate::swift::CONTAINER_DIRECTORY);
         assert!(created.windows(2).any(|pair| pair == ["--env", variable.as_str()]), "{created:?}");
+        // SwiftPM runs its manifest's program from its temporary directory, so that is executable too.
+        let temporary = format!("TMPDIR={}", crate::swift::CONTAINER_TEMPORARY);
+        assert!(created.windows(2).any(|pair| pair == ["--env", temporary.as_str()]), "{created:?}");
         assert!(
             created.ends_with(
                 &[

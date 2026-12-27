@@ -38,11 +38,13 @@ const SOURCE_PARTS: [&str; 3] = ["Package.swift", "Sources", "Tests"];
 /// Where the package is mounted in a container.
 pub const CONTAINER_DIRECTORY: &str = "/projections/swift/projections-swift";
 
-/// The build directory in a container: a tmpfs of its own, since SwiftPM runs what it builds and `/tmp` is `noexec`.
-pub const CONTAINER_SCRATCH: &str = "/projections/swiftpm";
+/// SwiftPM's temporary directory in a container: a tmpfs of its own, since SwiftPM runs what it builds there (its
+/// manifest's program, then the package) and `/tmp` is `noexec`.
+pub const CONTAINER_TEMPORARY: &str = "/projections/swiftpm";
 
-/// The container's build directory's tmpfs options: executable, unlike `/tmp`, and room for the SDK's debug build
-/// (about 55 MB) and an extractor's.
+/// The build directory in a container, in [`CONTAINER_TEMPORARY`]'s tmpfs.
+pub const CONTAINER_SCRATCH: &str = "/projections/swiftpm/build";
+
 pub const CONTAINER_SCRATCH_MOUNT: &str = "/projections/swiftpm:rw,exec,nosuid,size=256m,mode=1777";
 
 /// The build directory's name in the projection's extractor cache.

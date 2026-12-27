@@ -252,12 +252,17 @@ beside `theme.tokens`. The protocol's `{singular, plural}` nouns stay, as the
 English. A message formatted in a locale takes each noun's entry for that
 locale, walking the same chain down to the English, so a message that falls back
 to English gets the English noun, and a translated message gets the noun's
-forms, gender, cases, variants and traits in its own language. A renderer's
-bundle keeps its own English and its own catalogs, so a renderer with an older
-host, or a host that sends nothing, still shows its words.
-`MountOptions.messages` grows to take catalogs per locale as well as one English
-set. The entries a definition or repository writes for one renderer are few, so
-they fit well within the protocol's 64 KiB limit per message.
+forms, gender, cases, variants and traits in its own language. A noun keeps the
+locale its entry came from, as a message does: `:kit:noun` picks its form by the
+plural rules of the noun's own locale, not the message's, so a Japanese message
+with only an English noun says `1 workflow`, not `1 workflows`. A selector on a
+gender, case, variant or trait the noun doesn't have takes the message's
+catch-all (`*`) variant. A renderer's bundle keeps its own English and its own
+catalogs, so a renderer with an older host, or a host that sends nothing, still
+shows its words. `MountOptions.messages` grows to take catalogs per locale as
+well as one English set. The entries a definition or repository writes for one
+renderer are few, so they fit well within the protocol's 64 KiB limit per
+message.
 
 The [completeness check](#6-a-completeness-check-per-language) reads a
 renderer's catalogs from its source, where they are files, not from its bundle.
@@ -279,14 +284,23 @@ a reference to a definition noun the host already holds. The host formats its
 counts with the same noun functions and messages, and falls back to
 `{singular, plural}` as English when a renderer sends nothing new.
 
+Today's hosts reject a summary item, and with it the whole summary, fact figures
+included, when a noun has a field they don't know. So the extended noun is
+negotiated: the host says in `init` that it reads extended summary nouns, and
+the kit sends them only to a host that said so, and the legacy
+`{singular, plural}` shape to any other. The `messages` field follows the
+protocol's existing rules for adding an `init` field. A cross-version check is
+part of this slice: a new renderer under an older host keeps its whole summary,
+and an older renderer under a new host draws as it did.
+
 **Checks.** The resolver's fallback and precedence are unit tests in the
 renderer SDK, and the kit's and host core's use of it is tested in each,
 including a renderer's override that no kit default replaces, an English
 fallback formatted with English's plurals under a Japanese locale, a translated
 message that takes a definition noun's gender and case in the frame, and the
-host's summary bar saying a Polish noun's forms for 1, 2 and 5; the frames
-contract and the protocol schema describe `messages`; an `init` with and without
-`messages` draws the same English.
+host's summary bar saying a Polish noun's forms for 1, 2 and 5, and the
+cross-version check; the frames contract and the protocol schema describe
+`messages`; an `init` with and without `messages` draws the same English.
 
 ### 3. Catalog files for definitions
 

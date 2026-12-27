@@ -21,6 +21,16 @@ renderer has drawn it, moves each block from where it was to where it is:
   assistive technology, after React has removed it. The copies cannot widen the
   document: a wide departing table row stays within the page's scrollable width
   instead of zooming out a phone's viewport.
+- A block that arrives or leaves is drawn only where no block both views draw
+  passes over it, so their text never runs through each other: one that arrives
+  is revealed as the rows sliding past leave its place for good, and one that
+  leaves is wiped where they have been. Played backwards, a departure draws the
+  arrival's frames.
+
+The glide measures where each block goes as the page is painted, after the kit's
+own layout fits (a token longer than its line, a replacement that wraps) have
+marked the new view, so a row they resize doesn't start the rows below it in the
+wrong place.
 
 A list folded with `useFolds` and `Fold`, a `DataTable`, a `Group`, or any other
 HTML a renderer lays out with CSS gets this with no code of its own. The glide

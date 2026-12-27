@@ -45,3 +45,10 @@ test('an entry may precede its mark, but must name a node of a v0 schema and say
   assert.match(messages([entry('/$defs/volatile/properties/path', {upgrade: ' '})])[0], /lacks upgrade/u)
   assert.match(messages([entry('/$defs/volatile/properties/generated')])[0], /listed twice/u)
 })
+
+test('literal values are not deprecations, and a deprecated root is listed with the empty pointer', () => {
+  const literal = {default: {deprecated: true}, examples: [{deprecated: true}], properties: {a: {const: {deprecated: true}}}}
+  assert.deepEqual(deprecatedPointers(literal), [])
+  const root = {deprecated: true}
+  assert.deepEqual(ledgerProblems({'extraction/v0': root}, {removals: [entry('')]}), [])
+})

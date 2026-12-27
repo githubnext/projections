@@ -66,8 +66,9 @@ own, each for its own reason.
   it, a language model, and is judged by its basis, the inputs it was written
   from, never by its wording.
 - A **propagated** value is computed by a fixed rule from facts outside its
-  item; its difference stays visible but doesn't count on its own (0077,
-  proposed in [#1660](https://github.com/githubnext/projections/pull/1660)).
+  item; its difference stays visible, and counts as a change only when no part
+  of its cause changed with it (0077, proposed in
+  [#1660](https://github.com/githubnext/projections/pull/1660)).
 - A **presentation** value is how the ecosystem says something, in its own
   idiom; a comparison judges only the structured fields
   ([0074](0074-presentation-data.md)).

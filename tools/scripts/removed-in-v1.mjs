@@ -3,6 +3,8 @@
 // v0 document, and the decision behind it. See decision 0083 and docs/contracts.md#versioning-and-publishing.
 
 const FIELDS = ['schema', 'pointer', 'replacement', 'upgrade', 'decision']
+// Keywords whose values are literal data, not subschemas: a `deprecated` inside them deprecates nothing.
+const LITERAL_KEYWORDS = new Set(['const', 'default', 'enum', 'examples'])
 
 /** Every node in `schema` with `deprecated: true`, as RFC 6901 pointers, in document order. */
 export function deprecatedPointers(schema) {
@@ -12,7 +14,9 @@ export function deprecatedPointers(schema) {
       node.forEach((child, index) => walk(child, `${pointer}/${index}`))
     } else if (node && typeof node === 'object') {
       if (node.deprecated === true) found.push(pointer)
-      for (const [key, child] of Object.entries(node)) walk(child, `${pointer}/${escape(key)}`)
+      for (const [key, child] of Object.entries(node)) {
+        if (!LITERAL_KEYWORDS.has(key)) walk(child, `${pointer}/${escape(key)}`)
+      }
     }
   }
   walk(schema, '')
@@ -42,7 +46,8 @@ export function ledgerProblems(schemas, ledger) {
   if (!Array.isArray(ledger?.removals)) problems.push({schema: null, pointer: '', message: 'the ledger needs a removals list'})
   const listed = new Set()
   for (const entry of removals) {
-    const missing = FIELDS.filter(field => typeof entry?.[field] !== 'string' || !entry[field].trim())
+    // An empty pointer is RFC 6901's pointer to the whole document; every other field needs text.
+    const missing = FIELDS.filter(field => typeof entry?.[field] !== 'string' || (field !== 'pointer' && !entry[field].trim()))
     if (missing.length) {
       problems.push({schema: entry?.schema ?? null, pointer: entry?.pointer ?? '', message: `entry lacks ${missing.join(', ')}`})
       continue

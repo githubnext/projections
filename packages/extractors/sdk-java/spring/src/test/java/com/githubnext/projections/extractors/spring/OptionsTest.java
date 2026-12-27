@@ -157,10 +157,19 @@ public final class OptionsTest {
         Request request = Request.read(Fixtures.request(Json.parse("{}"), true));
         Application app = Application.read(request, read("{\"project\":\"app\"}"));
         assertTrue(app != null, "app");
-        for (String spelled : List.of("app/.", "./app/", "app//", "./app/./")) {
+        for (String spelled : List.of("app/.", "./app/", "app//", "./app/./", "app/../app")) {
             assertEqual(app, Application.read(request, read("{\"project\":" + Json.quote(spelled) + "}")));
         }
         assertEqual(null, Application.read(request, read("{\"project\":\"missing/.\"}")));
+        // From a definition in a nested project, a project beside it, within the repository.
+        Request nested = Request.read(Fixtures.request(Json.parse("{}"), true)
+                .replace("\"mode\":\"materialized\",", "\"mode\":\"materialized\",\"project\":\"sub\","));
+        assertEqual(app, Application.read(nested, read("{\"project\":\"../app\"}")));
+        assertEqual(null, Application.read(nested, read("{\"project\":\"../missing\"}")));
+        String outside = assertThrows(
+                        ExtractorFailedException.class, () -> Application.read(nested, read("{\"project\":\"../../app\"}")))
+                .getMessage();
+        assertTrue(outside.startsWith("inputs.project isn't a directory in the repository"), outside);
     }
 
     @Test

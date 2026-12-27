@@ -1,8 +1,8 @@
-# Proposal: derived values
+# Proposal: propagated values
 
 Status: **proposed, for the owner's review.** Nothing here is implemented. The
 decision it would record is the proposed
-[decision 0077](../../../.decisions/0077-derived-values.md). It builds on
+[decision 0077](../../../.decisions/0077-propagated-values.md). It builds on
 presentation data, decision 0074 in
 [#1616](https://github.com/githubnext/projections/pull/1616).
 
@@ -15,23 +15,23 @@ changes of their own.
 ## Settled decisions this touches
 
 - [0004](../../../.decisions/0004-one-engine.md): the Engine supplies the same
-  semantics to native and Wasm hosts. Derived values are judged there.
+  semantics to native and Wasm hosts. Propagated values are judged there.
 - [0005](../../../.decisions/0005-separate-layers.md): extractors declare facts,
   the Engine judges them, and renderers and hosts show the result. The Engine
-  attributes a derived difference; renderers only word it.
+  attributes a propagated difference; renderers only word it.
 - [0012](../../../.decisions/0012-additive-schemas.md): the new extraction and
   comparison fields are optional and additive.
 - [0021](../../../.decisions/0021-built-ins-from-public-parts.md): the Helm
   built-in stays a composition of public parts.
 - [0043](../../../.decisions/0043-public-api-fidelity.md): `contract.printed` is
-  a compatibility fact, so it is never presentation or derived.
+  a compatibility fact, so it is never presentation or propagated.
 - [0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md):
   a basis names items in the same extraction, never another extractor's output.
 - [0046](../../../.decisions/0046-layout-from-meaning.md): layout follows
   extraction meaning, not saved positions.
 - 0074, presentation data
   ([#1616](https://github.com/githubnext/projections/pull/1616), being revised
-  in parallel): derived values share its Engine path and stay a separate
+  in parallel): propagated values share its Engine path and stay a separate
   concept. This proposal follows 0074's revised framing.
 - Proposed 0083, generated values declared apart from volatile values
   ([#1873](https://github.com/githubnext/projections/pull/1873)): it adds the
@@ -84,11 +84,11 @@ judged models it as structured data. That's why a difference in the text alone
 isn't news. The value is still shown. Only its change signal is dropped. The
 schema declares it for fields it defines, or the extraction for fields it owns.
 
-**Derived.** A value computed by a fixed rule from facts outside its item, such
-as a checksum of another resource. Its difference means something it depends on
-changed. The cause carries the news, so the difference doesn't count on its own.
-It stays visible, under its own heading, and where possible names its cause. The
-extraction declares it.
+**Propagated.** A value computed by a fixed rule from facts outside its item,
+such as a checksum of another resource. Its difference means something it
+depends on changed. The cause carries the news, so the difference doesn't count
+on its own. It stays visible, under its own heading, and where possible names
+its cause. The extraction declares it.
 
 Volatile and generated are peers. Neither is a kind of the other: one is about
 the system's own behavior, the other about a model's writing.
@@ -110,7 +110,7 @@ than `varied`.
 
 ## Side by side
 
-|                             | Volatile                                                  | Generated                                             | Presentation                                                                     | Derived                                                                          |
+|                             | Volatile                                                  | Generated                                             | Presentation                                                                     | Propagated                                                                       |
 | --------------------------- | --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | What it is                  | A value the system varies by its nature, such as a timing | A model's writing about the system, such as a summary | Ecosystem-idiomatic text the extractor supplies for display, such as a signature | A value computed by a fixed rule from facts outside its item, such as a checksum |
 | Why a difference isn't news | Inside a human-set tolerance, it's normal variation       | Wording drifts; only a changed basis is news          | Facts belong in the structured fields, and only those are judged                 | The facts it's computed from carry the news                                      |
@@ -118,8 +118,8 @@ than `varied`.
 | Granularity                 | A `/data/` path; `*` segments allowed                     | A `/data/` path, plus a basis pointer                 | A whole top-level `data` field                                                   | A `/data/` path, no `*` for now, plus an optional basis pointer                  |
 | Which side's declaration    | Either side's                                             | Either side's                                         | Both versions must agree                                                         | Both versions must agree                                                         |
 | Does a difference count?    | Only beyond its tolerance                                 | Only if the basis changed                             | Never                                                                            | Never on its own                                                                 |
-| Value on one side only      | Expected variation with no tolerance; beyond with one     | A change                                              | Not a change                                                                     | Listed as derived; not a change on its own                                       |
-| Where a comparison lists it | `varied`                                                  | `varied`, with `generated` and `because`              | Nowhere                                                                          | `derived`, with `because`                                                        |
+| Value on one side only      | Expected variation with no tolerance; beyond with one     | A change                                              | Not a change                                                                     | Listed as propagated; not a change on its own                                    |
+| Where a comparison lists it | `varied`                                                  | `varied`, with `generated` and `because`              | Nowhere                                                                          | `propagated`, with `because`                                                     |
 | Two runs at one revision    | Within or beyond its tolerance                            | Within if the basis is equal                          | Must agree                                                                       | Must agree                                                                       |
 | How views show it           | The value, marked as varied                               | A Generated label; Before's wording on request        | Drawn as content, with no change marks or rows                                   | Folded into a summary line, or under its own heading, with its cause             |
 | Identity and matching       | Never IDs, kinds, labels or endpoints                     | Same as volatile                                      | Never IDs, kinds, labels or endpoints; 0074 doesn't restrict matching further    | Never IDs, kinds, labels or endpoints, and matching must not read it             |
@@ -146,10 +146,10 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
    value from the structured data without knowing the ecosystem.
 4. Is it computed by a fixed rule from facts outside this item, so that a change
    with those facts unchanged would be a bug in a tool, not news, and does
-   matching not read it? **Derived.** One exclusion: a value whose purpose is to
-   catch an unexpected change in its inputs, such as an integrity hash, a
-   signature or a migration checksum, is never derived. Its inputs are meant to
-   stay fixed, so its change is the news.
+   matching not read it? **Propagated.** One exclusion: a value whose purpose is
+   to catch an unexpected change in its inputs, such as an integrity hash, a
+   signature or a migration checksum, is never propagated. Its inputs are meant
+   to stay fixed, so its change is the news.
 5. Otherwise, it's ordinary data.
 
 If two careful readers answer step 3 or 4 differently for a field, that's the
@@ -160,18 +160,18 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 | Example                                                                                        | Verdict                   | Why                                                                                                                                                                                                                                  |
 | ---------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | An API declaration's printed signature, `written` (0049), beside its structured `contract`     | Presentation              | Step 3. It's the language's own idiom, supplied for display. `contract` carries the meaning, and a real change shows there.                                                                                                          |
-| Helm `checksum/config` on a Deployment's pod template                                          | Derived                   | Step 4. Helm computes it from the ConfigMap, another item. The basis names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                        |
-| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Derived                   | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The basis records the chart.                                                                                                                      |
-| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Derived, close call       | Step 4. Helm computes it from the Secret, so it follows the Secret. But the Kubernetes extractor never copies it: its name is sensitive, so it reads `(sensitive value)` on both sides and no difference shows. See the close calls. |
+| Helm `checksum/config` on a Deployment's pod template                                          | Propagated                | Step 4. Helm computes it from the ConfigMap, another item. The basis names that ConfigMap once the extractor recomputes the checksum. A literal rollout token matches nothing and stays data.                                        |
+| Helm `helm.sh/chart` label, such as `shop-2.5.3`                                               | Propagated                | Step 4. Helm writes it from the chart's name and version, a fact outside the item. The basis records the chart.                                                                                                                      |
+| Helm `checksum/secret` for a Secret the extraction doesn't read                                | Propagated, close call    | Step 4. Helm computes it from the Secret, so it follows the Secret. But the Kubernetes extractor never copies it: its name is sensitive, so it reads `(sensitive value)` on both sides and no difference shows. See the close calls. |
 | A migration timestamp, such as Rails' `20261226120000` or Django's "Generated … on 2026-12-26" | Ordinary data             | Step 5. It was written once and committed. No other fact produces it, and Rails orders migrations by it. If an extractor made one while running, it should replace it with a fixed marker, as the Kubernetes extractor does.         |
 | A lockfile integrity hash, such as `sha512-…` for `left-pad@1.3.0`                             | Ordinary data, close call | Step 4's exclusion. It's computed from the package's bytes, but its purpose is to catch those bytes changing at a fixed name and version. That change is news.                                                                       |
 | A computed display name                                                                        | Depends; see below        | Step 3 when it's an idiom, such as Java's `List<String> get(int)`. Step 4 when it uses another item's facts. A plain join of the item's own fields is ordinary data.                                                                 |
 | A resolved version, `^1.2.0` locked to `1.4.3`                                                 | Ordinary data             | Step 4 fails. The resolution depends on what the registry held at install time. A new resolution ships different code.                                                                                                               |
 | A count of the item's own list, such as a table's column count                                 | Ordinary data             | Steps 3 and 4 fail. It isn't idiomatic text, and its facts are in the item. Better left out: a renderer can count the list.                                                                                                          |
-| A count of other items, such as a package's number of dependents                               | Derived                   | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                          |
+| A count of other items, such as a package's number of dependents                               | Propagated                | Step 4. It's computed from other items' relationships. A change with the same relationships would be a bug.                                                                                                                          |
 | An OpenAPI `example` value on a schema property                                                | Ordinary data, close call | Step 3 fails. It isn't the item said in its ecosystem's idiom. It's separate content an author wrote. Changing it changes the docs and the mocks built from them.                                                                    |
 | A Kustomize hashed ConfigMap name, such as `config-7b8m2`                                      | Ordinary data             | Step 0. The suffix is part of the resource's name, so it's identity.                                                                                                                                                                 |
-| A bundle's content hash, such as `app.8d31.js`                                                 | Derived, or data          | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                        |
+| A bundle's content hash, such as `app.8d31.js`                                                 | Propagated, or data       | Step 4 when the chunk's content is extracted as its own item. Otherwise the hash is the only sign the content changed, so it's ordinary data.                                                                                        |
 | `app.kubernetes.io/version`                                                                    | Ordinary data             | Step 5. A person sets the application's version. A new one is news.                                                                                                                                                                  |
 | A language model's one-line summary of a class                                                 | Generated                 | Step 2.                                                                                                                                                                                                                              |
 | A benchmark's mean time                                                                        | Volatile                  | Step 1. The system varies by its nature, and a tolerance says what matters.                                                                                                                                                          |
@@ -180,20 +180,21 @@ red flag. Treat the field as ordinary data until its meaning is settled.
 
 None of the examples is left without an answer, but five needed care:
 
-- **A checksum of a Secret the extraction doesn't read.** The test says derived:
-  Helm computes it by a fixed rule, and it changes only when the Secret does.
-  Today the Kubernetes extractor replaces any value under a secret-sounding name
-  with `(sensitive value)`, so `checksum/secret` never differs and nothing is
-  reported, derived or not. This proposal keeps that. Showing it would need a
-  rule for copying a checksum the extractor has verified. That has a security
-  cost: when the rest of the rendered template is known, a deterministic hash
-  lets someone test guesses of a low-entropy secret offline. Verifying the
-  checksum doesn't prevent that. That's open for the owner. If it were copied,
-  it would be the only sign the Secret changed. The owner might then prefer to
-  count it whenever its cause isn't in the comparison.
+- **A checksum of a Secret the extraction doesn't read.** The test says
+  propagated: Helm computes it by a fixed rule, and it changes only when the
+  Secret does. Today the Kubernetes extractor replaces any value under a
+  secret-sounding name with `(sensitive value)`, so `checksum/secret` never
+  differs and nothing is reported, propagated or not. This proposal keeps that.
+  Showing it would need a rule for copying a checksum the extractor has
+  verified. That has a security cost: when the rest of the rendered template is
+  known, a deterministic hash lets someone test guesses of a low-entropy secret
+  offline. Verifying the checksum doesn't prevent that. That's open for the
+  owner. If it were copied, it would be the only sign the Secret changed. The
+  owner might then prefer to count it whenever its cause isn't in the
+  comparison.
 - **A lockfile integrity hash.** It is computed from the package's bytes, so it
-  reads like derived. It isn't: a published version is meant never to change,
-  and the hash exists to catch it if it does. Step 4's exclusion covers it. The
+  looks propagated. It isn't: a published version is meant never to change, and
+  the hash exists to catch it if it does. Step 4's exclusion covers it. The
   earlier survey called it borderline.
 - **A computed display name.** The line between "an ecosystem idiom" and "just
   formatted" is the softest in the test. The check in step 3 settles it: if a
@@ -214,67 +215,70 @@ involves adding concepts", because agents write and read most code and docs. But
 "if it's substantially ambiguous whether particular examples are one or the
 other, that's a red flag."
 
-That is why derived stays separate from presentation at the API surface, even
+That is why propagated stays separate from presentation at the API surface, even
 though both are differences that don't count:
 
 - Presentation is the item's own idiomatic text, supplied for display. The
   structured fields are what's judged, so dropping its change signal hides no
   judged change.
-- Derived is a consequence of facts elsewhere. Its change can matter, as a pod
-  restart does, so it stays visible and names its cause.
+- Propagated is a consequence of facts elsewhere. Its change can matter, as a
+  pod restart does, so it stays visible and names its cause.
 
 The test above separates them with one question: is the value about this item,
-in its own idiom (presentation), or a consequence of facts outside it (derived)?
-All 16 examples get an answer. Two depend on a fact anyone can check: whether a
-display name follows an ecosystem idiom, and whether a bundle's chunk is
-extracted.
+in its own idiom (presentation), or a consequence of facts outside it
+(propagated)? All 16 examples get an answer. Two depend on a fact anyone can
+check: whether a display name follows an ecosystem idiom, and whether a bundle's
+chunk is extracted.
 
 ## Naming
 
-"Derived" is the working name. It has a precision problem: the word is already
-used loosely across the repository ("the ID is derived from the path"), in about
-50 docs and sources. It also describes presentation, since a printed signature
-is derived from its contract. An agent reading "derived" can't tell the term
-from the everyday word.
+The owner chose **"propagated"**. Change propagation is the term of art for a
+value that updates because something it depends on changed: a spreadsheet
+recalculating a cell, a reactive framework updating a view, a build system
+rebuilding a target. A propagated value is exactly that. A Helm checksum
+propagates its ConfigMap's change, and a chart label propagates the chart's
+version. A printed signature propagates nothing, which is the line the decision
+test draws. The word appears nowhere else in the docs, schemas, Engine or
+renderer SDK, so it can't be misread.
 
-Each candidate below should say the cause is outside the item, say the value
-isn't news on its own, exclude presentation, avoid collisions in the repository,
-and read as plain US English.
+The extraction and comparison field is `propagated`: one lowercase word, like
+`volatile` and `presentation`.
 
-| Name          | Says the cause is elsewhere | Excludes presentation | Collisions in the repository                                             | Reads plainly                                     |
-| ------------- | --------------------------- | --------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| derived       | No                          | No                    | Everyday use in about 50 files                                           | Yes                                               |
-| dependent     | Yes                         | Partly                | `dependents` is a core dependency-graph term, in about 30 files          | Yes, but "dependent package" means something else |
-| consequential | Yes                         | Yes                   | None                                                                     | No: in US English it mostly means "important"     |
-| downstream    | Yes                         | Yes                   | CI and package senses, and 0045's "runs downstream of another" extractor | Yes                                               |
-| knock-on      | Yes                         | Yes                   | None                                                                     | Reads British                                     |
-| follow-on     | Yes                         | Yes                   | None                                                                     | Yes: "a follow-on change"                         |
+Considered and set aside:
 
-Against the examples, "follow-on" reads correctly every time: a checksum is a
-follow-on of its ConfigMap, a chart label a follow-on of the chart, a dependents
-count a follow-on of other packages' edges. A printed signature is not a
-follow-on of anything, which is the line the test draws. **Recommendation:
-"follow-on"**, with the extraction and comparison field `followOn`. Its cost is
-a two-word name on the wire. This document keeps "derived" until the owner
-picks.
+- **derived**, the earlier working name: it's already used loosely across the
+  repository, in about 50 docs and sources ("the ID is derived from the path").
+  It also describes presentation, since a printed signature is derived from its
+  contract. An agent couldn't tell the term from the everyday word.
+- **follow-on**: plain, and unused in the repository, but not a term of art.
+  Nobody outside this project would recognize it as a concept.
+- **induced**: fits the math sense, but few readers know it, and it doesn't say
+  that a change moved.
+- **materialized**: from databases, it says a computed result was stored, not
+  that it changed because its inputs did.
+- **cascaded**: says a change spread, but suggests cascading deletes and CSS,
+  and implies a chain the Engine doesn't trace.
+- **dependent**: `dependents` is a core dependency-graph term in about 30 files,
+  so "a dependent package" would read two ways.
+- **computed**: too broad. Nearly every extracted value is computed.
 
 ## Proposal
 
 ### 1. Declaration
 
-An extraction carries a top-level `derived` list next to `volatile` and
+An extraction carries a top-level `propagated` list next to `volatile` and
 `presentation`:
 
 ```json
-"derived": [
-  {"kinds": ["resource"], "path": "/data/values/metadata.labels[helm.sh~1chart]", "basis": "/data/derivedFrom/chartLabel"},
-  {"kinds": ["resource"], "path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "basis": "/data/derivedFrom/configChecksum"}
+"propagated": [
+  {"kinds": ["resource"], "path": "/data/values/metadata.labels[helm.sh~1chart]", "basis": "/data/propagatedFrom/chartLabel"},
+  {"kinds": ["resource"], "path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "basis": "/data/propagatedFrom/configChecksum"}
 ]
 ```
 
 - `path` is a `/data/` JSON pointer with RFC 6901 escapes. It covers the value
   at that path, not the structure around it. It has no `*` segments for now.
-  0074 rejected wildcards because one could silence real changes. A derived
+  0074 rejected wildcards because one could silence real changes. A propagated
   difference stays listed, so the risk is smaller, but the first user doesn't
   need one.
 - `collection` is `entities` (the default) or `relationships`. `kinds` is an
@@ -282,20 +286,21 @@ An extraction carries a top-level `derived` list next to `volatile` and
 - `basis` is optional. See below.
 - There's no `tolerance` and no `generated`.
 
-Validation mirrors `volatile`: at most 256 declarations; `invalid-derived-path`,
-`duplicate-kind`, `duplicate-derived`, `overlapping-derived` and
-`derived-limit`; unknown fields are rejected; errors point at the declaration,
-such as `/derived/0/path`. The normalized form fills in the default collection,
-sorts kinds and declarations, and drops an empty list.
+Validation mirrors `volatile`: at most 256 declarations;
+`invalid-propagated-path`, `duplicate-kind`, `duplicate-propagated`,
+`overlapping-propagated` and `propagated-limit`; unknown fields are rejected;
+errors point at the declaration, such as `/propagated/0/path`. The normalized
+form fills in the default collection, sorts kinds and declarations, and drops an
+empty list.
 
 ### 2. Basis
 
-A basis says what a derived value is computed from, so a view can say why it
+A basis says what a propagated value is computed from, so a view can say why it
 changed. It borrows the idea from generated values, where a basis is the inputs
 a model wrote from. The meaning is the same: what the value came from. The use
 differs. A generated value's wording can't be compared, so its basis judges it.
-A derived value can be compared directly, so its basis only attributes. It never
-decides whether a difference counts.
+A propagated value can be compared directly, so its basis only attributes. It
+never decides whether a difference counts.
 
 `basis` is a `/data/` pointer in the same item to an object of named parts, like
 a generated value's basis. Each part is one of:
@@ -305,7 +310,7 @@ a generated value's basis. Each part is one of:
 - a fact outside the extraction, as a string, such as the chart `"shop-2.5.3"`.
 
 ```json
-"derivedFrom": {
+"propagatedFrom": {
   "chartLabel": {"chart": "shop-2.5.3"},
   "configChecksum": {"config": {"item": "ConfigMap:shop/shop-config"}}
 }
@@ -326,8 +331,8 @@ a generated value's basis. Each part is one of:
 
 ### 3. Comparison
 
-For a matched pair, a path is derived when both versions declare it, each in its
-own extraction and for its own item's kind, with the same `basis` pointer or
+For a matched pair, a path is propagated when both versions declare it, each in
+its own extraction and for its own item's kind, with the same `basis` pointer or
 none on both, and each item carries the basis if the declarations name one. If
 only one version names a basis, or they name different pointers, the path
 compares as ordinary data for that pair. This keeps a basis path from being
@@ -337,13 +342,13 @@ side. A newer extractor could then demote a fact the older extraction counted.
 The cost is one comparison that straddles the change and counts the difference
 once.
 
-When a derived value differs, including when it's on one side only, the change
-lists it in a separate additive `derived` field:
+When a propagated value differs, including when it's on one side only, the
+change lists it in a separate additive `propagated` field:
 
 ```json
 {"id": "apps/Deployment:shop/api", "collection": "entities", "status": "unchanged",
  "correspondence": "exact", "before": ["apps/Deployment:shop/api"], "after": ["apps/Deployment:shop/api"],
- "derived": [{"path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "because": ["config"]}]}
+ "propagated": [{"path": "/data/values/spec.template.metadata.annotations[checksum~1config]", "because": ["config"]}]}
 ```
 
 - `because` lists the basis parts that changed, in UTF-16 order, as a generated
@@ -363,12 +368,12 @@ lists it in a separate additive `derived` field:
   isn't in this extraction.
 - `because` is empty when no part changed, or when the declaration has no basis.
   Views then say no recorded cause changed. The difference still doesn't count.
-- If every difference on a pair is derived, the pair is `unchanged` and still
-  listed. It's not in a change step for that difference. A non-derived
-  difference still makes the pair `modified`, and its derived entries are listed
-  too.
+- If every difference on a pair is propagated, the pair is `unchanged` and still
+  listed. It's not in a change step for that difference. A non-propagated
+  difference still makes the pair `modified`, and its propagated entries are
+  listed too.
 - Additions, removals, renames, splits and merges keep their statuses.
-- Comparators can't reclassify a derived difference, and reversing the inputs
+- Comparators can't reclassify a propagated difference, and reversing the inputs
   gives the same judgment.
 
 No dependency graph is traced. If a ConfigMap's content changes, it's Modified
@@ -378,16 +383,16 @@ unchanged, listed, and attributed to that ConfigMap.
 ### 4. One Engine path, two concepts
 
 The Engine builds one set per pair: the paths whose differences don't count. It
-holds presentation fields, derived paths, and the basis paths of values derived
-on both sides, each tagged with its reason. A basis path joins the set only when
-both versions use it as the basis of the same derived path. A basis's own
-differences are reported only through its value's `because`, so they must never
-make the pair `modified`. The code that judges content, decides whether two
-items have the same content, and checks a comparison's integrity skips that set
-once, for both reasons. Then the reason decides what's reported:
+holds presentation fields, propagated paths, and the basis paths of values
+propagated on both sides, each tagged with its reason. A basis path joins the
+set only when both versions use it as the basis of the same propagated path. A
+basis's own differences are reported only through its value's `because`, so they
+must never make the pair `modified`. The code that judges content, decides
+whether two items have the same content, and checks a comparison's integrity
+skips that set once, for both reasons. Then the reason decides what's reported:
 
 - presentation: nothing; the change signal is dropped;
-- derived: an entry in `derived`, with `because`.
+- propagated: an entry in `propagated`, with `because`.
 
 The rerun check skips neither. Two runs at one revision must agree on both.
 
@@ -397,39 +402,41 @@ kind a skipped difference was.
 
 ### 5. Overlaps
 
-Within one extraction, a derived path can't overlap a volatile path, a generated
-value or its basis, a tolerance input, a presentation field (marked by the
-schema or declared) or another derived declaration's basis. Each is rejected
-with the offending pointer. Two derived declarations whose paths overlap, for a
-collection and kinds they both cover, are rejected too (`overlapping-derived`),
-naming both. A declaration without `kinds` and one for `resource` both cover
-resources, for example. So each derived value has exactly one declaration and
-one basis, and `because` part names are never ambiguous. Across artifacts, the
-both-sides rule means only paths both versions declare are skipped.
+Within one extraction, a propagated path can't overlap a volatile path, a
+generated value or its basis, a tolerance input, a presentation field (marked by
+the schema or declared) or another propagated declaration's basis. Each is
+rejected with the offending pointer. Two propagated declarations whose paths
+overlap, for a collection and kinds they both cover, are rejected too
+(`overlapping-propagated`), naming both. A declaration without `kinds` and one
+for `resource` both cover resources, for example. So each propagated value has
+exactly one declaration and one basis, and `because` part names are never
+ambiguous. Across artifacts, the both-sides rule means only paths both versions
+declare are skipped.
 
-Matching must not depend on a derived value. Comparator validation rejects an
-identity pass that reads a declared derived path.
+Matching must not depend on a propagated value. Comparator validation rejects an
+identity pass that reads a declared propagated path.
 
 `presentation.versionAttributes` in a definition is a sweep ranking hint. It
-doesn't make a derived difference count, and derived doesn't change ranking.
+doesn't make a propagated difference count, and propagated doesn't change
+ranking.
 
 ### 6. Canonical bytes
 
-Canonical bytes include the normalized `derived` declarations and the values
-they describe. A changed derived value changes the extraction's digest even when
-it doesn't change an item's status. Extractions without `derived` keep their
-bytes and digest.
+Canonical bytes include the normalized `propagated` declarations and the values
+they describe. A changed propagated value changes the extraction's digest even
+when it doesn't change an item's status. Extractions without `propagated` keep
+their bytes and digest.
 
 ### 7. How views show it
 
-- Changes-only views fold derived-only items into a summary line, such as "5
+- Changes-only views fold propagated-only items into a summary line, such as "5
   resources: chart shop 2.5.2 → 2.5.3", or "api: config checksum, because
   ConfigMap `shop-config` changed".
-- Text and agent views list derived differences under their own heading, each
+- Text and agent views list propagated differences under their own heading, each
   with its old value, new value and cause.
-- A pair modified for another reason shows its derived differences apart from
+- A pair modified for another reason shows its propagated differences apart from
   its real ones.
-- Views never use volatile's "differs on every render" wording for a derived
+- Views never use volatile's "differs on every render" wording for a propagated
   value, nor the reverse.
 - Folding is presentation, not a comparison group. Groups hold real changes,
   never unchanged items.
@@ -440,7 +447,7 @@ drawn, return to the owner before anything ships.
 ### 8. First user: Helm
 
 With `helm` input, `kubernetes-resources` may declare `helm.sh/chart` labels and
-pod-template `checksum/*` annotations derived. Every Helm declaration names a
+pod-template `checksum/*` annotations propagated. Every Helm declaration names a
 basis, so it covers only values whose inputs the extractor established:
 
 - A `helm.sh/chart` label gets a basis only when it equals the chart's name and
@@ -469,32 +476,31 @@ them, show the computation is a fixed rule with pinned tools, that its inputs
 are named in the same extraction, and that a change with the same inputs would
 be a tool bug.
 
-| Value                                                                                                    | Verdict under the test                                          | What would change it                                                     |
-| -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Package integrity hashes in lockfiles (npm, Cargo, Go `go.sum`, Python hash pins, Hex, Gradle and Maven) | Ordinary data                                                   | Nothing: a same-version change is news                                   |
-| Terraform provider lock hashes                                                                           | Ordinary data                                                   | Nothing: they pin distribution bytes                                     |
-| Resolved tarball URLs in lockfiles                                                                       | Ordinary data                                                   | Nothing: a new host or registry is news                                  |
-| Flyway and Liquibase migration checksums                                                                 | Ordinary data                                                   | Nothing: a checksum may be the only sign an applied migration was edited |
-| Generated clients or reference pages from an OpenAPI or GraphQL schema                                   | Derived, if the schema is extracted and the generator is pinned | Custom templates or extensions that add meaning                          |
-| Generated-code checksums (protobuf, ORMs)                                                                | Derived, if the source schema is extracted                      | Manual edits to generated files                                          |
-| Web bundle content hashes (`[contenthash]`)                                                              | Derived, if the chunk is extracted                              | Hashes over inputs the extraction doesn't hold                           |
-| SBOM digests                                                                                             | Derived, if the whole SBOM is extracted                         | A digest over a partial SBOM                                             |
-| Source-map debug IDs and build IDs                                                                       | Ordinary data until shown otherwise                             | Proof they include no time, host or commit                               |
-| Kustomize hashed names, CDK logical IDs                                                                  | Ordinary data: identity (step 0)                                | Nothing                                                                  |
-| CDK and CloudFormation asset hashes                                                                      | Derived, if the asset is extracted                              | Hashes over unextracted assets                                           |
-| Docker image digests for a tag                                                                           | Ordinary data                                                   | Nothing: a tag can move                                                  |
-| Argo CD or Flux rendered manifests, Terraform plan metadata, Pulumi outputs                              | Ordinary data until shown otherwise                             | Pinned sources, and proof the metadata restates extracted facts          |
-| Bazel and Nix output hashes                                                                              | Ordinary data until shown otherwise                             | Proof the binary's content is extracted                                  |
-| Android resource IDs, build numbers, signatures                                                          | Ordinary data                                                   | Nothing: they carry release or trust meaning                             |
+| Value                                                                                                    | Verdict under the test                                             | What would change it                                                     |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Package integrity hashes in lockfiles (npm, Cargo, Go `go.sum`, Python hash pins, Hex, Gradle and Maven) | Ordinary data                                                      | Nothing: a same-version change is news                                   |
+| Terraform provider lock hashes                                                                           | Ordinary data                                                      | Nothing: they pin distribution bytes                                     |
+| Resolved tarball URLs in lockfiles                                                                       | Ordinary data                                                      | Nothing: a new host or registry is news                                  |
+| Flyway and Liquibase migration checksums                                                                 | Ordinary data                                                      | Nothing: a checksum may be the only sign an applied migration was edited |
+| Generated clients or reference pages from an OpenAPI or GraphQL schema                                   | Propagated, if the schema is extracted and the generator is pinned | Custom templates or extensions that add meaning                          |
+| Generated-code checksums (protobuf, ORMs)                                                                | Propagated, if the source schema is extracted                      | Manual edits to generated files                                          |
+| Web bundle content hashes (`[contenthash]`)                                                              | Propagated, if the chunk is extracted                              | Hashes over inputs the extraction doesn't hold                           |
+| SBOM digests                                                                                             | Propagated, if the whole SBOM is extracted                         | A digest over a partial SBOM                                             |
+| Source-map debug IDs and build IDs                                                                       | Ordinary data until shown otherwise                                | Proof they include no time, host or commit                               |
+| Kustomize hashed names, CDK logical IDs                                                                  | Ordinary data: identity (step 0)                                   | Nothing                                                                  |
+| CDK and CloudFormation asset hashes                                                                      | Propagated, if the asset is extracted                              | Hashes over unextracted assets                                           |
+| Docker image digests for a tag                                                                           | Ordinary data                                                      | Nothing: a tag can move                                                  |
+| Argo CD or Flux rendered manifests, Terraform plan metadata, Pulumi outputs                              | Ordinary data until shown otherwise                                | Pinned sources, and proof the metadata restates extracted facts          |
+| Bazel and Nix output hashes                                                                              | Ordinary data until shown otherwise                                | Proof the binary's content is extracted                                  |
+| Android resource IDs, build numbers, signatures                                                          | Ordinary data                                                      | Nothing: they carry release or trust meaning                             |
 
 The list doesn't declare these paths or commit to supporting these ecosystems.
 
 ## Open for the owner
 
-- The name: "derived", or the recommended "follow-on".
-- `*` segments in derived paths, if a later user needs them.
-- A schema-level mark, like presentation's, if a schema ever defines a derived
-  field.
+- `*` segments in propagated paths, if a later user needs them.
+- A schema-level mark, like presentation's, if a schema ever defines a
+  propagated field.
 - The exact visuals.
 - Whether the Kubernetes extractor may copy a `checksum/secret` it has verified,
   given that a known template lets someone test guesses of a weak secret

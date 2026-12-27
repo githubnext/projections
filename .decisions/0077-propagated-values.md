@@ -1,15 +1,17 @@
 ---
 id: '0077'
-title: A derived difference stays visible, attributed to its cause, without counting as a change
+title: A propagated difference stays visible, attributed to its cause, without counting as a change
 status: proposed
 date: 2026-12-26
 kind: decision
 supersedes: []
 superseded_by: []
 keywords:
+  - propagated
+  - propagated values
+  - change propagation
   - derived
   - derived values
-  - follow-on
   - checksum
   - Helm
   - chart label
@@ -24,43 +26,43 @@ keywords:
 paths:
   - docs/contracts/extractions.md
   - docs/contracts/comparisons.md
-  - docs/design/proposals/derived-values.md
+  - docs/design/proposals/propagated-values.md
   - "packages/engine/**"
   - "packages/schemas/**"
   - "packages/extractors/kubernetes/**"
   - "packages/renderers/**"
 links:
-  - docs/design/proposals/derived-values.md
+  - docs/design/proposals/propagated-values.md
   - "https://github.com/githubnext/projections/pull/1616"
 ---
 
-# A derived difference stays visible, attributed to its cause, without counting as a change
+# A propagated difference stays visible, attributed to its cause, without counting as a change
 
 ## Decision
 
-A **derived** value is computed by a fixed rule from facts outside its item,
+A **propagated** value is computed by a fixed rule from facts outside its item,
 such as a Helm pod template's checksum of a ConfigMap. Its difference means
 something it depends on changed. It stays visible, but it doesn't count as a
 change on its own.
 
-- An extraction declares derived `/data/` paths in a top-level `derived` list of
-  `{path, kinds?, collection?, basis?}`.
+- An extraction declares propagated `/data/` paths in a top-level `propagated`
+  list of `{path, kinds?, collection?, basis?}`.
 - An optional `basis` points to named parts in the same item: the items or
   outside facts the value is computed from. The basis only attributes the change
   ("changed because ConfigMap `shop-config` changed"). It never decides whether
   the difference counts.
-- A path is derived for a matched pair only when both versions declare it, with
-  the same basis pointer or none, and both items carry the basis when one is
-  named. On an item without it, such as a plain manifest, the path is ordinary
-  data.
-- Comparisons list derived differences in a separate `derived` field, with
+- A path is propagated for a matched pair only when both versions declare it,
+  with the same basis pointer or none, and both items carry the basis when one
+  is named. On an item without it, such as a plain manifest, the path is
+  ordinary data.
+- Comparisons list propagated differences in a separate `propagated` field, with
   `because` naming the basis parts that changed. Changes-only views fold
-  derived-only items into a summary line. Text and agent views list them under
-  their own heading.
+  propagated-only items into a summary line. Text and agent views list them
+  under their own heading.
 
-Derived and presentation (0074) stay separate concepts at the API surface. The
-Engine judges both through one path for differences that don't count, and keeps
-the reason as its own kind.
+Propagated and presentation (0074) stay separate concepts at the API surface.
+The Engine judges both through one path for differences that don't count, and
+keeps the reason as its own kind.
 
 ## Why
 
@@ -69,19 +71,20 @@ a ConfigMap changes. Counted as changes, they bury the one real change. Hidden,
 they would lose a fact that matters: a changed checksum restarts pods.
 
 The line has to be easy to draw. The design gives a decision test that places a
-field in exactly one of volatile, generated, presentation, derived or ordinary
-data, and runs it on 16 examples.
+field in exactly one of volatile, generated, presentation, propagated or
+ordinary data, and runs it on 16 examples.
 
 ## Implications
 
 - Identity, kinds, labels, relationship endpoints and anything matching reads
-  can never be derived.
-- A derived path can't overlap a volatile path, a generated value or its basis,
-  a tolerance input, a presentation field or another derived declaration that
-  covers the same items, so each derived value has one basis.
-- The rerun check never skips a derived value. Two runs at one revision must
+  can never be propagated.
+- A propagated path can't overlap a volatile path, a generated value or its
+  basis, a tolerance input, a presentation field or another propagated
+  declaration that covers the same items, so each propagated value has one
+  basis.
+- The rerun check never skips a propagated value. Two runs at one revision must
   still agree on it.
-- Derived values stay in the canonical form and digest.
+- Propagated values stay in the canonical form and digest.
 - The first user is `kubernetes-resources` with Helm input: `helm.sh/chart`
   labels and pod-template `checksum/*` annotations, only where the extractor
   established the value's inputs and recorded them as its basis. A checksum
@@ -93,18 +96,20 @@ data, and runs it on 16 examples.
   counts as a changed cause; a part with a path counts only when that path's
   value changed.
 - A value whose purpose is to catch an unexpected change in its inputs, such as
-  an integrity hash or a signature, is never derived.
-- The name is the owner's to pick. The design weighs "derived" against other
-  names and recommends "follow-on".
+  an integrity hash or a signature, is never propagated.
+- The name is "propagated", the term of art for change propagation in
+  spreadsheets, reactive programming and build systems. The extraction and
+  comparison field is `propagated`. The design records why not "derived" or the
+  other candidates.
 - Exact visuals return to the owner before anything ships.
 
 ## Rejected alternatives
 
-- Treating a derived value as presentation: its difference would vanish, and a
-  checksum change that restarts pods would go unseen.
+- Treating a propagated value as presentation: its difference would vanish, and
+  a checksum change that restarts pods would go unseen.
 - Treating it as volatile: nothing about it varies between runs, and no
   tolerance applies.
-- A basis that judges, as a generated value's does: a derived value can be
+- A basis that judges, as a generated value's does: a propagated value can be
   compared directly, so a second judge would only add ways to disagree.
 - Applying one side's declaration to the pair, as `volatile` does: a newer
   extractor could quietly demote a fact the older extraction counted.

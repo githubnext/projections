@@ -254,10 +254,20 @@ fn pins<'a>(listing: &[Dependency], locked: &'a [Dependency]) -> Vec<Option<&'a 
 /// What the `charts/` directory of the chart at `directory` lacks of the dependencies the chart lists: nothing for a
 /// chart that lists none, or that can't be read (`helm template` then says what is wrong with it).
 pub fn needs(directory: &Path) -> Needs {
-    let (listing, lock) = match listed(read(directory, "Chart.yaml")) {
-        Some(listed) if !listed.is_empty() => (listed, "Chart.lock"),
-        _ => match listed(read(directory, "requirements.yaml")) {
-            Some(listed) => (listed, "requirements.lock"),
+    let Some(chart) = read(directory, "Chart.yaml") else {
+        return Needs::default();
+    };
+    // Helm reads `requirements.yaml` only for a v1 chart (one without an `apiVersion` is v1), in place of its
+    // `Chart.yaml`'s list; a v2 chart ignores a stale one.
+    let v1 = chart
+        .get("apiVersion")
+        .and_then(Value::as_str)
+        .is_none_or(|version| version == "v1");
+    let required = if v1 { listed(read(directory, "requirements.yaml")) } else { None };
+    let (listing, lock) = match required {
+        Some(listed) => (listed, "requirements.lock"),
+        None => match listed(Some(chart)) {
+            Some(listed) => (listed, "Chart.lock"),
             None => return Needs::default(),
         },
     };
@@ -393,6 +403,8 @@ mod tests {
         ]);
         assert_eq!(needs(&root.0).absent[0].archive(), "redis-1.2.3.tgz");
         assert!(needs(&chart_of(&[("Chart.yaml", "apiVersion: v2\nname: plain\n")]).0).met());
+        let stale = "dependencies:\n  - name: redis\n    version: 1.2.3\n    repository: https://charts.example\n";
+        assert!(needs(&chart_of(&[("Chart.yaml", "apiVersion: v2\nname: moved\n"), ("requirements.yaml", stale)]).0).met());
         assert!(needs(&chart_of(&[("Chart.yaml", ": not yaml: [")]).0).met());
     }
 

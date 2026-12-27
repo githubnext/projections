@@ -97,8 +97,12 @@ owner's, once.
    until its first push): GitHub Actions, repository `githubnext/projections`,
    workflow file `publish-rubygems.yml` (the file name only, not `release.yml`),
    environment `rubygems`.
-4. **Turn the workflow on.** Set the repository variable `RUBYGEMS_PUBLISHING`
-   to `trusted` (Settings → Secrets and variables → Actions → Variables). No key
+4. **Turn the workflow on.** Set the repository variables (Settings → Secrets
+   and variables → Actions → Variables) `RUBYGEMS_PUBLISHING` to `trusted` and
+   `RUBYGEMS_OWNER` to the owner's rubygems.org account ID (its handle works
+   too, but a handle can be renamed and taken by someone else). The workflow
+   asserts that owner when it exchanges its token, which is how rubygems.org
+   finds the owner's pending trusted publisher on the gem's first push. No key
    or secret is stored.
 5. **Publish the current release.** From the Actions tab, run **Publish
    RubyGems** for the current release tag. Later releases publish on their own.

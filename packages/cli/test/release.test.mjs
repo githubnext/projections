@@ -598,7 +598,9 @@ test('rubygems.org publishing is inert until configured, needs a protected envir
   assert.deepEqual(Object.keys(rubygems.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
   const {configured, dispatch, publish} = rubygems.jobs
   assert.equal(configured.steps[0].env.METHOD, '${{ vars.RUBYGEMS_PUBLISHING }}')
-  assert.match(configured.steps[0].run, /^\s+trusted\) echo ready=true/mu, 'trusted publishing is the only method')
+  assert.match(configured.steps[0].run, /^\s+trusted\)$/mu, 'trusted publishing is the only method')
+  assert.equal(configured.steps[0].env.OWNER, '${{ vars.RUBYGEMS_OWNER }}')
+  assert.match(configured.steps[0].run, /if \[ -z "\$OWNER" \]; then\n.*\n\s+exit 1/u, 'no owner, no publish')
   assert.deepEqual(configured.permissions, {actions: 'read'})
   const protection = configured.steps[1]
   assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
@@ -625,6 +627,8 @@ test('rubygems.org publishing is inert until configured, needs a protected envir
   const push = publish.steps.at(-1).run
   assert.match(push, /audience=rubygems\.org/u)
   assert.match(push, /\/api\/v1\/oidc\/trusted_publisher\/exchange_token/u)
+  assert.equal(publish.steps.at(-1).env.OWNER, '${{ vars.RUBYGEMS_OWNER }}')
+  assert.match(push, /--arg owner "\$OWNER" '\{jwt: \$jwt, owner: \$owner\}'/u, "a first push needs the pending publisher's owner")
   assert.match(push, /GEM_HOST_API_KEY="\$key" gem push "\$package"/u)
   assert.match(push, /any\(\.\[\]\?; \.number == \$version\)/u, 'a version already published is left as it is')
 })

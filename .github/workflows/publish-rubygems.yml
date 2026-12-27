@@ -45,9 +45,18 @@ jobs:
         # A repository variable: this job can't see the rubygems environment's.
         env:
           METHOD: ${{ vars.RUBYGEMS_PUBLISHING }}
+          OWNER: ${{ vars.RUBYGEMS_OWNER }}
         run: |
           case "$METHOD" in
-            trusted) echo ready=true >> "$GITHUB_OUTPUT" ;;
+            trusted)
+              # The gem's first push turns the owner's pending trusted publisher into the gem's, and rubygems.org finds
+              # that publisher only by the owner the exchange asserts.
+              if [ -z "$OWNER" ]; then
+                echo "::error title=No RubyGems owner::Set the RUBYGEMS_OWNER repository variable to the owning rubygems.org account's ID (docs/maintainers/rubygems-publishing.md)."
+                exit 1
+              fi
+              echo ready=true >> "$GITHUB_OUTPUT"
+              ;;
             '') echo "::notice title=Gem not published::rubygems.org publishing isn't configured. Set it up as docs/maintainers/rubygems-publishing.md describes (the RUBYGEMS_PUBLISHING repository variable), then run Publish RubyGems for this release." ;;
             *)
               echo "::error title=Unknown RubyGems publishing method::RUBYGEMS_PUBLISHING is '$METHOD'; set it to trusted (docs/maintainers/rubygems-publishing.md)."
@@ -198,6 +207,7 @@ jobs:
         # the policy's owner may push; a version already on rubygems.org is left as it is, so rerunning is safe.
         env:
           VERSION: ${{ steps.release.outputs.version }}
+          OWNER: ${{ vars.RUBYGEMS_OWNER }}
         run: |
           set -euo pipefail
           # As RubyGems writes it: a prerelease's hyphen as .pre. (0.7.0-rc.4 is 0.7.0.pre.rc.4).
@@ -210,7 +220,8 @@ jobs:
           token=$(curl -sS --fail --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=rubygems.org" | jq -r .value)
           echo "::add-mask::$token"
-          key=$(jq -n --arg jwt "$token" '{jwt: $jwt}' \
+          # The owner whose pending trusted publisher may create the gem, which its first push needs.
+          key=$(jq -n --arg jwt "$token" --arg owner "$OWNER" '{jwt: $jwt, owner: $owner}' \
             | curl -sS --fail --retry 3 -H 'Content-Type: application/json' --data @- \
               https://rubygems.org/api/v1/oidc/trusted_publisher/exchange_token | jq -r .rubygems_api_key)
           echo "::add-mask::$key"

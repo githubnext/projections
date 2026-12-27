@@ -22,7 +22,7 @@ import {ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
-import {scopeNamespaces} from './namespace-order.js'
+import {scopeNamespaces, scopePlan} from './namespace-order.js'
 import {useTextMeasure} from './measure.js'
 import {withoutStatus} from './text.js'
 import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
@@ -136,6 +136,18 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // two boxes (`namespace-order.ts`).
   const all = props.scope?.all
   const namespaces = useMemo(() => scopeNamespaces(all, diff), [all, diff])
+  // And lays out with the plan of every item, so a card is as wide in each scope and a switch only moves it.
+  const plan = useMemo(
+    () =>
+      scopePlan(all, diff, {
+        available,
+        links,
+        ...(text.measure ? {measure: text.measure} : {}),
+        chrome: diff ? text.chrome : chrome,
+        namespaces,
+      }),
+    [all, diff, available, links, text.measure, text.chrome, chrome, namespaces],
+  )
   const transition = useMemo(
     () =>
       diff
@@ -146,8 +158,9 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
             ...(text.measure ? {measure: text.measure} : {}),
             chrome,
             namespaces,
+            plan,
           }),
-    [diff, model, schedule, available, links, text.measure, chrome, namespaces],
+    [diff, model, schedule, available, links, text.measure, chrome, namespaces, plan],
   )
   const union = useMemo(
     () =>
@@ -158,9 +171,10 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
             ...(text.measure ? {measure: text.measure} : {}),
             chrome: text.chrome,
             namespaces,
+            plan,
           })
         : undefined,
-    [diff, model, available, links, text.measure, text.chrome, namespaces],
+    [diff, model, available, links, text.measure, text.chrome, namespaces, plan],
   )
   // Before the host's filter, every table is drawn provisionally, as a document of its own for each model: the first
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).

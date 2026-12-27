@@ -2,14 +2,16 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   createStagedTimeline,
+  scheduleSteps,
   statusParts,
   unitProgress,
   type ComparisonModel,
   type ScheduledStep,
   type StagedTimeline,
 } from '@githubnext/projections-renderer-kit'
-import {layoutStates} from './layout.js'
-import type {MeasureText, TextArea, TextChrome, TextRole} from './text.js'
+import {layoutStates, stagesPlan} from './layout.js'
+import type {LayoutPlan} from './layout-plan.js'
+import type {CardExtra, MeasureText, TextArea, TextChrome, TextRole} from './text.js'
 import type {SchemaLayout, SchemaModel} from './schema.js'
 import {fader} from './fading.js'
 import type {SchemaFrame} from './frame.js'
@@ -44,6 +46,30 @@ export interface DatabaseTransitionOptions {
   chrome?: TextChrome
   /** The namespaces' order every scope of the comparison shares (`transitionNamespaces`); this model's own when absent. */
   namespaces?: readonly string[] | undefined
+  /** The layout plan every scope of the comparison shares (`transitionPlan` of `scope.all`); this model's own when absent. */
+  plan?: LayoutPlan | undefined
+}
+
+/** Each card's status, from its row of the comparison: the room its header keeps for it. */
+function statusExtra(rows: ReturnType<typeof stagedModels>['rows']): (card: string) => CardExtra {
+  return card => ({status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : []})
+}
+
+/**
+ * The plan the animated view of `all` lays its stages out with (`stagesPlan`), which a narrower scope of it takes too,
+ * so a card is as wide in every scope.
+ */
+export function transitionPlan(all: ComparisonModel, options: Omit<DatabaseTransitionOptions, 'plan'>): LayoutPlan {
+  const {rows, models} = stagedModels(all, createStagedTimeline(all, scheduleSteps(all)))
+  return stagesPlan(
+    models,
+    options.available,
+    options.links ?? true,
+    options.measure,
+    options.chrome,
+    statusExtra(rows),
+    options.namespaces,
+  )
 }
 
 /**
@@ -69,8 +95,9 @@ export function createDatabaseTransition(
     showLinks,
     options.measure,
     options.chrome,
-    card => ({status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : []}),
+    statusExtra(rows),
     options.namespaces,
+    options.plan,
   )
   const last = layouts.length - 1
   const windows = timeline.windows

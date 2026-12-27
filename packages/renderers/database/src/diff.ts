@@ -1,13 +1,14 @@
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compareIds, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {layoutStates} from './layout.js'
+import {layoutStates, stagesPlan} from './layout.js'
+import type {LayoutPlan} from './layout-plan.js'
 import {frameGroups} from './group-frames.js'
 import {namedOf} from './names.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
 import {isBracket, loopRoom} from './brackets.js'
 import {selfLoopClearance} from './constants.js'
-import type {MeasureText, TextChrome, TextRole, TextArea} from './text.js'
+import type {CardExtra, MeasureText, TextChrome, TextRole, TextArea} from './text.js'
 import type {FrameColumn, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {baseType} from './types.js'
 import {rowShows} from './change-lines.js'
@@ -131,17 +132,45 @@ function diffTags({rows, union, state}: Analysis) {
   return {label, tagIds, tags}
 }
 
-export function createDatabaseDiff(
-  model: ComparisonModel,
-  options: {
-    available: number
-    links?: boolean
-    measure?: MeasureText
-    chrome?: TextChrome
-    /** The namespaces' order every scope of the comparison shares (`diffNamespaces`); this model's own when absent. */
-    namespaces?: readonly string[] | undefined
-  },
-): DatabaseDiff {
+/** What the diff lays out with, as the view gives it. */
+interface DiffOptions {
+  available: number
+  links?: boolean
+  measure?: MeasureText
+  chrome?: TextChrome
+  /** The namespaces' order every scope of the comparison shares (`diffNamespaces`); this model's own when absent. */
+  namespaces?: readonly string[] | undefined
+  /** The layout plan every scope of the comparison shares (`diffPlan` of `scope.all`); this model's own when absent. */
+  plan?: LayoutPlan | undefined
+}
+
+/** Each card's status and, renamed, its Before name: the room its header keeps for them. */
+function diffExtra(rows: Analysis['rows']): (card: string) => CardExtra {
+  return card => {
+    const row = rows.get(card)
+    return {
+      status: row ? statusParts(row).map(part => part.label) : [],
+      ...(row?.before && row.after ? {before: namedOf(row.before)} : {}),
+    }
+  }
+}
+
+/** The plan the diff of `all` lays its union out with (`stagesPlan`), which a narrower scope of it takes too. */
+export function diffPlan(all: ComparisonModel, options: Omit<DiffOptions, 'plan'>): LayoutPlan {
+  const analysis = analyse(all)
+  addChangeSlots(analysis)
+  return stagesPlan(
+    [analysis.union],
+    options.available,
+    options.links ?? true,
+    options.measure,
+    options.chrome,
+    diffExtra(analysis.rows),
+    options.namespaces,
+  )
+}
+
+export function createDatabaseDiff(model: ComparisonModel, options: DiffOptions): DatabaseDiff {
   const showLinks = options.links ?? true
   const analysis = analyse(model)
   const {rows, union} = analysis
@@ -152,14 +181,9 @@ export function createDatabaseDiff(
     showLinks,
     options.measure,
     options.chrome,
-    card => {
-      const row = rows.get(card)
-      return {
-        status: row ? statusParts(row).map(part => part.label) : [],
-        ...(row?.before && row.after ? {before: namedOf(row.before)} : {}),
-      }
-    },
+    diffExtra(rows),
     options.namespaces,
+    options.plan,
   )[0]!
   const mode = layout.mode
   const tables = diffTables(analysis, layout)

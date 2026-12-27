@@ -848,3 +848,56 @@ for (const width of [1440, 390]) {
     expect([...issues].slice(0, 12)).toEqual([])
   })
 }
+
+for (const width of [1440, 390]) {
+  test(`sql-commerce at ${width}px: switching Changes → All → Changes paints every frame at one scale, each card at one width`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({width, height: 900})
+    await recordPaintedScales(page, '.database-content')
+    // Each card's on-screen width before every paint: a card's text never changes size, so neither may its box.
+    await page.context().addInitScript(() => {
+      const widths: Record<string, number[]> = {}
+      Object.assign(globalThis, {cardWidths: widths})
+      const record = () => {
+        for (const card of document.querySelectorAll<HTMLElement>('.database-table')) {
+          if (Number(getComputedStyle(card).opacity) < 0.01) continue
+          const id = card.dataset.entityId ?? ''
+          const seen = widths[id] ?? []
+          const drawn = Math.round(card.getBoundingClientRect().width * 2) / 2
+          if (!seen.includes(drawn)) widths[id] = [...seen, drawn]
+        }
+        requestAnimationFrame(record)
+      }
+      requestAnimationFrame(record)
+    })
+    const [a, b] = story('sql-commerce')
+    const renderer = await openRenderer(page, {
+      renderer: 'database',
+      before: a,
+      after: b,
+      progress: 1,
+      comparisonMode: 'animated',
+      filter: {query: '', changesOnly: true, ids: null},
+    })
+    const view = renderer.frame.locator('.database-view')
+    const settled = async () => {
+      await expect(view).toHaveAttribute('data-moving', '')
+      await expect(view).not.toHaveAttribute('data-moving')
+    }
+    await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
+    await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
+    await settled()
+    await renderer.filter({query: '', changesOnly: true, ids: null})
+    await settled()
+    // Within a hair: the kit rounds a held zoom to its precision (`clampZoom`), a few millionths, for a frame.
+    const {scales} = await paintedScales(page, renderer.frame)
+    const drawn = scales.map(Number)
+    expect(Math.max(...drawn) / Math.min(...drawn), `the view never zooms across the switch: ${scales.join(', ')}`).toBeLessThan(1.001)
+    const widths = await renderer.frame.locator('body').evaluate(() => {
+      const recorded: unknown = Reflect.get(globalThis, 'cardWidths')
+      return typeof recorded === 'object' && recorded !== null ? Object.entries(recorded) : []
+    })
+    expect(widths.filter(([, seen]) => Array.isArray(seen) && seen.length > 1)).toEqual([])
+  })
+}

@@ -142,3 +142,93 @@ test('a card whose move would pass through another fades out and back in, howeve
     }
   }
 })
+
+// A switch between Changes and All on a real schema: sql-commerce's Changes scope, narrowed as the shell narrows it.
+async function commerceScopes(available, diff) {
+  const {readFileSync} = await import('node:fs')
+  const {changesScope, comparisonModel, scheduleSteps, scopedModel} = await import('@githubnext/projections-renderer-kit')
+  const {createNativeEngine} = await import('@githubnext/projections-engine/native')
+  const {createDatabaseTransition} = await import('../node_modules/.cache/test/transition.js')
+  const {createDatabaseDiff} = await import('../node_modules/.cache/test/diff.js')
+  const {databaseContext} = await import('../node_modules/.cache/test/scope.js')
+  const {scopeNamespaces, scopePlan} = await import('../node_modules/.cache/test/namespace-order.js')
+  const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
+  const [a, b] = [fixture('sql-commerce-before'), fixture('sql-commerce-after')]
+  const all = comparisonModel(a, b, await createNativeEngine().compare(a, b))
+  const scope = changesScope(all, {query: '', changesOnly: true, ids: null})
+  const narrowed = scopedModel(all, new Set([...scope.shown, ...databaseContext(all, scope.changes)]), 'fold').model
+  const namespaces = scopeNamespaces(all, diff)
+  const plan = scopePlan(all, diff, {available, namespaces})
+  // All is drawn with no scope, so with its own order and plan, as the view draws it; Changes with every item's.
+  const frameOf = (model, options) =>
+    diff
+      ? createDatabaseDiff(model, {available, ...options}).frame
+      : createDatabaseTransition(model, scheduleSteps(model), {available, ...options})(1)
+  return {whole: frameOf(all, {}), scoped: frameOf(narrowed, {namespaces, plan})}
+}
+
+const scopeCases = [390, 1600].flatMap(available =>
+  [false, true].map(diff => ({available, diff, name: `${available}px ${diff ? 'diff' : 'animated'}`})),
+)
+
+test('switching scope draws each link only against where its own cards are: never strayed from both its ends', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  // How far a link's drawn route (its spline's control points, which hold the curve) strays outside its two cards' union.
+  const stray = (link, drawn) => {
+    const cards = [link.dependent, link.principal].map(id => drawn.tables.find(table => table.change.id === id && table.opacity > 0))
+    if (cards.some(card => !card)) return undefined
+    const [one, other] = cards.map(card => card.box)
+    const route = linkRoute(link)
+    return Math.max(
+      Math.min(one.x, other.x) - Math.min(...route.map(point => point.x)),
+      Math.max(...route.map(point => point.x)) - Math.max(one.x + one.width, other.x + other.width),
+      Math.min(one.y, other.y) - Math.min(...route.map(point => point.y)),
+      Math.max(...route.map(point => point.y)) - Math.max(one.y + one.height, other.y + other.height),
+      0,
+    )
+  }
+  for (const {available, diff, name} of scopeCases) {
+    const {whole, scoped} = await commerceScopes(available, diff)
+    for (const [from, to, way] of [
+      [scoped, whole, 'Changes to All'],
+      [whole, scoped, 'All to Changes'],
+    ]) {
+      // The routing margin: the most the link strays in either scope as the router drew it there.
+      const margin = new Map()
+      for (const drawn of [from, to]) {
+        for (const link of drawn.links) margin.set(link.relationship, Math.max(margin.get(link.relationship) ?? 0, stray(link, drawn) ?? 0))
+      }
+      for (let index = 0; index <= 200; index++) {
+        const drawn = morphSchemaFrame(from, to, index / 200)
+        for (const link of drawn.links.filter(item => item.opacity > 0.01)) {
+          const where = `${link.dependent} → ${link.principal}, ${way} at ${name}, ${index / 200}`
+          const strays = stray(link, drawn)
+          assert.notEqual(strays, undefined, `drawn without both its cards: ${where}`)
+          assert.ok(strays <= margin.get(link.relationship) + 1, `strays ${Math.round(strays)}px past its cards: ${where}`)
+        }
+      }
+    }
+  }
+})
+
+test('every scope lays a card out as wide, so switching scope moves cards and never resizes one', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  for (const {available, diff, name} of scopeCases) {
+    const {whole, scoped} = await commerceScopes(available, diff)
+    const widths = new Map(whole.tables.map(table => [table.change.id, table.box.width]))
+    const shared = scoped.tables.filter(table => widths.has(table.change.id))
+    assert.ok(shared.length > 0, name)
+    for (const table of shared) assert.equal(table.box.width, widths.get(table.change.id), `${table.change.id} at ${name}`)
+    for (const [from, to] of [
+      [scoped, whole],
+      [whole, scoped],
+    ]) {
+      for (let index = 0; index <= 100; index++) {
+        for (const table of morphSchemaFrame(from, to, index / 100).tables.filter(item => item.opacity > 0)) {
+          assert.equal(table.box.width, widths.get(table.change.id) ?? table.box.width, `${table.change.id} at ${name}, ${index / 100}`)
+        }
+      }
+    }
+  }
+})

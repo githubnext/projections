@@ -13,7 +13,7 @@ import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
 import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
-import {columnCardWidth, layoutPlan, stackGutter} from './layout-plan.js'
+import {columnCardWidth, layoutPlan, stackGutter, type LayoutPlan} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
 import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
@@ -73,27 +73,30 @@ function stageRanks(models: readonly SchemaModel[], column: ReadonlyMap<string, 
   })
 }
 
-/**
- * Lays out every state with the same mode and card width, so they share a
- * frame of reference. Stages are laid out from the last back to the first,
- * and each keeps the cards the next one shows in that one's order (see
- * `keepOrder`), so the same cards never swap places between Before and After.
- */
-export function layoutStates(
+/** What laying out a comparison's stages starts from: the namespaces' order, the sizer and every stage's ranks. */
+interface Prepared {
+  order: readonly string[] | undefined
+  sizer: TextSizer
+  depth: Map<string, number>
+  models: SchemaModel[]
+}
+
+function prepared(
   source: readonly SchemaModel[],
-  available: number,
-  links: boolean,
   measure?: MeasureText,
   chrome?: TextChrome,
   extra?: (card: string) => CardExtra,
   namespaces?: readonly string[],
-): SchemaLayout[] {
+): Prepared {
   // The order every scope shares, when the view knows it (`namespace-order.ts`), else this layout's own.
   const order = namespaces ?? sharedOrder(source)
-  const sizer = stageSizer(source, order, measure, chrome, extra)
-  const {maxStackedCard} = schemaMetrics
   const depth = sharedDepths(source, order)
-  const models = stageRanks(source, depth)
+  return {order, sizer: stageSizer(source, order, measure, chrome, extra), depth, models: stageRanks(source, depth)}
+}
+
+/** The plan the stages take (`layoutPlan`), with the room namespaces' boxes and a stack's placed lanes take. */
+function planOf({order, sizer, models}: Prepared, available: number, links: boolean, chrome?: TextChrome): LayoutPlan {
+  const {maxStackedCard} = schemaMetrics
   // What the widest card needs to show its text on one line; `layoutPlan` gives cards that where the frame has room, and
   // with less, text wraps and rows grow.
   const need = Math.max(
@@ -103,21 +106,6 @@ export function layoutStates(
     ),
   )
   const ranks = Math.max(1, ...models.map(rankCount))
-  const backwards = (
-    stages: readonly SchemaModel[],
-    layout: (model: SchemaModel, later: ReadonlyMap<string, number> | undefined) => SchemaLayout,
-  ) => {
-    const result: SchemaLayout[] = []
-    let later: Map<string, number> | undefined
-    for (let index = stages.length - 1; index >= 0; index--) {
-      const placed = layout(stages[index]!, later)
-      result[index] = placed
-      later = new Map([...placed.tables].map(([id, box]) => [id, box.y]))
-    }
-    return result
-  }
-  // Namespaces' boxes add their padding round the cards (`withGroups`), which the view's fit takes up: a box's edge
-  // never stacks a schema whose ranks fit.
   const plan = layoutPlan(available, {
     ranks,
     need,
@@ -135,24 +123,86 @@ export function layoutStates(
             ),
           ),
   })
+  // Namespaces' boxes add their padding round the cards (`withGroups`): where the frame has room, the cards leave it,
+  // so the schema is drawn at its size rather than scaled to fit. A box's edge never stacks a schema whose ranks fit.
+  if (plan.mode === 'columns') return order ? {...plan, cardWidth: columnCardWidth(available - groupRoom, ranks, need)} : plan
+  else if (plan.mode === 'stack') return stackPlan(plan, {order, sizer, models}, links)
+  else return plan
+}
+
+/** A stack's plan with a gutter wide enough for every stage's lanes as they are placed (`placedLanes`); none without links. */
+function stackPlan(
+  plan: Extract<LayoutPlan, {mode: 'stack'}>,
+  {order, sizer, models}: Pick<Prepared, 'order' | 'sizer' | 'models'>,
+  links: boolean,
+): LayoutPlan {
+  if (!links) return plan
+  else return {...plan, gutter: Math.max(plan.gutter, stackGutter(placedLanes(models, plan.cardWidth, sizer, plan.sharing, order)))}
+}
+
+/**
+ * The plan a comparison's stages are laid out with (`layoutStates`): a view with scopes lays out each with the plan of
+ * its widest (All, `scope.all`), so a card is as wide in every scope and a switch between them only moves cards.
+ */
+export function stagesPlan(
+  source: readonly SchemaModel[],
+  available: number,
+  links: boolean,
+  measure?: MeasureText,
+  chrome?: TextChrome,
+  extra?: (card: string) => CardExtra,
+  namespaces?: readonly string[],
+): LayoutPlan {
+  return planOf(prepared(source, measure, chrome, extra, namespaces), available, links, chrome)
+}
+
+/**
+ * Lays out every state with the same mode and card width, so they share a
+ * frame of reference: `plan` when given (`stagesPlan` of the view's widest
+ * scope), else their own. Stages are laid out from the last back to the first,
+ * and each keeps the cards the next one shows in that one's order (see
+ * `keepOrder`), so the same cards never swap places between Before and After.
+ */
+export function layoutStates(
+  source: readonly SchemaModel[],
+  available: number,
+  links: boolean,
+  measure?: MeasureText,
+  chrome?: TextChrome,
+  extra?: (card: string) => CardExtra,
+  namespaces?: readonly string[],
+  shared?: LayoutPlan,
+): SchemaLayout[] {
+  const prep = prepared(source, measure, chrome, extra, namespaces)
+  const {order, sizer, depth, models} = prep
+  // A stack given its plan still takes a gutter its own stages' lanes fit in.
+  const plan = shared?.mode === 'stack' ? stackPlan(shared, prep, links) : (shared ?? planOf(prep, available, links, chrome))
+  const backwards = (
+    stages: readonly SchemaModel[],
+    layout: (model: SchemaModel, later: ReadonlyMap<string, number> | undefined) => SchemaLayout,
+  ) => {
+    const result: SchemaLayout[] = []
+    let later: Map<string, number> | undefined
+    for (let index = stages.length - 1; index >= 0; index--) {
+      const placed = layout(stages[index]!, later)
+      result[index] = placed
+      later = new Map([...placed.tables].map(([id, box]) => [id, box.y]))
+    }
+    return result
+  }
   const grouped = (layouts: SchemaLayout[]) =>
     layouts.map((layout, index) => {
       const model = source[index]
       return model ? withGroups(layout, bandsOf(model, order)) : layout
     })
   if (plan.mode === 'columns') {
-    // Namespaces' boxes add their padding round the cards (`withGroups`): where the frame has room, the cards leave it,
-    // so the schema is drawn at its size rather than scaled to fit.
-    const cardWidth = order ? columnCardWidth(available - groupRoom, ranks, need) : plan.cardWidth
-    const placed = backwards(models, (model, later) => columnsLayout(model, cardWidth, sizer, later, 'nearest', bandsOf(model, order)))
+    const placed = backwards(models, (model, later) => columnsLayout(model, plan.cardWidth, sizer, later, 'nearest', bandsOf(model, order)))
     if (!links) return grouped(placed)
     const growth = sharedGrowth(models, placed)
     return grouped(placed.map(layout => widenGaps(layout, growth)))
   }
   if (plan.mode === 'stack') {
-    const {cardWidth, sharing} = plan
-    // Without links drawn, a stack has no gutter.
-    const gutter = links ? Math.max(plan.gutter, stackGutter(placedLanes(models, cardWidth, sizer, sharing, order))) : plan.gutter
+    const {cardWidth, gutter, sharing} = plan
     return grouped(backwards(models, (model, later) => stackLayout(model, cardWidth, gutter, sizer, later, sharing, bandsOf(model, order))))
   }
   const wrapped = fixedColumns(source, wrapRanks(models, depth, plan.cardWidth, plan.room, sizer))

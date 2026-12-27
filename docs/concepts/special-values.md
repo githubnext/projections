@@ -1,13 +1,13 @@
 # Special values
 
-Status: **draft.** Volatile and generated values ship today, with generated
-values declared on `volatile` until proposed decision
-[0083](../../.decisions/0083-generated-values-are-their-own-declaration.md)
-gives them their own list. Presentation data is proposed in
-[#1616](https://github.com/githubnext/projections/pull/1616) (decision 0074) and
-propagated values in
-[#1660](https://github.com/githubnext/projections/pull/1660) (decision 0077).
-This page defines all four side by side; the
+Status: **draft.** Proposed decision
+[0083](../../.decisions/0083-special-values-are-peers.md) makes the four kinds
+peers, each declared in its own list. Volatile, generated and presentation
+values ship today ([0074](../../.decisions/0074-presentation-data.md)), with
+generated values still declared on `volatile` until they move to their own list
+([proposal](../design/proposals/generated-declarations.md)). Propagated values
+are proposed in [#1660](https://github.com/githubnext/projections/pull/1660)
+(decision 0077). This page defines all four side by side; the
 [extractions contract](../contracts/extractions.md) and each design hold the
 exact rules.
 
@@ -79,9 +79,9 @@ the system behaves, so it isn't volatile.
 
 **Who declares it.** The extraction, in its `generated` list: a `/data/` path,
 the `basis` pointer, and optional `collection` and `kinds`. Today it's a
-`volatile` declaration with `"generated": true` and `basis`, which
-[0083](../../.decisions/0083-generated-values-are-their-own-declaration.md)
-deprecates. A basis is ordinary data that no declaration may cover.
+`volatile` declaration with `"generated": true` and `basis`, which moves to the
+`generated` list as [0012](../../.decisions/0012-additive-schemas.md) says a
+field is replaced. A basis is ordinary data that no declaration may cover.
 
 **In a comparison.** Equal bases leave the item `unchanged`, however the wording
 moved. A basis that moved, or a value on one side only, makes it `modified`, and

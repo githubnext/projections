@@ -5,8 +5,7 @@ Status: **decided; implemented.** This extends
 extractor generates from an identifiable input — for example, a language model's
 one-line summary of a class.
 
-Proposed decision
-[0083](../../.decisions/0083-generated-values-are-their-own-declaration.md)
+Proposed decision [0083](../../.decisions/0083-special-values-are-peers.md)
 would declare generated values in their own list, as a peer of volatile values
 rather than a kind of them, and narrow the definition to values a language model
 wrote ([proposal](proposals/generated-declarations.md)).

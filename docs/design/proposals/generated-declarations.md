@@ -1,10 +1,12 @@
 # Generated values, declared apart from volatile values
 
-Status: **proposed.** Decision:
-[0083](../../../.decisions/0083-generated-values-are-their-own-declaration.md)
-(proposed). Documentation only: nothing here is implemented. The definitions it
-relies on are drafted on one page,
-[special values](../../concepts/special-values.md).
+Status: **proposed.** It applies proposed decision
+[0083](../../../.decisions/0083-special-values-are-peers.md) (volatile,
+generated, propagated and presentation values are peers, each in its own list)
+to generated values, through
+[0012](../../../.decisions/0012-additive-schemas.md)'s procedure for replacing a
+field. Nothing here is implemented. The definitions it relies on are drafted on
+one page, [special values](../../concepts/special-values.md).
 
 ## Settled decisions this touches
 
@@ -36,9 +38,9 @@ relies on are drafted on one page,
   `network` and its credentials, as the
   [generated values design](../generated-values.md#6-trust-provenance-and-agents)
   says.
-- 0074, presentation data, proposed in
-  [#1616](https://github.com/githubnext/projections/pull/1616), and 0077,
-  propagated values, proposed in
+- [0074](../../../.decisions/0074-presentation-data.md), presentation data,
+  accepted from [#1616](https://github.com/githubnext/projections/pull/1616),
+  and 0077, propagated values, proposed in
   [#1660](https://github.com/githubnext/projections/pull/1660): both already
   treat volatile, generated, presentation and propagated as separate
   declarations that may not overlap. This proposal makes the shipped contract
@@ -218,8 +220,8 @@ fails the rules check, with a message that names `change.generated`.
 - **Generation store.** Keyed by the declared path and basis digest, harvested
   from `generated` (and from the deprecated form). The keys don't change, so a
   store from an older release keeps serving.
-- **Extractor SDKs.** All six gain the `Generated` type and the extraction's
-  `generated` field from the schemas (`tools/sdkgen`). `basis()`,
+- **Extractor SDKs.** Every extractor SDK gains the `Generated` type and the
+  extraction's `generated` field from the schemas (`tools/sdkgen`). `basis()`,
   `basisDigest()`, `generations()` and `generate()` don't change. The `Volatile`
   type's `generated` and `basis` stay, marked deprecated in each language's way
   (`tools/sdkgen` learns the schema's `deprecated`).
@@ -341,19 +343,19 @@ section: renderer-authors
 
 ## Where the documents disagree
 
-Read on December 26, 2026, from the branches of
-[#1616](https://github.com/githubnext/projections/pull/1616) (presentation,
-0074, last pushed at 4:15 PM) and
-[#1660](https://github.com/githubnext/projections/pull/1660) (propagated, 0077,
-last pushed at 9:41 PM). This list is for their authors and the owner to settle,
-not settled here.
+Read on December 27, 2026, from `main` for presentation
+([0074](../../../.decisions/0074-presentation-data.md), merged from
+[#1616](https://github.com/githubnext/projections/pull/1616)) and from the
+branch of [#1660](https://github.com/githubnext/projections/pull/1660)
+(propagated, 0077, last pushed at 9:41 PM). This list is for their authors and
+the owner to settle, not settled here.
 
 1. **Generated's definition.** The shipped contract and design say "produced
    from an identifiable input", whatever produced it. The owner's definition,
    used here and in #1660 ("an external semantic computer, a large language
-   model"), is narrower. #1616's comparison table says "worded freely from a
-   basis", which fits either.
-2. **Presentation's guard after the split.** #1616 forbids a presentation field
+   model"), is narrower. The presentation design's comparison table says "worded
+   freely from a basis", which fits either.
+2. **Presentation's guard after the split.** 0074 forbids a presentation field
    that a `volatile` path targets or that holds a generated value's basis. Today
    a generated path is a volatile path, so that also covers generated values.
    Once generated has its own list, 0074 needs to say "a `volatile` or
@@ -370,9 +372,9 @@ not settled here.
    [special values](../../concepts/special-values.md). They agree on substance,
    including the decision test's order. One should link to the other rather than
    both landing.
-5. **How many SDKs.** #1616's design says "all five SDKs" but its diff adds the
-   type to the Java SDK as well. There are six: TypeScript, Python, Rust, Go,
-   Java and .NET, and this proposal counts six.
+5. **How many SDKs.** 0074 says "all six extractor SDKs", but the PHP SDK
+   ([0086](../../../.decisions/0086-php-sdk-bundled-extensions-alone.md)) has
+   since made seven. This proposal says "every extractor SDK".
 6. **Where generated values are listed.** #1660's side-by-side table lists them
    in `varied`, with `generated` and `because`, which is the shipped wire
    format; it leaves the split to this decision. If 0083 is accepted, that cell
@@ -398,8 +400,21 @@ outside its item". Both drafts agree that only volatile and generated values
 
 ## Alternatives rejected
 
-See
-[0083](../../../.decisions/0083-generated-values-are-their-own-declaration.md#rejected-alternatives).
+[0083](../../../.decisions/0083-special-values-are-peers.md#rejected-alternatives)
+records why the kinds are peers. For this replacement in particular:
+
+- Moving the fields at once in v0, accepting the old form for one minor version
+  as `--ci` was ([0041](../../../.decisions/0041-ci-flag-becomes-remote.md)):
+  removing a field within a major version breaks 0012, and a pull request's base
+  artifact written by the previous release would stop comparing.
+- Keeping the old form in v1, deprecated: v1 would carry every v0 form forward,
+  and each reader would handle two forms for as long as v1 lasts.
+- Rewriting the old form into the new list during normalization: every existing
+  extraction that uses it would change digest, and cached and CI artifacts would
+  disagree with what they recorded.
+- Requiring a basis part that names the model: the existing guidance leaves
+  `model` out when an upgrade shouldn't regenerate, and the Engine can't verify
+  what wrote a value anyway.
 
 ## Appendix: inventory
 

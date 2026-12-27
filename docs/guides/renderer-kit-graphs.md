@@ -61,9 +61,9 @@ Several props tailor how cards look and behave:
   revision's icon keeps the kind line's room. See
   [subject icons](renderer-kit-type.md#subject-icons).
 - `describeStatus` expresses a row's change in domain terms using `StatusPart`s
-  (glyph, word, and matching change color) for the status footer, while keeping
-  the comparison's standard wording in its accessible name
-  (`Modified, Replace`).
+  (glyph, word, matching change color), drawn as one icon and one string
+  (`statusLine`), keeping the comparison's standard wording in its accessible
+  name (`Modified, Replace`).
 - `focus` brings selected rows forward (`ids`), recedes everything else, and
   announces its `label` in the caption. Passing `focus` (even as `undefined`)
   reserves the caption strip up front so focusing never refits the graph. When
@@ -448,8 +448,8 @@ routes morph segment-by-segment by arc position while preserving tangent
 continuity; if morphing would clip a card, wiggle, bend further than either
 endpoint, or slant a straight run, the route crossfades out and in instead while
 anchoring its tail stub and lead-in to its cards so their lengths never distort.
-`drawnEdge` and `cardBox` expose the rendered edge and card geometry for a given
-frame.
+A route between still cards keeps one course that fits every layout instead.
+`drawnEdge` and `cardBox` expose a frame's rendered edge and card geometry.
 
 **Arrowheads.** Every kit renderer draws the same arrowhead via
 `arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle

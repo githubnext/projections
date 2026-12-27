@@ -15,18 +15,25 @@ defmodule Projections.Domains.Api do
       string) => void`.
     * `:contract` (`"contract"`): The facts compatibility rules read about the declaration, in
       terms every ecosystem shares.
+    * `:written` (`"written"`): The declaration as its language writes it, as ordered fragments
+      joined to exactly its `signature` (which a declaration with a written form always has), each
+      pointing into `contract` at the structure it writes: each structure's fragments are
+      contiguous, and a parameter list's run holds one for each parameter. Presentation: a
+      difference in it is never a change.
     """
 
     use Projections.Record,
       fields: [
         {:signature, "signature", :value},
-        {:contract, "contract", Projections.Domains.Api.Contract}
+        {:contract, "contract", Projections.Domains.Api.Contract},
+        {:written, "written", {:list, Projections.Domains.Api.WrittenFragment}}
       ],
       required: [:signature]
 
     @type t :: %__MODULE__{
             signature: String.t() | nil,
             contract: Projections.Domains.Api.Contract.t() | nil,
+            written: [Projections.Domains.Api.WrittenFragment.t()] | nil,
             extra: %{optional(String.t()) => term()}
           }
   end
@@ -263,7 +270,8 @@ defmodule Projections.Domains.Api do
 
   defmodule Parameter do
     @moduledoc """
-    A parameter, in position order.
+    A parameter, in position order; where arguments are named and their order carries no meaning
+    (GraphQL), sorted by name.
 
     ## Fields
 
@@ -354,6 +362,39 @@ defmodule Projections.Domains.Api do
     @type t :: %__MODULE__{
             relation: String.t() | nil,
             type: String.t() | nil,
+            extra: %{optional(String.t()) => term()}
+          }
+  end
+
+  defmodule WrittenFragment do
+    @moduledoc """
+    One fragment of a declaration as its language writes it.
+
+    ## Fields
+
+    * `:text` (`"text"`, required): Its text, never empty.
+    * `:of` (`"of"`): The innermost `contract` structure it belongs to, a JSON Pointer such as
+      `/signatures/0`, `/signatures/0/parameters` (the list, brackets included),
+      `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or
+      `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none.
+    * `:kind` (`"kind"`): What it is: a `keyword`, the declaration's own `name`, a `parameter`'s
+      name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a
+      `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of
+      its structure. Absent: other text.
+    """
+
+    use Projections.Record,
+      fields: [
+        {:text, "text", :value},
+        {:of, "of", :value},
+        {:kind, "kind", :value}
+      ],
+      required: [:text]
+
+    @type t :: %__MODULE__{
+            text: String.t() | nil,
+            of: String.t() | nil,
+            kind: String.t() | nil,
             extra: %{optional(String.t()) => term()}
           }
   end

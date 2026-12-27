@@ -43,10 +43,10 @@ The release proof's `gem-package` job (`release-proof.yml`, a dist global
 artifacts job) checks out the release's commit on Ruby 3.3, checks that every
 manifest carries the tag's version, builds the gem with
 `node packages/extractors/sdk-ruby/scripts/release-asset.mjs release`, which
-writes its `.sha256`, and proves it with `check-gem.mjs --gem`. The
-`artifacts-gem-package` artifact holds them, and once a person approves the
-release, release-approval attests them with every other asset and announce
-attaches them.
+writes its `.sha256`, and proves it with `check-gem.mjs --gem`, which builds it
+once more and compares the bytes. The `artifacts-gem-package` artifact holds
+them, and once a person approves the release, release-approval attests them with
+every other asset and announce attaches them.
 
 ## How a release publishes
 

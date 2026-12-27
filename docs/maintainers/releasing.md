@@ -310,9 +310,10 @@ first release:
    an extractor and an extension test built on the jars alone.
    `githubnext-projections-<version>.gem` is the Ruby extractor SDK, built
    deterministically on Ruby 3.3 and proved by the `gem-package` job with
-   `node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem`: the
-   library's files alone at the release's version, installed by RubyGems and run
-   outside the repository ([RubyGems publishing](rubygems-publishing.md)).
+   `node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem`: the same
+   bytes built again, the library's files alone at the release's version,
+   installed by RubyGems and run outside the repository
+   ([RubyGems publishing](rubygems-publishing.md)).
 
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish

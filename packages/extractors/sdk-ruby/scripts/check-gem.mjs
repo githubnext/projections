@@ -2,7 +2,7 @@
 // the SDK's library and README alone, at the release's version, for Ruby 3.3 and later, depending on Fiddle alone; and,
 // installed by RubyGems into an empty directory, running an extractor that reads a file of its revision and an
 // extension test, outside this repository. The `ruby` gate runs it, and the release proof runs it on the gem it
-// attaches (`--gem`).
+// attaches (`--gem`), which it builds once more to compare.
 //
 //   node packages/extractors/sdk-ruby/scripts/check-gem.mjs [--gem <file>]
 import {mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
@@ -106,11 +106,11 @@ function main() {
   // Its real path: macOS's temporary directory is under /var, a link to /private/var, where Ruby loads files from.
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'projections-gem-')))
   try {
-    let file = values.gem
-    if (!file) {
-      file = buildGem(join(scratch, 'first'))
-      const again = buildGem(join(scratch, 'second'))
-      if (!readFileSync(file).equals(readFileSync(again))) throw new Error('Building the gem twice from one commit gave different bytes')
+    // A gem given is held to one built again here, with the same toolchain, as two builds of this commit are.
+    const file = values.gem ?? buildGem(join(scratch, 'first'))
+    const again = buildGem(join(scratch, 'second'))
+    if (!readFileSync(file).equals(readFileSync(again))) {
+      throw new Error(`Building the gem again from this commit gave bytes other than ${file}'s`)
     }
     const problems = gemProblems(inspectGem(file), version, trackedFiles())
     if (problems.length) throw new Error(`${file}:\n${problems.map(problem => `- ${problem}`).join('\n')}`)

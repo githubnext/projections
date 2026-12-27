@@ -63,6 +63,17 @@ import Testing
             #expect(throws: ExtractorInputError.self) {
                 try RepositoryPaths.readBeneath(root.path, "link/a.txt", maxBytes: 100)
             }
+            // A separator followed by a combining mark is one character to Swift, but still a separator on disk: the
+            // link before it is refused all the same.
+            let marked = root.appendingPathComponent("real/\u{301}")
+            try FileManager.default.createDirectory(at: marked, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: marked.appendingPathComponent("a.txt"))
+            #expect(throws: ExtractorInputError.self) {
+                try RepositoryPaths.readBeneath(root.path, "link/\u{301}/a.txt", maxBytes: 100)
+            }
+            #expect(throws: ExtractorInputError.self) {
+                try RepositoryPaths.resolve(root.path, "link/\u{301}/a.txt", allowMissing: false, given: "")
+            }
         }
     #endif
 

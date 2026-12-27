@@ -57,7 +57,7 @@ public enum RepositoryPaths {
 
     static func segments(_ relative: String) throws -> [String] {
         let segments = split(relative).filter { !$0.isEmpty && $0 != "." }
-        if leavesAtOnce(relative) || segments.contains("..") {
+        if leavesAtOnce(relative) || segments.contains(where: { $0.isExactly("..") }) {
             throw outside(relative)
         }
         if ToolPath.windows, WindowsNames.refused(segments.joined(separator: "/")) {
@@ -67,8 +67,10 @@ public enum RepositoryPaths {
         return segments
     }
 
+    /// `path`'s segments, split on every separator scalar: one followed by a combining mark still separates two names
+    /// on disk, so a parent can't hide in a segment and escape the no-follow checks.
     private static func split(_ path: String) -> [String] {
-        path.split(omittingEmptySubsequences: false) { $0 == "/" || (ToolPath.windows && $0 == "\\") }.map(String.init)
+        path.exactSplit(where: { $0 == "/" || (ToolPath.windows && $0 == "\\") })
     }
 
     /// Whether `path` holds a NUL or starts at a root, or on Windows holds a `:` anywhere: a drive, or a stream.

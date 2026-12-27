@@ -48,6 +48,8 @@ export const generators: Generator[] = [
       'packages/extractors/catalog/**',
       'packages/extractors/sdk/src/**',
       'packages/extractors/sdk-go/extractor/**',
+      'packages/extractors/sdk-swift/Package.swift',
+      'packages/extractors/sdk-swift/Sources/**',
       'packages/cli/python/projections/**',
       'docs/setup/**',
       'tools/scripts/reference-docs.mjs',

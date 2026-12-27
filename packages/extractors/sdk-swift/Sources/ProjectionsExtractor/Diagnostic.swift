@@ -57,7 +57,7 @@ public struct Diagnostic: Hashable, Sendable {
     private static func whole(_ object: JSONObject, _ field: String, _ label: String) throws -> Int? {
         switch object[field] {
         case nil, .null: return nil
-        case .number(let number) where number.intValue != nil: return number.intValue
+        case .number(let number) where (number.intValue ?? 0) >= 1: return number.intValue
         case let value?:
             throw ProtocolError(
                 Words.say(

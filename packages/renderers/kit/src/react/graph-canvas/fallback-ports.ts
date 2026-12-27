@@ -25,7 +25,7 @@ export interface FallbackContext {
  * The links drawn, with the relationships of each label that fell back to their own arrows (`fallen`) that the layout
  * brought into one port for the arrow they were to be drawn as (`mergeGroups`) moved apart: each toward a port of its
  * own, spread across the card's face about where they meet as the kit spreads a face's ports (`spreadPorts`), kept
- * inside the face, in the order of their keys, each route carried there square (`carrySquare`). So neither covers the
+ * inside the face, in the order their ends lie across it, each route carried there square (`carrySquare`). So neither covers the
  * other, and each is seen and inspected on its own. How far they move grows as their ends close, from none where they
  * are already a spread apart to all the way where they meet, so routes that converge in a move part without a jump.
  */
@@ -41,20 +41,28 @@ export function separateFallbacks(links: readonly DrawnLink[], fallen: readonly 
   return moved.size ? links.map(link => moved.get(link.edge.key) ?? link) : [...links]
 }
 
-/** A fallen label's links into one card face, each moved toward its own port (see `separateFallbacks`). */
-function apartGroup(group: readonly DrawnLink[], context: FallbackContext): DrawnLink[] {
-  const to = context.nodeById.get(group[0]?.edge.toId ?? '')
-  const faces = group.map(link => faceEnd(link))
-  const [first] = faces
-  if (group.length < 2 || !to || !first || faces.some(face => face?.intoRow !== first.intoRow)) return []
-  const ends = faces.flatMap(face => (face ? [face] : []))
-  // Ends on one face: level with each other across it.
-  if (ends.some(face => Math.abs(face.across - first.across) > positionTolerance)) return []
+/**
+ * A fallen label's links into one card face, each moved toward its own port (see `separateFallbacks`): in the order
+ * their ends lie across the face (their keys' order where ends meet), so ports never swap sides, and only as far as
+ * the least present of them is drawn, so an arrow whose partner arrives or leaves moves with it rather than at once.
+ */
+function apartGroup(keyed: readonly DrawnLink[], context: FallbackContext): DrawnLink[] {
+  const to = context.nodeById.get(keyed[0]?.edge.toId ?? '')
+  const located = keyed.flatMap(link => {
+    const end = faceEnd(link)
+    return end ? [{link, end}] : []
+  })
+  const first = located[0]?.end
+  if (keyed.length < 2 || located.length < keyed.length || !to || !first) return []
+  // Ends on one face: entering it the same way, level with each other across it.
+  if (located.some(({end}) => end.intoRow !== first.intoRow || Math.abs(end.across - first.across) > positionTolerance)) return []
+  const group = located.toSorted((a, b) => a.end.along - b.end.along)
   const length = first.intoRow ? to.width : to.height
   const offsets = spreadPorts(group.length, length)
   const range = (offsets.at(-1) ?? 0) - (offsets[0] ?? 0)
-  const along = ends.map(face => face.along)
-  const weight = range > 0 ? Math.max(0, 1 - (Math.max(...along) - Math.min(...along)) / range) : 0
+  const along = group.map(({end}) => end.along)
+  const presence = Math.max(0, Math.min(1, ...group.map(({link}) => link.edge.opacity)))
+  const weight = range > 0 ? presence * Math.max(0, 1 - (Math.max(...along) - Math.min(...along)) / range) : 0
   if (weight <= 0) return []
   const middle = along.reduce((sum, value) => sum + value, 0) / along.length
   // Inside the face, `portInset` from its ends: the spread shifted back from whichever end it would pass.
@@ -62,10 +70,9 @@ function apartGroup(group: readonly DrawnLink[], context: FallbackContext): Draw
   const [low, high] = [centre - length / 2 + portInset, centre + length / 2 - portInset]
   const targets = offsets.map(offset => middle + offset)
   const back = Math.max(0, low - (targets[0] ?? low)) - Math.max(0, (targets.at(-1) ?? high) - high)
-  return group.flatMap((link, index) => {
-    const end = ends[index]
+  return group.flatMap(({link, end}, index) => {
     const target = targets[index]
-    if (!end || target === undefined) return []
+    if (target === undefined) return []
     const shift = (target + back - end.along) * weight
     return [carried(link, end, first.intoRow ? {x: shift, y: 0} : {x: 0, y: shift}, context)]
   })

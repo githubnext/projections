@@ -335,6 +335,20 @@ test("fallen-back arrows part gradually as their ends close in a move, and stay 
     const was = frames[step - 1]
     if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
   }
+  // Ends nearly a spread apart, in the reverse of their keys' order: each keeps its side, rather than both meeting.
+  const [left, right] = tips(carrySquare(base, {x: 0, y: 0}, {x: 4.9443, y: 0}), carrySquare(base, {x: 0, y: 0}, {x: -4.9443, y: 0}))
+  assert.ok(left - right > 9, `tips at ${left} and ${right}`)
+  // A partner fading out takes the separation with it: the arrow that stays moves back to its own end gradually.
+  const fading = Array.from({length: 101}, (_, step) => {
+    const [stays, goes] = [link('r', at(100)), link('w', at(100))]
+    goes.edge.opacity = 1 - step / 100
+    return separateFallbacks([stays, goes], [fallen], canvas)[0].arrow.tip.x
+  })
+  for (const [step, x] of fading.entries()) {
+    const was = fading[step - 1]
+    if (was !== undefined) assert.ok(Math.abs(x - was) < 0.5, `${was} to ${x} at step ${step}`)
+  }
+  assert.ok(Math.abs(fading.at(-1) - 100) < 1e-6)
   // Ports shared near the face's end stay on it, kept the kit's inset from its corner.
   const edge = orthogonalSpline(
     [

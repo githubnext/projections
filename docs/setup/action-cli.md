@@ -45,14 +45,16 @@ branch, install the latest release, resolved once from where
 and the verification name that one release. `latest` trusts that redirect to
 pick the version, and only refuses a release older than the Action's own, so pin
 an exact tag where a rollback to an older signed release matters. Between a
-version bump and its release, the Action's own release isn't published yet (its
-checksum's download answers 404), so `latest` may be an older release, but never
-one older than the version just before the Action's (`v0.12.0` for an Action at
-`v0.13.0`, `v0.12.2` for `v0.12.3`), and the log notes that it installed an
-older release. The compare command installs the release that made the artifacts
-it compares (the newer of the two), else the latest, the same way. The install
-reaches only `github.com`, the release-asset storage its downloads redirect to
-(`release-assets.githubusercontent.com`), and Sigstore's trust roots
+version bump and its release, an Action pinned to a branch or commit is ahead of
+the latest release, so its install fails. `allow-previous-release: true` (an
+input of the project and compare commands and of the pull request workflow)
+accepts the version just before the Action's own while that release isn't
+published yet (its checksum's download answers 404), and the log notes it. A
+proxy that can rewrite the redirect can answer the 404 too, so leave it off
+where a rollback matters. The compare command installs the release that made the
+artifacts it compares (the newer of the two), else the latest, the same way. The
+install reaches only `github.com`, the release-asset storage its downloads
+redirect to (`release-assets.githubusercontent.com`), and Sigstore's trust roots
 (`tuf-repo-cdn.sigstore.dev` and `tuf-repo.github.com`).
 
 An explicit `version: v0` on an Action pinned to a branch, a commit or another

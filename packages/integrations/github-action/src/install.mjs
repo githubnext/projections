@@ -124,8 +124,8 @@ function actionVersion() {
 /**
  * The release tag to install: the one given, the Action's own version for a major tag (`@v0` installs the release
  * that Action release was cut with, read from its checkout), or the latest release from where `releases/latest`
- * redirects, never older than the Action itself (`latestFloor`) once the Action's own release is published, nor older
- * than the series before it (`releaseBefore`) until then. No releases API is asked.
+ * redirects, never older than the Action itself (`latestFloor`) unless `previousRelease` allows it. No releases API
+ * is asked.
  */
 async function resolveTag(repository, asset) {
   const tag = releaseTag(process.env.INPUT_VERSION, process.env.ACTION_REF)
@@ -147,24 +147,33 @@ async function resolveTag(repository, asset) {
   // latest (or an Action pinned to a commit or branch): one concrete release, so an older one can't be passed off as it.
   const latest = await needed(`find ${repository}'s latest release`, () => latestTag(repository))
   const floor = latestFloor(actionVersion())
-  if (floor && compareTags(latest, floor) < 0) {
-    const before = releaseBefore(floor)
-    if (compareTags(latest, before) < 0) {
-      throw new Error(
-        `${latestReleaseUrl(repository)} redirected to ${latest}, older than ${before}, the release before this Action's own release ${floor}, so the Action won't install it. Set version to an exact release tag`,
-      )
-    }
-    if (await needed(`check whether ${floor} is published`, () => published(repository, floor, asset))) {
-      throw new Error(
-        `${latestReleaseUrl(repository)} redirected to ${latest}, older than this Action's own release ${floor}, so the Action won't install it. Set version to an exact release tag`,
-      )
-    }
-    console.log(
-      `::notice title=Projections CLI older than the Action::${floor}, this Action's own release, isn't published yet, so the Action installs the latest release, ${latest}`,
-    )
-    return latest
-  }
+  if (floor && compareTags(latest, floor) < 0) return previousRelease(repository, latest, floor, asset)
   console.log(`The latest release is ${latest}`)
+  return latest
+}
+/**
+ * `latest`, older than `floor` (the Action's own release), only where the workflow sets `allow-previous-release`,
+ * `floor` isn't published yet and `latest` is no older than the version just before it (`releaseBefore`), as between
+ * a version bump and its release; otherwise the install fails. The workflow, not the network, allows it: whoever can
+ * rewrite the `releases/latest` redirect can answer the 404 too.
+ */
+async function previousRelease(repository, latest, floor, asset) {
+  const refused = `${latestReleaseUrl(repository)} redirected to ${latest}, older than this Action's own release ${floor}, so the Action won't install it`
+  if (process.env.INPUT_ALLOW_PREVIOUS_RELEASE !== 'true') {
+    throw new Error(`${refused}. Set version to an exact release tag, or allow-previous-release: true while ${floor} isn't published`)
+  }
+  const before = releaseBefore(floor)
+  if (compareTags(latest, before) < 0) {
+    throw new Error(
+      `${latestReleaseUrl(repository)} redirected to ${latest}, older than ${before}, the version just before this Action's own release ${floor}, so the Action won't install it, even with allow-previous-release. Set version to an exact release tag`,
+    )
+  }
+  if (await needed(`check whether ${floor} is published`, () => published(repository, floor, asset))) {
+    throw new Error(`${refused}: ${floor} is published. Set version to an exact release tag`)
+  }
+  console.log(
+    `::notice title=Projections CLI older than the Action::${floor}, this Action's own release, isn't published yet, so the Action installs the latest release, ${latest} (allow-previous-release)`,
+  )
   return latest
 }
 /**

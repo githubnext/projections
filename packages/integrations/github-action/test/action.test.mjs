@@ -1249,52 +1249,76 @@ test('every host installs the same way: the release, its checksum and its bundle
     }
   }
   // The redirect chooses the release, so whoever can change it (a proxy that intercepts TLS) could offer an older one,
-  // still signed: latest is never older than the Action's own release, or a -dev version's base, once that release is
-  // published. Between a version bump and its release the Action's own release isn't published yet (its .sha256 answers
-  // 404), so the latest release is the one before it, which the Action installs and says so; never one older still.
+  // still signed: latest is never older than the Action's own release, or a -dev version's base. Between a version
+  // bump and its release, the Action's own release isn't published yet (its .sha256 answers 404) and the latest is the
+  // one before it: a workflow that sets allow-previous-release installs that and says so, never one older still. The
+  // workflow allows it, never the network alone, since the proxy could answer the 404 too.
   const latestPage = 'https://github.com/githubnext/projections/releases/latest'
   const sums = tag => `https://github.com/githubnext/projections/releases/download/${tag}/${asset}.sha256`
-  for (const [actionVersion, offered, published, outcome] of [
-    ['0.8.0', 'v0.7.0', true, 'refused'],
-    ['0.8.0', 'v0.8.0-rc.1', true, 'refused'],
-    ['0.8.0-dev.abc1234', 'v0.7.0', true, 'refused'],
-    ['0.8.0', 'v0.9.0', true, 'installed'],
-    ['0.8.0-rc.1', 'v0.7.0', false, 'installed'],
-    ['0.8.0', 'v0.7.0', false, 'unpublished'],
-    ['0.8.0', 'v0.7.3', false, 'unpublished'],
-    ['0.8.0', 'v0.8.0-rc.1', false, 'unpublished'],
-    ['0.8.1', 'v0.8.0', false, 'unpublished'],
-    ['1.0.0', 'v0.12.0', false, 'unpublished'],
-    ['0.8.0', 'v0.6.9', false, 'too old'],
-    ['0.8.1', 'v0.7.9', false, 'too old'],
+  const escaped = text => text.replaceAll('.', '\\.')
+  for (const [actionVersion, offered, allowed, published, outcome] of [
+    ['0.8.0', 'v0.7.0', false, false, 'refused'],
+    ['0.8.0', 'v0.8.0-rc.1', false, true, 'refused'],
+    ['0.8.0-dev.abc1234', 'v0.7.0', false, false, 'refused'],
+    ['0.8.0', 'v0.9.0', false, true, 'installed'],
+    ['0.8.0-rc.1', 'v0.7.0', false, false, 'installed'],
+    ['0.8.0', 'v0.7.0', true, true, 'published'],
+    ['0.8.0-dev.abc1234', 'v0.7.0', true, true, 'published'],
+    ['0.8.0', 'v0.7.0', true, false, 'previous'],
+    ['0.8.0', 'v0.7.3', true, false, 'previous'],
+    ['0.8.0', 'v0.8.0-rc.1', true, false, 'previous'],
+    ['0.8.1', 'v0.8.0', true, false, 'previous'],
+    ['1.0.0', 'v0.12.0', true, false, 'previous'],
+    ['0.8.0', 'v0.6.9', true, false, 'too old'],
+    ['0.8.2', 'v0.8.0', true, false, 'too old'],
   ]) {
     const floor = `v${actionVersion.replace(/-.*/u, '')}`
     const ownRelease = published ? fixture.routes(floor) : {}
     const result = fixture.install(
-      {INPUT_VERSION: 'latest', FAKE_ROUTES: JSON.stringify({...ownRelease, ...fixture.routes(offered)})},
+      {
+        INPUT_VERSION: 'latest',
+        ...(allowed ? {INPUT_ALLOW_PREVIOUS_RELEASE: 'true'} : {}),
+        FAKE_ROUTES: JSON.stringify({...ownRelease, ...fixture.routes(offered)}),
+      },
       offered,
       {actionVersion},
     )
-    const name = `${actionVersion} offered ${offered}${published ? '' : ', unpublished'}`
-    const escaped = text => text.replaceAll('.', '\\.')
+    const name = `${actionVersion} offered ${offered}${allowed ? ', allowed' : ''}${published ? ', published' : ''}`
+    const refused = `redirected to ${escaped(offered)}, older than this Action's own release ${escaped(floor)}, so the Action won't install it`
     if (outcome === 'refused') {
       assert.notEqual(result.status, 0, name)
       assert.match(
         result.stderr,
         new RegExp(
-          `redirected to ${escaped(offered)}, older than this Action's own release ${escaped(floor)}, so the Action won't install it\\. Set version to an exact release tag`,
+          `${refused}\\. Set version to an exact release tag, or allow-previous-release: true while ${escaped(floor)} isn't published`,
           'u',
         ),
+        name,
+      )
+      assert.deepEqual(fixture.fetched(), [latestPage], name)
+      assert.deepEqual(fixture.calls(), [], name)
+    } else if (outcome === 'published') {
+      assert.notEqual(result.status, 0, name)
+      assert.match(
+        result.stderr,
+        new RegExp(`${refused}: ${escaped(floor)} is published\\. Set version to an exact release tag`, 'u'),
         name,
       )
       assert.deepEqual(fixture.fetched(), [latestPage, sums(floor)], name)
       assert.deepEqual(fixture.calls(), [], name)
     } else if (outcome === 'too old') {
       assert.notEqual(result.status, 0, name)
-      assert.match(result.stderr, new RegExp(`redirected to ${escaped(offered)}, older than v0\\.\\d+\\.0, the release before`, 'u'), name)
+      assert.match(
+        result.stderr,
+        new RegExp(
+          `redirected to ${escaped(offered)}, older than v0\\.\\d+\\.\\d+, the version just before this Action's own release ${escaped(floor)}`,
+          'u',
+        ),
+        name,
+      )
       assert.deepEqual(fixture.fetched(), [latestPage], name)
       assert.deepEqual(fixture.calls(), [], name)
-    } else if (outcome === 'unpublished') {
+    } else if (outcome === 'previous') {
       assert.equal(result.status, 0, `${name}: ${result.stderr}`)
       assert.match(
         result.stdout,
@@ -1314,7 +1338,11 @@ test('every host installs the same way: the release, its checksum and its bundle
   }
   // Only a 404 says the Action's own release isn't published: any other answer fails the install.
   const unanswered = fixture.install(
-    {INPUT_VERSION: 'latest', FAKE_ROUTES: JSON.stringify({...fixture.routes('v0.7.0'), [sums('v0.8.0')]: {status: 500, json: ''}})},
+    {
+      INPUT_VERSION: 'latest',
+      INPUT_ALLOW_PREVIOUS_RELEASE: 'true',
+      FAKE_ROUTES: JSON.stringify({...fixture.routes('v0.7.0'), [sums('v0.8.0')]: {status: 500, json: ''}}),
+    },
     'v0.7.0',
   )
   assert.notEqual(unanswered.status, 0)

@@ -7,7 +7,7 @@ kind: decision
 supersedes: []
 superseded_by: ['0004']
 keywords: [indentation, tabs, whitespace, formatting]
-paths: [src/**, indent.txt]
+paths: [src/**]
 links: []
 ---
 

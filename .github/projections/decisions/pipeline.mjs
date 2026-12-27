@@ -203,7 +203,8 @@ export const decisionsPipeline = new Pipeline([recordsStage, pathsStage, superse
 export function decisionsContext({records, files}) {
   const ids = entityIds(records)
   const listed = new Set(files)
-  const exists = target => Boolean(target) && (listed.has(target) || files.some(file => file.startsWith(`${target}/`)))
+  // `.` is the repository's root, which every revision has.
+  const exists = target => target === '.' || (Boolean(target) && (listed.has(target) || files.some(file => file.startsWith(`${target}/`))))
   return new Context({records, files, ids, recordIds: new Set(ids.values()), exists}, [])
 }
 

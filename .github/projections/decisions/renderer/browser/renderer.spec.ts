@@ -95,3 +95,19 @@ for (const [scenario, cards] of Object.entries(FOOTER_WORDS)) {
     }
   })
 }
+
+test("superseded-and-edited: a link that stops resolving shows its old and new value, and a held pane's lost path isn't struck", async ({
+  page,
+  inspector,
+}) => {
+  const diff = await openStage(page, inspector, {scenario: 'superseded-and-edited', comparisonMode: 'diff', progress: 1})
+  const link = diff.frame.locator('[data-entity-id="0003"] .pk-fact').filter({hasText: 'localLinks[0].exists'})
+  await expect(link).toContainText('true')
+  await expect(link).toContainText('false')
+  // The diff strikes a path 0002 no longer governs; Before, which still has it, shows it whole.
+  const lost = (frame: typeof diff.frame) => frame.locator('[data-entity-id="0002"]').getByText('indent.txt', {exact: true})
+  await expect(lost(diff.frame).locator('xpath=ancestor::del')).toHaveCount(1)
+  const before = await openStage(page, inspector, {scenario: 'superseded-and-edited', progress: 0, highlighting: 1, pane: 'before'})
+  await expect(lost(before.frame)).toBeVisible()
+  await expect(lost(before.frame).locator('xpath=ancestor::del')).toHaveCount(0)
+})

@@ -4,9 +4,9 @@ import {
   ChangeStatus,
   Fact,
   Identifier,
-  ListChangeMark,
   RelationshipList,
   ValueChange,
+  ValueMark,
   useSelectControl,
 } from '@githubnext/projections-sdk/kit/react'
 import {LABELS, PATH_FIELDS, YES_NO} from './constants.js'
@@ -85,16 +85,16 @@ function PathRow({id, selected, onSelect, children}: {id: string; selected: bool
   )
 }
 
-/** A glob, marked as gained or lost where the record's list changed. */
+/**
+ * A glob, marked as gained or lost where the record's list changed: struck through in the diff, and in a held pane
+ * only in its hue, on its own side (`ValueMark`), since that pane's revision still has it.
+ */
 function GlobMark({glob, change}: {glob: string; change: ChangeClassification}) {
-  if (change === 'added' || change === 'removed') {
-    return (
-      <ListChangeMark change={change} sign={false}>
-        <Identifier>{glob}</Identifier>
-      </ListChangeMark>
-    )
-  }
-  return <Identifier>{glob}</Identifier>
+  return (
+    <ValueMark change={change} sign={false}>
+      <Identifier>{glob}</Identifier>
+    </ValueMark>
+  )
 }
 
 /** How a modified governed path changed: whether it names a file or folder, or matches a file, old and new. */

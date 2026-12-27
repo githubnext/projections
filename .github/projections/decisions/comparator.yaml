@@ -32,6 +32,15 @@ functions:
     returns: list<string>
     body: graph.parents('after', id, 'governs')
 
+  decisionChanged:
+    description: >-
+      Whether a record's Decision changed: its text, or where its links point (the text keeps only their words).
+    params: [{name: old, type: dyn}, {name: new, type: dyn}]
+    returns: bool
+    body: >-
+      old.data.?decision != new.data.?decision
+      || old.data.?decisionLinks.orValue([]) != new.data.?decisionLinks.orValue([])
+
   recordSummary:
     params: [{name: old, type: dyn}, {name: new, type: dyn}]
     returns: dyn
@@ -60,7 +69,7 @@ functions:
               {'record': record(new), 'by': ids(new.data.?supersededBy.orValue([]))}),
             status(old) == 'proposed' && status(new) == 'accepted': template('{record} is now accepted.', {'record': record(new)}),
             status(old) == 'accepted' && status(new) == 'proposed': template('{record} is proposed again.', {'record': record(new)}),
-            status(old) == 'accepted' && old.data.?decision != new.data.?decision: template(
+            status(old) == 'accepted' && decisionChanged(old, new): template(
               '{record} was accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
               {'record': record(new)}),
           })

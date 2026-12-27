@@ -14,7 +14,7 @@
     {
       "id": "superseded-and-edited",
       "title": "A record superseded and edited as well",
-      "description": "Synthetic, the projection's fixture revisions before and edited: as supersede, and 0002's Decision and keywords are edited too, so its footer says Superseded and Modified.",
+      "description": "Synthetic, the projection's fixture revisions before and edited: as supersede, and 0002's Decision, keywords and paths are edited too, so its footer says Superseded and Modified; the document 0003 links to is deleted, so that link stops resolving.",
       "before": "../fixtures/before.json",
       "after": "../fixtures/edited.json"
     },

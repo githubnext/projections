@@ -43,5 +43,8 @@ export const REJECTED_ALTERNATIVES = 'Rejected alternatives'
 /** The heading of the section whose first paragraph is the record's statement. */
 export const DECISION_SECTION = 'Decision'
 
+/** The heading level of a record's sections (`## Decision`). */
+export const SECTION_LEVEL = 2
+
 /** The extraction's domain schema. */
 export const SCHEMA = 'graph/v0'

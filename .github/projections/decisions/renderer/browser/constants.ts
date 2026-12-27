@@ -16,7 +16,7 @@ export const NO_RECORDS_SCENARIO = 'empty'
  */
 export const FOOTER_WORDS: Record<string, Record<string, string[]>> = {
   supersede: {'0002': ['Superseded']},
-  'superseded-and-edited': {'0002': ['Superseded', 'Modified']},
+  'superseded-and-edited': {'0002': ['Superseded', 'Modified'], '0003': ['Modified']},
   accepted: {'0003': ['Accepted'], '0001': ['Accepted', 'Modified']},
   rewritten: {'0003': ['Proposed again'], '0001': ['Proposed again', 'Modified']},
 }

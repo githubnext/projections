@@ -178,6 +178,23 @@ test('a Decision keeps its code spans, backticks and all, and its HTML, so a cha
   // Emphasis and links are simplified only outside code spans, so `__init__` stays itself.
   assert.equal(decision('Use `__init__`, **not** [it](x.md).'), 'Use `__init__`, not it.')
   assert.notEqual(decision('Use `__init__`.'), decision('Use `init`.'))
+  // Spaces inside a code span are kept: they can be the change.
+  assert.notEqual(decision('Use `value === "a  b"`.'), decision('Use `value === "a b"`.'))
+  assert.equal(decision('Use   `a  b`   here.'), 'Use `a  b` here.')
+})
+
+test("a Decision's link targets are kept beside its words, so a link that points elsewhere is a change", () => {
+  const record = body => readRecord('.decisions/0001-a.md', recordText("id: '0001'", body), parseYaml)
+  const v1 = record('## Decision\n\nUse [the schema](https://example.com/v1.json) and [the guide][g].\n\n## Why\n\n[g]: docs/g.md\n')
+  const v2 = record('## Decision\n\nUse [the schema](https://example.com/v2.json) and [the guide][g].\n\n## Why\n\n[g]: docs/g.md\n')
+  assert.equal(v1.decision, v2.decision)
+  assert.deepEqual(v1.decisionLinks, ['https://example.com/v1.json', 'docs/g.md'])
+  assert.deepEqual(v2.decisionLinks, ['https://example.com/v2.json', 'docs/g.md'])
+})
+
+test("a level-3 heading named Decision inside another section isn't the record's Decision", () => {
+  const body = '## Why\n\n### Decision\n\nAn aside.\n\n## Decision\n\nThe real one.\n'
+  assert.equal(readRecord('.decisions/0001-a.md', recordText("id: '0001'", body), parseYaml).decision, 'The real one.')
 })
 
 test('a body links to what its links name outside code: inline, with a title, or by a reference definition', () => {
@@ -228,6 +245,13 @@ test('a link is looked up as the repository lists it, and a literal path may nam
     [true, true, true, false],
   )
   assert.deepEqual(byId(entities, 'path:src').data, {glob: 'src', literal: true, exists: true})
+  // The repository's root, however it is written, exists.
+  const root = await extract({'.decisions/0001-a.md': recordText("id: '0001'\nlinks: [., ./]\npaths: [.]", sections)})
+  assert.deepEqual(
+    byId(root.entities, '0001').data.localLinks.map(link => link.exists),
+    [true, true],
+  )
+  assert.equal(byId(root.entities, 'path:.').data.exists, true)
 })
 
 test('a literal path exists however it is written', async () => {
@@ -244,6 +268,15 @@ test('a four-backtick block holds triple-backtick examples, whose headings and l
   const record = readRecord('.decisions/0001-a.md', recordText("id: '0001'", `${sections}\n${example}\n`), parseYaml)
   assert.deepEqual(record.references, [])
   assert.deepEqual(record.sections, ['Decision', 'Why', 'Implications'])
+})
+
+test('an indented code block shows links rather than making them, but a list item indented under a list still links', () => {
+  const body = `${sections}\nFor example:\n\n    [example](0099-not-a-record.md)\n\n- An item\n\n    continued: see [two](0002-two.md).\n`
+  const record = readRecord('.decisions/0001-a.md', recordText("id: '0001'", body), parseYaml)
+  assert.deepEqual(
+    record.references.map(reference => reference.id),
+    ['0002'],
+  )
 })
 
 test('a body link to a records file whose name starts with no ID is kept, without one, for the rules to report', () => {

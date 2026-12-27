@@ -32,6 +32,7 @@
           "Rejected alternatives"
         ],
         "decision": "One implementation of the semantics serves every host, except the browser, which gets its own.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "A second implementation per host",
@@ -81,6 +82,7 @@
           "Implications"
         ],
         "decision": "Documentation lives beside the code, as Markdown.",
+        "decisionLinks": [],
         "alternatives": [],
         "references": [],
         "localLinks": [

@@ -32,6 +32,7 @@
           "Rejected alternatives"
         ],
         "decision": "One implementation of the semantics serves every host.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "A second implementation per host",
@@ -84,6 +85,7 @@
           "Rejected alternatives"
         ],
         "decision": "Source files indent with tabs.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "Spaces",
@@ -133,6 +135,7 @@
           "Implications"
         ],
         "decision": "Documentation lives beside the code, as Markdown.",
+        "decisionLinks": [],
         "alternatives": [],
         "references": [],
         "localLinks": [
@@ -186,6 +189,7 @@
           "Rejected alternatives"
         ],
         "decision": "Source files indent with two spaces, as the formatter writes them.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "Keeping tabs",

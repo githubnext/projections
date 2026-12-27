@@ -1,5 +1,12 @@
 import type {ReactNode} from 'react'
-import {fieldLines, type ChangeClassification, type ComparisonModel} from '@githubnext/projections-sdk/kit'
+import {
+  fieldLine,
+  fieldLines,
+  leafChanges,
+  type ChangeClassification,
+  type ComparisonModel,
+  type FieldLine,
+} from '@githubnext/projections-sdk/kit'
 import {ownViewChange} from '@githubnext/projections-sdk/renderer'
 import {
   EntityCard,
@@ -38,6 +45,22 @@ export interface CardProps {
 }
 
 const word = (words: Record<string, string>, value: string) => words[value] ?? value
+
+/**
+ * The changed `data` fields a card doesn't draw in its own words, one line each. A structured field (each local link
+ * and whether it exists) is a line per value that changed in it, old and new (`localLinks[0].exists`), never a summary
+ * with neither.
+ */
+function otherLines(row: Row): FieldLine[] {
+  return fieldLines(row)
+    .filter(line => !DRAWN_FIELDS.has(line.key))
+    .flatMap(line => {
+      if (!line.summary) return [line]
+      return leafChanges(row.before?.data?.[line.key], row.after?.data?.[line.key], line.key).map(change =>
+        fieldLine(change.key, change.before, change.after),
+      )
+    })
+}
 
 /** A keyword as words, or as code where it is code. */
 const keyword = (value: string): ReactNode => (CODE_KEYWORD.test(value) ? <Identifier>{value}</Identifier> : value)
@@ -105,14 +128,15 @@ export function DecisionCard(props: CardProps) {
     )
   }
   const alternatives = members<Alternative>(was?.alternatives, now?.alternatives, item => item.alternative, comparing, pane)
-  const others = comparing ? fieldLines(row).filter(line => !DRAWN_FIELDS.has(line.key)) : []
+  const others = comparing ? otherLines(row) : []
   const kindWord = word(KIND_WORDS, shown.kind)
   const kind =
     comparing && was.kind !== now.kind ? <ValueChange variant="text" before={word(KIND_WORDS, was.kind)} after={kindWord} /> : kindWord
   const title = comparing && was.title !== now.title ? <ValueChange variant="text" before={was.title} after={now.title} /> : shown.title
-  // A changed path another card presents is shown here too, its change on its row: the card presents it as well.
+  // A changed path another card presents is shown here too, its change on its row: the card presents it as well. Its
+  // paths are the ones it lists (`Paths`), so a held pane's card stands for only its own revision's.
   const aliases = changes
-    ? [...new Set([...(was?.paths ?? []), ...(now?.paths ?? [])])].flatMap(glob => {
+    ? members(was?.paths, now?.paths, value => value, comparing, pane).flatMap(({value: glob}) => {
         const path = props.paths(glob)
         return path.row && !path.presents && path.row.status !== 'unchanged' ? [path.row.id] : []
       })

@@ -2,7 +2,15 @@
 // written, the sections its body has, its Decision section, its rejected alternatives and the records it links to. Reading
 // never judges: a missing field or section is simply absent, and rules.yaml says what a record must have.
 import path from 'node:path'
-import {DECISION_SECTION, ID_DIGITS, LIST_FIELDS, NOT_RECORDS, RECORDS_DIRECTORY, REJECTED_ALTERNATIVES} from './constants.mjs'
+import {
+  DECISION_SECTION,
+  ID_DIGITS,
+  LIST_FIELDS,
+  NOT_RECORDS,
+  RECORDS_DIRECTORY,
+  REJECTED_ALTERNATIVES,
+  SECTION_LEVEL,
+} from './constants.mjs'
 
 // A record's file: its ID, then a short slug of lowercase words (`0027-no-merge-queue.md`). A link names one loosely.
 const fileName = new RegExp(`^(\\d{${ID_DIGITS}})-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$`, 'u')
@@ -37,12 +45,12 @@ function frontMatter(yaml, parseYaml) {
  * it still changes the text.
  */
 export function plain(markdown) {
-  // Split at code spans (odd parts), which stay as written: only the text between them is simplified.
+  // Split at code spans (odd parts), which stay as written, their spaces included (`"a  b"` isn't `"a b"`): only the
+  // text between them is simplified, and only its whitespace collapsed. A line break in a code span is a space.
   const parts = markdown.split(/(\x60+[^\x60]*\x60+)/u)
   return parts
-    .map((part, index) => (index % 2 === 1 ? part : simplified(part)))
+    .map((part, index) => (index % 2 === 1 ? part.replaceAll('\n', ' ') : simplified(part).replaceAll(/\s+/gu, ' ')))
     .join('')
-    .replaceAll(/\s+/gu, ' ')
     .trim()
 }
 
@@ -56,8 +64,8 @@ function simplified(text) {
 }
 
 /**
- * For each line, whether it is code: a fenced block's fences and the lines between them. A fence closes only on the
- * marker that opened it (backticks or tildes), at least as long and with nothing after it, so a four-backtick block
+ * For each line, whether it is in a fenced code block: its fences and the lines between them. A fence closes only on
+ * the marker that opened it (backticks or tildes), at least as long and with nothing after it, so a four-backtick block
  * can hold triple-backtick examples.
  */
 function fencedLines(lines) {
@@ -74,6 +82,31 @@ function fencedLines(lines) {
   })
 }
 
+/** A list item's first line: a bullet or a number, then a space. */
+const listItem = /^\s*(?:[-*+]|\d+[.)])[ \t]/u
+/** A line indented as code: four spaces or a tab. */
+const indented = /^(?: {4}|\t)/u
+
+/**
+ * For each line, whether it is code: in a fenced block (`fencedLines`), or in an indented block. An indented line is
+ * code where a block can start, after a blank line or another code line, unless it continues a list: the last line of
+ * text before it is a list item or indented under one.
+ */
+function codeLines(lines) {
+  const fenced = fencedLines(lines)
+  const code = []
+  let lastText = ''
+  for (const [index, line] of lines.entries()) {
+    const blank = line.trim() === ''
+    const opens = index === 0 || lines[index - 1]?.trim() === '' || code[index - 1] === true
+    const continuesList = listItem.test(lastText) || indented.test(lastText)
+    const isCode = fenced[index] === true || (!blank && indented.test(line) && opens && !continuesList)
+    code.push(isCode)
+    if (!blank && !isCode) lastText = line
+  }
+  return code
+}
+
 /** The body's headings outside code fences, each with its level and 1-based line. */
 export function headings(body) {
   const found = []
@@ -86,10 +119,15 @@ export function headings(body) {
   return found
 }
 
-/** A section's text, from its heading to the next heading of the same or a higher level, or undefined. */
-export function section(body, name) {
+/**
+ * A section's text, from its heading to the next heading of the same or a higher level, or undefined. Given `level`,
+ * only a heading of that level starts it, so a `### Decision` inside `## Why` isn't the record's Decision.
+ */
+export function section(body, name, level) {
   const all = headings(body)
-  const start = all.find(candidate => candidate.text.toLowerCase() === name.toLowerCase())
+  const start = all.find(
+    candidate => candidate.text.toLowerCase() === name.toLowerCase() && (level === undefined || candidate.level === level),
+  )
   if (!start) return undefined
   const end = all.find(candidate => candidate.line > start.line && candidate.level <= start.level)
   const lines = body.split('\n')
@@ -109,7 +147,7 @@ function sections(body) {
 /** The Decision section as plain text: what the record decided, which an accepted record never rewrites. */
 function decisionOf(body) {
   return plain(
-    (section(body, DECISION_SECTION) ?? '')
+    (section(body, DECISION_SECTION, SECTION_LEVEL) ?? '')
       .split('\n')
       .map(line => line.replace(/^[-*+] /u, ''))
       .join(' '),
@@ -134,7 +172,7 @@ export function alternative(entry) {
 
 /** The rejected alternatives the optional section lists, or none when the record has no such section. */
 function alternatives(body) {
-  const text = section(body, REJECTED_ALTERNATIVES)
+  const text = section(body, REJECTED_ALTERNATIVES, SECTION_LEVEL)
   return text === undefined ? [] : listItems(text).map(alternative)
 }
 
@@ -177,12 +215,12 @@ const optional = (key, value) => (value === undefined ? {} : {[key]: value})
 /** Whether a link target is a path in this repository: not a URL, an anchor or an absolute path. */
 const relativeTarget = target => !/^[a-z][a-z0-9+.-]*:|^#|^\//iu.test(target)
 
-/** A body without its code: fenced blocks and code spans, whose text only shows links rather than making them. */
+/** A body without its code: fenced and indented blocks and code spans, whose text only shows links rather than making them. */
 function withoutCode(body) {
   const lines = body.split('\n')
-  const fenced = fencedLines(lines)
+  const code = codeLines(lines)
   return lines
-    .map((line, index) => (fenced[index] ? '' : line))
+    .map((line, index) => (code[index] ? '' : line))
     .join('\n')
     .replaceAll(/\x60+[^\x60]*\x60+/gu, '')
 }
@@ -193,10 +231,34 @@ const inlineLink = /\]\(<?([^)\s>]+)>?(?:\s[^)]*)?\)/gu
 /** A link reference definition's target: `[name]: target "title"`, at the start of a line. */
 const referenceDefinition = /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu
 
+/** A link reference definition's name and target. */
+const namedDefinition = /^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?/gmu
+
+/** A full or collapsed reference link's text and label: `[text][label]`, `[text][]`. */
+const referenceLink = /\[([^\]]+)\]\[([^\]]*)\]/gu
+
 /** The targets of the links a body makes, outside code: inline links and link reference definitions. */
 function bodyLinks(body) {
   const text = withoutCode(body)
   return [...text.matchAll(inlineLink), ...text.matchAll(referenceDefinition)].map(match => match[1] ?? '')
+}
+
+/**
+ * Where the Decision section's links point, in order: its inline links' and images' targets, and its reference links'
+ * targets as the body defines them. The Decision's text keeps only their words (`plain`), so a link that changes where
+ * it points changes these.
+ */
+function decisionLinks(body) {
+  const text = withoutCode(section(body, DECISION_SECTION, SECTION_LEVEL) ?? '')
+  const definitions = new Map(
+    [...withoutCode(body).matchAll(namedDefinition)].map(match => [(match[1] ?? '').toLowerCase(), match[2] ?? '']),
+  )
+  const inline = [...text.matchAll(inlineLink)].map(match => match[1] ?? '')
+  const referenced = [...text.matchAll(referenceLink)].flatMap(match => {
+    const target = definitions.get((match[2] || match[1] || '').toLowerCase())
+    return target === undefined ? [] : [target]
+  })
+  return [...inline, ...referenced]
 }
 
 /** The records a record links to: its `links` (repository-relative) and the links its body makes (file-relative). */
@@ -239,6 +301,7 @@ export function readRecord(file, content, parseYaml) {
     supersededBy: lists.supersededBy.map(normalizeId),
     sections: sections(body),
     decision: decisionOf(body),
+    decisionLinks: decisionLinks(body),
     alternatives: alternatives(body),
     references: references(file, lists.links, body),
   }

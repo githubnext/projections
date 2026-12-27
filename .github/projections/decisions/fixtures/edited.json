@@ -32,6 +32,7 @@
           "Rejected alternatives"
         ],
         "decision": "One implementation of the semantics serves every host.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "A second implementation per host",
@@ -74,8 +75,7 @@
           "formatting"
         ],
         "paths": [
-          "src/**",
-          "indent.txt"
+          "src/**"
         ],
         "links": [],
         "sections": [
@@ -85,6 +85,7 @@
           "Rejected alternatives"
         ],
         "decision": "Source files indent with tabs, one per level.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "Spaces",
@@ -134,12 +135,13 @@
           "Implications"
         ],
         "decision": "Documentation lives beside the code, as Markdown.",
+        "decisionLinks": [],
         "alternatives": [],
         "references": [],
         "localLinks": [
           {
             "link": "docs/index.md",
-            "exists": true
+            "exists": false
           }
         ],
         "rejectedAlternatives": 0
@@ -187,6 +189,7 @@
           "Rejected alternatives"
         ],
         "decision": "Source files indent with two spaces, as the formatter writes them.",
+        "decisionLinks": [],
         "alternatives": [
           {
             "alternative": "Keeping tabs",
@@ -216,7 +219,7 @@
       "data": {
         "glob": "docs/**",
         "literal": false,
-        "matches": true
+        "matches": false
       },
       "evidence": [
         {
@@ -236,10 +239,6 @@
         "exists": true
       },
       "evidence": [
-        {
-          "kind": "source",
-          "source": ".decisions/0002-tabs-for-indentation.md"
-        },
         {
           "kind": "source",
           "source": ".decisions/0004-spaces-for-indentation.md"
@@ -296,19 +295,6 @@
         {
           "kind": "source",
           "source": ".decisions/0001-one-engine.md"
-        }
-      ],
-      "confidence": "authoritative"
-    },
-    {
-      "id": "governs:0002->path:indent.txt",
-      "kind": "governs",
-      "from": "0002",
-      "to": "path:indent.txt",
-      "evidence": [
-        {
-          "kind": "source",
-          "source": ".decisions/0002-tabs-for-indentation.md"
         }
       ],
       "confidence": "authoritative"

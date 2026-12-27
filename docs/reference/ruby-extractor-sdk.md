@@ -171,10 +171,11 @@ array or an object of them; a record as its JSON; a symbol as its name).
 
 | Member | Signature | Description |
 |---|---|---|
+| `.finite` | `def finite(value)` | `value`, failing on a number that isn't finite in it. |
 | `.generate` | `def generate(value)` | `value` as compact JSON, as the other SDKs write it. |
 | `.jsonable` | `def jsonable(value)` | `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers, booleans and nil, a record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a `RangeError`. |
 | `.member` | `def member(key)` | An object's member name: a string, or a symbol's name. |
-| `.parse` | `def parse(text)` | The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one. |
+| `.parse` | `def parse(text)` | The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one, such as a number too large for a double, which JSON's numbers, finite, never are. |
 | `.plain` | `def plain(value)` | `value` with every object a plain `Hash`: what `parse` gives. |
 
 ### `MAX_BASIS_PART_BYTES`

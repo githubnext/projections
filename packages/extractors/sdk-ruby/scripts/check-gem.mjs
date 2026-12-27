@@ -96,9 +96,13 @@ function installed(file, version, scratch) {
   run('ruby', ['-e', extension], {cwd: scratch, env: environment})
 }
 
+/** `version` as RubyGems writes it: a prerelease's hyphen as `.pre.` (`0.7.0-rc.4` is `0.7.0.pre.rc.4`). */
+export const rubygemsVersion = version => run('ruby', ['-e', 'print Gem::Version.new(ARGV[0])', version])
+
 function main() {
   const {values} = parseArgs({options: {gem: {type: 'string'}}})
-  const version = gemVersion()
+  // The gem's own version, as RubyGems writes it; the asset's name keeps the release's spelling.
+  const version = rubygemsVersion(gemVersion())
   // Its real path: macOS's temporary directory is under /var, a link to /private/var, where Ruby loads files from.
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'projections-gem-')))
   try {

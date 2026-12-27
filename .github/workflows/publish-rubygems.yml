@@ -200,9 +200,11 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
+          # As RubyGems writes it: a prerelease's hyphen as .pre. (0.7.0-rc.4 is 0.7.0.pre.rc.4).
+          version=$(ruby -e 'print Gem::Version.new(ARGV[0])' "$VERSION")
           published=$(curl -sS --retry 3 https://rubygems.org/api/v1/versions/githubnext-projections.json || echo '[]')
-          if jq -e --arg version "$VERSION" 'any(.[]?; .number == $version)' <<< "$published" > /dev/null; then
-            echo "::notice title=Already published::githubnext-projections $VERSION is on rubygems.org already."
+          if jq -e --arg version "$version" 'any(.[]?; .number == $version)' <<< "$published" > /dev/null; then
+            echo "::notice title=Already published::githubnext-projections $version is on rubygems.org already."
             exit 0
           fi
           token=$(curl -sS --fail --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \

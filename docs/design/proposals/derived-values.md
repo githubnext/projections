@@ -75,13 +75,14 @@ basis is the same, a new wording isn't news. The extraction declares it.
 ecosystems have semantics that would be exhausting to model as standardized
 structured data, such as a signature as the language writes it. An extractor may
 supply that text for display only, so extractors and renderers don't need deep
-ecosystem-specific semantics. The item's structured data stays the source of
-truth, and comparison judges that. A difference in the text alone isn't news,
-because the structured data is what a comparison judges. Under 0074, the idiom
-may say more than the structured fields model; a change to that extra part is
-shown but not counted. The value is still shown. Only its change signal is
-dropped. The schema declares it for fields it defines, or the extraction for
-fields it owns.
+ecosystem-specific semantics. Factual content belongs in the structured fields;
+presentation is for how the ecosystem says it. The line between the two isn't
+sharp, since rendering something in its idiom can itself carry nuance the
+structured fields don't capture. Whatever a presentation value carries, the
+comparison judges only the structured fields, so an extractor that wants a fact
+judged models it as structured data. That's why a difference in the text alone
+isn't news. The value is still shown. Only its change signal is dropped. The
+schema declares it for fields it defines, or the extraction for fields it owns.
 
 **Derived.** A value computed by a fixed rule from facts outside its item, such
 as a checksum of another resource. Its difference means something it depends on
@@ -112,7 +113,7 @@ than `varied`.
 |                             | Volatile                                                  | Generated                                             | Presentation                                                                     | Derived                                                                          |
 | --------------------------- | --------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | What it is                  | A value the system varies by its nature, such as a timing | A model's writing about the system, such as a summary | Ecosystem-idiomatic text the extractor supplies for display, such as a signature | A value computed by a fixed rule from facts outside its item, such as a checksum |
-| Why a difference isn't news | Inside a human-set tolerance, it's normal variation       | Wording drifts; only a changed basis is news          | The item's structured data carries the meaning and any real change               | The facts it's computed from carry the news                                      |
+| Why a difference isn't news | Inside a human-set tolerance, it's normal variation       | Wording drifts; only a changed basis is news          | Facts belong in the structured fields, and only those are judged                 | The facts it's computed from carry the news                                      |
 | Who declares it             | The extraction                                            | The extraction                                        | The schema for its fields, or the extraction for fields it owns                  | The extraction                                                                   |
 | Granularity                 | A `/data/` path; `*` segments allowed                     | A `/data/` path, plus a basis pointer                 | A whole top-level `data` field                                                   | A `/data/` path, no `*` for now, plus an optional basis pointer                  |
 | Which side's declaration    | Either side's                                             | Either side's                                         | Both versions must agree                                                         | Both versions must agree                                                         |
@@ -135,13 +136,14 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
    **Volatile.**
 2. Did an external semantic computer, a language model, write it about the
    system? **Generated.**
-3. Is it a value the extractor supplies in its ecosystem's own idiom, for
-   display, saying something about the item whose structured fields a comparison
-   judges, such as a declaration as its language writes it or a version
-   constraint in its package manager's syntax? **Presentation.** This follows
-   0074: the idiom may say more than the structured fields model. A useful
-   check: a renderer couldn't write the value from the structured data without
-   knowing the ecosystem.
+3. Is it about how the ecosystem says something about the item, supplied by the
+   extractor in that ecosystem's idiom for display, such as a declaration as its
+   language writes it or a version constraint in its package manager's syntax?
+   **Presentation.** Facts belong in the structured fields, which are all a
+   comparison judges. If a fact in the value should count when it changes, model
+   it as structured data. When unsure whether something is a fact or how it's
+   said, it's structured data. A useful check: a renderer couldn't write the
+   value from the structured data without knowing the ecosystem.
 4. Is it computed by a fixed rule from facts outside this item, so that a change
    with those facts unchanged would be a bug in a tool, not news, and does
    matching not read it? **Derived.** One exclusion: a value whose purpose is to
@@ -200,33 +202,10 @@ None of the examples is left without an answer, but five needed care:
 - **A migration timestamp.** It looks like volatile because it's a time. It
   isn't: it doesn't vary between runs at one revision, and it isn't the system's
   own variation.
-- **An OpenAPI `example` value.** Under 0074, an idiom may say more than the
-  structured fields, and renderers show an example as it is, so it reads like
-  presentation. It isn't the item said in an idiom, though. It's content in its
-  own right, which docs and mock servers use. Counting its change is the safe
-  answer, per the red flag rule.
-
-### Can presentation say more than the structured data?
-
-Step 3 follows 0074 as revised in
-[#1616](https://github.com/githubnext/projections/pull/1616): the idiom may say
-more than the structured fields model. A narrower reading came up while writing
-this proposal, and it's left as a question for the owner:
-
-- **0074's reading, which step 3 uses: the idiom may say more.** An extractor
-  supplies the value so that nothing has to understand it. It may hold what the
-  structured fields don't model, such as a version constraint in its package
-  manager's syntax. Its changes are shown but never counted, and the structured
-  fields stay the only thing a comparison judges.
-- **The narrower reading: the structured data already carries the meaning.**
-  Presentation only restates what the structured fields say. Dropping its change
-  signal loses nothing. Idiomatic text that says more is ordinary data.
-
-The difference matters when only the extra part changes. Under 0074's reading,
-that is shown and not counted. Under the narrower one, it's a counted change.
-Adopting the narrower reading would supersede part of 0074 with a new record.
-The rest of this proposal works with either, and the printed signature, display
-name and OpenAPI example verdicts are the same under both.
+- **An OpenAPI `example` value.** Renderers show an example as it is, so it
+  reads like presentation. It isn't how the ecosystem says something about the
+  item, though. It's a fact in its own right, which docs and mock servers use,
+  so it belongs in the structured fields and its change counts.
 
 ## Precision over fewer concepts
 
@@ -514,8 +493,6 @@ The list doesn't declare these paths or commit to supporting these ecosystems.
 - A schema-level mark, like presentation's, if a schema ever defines a derived
   field.
 - The exact visuals.
-- Whether to narrow presentation to values whose meaning the structured data
-  already carries, superseding part of 0074 (see above).
 - Whether the Kubernetes extractor may copy a `checksum/secret` it has verified,
   given that a known template lets someone test guesses of a weak secret
   offline, and if so whether it should count when its cause isn't shown.

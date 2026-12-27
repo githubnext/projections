@@ -123,6 +123,31 @@ defmodule Projections.ToolTest do
     end
   end
 
+  @tag :unix
+  test "the macOS shell marks an exec failure but not a tool's exit", %{root: root, write: write} do
+    broken = Path.join(root, "broken")
+    marker = Path.join(root, "marker")
+    errors = Path.join(root, "errors")
+    File.write!(broken, "#!/no-such-projections-interpreter\n")
+    File.chmod!(broken, 0o755)
+    script = Projections.ToolProcess.start_script({:unix, :darwin})
+
+    {_, status} =
+      System.cmd("/bin/bash", ["--posix", "-c", script, "/dev/null", errors, marker, broken])
+
+    assert status != 0
+    assert File.exists?(marker)
+
+    File.rm!(marker)
+    tool = write.("exit-127", "exit 127")
+
+    {_, status} =
+      System.cmd("/bin/bash", ["--posix", "-c", script, "/dev/null", errors, marker, tool])
+
+    assert status == 127
+    refute File.exists?(marker)
+  end
+
   test "the end of a long output keeps whole lines, after a note" do
     assert Projections.Tool.tail("first\nsecond\nthird\n", 8) ==
              "[earlier output omitted]\nthird\n"

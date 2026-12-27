@@ -19,7 +19,12 @@ defmodule Projections.Normalization do
   @spec normalize(term()) :: map()
   def normalize(given) do
     fields = fields(given)
-    schema = Projections.JSON.to_term(Map.get(fields, "schema")) || Contract.default_schema()
+
+    schema =
+      case Projections.JSON.to_term(Map.get(fields, "schema")) do
+        nil -> Contract.default_schema()
+        given -> given
+      end
 
     unless is_binary(schema) and String.contains?(schema, "/") do
       raise ArgumentError,
@@ -63,7 +68,7 @@ defmodule Projections.Normalization do
 
   defp fields(given) when is_list(given) do
     if Keyword.keyword?(given),
-      do: fields(Map.new(given)),
+      do: given |> unique_fields(given) |> Map.new() |> fields(),
       else:
         raise(
           ArgumentError,
@@ -72,10 +77,13 @@ defmodule Projections.Normalization do
   end
 
   defp fields(given) when is_map(given) and not is_struct(given) do
-    Map.new(given, fn {name, value} ->
+    given
+    |> Enum.map(fn {name, value} ->
       name = if is_atom(name), do: Atom.to_string(name), else: name
       {Map.get(@snake, name, name), value}
     end)
+    |> unique_fields(given)
+    |> Map.new()
   end
 
   defp fields(given),
@@ -84,6 +92,21 @@ defmodule Projections.Normalization do
         ArgumentError,
         "An extraction is a map or keyword list of its fields, not #{inspect(given)}"
       )
+
+  # The fields, when no two name the same protocol field (`:entities` and `"entities"`, or `:missing_inputs` and
+  # `"missingInputs"`), which would keep one and drop the other.
+  defp unique_fields(fields, given) do
+    case fields
+         |> Enum.map(&elem(&1, 0))
+         |> Enum.frequencies()
+         |> Enum.find(&(elem(&1, 1) > 1)) do
+      nil ->
+        fields
+
+      {name, _} ->
+        raise ArgumentError, "The extraction #{inspect(given)} gives its #{name} field twice"
+    end
+  end
 
   defp items(items, field) when is_map(items) and not is_struct(items) do
     items

@@ -38,15 +38,6 @@ basisDigest(of: Readonly<Record<string, string>>): string
 
 A basis's digest: `sha256:` over its canonical JSON. With a declared path, the generation store's key.
 
-### `BuiltExtraction`
-
-```ts
-type BuiltExtraction = Omit<Extraction, "entities" | "metadata" | "relationships"> & { readonly entities: Array<Omit<Entity, "data"> & { readonly data?: Readonly<Record<string, Json | Readonly<Record<string, unknown>> | ReadonlyArray<unknown> | bigint>> | undefined }>; readonly metadata?: Readonly<Record<string, Json | Readonly<Record<string, unknown>> | ReadonlyArray<unknown> | bigint>> | undefined; readonly relationships: Array<Omit<Relationship, "data"> & { readonly data?: Readonly<Record<string, Json | Readonly<Record<string, unknown>> | ReadonlyArray<unknown> | bigint>> | undefined }> }
-```
-
-An extraction as `extraction()` builds it: an `Extraction` whose items' `data` and whose `metadata` may still hold a
-`bigint`, which `result()` writes as a number or an exact number. Only what `result()` returns is an `Extraction`.
-
 ### `canonicalJson`
 
 ```ts
@@ -163,20 +154,21 @@ the definition's `tokens`.
 ### `extraction`
 
 ```ts
-extraction(fields?: ExtractionFields): BuiltExtraction
+extraction(fields?: ExtractionFields): Extraction
 ```
 
 The extraction `result()` writes, without writing it: `protocolVersion` and `schema` (default `graph/v0`) filled
 in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
 (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
 checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
-the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
-exists, which fails if there are items, else `present`.
+`presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+`present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+`absent`: once one exists, those checked beside it aren't missing.
 
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -187,6 +179,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -196,19 +189,20 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 ### `ExtractionFields`
 
 ```ts
-interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "metadata" | "protocolVersion" | "relationships" | "schema">>
+interface ExtractionFields extends Partial<Omit<Extraction, "entities" | "protocolVersion" | "relationships" | "schema">>
 ```
 
 What an extraction holds, for `extraction()` and `result()`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `entities` | `readonly entities?: Items<Omit<Entity, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The entities, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
-| `metadata` | `readonly metadata?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined` | Data about the extraction as a whole, which may hold a `bigint` anywhere a number is (see `result()`). |
+| `entities` | `readonly entities?: Items<Entity> \| undefined` |  |
+| `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
-| `relationships` | `readonly relationships?: Items<Omit<Relationship, "data"> & { readonly data?: Readonly<Record<string, Json \| Readonly<Record<string, unknown>> \| ReadonlyArray<unknown> \| bigint>> \| undefined }> \| undefined` | The relationships, whose `data` may hold a `bigint` anywhere a number is (see `result()`). |
+| `relationships` | `readonly relationships?: Items<Relationship> \| undefined` |  |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
 | `vocabularies` | `vocabularies?: Array<"agentic-workflows/v0" \| "aspire/v0" \| "dependency-injection/v0" \| "infrastructure/v0" \| "runtime-policy/v0" \| "scenarios/v0">` |  |
 | `volatile` | `volatile?: Array<{ basis?: string; collection?: "entities" \| "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }>` |  |
@@ -216,7 +210,7 @@ What an extraction holds, for `extraction()` and `result()`.
 ### `ExtractorRequest`
 
 ```ts
-interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; }, "projection" | "repository">
+interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; result?: { file: string; maxBytes: number; }; }, "projection" | "repository">
 ```
 
 The document an extractor receives on stdin.
@@ -229,6 +223,7 @@ The document an extractor receives on stdin.
 | `projection` | `projection: { definition: Definition; id: string }` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
+| `result` | `result?: { file: string; maxBytes: number; }` |  |
 
 ### `fail`
 
@@ -256,12 +251,12 @@ the store: an unreadable snapshot is empty.
 interface Generations
 ```
 
-Earlier generated values, by declared path and basis, each as the extractor held it (`NativeJson`).
+Earlier generated values, by declared path and basis.
 
 | Member | Signature | Description |
 |---|---|---|
-| `generate` | `generate: <Value extends NativeJson>(path: string, basis: Readonly<Record<string, string>>, produce: () => Promise<Value> \| Value) => Promise<Value>` | The stored value when there is one; otherwise `produce()`'s, generated now. |
-| `get` | `get: (path: string, basis: Readonly<Record<string, string>>) => NativeJson \| undefined` | The stored value for a declaration's `path` (its pattern, `*` segments and all) and a basis, if any. |
+| `generate` | `generate: <Value extends Json>(path: string, basis: Readonly<Record<string, string>>, produce: () => Promise<Value> \| Value) => Promise<Value>` | The stored value when there is one; otherwise `produce()`'s, generated now. |
+| `get` | `get: (path: string, basis: Readonly<Record<string, string>>) => Json \| undefined` | The stored value for a declaration's `path` (its pattern, `*` segments and all) and a basis, if any. |
 | `size` | `readonly size: number` | How many values the snapshot holds. |
 
 ### `Graph`
@@ -297,6 +292,16 @@ type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly 
 ```
 
 JSON values, as an extraction holds them.
+
+### `log`
+
+```ts
+log(...args: Array<unknown>): void
+```
+
+Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+shown with the projection is `warn()`'s, which reports it in the extraction.
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -336,23 +341,6 @@ An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes.
 | `id` | `id(key: string): string` | The ID `<namespace>:<key>`; throws on an empty key. |
 | `name` | `readonly name: string` | The namespace: lowercase words joined by hyphens. |
 
-### `NativeData`
-
-```ts
-type NativeData = Readonly<Record<string, Json | Readonly<Record<string, unknown>> | ReadonlyArray<unknown> | bigint>>
-```
-
-An item's `data` or an extraction's `metadata` as an extractor holds it: a `bigint` may stand anywhere a number does.
-
-### `NativeJson`
-
-```ts
-type NativeJson = ReadonlyArray<NativeJson> | bigint | boolean | null | number | string | { readonly [key: string]: NativeJson }
-```
-
-A JSON value as an extractor holds one: a number past JavaScript's safe-integer range that a writer wrote as an exact
-number is a `bigint` when it is an integer (a double is a `number`), at any depth. `result()` writes it back as it was.
-
 ### `Node`
 
 ```ts
@@ -388,6 +376,16 @@ Immutable, ordered named stages.
 | `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
 | `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
+
+### `Presentation`
+
+```ts
+type Presentation = Presentation
+```
+
+A presentation declaration, one of an extraction's `presentation`: a top-level `data` field the extractor supplies in
+its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in it
+on a matched item is never a change when it is presentation for both versions.
 
 ### `PROTOCOL_VERSION`
 
@@ -473,8 +471,8 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 | `requireTrust` | `requireTrust(): void` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. |
 | `root` | `readonly root: string` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `run` | `run(tool: string, args?: ReadonlyArray<string>, options?: ToolOptions): ToolOutput` | Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`. |
-| `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose absence leaves the subject in place this way. |
-| `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in place this way. |
+| `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `toJSON` | `toJSON(): ExtractorRequest` | The request's JSON object. |
 | `toolEnvironment` | `toolEnvironment(names?: ReadonlyArray<string>): Record<string, string>` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
 | `trusted` | `readonly trusted: boolean` | Whether the run is trusted (`--trust`). |
@@ -485,13 +483,10 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 result(fields?: ExtractionFields): Extraction
 ```
 
-Writes the extraction to stdout and returns it as written: `extraction(fields)`, as JSON (so an extraction
-`extraction()` built is written as it is), with the warnings `warn()` reported beside it. Call it once, with
-everything. It is the extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's
-safe-integer range (an integer-valued `number` or a `bigint`) is an exact number, `{"exactNumber": "<text>"}`, a
-`bigint` within it a number, and a real object that looks like an exact number is escaped with `~` ("Exact
-numbers" in the extractions contract). A value JSON can't hold
-(a non-finite number, a bigint anywhere else) is an error naming its item, rather than a silent `null`.
+Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+is written as it is), with the warnings `warn()` reported
+beside it. Call it once, with everything. A value
+JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
 
 ### `setSummaries`
 
@@ -814,14 +809,13 @@ Check additive preservation, determinism and extraction structure; return the ex
 interface ComposeOptions
 ```
 
-Fresh built-in and extended runs to compare for conformance, each an extraction as `extraction()` builds it, which
-`compose()` writes as `result()` would before comparing.
+Fresh built-in and extended runs to compare for conformance.
 
 | Member | Signature | Description |
 |---|---|---|
-| `builtIn` | `readonly builtIn: () => BuiltExtraction \| Promise<BuiltExtraction>` | Each callback must perform a fresh analysis and run. |
+| `builtIn` | `readonly builtIn: () => Extraction \| Promise<Extraction>` | Each callback must perform a fresh analysis and run. |
 | `equivalent` | `readonly equivalent?: (before: Entity \| Relationship, after: Entity \| Relationship) => boolean` | A documented built-in-specific exception to exact preservation, if any. |
-| `extend` | `readonly extend: () => BuiltExtraction \| Promise<BuiltExtraction>` |  |
+| `extend` | `readonly extend: () => Extraction \| Promise<Extraction>` |  |
 
 ### `Composition`
 

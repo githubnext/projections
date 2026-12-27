@@ -254,6 +254,8 @@ export const maxRelationships = 500_000
 export const maxExtractionBytes = 128 * 1024 * 1024
 /** The most `volatile` declarations an extraction makes: the engine's `MAX_DECLARATIONS`. */
 export const maxVolatileDeclarations = 256
+/** The most `presentation` declarations an extraction makes: the engine's `MAX_PRESENTATION_DECLARATIONS`. */
+export const maxPresentationDeclarations = 256
 /** The longest JSON Pointer a `volatile` declaration names, in characters, as the engine's `MAX_POINTER_BYTES` bounds its bytes. */
 export const maxPointerLength = 1024
 /** The most `missingInputs` an extraction lists: the engine's `MAX_MISSING_INPUTS`. */
@@ -344,8 +346,9 @@ export const maxArtifactVerificationBytes = 32 * mebibyte
 
 /**
  * The bounds of a definition's `inputs.conventions` (docs/contracts/conventions.md), as the built-ins check them
- * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries, the longest hook, and the longest
- * data key, tag, prefix or suffix, in characters.
+ * (`packages/extractors/conventions/src/constants.rs`): the most `fields` entries and the longest data key, tag, prefix
+ * or suffix, in characters. The longest hook bounds only the schema's removed hooks, which it keeps so it stays
+ * additive until they're removed before 1.0.
  */
 export const maxConventionFields = 256
 export const maxConventionHookLength = 4096

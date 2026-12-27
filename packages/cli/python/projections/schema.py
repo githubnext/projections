@@ -25,6 +25,10 @@ Request = TypedDict(
         # examined revision; never its extractions, which must not depend on what it holds. Absent for built-in
         # extractors and under container isolation.
         "cache": "ExtractorCache",
+        # Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which
+        # is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+        # it.
+        "result": "ResultFile",
     },
     total=False,
 )
@@ -171,6 +175,22 @@ ExtractorCache = TypedDict(
     total=False,
 )
 
+# Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+# only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+# Required: file, maxBytes.
+ResultFile = TypedDict(
+    "ResultFile",
+    {
+        # The absolute path of the file to publish the result to, in a private directory the runner made for this run:
+        # write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts.
+        "file": str,
+        # The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure
+        # report with the shared `resultTooLarge` message instead and exit 1.
+        "maxBytes": int,
+    },
+    total=False,
+)
+
 # One aspect of the code at one revision, as produced by an extractor on stdout.
 # Required: protocolVersion, schema, entities, relationships.
 Extraction = TypedDict(
@@ -191,6 +211,10 @@ Extraction = TypedDict(
         # Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of
         # the digest.
         "volatile": list["Volatile"],
+        # Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the
+        # structured fields a comparison judges: a difference in one is never a change when it is presentation for both
+        # versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.
+        "presentation": list["Presentation"],
         # Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
         # extraction describes the revision without them, so a comparison shows their contents as added or removed, with
         # a notice. Part of the digest.
@@ -362,6 +386,27 @@ Tolerance = TypedDict(
         "spread": str,
         # Scales the spread bound; defaults to 1. Requires `spread`.
         "factor": float,
+    },
+    total=False,
+)
+
+# A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+# declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+# fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+# presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still shown,
+# validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for display
+# concerns; when unsure, model it as structured data.
+# Required: field.
+Presentation = TypedDict(
+    "Presentation",
+    {
+        # Defaults to `entities`.
+        "collection": Literal["entities", "relationships"],
+        # The kinds it applies to; absent for every kind.
+        "kinds": list[str],
+        # A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the
+        # schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+        "field": str,
     },
     total=False,
 )

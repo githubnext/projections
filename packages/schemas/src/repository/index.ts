@@ -22,6 +22,19 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.StagesPendingSchema,
   },
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
+  {name: 'upgrade-cases', title: 'Upgrade test cases', files: 'tools/scripts/upgrade/cases.yaml', schema: tooling.UpgradeCasesSchema},
+  {
+    name: 'upgrade-known',
+    title: 'Upgrade test known failures',
+    files: 'tools/scripts/upgrade/known.json',
+    schema: tooling.UpgradeKnownSchema,
+  },
+  {
+    name: 'upgrade-release',
+    title: 'Upgrade test release',
+    files: 'tools/scripts/upgrade/release.json',
+    schema: tooling.UpgradeReleaseSchema,
+  },
   {name: 'clippy', title: 'Clippy configuration', files: 'packages/cli/clippy.toml', schema: tooling.ClippySchema},
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
   {name: 'coverage-gates', title: 'Rust coverage gates', files: '.cargo/coverage.json', schema: tooling.CoverageGatesSchema},
@@ -31,6 +44,12 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Lifecycle rule baseline',
     files: 'tools/scripts/check-machines/baseline.json',
     schema: tooling.MachinesBaselineSchema,
+  },
+  {
+    name: 'dotnet-packages',
+    title: '.NET packages',
+    files: 'packages/extractors/sdk-dotnet/packages.json',
+    schema: tooling.DotnetPackagesSchema,
   },
   {
     name: 'engine-measurements',
@@ -57,6 +76,24 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ExampleCasesSchema,
   },
   {
+    name: 'extractor-case',
+    title: "A built-in extractor's end-to-end case",
+    files: 'packages/extractors/*/tests/cases/*/case.yaml',
+    schema: fixtures.ExtractorCaseSchema,
+  },
+  {
+    name: 'extractor-case-failure',
+    title: 'The failure an end-to-end case expects',
+    files: 'packages/extractors/*/tests/cases/*/expected*-failure.json',
+    schema: fixtures.ExtractorCaseFailureSchema,
+  },
+  {
+    name: 'extractor-case-warnings',
+    title: 'The warnings an end-to-end case expects',
+    files: 'packages/extractors/*/tests/cases/*/expected*-warnings.json',
+    schema: fixtures.ExtractorCaseWarningsSchema,
+  },
+  {
     name: 'comparator-golden',
     title: "An original comparator's recorded verdicts",
     files: 'packages/comparators/rules/tests/golden/*.json',
@@ -67,6 +104,12 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Engine conformance corpus',
     files: 'packages/schemas/fixtures/conformance.json',
     schema: fixtures.ConformanceSchema,
+  },
+  {
+    name: 'diagnostics-snapshot',
+    title: "The engine's diagnostics snapshot",
+    files: 'packages/engine/tests/fixtures/diagnostics.json',
+    schema: fixtures.DiagnosticsSnapshotSchema,
   },
   {
     name: 'sdk-protocol',
@@ -108,7 +151,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {
     name: 'sdk-cases',
     title: 'Extractor SDK conformance cases',
-    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures}.json',
+    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures,result}.json',
     schema: fixtures.SdkCasesSchema,
   },
   {

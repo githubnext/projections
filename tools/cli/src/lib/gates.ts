@@ -4,19 +4,19 @@ import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
-import {dotnetPlan} from './dotnet.ts'
+import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
+import {goPlan} from './go-modules.ts'
 import {javaPlan} from './java.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
-import {display, onPath, posix, run, type Command} from './repo.ts'
+import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {releaseSince} from './release-fragments.ts'
-import {spawnSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {filesShownPerCommand, gateProblemLimit, goToolOutputBytes} from '../constants.ts'
+import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
 
 export {TOOLS}
@@ -68,10 +68,6 @@ function workspaceCommands(context: GateContext, script: string): Plan {
     : {skip: `no affected workspace has a ${script} script`}
 }
 
-/** The Go modules to check: every one, or those the change touches. */
-const goModules = (context: GateContext) =>
-  context.units.filter(unit => unit.kinds.includes('go') && (!context.affected || context.affected.changed.includes(unit.path)))
-
 /** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
 function releaseFragmentsPlan(context: GateContext): Plan {
   if (!context.base) return {skip: 'no base commit to compare the release version with'}
@@ -84,42 +80,6 @@ function releaseFragmentsPlan(context: GateContext): Plan {
         line: undefined,
         message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
       })),
-  }
-}
-
-/** gofmt and go vet over each Go module, as problems; without Go, a problem in CI and a skip elsewhere. */
-function goPlan(context: GateContext): Plan {
-  const modules = goModules(context)
-  if (!modules.length) return {skip: context.affected ? 'no Go module changed' : 'no Go module'}
-  if (!onPath('go')) {
-    if (!process.env.CI) return {skip: 'needs Go (https://go.dev/dl/)'}
-    return {internal: () => [{file: undefined, line: undefined, message: 'Go is not installed, so the Go modules went unchecked'}]}
-  }
-  return {
-    internal: () =>
-      modules.flatMap(unit => {
-        const options = {cwd: join(context.root, unit.path), encoding: 'utf8', maxBuffer: goToolOutputBytes} as const
-        const unformatted = spawnSync('gofmt', ['-l', '.'], options)
-        const vet = spawnSync('go', ['vet', './...'], options)
-        const failed = (tool: string, ran: typeof vet): Problem[] => {
-          if (ran.status === 0) return []
-          const output = ran.error ? ran.error.message : ran.stderr
-          const problems = parseProblems(output, context.root, unit.path)
-          return problems.length ? problems : [{file: unit.path, line: undefined, message: `${tool} failed: ${output.trim()}`}]
-        }
-        return [
-          ...unformatted.stdout
-            .split('\n')
-            .filter(Boolean)
-            .map(file => ({
-              file: `${unit.path}/${posix(file)}`,
-              line: 1,
-              message: `not formatted as gofmt formats it (${TOOLS} fix --only gofmt)`,
-            })),
-          ...failed('gofmt', unformatted),
-          ...failed('go vet', vet),
-        ]
-      }),
   }
 }
 
@@ -312,6 +272,13 @@ export const gates: Gate[] = [
       '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
     plan: dotnetPlan,
     fix: `${TOOLS} fix --only dotnet-format`,
+  },
+  {
+    name: 'dotnet-packages',
+    description:
+      "The .NET packages pack with the contents and metadata their solution's packages.json records, and install from a local folder source (npm run check:dotnet-packages)",
+    after: ['dotnet'],
+    plan: dotnetPackagesPlan,
   },
   {
     name: 'java',

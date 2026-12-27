@@ -85,6 +85,11 @@ class RunTest < Minitest::Test
     assert_equal "", stdout
   end
 
+  def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
+    error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
+    assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message
+  end
+
   def test_a_request_that_is_not_json_fails_with_a_report
     stdout = StringIO.new
     error = assert_raises(SystemExit) do

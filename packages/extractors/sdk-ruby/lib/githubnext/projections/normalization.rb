@@ -26,7 +26,8 @@ module GitHubNext
       # then its optional fields, those that are nil left out.
       def document(extraction)
         given = given(extraction)
-        schema = given.delete("schema") || DEFAULT_SCHEMA
+        schema = given.delete("schema")
+        schema = DEFAULT_SCHEMA if schema.nil?
         unless schema.is_a?(String) && schema.include?("/")
           raise ArgumentError, Messages.say(:schema_not_domain, defaultSchema: Messages.quoted(DEFAULT_SCHEMA),
                                                                 schema: Messages.quoted(schema))

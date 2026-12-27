@@ -90,13 +90,14 @@ module GitHubNext
 
       # The summary of an error chain that reaches a failed tool, `at`, which says `tool`: led by the purpose its run was
       # given, either way. With messages shared, the tool follows the words around it, its own message never: nor does
-      # a message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
+      # a message holding the tool's whole message, which ends with what a tool the SDK's runner ran wrote, or holds the
+      # command `Kernel#system` ran.
       def with_tool(at, tool, stages, said, messages)
         ran = CLASS.bind_call(at) <= ToolError
         purpose = ran ? HELD.bind_call(at, :@purpose) : nil
         return led(purpose, [*stages, tool].join(": ")) unless messages
 
-        whole = ran ? message_of(at) : ""
+        whole = message_of(at)
         own = own_words(said, message_of(at)).map { |message| without_tool(message, whole) }.reject(&:empty?)
         led(purpose, [*own, tool].join(": "))
       end

@@ -23,6 +23,20 @@ class FailureSummaryTest < Minitest::Test
                  Summary.of(raised("Cannot fetch: #{error.message}", error), :messages)
   end
 
+  def test_a_command_line_kernel_system_ran_is_never_shared_whatever_wraps_it
+    error = begin
+      system("exit 3 # s3cr3t-token", exception: true)
+    rescue RuntimeError => failed
+      failed
+    end
+
+    %W[Cannot\ fetch\ (#{error.message}) Cannot\ fetch:\ #{error.message} #{error.message}].each do |message|
+      summary = Summary.of(raised(message, error), :messages)
+      refute_includes summary, "s3cr3t-token"
+      assert summary.end_with?("A command exited with exit code 3"), summary
+    end
+  end
+
   def test_shared_messages_say_each_once_outermost_first
     error = raised("Cannot read the schema: the file is empty", raised("the file is empty"))
 

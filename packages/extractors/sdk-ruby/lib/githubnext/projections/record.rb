@@ -23,8 +23,8 @@ module GitHubNext
         # Declares a field: its reader and writer.
         def field(name, member, type, required: false)
           fields[name] = Field.new(name:, member:, type:, required:)
-          define_method(name) { read(member, type) }
-          define_method(:"#{name}=") { |value| write(member, value) }
+          define_method(name) { read_member(member, type) }
+          define_method(:"#{name}=") { |value| write_member(member, value) }
         end
 
         # The record over `json`, a hash with string keys as `Json.parse` gives, which it reads and writes in place.
@@ -67,7 +67,7 @@ module GitHubNext
 
       # Sets the member `member` to `value`, JSON or a record; nil removes it.
       def []=(member, value)
-        write(member, value)
+        write_member(member, value)
       end
 
       # Whether it has the member `member`.
@@ -105,7 +105,7 @@ module GitHubNext
 
       # The member `member` read as `type`: a record (in place, so writing it writes this one), an array of records
       # (the array itself, its objects made records), or the JSON as it is.
-      def read(member, type)
+      def read_member(member, type)
         value = @json[member]
         return value if value.nil?
 
@@ -129,7 +129,7 @@ module GitHubNext
         type.is_a?(Symbol) && type.match?(/\A[A-Z]/)
       end
 
-      def write(member, value)
+      def write_member(member, value)
         if value.nil?
           @json.delete(member)
         else

@@ -43,6 +43,14 @@ class RecordTest < Minitest::Test
     )
   end
 
+  def test_fields_named_as_a_records_own_methods_read_and_write_their_members
+    access = GitHubNext::Projections::Domains::Api::Access.new(read: "public", write: "protected")
+
+    assert_equal "public", access.read
+    assert_equal({"read" => "public", "write" => "protected"}, access.to_h)
+    assert_equal "protected", GitHubNext::Projections::Domains::Api::Access.from_h({"write" => "protected"}).write
+  end
+
   def test_records_with_the_same_json_are_equal
     assert_equal Schema::Location.new(line: 3), Schema::Location.from_h({"line" => 3})
     refute_equal Schema::Location.new(line: 3), Schema::Location.new(line: 4)

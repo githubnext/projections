@@ -107,6 +107,7 @@ final class RepositoryPaths
             return $root;
         }
         $cursor = $root;
+        $final = self::windows() ? @readlink($root) : false;
         foreach ($segments as $index => $segment) {
             $cursor .= DIRECTORY_SEPARATOR . $segment;
             $entry = @lstat($cursor);
@@ -117,7 +118,9 @@ final class RepositoryPaths
                 throw new ExtractorInputException("Cannot access extractor input {$relative}", $given);
             }
             $last = $index === count($segments) - 1;
-            if (self::isLink($cursor, $entry)) {
+            $parent = $final;
+            $final = self::windows() ? @readlink($cursor) : false;
+            if (self::isLink($cursor, $entry) || (self::windows() && !self::finalBeneath($final, $parent, $segment))) {
                 throw new ExtractorInputException("Extractor input may not traverse symlinks: {$relative}", $given);
             } elseif (!$last && ($entry['mode'] & 0o170000) !== 0o040000) {
                 throw new ExtractorInputException("Extractor input parent must be a directory: {$relative}", $given);
@@ -127,10 +130,20 @@ final class RepositoryPaths
         return $cursor;
     }
 
-    /** Whether `path`, which `lstat` saw as `entry`, is a symbolic link, or on Windows a junction. */
+    /** Whether `path`, which `lstat` saw as `entry`, is a symbolic link. */
     private static function isLink(string $path, array $entry): bool
     {
-        return ($entry['mode'] & 0o170000) === 0o120000 || is_link($path) || (self::windows() && @readlink($path) !== false);
+        return ($entry['mode'] & 0o170000) === 0o120000 || is_link($path);
+    }
+
+    /**
+     * On Windows, whether `final`, the final path PHP's `readlink` gives for an entry (a link's target, any other
+     * entry's own path), is the entry `segment` within the directory whose final path is `parent`: a junction, which
+     * `lstat` doesn't mark as a link, leads elsewhere. Windows compares names without case.
+     */
+    private static function finalBeneath(string|false $final, string|false $parent, string $segment): bool
+    {
+        return $final !== false && $parent !== false && strcasecmp($final, rtrim($parent, '\\/') . '\\' . $segment) === 0;
     }
 
     /** The directory whose links name what each of this process's descriptors opened: Linux's. */

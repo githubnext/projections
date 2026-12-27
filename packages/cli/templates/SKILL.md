@@ -365,14 +365,18 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
-`--command` uses an existing program in any language). Swift's starter is a
-package, `Package.swift` and `Sources/Extract.swift`, that `swift run` builds on
-the Swift extractor SDK, which the CLI gives its manifest
-(`PROJECTIONS_SWIFT_SDK`): keep that dependency when you rewrite it. The
-starter extractor, which lists the
-top-level directories, is a placeholder: rewrite it in place into the
-projection's real extractor rather than adding another projection beside it.
+`package.json`, Python, Java for `pom.xml` or `build.gradle`, Go, or Swift for
+`Package.swift`; `--language` chooses; `--command` uses an existing program in
+any language). Swift's starter is a package, `Package.swift` and
+`Sources/Extract.swift`, that `swift run` builds on the Swift extractor SDK,
+which the CLI gives its manifest (`PROJECTIONS_SWIFT_SDK`): keep that dependency
+when you rewrite it. Java's starter is one file,
+`Extract.java`, which Java's source launcher runs (Java 17 or newer); the CLI
+puts the Java extractor SDK on its class path, so nothing of the SDK goes in the
+repository. Its `READ` stage is where your own reader goes. The starter
+extractor, which lists the top-level directories, is a placeholder: rewrite it
+in place into the projection's real extractor rather than adding another
+projection beside it.
 Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 | File | What it is |
@@ -1044,7 +1048,10 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   declaration that shows changes inside it (an old and a new value, added and
   removed pills) keeps its amber edge, an amber rule above its status band and
   a light amber band behind its `Modified`, and draws the red and green inside
-  it on its neutral body; never on an amber fill. Added and removed items, a
+  it on its neutral body; never on an amber fill. A status line drawn on its
+  own item's categorical fill (the SDK's `categoryOf`) takes its label's ink
+  instead, as a change hue there misses 4.5:1; its change ring carries the
+  hue. Added and removed items, a
   group or boundary around changed items, and an item changed two ways (its
   status words in different hues) stay neutral when they hold changes. The
   kit's components do this when changed parts carry `data-change`; mark

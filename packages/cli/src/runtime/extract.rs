@@ -307,6 +307,7 @@ impl Runner {
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
             .flatten();
+        let java = self.java_sdk(custom, argv, &environment)?;
         let swift = self.swift_sdk(custom, argv, &mut environment)?;
         let timeout = timeout_ms(definition);
         // Stdout is the extraction, bounded by the definition; stderr is never a
@@ -343,6 +344,7 @@ impl Runner {
                     selected: &names,
                     python: python.as_deref(),
                     node: node.as_deref(),
+                    java: java.as_deref(),
                     swift: swift.as_deref(),
                     bounds,
                 },
@@ -361,6 +363,8 @@ impl Runner {
                 }
                 None => argv,
             };
+            let classed = crate::java::on_class_path(argv, java.as_deref(), &environment);
+            let argv = &classed[..];
             let directory = crate::project::directory(program);
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.

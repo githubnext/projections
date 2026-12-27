@@ -2,7 +2,7 @@
 //! agent skill. Each part is optional and separate:
 //!
 //! - an extractor: a starter program in the project's own toolchain (Node,
-//!   Python, Go or Swift, never assumed), a built-in extractor or an existing command;
+//!   Python, Java, Go or Swift, never assumed), a built-in extractor or an existing command;
 //! - a renderer: a built-in one (`graph` by default) or a custom renderer, an
 //!   ordinary TypeScript, Vite and React package using the renderer SDK and kit;
 //! - a comparator, rarely needed: a starter comparator file and the tests beside it.
@@ -40,6 +40,7 @@ mod write;
 const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");
 const EXTRACT_GO: &str = include_str!("../../templates/extract.go");
+const EXTRACT_JAVA: &str = include_str!("../../templates/Extract.java");
 const SWIFT_PACKAGE: &str = include_str!("../../templates/swift/Package.swift");
 const EXTRACT_SWIFT: &str = include_str!("../../templates/swift/Extract.swift");
 const COMPARATOR: &str = include_str!("../../templates/starter.comparator.yaml");
@@ -71,6 +72,8 @@ const COMPILED_STARTER_TIMEOUT_MS: u64 = 120_000;
 pub enum Language {
     Node,
     Python,
+    /// A Java program run by Java's source launcher, with the Java extractor SDK the runner puts on its class path.
+    Java,
     Go,
     /// A Swift package that `swift run` builds and runs, on the Swift extractor SDK, which the runner gives its manifest.
     Swift,
@@ -82,6 +85,7 @@ impl Language {
         match self {
             Self::Node => "extract.mjs",
             Self::Python => "extract.py",
+            Self::Java => "Extract.java",
             Self::Go => "extract.go",
             Self::Swift => "Package.swift",
         }
@@ -89,14 +93,14 @@ impl Language {
     /// The starter's files beside its program, relative to its folder, and their templates.
     fn companions(self) -> &'static [(&'static str, &'static str)] {
         match self {
-            Self::Node | Self::Python | Self::Go => &[],
+            Self::Node | Self::Python | Self::Java | Self::Go => &[],
             Self::Swift => &[("Sources/Extract.swift", EXTRACT_SWIFT)],
         }
     }
     /// What the definition declares the starter's sources: its program, and a Swift package's sources too.
     fn sources(self, program: &str) -> Vec<String> {
         match self {
-            Self::Node | Self::Python | Self::Go => vec![program.to_owned()],
+            Self::Node | Self::Python | Self::Java | Self::Go => vec![program.to_owned()],
             Self::Swift => vec![program.to_owned(), format!("{}/Sources", folder(program))],
         }
     }
@@ -104,6 +108,8 @@ impl Language {
         match self {
             Self::Node => json!(["node", program]),
             Self::Python => json!(["python3", program]),
+            // The JDK warns once that the SDK's Java 22 classes call the operating system: the flag says it may.
+            Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", program]),
             Self::Go => json!(["go", "run", program]),
             // The package's folder, which `swift run` builds; the runner names where it builds.
             Self::Swift => json!([
@@ -123,7 +129,7 @@ impl Language {
     /// which Windows needs).
     fn execution(self) -> Option<Value> {
         match self {
-            Self::Node | Self::Python => None,
+            Self::Node | Self::Python | Self::Java => None,
             Self::Go => Some(json!({
                 "environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GOPATH", "GOCACHE", "GOMODCACHE"],
                 "timeoutMs": COMPILED_STARTER_TIMEOUT_MS,
@@ -138,6 +144,7 @@ impl Language {
         match self {
             Self::Node => EXTRACT_NODE,
             Self::Python => EXTRACT_PYTHON,
+            Self::Java => EXTRACT_JAVA,
             Self::Go => EXTRACT_GO,
             Self::Swift => SWIFT_PACKAGE,
         }
@@ -205,6 +212,8 @@ pub fn detect_language(root: &Path) -> Option<Language> {
         .any(|name| exists(name))
     {
         Some(Language::Python)
+    } else if ["pom.xml", "build.gradle", "build.gradle.kts"].iter().any(|name| exists(name)) {
+        Some(Language::Java)
     } else if exists("go.mod") {
         Some(Language::Go)
     } else if exists("Package.swift") {

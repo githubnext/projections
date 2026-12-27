@@ -129,9 +129,10 @@ function javaTests(unit: Unit, filter: string | undefined): Run[] {
   ]
 }
 
-/** A Swift package's tests (`swift test`), those whose name matches `filter`. */
+/** A Swift package's Swift Testing tests (`swift test`; it has no XCTest ones), those whose name matches `filter`. */
 function swiftTest(unit: Unit, filter: string | undefined): Run {
-  return {target: unit.path, command: {argv: ['swift', 'test', ...(filter === undefined ? [] : ['--filter', filter])], cwd: unit.path}}
+  const argv = ['swift', 'test', '--disable-xctest', ...(filter === undefined ? [] : ['--filter', filter])]
+  return {target: unit.path, command: {argv, cwd: unit.path}}
 }
 
 /** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */

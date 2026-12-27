@@ -2,7 +2,7 @@ import Testing
 
 @testable import ProjectionsExtractor
 
-@Suite struct WrittenTests {
+@Suite(.watched) struct WrittenTests {
     private let parameters = "/signatures/0/parameters"
 
     @Test func aWrittenFormsSignatureIsItsFragmentsTextAndAStructuresTextIsItsFragments() {

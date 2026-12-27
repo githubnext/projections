@@ -4,7 +4,7 @@
 
     @testable import ProjectionsExtractor
 
-    @Suite struct ToolTests {
+    @Suite(.watched) struct ToolTests {
         let request: Request
 
         init() throws {

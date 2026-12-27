@@ -25,7 +25,7 @@ final class Fixtures
     public static function request(string $root, array|object $inputs = [], bool $trusted = false, string $id = 'fixture'): Request
     {
         $absolute = realpath($root);
-        if ($absolute === false) {
+        if ($absolute === false || !is_dir($absolute)) {
             throw new \InvalidArgumentException("No fixture directory {$root}");
         }
         $definition = ['id' => $id, 'extractor' => ['command' => ['php']], 'renderer' => 'graph', 'inputs' => Json::asObject($inputs)];

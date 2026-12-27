@@ -81,17 +81,17 @@ enum ToolRunner {
         let pipes = DispatchGroup()
         let written = Collected()
         let tail = Collected()
-        DispatchQueue.global().async(group: pipes) {
+        ToolRunner.thread(in: pipes) {
             // A tool that closed its stdin needs no more of it.
             try? stdin.fileHandleForWriting.write(contentsOf: input)
             try? stdin.fileHandleForWriting.close()
         }
-        DispatchQueue.global().async(group: pipes) {
+        ToolRunner.thread(in: pipes) {
             read(stdout.fileHandleForReading, limit: bounded, into: written) {
                 stop(process)
             }
         }
-        DispatchQueue.global().async(group: pipes) {
+        ToolRunner.thread(in: pipes) {
             tail.store(ToolRunner.tail(stderr.fileHandleForReading, maximum: Contract.maxStderr))
         }
         pipes.wait()
@@ -126,6 +126,17 @@ enum ToolRunner {
             throw ToolError(tool: tool, reason: .outputNotUTF8, standardOutput: output, standardError: diagnostic)
         }
         return ToolOutput(standardOutput: text, standardError: String(decoding: diagnostic, as: UTF8.self))
+    }
+
+    /// Runs `work`, which blocks on a pipe, on a thread of its own in `group`. Not on a Dispatch queue: when every
+    /// thread a queue may use is blocked waiting for such work, as Swift concurrency's are when they run tools at once
+    /// on macOS, the queue never starts it.
+    private static func thread(in group: DispatchGroup, _ work: @escaping @Sendable () -> Void) {
+        group.enter()
+        Thread {
+            work()
+            group.leave()
+        }.start()
     }
 
     /// What a pipe's reader collected, handed from its thread.

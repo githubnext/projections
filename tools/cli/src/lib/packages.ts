@@ -5,12 +5,13 @@ import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {dotnetSolutions, solutionIn, solutionName} from './dotnet.ts'
 import {goModulePath, goModules} from './go-modules.ts'
+import {elixirProjects} from './elixir.ts'
 import {javaProjects} from './java.ts'
 import {describe, type Description} from './markdown.ts'
 import {expandMember, readJson, readText} from './repo.ts'
 import {arrayOf, firstGroups, isRecord, isString, optional, present, recordOf, shape} from './guards.ts'
 
-export type Kind = 'npm' | 'crate' | 'go' | 'dotnet' | 'java'
+export type Kind = 'npm' | 'crate' | 'go' | 'dotnet' | 'java' | 'elixir'
 
 export interface Unit {
   /** Directory relative to the workspace root (POSIX). */
@@ -142,6 +143,7 @@ export function loadUnits(root: string): Unit[] {
     entry.names.push(solutionName(solutionIn(root, path)))
   }
   for (const path of javaProjects(root, [...units.keys()])) unit(path).kinds.push('java')
+  for (const path of elixirProjects(root, [...units.keys()])) unit(path).kinds.push('elixir')
   for (const entry of units.values()) entry.dependsOn = [...new Set(entry.dependsOn)].toSorted()
   return [...units.values()].toSorted((a, b) => a.path.localeCompare(b.path))
 }

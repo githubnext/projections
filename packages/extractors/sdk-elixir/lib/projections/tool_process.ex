@@ -1,0 +1,124 @@
+defmodule Projections.ToolProcess do
+  @moduledoc false
+  # An Erlang port gives a program a pipe for stdin and one for stdout, and no way to close the first while reading the
+  # second, or to read its stderr. So on POSIX systems the tool starts through `/bin/sh`, with a script of our own that
+  # never changes: it opens the tool's stdin from a file (or /dev/null) and its stderr to a file, and `exec`s the
+  # tool's argument list as given, which it never parses. On Windows the tool starts directly: its stderr goes to the
+  # extractor's, the run's log, and what it's given on stdin is written to it without closing it.
+
+  alias Projections.Contract
+
+  # The script that starts a tool on POSIX systems: `$0` is its stdin's file, `$1` its stderr's, and the rest its
+  # argument list, exec'd as given.
+  @start ~S(in=$0; err=$1; shift; exec "$@" <"$in" 2>"$err")
+
+  @doc false
+  # Runs `program`: what it wrote to stdout, kept up to `limit` bytes, how much it wrote, how it exited (`:not_started`
+  # when it couldn't start, nil when it was stopped for writing too much) and the end of its stderr.
+  @spec run(String.t(), [String.t()], String.t(), map(), binary() | nil, non_neg_integer()) ::
+          {binary(), non_neg_integer(), integer() | :not_started | nil, String.t()}
+  def run(program, arguments, cwd, environment, stdin, limit) do
+    if windows?() do
+      port = open(program, arguments, cwd, environment)
+      if port && stdin, do: Port.command(port, stdin)
+      {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
+      {output, counted, status, ""}
+    else
+      directory = System.tmp_dir!()
+      unique = "projections-tool-#{System.unique_integer([:positive])}"
+      input = if stdin, do: Path.join(directory, unique <> "-stdin"), else: "/dev/null"
+      errors = Path.join(directory, unique <> "-stderr")
+
+      try do
+        if stdin, do: File.write!(input, stdin)
+        File.write!(errors, "")
+
+        port =
+          open("/bin/sh", ["-c", @start, input, errors, program | arguments], cwd, environment)
+
+        {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
+        {output, counted, status, Projections.Tool.tail(read_end(errors), Contract.max_stderr())}
+      after
+        if stdin, do: File.rm(input)
+        File.rm(errors)
+      end
+    end
+  end
+
+  # The port running `program`, or nil when it couldn't start.
+  defp open(program, arguments, cwd, environment) do
+    # Exactly the environment given: every other variable this process has is unset.
+    unset =
+      for {name, _} <- System.get_env(),
+          not Map.has_key?(environment, name),
+          do: {String.to_charlist(name), false}
+
+    given =
+      for {name, value} <- environment, do: {String.to_charlist(name), String.to_charlist(value)}
+
+    Port.open({:spawn_executable, program}, [
+      :binary,
+      :exit_status,
+      :use_stdio,
+      :hide,
+      args: arguments,
+      cd: cwd,
+      env: unset ++ given
+    ])
+  rescue
+    ErlangError -> nil
+  end
+
+  # What the tool writes to stdout, kept up to `limit` bytes, with how much it wrote, up to past `MAX_STDOUT`, and how
+  # it exited.
+  defp collect(port, limit), do: collect(port, limit, [], 0)
+
+  defp collect(port, limit, kept, counted) do
+    receive do
+      {^port, {:data, chunk}} ->
+        counted = counted + byte_size(chunk)
+        kept = if counted <= limit, do: [kept | chunk], else: kept
+
+        if counted > Contract.max_stdout() do
+          # The tool is stopped rather than read further: it would otherwise wait on a full pipe.
+          stop(port)
+          {IO.iodata_to_binary(kept), counted, nil}
+        else
+          collect(port, limit, kept, counted)
+        end
+
+      {^port, {:exit_status, status}} ->
+        {IO.iodata_to_binary(kept), counted, status}
+    end
+  end
+
+  defp stop(port) do
+    case Port.info(port, :os_pid) do
+      {:os_pid, pid} when not is_nil(pid) ->
+        System.cmd("kill", ["-KILL", Integer.to_string(pid)], stderr_to_stdout: true)
+
+      _ ->
+        :ok
+    end
+
+    Port.close(port)
+  rescue
+    _ -> :ok
+  end
+
+  # The end of the file `path`: its last `MAX_STDERR` bytes and one more, to tell whether the cut falls between lines.
+  defp read_end(path) do
+    size = File.stat!(path).size
+    keep = min(size, Contract.max_stderr() + 1)
+    {:ok, device} = :file.open(path, [:read, :binary, :raw])
+
+    try do
+      {:ok, data} = if keep == 0, do: {:ok, ""}, else: :file.pread(device, size - keep, keep)
+      data
+    after
+      :file.close(device)
+    end
+  end
+
+  defp windows?, do: match?({:win32, _}, :os.type())
+end

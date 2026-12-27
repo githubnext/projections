@@ -1,7 +1,7 @@
 // Generates what every extractor SDK shares from one source (docs/design/proposals/extractor-sdks.md): the SDK
 // contract's constants and shared messages, and the token estimator's weight tables, as modules of the TypeScript, Go,
-// Python, Rust, .NET and Java SDKs, and the concept table in the extractor contract. Offline and deterministic, with no
-// toolchain: each emitter writes its language formatted. `--check` fails instead when a file differs.
+// Python, Rust, .NET, Java and Elixir SDKs, and the concept table in the extractor contract. Offline and deterministic,
+// with no toolchain: each emitter writes its language formatted. `--check` fails instead when a file differs.
 import {readFileSync, writeFileSync} from 'node:fs'
 import {dirname, join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -26,6 +26,8 @@ import {csharpTypes} from './emit/csharp-types.mjs'
 import {csharpFacts, kindClass} from './emit/csharp-facts.mjs'
 import {helperFacts} from './emit/csharp-helper.mjs'
 import {go} from './emit/go.mjs'
+import {elixir} from './emit/elixir.mjs'
+import {elixirTypes} from './emit/elixir-types.mjs'
 import {java} from './emit/java.mjs'
 import {javaTypes} from './emit/java-types.mjs'
 import {goTypes} from './emit/go-types.mjs'
@@ -71,6 +73,8 @@ const outputs = Object.entries({
   ...helperFacts(factModels, factKinds),
   ...java(contract, weights),
   ...javaTypes(protocol, domains),
+  ...elixir(contract, weights),
+  ...elixirTypes(protocol, domains),
 }).map(([path, lines]) => [path, lines.join('\n')])
 outputs.push([conceptsPath, withConceptTable(readFileSync(join(repository, conceptsPath), 'utf8'), contract)])
 

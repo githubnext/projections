@@ -4,6 +4,8 @@ import type {SdkConcept} from './sdk.js'
 
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
+const elixirGenerated = {gap: 'not yet: the generated-values tier comes next'}
+const elixirTokens = {gap: 'not yet: the tokens tier comes next'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -16,6 +18,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['ReadRequest'],
       dotnet: ['Request.ReadStdin()', 'Request.Read()'],
       java: ['Request.readStdin()', 'Request.read()'],
+      elixir: ['Request.read_stdin!()', 'Request.read!()'],
     },
   },
   {
@@ -27,6 +30,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Root'],
       dotnet: ['Request.Root'],
       java: ['Request.root()'],
+      elixir: ['Request.root()'],
     },
   },
   {
@@ -38,6 +42,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.RepositoryRoot'],
       dotnet: ['Request.RepositoryRoot'],
       java: ['Request.repositoryRoot()'],
+      elixir: ['Request.repository_root()'],
     },
   },
   {
@@ -49,6 +54,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Project'],
       dotnet: ['Request.Project'],
       java: ['Request.project()'],
+      elixir: ['Request.project()'],
     },
   },
   {
@@ -60,6 +66,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Files'],
       dotnet: ['Request.Files()'],
       java: ['Request.files()'],
+      elixir: ['Request.files()'],
     },
   },
   {
@@ -71,6 +78,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Definition'],
       dotnet: ['Request.Definition'],
       java: ['Request.definition()'],
+      elixir: ['Request.definition()'],
     },
   },
   {
@@ -82,6 +90,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Inputs', 'Request.DecodeInputs'],
       dotnet: ['Request.Inputs'],
       java: ['Request.inputs()'],
+      elixir: ['Request.inputs()'],
     },
   },
   {
@@ -93,6 +102,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Checkout'],
       dotnet: ['Request.Checkout'],
       java: ['Request.checkout()'],
+      elixir: ['Request.checkout()'],
     },
   },
   {
@@ -104,6 +114,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.CacheDirectory'],
       dotnet: ['Request.CacheDirectory'],
       java: ['Request.cacheDirectory()'],
+      elixir: ['Request.cache_directory()'],
     },
   },
   {
@@ -115,6 +126,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Trusted'],
       dotnet: ['Request.Trusted'],
       java: ['Request.trusted()'],
+      elixir: ['Request.trusted?()'],
     },
   },
   {
@@ -126,6 +138,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Run'],
       dotnet: ['Request.Run()'],
       java: ['Request.run()', 'ToolCommand'],
+      elixir: ['Request.run()'],
     },
   },
   {
@@ -137,6 +150,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectExists'],
       dotnet: ['Request.SubjectExists()'],
       java: ['Request.subjectExists()'],
+      elixir: ['Request.subject_exists?()'],
     },
   },
   {
@@ -148,6 +162,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectMatches'],
       dotnet: ['Request.SubjectMatches()'],
       java: ['Request.subjectMatches()'],
+      elixir: ['Request.subject_matches?()'],
     },
   },
   {
@@ -159,6 +174,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Finish'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      elixir: ['Request.finish()'],
     },
   },
   {
@@ -170,6 +186,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Extraction', 'Normalize'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      elixir: ['Request.finish()'],
     },
   },
   {
@@ -181,6 +198,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
+      elixir: ['Request.write()'],
     },
   },
   {
@@ -192,6 +210,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Run'],
       dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
       java: ['Extractor.run()'],
+      elixir: ['Extractor.run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -205,11 +224,20 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Presentation'],
       dotnet: ['Presentation'],
       java: ['Presentation'],
+      elixir: ['Presentation'],
     },
   },
   {
     concept: "A generated value's basis",
-    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
+    cells: {
+      typescript: ['basis()'],
+      python: ['basis()'],
+      rust: ['Basis'],
+      go: ['NewBasis'],
+      dotnet: ['Basis.Of()'],
+      java: ['Basis.of()'],
+      elixir: elixirGenerated,
+    },
   },
   {
     concept: 'Its digest',
@@ -220,6 +248,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['BasisDigest'],
       dotnet: ['Basis.Digest()'],
       java: ['Basis.digest()'],
+      elixir: elixirGenerated,
     },
   },
   {
@@ -231,6 +260,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['LoadGenerations'],
       dotnet: ['Generations.Read()'],
       java: ['Generations.read()'],
+      elixir: elixirGenerated,
     },
   },
   {
@@ -242,6 +272,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Generate'],
       dotnet: ['Generations.Generate()'],
       java: ['Generations.generate()'],
+      elixir: elixirGenerated,
     },
   },
   {
@@ -253,6 +284,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['CanonicalJSON'],
       dotnet: ['CanonicalJson.Write()'],
       java: ['CanonicalJson.write()'],
+      elixir: elixirGenerated,
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -265,6 +297,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Pipeline'],
       dotnet: ['Pipeline'],
       java: ['Pipeline'],
+      elixir: ['Pipeline'],
     },
   },
   {
@@ -276,6 +309,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
+      elixir: {gap: 'not yet: the pipeline tier comes next'},
     },
   },
   {
@@ -287,6 +321,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Warn'],
       dotnet: ['Request.Warn()'],
       java: ['Request.warn()'],
+      elixir: ['Request.warn()'],
     },
   },
   {
@@ -298,6 +333,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Diagnostic'],
       dotnet: ['Diagnostic'],
       java: ['Diagnostic'],
+      elixir: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
@@ -310,6 +346,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Log'],
       dotnet: ['Extractor.Log()'],
       java: ['Extractor.log()'],
+      elixir: ['Extractor.log()'],
     },
   },
   {
@@ -321,6 +358,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Fail'],
       dotnet: ['Extractor.Fail()'],
       java: ['Extractor.fail()'],
+      elixir: ['Extractor.fail()'],
     },
   },
   {
@@ -332,6 +370,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Failed'],
       dotnet: ['ExtractorFailedException'],
       java: ['ExtractorFailedException'],
+      elixir: ['ExtractorFailedError'],
     },
   },
   {
@@ -343,6 +382,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.EstimateTokens'],
       dotnet: ['Request.EstimateTokens()'],
       java: ['Request.estimateTokens()'],
+      elixir: elixirTokens,
     },
   },
   {
@@ -354,6 +394,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['EstimateTokens'],
       dotnet: ['Tokens.Estimate()'],
       java: ['Tokens.estimate()'],
+      elixir: elixirTokens,
     },
   },
   {
@@ -365,6 +406,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['TokenEstimators'],
       dotnet: ['Tokens.Estimators'],
       java: ['Tokens.ESTIMATORS'],
+      elixir: elixirTokens,
     },
   },
 ]

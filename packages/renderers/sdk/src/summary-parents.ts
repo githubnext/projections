@@ -38,7 +38,7 @@ export function summaryFigureKey(item: SummaryItem): string {
  * of them is, and a group follows the group of the first parent one of its figures has. Subsets of one parent keep
  * their default order among themselves, and a subset may have subsets of its own. A parent the summary has no figure
  * of places nothing, and a chain of parents that comes back round leaves the group that would close it in its own
- * place. Words never place a figure: only kinds and the data do.
+ * place, the rest of the loop following it. Words never place a figure: only kinds and the data do.
  */
 export function subsetOrder<T>(subject: SummarySubject, figures: readonly PlacedFigure<T>[]): T[] {
   const index = new Map(figures.map((figure, at) => [figureKey(figure.count.collection, figure.count.kind), at]))
@@ -66,12 +66,13 @@ interface Group<T> {
 
 /**
  * `groups` (in their default order) with each directly after the group it names as its parent, several after one in
- * their default order. A group whose chain of parents comes back to it keeps its own place.
+ * their default order. A chain of parents that comes back round, walked in default order, is broken at the group it
+ * comes back to: that group keeps its own place, and the rest of the loop still follows it.
  */
 function treeOrder<T>(groups: ReadonlyMap<string, Group<T>>): Group<T>[] {
   const links = new Map<string, string>()
   for (const [key, {parent}] of groups) if (parent !== undefined && groups.has(parent)) links.set(key, parent)
-  // Drop the links of every group on a loop, walking each chain once.
+  // Break each loop at the group a walk comes back to, walking each chain once.
   const done = new Set<string>()
   for (const key of groups.keys()) {
     const path: string[] = []
@@ -82,7 +83,7 @@ function treeOrder<T>(groups: ReadonlyMap<string, Group<T>>): Group<T>[] {
       path.push(next)
       next = links.get(next)
     }
-    if (next !== undefined && onPath.has(next)) for (const looped of path.slice(onPath.get(next))) links.delete(looped)
+    if (next !== undefined && onPath.has(next)) links.delete(next)
     for (const walked of path) done.add(walked)
   }
   const children = new Map<string, string[]>()

@@ -306,6 +306,10 @@ test('subsets of one parent keep their default order, a subset may have its own,
   // Jobs after needs after jobs: the figure that would close the loop keeps its own place.
   const loop = {...nouns, job: {...noun('job', 'jobs'), parent: 'precedes'}}
   assert.equal(sentence({mode: 'extraction', extraction: pipeline}, loop), '6 jobs · 5 needs · 3 triggered jobs · 1 trigger')
+  // A loop with a figure between its kinds: broken at the kind it comes back to, which the rest of the loop follows.
+  const abc = extraction([...['a1', 'a2', 'a3'].map(id => entity(id, 'a')), entity('b1', 'b'), entity('b2', 'b'), entity('c1', 'c')])
+  const loopAround = {a: {...noun('a', 'as'), parent: 'c'}, b: noun('b', 'bs'), c: {...noun('c', 'cs'), parent: 'a'}}
+  assert.equal(sentence({mode: 'extraction', extraction: abc}, loopAround), '3 as · 1 c · 2 bs')
   // The limit applies after placing: a subset beside its parent, the rest cut from the end.
   const many = extraction(
     Array.from({length: rendererLimits.summaryItems + 2}, (_, index) => entity(`e${index}`, `kind-${String(index).padStart(2, '0')}`)),

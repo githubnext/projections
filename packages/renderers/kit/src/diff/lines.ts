@@ -1,6 +1,7 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {isExactNumber, unescapeReserved, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {fieldChanges, fieldStatus, namedDataField, sameValue} from './fields.js'
+import {nestedFields} from './nested.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
 
@@ -171,8 +172,6 @@ export function fieldLineWords(line: FieldLine): string {
   return `${key} ${values.value} ${values.status}`
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
 /**
  * What differs between two values, down to the leaves: objects by key
  * (`hardwareProfile.vmSize`) and arrays of the same length by index
@@ -182,9 +181,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  */
 export function leafChanges(a: unknown, b: unknown, path: string): {key: string; before: unknown; after: unknown}[] {
   if (sameValue(a, b)) return []
-  // An exact number is a leaf, a number; a real object escaped because it looks like one reads as its document wrote it.
-  const [x, y] = [unescapeReserved(a), unescapeReserved(b)]
-  if (isRecord(x) && isRecord(y) && !isExactNumber(a) && !isExactNumber(b)) {
+  const [x, y] = [nestedFields(a), nestedFields(b)]
+  if (x && y) {
     return [...new Set([...Object.keys(x), ...Object.keys(y)])]
       .toSorted()
       .flatMap(key => leafChanges(x[key], y[key], path ? `${path}.${key}` : key))

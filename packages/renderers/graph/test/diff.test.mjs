@@ -203,8 +203,8 @@ test("a CRD bound past JavaScript's range shows exactly, as its number, never it
   const crd = model.entities.find(row => row.id === 'apiextensions.k8s.io/CustomResourceDefinition:jobs.queue.example.com')
   const schema = 'spec.versions[v1alpha1].schema.openAPIV3Schema.properties'
   assert.deepEqual(attributeChanges(crd), [
-    {key: `${schema}.priority.maximum`, before: '1000', after: '9223372036854775807'},
-    {key: `${schema}.timeoutSeconds.maximum`, before: '3600', after: '86400'},
+    {key: `${schema}.priority.maximum`, before: '1000', after: '9223372036854775807', dataField: 'values'},
+    {key: `${schema}.timeoutSeconds.maximum`, before: '3600', after: '86400', dataField: 'values'},
   ])
 })
 

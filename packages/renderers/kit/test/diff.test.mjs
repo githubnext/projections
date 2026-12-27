@@ -222,7 +222,7 @@ test('an exact number is written as its number, told apart from its digits as a 
       },
       {object: 'values'},
     ),
-    [{key: 'schema.maximum', before: '9223372036854775807', after: '1e+308'}],
+    [{key: 'schema.maximum', before: '9223372036854775807', after: '1e+308', dataField: 'values'}],
   )
 })
 

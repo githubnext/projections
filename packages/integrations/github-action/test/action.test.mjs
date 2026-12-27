@@ -48,6 +48,7 @@ import {
 } from '../src/lib.mjs'
 import {maxWidthInput} from '../src/max-width.mjs'
 import {maxImageBytes, publishTarget, repositoryDirectory, subjectProblem} from '../src/publish-target.mjs'
+import {cliCandidates} from '../src/pull-request/lib.mjs'
 import {releaseSignerPattern} from '../src/release.mjs'
 import {removedInputErrors, removedInputs} from '../src/removed.mjs'
 import {executableOnPath} from '../src/tools.mjs'
@@ -1461,6 +1462,45 @@ test('no install path asks a GitHub API or passes a token to anything it runs', 
     for (const name of tokenNames) assert.doesNotMatch(environment, new RegExp(`^${name}=`, 'mu'))
   }
 })
+
+test(
+  'compare installs the release before an unpublished Action when both sides are development builds, with allow-previous-release',
+  ghStandIn,
+  () => {
+    const fixture = installFixture()
+    // The Action at main's head is at 0.13.0, not yet published, and the latest release is v0.12.0. Both sides were
+    // projected by development builds, which aren't releases: compare tries each, then latest, as resolve.mjs does.
+    const {tags} = cliCandidates({producer: {cli: 'projections 0.12.1-dev.319842e'}}, {producer: {cli: 'projections 0.12.1-dev.ddf91a1'}})
+    assert.deepEqual(tags, ['v0.12.1-dev.ddf91a1', 'v0.12.1-dev.319842e', undefined])
+    const compare = extra =>
+      tags.map(tag => fixture.install({INPUT_VERSION: tag ?? 'latest', ...extra}, 'v0.12.0', {actionVersion: '0.13.0'}))
+    const download = tag => `https://github\\.com/githubnext/projections/releases/download/${tag.replaceAll('.', '\\.')}/${fixture.asset}`
+    for (const extra of [{}, {INPUT_ALLOW_PREVIOUS_RELEASE: 'true'}]) {
+      const [newer, older, latest] = compare(extra)
+      for (const [result, tag] of [
+        [newer, 'v0.12.1-dev.ddf91a1'],
+        [older, 'v0.12.1-dev.319842e'],
+      ]) {
+        assert.notEqual(result.status, 0, tag)
+        assert.match(result.stderr, new RegExp(`Couldn't download ${fixture.asset}: ${download(tag)} answered HTTP 404`, 'u'))
+      }
+      if (extra.INPUT_ALLOW_PREVIOUS_RELEASE) {
+        assert.equal(latest.status, 0, latest.stderr)
+        assert.match(
+          latest.stdout,
+          /v0\.13\.0, this Action's own release, isn't published yet, so the Action installs the latest release, v0\.12\.0/u,
+        )
+        assert.ok(fixture.outputs().includes('cli-path='))
+      } else {
+        assert.notEqual(latest.status, 0)
+        assert.match(
+          latest.stderr,
+          /redirected to v0\.12\.0, older than this Action's own release v0\.13\.0, so the Action won't install it/u,
+        )
+      }
+    }
+  },
+)
 
 test('gh and curl are found on PATH outside the working directory, also as Windows looks them up', () => {
   const lookup = (name, pathVariable, platform, cwd, executables) =>

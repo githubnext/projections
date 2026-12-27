@@ -266,7 +266,8 @@ func Generate[T any](g *Generations, path string, basis Basis, produce func() (T
 Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
 generated now. In an untyped value (any), a number is a float64, as encoding/json gives one, except a number past
 JavaScript's safe-integer range, which a writer only writes as an exact number: that is a json.Number of its text,
-which Write writes back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
+or, for a double's text no float64 writes (1e+400), a value of its own type that marshals as that text; Write writes
+either back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
 decodes it.
 
 ### `LoadGenerations`

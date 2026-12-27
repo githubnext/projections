@@ -3101,6 +3101,7 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
     };
     let published = Command::new(std::env::var("PROJECTIONS_NODE").unwrap_or_else(|_| "node".into()))
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/scripts/publish.mjs"))
+        .args(["--only", "programs"])
         .status()
         .unwrap();
     assert!(
@@ -5578,42 +5579,53 @@ fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
     assert_eq!(from_elsewhere, line);
 }
 
-/// The Java extractor SDK's Maven repository, packed from this checkout as the release packs it, or `None` without
-/// Node and JDK 22 or newer.
-fn java_sdk_repository() -> Option<tempfile::TempDir> {
-    // Packing needs Node and JDK 22 or newer (the jar keeps classes for Java 22): without them, skip; with them, it must pack.
-    let javac = Command::new("javac").arg("-version").output().ok()?;
-    let said = String::from_utf8_lossy(&javac.stdout).into_owned() + &String::from_utf8_lossy(&javac.stderr);
-    let feature: u32 = said.split_whitespace().nth(1)?.split('.').next()?.parse().ok()?;
-    if feature < 22 || Command::new("node").arg("--version").output().is_err() {
+/// A JDK tool: `JAVA_HOME`'s, else the one on PATH, as `publish.mjs` finds it.
+fn jdk_tool(tool: &str) -> std::path::PathBuf {
+    std::env::var_os("JAVA_HOME").map_or_else(
+        || tool.into(),
+        |home| Path::new(&home).join("bin").join(format!("{tool}{}", std::env::consts::EXE_SUFFIX)),
+    )
+}
+
+/// Publishes the Java extractor SDK's jar into this checkout, where a source build of the CLI runs with it; `false`
+/// without Node and JDK 22 or newer, which packing it needs (the jar keeps classes for Java 22).
+fn java_sdk_published() -> bool {
+    let said = Command::new(jdk_tool("javac"))
+        .arg("-version")
+        .output()
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr))
+        .unwrap_or_default();
+    let feature = said
+        .split_whitespace()
+        .nth(1)
+        .and_then(|version| version.split('.').next()?.parse::<u32>().ok());
+    if feature.is_none_or(|feature| feature < 22) || Command::new("node").arg("--version").output().is_err() {
         eprintln!(
             "skipping the Java starter's run: packing the SDK needs Node and JDK 22 or newer ({})",
             said.trim()
         );
-        return None;
+        return false;
     }
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let packed = tempfile::tempdir().unwrap();
-    let packing = Command::new("node")
-        .arg(checkout.join("packages/extractors/sdk-java/scripts/release-asset.mjs"))
-        .arg(packed.path())
+    let published = Command::new("node")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/scripts/publish.mjs"))
+        .args(["--only", "sdk"])
         .output()
         .unwrap();
     assert!(
-        packing.status.success(),
-        "packing the SDK failed: {}",
-        String::from_utf8_lossy(&packing.stderr)
+        published.status.success(),
+        "publishing the SDK failed: {}",
+        String::from_utf8_lossy(&published.stderr)
     );
-    let zip = fs::read_to_string(packed.path().join("asset-name")).unwrap();
-    let repository = tempfile::tempdir().unwrap();
-    let unzipped = Command::new("jar")
-        .args(["--extract", "--file"])
-        .arg(packed.path().join(zip.trim()))
-        .current_dir(repository.path())
-        .status()
-        .unwrap();
-    assert!(unzipped.success());
-    Some(repository)
+    true
+}
+
+/// The `bin` directory of the JDK 17 setup-java installed beside a newer default (`JAVA_HOME_17_X64` or
+/// `JAVA_HOME_17_ARM64`), so the starter runs on the SDK's floor wherever CI has one.
+fn java_17_bin() -> Option<std::path::PathBuf> {
+    ["JAVA_HOME_17_X64", "JAVA_HOME_17_ARM64"]
+        .into_iter()
+        .find_map(std::env::var_os)
+        .map(|home| Path::new(&home).join("bin"))
 }
 
 #[test]
@@ -5621,15 +5633,13 @@ fn the_java_starter_runs_as_scaffolded() {
     let repo = repository(Some("pom.xml"));
     let root = repo.path();
     git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
-    let version = env!("CARGO_PKG_VERSION");
-    let jar = format!(".github/projections/layout/lib/projections-extractor-{version}.jar");
-    // pom.xml selects Java. Without a local jar, init writes the starter and says how to fetch the jar.
-    let said = succeed(
+    // pom.xml selects Java. The starter is one file: the CLI puts the SDK on its class path, so nothing of it is
+    // copied into the repository.
+    succeed(
         crate::support::projections()
             .args(["init", "layout", "--no-skill"])
             .current_dir(root)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
-            .env_remove("PROJECTIONS_JAVA_PACKAGES")
             .output()
             .unwrap(),
     );
@@ -5639,45 +5649,44 @@ fn the_java_starter_runs_as_scaffolded() {
         json!([
             "java",
             "--enable-native-access=ALL-UNNAMED",
-            "-cp",
-            jar,
             ".github/projections/layout/Extract.java"
         ])
     );
-    // The jar comes from the definition's revision on both sides of a comparison, with the starter.
     assert_eq!(
         definition["extractor"]["sources"],
-        json!([".github/projections/layout/Extract.java", jar])
+        json!([".github/projections/layout/Extract.java"])
     );
-    assert!(!root.join(&jar).exists());
-    assert!(
-        said.contains(&format!("projections-extractor-{version}.jar")) && said.contains("PROJECTIONS_JAVA_PACKAGES"),
-        "{said}"
-    );
-    if Command::new("java").arg("-version").output().is_err() {
-        eprintln!("skipping the Java starter's run: java is not on PATH");
+    let mut written: Vec<String> = fs::read_dir(root.join(".github/projections/layout"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(written, ["Extract.java", "projection.json"]);
+    let starter = fs::read_to_string(root.join(".github/projections/layout/Extract.java")).unwrap();
+    assert!(starter.contains("Extractor.run(") && !starter.contains("{{"), "{starter}");
+    if !Command::new("java")
+        .arg("-version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+    {
+        eprintln!("skipping the Java starter's run: no java on PATH runs");
         return;
     }
-    let Some(packages) = java_sdk_repository() else {
+    if !java_sdk_published() {
         return;
-    };
-    // With the unzipped release in PROJECTIONS_JAVA_PACKAGES, init copies the jar beside the starter, which the
-    // starter's .gitignore keeps even in a repository that ignores jars and lib/ (as Java builds often do).
-    fs::write(root.join(".gitignore"), "*.jar\nlib/\n").unwrap();
-    let copied = crate::support::projections()
-        .args(["init", "copied", "--language", "java", "--no-skill"])
+    }
+    let mut show = crate::support::projections();
+    show.args(["show", "-p", "layout", "--trust", "--json"])
         .current_dir(root)
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("PROJECTIONS_JAVA_PACKAGES", packages.path())
-        .output()
-        .unwrap();
-    let said = succeed(copied);
-    assert!(!said.contains("curl"), "{said}");
-    assert!(
-        root.join(format!(".github/projections/copied/lib/projections-extractor-{version}.jar"))
-            .is_file()
-    );
-    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "copied", "--trust", "--json"]))).unwrap();
+        .env("GIT_CONFIG_GLOBAL", "/dev/null");
+    if let Some(bin) = java_17_bin() {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        show.env(
+            "PATH",
+            std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path))).unwrap(),
+        );
+    }
+    let saved: Value = serde_json::from_str(&succeed(show.output().unwrap())).unwrap();
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
     assert_eq!(
         saved["extraction"]["entities"][0]["data"]["extensions"],

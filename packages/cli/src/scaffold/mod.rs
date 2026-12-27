@@ -29,10 +29,8 @@ use parts::Draft;
 use write::creatable;
 pub(crate) use write::create;
 
-pub use java_sdk::{JAVA_PACKAGES_VARIABLE, JavaSdk};
 pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
 
-mod java_sdk;
 mod matching_sdk;
 mod package;
 mod parts;
@@ -73,7 +71,7 @@ const COMPILED_STARTER_TIMEOUT_MS: u64 = 120_000;
 pub enum Language {
     Node,
     Python,
-    /// A Java program run by Java's source launcher against the Java extractor SDK's jar beside it.
+    /// A Java program run by Java's source launcher, with the Java extractor SDK the runner puts on its class path.
     Java,
     Go,
     /// A Swift script, which speaks the extractor protocol itself: Swift has no extractor SDK yet.
@@ -95,7 +93,7 @@ impl Language {
             Self::Node => json!(["node", program]),
             Self::Python => json!(["python3", program]),
             // The JDK warns once that the SDK's Java 22 classes call the operating system: the flag says it may.
-            Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", "-cp", java_jar(program), program]),
+            Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", program]),
             Self::Go => json!(["go", "run", program]),
             Self::Swift => json!(["swift", program]),
         }
@@ -128,16 +126,6 @@ impl Language {
             Self::Go => EXTRACT_GO,
             Self::Swift => EXTRACT_SWIFT,
         }
-    }
-}
-
-/// The SDK jar a Java starter at `program` runs against: `lib/projections-extractor-<version>.jar` beside it.
-fn java_jar(program: &str) -> String {
-    let directory = program.rsplit_once('/').map_or("", |(directory, _)| directory);
-    let jar = java_sdk::jar_name(VERSION);
-    match directory {
-        "" => format!("{}/{jar}", java_sdk::LIB_DIRECTORY),
-        directory => format!("{directory}/{}/{jar}", java_sdk::LIB_DIRECTORY),
     }
 }
 
@@ -183,8 +171,6 @@ pub struct Report {
     /// The custom renderer package directory, when one was created.
     pub renderer: Option<String>,
     pub renderer_package: PackageSource,
-    /// Where a Java starter's SDK jar came from, when init scaffolded one.
-    pub java_sdk: Option<JavaSdk>,
     /// Where the agent skill was written, linked or kept; `None` with `--no-skill`.
     pub skill: Option<crate::skill::install::Installed>,
 }
@@ -389,7 +375,6 @@ pub fn init(options: Options) -> Result<Report> {
         definition,
         files: Vec::new(),
         copies: Vec::new(),
-        java_sdk: None,
     };
     if let Some(extractor) = options.extractor.or_else(|| (!existing).then_some(Extractor::Starter(None))) {
         draft.extractor(extractor)?;
@@ -409,13 +394,8 @@ pub fn init(options: Options) -> Result<Report> {
         draft.comparator();
     }
     let Draft {
-        definition,
-        files,
-        copies,
-        java_sdk,
-        ..
+        definition, files, copies, ..
     } = draft;
-    report.java_sdk = java_sdk;
 
     artifact::validate_definition(&definition).context("The scaffolded definition is invalid")?;
 

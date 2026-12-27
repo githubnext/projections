@@ -308,7 +308,8 @@ try {
     proved.python = true
   }
 
-  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build.
+  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build; and
+  // the Java starter, run with the embedded Java extractor SDK.
   const javaDirectory = await toolDirectory('java')
   const javaRelease = javaDirectory && javaFeature(javaDirectory)
   if (!javaDirectory) skip('java', 'java is not on PATH')
@@ -326,6 +327,14 @@ try {
     const result = run(['show', '-p', 'spring', '--trust', '--json'], {status: 1, extra: [javaDirectory]})
     assert.match(result.stderr, /No Gradle or Maven build was found in the project directory/u)
     assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-spring-di.jar')))
+    // The Java starter: Java's source launcher runs Extract.java with the embedded SDK's jar on its class path.
+    run(['init', 'java-starter', '--language', 'java', '--no-skill'], {extra: [javaDirectory]})
+    commit('Java starter')
+    const starter = json(['show', '-p', 'java-starter', '--trust', '--json'], {extra: [javaDirectory]})
+    assert.ok(
+      starter.extraction.entities.some(entity => entity.id === 'directory:spring'),
+      JSON.stringify(starter.extraction.entities),
+    )
     proved.java = true
   }
 

@@ -24,10 +24,9 @@
 // definition) in the examined revision. The definition's paths and inputs are
 // relative to it; so are evidence paths.
 //
-// The SDK is lib/projections-extractor-{{version}}.jar beside this file, from
-// the Projections release with the CLI's version. Commit it with the
-// projection: it is one of the extractor's sources, which come from the
-// definition's revision on both sides of a comparison.
+// The Java extractor SDK (com.githubnext.projections.extractor) comes with the
+// Projections CLI, which puts it on this program's class path: nothing of it
+// needs to be in this repository. Run with Java 17 or newer.
 
 import com.githubnext.projections.extractor.Extractor;
 import com.githubnext.projections.extractor.Graph;
@@ -97,7 +96,7 @@ public final class Extract {
     }
 
     public static void main(String[] args) {
-        Extractor.main(request -> {
+        Extractor.run(request -> {
             Context context = new Context(request);
             new Pipeline<>(READ, DRAW).run(context);
             // In the general graph/v0 schema; a closer one fits better once you know what this projection shows.

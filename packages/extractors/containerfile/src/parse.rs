@@ -2,7 +2,7 @@
 //! Nothing runs: variables are expanded only from the defaults the file itself declares (`ARG`, `ENV`), and one it
 //! declares none for stays as written.
 
-use crate::expand::{Expander, MAX_EXPANDED, Scope, expand_within};
+use crate::expand::{Budget, Expander, Scope, expand_within};
 use crate::model::{BuildStage, Containerfile, Flag, FromInstruction, ImageReference, Instruction, Variable};
 use crate::shell;
 use anyhow::{Result, anyhow};
@@ -41,6 +41,7 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
         path: path.to_owned(),
         ..Containerfile::default()
     };
+    let budget = Budget::new();
     let mut globals = Scope::new();
     let mut scope = Scope::new();
     let mut cursor = root.walk();
@@ -49,9 +50,9 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
             "comment" => {}
             "from_instruction" => {
                 scope = Scope::new();
-                let (from, spent) = from(node, text, &globals);
-                if spent {
-                    file.skipped.push(too_long("FROM", from.line));
+                let (from, spent) = from(node, text, &globals, &budget);
+                if let Some(why) = spent {
+                    file.skipped.push(too_long("FROM", from.line, &why));
                 }
                 let name = node.child_by_field_name("as").map(|alias| source(alias, text).to_owned());
                 let index = file.stages.len();
@@ -66,24 +67,24 @@ pub fn parse(path: &str, text: &str) -> Result<Containerfile> {
                 let Some(stage) = file.stages.last_mut() else {
                     // Before the first FROM, only ARG may come: what it declares is in scope for FROM.
                     if kind == "arg_instruction" {
-                        let instruction = instruction(node, text, escape, &globals, &mut file.skipped);
+                        let instruction = instruction(node, text, escape, &globals, &budget, &mut file.skipped);
                         declare(&mut globals, &instruction.variables, None);
                         file.global_args.extend(instruction.variables);
                     }
                     continue;
                 };
-                let mut instruction = instruction(node, text, escape, &scope, &mut file.skipped);
+                let mut instruction = instruction(node, text, escape, &scope, &budget, &mut file.skipped);
                 match instruction.keyword.as_str() {
                     "ARG" => declare(&mut scope, &instruction.variables, Some(&globals)),
                     "ENV" => declare(&mut scope, &instruction.variables, None),
                     "RUN" => {
                         let script = run_script(node, text, escape);
-                        let expander = Expander::new(&scope);
+                        let expander = Expander::new(&scope, &budget);
                         let expand = |word: &str| expander.expand(word).0;
-                        match shell::pipelines(&script, &expand) {
-                            Ok(_) if expander.spent() => file.skipped.push(too_long("RUN", instruction.line)),
-                            Ok(pipelines) => instruction.run = pipelines,
-                            Err(why) => file.skipped.push(format!("the RUN on line {}, {why}", instruction.line)),
+                        match (shell::pipelines(&script, &expand), expander.spent()) {
+                            (Ok(_), Some(why)) => file.skipped.push(too_long("RUN", instruction.line, &why)),
+                            (Ok(pipelines), None) => instruction.run = pipelines,
+                            (Err(why), _) => file.skipped.push(format!("the RUN on line {}, {why}", instruction.line)),
                         }
                     }
                     _ => {}
@@ -124,28 +125,31 @@ fn source<'t>(node: Node<'_>, text: &'t str) -> &'t str {
     &text[node.byte_range()]
 }
 
-/// The skipped note of the instruction `keyword` on `line`, whose variables expand past [`MAX_EXPANDED`] bytes.
-fn too_long(keyword: &str, line: usize) -> String {
-    format!("the {keyword} on line {line}, whose variables expand past {MAX_EXPANDED} bytes")
+/// The skipped note of the instruction `keyword` on `line`, whose expansions are incomplete for the reason `why`
+/// gives ([`Expander::spent`]).
+fn too_long(keyword: &str, line: usize, why: &str) -> String {
+    format!("the {keyword} on line {line}, {why}")
 }
 
-/// A `FROM`: its image, with the global `ARG`s expanded, its platform and line; and whether its expansion went past
-/// [`MAX_EXPANDED`] bytes, when its image is read with none of them expanded.
-fn from(node: Node<'_>, text: &str, globals: &Scope) -> (FromInstruction, bool) {
+/// A `FROM`: its image, with the global `ARG`s expanded, its platform and line; and, when its expansion went past a
+/// limit, why, its image then read with none of them expanded.
+fn from(node: Node<'_>, text: &str, globals: &Scope, budget: &Budget) -> (FromInstruction, Option<String>) {
     let mut cursor = node.walk();
     let mut from = FromInstruction {
         line: node.start_position().row + 1,
         ..FromInstruction::default()
     };
-    let mut spent = false;
+    let mut spent = None;
     for child in node.named_children(&mut cursor) {
         match child.kind() {
             "image_spec" => {
                 from.written = source(child, text).to_owned();
-                let (expanded, unresolved) = expand_within(&from.written, globals, MAX_EXPANDED).unwrap_or_else(|| {
-                    spent = true;
-                    expand_within(&from.written, &Scope::new(), usize::MAX).unwrap_or_default()
-                });
+                let expander = Expander::new(globals, budget);
+                let (mut expanded, mut unresolved) = expander.expand(&from.written);
+                spent = expander.spent();
+                if spent.is_some() {
+                    (expanded, unresolved) = expand_within(&from.written, &Scope::new(), usize::MAX).unwrap_or_default();
+                }
                 from.image = ImageReference::parse(&expanded, unresolved);
             }
             "param" => {
@@ -176,10 +180,10 @@ fn flag(written: &str) -> Flag {
 }
 
 /// An instruction after `FROM`, with its flags, arguments and declared variables; a `RUN`'s commands are read apart.
-/// One whose expansions go past [`MAX_EXPANDED`] bytes is noted in `skipped` and kept without arguments, its variables
+/// One whose expansions go past a limit ([`Expander::spent`]) is noted in `skipped` and kept without arguments, its variables
 /// declared without values.
-fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope, skipped: &mut Vec<String>) -> Instruction {
-    let expander = Expander::new(scope);
+fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope, budget: &Budget, skipped: &mut Vec<String>) -> Instruction {
+    let expander = Expander::new(scope, budget);
     let expand = |text: &str| expander.expand(text).0;
     let keyword = node.kind().trim_end_matches("_instruction").to_ascii_uppercase();
     let whole = joined(source(node, text), escape);
@@ -215,8 +219,8 @@ fn instruction(node: Node<'_>, text: &str, escape: char, scope: &Scope, skipped:
             _ => {}
         }
     }
-    if expander.spent() {
-        skipped.push(too_long(&instruction.keyword, instruction.line));
+    if let Some(why) = expander.spent() {
+        skipped.push(too_long(&instruction.keyword, instruction.line, &why));
         instruction.arguments.clear();
         for variable in &mut instruction.variables {
             variable.value = None;

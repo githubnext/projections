@@ -122,9 +122,9 @@ tag or a dropped digest is a change to that relationship.
 - Layers and sizes aren't shown: they need the registry.
 - A `RUN` the shell parser can't read, longer than 64 KiB, or whose brackets
   nest more than 64 deep, is skipped, and so is an instruction whose variables
-  expand past 64 KiB. Skipped instructions and files are named by their line,
-  never quoted, since a script may hold a secret
-  ([decision 0055](../../../.decisions/0055-shell-text-as-data.md)).
+  expand past 64 KiB, or past 4 MiB added across its file. Skipped instructions
+  and files are named by their line, never quoted, since a script may hold a
+  secret ([decision 0055](../../../.decisions/0055-shell-text-as-data.md)).
 - A file the grammar rejects is left out, and the rest are still read: a warning
   names the file and the first line rejected. Each thing skipped is a warning,
   which the saved extraction lists among its limitations.

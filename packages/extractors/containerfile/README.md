@@ -37,7 +37,8 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
 - **Variables** are expanded only from the defaults `ARG` and `ENV` declare in
   the file. One without a default stays as written (`${BASE}`), and an image
   reference lists it in `unresolved`. What one instruction's expansions give is
-  at most `MAX_EXPANDED` (64 KiB); past it, the instruction is skipped.
+  at most `MAX_EXPANDED` (64 KiB), and what a whole file's add to their text
+  at most `MAX_FILE_EXPANDED` (4 MiB); past either, the instruction is skipped.
 - **Nothing runs and nothing is fetched**: every stage is a pure function of the
   files read once by the loader (`collect`), and the extraction is `pure`.
 - **`RUN` text is data**, as

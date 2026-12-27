@@ -1,7 +1,7 @@
 //! Hostile text costs a skipped instruction, named by its line, never memory or time: variable expansion and the
 //! script given to the shell parser are bounded.
 
-use projections_extractor_containerfile::{MAX_EXPANDED, Options, defaults, extract, parse};
+use projections_extractor_containerfile::{MAX_EXPANDED, MAX_FILE_EXPANDED, Options, defaults, extract, parse};
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
@@ -60,4 +60,28 @@ fn a_run_longer_than_the_parser_is_given_is_skipped_by_its_line() {
     );
     let text = extraction.to_string();
     assert!(!text.contains("apk/jq") && text.contains("apk/curl"), "{text}");
+}
+
+#[test]
+fn a_long_value_copied_line_after_line_is_skipped_past_the_file_limit() {
+    let mut text = String::from("FROM alpine:3.20\nARG A=fixture-secret-0123456789\n");
+    for _ in 0..11 {
+        text.push_str("ARG A=\"${A}${A}\"\n");
+    }
+    // Each line adds 60 KiB; 200 of them would hold 12 MiB.
+    for n in 0..200 {
+        text.push_str(&format!("ENV B{n}=$A\n"));
+    }
+    text.push_str("RUN apk add curl\n");
+    let started = Instant::now();
+    let extraction = extraction(&text);
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    let limitations = limitations(&extraction);
+    let past = format!("whose variables expand past the {MAX_FILE_EXPANDED} bytes a file's may expand to in all");
+    let skipped: Vec<&String> = limitations.iter().filter(|note| note.contains(&past)).collect();
+    assert!(skipped.first().is_some_and(|note| note.starts_with("Skipped the ENV on line ")), "{limitations:#?}");
+    assert!(limitations.iter().any(|note| note.starts_with("Skipped ") && note.ends_with(" more.")), "{limitations:#?}");
+    let text = extraction.to_string();
+    assert!(!text.contains("fixture-secret"), "never quoted");
+    assert!(text.contains("package:Dockerfile#alpine/apk/curl"), "what adds nothing still reads");
 }

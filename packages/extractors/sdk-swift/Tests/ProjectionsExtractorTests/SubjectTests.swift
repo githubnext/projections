@@ -16,6 +16,12 @@ import Testing
         return (try Request(data: request(root: root.path, extra: extra)), root)
     }
 
+    @Test func trimsAnAnchorsPrefixByBytes() throws {
+        let (request, root) = try revision(["\u{301}file.swift"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try request.subjectExists("./\u{301}file.swift"))
+    }
+
     @Test func listsFilesInByteOrderAndTellsCanonicallyEquivalentNamesApart() throws {
         let (request, root) = try revision(["b.txt", "a/\u{E9}.txt", "A.txt"])
         defer { try? FileManager.default.removeItem(at: root) }

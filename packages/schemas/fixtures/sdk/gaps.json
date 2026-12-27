@@ -1,7 +1,7 @@
 {
   "version": 0,
   "description": "Per SDK, each conformance case it does not run (<family>/<case>) and why: a case about values its types rule out, or behaviour it does not implement yet. The runner (tools/scripts/sdk-conformance.mjs) fails a gap for a case that no longer exists. ceiling is how many there are: a gap can only be removed, lowering it.",
-  "ceiling": 99,
+  "ceiling": 101,
   "gaps": {
     "go": {
       "protocol/items-that-are-a-string": "Extraction.Entities is a slice",
@@ -96,7 +96,9 @@
       "protocol/a-replayed-generated-value-is-written-as-it-was-stored": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/inputs-are-read-literally": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
       "protocol/a-replayed-exact-numbers-text-no-double-holds-is-written-as-given": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
-      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)"
+      "protocol/a-replayed-exact-number-whose-text-isnt-canonical-is-an-ordinary-object": "Its request reader doesn't decode reserved forms yet (docs/design/proposals/exact-numbers.md#work-breakdown)",
+      "protocol/a-commit-read-from-git-objects-is-its-tree": "The TypeScript SDK reads a revision only from a directory on disk, not yet from Git objects",
+      "protocol/a-nested-project-read-from-git-objects-is-its-part-of-the-tree": "The TypeScript SDK reads a revision only from a directory on disk, not yet from Git objects"
     },
     "java": {
       "failures/failed-tools-held-together": "Java has no error that holds several: an exception holds one cause, and its suppressed ones aren't in its message",

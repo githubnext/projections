@@ -161,13 +161,14 @@ The extraction `result()` writes, without writing it: `protocolVersion` and `sch
 in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
 (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
 checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
-the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
-exists, which fails if there are items, else `present`.
+`presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+`present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+`absent`: once one exists, those checked beside it aren't missing.
 
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -178,6 +179,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -198,6 +200,7 @@ What an extraction holds, for `extraction()` and `result()`.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
 | `relationships` | `readonly relationships?: Items<Relationship> \| undefined` |  |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
@@ -207,7 +210,7 @@ What an extraction holds, for `extraction()` and `result()`.
 ### `ExtractorRequest`
 
 ```ts
-interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; }, "projection" | "repository">
+interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; result?: { file: string; maxBytes: number; }; }, "projection" | "repository">
 ```
 
 The document an extractor receives on stdin.
@@ -220,6 +223,7 @@ The document an extractor receives on stdin.
 | `projection` | `projection: { definition: Definition; id: string }` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
+| `result` | `result?: { file: string; maxBytes: number; }` |  |
 
 ### `fail`
 
@@ -288,6 +292,16 @@ type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly 
 ```
 
 JSON values, as an extraction holds them.
+
+### `log`
+
+```ts
+log(...args: Array<unknown>): void
+```
+
+Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+shown with the projection is `warn()`'s, which reports it in the extraction.
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -362,6 +376,16 @@ Immutable, ordered named stages.
 | `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
 | `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
+
+### `Presentation`
+
+```ts
+type Presentation = Presentation
+```
+
+A presentation declaration, one of an extraction's `presentation`: a top-level `data` field the extractor supplies in
+its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in it
+on a matched item is never a change when it is presentation for both versions.
 
 ### `PROTOCOL_VERSION`
 
@@ -447,8 +471,8 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 | `requireTrust` | `requireTrust(): void` | Fails unless the run is trusted (`--trust`): call it immediately before running ecosystem tools or repository code. |
 | `root` | `readonly root: string` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `run` | `run(tool: string, args?: ReadonlyArray<string>, options?: ToolOptions): ToolOutput` | Runs `tool` (a path, or a name found on `PATH`) with `args`, each passed as it is, never through a shell, and waits for it: after checking trust (unless `requireTrust` is `false`), in the project's directory unless `cwd` names another, with {@link Request.toolEnvironment} of the definition's grants and `environment` over them, and stdout bounded by {@link Request.maxToolOutput}. When it fails it throws a `ToolError` (`ToolNotStartedError`, `ToolFailedError`, `ToolOutputTooLargeError`), which a failure's summary says only in the SDK's words, led by your `purpose`: `request.run('npm', ['ls', '--json'], {purpose: 'Reading the packages'})`. |
-| `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose absence leaves the subject in place this way. |
-| `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subjectExists` | `subjectExists(path: string): boolean` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in place this way. |
+| `subjectMatches` | `subjectMatches(pattern: string): boolean` | `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `toJSON` | `toJSON(): ExtractorRequest` | The request's JSON object. |
 | `toolEnvironment` | `toolEnvironment(names?: ReadonlyArray<string>): Record<string, string>` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
 | `trusted` | `readonly trusted: boolean` | Whether the run is trusted (`--trust`). |
@@ -459,7 +483,7 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 result(fields?: ExtractionFields): Extraction
 ```
 
-Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
 is written as it is), with the warnings `warn()` reported
 beside it. Call it once, with everything. A value
 JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.

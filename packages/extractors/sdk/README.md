@@ -6,10 +6,13 @@ description: The Rust library for writing extractors
 
 `projections-extractor-sdk` is the Rust library for writing a Projections
 [extractor](../../../docs/contracts/extractors.md): a process that reads one
-extractor request on stdin and writes one extraction on stdout. Every built-in
-extractor is written with it and depends on nothing else from Projections, so
-the built-ins use exactly what a third-party extractor can. The SDKs for other
-languages share its concepts
+extractor request on stdin and
+[publishes](../../../docs/contracts/extractor-result.md) one extraction to the
+file the request names, so stdout is free for any output (write diagnostics to
+stderr, the run's log, with `eprintln!`). Every built-in extractor is written
+with it and depends on nothing else from Projections, so the built-ins use
+exactly what a third-party extractor can. The SDKs for other languages share its
+concepts
 ([SDK consistency](../../../docs/contracts/extractors.md#sdk-consistency)). No
 SDK is required: an extractor can be written in any language.
 
@@ -28,7 +31,7 @@ use projections_extractor_sdk::{Context, extraction, key, read_source, relations
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_sdk::main("flags", |cx: &Context| {
+    projections_extractor_sdk::run("flags", |cx: &Context| {
         let mut entities = vec![];
         let mut relationships = vec![];
         for file in cx.files()?.iter().filter(|file| file.ends_with("flags.txt")) {
@@ -61,7 +64,7 @@ example with tests.
 
 ## What it provides
 
-- `main` and `serve` run the extractor process: read the request, call your
+- `run` and `serve` run the extractor process: read the request, call your
   function, write its extraction, or its error first and then diagnostics on
   stderr with a nonzero exit.
 - `Context`, one invocation built from the request and this process:
@@ -120,14 +123,20 @@ example with tests.
   `run_reporting` leaves out the generic installation advice and `run_json`
   parses its stdout. A failure's summary leads with the `purpose`, which you
   keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. The positional `execute`, `execute_reporting`, `run` and `Context::run`
-  are deprecated and run through it.
+  own. The positional `execute`, `execute_reporting` and `Context::run` are
+  deprecated and run through it.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;
   `numbers::parse` reads a document's JSON with every integer exact instead, and
   `numbers::string` and `numbers::text` read what it parsed as the document
   wrote it.
+- `open_beneath`, `read_beneath`, `read_link_beneath` and `link_beneath`: open a
+  file (or read a link's target) below a root, each directory opened relative to
+  the one before it, so a link at any component is refused at the open itself,
+  even one swapped in after the path was checked. `link_beneath` also says which
+  link it read (on Unix), so a caller can tell it's the one it inspected.
+  `read_source` and the context's reads use them.
 - `extraction`, `relationship`, `key`, `stable`, `exported` and friends: build
   extractions with stable, escaped identities; `normalize_extraction` checks and
   normalizes an extraction your data holds, such as a fixture, and `review` is
@@ -164,13 +173,6 @@ example with tests.
   may use either.
 - `Scratch::temporary`: a private build directory in the system's temporary
   directory, removed on drop.
-- With the `hooks` feature, `hooks`: CEL hooks for an extractor's conventions,
-  on the rules interpreter that runs comparator files, linked natively.
-  `hooks::Environment::compile` checks a hook against the declared types of what
-  it sees, and `Hook::evaluate` runs it under a cost budget. A hook can call
-  CEL's functions, the standard library's pure ones and helpers you declare, and
-  nothing that reads files, runs programs or reaches the network. It needs Rust
-  1.86.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, and `golden` compares JSON with a
   golden file. `Context::with_tools`, `with_environment` and `with_files`

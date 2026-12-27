@@ -428,11 +428,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead.
-It's what bounds a built-in's [conventions](../contracts/conventions.md): their
-CEL hooks run in that process, where a cost budget bounds the work they do and
-this ceiling bounds the memory. A custom extractor isn't measured: it relies on
-its own limits.
+.NET or Node helpers some built-ins run, which their timeout bounds instead. A
+custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the

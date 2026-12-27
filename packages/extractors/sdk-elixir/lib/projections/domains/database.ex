@@ -78,7 +78,7 @@ defmodule Projections.Domains.Database do
       fields: [
         {:type, "type", :value},
         {:table, "table", :value},
-        {:columns, "columns", :value}
+        {:columns, "columns", {:list, :value}}
       ]
 
     @type t :: %__MODULE__{
@@ -102,7 +102,7 @@ defmodule Projections.Domains.Database do
     use Projections.Record,
       fields: [
         {:table, "table", :value},
-        {:columns, "columns", :value}
+        {:columns, "columns", {:list, :value}}
       ]
 
     @type t :: %__MODULE__{
@@ -126,8 +126,8 @@ defmodule Projections.Domains.Database do
 
     use Projections.Record,
       fields: [
-        {:columns, "columns", :value},
-        {:principal_columns, "principalColumns", :value}
+        {:columns, "columns", {:list, :value}},
+        {:principal_columns, "principalColumns", {:list, :value}}
       ]
 
     @type t :: %__MODULE__{

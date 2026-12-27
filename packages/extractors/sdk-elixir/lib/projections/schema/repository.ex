@@ -49,9 +49,9 @@ defmodule Projections.Schema.Repository do
       {:revision, "revision", Projections.Schema.Revision},
       {:project, "project", :value},
       {:checkout, "checkout", :value},
-      {:scope, "scope", :value},
-      {:declared_scope, "declaredScope", :value},
-      {:build_outputs, "buildOutputs", :value},
+      {:scope, "scope", {:list, :value}},
+      {:declared_scope, "declaredScope", {:list, :value}},
+      {:build_outputs, "buildOutputs", {:list, :value}},
       {:files, "files", Projections.Schema.FileList},
       {:link_free, "linkFree", Projections.Schema.LinkFreeCopy}
     ],

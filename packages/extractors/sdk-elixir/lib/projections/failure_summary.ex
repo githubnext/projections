@@ -168,12 +168,16 @@ defmodule Projections.FailureSummary do
     Exception.format_banner(kind, value)
   rescue
     _ -> ""
+  catch
+    _, _ -> ""
   end
 
   def message_of(error) do
     Exception.message(error)
   rescue
     _ -> ""
+  catch
+    _, _ -> ""
   end
 
   @doc false

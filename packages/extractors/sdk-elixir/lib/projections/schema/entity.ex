@@ -30,7 +30,7 @@ defmodule Projections.Schema.Entity do
       {:label_format, "labelFormat", :value},
       {:label_parts, "labelParts", {:list, Projections.Schema.LabelPart}},
       {:data, "data", :value},
-      {:previous_ids, "previousIds", :value},
+      {:previous_ids, "previousIds", {:list, :value}},
       {:evidence, "evidence", {:list, Projections.Schema.Evidence}},
       {:confidence, "confidence", :value}
     ],

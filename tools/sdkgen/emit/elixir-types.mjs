@@ -30,7 +30,7 @@ function codec(type, space, records) {
       return records.has(type.name) ? moduleOf(space, type.name) : ':value'
     case 'array': {
       const items = codec(type.items, space, records)
-      return items === ':value' ? ':value' : `{:list, ${items}}`
+      return `{:list, ${items}}`
     }
     case 'map': {
       const values = codec(type.values, space, records)

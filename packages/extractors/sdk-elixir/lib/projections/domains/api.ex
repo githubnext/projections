@@ -113,11 +113,11 @@ defmodule Projections.Domains.Api do
         {:underlying, "underlying", :value},
         {:source, "source", :value},
         {:access, "access", Projections.Domains.Api.Access},
-        {:attributes, "attributes", :value},
+        {:attributes, "attributes", {:list, :value}},
         {:signatures, "signatures", {:list, Projections.Domains.Api.Signature}},
         {:type_parameters, "typeParameters", {:list, Projections.Domains.Api.TypeParameter}},
         {:supertypes, "supertypes", {:list, Projections.Domains.Api.Supertype}},
-        {:constraints, "constraints", :value},
+        {:constraints, "constraints", {:list, :value}},
         {:printed, "printed", :value},
         {:native, "native", :value}
       ],
@@ -254,7 +254,7 @@ defmodule Projections.Domains.Api do
       fields: [
         {:parameters, "parameters", {:list, Projections.Domains.Api.Parameter}},
         {:returns, "returns", Projections.Domains.Api.TypeRef},
-        {:return_attributes, "returnAttributes", :value},
+        {:return_attributes, "returnAttributes", {:list, :value}},
         {:type_parameters, "typeParameters", {:list, Projections.Domains.Api.TypeParameter}}
       ],
       required: [:parameters, :returns]
@@ -294,7 +294,7 @@ defmodule Projections.Domains.Api do
         {:variadic, "variadic", :value},
         {:default, "default", :value},
         {:passing, "passing", :value},
-        {:attributes, "attributes", :value}
+        {:attributes, "attributes", {:list, :value}}
       ],
       required: [:name, :type, :optional, :variadic, :passing]
 
@@ -326,7 +326,7 @@ defmodule Projections.Domains.Api do
     use Projections.Record,
       fields: [
         {:name, "name", :value},
-        {:constraints, "constraints", :value},
+        {:constraints, "constraints", {:list, :value}},
         {:default, "default", :value},
         {:type, "type", :value}
       ],

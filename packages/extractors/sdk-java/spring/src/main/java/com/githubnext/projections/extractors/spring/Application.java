@@ -4,6 +4,7 @@ import com.githubnext.projections.extractor.Diagnostic;
 import com.githubnext.projections.extractor.Extractor;
 import com.githubnext.projections.extractor.ExtractorFailedException;
 import com.githubnext.projections.extractor.ExtractorInputException;
+import com.githubnext.projections.extractor.RepositoryPaths;
 import com.githubnext.projections.extractor.Request;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -61,7 +62,7 @@ public record Application(Path project, BuildTool build, String mainClass, Map<S
             SpringDiOptions.mainClassName(options.mainClass());
         }
         SpringDiOptions.checkProperties(options.properties(), options.profiles());
-        if (!request.subjectExists(project)) {
+        if (!request.subjectExists(anchor(project))) {
             return null;
         }
         Path directory;
@@ -79,6 +80,25 @@ public record Application(Path project, BuildTool build, String mainClass, Map<S
                     "The project directory has no build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts or pom.xml"));
         }
         return new Application(directory, build, options.mainClass(), options.effectiveProperties());
+    }
+
+    /**
+     * {@code project} as the revision's listing names it, {@code .} and empty segments dropped (and on Windows split at
+     * {@code \} too), as {@link Request#resolvePath} resolves it: {@code app/.} is {@code app}. A path the SDK refuses
+     * stays as given, for {@link Request#subjectExists} to say why.
+     */
+    private static String anchor(String project) {
+        String normalized;
+        try {
+            normalized = RepositoryPaths.normalize(project);
+        } catch (ExtractorInputException refused) {
+            return project;
+        }
+        if (normalized.isEmpty()) {
+            return ".";
+        } else {
+            return normalized;
+        }
     }
 
     /**

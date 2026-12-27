@@ -151,6 +151,19 @@ public final class OptionsTest {
     }
 
     @Test
+    void theProjectIsFoundHoweverItsPathIsSpelled() {
+        // The built-in finds the project on disk before it runs the program, which must find it too: else it extracts
+        // nothing.
+        Request request = Request.read(Fixtures.request(Json.parse("{}"), true));
+        Application app = Application.read(request, read("{\"project\":\"app\"}"));
+        assertTrue(app != null, "app");
+        for (String spelled : List.of("app/.", "./app/", "app//", "./app/./")) {
+            assertEqual(app, Application.read(request, read("{\"project\":" + Json.quote(spelled) + "}")));
+        }
+        assertEqual(null, Application.read(request, read("{\"project\":\"missing/.\"}")));
+    }
+
+    @Test
     void readingTheApplicationRejectsWhatTheInputsRejectBeforeItLooksForTheProject() {
         Request request = Request.read(Fixtures.request(Json.parse("{}"), true));
         Map<SpringDiOptions, String> given = Map.of(

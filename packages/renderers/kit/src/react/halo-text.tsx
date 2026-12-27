@@ -1,4 +1,4 @@
-import type {SVGProps} from 'react'
+import type {CSSProperties, SVGProps} from 'react'
 
 /** The class of `HaloText`'s first pass, its halo: the text's stroke alone (kit `text.css`). */
 export const haloTextHalo = 'pk-text-halo'
@@ -8,24 +8,47 @@ export const haloTextInk = 'pk-text-ink'
 const withClass = (className: string | undefined, pass: string) => (className ? `${className} ${pass}` : pass)
 
 /**
+ * Whether a prop makes the element it's on something to reach or name (focus, a role, an accessible name or state, an
+ * event handler): the letters keep those, and the halo, only drawn, never takes them.
+ */
+function reachable(name: string): boolean {
+  if (name === 'tabIndex' || name === 'role' || name === 'focusable') return true
+  else if (name.startsWith('aria-')) return true
+  else return /^on[A-Z]/u.test(name)
+}
+
+/** `props` without the ones that make an element reachable (`reachable`), for the halo. */
+const drawnOnly = (props: Record<string, unknown>) => Object.fromEntries(Object.entries(props).filter(([name]) => !reachable(name)))
+
+/**
  * SVG text on a halo: its stroke (the ground's color, in the caller's styles) under every letter, so the words read
  * over fills and break the lines they cross. `paint-order: stroke` can't do it: browsers paint stroke then fill per
  * run of glyphs, and along a `textPath`, or across `tspan`s, each glyph or span is a run of its own, so each one's halo
- * covers the edge of the letter before it. This draws the text twice instead, with the same props and children: a
- * copy with its stroke alone, hidden from assistive technology and never selected, then the text with its fill alone,
- * which keeps its `id` and is the one read. A `textPath` inside may refer to one path from both. An `opacity` fades the
- * two as one, in a group round them, so the halo never shows through the letters.
+ * covers the edge of the letter before it. This draws the text twice instead, with the same children: a copy with its
+ * stroke alone, hidden from assistive technology, never focused and never selected, then the text with its fill alone,
+ * which keeps its `id`, focus, role, accessible name and handlers, and is the one read. A `textPath` inside may refer
+ * to one path from both. An `opacity`, as a prop or in `style`, fades the two as one, in a group round them, so the
+ * halo never shows through the letters.
  */
-export function HaloText({children, className, id, opacity, ...props}: SVGProps<SVGTextElement>) {
+export function HaloText({children, className, id, opacity, style, ...props}: SVGProps<SVGTextElement>) {
+  const {opacity: styleOpacity, ...passStyle}: CSSProperties = style ?? {}
+  const shared = style === undefined ? props : {...props, style: passStyle}
   const passes = (
     <>
-      <text {...props} className={withClass(className, haloTextHalo)} aria-hidden="true">
+      <text {...drawnOnly(shared)} className={withClass(className, haloTextHalo)} aria-hidden="true">
         {children}
       </text>
-      <text {...props} id={id} className={withClass(className, haloTextInk)}>
+      <text {...shared} id={id} className={withClass(className, haloTextInk)}>
         {children}
       </text>
     </>
   )
-  return opacity === undefined ? passes : <g opacity={opacity}>{passes}</g>
+  if (opacity === undefined && styleOpacity === undefined) return passes
+  else {
+    return (
+      <g opacity={opacity} style={styleOpacity === undefined ? undefined : {opacity: styleOpacity}}>
+        {passes}
+      </g>
+    )
+  }
 }

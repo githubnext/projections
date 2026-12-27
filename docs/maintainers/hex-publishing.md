@@ -121,13 +121,22 @@ the account for each of them.
    a repository secret. Set the repository variable `HEX_PUBLISHING` to `key`
    (Settings → Secrets and variables → Actions → Variables), and run **Publish
    the Hex package** for the current release tag.
-4. **Add the workload identity.** On hex.pm, under the package's Settings →
+4. **Transfer it to the owner, if that's an organization.** The first publish
+   leaves the package owned by the key's account. Transfer it to the
+   organization from step 1 now (`mix hex.owner transfer`, or the package's
+   Settings → Owners), before the next step: a transfer removes the package's
+   workload identities.
+5. **Add the workload identity.** On hex.pm, under the package's Settings →
    Workload identities:
    - Repository owner: `githubnext`
    - Repositories: `projections`
    - Workflow: `publish-hex.yml` (the file name only, not `release.yml`)
    - Environment: `hex`
-5. **Switch to it.** Set `HEX_PUBLISHING` to `trusted`, delete the `hex`
+
+   An organization can instead add the same as one of its own workload
+   identities (role `write`, public packages: `githubnext_projections`).
+
+6. **Switch to it.** Set `HEX_PUBLISHING` to `trusted`, delete the `hex`
    environment's `HEX_API_KEY`, and revoke the key on hex.pm. Later releases
    publish on their own. Turning on
    [staged publishing](https://hex.pm/docs/publish#staged-publishing) for the

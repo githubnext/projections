@@ -1,6 +1,6 @@
 // The kit's words inside a renderer: the shell provides them, the renderer's replacements (`MountOptions.messages`)
 // applied, and every component reads them here.
-import {createContext, use} from 'react'
+import {createContext, use, type CSSProperties} from 'react'
 import {kitMessages, type KitMessageId, type KitMessages} from '../messages.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
 import {wideCharacterAdvance} from '../constants/react.js'
@@ -56,4 +56,15 @@ function longestStatusWord(messages: KitMessages): number {
  */
 export function statusWordsExtra(messages: KitMessages): number {
   return Math.max(0, longestStatusWord(messages) - longestStatusWord(kitMessages))
+}
+
+/**
+ * What the renderer's root says of its words for status cells: the room they keep beyond the English status words
+ * (`--pk-status-extra`, `statusWordsExtra`), and whether the renderer words the kit's words itself (`data-kit-words`),
+ * which a table's Change column widens for only so far (status.css).
+ */
+export function statusRoom(messages: KitMessages): {style?: CSSProperties & Record<'--pk-status-extra', string>; 'data-kit-words'?: 'own'} {
+  if (messages === kitMessages) return {}
+  const extra = statusWordsExtra(messages)
+  return {...(extra > 0 ? {style: {'--pk-status-extra': `${extra}ch`}} : {}), 'data-kit-words': 'own'}
 }

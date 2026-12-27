@@ -23,11 +23,12 @@ build, in order.
   tooling stays English. Producers emit structured messages
   `{id, args, English fallback}`, and the Engine and CLI never translate.
   Messages are MessageFormat 2 (MF2), formatted by `messageformat` until
-  browsers ship `Intl.MessageFormat`. Catalogs are separate files in one format.
-  A repository may reword built-in English. Interactive views follow the
-  browser's locale; shared artifacts take a `locale` input and a `--locale`
-  flag. English is the only official language, with per-message fallback. Fonts
-  and full right-to-left layout are open. Every slice below stays within it.
+  browsers ship `Intl.MessageFormat`. Catalogs are separate files in one format,
+  and a noun carries every grammatical form translation needs. A repository may
+  reword built-in English. Interactive views follow the browser's locale; shared
+  artifacts take a `locale` input and a `--locale` flag. English is the only
+  official language, with per-message fallback. Fonts and full right-to-left
+  layout are open. Every slice below stays within it.
 - [0012](../../../.decisions/0012-additive-schemas.md): every new field in a
   schema or the renderer protocol is additive, and the English text stays
   required beside it.
@@ -110,13 +111,16 @@ MF2 messages in `kitMessages`, each a whole sentence.
   misspelled argument fails to type-check.
 - A noun is an argument, not text spliced into English. The kit registers MF2
   functions of its own, under its own namespace as MF2 asks of custom functions:
-  `:kit:noun` picks a noun's form for a count by `Intl.PluralRules`, and
-  `:kit:gender` selects on its grammatical gender. `:kit:noun` also takes a
-  grammatical case (`case=accusative`), for languages whose noun changes with
-  its role in the sentence: German's closed fold says `1 unveränderter Kunde`,
-  but its Hide button `1 unveränderten Kunden ausblenden`. Until slice 3 gives
-  nouns more forms, a noun's `{singular, plural}` maps to CLDR's `one` and
-  `other`, in every case.
+  `:kit:noun` picks a noun's form for a count by `Intl.PluralRules`,
+  `:kit:gender` selects on its grammatical gender, and `:kit:trait` selects on
+  any other property a language's grammar needs, such as animacy. `:kit:noun`
+  also takes a grammatical case (`case=accusative`), for languages whose noun
+  changes with its role in the sentence: German's closed fold says
+  `1 unveränderter Kunde`, but its Hide button
+  `1 unveränderten Kunden ausblenden`. It takes a variant too
+  (`variant=definite`), for any other form a language builds its sentences with.
+  Until slice 3 gives nouns more forms, a noun's `{singular, plural}` maps to
+  CLDR's `one` and `other`, in every case.
 - A status joined from several parts (0076) is joined by a message
   (`status.joined`). Its English keeps today's text exactly: sentence case, and
   no serial comma (`Moved, minor upgrade and superseded`), so it doesn't use
@@ -288,9 +292,16 @@ the two kinds of key can't collide in one catalog.
   A language whose nouns change with their case adds `cases`, the same plural
   forms for each case its messages use, `forms` being the nominative:
   `{"forms": {"one": "Kunde", "other": "Kunden"}, "cases": {"accusative": {"one": "Kunden", "other": "Kunden"}}, "gender": "masculine"}`.
-  A case a noun doesn't list falls back to `forms`, and the completeness check
-  reports it. Messages receive a noun whole and choose its form with `:kit:noun`
-  and `:kit:gender` (slice 1), so a renderer never picks a form itself.
+  Anything else a language needs to build grammatically correct phrases and
+  sentences with a noun is part of it too, in two open-ended places: `variants`,
+  named sets of the same plural forms (each with `cases` of its own if the
+  language needs them), for forms such as a Swedish definite noun or an Arabic
+  construct state, chosen with `:kit:noun variant=definite`; and `traits`, named
+  properties that messages select on besides gender, such as animacy in Polish,
+  selected with `:kit:trait name=animacy`. A case or variant a noun doesn't list
+  falls back to `forms`, and the completeness check reports it. Messages receive
+  a noun whole and choose its form with `:kit:noun`, `:kit:gender` and
+  `:kit:trait` (slice 1), so a renderer never picks a form itself.
 - **The definition's own English** stays in `projection.json`: the English
   catalog is derived from it, so a definition with no catalog files is
   unchanged. A definition may also add `messages/en.json` to add forms or a
@@ -376,9 +387,10 @@ A check that reads every catalog for a locale and reports, message by message:
   arguments differ from its English; MF2 that doesn't parse; an ID no owner
   defines; a noun without `other`.
 - **Report:** each message that falls back to English, with the language's share
-  of messages translated. A gap isn't an error, since falling back per message
-  is the design. An official language other than English, when there is one, may
-  gate on it.
+  of messages translated, and each case, variant or trait a message asks of a
+  noun that the noun doesn't list. A gap isn't an error, since falling back per
+  message is the design. An official language other than English, when there is
+  one, may gate on it.
 
 In this repository it runs in `tools check` over the kit's, the built-in
 renderers', the producers' and the host's catalogs. For a repository's own

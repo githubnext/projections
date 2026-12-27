@@ -95,8 +95,9 @@ falling back to English one message at a time.
 - **Catalogs.** Catalogs are separate files, one per locale, in one format for
   the kit, renderers and definitions. A definition's text is keyed by its field
   path. A noun carries the grammatical forms translation needs (each plural form
-  of the language and, where the language has one, its gender), so a message
-  agrees with the noun rather than composing English around it.
+  of the language and, where the language has them, its gender, its cases and
+  any other forms needed to build grammatically correct phrases and sentences),
+  so a message agrees with the noun rather than composing English around it.
 - **Rewording English.** A repository may reword built-in English, to use its
   own terminology, through the same override that translates.
 - **Locale.** Interactive views follow the viewer's browser locale. Shared

@@ -148,7 +148,6 @@ const VALUED: &[&str] = &[
     "--netrc-file",
     "--resolver-fingerprint-checking",
     "--resolver-signing-entity-checking",
-    "--experimental-explicit-module-build",
     "--traits",
 ];
 
@@ -258,6 +257,22 @@ mod tests {
                 "x"
             ]),
             "an option's value isn't the executable's name"
+        );
+        assert_eq!(
+            scratch_path(
+                &argv(&["swift", "run", "--experimental-explicit-module-build", "Extract", "--skip-build"]),
+                "/s"
+            ),
+            argv(&[
+                "swift",
+                "run",
+                "--scratch-path",
+                "/s",
+                "--experimental-explicit-module-build",
+                "Extract",
+                "--skip-build"
+            ]),
+            "a flag takes no value, so the next argument is the executable's name"
         );
         assert_eq!(
             scratch_path(&argv(&["swift", "run", "--", "--scratch-path"]), "/s"),

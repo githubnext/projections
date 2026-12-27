@@ -275,9 +275,12 @@ fn create_argv(
     // runs. The bundled SDK's package is mounted read-only for its manifest, unless the image names an SDK of its own.
     if crate::swift::runs_package(&argv) {
         create.extend(["--tmpfs".into(), crate::swift::CONTAINER_SCRATCH_MOUNT.into()]);
-        let own = image_environment
-            .iter()
-            .any(|variable| variable.starts_with(&format!("{}=", crate::swift::VARIABLE)));
+        let own = image_environment.iter().any(|variable| {
+            variable
+                .strip_prefix(crate::swift::VARIABLE)
+                .and_then(|rest| rest.strip_prefix('='))
+                .is_some_and(|value| !value.is_empty())
+        });
         match swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
             Some(package) if !own => {
                 create.extend([

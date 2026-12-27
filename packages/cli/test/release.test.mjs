@@ -623,6 +623,22 @@ test('every release attaches the PHP SDK as a Composer package archive, proved o
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
 })
 
+test('the Composer package proof refuses an archive whose entries could unpack elsewhere or be read wrong', async () => {
+  const {entries} = await import('../../extractors/sdk-php/scripts/check-package.mjs')
+  const {zip} = await import('../../extractors/sdk-php/scripts/release-asset.mjs')
+  const archive = name => zip([[name, Buffer.from('<?php\n')]])
+  assert.deepEqual([...entries(archive('src/A.php')).keys()], ['src/A.php'])
+  for (const name of ['../outside.php', '/etc/passwd', 'src\\A.php', 'C:A.php', 'src//A.php', './A.php']) {
+    assert.throws(() => entries(archive(name)), /isn't a path within the package/u, name)
+  }
+  const renamed = archive('src/A.php')
+  renamed[30] = 'x'.charCodeAt(0)
+  assert.throws(() => entries(renamed), /src\/A\.php's local header names xrc\/A\.php/u)
+  const corrupted = archive('src/A.php')
+  corrupted[30 + 'src/A.php'.length] ^= 1
+  assert.throws(() => entries(corrupted), /src\/A\.php's bytes don't match its checksum/u)
+})
+
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {
   const {contentProblems, describe} = await import('../../extractors/sdk-dotnet/scripts/packages.mjs')
   const {helperFiles} = await import('../../extractors/dotnet-support/scripts/publish.mjs')

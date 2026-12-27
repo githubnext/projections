@@ -91,25 +91,43 @@ function carriedSweep(
 /** Courses to keep relationships on, by route key. */
 export type Picks = ReadonlyMap<string, Course>
 
+/** A transition's frames, each read once however often it is asked for. */
+export function framesOnce(frame: (progress: number) => GraphFrame): (progress: number) => GraphFrame {
+  const read = new Map<number, GraphFrame>()
+  return progress => {
+    const known = read.get(progress)
+    if (known) return known
+    const drawn = frame(progress)
+    read.set(progress, drawn)
+    return drawn
+  }
+}
+
 /**
  * The progress values at which to read the moves between `tried` (the stages with `picks` kept on their courses) for a
  * route moving along one of them, or a card moving through one: each move as `heldSamples` reads the held union's, but
  * only for the cards and routes that move near a kept course (the rest can't reach it): the routes it morphs
  * (`linesTravel`) and those its cards carry (`carriedSweep`), of those drawn at either end of it (each fades in or out
  * once, so one drawn at neither isn't drawn in it). A move with none is not read. Undefined when a move is too long to
- * read closely enough, or the moves need more than `steadyFrames` frames in all: nothing is kept then.
+ * read closely enough, or reading them (`drawnAt`, the trial's frames, and the transition's as it was at each sample)
+ * would read more than `steadyFrames` frames in all: nothing is kept then.
  */
 export function moveSamples(
   picks: Picks,
   tried: readonly GraphLayout[],
   looks: ReadonlyMap<string, string>,
-  {moves, redrawnBy, frame}: Moves,
+  {moves, redrawnBy}: Moves,
   ends: ReadonlyMap<string, Ends>,
+  drawnAt: (progress: number) => GraphFrame,
 ): number[] | undefined {
   const near = [...picks].map(([key, course]) => ({route: course.route, look: looks.get(key) ?? ''}))
   const reach = near.map(line => extentOf(line.route))
-  const drawnAt = frame(tried)
-  const keysAt = (progress: number) => new Set(drawnAt(Math.min(1, Math.max(0, progress))).edges.map(edge => edge.key))
+  const moveEnds = new Set<number>()
+  const keysAt = (progress: number) => {
+    const at = Math.min(1, Math.max(0, progress))
+    moveEnds.add(at)
+    return new Set(drawnAt(at).edges.map(edge => edge.key))
+  }
   const samples = new Set<number>()
   for (const [index, move] of moves.entries()) {
     const [from, to] = [tried[index], tried[index + 1]]
@@ -127,29 +145,30 @@ export function moveSamples(
       end = move.time + move.radius
     for (let step = 0; step <= count; step++) samples.add(Math.min(1, Math.max(0, start + ((end - start) * step) / count)))
   }
-  return samples.size > steadyFrames ? undefined : [...samples].toSorted((a, b) => a - b)
+  // Every frame a trial may read: the moves' ends, read here, and each sample, with the stages as they were too.
+  const reads = new Set([...moveEnds, ...samples]).size + samples.size
+  return reads > steadyFrames ? undefined : [...samples].toSorted((a, b) => a - b)
 }
 
 /**
  * Whether, kept on their courses (`picks`, in `tried`, the stages with them), a relationship is drawn through a card or
- * along a route drawn differently (`looks`) at any of the frames `at` that the stages as they were (`current`) don't
- * already draw it along, or at rest: a route moving past it mid-move can lie along it though every layout keeps them
+ * along a route drawn differently (`looks`) at any of the progress values `at` (in `frames.tried`, read once each) that
+ * the transition as it was (`frames.current`) doesn't already draw it along, or at rest: a route moving past it mid-move can lie along it though every layout keeps them
  * apart, as `heldLinesDrawn` reads the held union.
  */
 export function linesClash(
   picks: Picks,
-  current: readonly GraphLayout[],
   tried: readonly GraphLayout[],
   at: readonly number[],
   looks: ReadonlyMap<string, string>,
-  frame: Moves['frame'],
+  frames: {tried: (progress: number) => GraphFrame; current: (progress: number) => GraphFrame},
 ): boolean {
   if (!at.length) return false
   const keys = new Set(picks.keys())
   const [first, last] = [tried[0], tried.at(-1)]
   const settled = first && last ? heldLinesSettled(first, last, keys, looks) : new Map<string, Set<string>>()
   // What the transition already drew them along only matters once the trial draws them along something.
-  if (!heldLinesDrawn(frame(tried), keys, at, looks, settled).crossing.size) return false
-  const passing = mergeLines(settled, ...heldLinesDrawn(frame(current), keys, at, looks).along)
-  return heldLinesDrawn(frame(tried), keys, at, looks, passing).crossing.size > 0
+  if (!heldLinesDrawn(frames.tried, keys, at, looks, settled).crossing.size) return false
+  const passing = mergeLines(settled, ...heldLinesDrawn(frames.current, keys, at, looks).along)
+  return heldLinesDrawn(frames.tried, keys, at, looks, passing).crossing.size > 0
 }

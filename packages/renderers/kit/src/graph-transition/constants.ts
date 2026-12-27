@@ -6,7 +6,8 @@
  */
 export const steadyTrials = 3
 /**
- * The most frames one such trial reads across the moves, to find a route moving along a kept course mid-move: where
- * the cards and routes near the courses move further than that reads closely enough, nothing is kept.
+ * The most frames one such trial reads, to find a route moving along a kept course mid-move: the moves' ends, then each
+ * sample across them, as the trial draws it and as the transition did. Where the cards and routes near the courses move
+ * further than that reads closely enough, nothing is kept.
  */
-export const steadyFrames = 48
+export const steadyFrames = 64

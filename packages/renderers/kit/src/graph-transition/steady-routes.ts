@@ -4,7 +4,7 @@ import type {GraphLayout} from '../layout.js'
 import {steadyTrials} from './constants.js'
 import type {Ends} from './timing.js'
 import {coursesOf, fits, stillIn, withCourse, type Course} from './steady-courses.js'
-import {linesClash, moveSamples, type Moves, type Picks} from './steady-moves.js'
+import {framesOnce, linesClash, moveSamples, type Moves, type Picks} from './steady-moves.js'
 
 /** Whether any move redraws a route in `after` that it doesn't in `before` (both by move). */
 const newlyRedrawn = (after: readonly ReadonlySet<string>[], before: readonly ReadonlySet<string>[]) =>
@@ -59,8 +59,9 @@ export function steadyRoutes(
     const tried = current.map(stage => replacement.get(stage) ?? stage)
     const after = redrawn(tried)
     if (after.some(each => [...picks.keys()].some(key => each.has(key))) || newlyRedrawn(after, redraws)) return false
-    const at = moveSamples(picks, tried, looks, transition, ends)
-    if (!at || linesClash(picks, current, tried, at, looks, transition.frame)) return false
+    const frames = {tried: framesOnce(transition.frame(tried)), current: transition.frame(current)}
+    const at = moveSamples(picks, tried, looks, transition, ends, frames.tried)
+    if (!at || linesClash(picks, tried, at, looks, frames)) return false
     layouts = trial
     current = tried
     redraws = after

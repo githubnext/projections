@@ -64,6 +64,9 @@ export const NO_RECORDS = 'This revision has no decision records.'
 /** A governed path's facts a modified path row shows, with their labels. */
 export const PATH_FIELDS: Record<string, string> = {exists: 'Exists', matches: 'Matches a file'}
 
+/** What a link that names a repository path says where the revision gained or lost what it names. */
+export const LINK_EXISTS = 'Exists'
+
 /** A yes-or-no fact's values in words. */
 export const YES_NO: Record<string, string> = {true: 'yes', false: 'no'}
 
@@ -89,6 +92,7 @@ export const DRAWN_FIELDS = new Set([
   'decision',
   'alternatives',
   'rejectedAlternatives',
+  'localLinks',
   'file',
 ])
 

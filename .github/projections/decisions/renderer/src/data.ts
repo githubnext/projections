@@ -7,6 +7,12 @@ export interface Alternative {
   reason?: string | undefined
 }
 
+/** A `links` entry that names a repository path, and whether the revision has it. */
+export interface LocalLink {
+  link: string
+  exists: boolean
+}
+
 /** What a card draws of a record: the extraction's `data`, every field read defensively. */
 export interface DecisionRecord {
   id: string
@@ -22,6 +28,7 @@ export interface DecisionRecord {
   paths: string[]
   keywords: string[]
   alternatives: Alternative[]
+  localLinks: LocalLink[]
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -36,6 +43,17 @@ function alternativesOf(value: unknown): Alternative[] {
     const reason = 'reason' in item && typeof item.reason === 'string' ? item.reason : undefined
     if (typeof alternative !== 'string') return []
     return [{alternative, reason}]
+  })
+}
+
+function localLinksOf(value: unknown): LocalLink[] {
+  if (!Array.isArray(value)) return []
+  const items: unknown[] = value
+  return items.flatMap(item => {
+    if (typeof item !== 'object' || item === null || !('link' in item) || !('exists' in item)) return []
+    const {link, exists} = item
+    if (typeof link !== 'string' || typeof exists !== 'boolean') return []
+    else return [{link, exists}]
   })
 }
 
@@ -59,6 +77,7 @@ export function recordOf(entity: Entity): DecisionRecord {
     paths: strings(data.paths),
     keywords: strings(data.keywords),
     alternatives: alternativesOf(data.alternatives),
+    localLinks: localLinksOf(data.localLinks),
   }
 }
 

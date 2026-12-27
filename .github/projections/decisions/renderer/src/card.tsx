@@ -19,8 +19,8 @@ import {
   useHeldPane,
   type ValueItem,
 } from '@githubnext/projections-sdk/kit/react'
-import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, NO_DECISION, STATUS_WORDS} from './constants.js'
-import {alternativeText, linkFragment, linkedFile, recordOf, type Alternative} from './data.js'
+import {CODE_KEYWORD, DRAWN_FIELDS, KIND_WORDS, LABELS, LINK_EXISTS, NO_DECISION, STATUS_WORDS, YES_NO} from './constants.js'
+import {alternativeText, linkFragment, linkedFile, recordOf, type Alternative, type DecisionRecord} from './data.js'
 import {members, reordered} from './members.js'
 import {Paths, type GovernedPath} from './paths.js'
 import {recordStatusParts} from './status.js'
@@ -47,9 +47,8 @@ export interface CardProps {
 const word = (words: Record<string, string>, value: string) => words[value] ?? value
 
 /**
- * The changed `data` fields a card doesn't draw in its own words, one line each. A structured field (each local link
- * and whether it exists) is a line per value that changed in it, old and new (`localLinks[0].exists`), never a summary
- * with neither.
+ * The changed `data` fields a card doesn't draw in its own words, one line each. A structured field is a line per
+ * value that changed in it, old and new (`field[0].name`), never a summary with neither.
  */
 function otherLines(row: Row): FieldLine[] {
   return fieldLines(row)
@@ -61,6 +60,9 @@ function otherLines(row: Row): FieldLine[] {
       )
     })
 }
+
+/** Whether a record's `links` entry names something the revision has, or undefined when it names no repository path. */
+const linkExists = (record: DecisionRecord, link: string) => record.localLinks.find(entry => entry.link === link)?.exists
 
 /** A keyword as words, or as code where it is code. */
 const keyword = (value: string): ReactNode => (CODE_KEYWORD.test(value) ? <Identifier>{value}</Identifier> : value)
@@ -99,9 +101,21 @@ export function DecisionCard(props: CardProps) {
       </>
     )
   }
-  // A link names a record by its ID or its file: either shows the record with its title, and the part of it the link
-  // points to (`#why`), so two links to one record in different places read apart.
-  const link = (value: string): ReactNode => {
+  // Where a link kept in both revisions gained or lost what it names (a deleted document): under it, old and new.
+  const existence = (value: string): ReactNode => {
+    if (!comparing) return null
+    const [before, after] = [linkExists(was, value), linkExists(now, value)]
+    if (before === undefined || after === undefined || before === after) return null
+    return (
+      <span className="dc-path-change">
+        <span className="dc-path-fact">
+          <span className="dc-path-label">{LINK_EXISTS}</span>
+          <ValueChange variant="text" before={YES_NO[String(before)]} after={YES_NO[String(after)]} />
+        </span>
+      </span>
+    )
+  }
+  const linkTarget = (value: string): ReactNode => {
     const id = titles.has(value) ? value : files.get(linkedFile(value))
     if (id === undefined || !titles.has(id)) return <Identifier>{value}</Identifier>
     const fragment = linkFragment(value)
@@ -116,7 +130,15 @@ export function DecisionCard(props: CardProps) {
         )}
       </>
     )
-  }
+  } // A link names a record by its ID or its file: either shows the record with its title, and the part of it the link
+  // points to (`#why`), so two links to one record in different places read apart.
+  const link = (value: string): ReactNode => (
+    <>
+      {linkTarget(value)}
+      {existence(value)}
+    </>
+  )
+
   const list = (
     key: 'supersedes' | 'supersededBy' | 'links' | 'keywords',
     label: string,

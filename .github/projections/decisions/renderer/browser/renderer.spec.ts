@@ -103,9 +103,15 @@ test("superseded-and-edited: a link that stops resolving shows its old and new v
   inspector,
 }) => {
   const diff = await openStage(page, inspector, {scenario: 'superseded-and-edited', comparisonMode: 'diff', progress: 1})
-  const link = diff.frame.locator('[data-entity-id="0003"] .pk-fact').filter({hasText: 'localLinks[0].exists'})
-  await expect(link).toContainText('true')
-  await expect(link).toContainText('false')
+  // Under the link, in the card's words; never as a raw field line.
+  const card = diff.frame.locator('[data-entity-id="0003"]')
+  const link = card.locator('.pk-fact').filter({hasText: 'Links'})
+  // The fixture's link, built so the repository's link check doesn't read it as one of this repository's docs.
+  await expect(link).toContainText(['docs', 'index.md'].join('/'))
+  await expect(link).toContainText('Exists')
+  await expect(link).toContainText('yes')
+  await expect(link).toContainText('no')
+  await expect(card).not.toContainText('localLinks')
   // The diff strikes a path 0002 no longer governs; Before, which still has it, shows it whole.
   const lost = (frame: typeof diff.frame) => frame.locator('[data-entity-id="0002"]').getByText('indent.txt', {exact: true})
   await expect(lost(diff.frame).locator('xpath=ancestor::del')).toHaveCount(1)

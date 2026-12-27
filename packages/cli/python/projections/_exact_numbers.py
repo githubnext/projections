@@ -33,10 +33,10 @@ def _exact_text(value):
     digits, and an integer-valued `float` of that magnitude in exponent form, so it never shares a text with an int."""
     if isinstance(value, bool):
         return None
+    # The base type's own methods throughout: a subclass's (an `IntEnum`'s `__str__`, say) may say something else.
     if isinstance(value, int):
-        # `int.__repr__`, not `str`: a subclass's own `__str__` (an `IntEnum`'s, say) is display text, not its digits.
-        return int.__repr__(value) if abs(value) > _SAFE_INTEGER else None
-    if isinstance(value, float) and value.is_integer() and abs(value) > _SAFE_INTEGER:
+        return int.__repr__(value) if int.__abs__(value) > _SAFE_INTEGER else None
+    if isinstance(value, float) and float.is_integer(value) and float.__abs__(value) > _SAFE_INTEGER:
         return _exponential(value)
     return None
 

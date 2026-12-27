@@ -179,6 +179,12 @@ class ResultTest(unittest.TestCase):
             def __repr__(self):
                 return "large"
 
+            def is_integer(self):
+                return False
+
+            def __abs__(self):
+                return 0.0
+
         with fresh_result() as stdout:
             projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"i": Shown(2**63), "f": Drawn(1e308)}}])
         written = json.loads(stdout.buffer.getvalue().decode("utf-8"))["entities"][0]["data"]

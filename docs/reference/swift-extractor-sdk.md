@@ -43,11 +43,12 @@ enum API
 | `API.Constituent` | `struct Constituent` | One member of a union type. |
 | `API.Contract` | `struct Contract` | The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false. Facts only one ecosystem's rules read are in `native`. |
 | `API.ExportData` | `struct ExportData` | What an entity's `data` holds when its kind is `export`, `type`, `member`, `function`, `class`, `interface`, `method`, `property`, `enum`. |
-| `API.Parameter` | `struct Parameter` | A parameter, in position order. |
+| `API.Parameter` | `struct Parameter` | A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name. |
 | `API.Signature` | `struct Signature` | One way to call or construct a declaration. |
 | `API.Supertype` | `struct Supertype` | A type a declaration derives from or implements. |
 | `API.TypeParameter` | `struct TypeParameter` | A generic parameter. |
 | `API.TypeRef` | `struct TypeRef` | A type where values flow: its text as the language writes it, and, when the extractor resolves it, its union constituents. |
+| `API.WrittenFragment` | `struct WrittenFragment` | One fragment of a declaration as its language writes it. |
 | `class(id:label:data:)` | `` static func `class`(id: String, label: String, data: ExportData) throws -> Entity `` | A `class` entity, its `data` the record given. - Throws: `EncodingError` when `data` holds a number JSON can't hold. |
 | `enum(id:label:data:)` | `` static func `enum`(id: String, label: String, data: ExportData) throws -> Entity `` | A `enum` entity, its `data` the record given. - Throws: `EncodingError` when `data` holds a number JSON can't hold. |
 | `export(id:label:data:)` | `static func export(id: String, label: String, data: ExportData) throws -> Entity` | A `export` entity, its `data` the record given. - Throws: `EncodingError` when `data` holds a number JSON can't hold. |
@@ -635,6 +636,24 @@ One run of a label, in one format.
 | `text` | `var text: String` | The run's text; never empty. Required. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
 
+### `LinkFreeCopy`
+
+```swift
+struct LinkFreeCopy
+```
+
+A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree`
+for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools
+still run in `root`. Absent otherwise, and in `git-objects` mode.
+
+| Member | Signature | Description |
+|---|---|---|
+| `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
+| `init(from:)` | `init(from decoder: any Decoder) throws` |  |
+| `init(root:)` | `init(root: String)` | A `LinkFreeCopy` of these fields. |
+| `root` | `var root: String` | A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink, junction, other reparse point and special file is left out. Required. |
+| `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
 ### `Location`
 
 ```swift
@@ -791,7 +810,8 @@ Where the examined revision is and what it is.
 | `files` | `var files: FileList?` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `var git: GitObjects?` | In `git-objects` mode: the Git directory and the examined tree. |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
-| `init(mode:root:git:revision:project:checkout:scope:declaredScope:buildOutputs:files:)` | `init(mode: String, root: String? = nil, git: GitObjects? = nil, revision: Revision, project: String? = nil, checkout: String? = nil, scope: [String]? = nil, declaredScope: [String]? = nil, buildOutputs: [String]? = nil, files: FileList? = nil)` | A `Repository` of these fields. |
+| `init(mode:root:git:revision:project:checkout:scope:declaredScope:buildOutputs:files:linkFree:)` | `init(mode: String, root: String? = nil, git: GitObjects? = nil, revision: Revision, project: String? = nil, checkout: String? = nil, scope: [String]? = nil, declaredScope: [String]? = nil, buildOutputs: [String]? = nil, files: FileList? = nil, linkFree: LinkFreeCopy? = nil)` | A `Repository` of these fields. |
+| `linkFree` | `var linkFree: LinkFreeCopy?` | A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode. |
 | `mode` | `var mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. Required. |
 | `project` | `var project: String?` | The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. |
 | `revision` | `var revision: Revision` | The examined revision. Required. |
@@ -1074,6 +1094,25 @@ combine, the tighter winning.
 | `path` | `var path: String` | A JSON pointer under `/data/`, with RFC 6901 escapes; a `*` segment matches any object key or array index, so a key that is literally `*` cannot be addressed. Required. |
 | `tolerance` | `var tolerance: Tolerance?` | How much a number may vary; absent for any difference. |
 | `unknownFields` | `var unknownFields: JSONObject` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+
+### `Written`
+
+```swift
+struct Written
+```
+
+A declaration's written form (`api/v0`'s `data.written`), built a fragment at a time, so `signature` and
+`fragments` come from the same calls and always agree: its text as its language writes it, as ordered fragments
+that join to exactly `data.signature`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fragments` | `var fragments: [API.WrittenFragment] { get }` | The fragments so far, in order: `data.written`. |
+| `init()` | `init()` | An empty written form. |
+| `push(_:of:kind:)` | `mutating func push(_ text: String, of: String? = nil, kind: String? = nil)` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind` (such as `keyword`, `name` or `type`). Empty text appends nothing. |
+| `pushing(_:of:kind:)` | `func pushing(_ text: String, of: String? = nil, kind: String? = nil) -> Written` | This written form with `text` appended, as `push` appends it, to build one in a chain. |
+| `signature` | `var signature: String { get }` | The declaration's text: the fragments' texts joined, `data.signature`. |
+| `text(_:of:)` | `static func text(_ fragments: [API.WrittenFragment], of structure: String? = nil) -> String` | A written form's text: only the fragments that belong to the structure whose JSON Pointer is `of` (whose `of` is that pointer or one inside it, segment by segment), or every fragment's when `of` is nil. |
 
 ## Testing (`ProjectionsExtractorTesting`)
 

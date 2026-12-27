@@ -153,6 +153,32 @@ test('collapsed parameters have no hover targets and opened changes state their 
   }
 })
 
+test("a closed route's row presents its parts, and a still draws its disclosure as text, never a control", async ({page}) => {
+  const route = {...declaration('operation:delete', 'delete(petId)', 'operation'), label: 'DELETE /pets/{petId}'}
+  const parameter = {...declaration('parameter:petId', 'path petId: string', 'parameter'), label: 'petId'}
+  const contains = {id: 'contains:petId', kind: 'contains', from: 'operation:delete', to: 'parameter:petId'}
+  const request = {
+    renderer: 'api',
+    before: extraction('api/v0', [declaration('other', 'other(): void')]),
+    after: extraction('api/v0', [declaration('other', 'other(): void'), route, parameter], [contains]),
+    comparisonMode: 'diff',
+  } as const
+  const renderer = await openRenderer(page, request)
+  const row = renderer.frame.locator('[data-entity-id="operation:delete"]')
+  const details = row.locator('.api-route-parts')
+  await expect(details).not.toHaveAttribute('open', '')
+  await expect(row).toHaveAttribute('data-entity-aliases', JSON.stringify(['parameter:petId']))
+  await details.locator('summary').click()
+  await expect(renderer.frame.locator('[data-entity-id="parameter:petId"]')).toBeVisible()
+  await expect(row).not.toHaveAttribute('data-entity-aliases')
+  for (const filter of [undefined, {query: '', changesOnly: true, ids: null}]) {
+    const still = await openRenderer(page, {...request, medium: 'static', ...(filter ? {filter} : {})})
+    await expect(still.frame.locator('.api-route-parts-summary')).toHaveText('Parameters (1 changed)')
+    await expect(still.frame.locator('summary')).toHaveCount(0)
+    expect(await still.measure('stillControls')).toEqual([])
+  }
+})
+
 test("a route's parts nest as contained and never overflow its row, at desktop and narrow widths", async ({page}) => {
   const long = 'X-Correlation-Identifier-For-Distributed-Tracing-Across-Every-Service'
   const document = (type: string) =>
@@ -994,7 +1020,7 @@ test("a changed signature's runs read in source order, with each insert in place
 
 /**
  * A string-literal union, as a schema's enum writes it, gaining members: at a desktop's and a phone's width, each run
- * the diff marks is a whole member or its separator, never part of an unchanged member, and, at every width its row
+ * the diff marks is a whole member, never part of an unchanged member nor the `|` beside it, and, at every width its row
  * narrows to, a member's text wraps only between its words, never inside a code such as `4C8P`.
  */
 test("a union's added members are marked whole, and its members wrap between their words", async ({page}) => {
@@ -1005,7 +1031,8 @@ test("a union's added members are marked whole, and its members wrap between the
     const runs = await row('schema:HarnessRequest profile')
       .locator('ins')
       .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
-    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+    // The `|` beside each is only a separator, drawn plain.
+    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '"trunk-3c12p"', '"trunk-4c12p"'])
     // Every line break across the label union as its row narrows: the two characters either side of each.
     const inside = await row('schema:Harness profile').evaluate(pre => {
       const found = new Set<string>()

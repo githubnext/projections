@@ -153,8 +153,8 @@ every option:
   `static final String NAME = "…"`, `@ReactModule(name = …)`, `@objc(Name)`.
 - **Aliases**: Swift and Kotlin `typealias`, Kotlin import aliases
   (`import … as Spec`).
-- **Which architecture each declaration belongs to**, where the source decides
-  it with `RCT_NEW_ARCH_ENABLED`.
+- **Which `RCT_NEW_ARCH_ENABLED` view each declaration holds in**, where an
+  Objective-C or C++ file decides it with the preprocessor.
 
 Resolving them (following inheritance through intermediate classes, through
 aliases, across files) is the extractor's own TypeScript in every option. The
@@ -181,7 +181,11 @@ JavaScript module. What makes it hard, described rather than copied:
   `src/newarch/…/NetInfoModule.java` extends the generated
   `NativeRNCNetInfoSpec`; `src/oldarch/…/NetInfoModule.java` extends
   `ReactContextBaseJavaModule`. Gradle's `sourceSets` picks one directory or the
-  other from the `newArchEnabled` property, which no static reader evaluates.
+  other from the `newArchEnabled` property, which no static reader evaluates,
+  and those directory names are the library's convention, not React Native's. So
+  the extractor tells the two apart by what each class binds through
+  ([how a binding is classified](#how-a-binding-is-classified)), never by its
+  directory.
 - **The legacy module's name is a constant in another class.** Both classes'
   `getName()` return `NetInfoModuleImpl.NAME`, declared in a third file.
 - **iOS splits one class header across a preprocessor branch.** The `.mm` file
@@ -234,6 +238,28 @@ so the library keeps a small table of where each supported codegen version keeps
 its parser and filter, and the [codegen oracle](#tests) holds it to every
 supported version. A project with only legacy modules has no specs, and the
 extractor never loads codegen.
+
+**Which codegen.** `@react-native/codegen` is a dependency of `react-native`,
+not usually of the project, and strict package managers (pnpm, Yarn's
+Plug'n'Play) don't let a project resolve a dependency it didn't declare. So the
+extractor resolves the way React Native's own build does:
+
+1. `react-native`, from the project's directory (`packagePath`), as Node
+   resolves it there; a library that declares it only as a peer dependency finds
+   it through its development dependencies or its workspace.
+2. `@react-native/codegen`, from that `react-native` package's own directory,
+   which every layout lets it resolve (pnpm links it beside `react-native` in
+   the store).
+3. Failing that, `@react-native/codegen` from the project's directory, for a
+   project that declares it itself.
+
+Each definition resolves from its own `packagePath`, so a monorepo with two apps
+on two React Native versions reads each app's specs with that app's codegen, and
+an extraction records the codegen version it loaded. Yarn's Plug'n'Play has no
+`node_modules` to resolve from: as for `typescript-public-api`, the failure says
+to set `nodeLinker: node-modules`. Supporting Plug'n'Play by loading its
+`.pnp.cjs` would run a file of the repository's, so it would need `--trust`;
+it's left for later.
 
 ## The names codegen generates
 
@@ -427,7 +453,7 @@ help with:
   spaces, so offsets and lines stay true) the inactive side of every conditional
   decided by `RCT_NEW_ARCH_ENABLED` alone, once as defined and once as not, and
   parse each view. Netinfo then parses cleanly twice, and each view's findings
-  carry their architecture. Conditionals on anything else stay as written.
+  record the view. Conditionals on anything else stay as written.
 - **React Native's macros**: a grammar sees `RCT_EXPORT_METHOD(add:(double)a …)`
   as a call with an unparsable argument. The macro table recognizes the
   invocation by name from the tree, then reads its argument, whose bounds the
@@ -686,17 +712,61 @@ existing `api` renderer (#871's model, with these specifics):
   `legacy view manager`.
 - **Each platform's implementations are structured data** (`data.platforms`), so
   the comparison judges them and the renderer shows each changed field's old and
-  new value. Per platform: its status; each implementing class, by its qualified
-  name (package and class on Android, class on iOS), its architecture (`new`,
-  `legacy` or `both`) and how it binds (`extends NativeRNCNetInfoSpec`,
-  `conforms to NativeRNCNetInfoSpec`, `RCT_EXPORT_MODULE`, `modulesProvider`);
+  new value. `data.platforms` has up to three keys, `ios`, `android` and `cpp`
+  ([C++](#c-implementations)). Per platform: its status; each implementing
+  class, by its qualified name (package and class on Android, class on iOS,
+  namespace and class in C++), its binding (`spec`, `legacy` or `unknown`,
+  [classified below](#how-a-binding-is-classified)), what it binds through
+  (`extends NativeRNCNetInfoSpec`, `conforms to NativeRNCNetInfoSpec`,
+  `RCT_EXPORT_MODULE`, `modulesProvider`) and, on iOS, the
+  `RCT_NEW_ARCH_ENABLED` views it holds in (`defined`, `undefined` or both);
   and, on Android, the package class that registers it. Netinfo's Android entry
-  lists the one class name twice, once per architecture, each with how it binds.
+  lists the one class name twice, once with each binding.
 - **Each member's presence is structured data too**:
   `{"ios": {"status": "inherited", "from": "RCTEventEmitter"}, "android": {"status": "implemented"}}`.
 - **Files and lines are only evidence**, so moving a class between files isn't a
   change. A platform-specific spec (`NativeFoo.ios.ts`) marks the other platform
   `not-in-spec` rather than `missing`.
+
+#### How a binding is classified
+
+A class's binding is decided by what it binds through, after the resolver has
+followed aliases and intermediate classes, never by its file's directory or a
+build setting:
+
+- **`spec`**: its supertypes reach the class or protocol codegen generated from
+  the spec (`Native<X>Spec`, `Native<X>CxxSpec`, `<Name>ManagerInterface`), or
+  it returns the spec's `Native<X>SpecJSI` from `getTurboModule:`, or
+  `codegenConfig.ios.modulesProvider` or `componentProvider` names it. This wins
+  over a legacy base class, since the generated Android spec itself extends
+  `ReactContextBaseJavaModule`.
+- **`legacy`**: it binds only through React Native's legacy binders: a base
+  class from the table (`ReactContextBaseJavaModule`, `BaseJavaModule`,
+  `SimpleViewManager`, `ViewGroupManager`, `RCTViewManager`) or a macro
+  (`RCT_EXPORT_MODULE`, `RCT_EXTERN_MODULE`).
+- **`unknown`**: a supertype chain leaves the repository through a class that
+  isn't in the table, so the extractor can't tell, with that class as the
+  reason.
+
+On iOS a class can bind both ways at once: netinfo's exports itself with
+`RCT_EXPORT_MODULE()` in both views and conforms to the spec only where
+`RCT_NEW_ARCH_ENABLED` is defined. That is two entries for one class, `legacy`
+in both views and `spec` in the `defined` view. Which binding runs in a given
+build is the build's choice (a Gradle property, a Podfile flag), which the
+extractor doesn't read. A team that does want it can map its own source sets
+with a stage of its own.
+
+#### C++ implementations
+
+A C++ TurboModule extends `Native<X>CxxSpec` and is shared: React Native loads
+the same class on both platforms, registered by a `modulesProvider` entry or an
+Objective-C++ provider on iOS and by the app's `OnLoad.cpp` or
+`cxxModuleProvider` on Android. It appears once, under `cpp`, as the
+implementation, not copied into `ios` and `android`. A member's presence then
+has a `cpp` status beside the others. The renderer reads a module as implemented
+on a platform when that platform's own entry or `cpp` implements it, and says
+which. The registrations on each platform are recorded under `ios` and `android`
+as what registers the C++ class, with no member statuses of their own.
 
 `unknown` always carries its reason: `superclass outside the repository`,
 `macro not in the table`, `unparsed region`, `alias not resolved`. It is a state
@@ -723,7 +793,7 @@ changed.
 <!-- prettier-ignore -->
 | What | Answer |
 |---|---|
-| Runtime | Node.js 20 or newer, and the project's installed `@react-native/codegen` (from React Native 0.76 or newer) when it has specs; never installed by Projections |
+| Runtime | Node.js 20 or newer, and, when it has specs, the `@react-native/codegen` its installed `react-native` (0.76 or newer) depends on ([which codegen](#the-spec-side)); never installed by Projections |
 | Grammars | `web-tree-sitter` and five grammar builds, pinned exactly, inside the package (and the CLI's helper while bundled) |
 | Trust | none by default (`Trust::None`): it parses, and runs nothing of the project's; `codegen: "run"` requires `--trust` |
 | Network | none, in every mode; no `execution.network`, nothing for `--offline` to refuse |
@@ -784,13 +854,14 @@ two revisions:
   two source-set directories, whose `getName()` returns a constant from a third
   class; an `.mm` class extension split by `#ifdef RCT_NEW_ARCH_ENABLED`;
   methods by `RCT_EXPORT_METHOD`; `RCTEventEmitter` providing `addListener` and
-  `removeListeners`; a `getTurboModule:` inside the branch. Expected: one row,
-  both architectures on each platform, both inherited members `inherited` on
-  iOS.
+  `removeListeners`; a `getTurboModule:` inside the branch. Expected: one row, a
+  `spec` and a `legacy` binding on each platform, both inherited members
+  `inherited` on iOS.
 - **A calculator app**: a Kotlin TurboModule through an abstract intermediate
   class in another package, with an import alias; an Objective-C module
   conforming through a category in another file; a C++ TurboModule with a
-  `modulesProvider` entry. The second revision adds a spec method implemented on
+  `modulesProvider` entry and an Android `OnLoad.cpp` registration, expected
+  once under `cpp`. The second revision adds a spec method implemented on
   Android only.
 - **A Swift module**: legacy, by `RCT_EXTERN_MODULE` and `RCT_EXTERN_METHOD`,
   with `@objc` methods in a Swift extension in another file and a `typealias`;
@@ -806,8 +877,11 @@ two revisions:
   class name in a string (ignored); committed `includesGeneratedCode` output
   (skipped as code, read with `codegen: "committed"`); a platform-specific spec;
   two specs registering one name (a failure).
+- **Package layouts**: a pnpm workspace where only `react-native` depends on
+  `@react-native/codegen`, and a monorepo with two apps on two React Native
+  versions, each read with its own codegen.
 - **Errors**: no `@react-native/codegen` installed; a spec codegen rejects; a
-  codegen version older than the minimum.
+  codegen version older than the minimum; a Yarn Plug'n'Play install.
 
 ### Tests
 

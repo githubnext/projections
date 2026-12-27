@@ -2215,8 +2215,8 @@ functions:
     variables:
       - name: members
         expression: |-
-          graph.children(d.side, d.item.id, 'contains').filter(id, id in lookup[d.side].entities)
-            .map(id, decl(lookup[d.side].entities[id], d.side)).filter(m, is(m, 'static') == (scope == 'static '))
+          graph.children(d.side, d.item.id, 'contains').map(id, decl(lookup[d.side].entities[id], d.side))
+            .filter(m, is(m, 'static') == (scope == 'static '))
     body: |-
       cond({
         variables.members.exists(m, kind(m) != 'index' && name in [m.item.label, json(m.item.label)]): 'member',

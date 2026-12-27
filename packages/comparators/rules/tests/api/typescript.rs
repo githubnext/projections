@@ -329,12 +329,20 @@ fn private_member_names_of_nominal_classes() {
             class("Shadowed", "class Shadowed", named(&["other", "secret"])),
             class("Escaped", "class Escaped", named(&["\"a\\\"b\"", "other"])),
             class("Indexed", "class Indexed", named(&["other", "secret"])),
+            member("Indexed.unrelated", "Indexed", "member", "unrelated: string", property(false)),
             class("NumberIndexed", "class NumberIndexed", named(&["other", "secret"])),
             class("Inherited", "class Inherited", named(&[])),
             class("Numeric", "class Numeric", named(&["0", "other"])),
             class("Newline", "class Newline", named(&["\"a\\nb\"", "other"])),
             class("Doubled", "class Doubled", named(&["[ key ]"])),
             class("Dashed", "class Dashed", named(&["\"a-b\"", "other"])),
+            class("Downgraded", "class Downgraded", named(&["secret"])),
+            class("HashUnbranded", "class HashUnbranded", named(&["#private"])),
+            class("AnyIndexed", "class AnyIndexed", named(&["other", "secret"])),
+            class("PatternIndexed", "class PatternIndexed", named(&["other", "secret"])),
+            class("SymbolIndexed", "class SymbolIndexed", named(&["[ key ]", "other"])),
+            class("Unrelated", "class Unrelated", named(&["other", "secret"])),
+            member("Unrelated.unrelated", "Unrelated", "member", "unrelated: string", property(false)),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -364,6 +372,7 @@ fn private_member_names_of_nominal_classes() {
             // An index signature still answers bracket access by the name.
             class("Indexed", "class Indexed", named(&["other"])),
             member("Indexed.[string]", "Indexed", "member", "[key: string]: unknown", index("string")),
+            member("Indexed.unrelated", "Indexed", "member", "unrelated: string", property(false)),
             // A `number` key doesn't accept the name.
             class("NumberIndexed", "class NumberIndexed", named(&["other"])),
             member(
@@ -386,6 +395,32 @@ fn private_member_names_of_nominal_classes() {
             // A `number` key doesn't answer a name that isn't a number's.
             class("Dashed", "class Dashed", named(&["other"])),
             member("Dashed.[number]", "Dashed", "member", "[key: number]: unknown", index("number")),
+            // Compared with an older extraction, which records the brand without the names: nothing about them.
+            class("Downgraded", "class  Downgraded", json!({"nominalBrand": true})),
+            // Losing its only `#private` members is the `nominal` toggle's.
+            class("HashUnbranded", "class HashUnbranded", json!({})),
+            // An `any` or template-pattern key may answer the name; a `symbol` key answers a symbol key.
+            class("AnyIndexed", "class AnyIndexed", named(&["other"])),
+            member("AnyIndexed.[any]", "AnyIndexed", "member", "[key: any]: unknown", index("any")),
+            class("PatternIndexed", "class PatternIndexed", named(&["other"])),
+            member(
+                "PatternIndexed.[pattern]",
+                "PatternIndexed",
+                "member",
+                "[key: `s${string}`]: unknown",
+                index("`s${string}`"),
+            ),
+            class("SymbolIndexed", "class SymbolIndexed", named(&["other"])),
+            member(
+                "SymbolIndexed.[symbol]",
+                "SymbolIndexed",
+                "member",
+                "[key: symbol]: unknown",
+                index("symbol"),
+            ),
+            // A member of another name doesn't answer it.
+            class("Unrelated", "class Unrelated", named(&["other"])),
+            member("Unrelated.unrelated", "Unrelated", "member", "unrelated: string", property(false)),
         ],
     );
     assert_eq!(
@@ -433,6 +468,12 @@ fn private_member_names_of_nominal_classes() {
     assert_eq!(verdict(&comparison, "Inherited").0, "unknown");
     assert_eq!(verdict(&comparison, "Numeric").0, "unknown");
     assert_eq!(verdict(&comparison, "Dashed").0, "breaking");
+    assert_eq!(verdict(&comparison, "Downgraded").1, ["presentation"]);
+    assert_eq!(verdict(&comparison, "HashUnbranded").1, ["nominal"]);
+    assert_eq!(verdict(&comparison, "Unrelated").0, "breaking");
+    for id in ["AnyIndexed", "PatternIndexed", "SymbolIndexed"] {
+        assert_eq!(verdict(&comparison, id).0, "unknown", "{id}");
+    }
     assert_eq!(verdict(&comparison, "Newline").0, "unknown");
     assert_eq!(verdict(&comparison, "Doubled").1, ["private-member-added"]);
     assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");

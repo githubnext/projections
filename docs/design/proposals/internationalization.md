@@ -245,24 +245,27 @@ it can read, with the same rule:
 
 **Delivery to a renderer.** `init` and `environment` gain an optional
 `messages`: the frame's locale chain, and for each locale in it the definition's
-and repository's entries for kit and renderer IDs, and the definition's noun
-entries (`/presentation/noun` and each kind's `noun`,
-[slice 3](#3-catalog-files-for-definitions)) with all their grammatical data,
-beside `theme.tokens`. The protocol's `{singular, plural}` nouns stay, as the
-English. A message formatted in a locale takes each noun's entry for that
-locale, walking the same chain down to the English, so a message that falls back
-to English gets the English noun, and a translated message gets the noun's
-forms, gender, cases, variants and traits in its own language. A noun keeps the
-locale its entry came from, as a message does: `:kit:noun` picks its form by the
-plural rules of the noun's own locale, not the message's, so a Japanese message
-with only an English noun says `1 workflow`, not `1 workflows`. A selector on a
-gender, case, variant or trait the noun doesn't have takes the message's
-catch-all (`*`) variant. A renderer's bundle keeps its own English and its own
-catalogs, so a renderer with an older host, or a host that sends nothing, still
-shows its words. `MountOptions.messages` grows to take catalogs per locale as
-well as one English set. The entries a definition or repository writes for one
-renderer are few, so they fit well within the protocol's 64 KiB limit per
-message.
+and repository's entries for kit and renderer IDs, and every entry of the
+definition's own text ([slice 3](#3-catalog-files-for-definitions)): its title
+and description, its nouns with all their grammatical data, and its fields'
+phrases, beside `theme.tokens`. The protocol's English stays where it is today
+(the projection's `title`, `{singular, plural}` nouns, `projection.kinds` and
+its phrases), as the fallback. The renderer SDK's readers of that text, such as
+`declaredFieldPhrase`, take the entry for the frame's chain when there is one,
+and the English otherwise. A message formatted in a locale takes each noun's
+entry for that locale, walking the same chain down to the English, so a message
+that falls back to English gets the English noun, and a translated message gets
+the noun's forms, gender, cases, variants and traits in its own language. A noun
+keeps the locale its entry came from, as a message does: `:kit:noun` picks its
+form by the plural rules of the noun's own locale, not the message's, so a
+Japanese message with only an English noun says `1 workflow`, not `1 workflows`.
+A selector on a gender, case, variant or trait the noun doesn't have takes the
+message's catch-all (`*`) variant. A renderer's bundle keeps its own English and
+its own catalogs, so a renderer with an older host, or a host that sends
+nothing, still shows its words. `MountOptions.messages` grows to take catalogs
+per locale as well as one English set. The entries a definition or repository
+writes for one renderer are few, so they fit well within the protocol's 64 KiB
+limit per message.
 
 The [completeness check](#6-a-completeness-check-per-language) reads a
 renderer's catalogs from its source, where they are files, not from its bundle.
@@ -409,8 +412,10 @@ summary formats to its English.
 - **The Action.** A `locale` input, a BCP 47 tag, defaulting to `en-US`. The
   Action passes it to every CLI command that draws for the comment, and words
   the comment in it.
-- **The CLI.** A `--locale` flag on the commands that write shared output:
-  `compare --png`, `--apng`, `--frames` and `--html`, and `show --pr-artifact`.
+- **The CLI.** A `--locale` flag among the drawing options `show` and `compare`
+  share, so it applies wherever they write shared output: `--png`, `--apng`,
+  `--frames`, `--html` and `--pr-artifact`, including
+  `show --from <comparison>`, which the Action draws its images and pages with.
   It sets Chromium's `--lang` and `--accept-lang`, the page's `<html lang>`, and
   the renderer's `locale`, and embeds only that locale's resolved messages, so a
   page doesn't carry every language.

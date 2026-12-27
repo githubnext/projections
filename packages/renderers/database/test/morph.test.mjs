@@ -95,3 +95,31 @@ test("a link's shaft runs into its arrowhead in one straight piece, however shor
   }
   assert.deepEqual(pieces, [])
 })
+
+test("a link only one scope draws is as present at the move's end as its frame draws it, its turns' room counted once", async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const card = (id, x) => ({...frame().tables[0], change: {id}, box: {x, y: 0, width: 200, height: 80}, columns: []})
+  // Two cards close side by side: the link between them has little room to turn, so its frame draws it faint.
+  const tables = [card('a', 0), card('b', 230)]
+  const link = {
+    key: 'b>a',
+    relationship: 'b>a',
+    dependent: 'b',
+    principal: 'a',
+    sides: ['left', 'right'],
+    shape: 'curved',
+    points: [
+      {x: 230, y: 40},
+      {x: 200, y: 60},
+    ],
+    tracks: [0],
+    opacity: 0.4,
+  }
+  const without = {...frame(), tables}
+  const withLink = {...frame(), tables, links: [link]}
+  const near = (value, expected) => Math.abs(value - expected) < 0.01
+  const arriving = morphSchemaFrame(without, withLink, 0.999).links[0].opacity
+  assert.ok(near(arriving, 0.4), `arrives at ${arriving}`)
+  const leaving = morphSchemaFrame(withLink, without, 0.001).links[0].opacity
+  assert.ok(near(leaving, 0.4), `leaves from ${leaving}`)
+})

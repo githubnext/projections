@@ -113,8 +113,13 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
   const carried = (link: FrameLink, start: SchemaPoint, end: SchemaPoint) => carriedRoute(link.points, start, end)
   // A link only one scope draws is only as present as its turns have room where its cards are now (as the comparison's),
   // and stays faint (`crampedPresence`) rather than gone where the move leaves them none from one frame to the next.
-  const fitting = (link: FrameLink, points: readonly SchemaPoint[]) =>
-    link.shape === 'curved' && link.dependent !== link.principal ? Math.max(crampedPresence, turnFit(points, link.sides, noRuns)) : 1
+  // Its own opacity already holds the room its turns had where its frame drew it, so only the change from that counts:
+  // at the move's end it is exactly as present as its frame draws it.
+  const fitting = (link: FrameLink, points: readonly SchemaPoint[]) => {
+    const own = link.shape === 'curved' && link.dependent !== link.principal ? turnFit(link.points, link.sides, noRuns) : 0
+    if (own <= 0) return 1
+    else return Math.max(crampedPresence, Math.min(1, turnFit(points, link.sides, noRuns) / own))
+  }
   // Each link and the one it was: by its key, else the same relationship drawn another way (between rows in one layout
   // and between the tables' headers in the other, as when its column folds).
   const keys = new Set(to.links.map(link => link.key))

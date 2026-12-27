@@ -50,6 +50,9 @@ test('an alternative is split at its first colon followed by a space', () => {
   assert.deepEqual(alternative('A: b: c'), {alternative: 'A', reason: 'b: c'})
   assert.deepEqual(alternative('A:b'), {alternative: 'A:b'})
   assert.deepEqual(alternative(': b'), {alternative: ': b'})
+  // A name may hold colons of its own: a namespaced identifier keeps its reason.
+  assert.deepEqual(alternative('`node:fs`: not suitable here'), {alternative: '`node:fs`', reason: 'not suitable here'})
+  assert.deepEqual(alternative('std::fs: too low level'), {alternative: 'std::fs', reason: 'too low level'})
 })
 
 test('a record without front matter, or with headings only in code, has none of what it lacks', () => {
@@ -181,6 +184,9 @@ test('a Decision keeps its code spans, backticks and all, and its HTML, so a cha
   // Spaces inside a code span are kept: they can be the change.
   assert.notEqual(decision('Use `value === "a  b"`.'), decision('Use `value === "a b"`.'))
   assert.equal(decision('Use   `a  b`   here.'), 'Use `a  b` here.')
+  // A link whose words are code loses its brackets and target, its code kept.
+  assert.equal(decision('Use [`granit-parser`](https://crates.io/crates/granit-parser), pinned.'), 'Use `granit-parser`, pinned.')
+  assert.equal(decision('See [the `Result` type][r].'), 'See the `Result` type.')
 })
 
 test("a Decision's link targets are kept beside its words, so a link that points elsewhere is a change", () => {

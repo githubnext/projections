@@ -25,6 +25,11 @@ const closingHashes = /[ \t]#+$/u
  */
 const codeSpan = /(?<!\x60)(\x60+)(?!\x60)[\s\S]+?(?<!\x60)\1(?!\x60)/gu
 
+/** What holds a code span's place while `plain` simplifies the text around it: private-use characters around its index. */
+const SPAN_OPEN = '\uE000'
+const SPAN_CLOSE = '\uE001'
+const spanPlaceholder = new RegExp(`${SPAN_OPEN}(\\d+)${SPAN_CLOSE}`, 'gu')
+
 /** A text split at its code spans: `{code, text}` parts in order, `code` true for a span, kept as written. */
 function codeSpanParts(text) {
   const parts = []
@@ -62,11 +67,20 @@ function frontMatter(yaml, parseYaml) {
  * it still changes the text.
  */
 export function plain(markdown) {
-  // Split at code spans (odd parts), which stay as written, their spaces included (`"a  b"` isn't `"a b"`): only the
-  // text between them is simplified, and only its whitespace collapsed. A line break in a code span is a space.
-  return codeSpanParts(markdown)
-    .map(part => (part.code ? part.text.replaceAll('\n', ' ') : simplified(part.text).replaceAll(/\s+/gu, ' ')))
+  // Code spans stay as written, their spaces included (`"a  b"` isn't `"a b"`), a line break in one a space. They are
+  // held out as placeholders while the rest is simplified, so a link whose words are code (`[`Result`](…)`) still
+  // loses its brackets and target, and only the text's own whitespace collapses.
+  const spans = []
+  const masked = codeSpanParts(markdown)
+    .map(part => {
+      if (!part.code) return part.text
+      spans.push(part.text.replaceAll('\n', ' '))
+      return `${SPAN_OPEN}${spans.length - 1}${SPAN_CLOSE}`
+    })
     .join('')
+  return simplified(masked)
+    .replaceAll(/\s+/gu, ' ')
+    .replaceAll(spanPlaceholder, (_, index) => spans[Number(index)] ?? '')
     .trim()
 }
 
@@ -182,7 +196,8 @@ function listItems(markdown) {
 
 /** An entry `<alternative>: <reason>` split at its first colon; an entry without one has no reason. */
 export function alternative(entry) {
-  const match = /^([^:]*\S): (\S.*)$/u.exec(entry)
+  // The first colon followed by a space ends the name, so a name may hold colons of its own (`node:fs`, `std::fs`).
+  const match = /^(.*?\S): (\S.*)$/u.exec(entry)
   return match ? {alternative: match[1], reason: match[2]} : {alternative: entry}
 }
 

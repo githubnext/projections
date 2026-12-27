@@ -55,6 +55,9 @@ test("Swift's compiler errors, Swift Testing's issues and a fatal error, located
       '✘ Test listsFiles() recorded an issue at SubjectTests.swift:22:9: Expectation failed: (files → []) == ["a"]',
       'ProjectionsExtractor/Request.swift:80: Fatal error: Unexpectedly found nil while unwrapping an Optional value',
       '✘ Test missing() recorded an issue at Elsewhere.swift:3:1: Issue recorded',
+      '*** Program crashed: Bad pointer dereference at 0x0000000000000008 ***',
+      `3 [ra] 0x00007f0012345678 ToolTests.runsATool() + 64 in ProjectionsExtractorTests at ${repository}/sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift:9:5`,
+      '4 [ra] 0x00007f0012345680 swift_task_run + 12 in libswift_Concurrency.so at /swift/Task.swift:44',
       '✘ Test run with 47 tests failed after 1.2 seconds with 2 issues.',
     ].join('\n')
     assert.deepEqual(parseProblems(output, repository, 'sdk-swift'), [
@@ -70,6 +73,8 @@ test("Swift's compiler errors, Swift Testing's issues and a fatal error, located
         message: 'Fatal error: Unexpectedly found nil while unwrapping an Optional value',
       },
       {file: 'sdk-swift/Elsewhere.swift', line: 3, message: 'missing(): Issue recorded'},
+      {file: 'sdk-swift', line: undefined, message: 'Program crashed: Bad pointer dereference at 0x0000000000000008'},
+      {file: 'sdk-swift/Tests/ProjectionsExtractorTests/SubjectTests.swift', line: 9, message: 'crashed in ToolTests.runsATool() + 64'},
     ])
   } finally {
     await rm(repository, {recursive: true, force: true})

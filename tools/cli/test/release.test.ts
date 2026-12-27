@@ -45,6 +45,8 @@ function repository(): string {
     '.sdks/dotnet.yaml': 'language: dotnet\nmanifest: packages/cs/Directory.Build.props\n',
     'packages/cs/Directory.Build.props': '<Project>\n  <PropertyGroup>\n    <Version>0.1.0</Version>\n  </PropertyGroup>\n</Project>\n',
     '.sdks/java.yaml': 'language: java\nroot: packages/java\nmanifest: packages/java/core/pom.xml\n',
+    '.sdks/ruby.yaml': 'language: ruby\nmanifest: packages/rb/lib/x/version.rb\n',
+    'packages/rb/lib/x/version.rb': 'module X\n  VERSION = "0.1.0"\nend\n',
     'packages/java/core/pom.xml': pom(
       'core',
       '<parent><groupId>org.parent</groupId><artifactId>p</artifactId><version>9</version></parent>',
@@ -114,9 +116,11 @@ test('setting the version changes every shipped manifest, their dependencies and
       'packages/js/sdk/package.json',
       'packages/py-shop/pyproject.toml',
       'packages/py/pyproject.toml',
+      'packages/rb/lib/x/version.rb',
       'packages/sdk/Cargo.toml',
       'tools/cli/package.json',
     ])
+    assert.equal(read(root, 'packages/rb/lib/x/version.rb'), 'module X\n  VERSION = "0.2.0"\nend\n')
     assert.match(
       read(root, 'packages/java/core/pom.xml'),
       /<artifactId>p<\/artifactId><version>9<\/version>/u,

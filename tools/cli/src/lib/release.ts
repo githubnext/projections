@@ -5,8 +5,9 @@
 // Workspaces and crates depend on each other at exact versions, and both lockfiles record them. The workspaces and
 // crates come from the root package.json's `workspaces` and Cargo.toml's `members`, the Python packages from the
 // `pyproject.toml` manifests `.sdks/` names and the distributions of the Python libraries `.built-ins/` declares, the
-// .NET packages from the `Directory.Build.props` manifest `.sdks/` names, and the Maven artifacts from the `pom.xml`
-// files of an SDK whose manifest is one, so nothing here lists paths.
+// .NET packages from the `Directory.Build.props` manifest `.sdks/` names, the Maven artifacts from the `pom.xml` files of
+// an SDK whose manifest is one, and the Ruby gems from the `version.rb` manifests `.sdks/` names, so nothing here lists
+// paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {parse} from 'yaml'
@@ -112,6 +113,9 @@ export interface PythonPackage {
   version: {value: string; index: number} | undefined
 }
 
+/** The Ruby gems in `packages/`: their `version.rb`, and the `VERSION` in it, which the gemspec builds at. */
+export type RubyPackage = PythonPackage
+
 /** The .NET packages in `packages/`: their `Directory.Build.props`, and the `<Version>` in it, which every project shares. */
 export type DotnetPackages = PythonPackage
 
@@ -131,6 +135,7 @@ export interface Release {
   python: PythonPackage[]
   dotnet: DotnetPackages[]
   maven: MavenPackage[]
+  ruby: RubyPackage[]
 }
 
 const isSdkDeclaration = shape({manifest: optional(isString), root: optional(isString)})
@@ -277,6 +282,24 @@ export function dotnetPackages(root: string): DotnetPackages[] {
   })
 }
 
+/** `VERSION = "…"` in a Ruby file: its value and the index of the value in the file. */
+export function rubyVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^\s*VERSION = "([^"]*)"$/mu.exec(text)
+  const value = match?.[1]
+  if (!match || value === undefined) return undefined
+  return {value, index: match.index + match[0].length - value.length - 1}
+}
+
+/** The Ruby gems that release: each `version.rb` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function rubyPackages(root: string): RubyPackage[] {
+  return sdkManifests(root, 'version.rb').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: rubyVersion(text)}]
+  })
+}
+
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
 export function cargoVersion(cargo: string): string | undefined {
   const workspaceVersion = tableVersion(cargo, 'workspace.package')
@@ -300,5 +323,13 @@ export function readRelease(root: string): Release {
     const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
-  return {version, crates, workspaces, python: pythonPackages(root), dotnet: dotnetPackages(root), maven: mavenPackages(root)}
+  return {
+    version,
+    crates,
+    workspaces,
+    python: pythonPackages(root),
+    dotnet: dotnetPackages(root),
+    maven: mavenPackages(root),
+    ruby: rubyPackages(root),
+  }
 }

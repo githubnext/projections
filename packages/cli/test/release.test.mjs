@@ -82,7 +82,7 @@ test('dist releases every target natively with attestations, no source tarball a
   assert.equal(setting(toml, 'publish-prereleases'), 'true')
   assert.equal(
     setting(toml, 'post-announce-jobs'),
-    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]',
+    '["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./publish-rubygems", "./tag-go-module", "./move-major-tag"]',
   )
 })
 
@@ -92,7 +92,7 @@ test('the generated workflow pins every action and announces only after every pr
     if (job.uses) {
       assert.match(
         job.uses,
-        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|tag-go-module|move-major-tag)\.yml$/u,
+        /^\$\/\.github\/workflows\/(release-inputs|release-proof|release-approval|schemas-pages|publish-schemas|publish-npm|publish-nuget|publish-rubygems|tag-go-module|move-major-tag)\.yml$/u,
         name,
       )
     }
@@ -127,6 +127,7 @@ test('the generated workflow pins every action and announces only after every pr
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
     ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
+    ['custom-publish-rubygems', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -572,6 +573,58 @@ test('every release attaches the Java SDK as a Maven repository, proved on Java 
   const upload = steps.at(-1)
   assert.equal(upload.with.name, 'artifacts-maven-package', 'announce publishes every artifacts-* artifact')
   assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('every release attaches the Ruby SDK as a gem, built and proved on Ruby 3.3, its floor', async () => {
+  const {steps, permissions} = (await workflow('release-proof.yml')).jobs['gem-package']
+  assert.deepEqual(permissions, {contents: 'read'})
+  assert.equal(steps.find(step => step.uses?.startsWith('ruby/setup-ruby@')).with['ruby-version'], '3.3', "the SDK's floor")
+  const check = steps.find(step => step.name === 'Check the version')
+  assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
+  assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
+  const build = steps.find(step => step.name === 'Build and prove the gem').run
+  assert.match(build, /node packages\/extractors\/sdk-ruby\/scripts\/release-asset\.mjs release\n/u)
+  assert.match(build, /node packages\/extractors\/sdk-ruby\/scripts\/check-gem\.mjs --gem "release\/\$asset"/u)
+  const upload = steps.at(-1)
+  assert.equal(upload.with.name, 'artifacts-gem-package', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+})
+
+test('rubygems.org publishing is inert until configured, needs a protected environment, and publishes only the attested gem', async t => {
+  const rubygems = await workflow('publish-rubygems.yml')
+  assert.deepEqual(rubygems.permissions, {})
+  assert.deepEqual(Object.keys(rubygems.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
+  const {configured, dispatch, publish} = rubygems.jobs
+  assert.equal(configured.steps[0].env.METHOD, '${{ vars.RUBYGEMS_PUBLISHING }}')
+  assert.match(configured.steps[0].run, /^\s+trusted\) echo ready=true/mu, 'trusted publishing is the only method')
+  assert.deepEqual(configured.permissions, {actions: 'read'})
+  const protection = configured.steps[1]
+  assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
+  assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'rubygems', TAGS: 'v*.*.*'})
+  await assertEnvironmentCheck(t, protection.run, 'rubygems')
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true'/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-rubygems\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'rubygems')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
+  for (const step of publish.steps) {
+    assert.equal(step.uses, undefined, 'it uses no action, so no action sees the key')
+    if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
+  }
+  const names = publish.steps.map(step => step.name ?? step.id)
+  assert.ok(
+    names.indexOf("Download and verify the release's gem") < names.indexOf('Publish with trusted publishing'),
+    'verified before a key exists',
+  )
+  const verify = publish.steps.find(step => step.name === "Download and verify the release's gem").run
+  assert.match(verify, /sha256sum --check --strict/u)
+  assert.match(verify, /githubnext-projections-"\$VERSION"\.gem\)/u, "only this release's version")
+  assert.match(verify, /gh attestation verify "\$package" --repo "\$REPOSITORY"/u)
+  const push = publish.steps.at(-1).run
+  assert.match(push, /audience=rubygems\.org/u)
+  assert.match(push, /\/api\/v1\/oidc\/trusted_publisher\/exchange_token/u)
+  assert.match(push, /GEM_HOST_API_KEY="\$key" gem push "\$package"/u)
+  assert.match(push, /any\(\.\[\]\?; \.number == \$version\)/u, 'a version already published is left as it is')
 })
 
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {

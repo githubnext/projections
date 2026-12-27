@@ -55,10 +55,20 @@ publish-jobs = ["./release-approval"]
 # (publish-npm.yml, docs/maintainers/npm-publishing.md; inert until npm publishing is approved, then it dispatches
 # itself, hence actions: write, so npm's trusted publishing sees publish-npm.yml), the .NET packages the release attached
 # to NuGet.org (publish-nuget.yml, docs/maintainers/nuget-publishing.md; inert until NuGet.org publishing is approved,
-# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Go extractor SDK is tagged
+# then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the Ruby extractor SDK's gem
+# the release attached to rubygems.org (publish-rubygems.yml, docs/maintainers/rubygems-publishing.md; inert, dispatched
+# and verified alike), the Go extractor SDK is tagged
 # packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), and a stable release moves its major
 # version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
-post-announce-jobs = ["./schemas-pages", "./publish-schemas", "./publish-npm", "./publish-nuget", "./tag-go-module", "./move-major-tag"]
+post-announce-jobs = [
+  "./schemas-pages",
+  "./publish-schemas",
+  "./publish-npm",
+  "./publish-nuget",
+  "./publish-rubygems",
+  "./tag-go-module",
+  "./move-major-tag",
+]
 
 [dist.github-custom-job-permissions]
 release-proof = { contents = "read" }
@@ -67,6 +77,7 @@ schemas-pages = { actions = "write", contents = "read", deployments = "read", id
 publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
 publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
+publish-rubygems = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 tag-go-module = { contents = "write" }
 move-major-tag = { contents = "read" }
 

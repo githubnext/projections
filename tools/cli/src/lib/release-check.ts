@@ -41,7 +41,7 @@ function ownVersionProblems(
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python, dotnet, maven} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet, maven, ruby} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
@@ -105,6 +105,9 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
         found => `The Python package is ${found}, not the release version ${version}: set [project] version`,
       ),
     )
+  }
+  for (const gem of ruby) {
+    problems.push(...ownVersionProblems(gem, version, found => `The Ruby gem is ${found}, not the release version ${version}: set VERSION`))
   }
   for (const props of dotnet) {
     problems.push(

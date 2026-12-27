@@ -17,7 +17,7 @@ Gem::Specification.new do |gem|
   gem.require_paths = ["lib"]
   # Ruby's own foreign function interface, which Ruby ships with every install: reads of the revision open each
   # directory relative to the one before it (openat, NtCreateFile), which Ruby's File can't.
-  gem.add_dependency "fiddle", ">= 1.1"
+  gem.add_dependency "fiddle", "~> 1.1"
   gem.metadata = {
     "source_code_uri" => "https://github.com/githubnext/projections/tree/main/packages/extractors/sdk-ruby",
     "changelog_uri" => "https://github.com/githubnext/projections/blob/main/CHANGELOG.md",

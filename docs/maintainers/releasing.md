@@ -255,6 +255,7 @@ first release:
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
    | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
+   | `githubnext-projections-<version>.gem`                          | the Ruby extractor SDK, which teams install from the release              |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -307,14 +308,21 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+   `githubnext-projections-<version>.gem` is the Ruby extractor SDK, built
+   deterministically on Ruby 3.3 and proved by the `gem-package` job with
+   `node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem`: the
+   library's files alone at the release's version, installed by RubyGems and run
+   outside the repository ([RubyGems publishing](rubygems-publishing.md)).
 
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
-   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
-   extractor SDK, and — for stable releases — advance the major-version tag
-   (`v0`) that `uses: githubnext/projections@v0` tracks.
+   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), publish
+   the attached gem to rubygems.org once approved
+   ([RubyGems publishing](rubygems-publishing.md)), tag the Go extractor SDK,
+   and — for stable releases — advance the major-version tag (`v0`) that
+   `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

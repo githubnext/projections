@@ -52,6 +52,7 @@ workflows:
     '.github/workflows/publish-nuget.yml':
         - 'actions/setup-dotnet@v6.0.0'
         - 'nuget/login@v1.2.0'
+    '.github/workflows/publish-rubygems.yml': []
     '.github/workflows/publish-schemas.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
@@ -82,6 +83,7 @@ workflows:
         - 'actions/setup-node@v6.5.0'
         - 'actions/setup-python@v7.0.0'
         - 'actions/upload-artifact@v7.0.2'
+        - 'ruby/setup-ruby@v1.349.0'
     '.github/workflows/release.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v6.1.0'

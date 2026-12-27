@@ -110,3 +110,16 @@ artifacts depend on the JDK alone, from Java 17
 ([decision 0058](../../.decisions/0058-java-sdk-jdk-alone.md)). The `java` gate
 packs and proves the repository on every change, and the release proof does it
 again on the attached zip.
+
+## The Ruby extractor SDK
+
+The Ruby extractor SDK ships as a release asset too, until rubygems.org
+publishing is approved: every release attaches
+`githubnext-projections-<version>.gem`, at the CLI's version, which a team
+installs from the release or adds with Bundler's `git:` and `glob:`
+([installing](../../packages/extractors/sdk-ruby/README.md#installing)). It
+depends on what Ruby installs alone, from Ruby 3.3
+([decision 0086](../../.decisions/0086-ruby-sdk-standard-library-alone.md)). The
+`ruby` gate builds and proves the gem on every change, and the release proof
+does it again on the attached gem
+([RubyGems publishing](../maintainers/rubygems-publishing.md)).

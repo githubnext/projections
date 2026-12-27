@@ -61,6 +61,27 @@ class ToolsTest < Minitest::Test
     assert_nil error.written
   end
 
+  def test_text_added_to_a_tool_failures_message_never_reaches_the_summary
+    request = Fixtures.request(@root, definition: {"execution" => {"maxOutputBytes" => 2}})
+    program, arguments = Fixtures.ruby('print "abc"')
+    error = assert_raises(Projections::ToolOutputTooLargeError) { request.run(program, arguments) }
+    error.message << ": s3cr3t-token"
+
+    refute_includes Projections::FailureSummary.of(error), "s3cr3t-token"
+  end
+
+  def test_a_tool_whose_quiet_child_holds_stdin_fails_when_it_writes_too_much
+    child = 'spawn(RbConfig.ruby, "-e", "sleep 20", out: File::NULL, err: File::NULL)'
+    program, arguments = Fixtures.ruby("#{child}; loop { $stdout.write(\"x\" * 65_536) }")
+
+    error = Timeout.timeout(15) do
+      assert_raises(Projections::ToolOutputTooLargeError) do
+        Fixtures.request(@root).run(program, arguments, stdin: "x" * 1_048_576)
+      end
+    end
+    assert_nil error.written
+  end
+
   def test_a_tool_named_without_a_path_is_found_on_the_tool_environments_path
     error = assert_raises(Projections::ToolNotStartedError) do
       Fixtures.request(@root).run("projections-no-such-tool", purpose: "Listing the gems")

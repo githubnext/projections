@@ -44,11 +44,13 @@ impl Runner {
         let name = format!("projections-{}", uuid::Uuid::new_v4());
         let acquisition = Runner::new(root.to_owned(), false);
         let host_environment = self.environment(&[])?;
-        // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace.
-        let image_environment = run
-            .java
-            .map(|_| image_environment(&acquisition, engine, image, root, &host_environment))
-            .unwrap_or_default();
+        // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace, and a
+        // `swift run` the SDK the image names.
+        let image_environment = if run.java.is_some() || run.swift.is_some() {
+            image_environment(&acquisition, engine, image, root, &host_environment)
+        } else {
+            Vec::new()
+        };
         let create = create_argv(engine, image, &name, &run, paths, &image_environment)?;
         let created = acquisition.run_argv(&create, root, None, 30_000, &host_environment);
         if created.as_ref().err().is_some_and(|error| {
@@ -269,16 +271,27 @@ fn create_argv(
         let inherited = variable(crate::java::VARIABLE);
         argv = crate::java::class_path(&argv, crate::java::CONTAINER_JAR, ':', inherited);
     }
-    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds, and keeps its
-    // temporary files, in a tmpfs of its own that, unlike /tmp, may hold what it runs.
-    if let Some(package) = swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
-        create.extend([
-            "--mount".into(),
-            format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
-            "--tmpfs".into(),
-            crate::swift::CONTAINER_SCRATCH_MOUNT.into(),
-        ]);
-        container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+    // A `swift run` builds, and keeps its temporary files, in a tmpfs of its own that, unlike /tmp, may hold what it
+    // runs. The bundled SDK's package is mounted read-only for its manifest, unless the image names an SDK of its own.
+    if crate::swift::runs_package(&argv) {
+        create.extend(["--tmpfs".into(), crate::swift::CONTAINER_SCRATCH_MOUNT.into()]);
+        let own = image_environment
+            .iter()
+            .any(|variable| variable.starts_with(&format!("{}=", crate::swift::VARIABLE)));
+        match swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
+            Some(package) if !own => {
+                create.extend([
+                    "--mount".into(),
+                    format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
+                ]);
+                container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+            }
+            // The host's path to the bundled package means nothing in the container.
+            Some(_) => {
+                container_environment.remove(crate::swift::VARIABLE);
+            }
+            None => {}
+        }
         container_environment.insert("TMPDIR".to_owned(), crate::swift::CONTAINER_TEMPORARY.to_owned());
         argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
     }
@@ -514,6 +527,21 @@ mod tests {
         // SwiftPM runs its manifest's program from its temporary directory, so that is executable too.
         let temporary = format!("TMPDIR={}", crate::swift::CONTAINER_TEMPORARY);
         assert!(created.windows(2).any(|pair| pair == ["--env", temporary.as_str()]), "{created:?}");
+        // An image that names an SDK of its own keeps it: the bundled package isn't mounted, but SwiftPM still builds
+        // where it may run what it built.
+        let image = [format!("{}=/opt/projections-swift", crate::swift::VARIABLE)];
+        let own = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &image).unwrap();
+        assert!(!own.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{own:?}");
+        assert!(
+            !own.iter()
+                .any(|argument| argument.starts_with(&format!("{}=", crate::swift::VARIABLE))),
+            "{own:?}"
+        );
+        assert!(
+            own.windows(2)
+                .any(|pair| pair == ["--tmpfs", crate::swift::CONTAINER_SCRATCH_MOUNT]),
+            "{own:?}"
+        );
         assert!(
             created.ends_with(
                 &[

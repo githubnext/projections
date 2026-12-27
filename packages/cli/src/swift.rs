@@ -190,10 +190,10 @@ pub fn scratch_path<'a>(argv: &'a [String], directory: &str) -> Cow<'a, [String]
     Cow::Owned(argv)
 }
 
-/// `argv` building in [`SCRATCH`] under `cache` ([`scratch_path`]) when it runs with the SDK's `package`, as it is
-/// otherwise: SwiftPM would otherwise build into the examined repository.
-pub fn built_in<'a>(argv: &'a [String], package: Option<&Path>, cache: Option<&Path>) -> Cow<'a, [String]> {
-    match cache.filter(|_| package.is_some()) {
+/// `argv` building in [`SCRATCH`] under `cache` ([`scratch_path`]) when it builds a `package`, as it is otherwise:
+/// SwiftPM would otherwise build into the examined repository.
+pub fn built_in<'a>(argv: &'a [String], package: bool, cache: Option<&Path>) -> Cow<'a, [String]> {
+    match cache.filter(|_| package) {
         Some(cache) => Cow::Owned(scratch_path(argv, &cache.join(SCRATCH).to_string_lossy()).into_owned()),
         None => Cow::Borrowed(argv),
     }

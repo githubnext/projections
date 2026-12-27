@@ -371,7 +371,7 @@ impl Runner {
             let temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
             let caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
-            let built = super::cache_scope::swift_build(argv, swift.as_deref(), &caches, temporary.as_ref());
+            let built = super::cache_scope::swift_build(argv, custom, &caches, temporary.as_ref());
             let argv = &built[..];
             // Added last, once nothing reads the request to key anything by it.
             super::result_file::name_in(&mut request, result.as_ref());

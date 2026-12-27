@@ -108,8 +108,11 @@ from `Context.environment`), else on the mirror by URL at the CLI's version
 (`.package(url:exact:)`). SwiftPM would otherwise build into the package's
 `.build`, inside the examined repository, so the runner also names a build
 directory in the projection's extractor cache (`--scratch-path`), unless the
-command names one or skips the build. In a container, the package is mounted
-read-only and the build goes to a tmpfs that may run what it holds.
+command names one or skips the build. An SDK the extractor's environment names
+in `PROJECTIONS_SWIFT_SDK` (a granted variable, or one its container image sets)
+comes first, and gets the same build directory. In a container, the bundled
+package is mounted read-only and the build goes to a tmpfs that may run what it
+holds.
 
 `projections init --language swift` writes only the team's own source: a
 `Package.swift` and `Sources/Extract.swift`, which need Swift 6.4 or newer

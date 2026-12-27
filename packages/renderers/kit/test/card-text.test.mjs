@@ -807,6 +807,40 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
     ).badges.map(badge => badge.text),
     ['silver', 'gold'],
   )
+  // The same words from a presentation field and a data field are two badges: a data field's change still shows.
+  const marks = ({badges: shown, changes}) => shown.map((badge, index) => [badge.text ?? badge, changes[index] ?? ''])
+  assert.deepEqual(
+    marks(
+      diffBadges(
+        [
+          {text: 'gold', field: 'display'},
+          {text: 'bronze', field: 'tier'},
+        ],
+        [
+          {text: 'silver', field: 'display'},
+          {text: 'gold', field: 'tier'},
+        ],
+        new Set(['display']),
+      ),
+    ),
+    [
+      ['silver', ''],
+      ['gold', 'added'],
+      ['bronze', 'removed'],
+    ],
+  )
+  // A caption over presentation badges alone is never marked, nor drawn where they are all the before revision's.
+  const reaches = {text: 'Reaches', tone: 'caption'}
+  assert.deepEqual(marks(diffBadges([reaches, {text: 'x', field: 'display'}], [], new Set(['display']))), [])
+  assert.deepEqual(marks(diffBadges([], [reaches, {text: 'y', field: 'display'}], new Set(['display']))), [
+    ['Reaches', ''],
+    ['y', ''],
+  ])
+  // Without presentation fields, a caption that came or went with its badges is marked as they are.
+  assert.deepEqual(marks(diffBadges([], [reaches, {text: 'y', field: 'tier'}])), [
+    ['Reaches', 'added'],
+    ['y', 'added'],
+  ])
   // Cards are as tall whichever way the comparison runs, though the diff draws only one revision's presentation badges.
   const {badgeGrowth} = await import('../dist/graph-canvas/badges.js')
   const many = {...row.before, data: {...row.before.data, display: ['v1', 'v1.0.0-long-name', 'v1.0.0-longer-name']}}

@@ -3,9 +3,10 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {cardTextMetrics, cardTextWidth, cardWidthRange, cutText, type CardTextStyle} from '../card-text.js'
 import {badgeMetrics, badgeWidthGrowth, cardWidthStep, pillMetrics} from '../constants.js'
-import {diffBadges} from './badge-captions.js'
+import {diffBadges} from './badge-changes.js'
 export {pillMetrics, badgeMetrics} from '../constants.js'
-export {badgeKeys, diffBadges, unionBadges, type BadgeChange} from './badge-captions.js'
+export {badgeKeys, unionBadges} from './badge-captions.js'
+export {diffBadges, type BadgeChange} from './badge-changes.js'
 
 /**
  * The box of a pill (see `pillMetrics`) around one line of text `advance` card units wide, its baseline at `baseline`,

@@ -1901,10 +1901,11 @@ A detail (a version) as a card shows it: at most `cardTextMetrics.detailLength` 
 diffBadges(before: ReadonlyArray<CardBadge>, after: ReadonlyArray<CardBadge>, presentation?: ReadonlySet<string>): { badges: Array<CardBadge>; changes: Array<BadgeChange> }
 ```
 
-A modified card's badges in the diff (`unionBadges`), and how each changed (`changes`, by index). A note is never
-marked. Nor is a badge of one of the pair's `presentation` fields (`CardBadge.field`), whose differences are never a
-change: of those, only the after revision's are drawn (none where it has none), so the diff shows the after
-revision's values, as it does for a field that didn't change. A caption is kept from either revision, unmarked.
+A modified card's badges in the diff (`unionBadges`), and how each changed (`changes`, by index). A badge is its
+caption, its text and the field it shows (`CardBadge.field`), so the same words from another field are another
+badge. A note is never marked. Nor is a badge of one of the pair's `presentation` fields, whose differences are never
+a change: of those, only the after revision's are drawn (none where it has none), so the diff shows the after
+revision's values, as it does for a field that didn't change. A caption is marked only as the badges under it are.
 
 ### `DiffCardInput`
 

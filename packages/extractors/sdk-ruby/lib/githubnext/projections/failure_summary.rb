@@ -46,9 +46,12 @@ module GitHubNext
       module_function
 
       # Records that a pipeline raised `error` for a stage that failed, saying `words`: a frozen copy, so text added to
-      # the error's message after it was raised never reaches a summary as the pipeline's.
+      # the error's message after it was raised never reaches a summary as the pipeline's. A weak map holds its values
+      # weakly too, so the error holds the copy, which lives as long as it does.
       def stage_failed(error, words)
-        STAGES[error] = words.dup.freeze
+        held = words.dup.freeze
+        error.instance_variable_set(:@projections_stage_words, held)
+        STAGES[error] = held
       end
 
       # The summary of `error`, as `summaries` (`:sdk` or `:messages`) says.

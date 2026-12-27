@@ -42,7 +42,9 @@ class PipelineTest < Minitest::Test
     failing = Projections::Stage.new("a/fails") { raise KeyError, "token" }
     error = assert_raises(Projections::StageFailedError) { Projections::Pipeline.new([failing]).run([]) }
     error.message << ": s3cr3t-token"
+    GC.start(full_mark: true, immediate_sweep: true)
 
-    refute_includes Projections.const_get(:FailureSummary).of(error), "s3cr3t-token"
+    assert_equal 'Stage "a/fails" failed with KeyError', Projections.const_get(:FailureSummary).of(error)
+    refute_includes Projections.const_get(:FailureSummary).of(error, :messages), "s3cr3t-token"
   end
 end

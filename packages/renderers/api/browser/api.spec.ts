@@ -475,7 +475,7 @@ test('a compact name wraps where its row has room, and is a density cut only whe
 })
 
 test("a compact name leads with the declaration's own name; cut to one line, what contains it gives way first", async ({page}) => {
-  const container = 'AnUnreasonablyLongContainerNameThatTakesMoreThanTheWholeNameColumnOnItsOwnAndThenSomeMore'
+  const container = 'anUnreasonablyLongContainerNameThatTakesMoreThanTheWholeNameColumnOnItsOwnAndThenSomeMore'
   const surface = extraction(
     'api/v0',
     [
@@ -532,6 +532,8 @@ test("a compact name leads with the declaration's own name; cut to one line, wha
   const narrow = await parts()
   expect(narrow).toMatchObject({leafWhole: true, containerCut: false, inCell: true})
   expect(narrow.lines).toBeGreaterThan(1)
+  // Its own name and what contains it are two values: the line between them breaks no word.
+  expect(await renderer.measure('textBreaks')).toEqual([])
   // A name of its own wider than the cell stays inside it (its segment ends in an ellipsis, whole in its title).
   const long = renderer.frame.locator(`[data-entity-id="${container} ${'x'.repeat(80)}"] .api-leaf-name`)
   expect(

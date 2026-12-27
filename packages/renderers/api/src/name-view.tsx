@@ -115,19 +115,13 @@ function NameButton({
   const split = qualified !== undefined && inCode && labelledBy === undefined ? leafName(text, entity.label) : undefined
   if (qualified !== undefined && split) {
     return (
-      <button
-        type="button"
-        className="entity-link api-compact-name api-leaf-name"
-        {...identifier}
-        title={qualified}
-        {...select}
-        onClick={onClick}
-      >
-        <span className="api-leaf">
+      <button type="button" className="entity-link api-compact-name api-leaf-name" title={qualified} {...select} onClick={onClick}>
+        {/* Two values, each code of its own: a line may break between them, never inside either but where code breaks. */}
+        <span className="api-leaf" {...identifier}>
           <BreakableText text={split.leaf} title={qualified} />
         </span>
         <span className="sr-only"> in </span>
-        <span className="api-container">
+        <span className="api-container" {...identifier}>
           <BreakableText text={split.container} title={qualified} />
         </span>
       </button>

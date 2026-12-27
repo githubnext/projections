@@ -519,7 +519,7 @@ test('a long list is compact: a nested declaration is named by its qualified nam
   // Unmeasured (drawn without layout), a compact name wraps, so what tells it apart is never hidden.
   assert.match(
     rowsOf(long)['Pet field3'],
-    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf"><span class="pk-breakable">field3<\/span><\/span><span class="sr-only"> in <\/span><span class="api-container"><span class="pk-breakable">Pet<\/span>/u,
+    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf" data-projections-identifier="">[\s\S]*?field3[\s\S]*?<span class="sr-only"> in <\/span><span class="api-container" data-projections-identifier="">[\s\S]*?Pet</u,
   )
   assert.doesNotMatch(long, /data-projections-cut/u)
   // What it shows is its accessible name; its whole name, its title, describes it.
@@ -847,7 +847,7 @@ test('a compact name is cut only where wrapping would make a one-line row taller
     )
   assert.match(
     name('Pet.field3'),
-    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf">/u,
+    /class="entity-link api-compact-name api-leaf-name"[^>]*title="Pet\.field3"[^>]*><span class="api-leaf" data-projections-identifier="">/u,
   )
   // A compact name that doesn't end in its label is drawn whole.
   assert.match(name('Pet.other'), /class="entity-link api-compact-name"[^>]*title="Pet\.other"[^>]*><span class="pk-breakable">/u)

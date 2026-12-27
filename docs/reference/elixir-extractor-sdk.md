@@ -183,6 +183,11 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
   string) => void`.
 * `:contract` (`"contract"`): The facts compatibility rules read about the declaration, in
   terms every ecosystem shares.
+* `:written` (`"written"`): The declaration as its language writes it, as ordered fragments
+  joined to exactly its `signature` (which a declaration with a written form always has), each
+  pointing into `contract` at the structure it writes: each structure's fragments are
+  contiguous, and a parameter list's run holds one for each parameter. Presentation: a
+  difference in it is never a change.
 
 
 | Member | Signature | Description |
@@ -196,7 +201,8 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
 defmodule Projections.Domains.Api.Parameter
 ```
 
-A parameter, in position order.
+A parameter, in position order; where arguments are named and their order carries no meaning
+(GraphQL), sorted by name.
 
 **Fields**
 
@@ -296,6 +302,32 @@ it, its union constituents.
   `number | undefined`.
 * `:union` (`"union"`): Each constituent of the type, a single one when it is no union; absent
   when the extractor resolves no unions.
+
+
+| Member | Signature | Description |
+|---|---|---|
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+
+### `Projections.Domains.Api.WrittenFragment`
+
+```elixir
+defmodule Projections.Domains.Api.WrittenFragment
+```
+
+One fragment of a declaration as its language writes it.
+
+**Fields**
+
+* `:text` (`"text"`, required): Its text, never empty.
+* `:of` (`"of"`): The innermost `contract` structure it belongs to, a JSON Pointer such as
+  `/signatures/0`, `/signatures/0/parameters` (the list, brackets included),
+  `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or
+  `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none.
+* `:kind` (`"kind"`): What it is: a `keyword`, the declaration's own `name`, a `parameter`'s
+  name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a
+  `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of
+  its structure. Absent: other text.
 
 
 | Member | Signature | Description |
@@ -918,6 +950,35 @@ The extractor was to run ecosystem tools or repository code in a run that isn't 
 Projections runs it trusted only with `--trust`.
 
 
+### `Projections.Written`
+
+```elixir
+defmodule Projections.Written
+```
+
+A declaration's written form (`api/v0`'s `data.written`, docs/design/signature-pieces.md),
+built a fragment at a time, so `signature/1` and `fragments/1` come from the same calls and
+always agree: its text as its language writes it, as ordered fragments that join to exactly
+`data.signature`. A written form is a value: `push/3` returns a new one.
+
+    written =
+      Projections.Written.new()
+      |> Projections.Written.push("def ", kind: "keyword")
+      |> Projections.Written.push("run", kind: "name")
+      |> Projections.Written.push("(request)", of: "/signatures/0/parameters")
+
+    Projections.Written.signature(written)
+    #=> "def run(request)"
+
+
+| Member | Signature | Description |
+|---|---|---|
+| `fragments/1` | `@spec fragments(t()) :: [Projections.Domains.Api.WrittenFragment.t()]` | The fragments so far, in order: `data.written`. |
+| `new/0` | `@spec new() :: t()` | An empty written form. |
+| `push/3` | `@spec push(t(), String.t(), keyword()) :: t()` | Appends `text`, belonging to the `contract` structure `of:` (a JSON Pointer) and of kind `kind:` (`keyword`, `name`, `type` …), either absent for none. Empty text appends nothing. |
+| `signature/1` | `@spec signature(t()) :: String.t()` | The declaration's text: the fragments' texts joined, `data.signature`. |
+| `text/2` | `@spec text([Projections.Domains.Api.WrittenFragment.t() \| map()], String.t() \| nil) :: String.t()` | A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that belong to it (whose `of` is that pointer or one inside it). The fragments are `Projections.Domains.Api.WrittenFragment` records or maps with the protocol's keys. |
+
 ## Protocol types (`Projections.Schema`)
 
 ### `Projections.Schema.Capabilities`
@@ -1173,6 +1234,30 @@ One run of a label, in one format.
 | `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
+### `Projections.Schema.LinkFreeCopy`
+
+```elixir
+defmodule Projections.Schema.LinkFreeCopy
+```
+
+A copy of the revision's files with no links in it, for an extractor whose definition declares
+`extractor.linkFree` for this operating system: read the revision's files here by path, without
+needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in
+`git-objects` mode.
+
+**Fields**
+
+* `:root` (`"root"`, required): A private directory holding a copy of the files the extractor
+  may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as
+  under `root`, with only regular files and directories: every symlink, junction, other reparse
+  point and special file is left out.
+
+
+| Member | Signature | Description |
+|---|---|---|
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+
 ### `Projections.Schema.Location`
 
 ```elixir
@@ -1332,6 +1417,10 @@ Where the examined revision is and what it is.
   whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files
   under `root` that aren't listed (prepare output) can still be read by path. Absent in
   `git-objects` mode, where the Git tree is the list.
+* `:link_free` (`"linkFree"`): A copy of the revision's files with no links in it, for an
+  extractor whose definition declares `extractor.linkFree` for this operating system: read the
+  revision's files here by path, without needing to refuse links yourself. Tools still run in
+  `root`. Absent otherwise, and in `git-objects` mode.
 
 
 | Member | Signature | Description |

@@ -103,6 +103,9 @@ release that runs your extractor:
   it was read.
 - `Projections.Domains`: each domain schema's kinds, what their `data` holds,
   and a constructor per kind (`Projections.Domains.Database.column/3`).
+- `Projections.Written`: an `api/v0` declaration's signature and written form,
+  built together a fragment at a time (`push/3`, `signature/1`, `fragments/1`),
+  and a written form's text (`text/2`).
 - `Projections.Contract`: the contract's constants (`protocol_version/0`,
   `max_warnings/0` …).
 

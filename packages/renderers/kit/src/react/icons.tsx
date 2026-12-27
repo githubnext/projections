@@ -121,6 +121,7 @@ export function SvgIcon({
   y,
   size,
   className,
+  snap = true,
 }: {
   name: IconName
   variant?: IconVariant
@@ -128,6 +129,14 @@ export function SvgIcon({
   y: number
   size: number
   className?: string
+  /**
+   * Whether a bare icon is set on whole units, as `icons.css` sets one (the default): in the largest odd number of
+   * whole units that fits, so its glyph's center and straight strokes land on pixels where a unit is a pixel. That
+   * moves its glyph's center up to half a unit up and left of its box's. `false` draws it in its box as given, its
+   * glyph centered exactly there: for a drawing at a scale or offset that doesn't keep units on pixels, such as an
+   * icon alone centered on a circle.
+   */
+  snap?: boolean
 }) {
   const [layers, setLayers] = useState<string[]>([])
   // The tokens change only with the host's environment, which rewrites the root's style.
@@ -143,7 +152,7 @@ export function SvgIcon({
   // frames stay deterministic.
   // A drawn icon's bare glyph, as icons.css draws one; an icon of one form keeps its box, its glyph centered in it.
   const bare = isVariantIconName(name) && drawn === 'bare'
-  const square = bare ? bareSquare(x, y, size) : {x, y, width: size, height: size}
+  const square = bare && snap ? bareSquare(x, y, size) : {x, y, width: size, height: size}
   // A bare glyph's straight strokes are drawn for its size (`strokesAt`), so its mask is one per size.
   const id = bare ? `pk-icon-${name}-${drawn}-${square.width}` : `pk-icon-${name}-${drawn}`
   const glyph = useMemo(() => strokesAt(layer, square.width), [layer, square.width])

@@ -382,6 +382,9 @@ mod tests {
         {
             std::os::unix::fs::symlink(root.0.join("real"), root.0.join("charts")).unwrap();
             assert!(!crate::bounds::real_or_absent(&root.0.join("charts")));
+            // Nor into one holding a link, which Helm could write through as it replaces an archive.
+            std::os::unix::fs::symlink("/etc/hosts", root.0.join("real/redis-1.0.0.tgz")).unwrap();
+            assert!(!crate::bounds::real_or_absent(&root.0.join("real")));
         }
     }
 

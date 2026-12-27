@@ -4,10 +4,16 @@ use crate::dependencies::Dependency;
 use projections_extractor_sdk::Context;
 use std::path::Path;
 
-/// Whether `path` is a real directory, never a link, or isn't there.
+/// Whether `path` is a real directory that holds no link, which Helm could write through as it replaces what is there,
+/// or isn't there.
 pub(crate) fn real_or_absent(path: &Path) -> bool {
     match std::fs::symlink_metadata(path) {
-        Ok(metadata) => metadata.is_dir(),
+        Ok(metadata) if metadata.is_dir() => std::fs::read_dir(path).is_ok_and(|entries| {
+            entries
+                .take(MOST_CHECKED_ENTRIES)
+                .all(|entry| entry.is_ok_and(|entry| entry.file_type().is_ok_and(|kind| !kind.is_symlink())))
+        }),
+        Ok(_) => false,
         Err(error) => error.kind() == std::io::ErrorKind::NotFound,
     }
 }

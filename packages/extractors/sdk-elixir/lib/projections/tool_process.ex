@@ -13,8 +13,11 @@ defmodule Projections.ToolProcess do
   @start ~S(in=$0; err=$1; marker=$2; shift 2; trap 'printf failed > "$marker"' 0; exec "$@" <"$in" 2>"$err")
 
   @doc false
-  # macOS /bin/sh is Bash, which otherwise exits on a failed exec without running its exit trap.
-  def start_script({:unix, :darwin}), do: "shopt -s execfail; " <> @start
+  # macOS /bin/sh is Bash 3.2, which otherwise exits on a failed exec without running its exit trap. With execfail it
+  # goes on to the next command, but its failed exec has already cleared the trap, so that command writes the marker.
+  def start_script({:unix, :darwin}),
+    do: "shopt -s execfail; " <> @start <> ~S(; printf failed > "$marker"; exit 126)
+
   def start_script(_), do: @start
 
   @doc false

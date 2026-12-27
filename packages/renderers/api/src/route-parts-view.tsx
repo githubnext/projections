@@ -30,6 +30,7 @@ export function breaksWithParts(row: EntityChange<Entity>, parts: RouteParts, co
 /**
  * The comparison's route parts, and the Changes scope and list cap as the rows see them: a route shows, and counts as a
  * change, when one of its parts does, so a scope that selects only a parameter still draws the operation holding it.
+ * `wholeChanges` is the cap's changes in All, which the list's density and columns follow in either scope.
  */
 export function useRouteParts(model: ComparisonModel, side: Side | undefined, scope: ChangesScope | undefined) {
   const parts = useMemo(() => routeParts(model, side), [model, side])
@@ -43,12 +44,19 @@ export function useRouteParts(model: ComparisonModel, side: Side | undefined, sc
     }
     return {...scope, shown, changes}
   }, [scope, parts])
-  const capChanges = useMemo(() => {
-    const changes = new Set(effectiveScope?.changes ?? model.entities.filter(isChanged).map(row => row.id))
+  // What All's list cap keeps as changes, whatever the scope: every changed row, and each route with a changed part.
+  const wholeChanges = useMemo(() => {
+    const changes = new Set(model.entities.filter(isChanged).map(row => row.id))
     for (const [part, route] of parts.routes) if (changes.has(part)) changes.add(route)
     return changes
-  }, [effectiveScope, model, parts])
-  return {parts, effectiveScope, capChanges}
+  }, [model, parts])
+  const capChanges = useMemo(() => {
+    if (!effectiveScope) return wholeChanges
+    const changes = new Set(effectiveScope.changes)
+    for (const [part, route] of parts.routes) if (changes.has(part)) changes.add(route)
+    return changes
+  }, [effectiveScope, wholeChanges, parts])
+  return {parts, effectiveScope, capChanges, wholeChanges}
 }
 
 interface PartOptions {

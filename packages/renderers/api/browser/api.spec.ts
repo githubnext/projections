@@ -508,6 +508,31 @@ test("past the list's limit, a section All doesn't draw at all sizes its name co
   expect((await name.boundingBox())?.width ?? 0, 'its name column holds its name').toBeGreaterThan(100)
 })
 
+test("past the list's limit, a route All draws for its changed part sizes the name column itself", async ({page}) => {
+  // 501 unchanged operations, the last with a parameter that changes: All's limit keeps that operation for its part.
+  const operations = Array.from({length: 501}, (_, index) => ({
+    ...declaration(`operation:${String(index).padStart(3, '0')}`, 'handler()', 'operation'),
+    label: `GET /r${String(index).padStart(3, '0')}`,
+  }))
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [...operations, {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'}],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:500', to: 'parameter:filter'}],
+    )
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: document('string'),
+    after: document('number'),
+    comparisonMode: 'diff',
+    filter: {query: '', changesOnly: false, ids: null, scope: null},
+  })
+  await expect(renderer.frame.locator('[data-entity-id="operation:500"]')).toBeVisible()
+  // All draws every name it sizes by itself: no hidden copies, and none of its rows left out of the column.
+  expect(await renderer.frame.locator('.api-name-sizer').count(), 'All draws no hidden names').toBe(0)
+  expect(await renderer.frame.locator('[data-entity-id="operation:500"][data-unsized]').count(), 'its name sizes the column').toBe(0)
+})
+
 test("past the list's limit, a name the Changes scope keeps but All doesn't draw leaves the name column as it is", async ({page}) => {
   // 500 unchanged rows first, then a change, a long unchanged name and a change: All draws both changes and 498 of the
   // rest, so not the long name; the Changes scope keeps it, alone between the two changes.

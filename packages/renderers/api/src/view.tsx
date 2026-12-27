@@ -246,7 +246,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const sections = useMemo(() => ({before: declarationSections(model.before), after: declarationSections(model.after)}), [model])
   const sectionOf = useCallback((row: EntityChange<Entity>) => rowSection(row, sections, diff ? undefined : side), [sections, diff, side])
   // What a route contains that isn't a route (an operation's parameters, its body's properties) is drawn inside its row.
-  const {parts: routeParts, effectiveScope, capChanges} = useRouteParts(model, diff ? undefined : side, scope)
+  const {parts: routeParts, effectiveScope, capChanges, wholeChanges} = useRouteParts(model, diff ? undefined : side, scope)
   const all = useMemo(() => {
     // Every row stays in order, section by section: under the Changes scope, which folds what it doesn't show, and past
     // the limit.
@@ -298,9 +298,9 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   // What the All scope draws: every row, up to the limit. The list's density, its status column and its name column
   // follow it in either scope, so a switch between Changes and All never resizes a row, and Changes looks like All.
   const whole = useMemo(() => {
-    const {include} = listCap(model, all, declarationLimit, undefined)
+    const {include} = listCap(model, all, declarationLimit, wholeChanges)
     return all.filter(row => include.has(row.id))
-  }, [model, all])
+  }, [model, all, wholeChanges])
   // One status cell width for every row, from the longest change status the whole list can show.
   const parts = Math.max(1, ...whole.map(row => statusParts(row).length))
   const statusWidth: Style = {'--pk-status-width': parts > 1 ? '21ch' : '11ch'}

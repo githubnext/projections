@@ -147,6 +147,33 @@ cases:
               },
           }
         - {
+            'id': '0016-reserved',
+            'kind': 'decision',
+            'label': 'Record 0016',
+            'data':
+              {
+                'id': 'path:0016',
+                'fileId': '0016',
+                'file': '.decisions/0016-reserved.md',
+                'frontMatter': true,
+                'title': 'Record 0016',
+                'status': 'accepted',
+                'kind': 'decision',
+                'date': '2026-12-18',
+                'supersedes': [],
+                'supersededBy': [],
+                'keywords': ['k'],
+                'paths': [],
+                'links': [],
+                'sections': ['Decision', 'Why', 'Implications'],
+                'decision': 'Keep it.',
+                'alternatives': [],
+                'rejectedAlternatives': 0,
+                'references': [],
+                'localLinks': [],
+              },
+          }
+        - {
             'id': '0005',
             'kind': 'decision',
             'label': 'Record 0005',
@@ -447,8 +474,8 @@ cases:
         - {'id': 'governs:0015->path:gone/**', 'kind': 'governs', 'from': '0015', 'to': 'path:gone/**'}
         - {'id': 'governs:0015->path:moved.md', 'kind': 'governs', 'from': '0015', 'to': 'path:moved.md'}
     expect:
-      ids-are-unique: {'outcome': 'violation', 'violations': [{'entity': '0003-twin'}]}
-      ids-match-file-names: {'outcome': 'violation', 'violations': [{'entity': '0005'}]}
+      ids-are-unique: {'outcome': 'violation', 'violations': [{'entity': '0003-twin'}, {'entity': '0016-reserved'}]}
+      ids-match-file-names: {'outcome': 'violation', 'violations': [{'entity': '0005'}, {'entity': '0016-reserved'}]}
       has-front-matter: {'outcome': 'violation', 'violations': [{'entity': '0006-bare'}]}
       front-matter-is-complete: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}
       dated: {'outcome': 'violation', 'violations': [{'entity': '0007'}]}

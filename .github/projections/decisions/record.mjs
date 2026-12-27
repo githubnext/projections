@@ -234,8 +234,11 @@ const referenceDefinition = /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gmu
 /** A link reference definition's name and target. */
 const namedDefinition = /^ {0,3}\[([^\]]+)\]:[ \t]*<?([^\s>]+)>?/gmu
 
-/** A full or collapsed reference link's text and label: `[text][label]`, `[text][]`. */
-const referenceLink = /\[([^\]]+)\]\[([^\]]*)\]/gu
+/**
+ * A reference link's text and label: full (`[text][label]`), collapsed (`[text][]`) or shortcut (`[label]`, followed by
+ * none of `(`, `[` or `:`, which would make it an inline link, a full reference or a definition).
+ */
+const referenceLink = /\[([^\]]+)\](?:\[([^\]]*)\]|(?![([:]))/gu
 
 /** The targets of the links a body makes, outside code: inline links and link reference definitions. */
 function bodyLinks(body) {

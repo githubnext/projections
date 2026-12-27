@@ -7,6 +7,7 @@ import {
   RelationshipList,
   ValueChange,
   ValueMark,
+  useDrawnItem,
   useSelectControl,
 } from '@githubnext/projections-sdk/kit/react'
 import {LABELS, PATH_FIELDS, YES_NO} from './constants.js'
@@ -58,7 +59,7 @@ export function Paths(
           }
           const id = pathId(item.value)
           return (
-            <PathRow key={item.key} id={id} selected={props.selectedId === id} onSelect={props.onSelect}>
+            <PathRow key={item.key} id={id} changed={changed !== undefined} selected={props.selectedId === id} onSelect={props.onSelect}>
               {content}
             </PathRow>
           )
@@ -73,9 +74,25 @@ export function Paths(
   )
 }
 
-/** A path row the card presents: an item of its own, marked with the path's ID, that selects it. */
-function PathRow({id, selected, onSelect, children}: {id: string; selected: boolean; onSelect: (id: string) => void; children: ReactNode}) {
+/**
+ * A path row the card presents: an item of its own, marked with the path's ID, that selects it, reported as drawn (a
+ * change where the path changed), so a path that changed on an unchanged record's card still counts as a change drawn.
+ */
+function PathRow({
+  id,
+  changed,
+  selected,
+  onSelect,
+  children,
+}: {
+  id: string
+  changed: boolean
+  selected: boolean
+  onSelect: (id: string) => void
+  children: ReactNode
+}) {
   const selectControl = useSelectControl()
+  useDrawnItem(changed)
   return (
     <li className={selected ? 'pk-relationship selected' : 'pk-relationship'} data-entity-id={id} data-projections-unit="">
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>

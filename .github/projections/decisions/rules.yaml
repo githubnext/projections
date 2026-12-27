@@ -42,9 +42,11 @@ rules:
     must:
       select: identified
       expression: entity(item.data.id) != null && entity(item.data.id).data.file == item.data.file
+      # An ID in a reserved form (`file:`, `path:`) names no record, so there's no other file to name.
       message: >-
-        prose.code(item.data.file) + ' declares ID ' + prose.code(item.data.id) + ', which '
-        + prose.code(entity(item.data.id).data.file) + ' already declares; IDs are never reused.'
+        prose.code(item.data.file) + ' declares ID ' + prose.code(item.data.id) + (entity(item.data.id) == null
+          ? ', a form reserved for records and paths that have none of their own; use its file name\'s ID.'
+          : ', which ' + prose.code(entity(item.data.id).data.file) + ' already declares; IDs are never reused.')
 
   - id: ids-match-file-names
     description: >-

@@ -1,3 +1,5 @@
+import {readFileSync} from 'node:fs'
+import type {Extraction} from '@githubnext/projections-sdk/schemas'
 import {expect, expectScenarioToPass, openStage, scenarioKeys, test} from '@githubnext/projections-sdk/testing'
 import {FOOTER_WORDS, NARROW_WIDTHS, NO_RECORDS_SCENARIO, PHONE_WIDTH, TEXT_SLACK} from './constants.js'
 
@@ -110,4 +112,20 @@ test("superseded-and-edited: a link that stops resolving shows its old and new v
   const before = await openStage(page, inspector, {scenario: 'superseded-and-edited', progress: 0, highlighting: 1, pane: 'before'})
   await expect(lost(before.frame)).toBeVisible()
   await expect(lost(before.frame).locator('xpath=ancestor::del')).toHaveCount(0)
+})
+
+const isExtraction = (value: unknown): value is Extraction =>
+  typeof value === 'object' && value !== null && 'entities' in value && Array.isArray(value.entities)
+
+test("a governed path that changes on an unchanged record's card is reported as a change drawn", async ({page, inspector}) => {
+  const parsed: unknown = JSON.parse(readFileSync(new URL('../../fixtures/after.json', import.meta.url), 'utf8'))
+  if (!isExtraction(parsed)) throw new Error('fixtures/after.json is not an extraction')
+  const before = parsed
+  // Only docs/** changes: it no longer matches a file. 0003, which governs it, is unchanged.
+  const after = {
+    ...before,
+    entities: before.entities.map(entity => (entity.id === 'path:docs/**' ? {...entity, data: {...entity.data, matches: false}} : entity)),
+  }
+  const stage = await openStage(page, inspector, {renderer: 'decisions', before, after, comparisonMode: 'diff', progress: 1})
+  await expect.poll(async () => (await stage.state()).drawn?.changes).toBeGreaterThan(0)
 })

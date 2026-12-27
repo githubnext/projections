@@ -190,6 +190,10 @@ test("a Decision's link targets are kept beside its words, so a link that points
   assert.equal(v1.decision, v2.decision)
   assert.deepEqual(v1.decisionLinks, ['https://example.com/v1.json', 'docs/g.md'])
   assert.deepEqual(v2.decisionLinks, ['https://example.com/v2.json', 'docs/g.md'])
+  // A shortcut reference too, resolved by its definition wherever the body gives it.
+  const shortcut = target => record(`## Decision\n\nUse [guide].\n\n## Why\n\n[guide]: ${target}\n`).decisionLinks
+  assert.deepEqual(shortcut('https://example.com/v1'), ['https://example.com/v1'])
+  assert.notDeepEqual(shortcut('https://example.com/v1'), shortcut('https://example.com/v2'))
 })
 
 test("a level-3 heading named Decision inside another section isn't the record's Decision", () => {

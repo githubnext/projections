@@ -31,7 +31,7 @@ import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-ed
 import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {namespaceNoun, pixelTolerance} from './constants.js'
-import {namespaceOf} from './groups.js'
+import {nameInBox, namespaceOf} from './groups.js'
 import {placingAliases} from './placing.js'
 
 /** What every row of one card is drawn with. */
@@ -410,14 +410,21 @@ export function cardIcon(entity: Entity): 'table' | 'symbol' {
   return entity.kind === 'enum' ? 'symbol' : 'table'
 }
 
-/** A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status. */
-function CardHeader({card, entity, header, status}: {card: Card; entity: Entity; header: number; status: number}) {
+/**
+ * A card's header: its subject icon and its name whole (wrapping where the frame is too narrow), its kind and its status.
+ * In a namespace's box (`box`), the name leaves out the namespace the box's heading says (`nameInBox`); its title and
+ * accessible name keep the whole name.
+ */
+function CardHeader({card, entity, header, status, box}: {card: Card; entity: Entity; header: number; status: number; box: string}) {
   const selectControl = useSelectControl()
   const {props, diff, wrap, change, text} = card
   const headerFits = header <= textMetrics.header + pixelTolerance
   const view = entity.kind === 'view'
   const enumCard = entity.kind === 'enum'
   const renamed = diff && change.before && change.after && change.before.label !== change.after.label ? change.before.label : undefined
+  const [name, was] = [nameInBox(entity.label, box), renamed && nameInBox(renamed, box)]
+  const whole = renamed ? `${entity.label} (was ${renamed})` : entity.label
+  const shortened = name !== entity.label || was !== renamed
   return (
     <header
       role="presentation"
@@ -430,20 +437,21 @@ function CardHeader({card, entity, header, status}: {card: Card; entity: Entity;
         type="button"
         className={`entity-link${text}`}
         {...selectControl(props.selectedId === change.id)}
-        {...(renamed ? {title: `${entity.label} (was ${renamed})`} : {})}
+        {...(renamed || shortened ? {title: whole} : {})}
+        {...(shortened ? {'aria-label': whole} : {})}
         {...identifier}
       >
         <Icon name={cardIcon(entity)} className="database-header-icon" />
-        {renamed ? (
+        {was ? (
           <ValueChange
             layout={headerFits ? 'inline' : 'stacked'}
-            before={<Breakable lines={wrap('type', renamed, headerFits, 'header-pill')} text={renamed} />}
-            after={<Breakable lines={wrap('type', entity.label, headerFits, 'header-pill')} text={entity.label} />}
+            before={<Breakable lines={wrap('type', was, headerFits, 'header-pill')} text={was} />}
+            after={<Breakable lines={wrap('type', name, headerFits, 'header-pill')} text={name} />}
             className="database-change-values"
           />
         ) : (
           <span className="database-name pk-label">
-            <Breakable lines={wrap('name', entity.label, headerFits)} text={entity.label} />
+            <Breakable lines={wrap('name', name, headerFits)} text={name} />
           </span>
         )}
       </button>
@@ -556,7 +564,7 @@ function SchemaCard({table, props, diff, wrap, grouped}: TableProps) {
       {...(diff ? changeMark(change) : {})}
     >
       {/* The name is data, shown whole: the card is sized for it, and where the frame is too narrow it wraps, with the kind and status under it. */}
-      <CardHeader card={card} entity={entity} header={header} status={status} />
+      <CardHeader card={card} entity={entity} header={header} status={status} box={grouped.size ? namespaceOf(entity) : ''} />
       {columns.map(row => tableRow(card, row))}
       {!columns.length && (
         <div className="database-empty" style={{top: header}}>

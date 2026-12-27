@@ -266,34 +266,37 @@ test('the frame holds every link, brackets on their tracks included, in every fr
   }
 })
 
+const noop = () => undefined
+/** The view's markup at After, or in the diff (`diff`). */
+async function markup(a, b, diff = false) {
+  const model = comparisonModel(a, b, await engine.compare(a, b))
+  const schedule = scheduleSteps(model)
+  return renderToStaticMarkup(
+    createElement(DatabaseRenderer, {
+      init: {},
+      model,
+      comparing: true,
+      diff,
+      progress: 1,
+      highlighting: 0,
+      direction: 1,
+      schedule,
+      rendererName: 'database',
+      selectedId: null,
+      onSelect: noop,
+      onOpen: noop,
+      reportSteps: noop,
+      controls: {},
+      declareControls: noop,
+      emphasis: stepEmphasis(schedule, 1, 0),
+      onAction: () => noop,
+      options: {},
+      viewport: undefined,
+    }),
+  )
+}
+
 test("a card in a namespace's box names that namespace to assistive technology; with one namespace, cards are named as before", async () => {
-  const noop = () => undefined
-  const markup = async (a, b) => {
-    const model = comparisonModel(a, b, await engine.compare(a, b))
-    const schedule = scheduleSteps(model)
-    return renderToStaticMarkup(
-      createElement(DatabaseRenderer, {
-        init: {},
-        model,
-        comparing: true,
-        progress: 1,
-        highlighting: 0,
-        direction: 1,
-        schedule,
-        rendererName: 'database',
-        selectedId: null,
-        onSelect: noop,
-        onOpen: noop,
-        reportSteps: noop,
-        controls: {},
-        declareControls: noop,
-        emphasis: stepEmphasis(schedule, 1, 0),
-        onAction: () => noop,
-        options: {},
-        viewport: undefined,
-      }),
-    )
-  }
   const grouped = await markup(commerceBefore, commerceAfter)
   assert.match(grouped, /aria-label="Table billing\.invoices, in the billing schema"/u)
   assert.match(grouped, /aria-label="Table catalog\.tax_rates, in the catalog schema"/u)
@@ -302,4 +305,103 @@ test("a card in a namespace's box names that namespace to assistive technology; 
   const single = await markup(inNamespace(before, 'billing'), inNamespace(after, 'billing'))
   assert.doesNotMatch(single, /, in the billing schema"/u)
   assert.match(single, /aria-label="Table [^",]+"/u)
+})
+
+/** A card's section in `html`, from its accessible name to the end of its header. */
+const header = (html, name) => {
+  const at = html.indexOf(`aria-label="${name}"`)
+  assert.ok(at >= 0, `no card named ${name}`)
+  const start = html.indexOf('>', at) + 1
+  return html.slice(start, html.indexOf('</header>', start))
+}
+/** The text a header shows, without its markup or what only assistive technology reads. */
+const shown = html =>
+  html
+    .replaceAll(/<span class="sr-only">[^<]*<\/span>/gu, '')
+    .replaceAll(/<[^>]*>/gu, '')
+    .trim()
+/** A renamed card's header: the old and the new name it shows. */
+const renamedAs = html => [/<del[^>]*>(.*?)<\/del>/u, /<ins[^>]*>(.*?)<\/ins>/u].map(pattern => shown(pattern.exec(html)[1]))
+
+test("a card in a namespace's box shows its name without the namespace, and keeps the whole name as its title and accessible name", async () => {
+  for (const diff of [false, true]) {
+    const html = await markup(commerceBefore, commerceAfter, diff)
+    const products = header(html, 'Table catalog.products, in the catalog schema')
+    assert.equal(shown(products), 'products')
+    assert.match(products, /title="catalog\.products"/u)
+    assert.match(products, /aria-label="catalog\.products"/u)
+    // The table that moved: removed from billing's box and added to catalog's, each named there without its namespace.
+    assert.equal(shown(header(html, 'Table catalog.tax_rates, in the catalog schema')), 'tax_rates')
+    if (diff) assert.equal(shown(header(html, 'Table billing.tax_rates, in the billing schema')), 'tax_rates')
+    // An enum, in its namespace's box too.
+    assert.equal(shown(header(html, 'Enum billing.invoice_state, in the billing schema')), 'invoice_stateenum')
+    // The default schema's tables are in no box: named as they always were, with no title.
+    const organizations = header(html, 'Table organizations')
+    assert.equal(shown(organizations), 'organizations')
+    assert.doesNotMatch(organizations, /title=/u)
+    // A key between two namespaces is named to assistive technology with both tables' whole names.
+    assert.match(html, /aria-label="Relationship from billing\.invoice_lines\.tax_rate_id to catalog\.tax_rates\.id"/u)
+  }
+})
+
+test('with one namespace there are no boxes, so a name keeps its namespace', async () => {
+  const qualified = extraction =>
+    inNamespace(
+      {
+        ...extraction,
+        entities: extraction.entities.map(entity =>
+          ['table', 'view', 'enum'].includes(entity.kind) ? {...entity, label: `billing.${entity.label}`} : entity,
+        ),
+      },
+      'billing',
+    )
+  const html = await markup(qualified(before), qualified(after))
+  const name = /aria-label="Table (billing\.[^"]+)"/u.exec(html)[1]
+  assert.equal(shown(header(html, `Table ${name}`)), name)
+})
+
+/** commerce's Before with billing.tax_rates, keeping its ID, named `label` in the namespace `namespace`. */
+function renamedInPlace(label, namespace) {
+  return {
+    ...commerceBefore,
+    entities: commerceBefore.entities.map(entity =>
+      entity.id === 'table:billing.tax_rates' ? {...entity, label, data: {...entity.data, namespace}} : entity,
+    ),
+  }
+}
+
+test("a renamed table reads old → new in its box: without the box's namespace, and with another namespace it came from", async () => {
+  // Renamed within billing: neither name repeats billing.
+  const within = await markup(commerceBefore, renamedInPlace('billing.vat_rates', 'billing'), true)
+  const vat = header(within, 'Table billing.vat_rates, in the billing schema')
+  assert.deepEqual(renamedAs(vat), ['tax_rates', 'vat_rates'])
+  assert.match(vat, /title="billing\.vat_rates \(was billing\.tax_rates\)"/u)
+  // Moved from billing to catalog with its ID: in catalog's box, its old name says it came from billing.
+  const moved = await markup(commerceBefore, renamedInPlace('catalog.tax_rates', 'catalog'), true)
+  const card = header(moved, 'Table catalog.tax_rates, in the catalog schema')
+  assert.deepEqual(renamedAs(card), ['billing.tax_rates', 'tax_rates'])
+  assert.match(card, /aria-label="catalog\.tax_rates \(was billing\.tax_rates\)"/u)
+  // And back: in billing's box, from catalog.
+  const back = await markup(renamedInPlace('catalog.tax_rates', 'catalog'), commerceBefore, true)
+  assert.deepEqual(renamedAs(header(back, 'Table billing.tax_rates, in the billing schema')), ['catalog.tax_rates', 'tax_rates'])
+})
+
+test("a card in a namespace's box is sized for its name without the namespace, however long the namespace", async () => {
+  const name = 'billing_and_subscriptions_reporting_warehouse_archive'
+  const longer = extraction =>
+    JSON.parse(
+      JSON.stringify(extraction)
+        .replaceAll('"namespace":"billing"', `"namespace":"${name}"`)
+        .replaceAll(`"label":"billing.`, `"label":"${name}.`),
+    )
+  for (const available of [390, 1600]) {
+    const frame = (await transitionOf(commerceBefore, commerceAfter, available))(1)
+    const long = (await transitionOf(longer(commerceBefore), longer(commerceAfter), available))(1)
+    const headers = new Map(frame.tables.map(table => [table.entity.label, table.header]))
+    const billing = long.tables.filter(table => namespaceOf(table.entity) === name)
+    assert.ok(billing.length > 0)
+    for (const table of billing) {
+      assert.equal(table.header, headers.get(table.entity.label.replace(`${name}.`, 'billing.')), `${table.entity.label} at ${available}px`)
+    }
+  }
 })

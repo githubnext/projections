@@ -13,6 +13,18 @@ export function namespaceOf(entity: Entity | undefined): string {
   return typeof value === 'string' ? value : ''
 }
 
+/**
+ * A card's name as the box of `namespace` shows it: without the namespace's prefix, which the box's heading already
+ * says (`warehouses` in the catalog box, not `catalog.warehouses`). A name the prefix doesn't lead, such as the old name
+ * of a table renamed into this namespace from another (`billing.tax_rates`), or a card in no box (`namespace` ''), is
+ * shown whole. The name is presentation only: IDs, matching and the card's accessible name keep the whole name.
+ */
+export function nameInBox(name: string, namespace: string): string {
+  const prefix = `${namespace}.`
+  if (!namespace || !name.startsWith(prefix) || name.length === prefix.length) return name
+  return name.slice(prefix.length)
+}
+
 /** How one stage groups its cards: each card's namespace ('' for none) and the namespaces' order, top to bottom. */
 export interface Bands {
   groupOf: (card: string) => string

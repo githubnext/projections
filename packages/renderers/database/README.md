@@ -86,6 +86,13 @@ shares the namespaces' order, and a box moves and fades with its cards. A schema
 with one namespace, or none, draws exactly as it would without them. A box is a
 container: it never takes a change color (decision 0025).
 
+In its box, a card's name leaves out the namespace the heading already says:
+`warehouses` in the catalog box, not `catalog.warehouses`. Its title and
+accessible name keep the whole name, as do the accessible names of keys, which
+can run between boxes. A renamed card's old name in another namespace stays
+whole (`billing.tax_rates → tax_rates` in the catalog box). Only what's drawn
+changes: IDs, matching and the extraction keep the whole name.
+
 Tables rank from referenced (principal) tables on the left to dependent tables
 on the right, and each foreign key links its dependent row to the principal row,
 routed around any card it would cross. When the ranks don't fit the frame's

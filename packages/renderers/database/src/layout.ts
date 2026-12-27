@@ -7,7 +7,7 @@ import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
 import {columnCardWidth, layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
-import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
+import {bandsOf, crossesNamespaces, nameInBox, sharedOrder, withGroups} from './groups.js'
 import {groupMetrics} from './constants.js'
 
 /** The width a grouped schema's frame adds to its columns of cards: its boxes' padding each side. */
@@ -77,9 +77,9 @@ export function layoutStates(
   chrome?: TextChrome,
   extra?: (card: string) => Pick<CardText, 'status' | 'rename'>,
 ): SchemaLayout[] {
-  const sizer = stageSizer(source, measure, chrome, extra)
-  const {maxStackedCard} = schemaMetrics
   const order = sharedOrder(source)
+  const sizer = stageSizer(source, order, measure, chrome, extra)
+  const {maxStackedCard} = schemaMetrics
   const depth = sharedDepths(source, order)
   const models = stageRanks(source, depth)
   // What the widest card needs to show its text on one line; `layoutPlan` gives cards that where the frame has room, and
@@ -188,9 +188,13 @@ function placedLanes(
   return most
 }
 
-/** Sizes cards and rows from what every stage shows, so a card or row fits each version it has. */
+/**
+ * Sizes cards and rows from what every stage shows, so a card or row fits each version it has. In a schema grouped by
+ * namespace (`order`), a card's names are sized as its box shows them, without the namespace's prefix (`nameInBox`).
+ */
 function stageSizer(
   models: readonly SchemaModel[],
+  order: readonly string[] | undefined,
   measure?: MeasureText,
   chrome?: TextChrome,
   extra?: (card: string) => Pick<CardText, 'status' | 'rename'>,
@@ -198,7 +202,11 @@ function stageSizer(
   const cards = new Map<string, CardText[]>()
   const rows = new Map<string, RowText[]>()
   const add = <T>(map: Map<string, T[]>, id: string, value: T) => map.set(id, [...(map.get(id) ?? []), value])
-  for (const model of models) for (const [id, text] of model.texts.cards) add(cards, id, {...text, ...extra?.(id)})
+  const shown = (model: SchemaModel, id: string, text: CardText): CardText => {
+    const box = order ? (model.namespaces.get(id) ?? '') : ''
+    return {...text, label: nameInBox(text.label, box), ...(text.rename === undefined ? {} : {rename: nameInBox(text.rename, box)})}
+  }
+  for (const model of models) for (const [id, text] of model.texts.cards) add(cards, id, shown(model, id, {...text, ...extra?.(id)}))
   for (const model of models) for (const [id, text] of model.texts.rows) add(rows, id, text)
   return createTextSizer(
     id => cards.get(id) ?? [],

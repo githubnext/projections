@@ -359,7 +359,7 @@ defmodule Projections.Domains.Api do
   end
 
   @doc """
-  A `export` entity, its `data` the record given.
+  An `export` entity, its `data` the record given.
   """
   @spec export(String.t(), String.t(), ExportData.t()) ::
           Projections.Schema.Entity.t()
@@ -399,7 +399,7 @@ defmodule Projections.Domains.Api do
     do: Projections.Domains.entity("class", id, label, data)
 
   @doc """
-  A `interface` entity, its `data` the record given.
+  An `interface` entity, its `data` the record given.
   """
   @spec interface(String.t(), String.t(), ExportData.t()) ::
           Projections.Schema.Entity.t()
@@ -423,7 +423,7 @@ defmodule Projections.Domains.Api do
     do: Projections.Domains.entity("property", id, label, data)
 
   @doc """
-  A `enum` entity, its `data` the record given.
+  An `enum` entity, its `data` the record given.
   """
   @spec enum(String.t(), String.t(), ExportData.t()) ::
           Projections.Schema.Entity.t()

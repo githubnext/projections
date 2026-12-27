@@ -1,0 +1,56 @@
+defmodule Projections.TestingTest do
+  use ExUnit.Case, async: true
+
+  alias Projections.Testing
+  alias Projections.Testing.{Preservation, PreservationError}
+
+  setup {Projections.Test.Requests, :tmp_dir}
+
+  test "a fixture request reads the fixture's files", %{tmp_dir: root} do
+    File.write!(Path.join(root, "mix.exs"), "project")
+    request = Testing.fixture_request(root, inputs: %{"file" => "mix.exs"})
+    assert Projections.Request.files(request) == ["mix.exs"]
+
+    assert Projections.Request.read_text!(request, Projections.Request.inputs(request)["file"]) ==
+             "project"
+
+    refute Projections.Request.trusted?(request)
+  end
+
+  test "a golden file is compared, or written when asked", %{tmp_dir: root} do
+    file = Path.join(root, "golden.json")
+
+    assert_raise Projections.Testing.GoldenError, ~r/No golden file/, fn ->
+      Testing.match_golden(file, %{"a" => 1})
+    end
+
+    File.write!(file, "{\n  \"a\": [\n    1\n  ]\n}\n")
+    assert Testing.match_golden(file, %{a: [1]}) == :ok
+
+    assert_raise Projections.Testing.GoldenError, ~r/differs/, fn ->
+      Testing.match_golden(file, %{"a" => 2})
+    end
+  end
+
+  test "an extension keeps the built-in's items and adds its own" do
+    built_in = %{
+      "protocolVersion" => 0,
+      "schema" => "graph/v0",
+      "entities" => [%{"id" => "a", "kind" => "k", "label" => "A"}],
+      "relationships" => []
+    }
+
+    extended = %{
+      built_in
+      | "entities" => built_in["entities"] ++ [%{"id" => "b", "kind" => "k", "label" => "B"}]
+    }
+
+    assert Preservation.compose(fn -> built_in end, fn -> extended end).added == ["b"]
+
+    changed = %{built_in | "entities" => [%{"id" => "a", "kind" => "k", "label" => "Z"}]}
+
+    assert_raise PreservationError, "The extension changed built-in item a", fn ->
+      Preservation.compose(fn -> built_in end, fn -> changed end)
+    end
+  end
+end

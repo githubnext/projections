@@ -22,7 +22,7 @@ defmodule Projections.MixProject do
   end
 
   def application do
-    [extra_applications: []]
+    [extra_applications: [:crypto]]
   end
 
   # The conformance driver (conformance/) builds only for the suite (tools/scripts/sdk-conformance.mjs); the tests'

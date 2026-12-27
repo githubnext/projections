@@ -581,7 +581,7 @@
         "go": ["NewBasis"],
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
-        "elixir": {"gap":"not yet: the generated-values tier comes next"}
+        "elixir": ["Basis.new()"]
       }
     },
     {
@@ -593,7 +593,7 @@
         "go": ["BasisDigest"],
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
-        "elixir": {"gap":"not yet: the generated-values tier comes next"}
+        "elixir": ["Basis.digest()"]
       }
     },
     {
@@ -605,7 +605,7 @@
         "go": ["LoadGenerations"],
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
-        "elixir": {"gap":"not yet: the generated-values tier comes next"}
+        "elixir": ["Generations.read()"]
       }
     },
     {
@@ -617,7 +617,7 @@
         "go": ["Generate"],
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
-        "elixir": {"gap":"not yet: the generated-values tier comes next"}
+        "elixir": ["Generations.generate()"]
       }
     },
     {
@@ -629,7 +629,7 @@
         "go": ["CanonicalJSON"],
         "dotnet": ["CanonicalJson.Write()"],
         "java": ["CanonicalJson.write()"],
-        "elixir": {"gap":"not yet: the generated-values tier comes next"}
+        "elixir": ["CanonicalJSON.encode!()"]
       }
     },
     {"concept":"The basis limits","constants":["maxBasisParts","maxBasisPartBytes"]},
@@ -654,7 +654,7 @@
         "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
-        "elixir": {"gap":"not yet: the pipeline tier comes next"}
+        "elixir": ["Preservation.compose()"]
       }
     },
     {
@@ -727,7 +727,7 @@
         "go": ["Request.EstimateTokens"],
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
-        "elixir": {"gap":"not yet: the tokens tier comes next"}
+        "elixir": ["Request.estimate_tokens()"]
       }
     },
     {
@@ -739,7 +739,7 @@
         "go": ["EstimateTokens"],
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
-        "elixir": {"gap":"not yet: the tokens tier comes next"}
+        "elixir": ["Tokens.estimate()"]
       }
     },
     {
@@ -751,7 +751,7 @@
         "go": ["TokenEstimators"],
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
-        "elixir": {"gap":"not yet: the tokens tier comes next"}
+        "elixir": ["Tokens.estimators()"]
       }
     }
   ],

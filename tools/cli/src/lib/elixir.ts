@@ -30,9 +30,17 @@ export function elixirProjects(root: string, inside: readonly string[]): string[
   return [...new Set(directories)].filter(path => !within(path, inside) && !within(path, directories)).toSorted()
 }
 
+/**
+ * `mix` with `args`: on Windows through cmd.exe, which alone runs Mix's batch file, given only these fixed words, never
+ * text from elsewhere.
+ */
+export function mix(...args: string[]): string[] {
+  return process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'mix', ...args] : ['mix', ...args]
+}
+
 /** A Mix project's tests (`mix test`), those whose full name (`test reads the request`) is `filter`. */
 export function elixirTestArguments(filter: string | undefined): string[] {
-  return ['mix', 'test', ...(filter === undefined ? [] : ['--exclude', 'test', '--include', `test:${filter}`])]
+  return mix('test', ...(filter === undefined ? [] : ['--exclude', 'test', '--include', `test:${filter}`]))
 }
 
 /** The Mix projects to check: every one, or those the change touches. */
@@ -52,9 +60,9 @@ export function elixirPlan(context: GateContext): Plan {
   }
   return {
     commands: units.flatMap(unit => [
-      {argv: ['mix', 'format', '--check-formatted'], cwd: unit.path},
-      {argv: ['mix', 'compile', '--force'], cwd: unit.path},
-      {argv: ['mix', 'compile', '--force'], cwd: unit.path, env: {MIX_ENV: 'conformance'}},
+      {argv: mix('format', '--check-formatted'), cwd: unit.path},
+      {argv: mix('compile', '--force'), cwd: unit.path},
+      {argv: mix('compile', '--force'), cwd: unit.path, env: {MIX_ENV: 'conformance'}},
     ]),
   }
 }

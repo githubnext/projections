@@ -322,7 +322,7 @@ the repository's own CI output.
 
 Passing `snapshots` tells the Action to render the listed projections into light
 and dark PNG images using the real renderer via
-[`projections show --png`](https://github.com/githubnext/projections/blob/main/docs/runner/commands.md#images) and the runner's
+[`projections show --png`](https://github.com/githubnext/projections/blob/main/docs/runner/images.md) and the runner's
 installed Chrome (GitHub-hosted runners include Chrome; set `browser` if yours
 doesn't). It renders straight from the documents it just collected without
 re-running extractors, and the render step receives no token.

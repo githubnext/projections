@@ -18,12 +18,13 @@ signatures with their parameters, accessors as `access`, generic constraints,
 constant values and attributes) as
 [language-neutral contract facts](../../../docs/reference/schemas/api.md#contract),
 with C#'s word for each kind of declaration as `term` (such as `record class`);
-only the `virtual`, `override` and `sealed` modifiers, and the members the
-compiler generated for a record, are .NET's own, in `contract.native`. A
-record's compiler-generated members (`Equals`, `ToString`, `Deconstruct`,
-`<Clone>$` and the like) aren't listed as declarations; its type's
-`native.generated` names them, so compatibility still judges them. The
-extraction declares `metadata.ecosystem: "dotnet"`. The built-in
+only the `virtual`, `override` and `sealed` modifiers, the members the compiler
+generated for a record, and the generic parameters each member's types name, by
+place (`placed`), are .NET's own, in `contract.native`. A record's
+compiler-generated members (`Equals`, `ToString`, `Deconstruct`, `<Clone>$` and
+the like) aren't listed as declarations; its type's `native.generated` names
+them, so compatibility still judges them. The extraction declares
+`metadata.ecosystem: "dotnet"`. The built-in
 [`api-compatibility` comparator](../../comparators/api-compatibility), which
 explore proposes it with, classifies changes from them; see
 [API compatibility](../../../docs/models/api-compatibility/dotnet.md).
@@ -49,8 +50,8 @@ composition of
 `DotnetPublicApi.Defaults()` (`dotnet-public-api/assembly`,
 `dotnet-public-api/declarations`) draw the extraction from it. A team's
 conventions are stages composed on top, in a program of their own that calls
-`DotnetPublicApi.Main(stages)`; it draws every item the built-in draws, under
-the same IDs, plus its own. That README has the complete example its extension
+`DotnetPublicApi.Run(stages)`; it draws every item the built-in draws, under the
+same IDs, plus its own. That README has the complete example its extension
 conformance test runs. The extraction is the same as when the helper drew it.
 
 ## Tests

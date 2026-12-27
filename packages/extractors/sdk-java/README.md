@@ -22,7 +22,7 @@ import com.githubnext.projections.extractor.schema.Extraction;
 
 public final class Main {
     public static void main(String[] args) {
-        Extractor.main(request -> {
+        Extractor.run(request -> {
             Extraction extraction = new Extraction();
             for (String path : request.files()) {
                 if (path.endsWith("pom.xml")) {
@@ -43,7 +43,7 @@ whole error is, never its message, which can hold a tool's output or a secret.
 **To share why, throw `Extractor.fail` with a reason in your own words**,
 keeping tool output and secrets out of it:
 `throw Extractor.fail("No pom.xml in the project: set inputs.project");`.
-`Extractor.main(extract, Summaries.MESSAGES)` designates your exceptions'
+`Extractor.run(extract, Summaries.MESSAGES)` designates your exceptions'
 messages for output instead: you are then responsible for none of them holding a
 tool's output or a secret, and a tool's error still says only the SDK's words.
 Either way, a tool run with a `ToolCommand.purpose`, what the extractor was
@@ -89,7 +89,7 @@ attaches it (`scripts/check-maven.mjs`).
 
 ## Packages
 
-- `com.githubnext.projections.extractor`: the entry point (`Extractor.main`,
+- `com.githubnext.projections.extractor`: the entry point (`Extractor.run`,
   `Extractor.run`, `Extractor.fail`); the request, its accessors, the revision's
   files and the subject's anchors (`Request`); warnings and failures
   (`Diagnostic`, `ExtractorFailedException`, `Summaries`); tools run with
@@ -110,7 +110,12 @@ attaches it (`scripts/check-maven.mjs`).
   canonical JSON and generated values (`CanonicalJson`, `Basis`, `Generations`);
   token estimates (`Tokens.estimate`, `Request.estimateTokens`); normalizing an
   extraction as the runner reads it (`Extractor.normalize`); and the contract's
-  constants (`Contract`).
+  constants (`Contract`). A commit the runner gives as Git objects, with nothing
+  on disk (`repository.mode` `git-objects`, for a built-in that declares
+  `access: files`), is listed from its tree and read with `git`, as the Rust SDK
+  reads it: a symbolic link is listed but never read, a submodule isn't a file,
+  and `Request.root` and `Request.resolvePath` say the request has no
+  `repository.root`.
 - `com.githubnext.projections.extractor.json`: JSON values (`JsonValue`,
   `JsonObject`, `JsonArray`, `JsonString`, `JsonNumber`, `JsonBoolean`,
   `JsonNull`), and `Json`, which reads them strictly and writes them as
@@ -186,8 +191,9 @@ Java the command starts
 ([`contract.json`](../../schemas/fixtures/sdk/contract.json)) and the published
 schemas; don't edit them, `tools fix --only sdkgen` regenerates them. Everything
 else is written by hand. `extractor-testing/` is the harness, `spring/` the
-`spring-di` built-in's library, `conformance/` the suite's driver, and
-`extractor/src/test/` the SDK's own tests.
+`spring-di` built-in's library, `jpa/` a port of the `jpa-schema` built-in's
+library (not published; the built-in is still Rust), `conformance/` the suite's
+driver, and `extractor/src/test/` the SDK's own tests.
 
 ## Built-ins in Java
 
@@ -210,7 +216,10 @@ Java 17 (`--release 17`) with every lint as an error, and on JDK 22 or newer the
 jar's Java 22 classes (`extractor/src/main/java22`) compile for Java 22 and
 replace their Java 17 versions, as the jar's would on that Java. Packing the jar
 (`scripts/release-asset.mjs`) needs JDK 22 or newer; on an older JDK the `java`
-gate skips it, and CI, on JDK 25, never does.
+gate skips it, and CI, on JDK 25, never does. Where CI installs Java 17 beside
+it (`JAVA_HOME_17_X64` or `JAVA_HOME_17_AARCH64`), `tools test` runs the tests
+on Java 17 too, into `build/java-17`: there macOS and Windows refuse to read a
+revision on disk, as the libraries' tests then assert.
 
 ```sh
 tools test packages/extractors/sdk-java     # java Build.java test: the SDK's tests

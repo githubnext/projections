@@ -29,13 +29,57 @@ pub fn open_beneath(root: &Path, relative: &str) -> io::Result<File> {
 }
 
 /// The target of the symlink `relative` below the directory `root`, read relative to the directory holding it, which
-/// is reached as [`open_beneath`] reaches a file's: without following a link at any component below `root`. Only on
-/// Unix; elsewhere it fails with `Unsupported`.
+/// is reached as [`open_beneath`] reaches a file's: without following a link at any component below `root`. On Windows
+/// a symbolic link's or junction's target reads as [`std::fs::read_link`] reads it.
 pub fn read_link_beneath(root: &Path, relative: &str) -> io::Result<PathBuf> {
+    link_beneath(root, relative).map(|link| link.target)
+}
+
+/// [`read_link_beneath`], with the identity of the link the target was read from, so a caller can tell it is the link
+/// it inspected earlier. On Unix the link's metadata is read relative to the same held directory before and after its
+/// target, and the read fails when they differ.
+pub fn link_beneath(root: &Path, relative: &str) -> io::Result<Link> {
     let (names, path) = names(root, relative)?;
     let (name, directories) = names.split_last().expect("names are never empty");
     let parent = walk(root, directories, &path)?;
     platform::link(&parent, name, &path)
+}
+
+/// A link read below a root ([`link_beneath`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    /// The link's target, as the link holds it.
+    pub target: PathBuf,
+    /// On Unix, which link it is; elsewhere `None`.
+    pub identity: Option<LinkIdentity>,
+}
+
+/// Which link a [`Link`] was read from: its device and inode, and its change time, which a rename or a replacement
+/// changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LinkIdentity {
+    /// The device holding the link.
+    pub device: u64,
+    /// The link's inode on that device.
+    pub inode: u64,
+    /// When the link last changed, in seconds since the Unix epoch.
+    pub changed: i64,
+    /// The nanoseconds of [`LinkIdentity::changed`].
+    pub changed_nanoseconds: i64,
+}
+
+#[cfg(unix)]
+impl From<&std::fs::Metadata> for LinkIdentity {
+    /// The identity of the link `metadata` describes, as [`std::fs::symlink_metadata`] read it.
+    fn from(metadata: &std::fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+            changed: metadata.ctime(),
+            changed_nanoseconds: metadata.ctime_nsec(),
+        }
+    }
 }
 
 /// The components of `relative`, without empty and `.` ones, and the path they name below `root`, for errors.
@@ -115,258 +159,14 @@ fn after_directory_checked(directory: &Path) {
 fn after_directory_checked(_: &Path) {}
 
 #[cfg(unix)]
-mod platform {
-    use std::ffi::{CString, OsString};
-    use std::fs::{File, OpenOptions};
-    use std::io;
-    use std::os::fd::{AsRawFd, FromRawFd};
-    use std::os::unix::ffi::OsStringExt;
-    use std::os::unix::fs::OpenOptionsExt;
-    use std::path::{Path, PathBuf};
-
-    use super::{cannot_open, not_a_directory, not_regular};
-
-    /// A directory held open to open the next component in: never through a link.
-    const DIRECTORY: libc::c_int = libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
-
-    /// The file at the end: never through a link, and without blocking, so a FIFO swapped in is refused rather than
-    /// waited on.
-    const FILE: libc::c_int = libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
-
-    /// The bytes a symlink's target is first read into; a longer one is read again into twice the room.
-    const LINK_BYTES: usize = 256;
-
-    /// The flag that opens a directory only to look names up in it (`O_PATH` on Linux, `O_SEARCH` on macOS and
-    /// FreeBSD), for a directory its owner may search but not read (mode `0111`), as a lookup by path may.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const SEARCH: Option<libc::c_int> = Some(libc::O_PATH);
-    #[cfg(any(target_vendor = "apple", target_os = "freebsd"))]
-    const SEARCH: Option<libc::c_int> = Some(libc::O_SEARCH);
-    #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple", target_os = "freebsd")))]
-    const SEARCH: Option<libc::c_int> = None;
-
-    /// `open`, and when it's refused permission to read a directory, the same open only to search it ([`SEARCH`]).
-    fn searchable(open: impl Fn(libc::c_int) -> io::Result<File>) -> io::Result<File> {
-        match (open(0), SEARCH) {
-            (Err(error), Some(search)) if error.raw_os_error() == Some(libc::EACCES) => open(search),
-            (opened, _) => opened,
-        }
-    }
-
-    pub(super) fn root(root: &Path) -> io::Result<File> {
-        searchable(|search| OpenOptions::new().read(true).custom_flags(libc::O_DIRECTORY | search).open(root))
-    }
-
-    fn at(parent: &File, name: &str, flags: libc::c_int) -> io::Result<File> {
-        let name = CString::new(name).map_err(io::Error::other)?;
-        // SAFETY: `name` is NUL-terminated and outlives the call, and `parent` is open.
-        let descriptor = unsafe { libc::openat(parent.as_raw_fd(), name.as_ptr(), flags) };
-        if descriptor < 0 {
-            Err(io::Error::last_os_error())
-        } else {
-            // SAFETY: the descriptor was just opened and nothing else owns it.
-            Ok(unsafe { File::from_raw_fd(descriptor) })
-        }
-    }
-
-    /// Whether `error` is what `openat` answers when `O_NOFOLLOW` met a link (`ELOOP`, or `EMLINK` on FreeBSD) or
-    /// `O_DIRECTORY` met something else (`ENOTDIR`).
-    fn link_or_not_directory(error: &io::Error) -> bool {
-        matches!(error.raw_os_error(), Some(libc::ELOOP | libc::EMLINK | libc::ENOTDIR))
-    }
-
-    pub(super) fn directory(parent: &File, name: &str, path: &Path, component: &Path) -> io::Result<File> {
-        let directory = searchable(|search| at(parent, name, DIRECTORY | search)).map_err(|error| {
-            if link_or_not_directory(&error) {
-                not_a_directory(path, component, error.kind())
-            } else {
-                cannot_open(path, error)
-            }
-        })?;
-        // `O_DIRECTORY` refuses anything else; checked again on the handle, whichever flags opened it.
-        if directory.metadata()?.is_dir() {
-            Ok(directory)
-        } else {
-            Err(not_a_directory(path, component, io::ErrorKind::InvalidInput))
-        }
-    }
-
-    pub(super) fn file(parent: &File, name: &str, path: &Path) -> io::Result<File> {
-        let file = at(parent, name, FILE).map_err(|error| cannot_open(path, error))?;
-        if file.metadata()?.is_file() {
-            Ok(file)
-        } else {
-            Err(not_regular(path))
-        }
-    }
-
-    pub(super) fn link(parent: &File, name: &str, path: &Path) -> io::Result<PathBuf> {
-        let name = CString::new(name).map_err(io::Error::other)?;
-        let mut room = LINK_BYTES;
-        loop {
-            let mut buffer = vec![0u8; room];
-            // SAFETY: `name` is NUL-terminated, `buffer` holds `room` bytes, and `parent` is open.
-            let read = unsafe { libc::readlinkat(parent.as_raw_fd(), name.as_ptr(), buffer.as_mut_ptr().cast(), room) };
-            if read < 0 {
-                let error = io::Error::last_os_error();
-                return Err(io::Error::new(
-                    error.kind(),
-                    format!("Cannot read the link {}: {error}", path.display()),
-                ));
-            }
-            let read = read.unsigned_abs();
-            if read < room {
-                buffer.truncate(read);
-                return Ok(PathBuf::from(OsString::from_vec(buffer)));
-            }
-            room *= 2;
-        }
-    }
-}
+mod unix;
+#[cfg(unix)]
+use unix as platform;
 
 #[cfg(windows)]
-mod platform {
-    use std::ffi::OsStr;
-    use std::fs::{File, OpenOptions};
-    use std::io;
-    use std::os::windows::ffi::OsStrExt;
-    use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
-    use std::os::windows::io::{AsRawHandle, FromRawHandle};
-    use std::path::{Path, PathBuf};
-
-    use windows_sys::Wdk::Foundation::OBJECT_ATTRIBUTES;
-    use windows_sys::Wdk::Storage::FileSystem::{
-        FILE_DIRECTORY_FILE, FILE_NON_DIRECTORY_FILE, FILE_OPEN, FILE_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
-    };
-    use windows_sys::Win32::Foundation::{
-        HANDLE, NTSTATUS, OBJ_CASE_INSENSITIVE, OBJ_DONT_REPARSE, RtlNtStatusToDosError, STATUS_FILE_IS_A_DIRECTORY,
-        STATUS_NOT_A_DIRECTORY, STATUS_OBJECT_NAME_INVALID, STATUS_REPARSE_POINT_ENCOUNTERED, UNICODE_STRING,
-    };
-    use windows_sys::Win32::Storage::FileSystem::{
-        FILE_ACCESS_RIGHTS, FILE_ATTRIBUTE_DEVICE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS,
-        FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_MODE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_TRAVERSE,
-        FILE_TYPE_DISK, GetFileType, SYNCHRONIZE,
-    };
-    use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
-
-    use super::{cannot_open, not_a_directory, not_regular};
-
-    /// What a directory held open needs: to open names in it and read its attributes, not to list it, so a directory
-    /// one may traverse but not list is walked as a lookup by path walks it.
-    const DIRECTORY_ACCESS: FILE_ACCESS_RIGHTS = FILE_TRAVERSE | FILE_READ_ATTRIBUTES | SYNCHRONIZE;
-
-    /// A directory held open may be read and written by others, but not renamed or deleted while the walk holds it.
-    const DIRECTORY_SHARE: FILE_SHARE_MODE = FILE_SHARE_READ | FILE_SHARE_WRITE;
-
-    /// The file at the end is shared as the standard library shares the files it opens.
-    const FILE_SHARE: FILE_SHARE_MODE = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
-
-    pub(super) fn root(root: &Path) -> io::Result<File> {
-        OpenOptions::new()
-            .access_mode(DIRECTORY_ACCESS)
-            .share_mode(DIRECTORY_SHARE)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-            .open(root)
-    }
-
-    /// Opens `name`, one component, relative to the directory `parent` has open, as itself: a reparse point is opened,
-    /// never followed, or the open fails with `STATUS_REPARSE_POINT_ENCOUNTERED`.
-    fn relative(parent: &File, name: &str, access: FILE_ACCESS_RIGHTS, share: FILE_SHARE_MODE, kind: u32) -> Result<File, NTSTATUS> {
-        let wide: Vec<u16> = OsStr::new(name).encode_wide().collect();
-        let Ok(bytes) = u16::try_from(wide.len() * 2) else {
-            return Err(STATUS_OBJECT_NAME_INVALID);
-        };
-        let unicode = UNICODE_STRING {
-            Length: bytes,
-            MaximumLength: bytes,
-            Buffer: wide.as_ptr().cast_mut(),
-        };
-        let attributes = OBJECT_ATTRIBUTES {
-            Length: u32::try_from(size_of::<OBJECT_ATTRIBUTES>()).expect("OBJECT_ATTRIBUTES is small"),
-            RootDirectory: parent.as_raw_handle() as HANDLE,
-            ObjectName: &unicode,
-            // Case-insensitive, as Windows' own path opens are.
-            Attributes: OBJ_CASE_INSENSITIVE | OBJ_DONT_REPARSE,
-            SecurityDescriptor: std::ptr::null(),
-            SecurityQualityOfService: std::ptr::null(),
-        };
-        let mut status_block = IO_STATUS_BLOCK::default();
-        let mut handle: HANDLE = std::ptr::null_mut();
-        // SAFETY: every pointer names a live, initialized value for the duration of the call, and `parent` is open.
-        let status = unsafe {
-            NtCreateFile(
-                &mut handle,
-                access,
-                &attributes,
-                &mut status_block,
-                std::ptr::null(),
-                0,
-                share,
-                FILE_OPEN,
-                kind | FILE_SYNCHRONOUS_IO_NONALERT | FILE_OPEN_REPARSE_POINT,
-                std::ptr::null(),
-                0,
-            )
-        };
-        if status >= 0 {
-            // SAFETY: the handle was just opened and nothing else owns it.
-            Ok(unsafe { File::from_raw_handle(handle.cast()) })
-        } else {
-            Err(status)
-        }
-    }
-
-    /// `status`, a failed open's, as the Windows error it stands for.
-    fn error(status: NTSTATUS) -> io::Error {
-        // SAFETY: a pure conversion between status codes.
-        let code = unsafe { RtlNtStatusToDosError(status) };
-        io::Error::from_raw_os_error(i32::try_from(code).unwrap_or(i32::MAX))
-    }
-
-    fn attributes(file: &File) -> io::Result<u32> {
-        Ok(file.metadata()?.file_attributes())
-    }
-
-    pub(super) fn directory(parent: &File, name: &str, path: &Path, component: &Path) -> io::Result<File> {
-        match relative(parent, name, DIRECTORY_ACCESS, DIRECTORY_SHARE, FILE_DIRECTORY_FILE) {
-            Ok(directory)
-                if attributes(&directory)? & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) == FILE_ATTRIBUTE_DIRECTORY =>
-            {
-                Ok(directory)
-            }
-            Ok(_) => Err(not_a_directory(path, component, io::ErrorKind::InvalidInput)),
-            Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED || status == STATUS_NOT_A_DIRECTORY => {
-                Err(not_a_directory(path, component, error(status).kind()))
-            }
-            Err(status) => Err(cannot_open(path, error(status))),
-        }
-    }
-
-    pub(super) fn file(parent: &File, name: &str, path: &Path) -> io::Result<File> {
-        let file = match relative(parent, name, FILE_GENERIC_READ, FILE_SHARE, FILE_NON_DIRECTORY_FILE) {
-            Ok(file) => file,
-            Err(status) if status == STATUS_REPARSE_POINT_ENCOUNTERED || status == STATUS_FILE_IS_A_DIRECTORY => {
-                return Err(not_regular(path));
-            }
-            Err(status) => return Err(cannot_open(path, error(status))),
-        };
-        // SAFETY: the handle is open for as long as `file` is.
-        let disk = unsafe { GetFileType(file.as_raw_handle() as HANDLE) } == FILE_TYPE_DISK;
-        let special = FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DEVICE;
-        if disk && attributes(&file)? & special == 0 {
-            Ok(file)
-        } else {
-            Err(not_regular(path))
-        }
-    }
-
-    pub(super) fn link(_: &File, _: &str, path: &Path) -> io::Result<PathBuf> {
-        Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!("Cannot read the link {}: links are read only on Unix", path.display()),
-        ))
-    }
-}
+mod windows;
+#[cfg(windows)]
+use windows as platform;
 
 #[cfg(not(any(unix, windows)))]
 mod platform {
@@ -393,7 +193,7 @@ mod platform {
         Err(unsupported())
     }
 
-    pub(super) fn link(_: &File, _: &str, _: &Path) -> io::Result<PathBuf> {
+    pub(super) fn link(_: &File, _: &str, _: &Path) -> io::Result<super::Link> {
         Err(unsupported())
     }
 }

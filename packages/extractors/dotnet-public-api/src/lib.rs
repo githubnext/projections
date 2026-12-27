@@ -3,7 +3,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `GitHubNext.Projections.Extractors.PublicApi`
 //! library (`packages/extractors/sdk-dotnet`), and its extraction is that library's
-//! default composition, `DotnetPublicApi.Main()`, as a custom extractor that composes its
+//! default composition, `DotnetPublicApi.Run()`, as a custom extractor that composes its
 //! own conventions on top runs it. This crate only describes it and runs its prebuilt
 //! program. Shares the .NET helper in `../dotnet-support`.
 
@@ -47,7 +47,7 @@ pub fn requires_trust(inputs: &Value) -> bool {
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     requires_trust(inputs).then_some(
         projections_extractor_sdk::Network::registry("NuGet feeds (dotnet build)")
-            .without_offline_mode(Some("read a saved snapshot with snapshot")),
+            .without_offline_mode(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
     )
 }
 

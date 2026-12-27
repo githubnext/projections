@@ -43,6 +43,13 @@ const IDENTITY_VERSIONS: &[(&str, &str)] = &[
     ("dotnet-di", "3"),
     // A resource from an undecided `#if` branch is `<name> [<its branch's own test>]`, whatever its siblings.
     ("aspire-app-model", "2"),
+    // #1768: `package:<name>` names a package only while one version of it is installed; beside others, every copy is
+    // `package:<name>@<line>`, or `@<version>` where several share a line; a version that isn't semantic is
+    // `@=<version>`, its `%` and `#` percent-encoded.
+    ("workspace-dependencies", "2"),
+    // #1772: what a package adds to a type from a module it re-exports from outside it is in an extension block of
+    // that type (`swift:Facade/extension FoundationNetworking.URLSession.facadeName`), not a member of the type.
+    ("swift-public-api", "2"),
 ];
 
 /// A built-in extractor's identity version (see [`IDENTITY_VERSIONS`]).
@@ -539,7 +546,7 @@ pub fn declares_jpa_entity(path: &str, source: &str) -> bool {
 /// directories, as `django-migrations` reads them: explore keeps these apps when `django-schema` reads a library's test
 /// settings.
 pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>) -> Vec<String> {
-    projections_extractor_django_migrations::app_labels(files, read)
+    projections_extractor_django::app_labels(files, read)
 }
 
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
@@ -553,8 +560,8 @@ pub fn dotnet_di_host_setting(key: &str) -> bool {
     projections_extractor_dotnet_di::host_setting(key)
 }
 
-/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
-/// proposes that extractor only where a file does.
+/// Whether Go source may register a model with xorm or GORM, a cheap check: explore proposes `go-orm-schema` only
+/// where a file may, and the extraction decides which calls are made on the ORM.
 pub fn registers_go_orm_models(source: &str) -> bool {
     projections_extractor_go_orm_schema::registers_models(source)
 }

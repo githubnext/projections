@@ -2,7 +2,7 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
-use super::{AFTER_DIRECTORY_CHECKED, open_beneath};
+use super::{AFTER_DIRECTORY_CHECKED, open_beneath, read_link_beneath};
 
 fn read(root: &Path, relative: &str) -> std::io::Result<String> {
     let mut text = String::new();
@@ -45,7 +45,7 @@ fn opens_regular_files_below_the_root_only() {
 
 #[cfg(unix)]
 mod unix {
-    use super::super::read_link_beneath;
+    use super::super::{LinkIdentity, link_beneath};
     use super::*;
     use std::os::unix::fs::symlink;
 
@@ -135,6 +135,25 @@ mod unix {
     }
 
     #[test]
+    fn a_link_read_says_which_link_it_was() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("a")).unwrap();
+        let path = root.path().join("a").join("link");
+        symlink("target", &path).unwrap();
+        let before = fs::symlink_metadata(&path).unwrap();
+        let link = link_beneath(root.path(), "a/link").unwrap();
+        assert_eq!(link.target, Path::new("target"));
+        assert_eq!(link.identity, Some(LinkIdentity::from(&before)));
+        // Another link with the same target in its place is a different link.
+        fs::remove_file(&path).unwrap();
+        symlink("target", &path).unwrap();
+        assert_ne!(
+            link_beneath(root.path(), "a/link").unwrap().identity,
+            Some(LinkIdentity::from(&before))
+        );
+    }
+
+    #[test]
     fn search_only_directories_are_walked_as_a_lookup_by_path_walks_them() {
         use std::os::unix::fs::PermissionsExt;
         let mode = |path: &Path, mode| fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
@@ -177,7 +196,8 @@ mod windows {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::{GENERIC_WRITE, HANDLE};
     use windows_sys::Win32::Storage::FileSystem::{
-        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE,
+        DELETE, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_GENERIC_READ, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE,
     };
     use windows_sys::Win32::System::IO::DeviceIoControl;
 
@@ -260,6 +280,193 @@ mod windows {
         }
         fs::remove_dir(root.path().join("linked")).unwrap();
         fs::remove_dir(root.path().join("a").join("nested")).unwrap();
+    }
+
+    #[test]
+    fn only_reparse_points_that_name_another_file_are_links() {
+        use super::super::platform::surrogate;
+        // A symbolic link and a junction name another file or directory.
+        assert!(surrogate(0xA000_000C));
+        assert!(surrogate(0xA000_0003));
+        // Compressed (WOF), deduplicated, cloud and AF_UNIX reparse points are data their filter presents in place.
+        for tag in [0x8000_0017, 0x8000_0013, 0x9000_001A, 0x9000_601A, 0x8000_0023] {
+            assert!(!surrogate(tag), "{tag:#x}");
+        }
+    }
+
+    #[test]
+    fn a_compressed_file_reads_as_its_contents() {
+        use std::os::windows::fs::MetadataExt;
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        let text = "compressible text ".repeat(4096);
+        fs::write(a.join("file.txt"), &text).unwrap();
+        // WOF compression makes the file a reparse point its filter decompresses in place.
+        let compacted = std::process::Command::new("compact")
+            .args(["/c", "/exe:xpress4k"])
+            .arg(a.join("file.txt"))
+            .output()
+            .unwrap();
+        assert!(compacted.status.success(), "{}", String::from_utf8_lossy(&compacted.stdout));
+        assert_eq!(read(root.path(), "a/file.txt").unwrap(), text);
+        // Where the filter shows its reparse point to an open of the file as itself, the file takes the reopen path.
+        let attributes = fs::symlink_metadata(a.join("file.txt")).unwrap().file_attributes();
+        if attributes & 0x400 == 0 {
+            eprintln!(
+                "skipped the reopen: the file shows no reparse point ({attributes:#x}); compact said: {}",
+                String::from_utf8_lossy(&compacted.stdout)
+            );
+            return;
+        }
+        // Between its two opens, the file is replaced by a link out of the checkout: the reopen never follows it.
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let (file, secret) = (a.join("file.txt"), outside.path().join("secret.txt"));
+        let swapped = std::rc::Rc::new(std::cell::Cell::new(false));
+        let done = swapped.clone();
+        super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| {
+            *slot.borrow_mut() = Some(Box::new(move |_: &str| {
+                if fs::remove_file(&file).is_ok() && std::os::windows::fs::symlink_file(&secret, &file).is_ok() {
+                    done.set(true);
+                }
+            }));
+        });
+        let result = read(root.path(), "a/file.txt");
+        super::super::windows::AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
+        assert!(swapped.get(), "the file couldn't be replaced while it was open");
+        assert!(result.is_err(), "{result:?}");
+    }
+
+    /// [`read`] with ordinary files and directories taken for a filter's reparse points, and `between` called between
+    /// the two opens of the file `relative` names.
+    fn reopened(root: &Path, relative: &str, between: impl Fn() + 'static) -> std::io::Result<String> {
+        use super::super::windows::{AFTER_OPENED_AS_ITSELF, PLAIN_AS_DATA};
+        PLAIN_AS_DATA.set(true);
+        // Directories on the way are reopened too; only the file's own two opens are split.
+        let file = relative.rsplit('/').next().unwrap_or(relative).to_owned();
+        AFTER_OPENED_AS_ITSELF.with(|slot| {
+            *slot.borrow_mut() = Some(Box::new(move |name: &str| {
+                if name == file {
+                    between();
+                }
+            }));
+        });
+        let result = read(root, relative);
+        AFTER_OPENED_AS_ITSELF.with(|slot| *slot.borrow_mut() = None);
+        PLAIN_AS_DATA.set(false);
+        result
+    }
+
+    #[test]
+    fn a_reopened_reparse_point_must_still_be_the_file_opened_as_itself() {
+        let outside = tempfile::tempdir().unwrap();
+        fs::write(outside.path().join("secret.txt"), "outside").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        let file = a.join("file.txt");
+        fs::write(&file, "inside").unwrap();
+        // Unchanged between its two opens, it is the same file, and reads.
+        assert_eq!(reopened(root.path(), "a/file.txt", || {}).unwrap(), "inside");
+        // Replaced by a link out of the checkout: the reopen never follows it.
+        let (swapped, secret) = (file.clone(), outside.path().join("secret.txt"));
+        let result = reopened(root.path(), "a/file.txt", move || {
+            fs::remove_file(&swapped).unwrap();
+            std::os::windows::fs::symlink_file(&secret, &swapped).unwrap();
+        });
+        assert!(result.is_err(), "{result:?}");
+        assert!(fs::symlink_metadata(&file).unwrap().file_type().is_symlink());
+        fs::remove_file(&file).unwrap();
+        fs::write(&file, "inside").unwrap();
+        // Replaced by another regular file: its identity differs, so it isn't read.
+        let swapped = file.clone();
+        let result = reopened(root.path(), "a/file.txt", move || {
+            fs::remove_file(&swapped).unwrap();
+            fs::write(&swapped, "other").unwrap();
+        });
+        assert!(result.is_err(), "{result:?}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "other");
+    }
+
+    #[test]
+    fn a_file_is_shared_as_the_standard_library_shares_it() {
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        fs::write(a.join("file.txt"), "inside").unwrap();
+        // Another handle holds the file for deletion, sharing it with readers and other deleters.
+        let other = fs::OpenOptions::new()
+            .access_mode(DELETE | FILE_GENERIC_READ)
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+            .open(a.join("file.txt"))
+            .unwrap();
+        let mut opened = open_beneath(root.path(), "a/file.txt").unwrap();
+        // The handle returned doesn't keep the file from being renamed.
+        fs::rename(a.join("file.txt"), a.join("moved.txt")).unwrap();
+        let mut text = String::new();
+        opened.read_to_string(&mut text).unwrap();
+        assert_eq!(text, "inside");
+        drop(other);
+    }
+
+    #[test]
+    fn reads_link_targets_as_the_standard_library_does() {
+        use std::os::windows::fs::symlink_file;
+        let outside = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let a = root.path().join("a");
+        fs::create_dir(&a).unwrap();
+        fs::write(a.join("file.txt"), "inside").unwrap();
+        symlink_file(Path::new("file.txt"), a.join("relative")).unwrap();
+        symlink_file(a.join("file.txt"), a.join("absolute")).unwrap();
+        junction(&a.join("junction"), outside.path());
+        for name in ["relative", "absolute", "junction"] {
+            assert_eq!(
+                read_link_beneath(root.path(), &format!("a/{name}")).unwrap(),
+                fs::read_link(a.join(name)).unwrap(),
+                "{name}"
+            );
+        }
+        let error = read_link_beneath(root.path(), "a/file.txt").unwrap_err();
+        assert!(error.to_string().contains("file.txt"), "{error}");
+        junction(&root.path().join("linked"), &a);
+        let error = read_link_beneath(root.path(), "linked/relative").unwrap_err();
+        assert!(error.to_string().contains("is a symlink or not a directory"), "{error}");
+        fs::remove_dir(a.join("junction")).unwrap();
+        fs::remove_dir(root.path().join("linked")).unwrap();
+    }
+
+    #[test]
+    fn absolute_targets_near_the_legacy_path_limit_read_as_the_standard_library_reads_them() {
+        use std::os::windows::fs::symlink_file;
+        let root = tempfile::tempdir().unwrap();
+        let drive: String = root.path().to_str().unwrap().chars().take(3).collect();
+        let mut targets = Vec::new();
+        // The verbatim spelling `\\?\` + target, with its NUL, is 259 to 262 UTF-16 units: either side of 260.
+        for units in 254..=257 {
+            for filler in ["a", "é", "𝄞"] {
+                let mut name = String::new();
+                while drive.encode_utf16().count() + name.encode_utf16().count() + filler.encode_utf16().count() <= units {
+                    name.push_str(filler);
+                }
+                while drive.encode_utf16().count() + name.encode_utf16().count() < units {
+                    name.push('b');
+                }
+                targets.push(format!("{drive}{name}"));
+            }
+        }
+        // A spelling Windows normalizes (a trailing dot) stays verbatim.
+        targets.push(format!("{drive}trailing."));
+        for (index, target) in targets.iter().enumerate() {
+            let name = format!("link{index}");
+            symlink_file(target, root.path().join(&name)).unwrap();
+            assert_eq!(
+                read_link_beneath(root.path(), &name).unwrap(),
+                fs::read_link(root.path().join(&name)).unwrap(),
+                "{target}"
+            );
+        }
     }
 
     #[test]

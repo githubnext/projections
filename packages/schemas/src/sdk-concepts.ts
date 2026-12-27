@@ -177,7 +177,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: ['result()'],
       python: ['result()'],
-      rust: ['main'],
+      rust: ['run'],
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
@@ -188,10 +188,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: scriptEntry,
       python: scriptEntry,
-      rust: ['main', 'serve'],
-      go: ['Main'],
-      dotnet: ['Extractor.Main()', 'Extractor.MainAsync()'],
-      java: ['Extractor.main()', 'Extractor.run()'],
+      rust: ['run', 'serve'],
+      go: ['Run'],
+      dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
+      java: ['Extractor.run()'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -290,6 +290,17 @@ export const sdkConcepts: readonly SdkConcept[] = [
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
+  {
+    concept: "Write to the run's log",
+    cells: {
+      typescript: ['log()'],
+      python: {gap: 'none yet: write to `sys.stderr`'},
+      rust: {gap: "`eprintln!` writes to stderr, the run's log"},
+      go: {gap: 'none yet: write to `os.Stderr`'},
+      dotnet: {gap: 'none yet: write to `Console.Error`'},
+      java: {gap: 'none yet: write to `System.err`'},
+    },
+  },
   {
     concept: 'Report a failure',
     cells: {

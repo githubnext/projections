@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GitHubNext\Projections\Extractor\Testing;
 
 use GitHubNext\Projections\Extractor\Contract;
+use GitHubNext\Projections\Extractor\Text;
 
 /**
  * An extraction checked against the extraction schema's structure: its fields, closed, and its items'. The names of
@@ -44,7 +45,7 @@ final class WellFormed
 
     private static function text(mixed $value): bool
     {
-        return is_string($value) && trim($value) !== '';
+        return is_string($value) && !Text::blank($value);
     }
 
     private static function uniqueTexts(mixed $value): bool
@@ -126,8 +127,8 @@ final class WellFormed
             throw self::malformed("{$at}/label must be a string");
         } elseif (property_exists($item, 'labelFormat') && !in_array($item->labelFormat, self::LABEL_FORMATS, true)) {
             throw self::malformed("{$at}/labelFormat must be code or text");
-        } elseif (property_exists($item, 'labelParts') && !self::labelParts($item->labelParts)) {
-            throw self::malformed("{$at}/labelParts must be runs of text, each with its format");
+        } elseif (property_exists($item, 'labelParts') && !self::labelParts($item->labelParts, $item->label ?? null)) {
+            throw self::malformed("{$at}/labelParts must be runs of text, each with its format, that join exactly to its label");
         } elseif (property_exists($item, 'data') && !$item->data instanceof \stdClass) {
             throw self::malformed("{$at}/data must be an object");
         } elseif (property_exists($item, 'previousIds') && !self::uniqueTexts($item->previousIds)) {
@@ -140,7 +141,8 @@ final class WellFormed
         }
     }
 
-    private static function labelParts(mixed $parts): bool
+    /** Whether `parts` are runs of text, each with its format, whose texts join to `label`, as the Engine requires. */
+    private static function labelParts(mixed $parts, mixed $label): bool
     {
         if (!is_array($parts) || $parts === []) {
             return false;
@@ -153,7 +155,7 @@ final class WellFormed
             }
         }
 
-        return true;
+        return implode('', array_column($parts, 'text')) === $label;
     }
 
     private static function evidence(mixed $evidence, string $at): void

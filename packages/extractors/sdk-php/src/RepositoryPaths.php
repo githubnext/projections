@@ -161,7 +161,7 @@ final class RepositoryPaths
         }
         $base = realpath($root);
         $expected = $base === false ? false : $base . '/' . implode('/', self::segments($relative));
-        $handle = $expected === false || $checked === false ? false : @fopen($expected, 'rb');
+        $handle = $expected === false || $checked === false ? false : self::open($expected);
         if ($handle === false) {
             throw new \RuntimeException("Cannot open {$path}");
         }
@@ -194,6 +194,17 @@ final class RepositoryPaths
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * `path` opened to read without waiting: a FIFO swapped in after it was checked mustn't block the read before `fstat`
+     * refuses it. PHP's `n` mode is `O_NONBLOCK`, which changes nothing for a regular file.
+     *
+     * @return resource|false
+     */
+    public static function open(string $path)
+    {
+        return @fopen($path, 'rbn');
     }
 
     /**

@@ -185,7 +185,7 @@ escaped that it leaves alone and every float in the fewest digits that read back
 | `Json::enum()` | `public static function enum(mixed $value, string $enum): ?\BackedEnum` | The case of `enum` whose value `value` is, or `value` itself when it is one; else null. |
 | `Json::fields()` | `public static function fields(mixed $json): array` | The fields of a decoded JSON object (`\stdClass`) or an array, by name; none for anything else. |
 | `Json::float()` | `public static function float(mixed $value): ?float` | `value` as a float when it is a number, else null. |
-| `Json::int()` | `public static function int(mixed $value): ?int` | `value` when it is a whole number (`3`, or `3.0`, as JSON reads it), else null. |
+| `Json::int()` | `public static function int(mixed $value): ?int` | `value` when it is a whole number an `int` holds (`3`, or `3.0`, as JSON reads it), else null. |
 | `Json::list()` | `public static function list(mixed $value, callable $read): ?array` | The items of `value`, a list, each read by `read` (an item it reads as null is left out); null when it isn't a list. |
 | `Json::object()` | `public static function object(mixed $value): array\|object\|null` | `value` when it is a JSON object: a `\stdClass` or other object, or an array that isn't a nonempty list; else null. |
 | `Json::others()` | `public static function others(array $fields, array $known): array` | The fields among `fields` that `known` doesn't name, by name. |

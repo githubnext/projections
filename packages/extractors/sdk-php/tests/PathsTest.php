@@ -123,4 +123,18 @@ final class PathsTest
             fclose($handle);
         }
     }
+
+    public function testAFifoSwappedInAfterItsCheckDoesntHoldTheReadUp(): void
+    {
+        if (!function_exists('posix_mkfifo')) {
+            return;
+        }
+        $fifo = "{$this->root}/fifo";
+        posix_mkfifo($fifo, 0o600);
+        // No writer ever opens it: a blocking open would wait here for good.
+        $handle = RepositoryPaths::open($fifo);
+        Assert::same(true, $handle !== false);
+        Assert::same(0o010000, fstat($handle)['mode'] & 0o170000);
+        fclose($handle);
+    }
 }

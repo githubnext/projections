@@ -8,6 +8,7 @@ import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
 import {goPlan} from './go-modules.ts'
 import {javaPlan} from './java.ts'
 import {swiftPlan} from './swift.ts'
+import {phpPlan} from './php.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
@@ -293,6 +294,12 @@ export const gates: Gate[] = [
     // full checks run, not for a draft pull request's quick checks.
     description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
     plan: swiftPlan,
+  },
+  {
+    name: 'php',
+    fast: true,
+    description: 'PHP projects parse, every file checked by php -l (npm run check:php)',
+    plan: phpPlan,
   },
   {
     name: 'build',

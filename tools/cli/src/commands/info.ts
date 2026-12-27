@@ -144,7 +144,7 @@ function generatedBy(generator: ReturnType<typeof generatorFor>, marked: boolean
 }
 
 /** The kinds of unit whose tests `tools test` runs with their own toolchain's runner. */
-const ownRunners = new Set<string>(['go', 'dotnet', 'java', 'swift'])
+const ownRunners = new Set<string>(['go', 'dotnet', 'java', 'swift', 'php'])
 
 export function explainReport(root: string, target: string) {
   const path = relativeTo(root, target).replace(/^\.\//u, '').replace(/\/$/u, '')

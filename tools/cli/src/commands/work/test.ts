@@ -15,6 +15,7 @@ import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureL
 import {present} from '../../lib/guards.ts'
 import {solutionIn} from '../../lib/dotnet.ts'
 import {floorJdk, floorOutput, javaBuild} from '../../lib/java.ts'
+import {phpTests} from '../../lib/php.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -131,6 +132,11 @@ function javaTests(unit: Unit, filter: string | undefined): Run[] {
 /** A Swift package's tests (`swift test`), those whose name matches `filter`. */
 function swiftTest(unit: Unit, filter: string | undefined): Run {
   return {target: unit.path, command: {argv: ['swift', 'test', ...(filter === undefined ? [] : ['--filter', filter])], cwd: unit.path}}
+}
+
+/** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */
+function phpTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {argv: ['php', '-n', phpTests, ...(filter === undefined ? [] : [filter])], cwd: unit.path}}
 }
 
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
@@ -299,6 +305,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('java')).flatMap(unit => javaTests(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('swift')).map(unit => swiftTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('php')).map(unit => phpTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
@@ -308,6 +315,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
     if (unit.kinds.includes('java') && !options.coverage) runs.push(...javaTests(unit, filter))
     if (unit.kinds.includes('swift') && !options.coverage) runs.push(swiftTest(unit, filter))
+    if (unit.kinds.includes('php') && !options.coverage) runs.push(phpTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -338,10 +346,12 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (
     options.coverage &&
     targets.some(unit =>
-      unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'swift'),
+      unit.kinds.some(
+        kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'swift' || kind === 'php',
+      ),
     )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java and Swift tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Swift and PHP tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

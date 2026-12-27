@@ -127,21 +127,19 @@ fn junctions_are_left_out_and_named() {
 }
 
 #[test]
-fn a_path_whose_name_an_earlier_one_holds_is_left_out_never_written_over() {
+fn a_path_whose_name_an_earlier_one_holds_fails_the_copy_rather_than_reading_as_the_other() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("A.txt"), "upper").unwrap();
-    let ignores_case = root.path().join("a.txt").exists();
-    let copied = copy(root.path(), paths(&["A.txt", "a.txt"]), &never_cancelled).unwrap();
-    assert_eq!(fs::read_to_string(copied.root().join("A.txt")).unwrap(), "upper");
-    if ignores_case {
-        assert_eq!(copied.collided, ["a.txt"]);
+    let copied = copy(root.path(), paths(&["A.txt", "a.txt"]), &never_cancelled);
+    if root.path().join("a.txt").exists() {
+        // This file system ignores case: the copy can't hold both names, and a.txt read there would be A.txt.
+        let error = format!("{:#}", copied.err().expect("the copy fails"));
         assert!(
-            copied
-                .limitation()
-                .ends_with("another path has the same name on this file system: a.txt.")
+            error.contains("can't hold a.txt: another of the revision's paths has the same name"),
+            "{error}"
         );
     } else {
-        assert!(copied.collided.is_empty());
+        assert_eq!(fs::read_to_string(copied.unwrap().root().join("A.txt")).unwrap(), "upper");
     }
 }
 

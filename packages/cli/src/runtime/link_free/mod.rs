@@ -38,9 +38,6 @@ pub(super) struct LinkFree {
     directory: TempDir,
     /// The paths left out because they, or a directory on the way to them, were a link or a special file.
     omitted: Vec<String>,
-    /// The paths left out because an earlier one has the same name on this file system, which ignores case or Unicode
-    /// normalization, as a temporary copy of a revision leaves them out.
-    collided: Vec<String>,
 }
 
 impl LinkFree {
@@ -51,22 +48,13 @@ impl LinkFree {
     /// What the extraction's limitations say about the copy.
     pub(super) fn limitation(&self) -> String {
         let read = "The extractor read the revision's files from a copy with no links in it (extractor.linkFree)";
-        let left_out = [
-            (&self.omitted, "these links or special files were left out of it"),
-            (
-                &self.collided,
-                "these were left out because another path has the same name on this file system",
-            ),
-        ];
-        let said: Vec<String> = left_out
-            .iter()
-            .filter(|(paths, _)| !paths.is_empty())
-            .map(|(paths, why)| format!("{why}: {}", named(paths)))
-            .collect();
-        if said.is_empty() {
+        if self.omitted.is_empty() {
             format!("{read}.")
         } else {
-            format!("{read}; {}.", said.join("; "))
+            format!(
+                "{read}; these links or special files were left out of it: {}.",
+                named(&self.omitted)
+            )
         }
     }
 }
@@ -119,9 +107,9 @@ fn too_large(what: &str) -> String {
 /// Copies `paths` (repository-relative, `/`-separated) from under `root` into a new private directory, at the same
 /// relative paths: only regular files, each opened without following a link at any component ([`open_beneath`]). One
 /// that is missing is left out silently, as the extractor would find it missing under `root`; one that is a link or a
-/// special file, or is below a link, is left out and named, as is one an earlier path's name already holds on a file
-/// system that ignores case. Any other failure to open or copy one fails the copy. At most [`MAX_FILES`] paths, and
-/// the copy limit's bytes.
+/// special file, or is below a link, is left out and named. One whose name an earlier path already holds, on a file
+/// system that ignores case or Unicode normalization, fails the copy: left out, a read of it would find the other file.
+/// So does any other failure to open or copy one. At most [`MAX_FILES`] paths, and the copy limit's bytes.
 pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> Result<()>) -> Result<LinkFree> {
     paths.sort_unstable();
     paths.dedup();
@@ -132,7 +120,7 @@ pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> 
         paths.len()
     );
     let directory = tempfile::Builder::new().prefix("projections-link-free-").tempdir()?;
-    let (mut omitted, mut collided) = (Vec::new(), Vec::new());
+    let mut omitted = Vec::new();
     let mut bytes: u64 = 0;
     for path in &paths {
         cancelled()?;
@@ -153,15 +141,13 @@ pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> 
         let destination = path
             .split('/')
             .fold(directory.path().to_path_buf(), |destination, segment| destination.join(segment));
-        if !write(file, size, &destination).with_context(|| format!("Cannot copy {path}"))? {
-            collided.push(path.clone());
-        }
+        ensure!(
+            write(file, size, &destination).with_context(|| format!("Cannot copy {path}"))?,
+            "A copy with no links in it (extractor.linkFree) can't hold {path}: another of the revision's paths has the same name in {}, whose file system ignores case or Unicode normalization, so a read of either could find the other's file. Point TMPDIR at a directory on a case-sensitive file system",
+            directory.path().display()
+        );
     }
-    Ok(LinkFree {
-        directory,
-        omitted,
-        collided,
-    })
+    Ok(LinkFree { directory, omitted })
 }
 
 /// Why opening a path failed, as far as the copy is concerned.

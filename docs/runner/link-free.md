@@ -23,9 +23,13 @@ symlinks, junctions and special files are left out, and the extraction's
 `limitations` name them. Tools still run in `repository.root`. Under container
 isolation the copy is mounted read-only at `/link-free`. It holds at most 50,000
 files and the copy limit's bytes (`PROJECTIONS_MAX_COPY_BYTES`, 256 MiB by
-default); narrow a larger one with `execution.scope`. The copy is made for every
-run on a system the definition names, whatever version of its runtime the
-command starts, so name only the systems that need it
+default); narrow a larger one with `execution.scope`. Two of the revision's
+paths that differ only in case (or Unicode normalization) fail the copy where
+the temporary directory's file system ignores the difference, since a read of
+either could find the other's file; point `TMPDIR` at a case-sensitive file
+system for such a revision. The copy is made for every run on a system the
+definition names, whatever version of its runtime the command starts, so name
+only the systems that need it
 ([0072](../../.decisions/0072-runner-gives-a-link-free-copy.md)).
 
 ## In the request

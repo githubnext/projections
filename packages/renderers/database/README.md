@@ -153,9 +153,11 @@ is laid out with All's plan (its layout mode and card width) and its order of
 namespaces, so a card is as wide in each scope and the switch only moves cards:
 what only the old scope draws fades out where it is, then the cards both draw
 move, then what only the new scope draws fades in. A card whose move would cross
-another's, and a link routed another way in each scope, fades out and back in
-instead of moving, so a link is only ever drawn against the cards it was routed
-round. The stage keeps its scale, and the card in view, across the switch.
+another's fades out and back in instead of moving. A link routed another way in
+each scope morphs from one route into the other as its cards move, attached at
+both ends, as in a step; one that leaves another side of its card in the new
+scope fades out and back in. The stage keeps its scale, and the card in view,
+across the switch.
 
 Change status is text in reserved space, never color alone, reserved at all
 times so nothing moves when it appears: each table header ends in a status cell

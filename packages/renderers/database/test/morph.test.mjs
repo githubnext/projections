@@ -232,3 +232,91 @@ test('every scope lays a card out as wide, so switching scope moves cards and ne
     }
   }
 })
+
+test('switching scope keeps a link both scopes draw on the same sides drawn whole whenever both its cards are', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  for (const {available, diff, name} of scopeCases) {
+    const {whole, scoped} = await commerceScopes(available, diff)
+    for (const [from, to, way] of [
+      [scoped, whole, 'Changes to All'],
+      [whole, scoped, 'All to Changes'],
+    ]) {
+      const sides = new Map(from.links.map(link => [link.relationship, link.sides.join(',')]))
+      const kept = to.links.filter(link => sides.get(link.relationship) === link.sides.join(',')).map(link => link.relationship)
+      assert.ok(kept.length > 0, `${way} at ${name}`)
+      for (let index = 0; index <= 200; index++) {
+        const drawn = morphSchemaFrame(from, to, index / 200)
+        const presence = id => Math.max(0, ...drawn.tables.filter(table => table.change.id === id).map(table => table.opacity))
+        for (const relationship of kept) {
+          const links = drawn.links.filter(link => link.relationship === relationship)
+          const cards = Math.min(...links.flatMap(link => [presence(link.dependent), presence(link.principal)]))
+          if (cards < 1) continue
+          const where = `${relationship}, ${way} at ${name}, ${index / 200}`
+          assert.ok(links.length > 0 && links.every(link => link.opacity >= 0.99), `faded with its cards drawn: ${where}`)
+        }
+      }
+    }
+  }
+})
+
+test("a link whose routes cross ranks the other's doesn't, at both ends, hands one over to the other, drawn whole throughout", async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const card = (id, x) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x, y: 0, width: 200, height: 120},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  const link = points => ({
+    key: 'orders → customers',
+    relationship: 'orders → customers',
+    dependent: 'orders',
+    principal: 'customers',
+    type: 'many-to-one',
+    shape: 'curved',
+    points,
+    sides: ['right', 'left'],
+    tracks: Array.from({length: points.length / 2}, () => 0),
+    opacity: 1,
+    status: 'unchanged',
+  })
+  const layout = route => ({
+    mode: 'columns',
+    width: 1100,
+    height: 400,
+    tables: [card('orders', 0), card('customers', 900)],
+    links: [link([{x: 200, y: 60}, ...route, {x: 900, y: 60}])],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  // The old route crosses the rank at 300; the new one those at 500 and 750: neither is a run of the other's.
+  const [from, to] = [
+    layout([
+      {x: 300, y: 200},
+      {x: 400, y: 200},
+    ]),
+    layout([
+      {x: 500, y: 300},
+      {x: 600, y: 300},
+      {x: 750, y: 250},
+      {x: 850, y: 250},
+    ]),
+  ]
+  for (const [a, b] of [
+    [from, to],
+    [to, from],
+  ]) {
+    for (let index = 0; index <= 100; index++) {
+      const [drawn] = morphSchemaFrame(a, b, index / 100).links
+      assert.ok(drawn && drawn.opacity >= 0.99, `drawn whole at ${index / 100}`)
+      for (const point of drawn.points) {
+        assert.ok(point.x >= 200 && point.x <= 900 && point.y >= 60 && point.y <= 300, `${point.x},${point.y} at ${index / 100}`)
+      }
+    }
+    assert.deepEqual(morphSchemaFrame(a, b, 0).links[0].points, a.links[0].points)
+  }
+})

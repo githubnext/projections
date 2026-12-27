@@ -36,7 +36,7 @@ export interface LinkMorph {
   tracks: readonly [readonly number[], readonly number[]]
 }
 
-function crossingsOf(route: readonly SchemaPoint[]): Crossing[] {
+export function crossingsOf(route: readonly SchemaPoint[]): Crossing[] {
   const crossings: Crossing[] = []
   for (let index = 0; index + 1 < route.length; index += 2) {
     const [enter, leave] = [route[index], route[index + 1]]

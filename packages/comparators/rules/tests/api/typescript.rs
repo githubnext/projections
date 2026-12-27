@@ -280,10 +280,11 @@ fn static_companion_members_on_interfaces_do_not_trigger_implementer_rules() {
 #[test]
 fn numeric_private_member_names() {
     let numeric = |name: &str| function_value(&format!("typescriptNumericName({})", serde_json::to_string(name).unwrap()));
-    for name in ["\"0\"", "\"15\"", "\"1.5\"", "\"-1\""] {
+    // The extractor writes a number's name unquoted, as TypeScript tells one; any other non-identifier is quoted.
+    for name in ["0", "15", "1.5", "-1", "1e+21", "Infinity", "NaN"] {
         assert_eq!(numeric(name), json!(true), "{name}");
     }
-    for name in ["\"a-b\"", "\"\"", "\"-\"", "\".5x\"", "secret", "[ key ]", "\".\""] {
+    for name in ["\"a-b\"", "\"1-2\"", "\"01\"", "\"\"", "secret", "[ key ]", "#private"] {
         assert_eq!(numeric(name), json!(false), "{name}");
     }
 }
@@ -330,7 +331,7 @@ fn private_member_names_of_nominal_classes() {
             class("Indexed", "class Indexed", named(&["other", "secret"])),
             class("NumberIndexed", "class NumberIndexed", named(&["other", "secret"])),
             class("Inherited", "class Inherited", named(&[])),
-            class("Numeric", "class Numeric", named(&["\"0\"", "other"])),
+            class("Numeric", "class Numeric", named(&["0", "other"])),
             class("Newline", "class Newline", named(&["\"a\\nb\"", "other"])),
             class("Doubled", "class Doubled", named(&["[ key ]"])),
             class("Dashed", "class Dashed", named(&["\"a-b\"", "other"])),

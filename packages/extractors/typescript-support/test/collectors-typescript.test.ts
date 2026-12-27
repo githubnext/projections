@@ -796,17 +796,18 @@ test('private and hash-private nominal brands change class APIs, listing private
   assert.deepEqual(native(token(grown)), {nominalBrand: true, privateMembers: ['#private', 'hiddenBrand', 'method', 'secret']})
   assert.deepEqual([...modifiedLabels(await compareExtractions(nominal, grown), grown)], ['Token'])
   // Names are written as the declaration file writes the key: a symbol key by its symbol, never the compiler's own id,
-  // a name that isn't an identifier quoted, so it can't read as `#private`, and a method named `new` as a field is.
+  // a number's name as the number (what a `number` index answers), any other name that isn't an identifier quoted, so
+  // it can't read as `#private`, and a method named `new` as a field is.
   const keyed = await collectTypeScript(
     await fixture(
       t,
       {
-        'index.ts': `const key: unique symbol = Symbol(); ${source('private [key] = 1; private "#private" = 2; #hash = 3; private new(): void {}')}`,
+        'index.ts': `const key: unique symbol = Symbol(); ${source('private [key] = 1; private "#private" = 2; #hash = 3; private new(): void {}; private 0 = 4; private "01" = 5;')}`,
       },
       'typescript-public-api',
     ),
   )
-  assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '#private', '[ key ]', 'new']})
+  assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '"01"', '#private', '0', '[ key ]', 'new']})
   // Two symbol keys that print alike (an inherited `[key]` and its own, of another module's `key`) are two entries, so the
   // second is a change.
   const symbols = async (members: string) =>

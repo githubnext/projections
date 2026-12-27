@@ -166,13 +166,18 @@ function privateEntry(symbol: ts.Symbol, owners: readonly ts.Node[]): string[] {
 }
 
 /**
- * A private member's key as its declaration file writes it: an identifier or a symbol key as it is, any other name
- * quoted. Unlike `propertyKey`, a member named `new` isn't quoted: a private method is written `private new;`, as a
- * field is.
+ * A private member's key as its declaration file writes it: an identifier, a symbol key or a number's name (`0`, `1.5`,
+ * `-1`: what a `number` index signature answers too) as it is, any other name quoted. Unlike `propertyKey`, a member
+ * named `new` isn't quoted: a private method is written `private new;`, as a field is.
  */
 function privateKey(symbol: ts.Symbol): string {
   const name = memberName(symbol)
-  return String(symbol.escapedName).startsWith('__@') || isIdentifier(name) ? name : JSON.stringify(name)
+  return String(symbol.escapedName).startsWith('__@') || isIdentifier(name) || numericName(name) ? name : JSON.stringify(name)
+}
+
+/** Whether a name is a number's, as TypeScript tells a numeric literal name: the number it reads as writes it back. */
+function numericName(name: string): boolean {
+  return String(Number(name)) === name
 }
 
 /** Whether a name is an identifier, which a key needn't quote. */

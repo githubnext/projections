@@ -2242,18 +2242,12 @@ functions:
       }, ['string']))
   typescriptNumericName:
     description: >-
-      Whether a private member's name, as its list writes it, is a number's (`"0"`, `"1.5"`), which
-      a `number` index signature answers: quoted, and only digits beside at most a point and a
-      leading minus.
+      Whether a private member's name, as its list writes it, is a number's, which a `number` index
+      signature answers: the extractor writes those unquoted (`0`, `1.5`, `-1`, `1e+21`), as no
+      identifier starts, and `Infinity` and `NaN` read as numbers too.
     params: ['name']
-    variables:
-      - name: inner
-        expression: 'name.startsWith(''"'') && size(name) > 2 ? name.substring(1, size(name) - 1) : '''''
     body: |-
-      size(variables.inner) > 0 && !variables.inner.startsWith('.')
-      && variables.inner.replace('0', '').replace('1', '').replace('2', '').replace('3', '').replace('4', '')
-        .replace('5', '').replace('6', '').replace('7', '').replace('8', '').replace('9', '') in ['', '.', '-', '-.']
-      && variables.inner != '-'
+      name in ['Infinity', 'NaN'] || ['-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].exists(d, name.startsWith(d))
   typescriptPrivateGained:
     params: ['name', 'scope']
     body: |-

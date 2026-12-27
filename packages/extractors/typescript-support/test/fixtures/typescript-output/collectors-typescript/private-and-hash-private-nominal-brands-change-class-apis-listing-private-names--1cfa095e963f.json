@@ -965,7 +965,9 @@
                   "nominalBrand": true,
                   "privateMembers": [
                     "\"#private\"",
+                    "\"01\"",
                     "#private",
+                    "0",
                     "[ key ]",
                     "new"
                   ]

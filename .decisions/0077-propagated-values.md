@@ -16,6 +16,7 @@ keywords:
   - Helm
   - chart label
   - comparison noise
+  - cause
   - basis
   - attribution
   - presentation
@@ -46,17 +47,17 @@ something it depends on changed. It stays visible, but it doesn't count as a
 change on its own.
 
 - An extraction declares propagated `/data/` paths in a top-level `propagated`
-  list of `{path, kinds?, collection?, basis?}`.
-- An optional `basis` points to named parts in the same item: the items or
-  outside facts the value is computed from. The basis only attributes the change
+  list of `{path, kinds?, collection?, cause?}`.
+- An optional `cause` points to named parts in the same item: the items or
+  outside facts the value is computed from. The cause only says what changed it
   ("changed because ConfigMap `shop-config` changed"). It never decides whether
   the difference counts.
 - A path is propagated for a matched pair only when both versions declare it,
-  with the same basis pointer or none, and both items carry the basis when one
+  with the same cause pointer or none, and both items carry the cause when one
   is named. On an item without it, such as a plain manifest, the path is
   ordinary data.
 - Comparisons list propagated differences in a separate `propagated` field, with
-  `because` naming the basis parts that changed. Changes-only views fold
+  `because` naming the cause's parts that changed. Changes-only views fold
   propagated-only items into a summary line. Text and agent views list them
   under their own heading.
 
@@ -81,18 +82,20 @@ ordinary data, and runs it on 16 examples.
 - A propagated path can't overlap a volatile path, a generated value or its
   basis, a tolerance input, a presentation field or another propagated
   declaration that covers the same items, so each propagated value has one
-  basis.
+  cause.
 - The rerun check never skips a propagated value. Two runs at one revision must
   still agree on it.
 - Propagated values stay in the canonical form and digest.
 - The first user is `kubernetes-resources` with Helm input: `helm.sh/chart`
   labels and pod-template `checksum/*` annotations, only where the extractor
-  established the value's inputs and recorded them as its basis. A checksum
+  established the value's inputs and recorded them as its cause. A checksum
   annotation that matches no input, such as a deliberate rollout token, stays an
   ordinary change. Annotations the extractor treats as sensitive, such as
-  `checksum/secret`, keep reading `(sensitive value)`.
+  `checksum/secret`, keep reading `(sensitive value)` and are never propagated.
+  This is settled: copying a checksum through would let anyone holding two
+  extractions test guesses against a weak secret offline.
   `app.kubernetes.io/version` stays an ordinary change.
-- Each value's basis holds only its own inputs. A part whose reference changes
+- Each value's cause holds only its own inputs. A part whose reference changes
   counts as a changed cause; a part with a path counts only when that path's
   value changed.
 - A value whose purpose is to catch an unexpected change in its inputs, such as
@@ -101,6 +104,10 @@ ordinary data, and runs it on 16 examples.
   spreadsheets, reactive programming and build systems. The extraction and
   comparison field is `propagated`. The design records why not "derived" or the
   other candidates.
+- The pointer is named `cause`: a noun parallel to generated values' `basis`,
+  matching the comparison's `because`. A basis decides whether a change counts;
+  a cause only says what changed it. Generated values' `Basis` is already public
+  in the SDKs, so it keeps its one meaning.
 - Exact visuals return to the owner before anything ships.
 
 ## Rejected alternatives
@@ -109,8 +116,11 @@ ordinary data, and runs it on 16 examples.
   a checksum change that restarts pods would go unseen.
 - Treating it as volatile: nothing about it varies between runs, and no
   tolerance applies.
-- A basis that judges, as a generated value's does: a propagated value can be
-  compared directly, so a second judge would only add ways to disagree.
+- A cause that judges, as a generated value's basis does: a propagated value can
+  be compared directly, so a second judge would only add ways to disagree.
+- Naming the pointer `basis`, `from`, `origin` or `provenance`: `basis` would
+  give one public name two meanings, `from` is a relationship endpoint, and
+  `origin` and `provenance` suggest who wrote a value, not what it follows.
 - Applying one side's declaration to the pair, as `volatile` does: a newer
   extractor could quietly demote a fact the older extraction counted.
 - Rendering both revisions with a fixed chart version: it hides the version

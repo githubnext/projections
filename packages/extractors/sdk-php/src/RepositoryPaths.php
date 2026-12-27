@@ -209,7 +209,7 @@ final class RepositoryPaths
 
     /**
      * Whether `handle`, an open file, is the file at `expected`, an absolute path without a link in it, that `checked`
-     * (its `lstat` before it was opened) found: the same file (device and inode), still linked, and, as Linux says, a
+     * (its `lstat` before it was opened) found: the same file (device and inode), still linked, and, as Linux says, every
      * descriptor of this process holding it names `expected` as where it was opened. A file reached through a link is
      * named by where it really is; one unlinked since is named with ` (deleted)` after it, which could be `expected`,
      * so a file without a link left is refused.
@@ -223,14 +223,21 @@ final class RepositoryPaths
         if ($opened === false || $opened['dev'] !== $checked['dev'] || $opened['ino'] !== $checked['ino'] || $opened['nlink'] < 1) {
             return false;
         }
+        // PHP can't say which descriptor is `handle`'s, so every descriptor holding the file must name `expected`:
+        // `handle`'s is among them, and another, opened before and since unlinked, mustn't vouch for it.
+        $named = 0;
         foreach (@scandir(self::DESCRIPTORS) ?: [] as $descriptor) {
             $link = self::DESCRIPTORS . "/{$descriptor}";
             $held = preg_match('/^\\d+$/', $descriptor) === 1 ? @stat($link) : false;
-            if ($held !== false && $held['dev'] === $opened['dev'] && $held['ino'] === $opened['ino'] && @readlink($link) === $expected) {
-                return true;
+            if ($held === false || $held['dev'] !== $opened['dev'] || $held['ino'] !== $opened['ino']) {
+                continue;
+            } elseif (@readlink($link) !== $expected) {
+                return false;
+            } else {
+                $named++;
             }
         }
 
-        return false;
+        return $named > 0;
     }
 }

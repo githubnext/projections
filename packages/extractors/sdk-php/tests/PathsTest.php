@@ -164,6 +164,27 @@ final class PathsTest
         }
     }
 
+    public function testAnotherDescriptorNamingThePathDoesntVouchForTheOneRead(): void
+    {
+        if (!self::reads()) {
+            return;
+        }
+        // `input`, open elsewhere in the process and since unlinked, is named `input (deleted)`; the read, through a parent
+        // swapped for a link, opened the same file by a hard link outside, which keeps it linked.
+        $root = realpath($this->root);
+        file_put_contents("{$root}/app/input", 'unlisted');
+        link("{$root}/app/input", "{$root}/outside/input");
+        $unrelated = fopen("{$root}/app/input", 'rb');
+        unlink("{$root}/app/input");
+        $handle = fopen("{$root}/outside/input", 'rb');
+        try {
+            Assert::same(false, RepositoryPaths::opens($handle, "{$root}/app/input (deleted)", fstat($handle)));
+        } finally {
+            fclose($handle);
+            fclose($unrelated);
+        }
+    }
+
     /** The descriptor number of `handle`, as `/proc/self/fd` lists it. */
     private static function descriptor($handle): int
     {

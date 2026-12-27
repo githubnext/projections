@@ -133,14 +133,18 @@ public final class SpringLaunch {
     /** One of the sources the helper is compiled from: a resource of {@code owner}'s, at {@code path} once written. */
     private record Source(Class<?> owner, String resource, String path) {}
 
-    /** The launch's sources, then the helper's. */
+    /**
+     * The helper's sources, then the launch's. In that order, the first 100 errors javac shows (the end of which a
+     * failure keeps) for a classpath without Spring are the helper's, as they were before the launch was shared, and
+     * not {@code Launch}'s missing {@code SpringApplicationHook}, which would read as an application before Spring Boot 3.
+     */
     private static List<Source> sources(LaunchHelper helper) {
         List<Source> sources = new ArrayList<>();
-        for (String source : SOURCES) {
-            sources.add(new Source(SpringLaunch.class, RESOURCES + source, source));
-        }
         for (String source : helper.sources()) {
             sources.add(new Source(helper.owner(), helper.resources() + source, source));
+        }
+        for (String source : SOURCES) {
+            sources.add(new Source(SpringLaunch.class, RESOURCES + source, source));
         }
         return sources;
     }

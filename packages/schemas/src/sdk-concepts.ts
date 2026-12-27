@@ -6,9 +6,6 @@ const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
 const swiftGenerated = {gap: 'not yet: the generated-values tier comes next'}
 const swiftTokens = {gap: 'not yet: the tokens tier comes next'}
-const phpGenerated = {gap: 'not yet: the generated-values tier comes next'}
-const phpPipeline = {gap: 'not yet: the pipeline tier comes next'}
-const phpTokens = {gap: 'not yet: the tokens tier comes next'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -258,7 +255,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Basis.Of()'],
       java: ['Basis.of()'],
       swift: swiftGenerated,
-      php: phpGenerated,
+      php: ['Basis::of()'],
     },
   },
   {
@@ -271,7 +268,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Basis.Digest()'],
       java: ['Basis.digest()'],
       swift: swiftGenerated,
-      php: phpGenerated,
+      php: ['Basis::digest()'],
     },
   },
   {
@@ -284,7 +281,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Generations.Read()'],
       java: ['Generations.read()'],
       swift: swiftGenerated,
-      php: phpGenerated,
+      php: ['Generations::read()'],
     },
   },
   {
@@ -297,7 +294,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Generations.Generate()'],
       java: ['Generations.generate()'],
       swift: swiftGenerated,
-      php: phpGenerated,
+      php: ['Generations::generate()'],
     },
   },
   {
@@ -363,7 +360,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
       swift: {gap: 'not yet: the pipeline tier comes next'},
-      php: phpPipeline,
+      php: ['Preservation::compose()'],
     },
   },
   {
@@ -442,7 +439,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Request.EstimateTokens()'],
       java: ['Request.estimateTokens()'],
       swift: swiftTokens,
-      php: phpTokens,
+      php: ['Request::estimateTokens()'],
     },
   },
   {
@@ -455,7 +452,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Tokens.Estimate()'],
       java: ['Tokens.estimate()'],
       swift: swiftTokens,
-      php: phpTokens,
+      php: ['Tokens::estimate()'],
     },
   },
   {
@@ -468,7 +465,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       dotnet: ['Tokens.Estimators'],
       java: ['Tokens.ESTIMATORS'],
       swift: swiftTokens,
-      php: phpTokens,
+      php: ['Tokens::estimators()'],
     },
   },
 ]

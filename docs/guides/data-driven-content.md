@@ -79,11 +79,11 @@ you expect before you draw it, and draw a placeholder when it isn't.
   const MAX_FONT_BASE64 = 2 * 1024 * 1024;
 
   function useFontFace(family: string, base64: string) {
-    const [loaded, setLoaded] = useState(false);
+    const [loaded, setLoaded] = useState<{ family: string; base64: string }>();
     useEffect(() => {
-      setLoaded(false);
+      setLoaded(undefined);
       if (base64.length > MAX_FONT_BASE64) return;
-      let bytes: Uint8Array;
+      let bytes: Uint8Array<ArrayBuffer>;
       try {
         bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
       } catch {
@@ -93,15 +93,16 @@ you expect before you draw it, and draw a placeholder when it isn't.
       document.fonts.add(face);
       let live = true;
       face.load().then(
-        () => live && setLoaded(true),
-        () => live && setLoaded(false),
+        () => live && setLoaded({ family, base64 }),
+        () => live && setLoaded(undefined),
       );
       return () => {
         live = false;
         document.fonts.delete(face);
       };
     }, [family, base64]);
-    return loaded;
+    // Only the font these inputs name: the render before the effect still holds the last one.
+    return loaded?.family === family && loaded.base64 === base64;
   }
   ```
 
@@ -115,7 +116,7 @@ you expect before you draw it, and draw a placeholder when it isn't.
   const [failed, setFailed] = useState<string>();
   const image = src.startsWith("data:image/") && failed !== src ? src : undefined;
 
-  <div data-projections-off-system="logo from the repository">
+  <div data-projections-off-system="logo from the repository" style={{ width: 96, height: 32 }}>
     {image ? (
       <img
         src={image}

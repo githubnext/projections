@@ -98,6 +98,40 @@ fn stages_on_one_image_share_its_entity() {
     assert_eq!(builds_on(&extraction, "stage:Dockerfile#b")["data"]["pin"], "digest");
 }
 
+#[test]
+fn every_way_of_writing_a_docker_hub_image_names_one_entity() {
+    let text = "FROM alpine:3.20 AS a\nFROM docker.io/alpine:3.20 AS b\nFROM index.docker.io/alpine:3.20 AS c\n\
+                FROM docker.io/library/alpine:3.20 AS d\nFROM docker.io/bitnami/redis:7 AS e\n\
+                FROM registry.example.test/alpine:3.20 AS f\nFROM registry.example.test/team/alpine:3.20 AS g\n";
+    let extraction = extraction(text);
+    for stage in ["a", "b", "c", "d"] {
+        assert_eq!(
+            builds_on(&extraction, &format!("stage:Dockerfile#{stage}"))["to"],
+            "image:docker.io/library/alpine",
+            "stage {stage}"
+        );
+    }
+    let hub = entity(&extraction, "image:docker.io/library/alpine");
+    assert_eq!(hub["data"]["registry"], "docker.io");
+    assert_eq!(hub["data"]["repository"], "library/alpine");
+    assert_eq!(builds_on(&extraction, "stage:Dockerfile#e")["to"], "image:docker.io/bitnami/redis");
+    // Another registry's repository of one part is its own: no `library/` is assumed.
+    assert_eq!(
+        builds_on(&extraction, "stage:Dockerfile#f")["to"],
+        "image:registry.example.test/alpine"
+    );
+    assert_eq!(
+        builds_on(&extraction, "stage:Dockerfile#g")["to"],
+        "image:registry.example.test/team/alpine"
+    );
+    let images = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "image");
+    assert_eq!(images.count(), 4);
+}
+
 /// The `builds-on` relationship from `stage`.
 fn builds_on<'e>(extraction: &'e Value, stage: &str) -> &'e Value {
     extraction["relationships"]

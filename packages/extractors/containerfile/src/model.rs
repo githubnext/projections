@@ -143,13 +143,22 @@ impl ImageReference {
         self.name.split('/').next().is_some_and(|first| first.contains('$'))
     }
 
-    /// The registry and repository it names, as the builder resolves them: `docker.io` when it names no registry, and
-    /// `library/` before a Docker Hub name of one part (`node` is `docker.io/library/node`).
+    /// The registry and repository it names, as the builder resolves them: Docker Hub (`docker.io`) when it names no
+    /// registry or names Hub as `docker.io` or `index.docker.io`, and `library/` before a Hub repository of one part, so
+    /// `node`, `docker.io/node`, `index.docker.io/node` and `docker.io/library/node` are all `docker.io/library/node`.
+    /// Any other registry's repository is kept as written, one part or more.
     pub fn canonical(&self) -> (String, String) {
-        match self.registry() {
-            Some(registry) => (registry.to_owned(), self.name[registry.len() + 1..].to_owned()),
-            None if self.name.contains('/') => ("docker.io".to_owned(), self.name.clone()),
-            None => ("docker.io".to_owned(), format!("library/{}", self.name)),
+        let (registry, repository) = match self.registry() {
+            Some(registry) => (registry, &self.name[registry.len() + 1..]),
+            None => ("docker.io", self.name.as_str()),
+        };
+        let hub = ["docker.io", "index.docker.io"]
+            .iter()
+            .any(|hub| registry.eq_ignore_ascii_case(hub));
+        match (hub, repository.contains('/')) {
+            (true, true) => ("docker.io".to_owned(), repository.to_owned()),
+            (true, false) => ("docker.io".to_owned(), format!("library/{repository}")),
+            (false, _) => (registry.to_owned(), repository.to_owned()),
         }
     }
 }

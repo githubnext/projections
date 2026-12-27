@@ -82,9 +82,14 @@ data, and runs it on 16 examples.
   labels and pod-template `checksum/*` annotations, only where the extractor
   established the value's inputs and recorded them as its basis. A checksum
   annotation that matches no input, such as a deliberate rollout token, stays an
-  ordinary change. `app.kubernetes.io/version` stays an ordinary change.
-- Each value's basis holds only its own inputs, and a part whose reference
-  changes counts as a changed cause.
+  ordinary change. Annotations the extractor treats as sensitive, such as
+  `checksum/secret`, keep reading `(sensitive value)`.
+  `app.kubernetes.io/version` stays an ordinary change.
+- Each value's basis holds only its own inputs. A part whose reference changes
+  counts as a changed cause; a part with a path counts only when that path's
+  value changed.
+- A value whose purpose is to catch an unexpected change in its inputs, such as
+  an integrity hash or a signature, is never derived.
 - The name is the owner's to pick. The design weighs "derived" against other
   names and recommends "follow-on".
 - Exact visuals return to the owner before anything ships.

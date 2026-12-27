@@ -126,8 +126,10 @@ function BreakdownBody({before, after, shows, showsChange, redrawn, captioned, p
           {value('other')} other{note && ` (${note})`}
         </span>
       </p>
-      {(languagesChanged || shows.languages.length > 0) && (
-        <p className="cb-line cb-quiet cb-languages">
+      {/* Mounted while either revision has languages, a line reserved, so an animated step that drops the last one
+          mid-step (counts still mixing) blanks the line rather than closing it up under the cards below. */}
+      {[before, after, shows].some(b => b.languages.length > 0) && (
+        <p className="cb-line cb-quiet cb-languages cb-reserved">
           {languagesChanged && paint && <ValueChange variant="text" before={before.languages} after={after.languages} />}
           {languagesChanged && !paint && (
             <ValueText paint={false} before={before.languages.join(' · ')} after={after.languages.join(' · ')} />

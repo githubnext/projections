@@ -144,4 +144,30 @@ final class ExtractorTest
         }
         Assert::throws(\RuntimeException::class, 'No extractor request on stdin…', static fn () => \GitHubNext\Projections\Extractor\Request::readStream($terminal));
     }
+
+    public function testAFatalErrorIsAFailureReportWhereTheRunnerAskedForIt(): void
+    {
+        $root = $this->revision([]);
+        $result = "{$root}/result.json";
+        $request = Json::decode(self::request($root));
+        $request->result = (object) ['file' => $result, 'maxBytes' => 1000];
+        [$status, $stdout] = self::run(<<<'PHP'
+            Extractor::run(function (Request $request): never {
+                $request->warn('Slow to read');
+                trigger_error('Out of patience', E_USER_ERROR);
+            });
+            PHP, Json::encode($request));
+        Assert::same(255, $status);
+        Assert::same(false, str_contains($stdout, 'protocolVersion'), $stdout);
+        Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed"},"warnings":[{"message":"Slow to read"}]}', Json::decode(file_get_contents($result)));
+    }
+
+    public function testEmptyArraysForDataAndMetadataAreTheObjectsTheSchemaWants(): void
+    {
+        [$status, $stdout, $stderr] = self::run(<<<'PHP'
+            Extractor::run(fn (Request $request): array => ['entities' => [['id' => 'a', 'kind' => 'k', 'label' => 'A', 'data' => []]], 'metadata' => []]);
+            PHP, self::request($this->revision([])));
+        Assert::same(0, $status, $stderr);
+        Assert::same('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{}}],"relationships":[],"metadata":{}}', $stdout);
+    }
 }

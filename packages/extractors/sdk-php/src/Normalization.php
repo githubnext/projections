@@ -74,7 +74,8 @@ final class Normalization
                 ]));
             }
             if ($value !== null) {
-                $document->{$name} = self::tree($value, null);
+                // An empty array given for metadata is the empty object the schema wants.
+                $document->{$name} = self::tree($name === 'metadata' ? Json::asObject($value) : $value, null);
             }
         }
 
@@ -163,7 +164,13 @@ final class Normalization
     private static function tree(mixed $value, ?string $key): mixed
     {
         try {
-            return Json::tree($value);
+            $tree = Json::tree($value);
+            // An item's data is an object: an empty array given for it is the empty one, as `Entity` writes it.
+            if ($tree instanceof \stdClass && ($tree->data ?? null) === []) {
+                $tree->data = new \stdClass();
+            }
+
+            return $tree;
         } catch (\JsonException $error) {
             $fields = Json::fields($value);
             $id = $key ?? (is_object($value) && !$value instanceof \stdClass ? ($value->id ?? null) : ($fields['id'] ?? null));

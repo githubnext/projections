@@ -119,7 +119,14 @@ final class ToolRunner
             unset($pipes[0]);
         }
         $status = null;
-        while (isset($pipes[1]) || isset($pipes[2])) {
+        while ($pipes !== []) {
+            if (!isset($pipes[1]) && !isset($pipes[2])) {
+                // Its output closed, it may still read its input; ended with its input unread, the rest has no reader.
+                $status = proc_get_status($process);
+                if (!$status['running']) {
+                    break;
+                }
+            }
             $read = array_values(array_filter([$pipes[1] ?? null, $pipes[2] ?? null]));
             $write = isset($pipes[0]) ? [$pipes[0]] : [];
             $except = null;
@@ -174,8 +181,11 @@ final class ToolRunner
             fclose($pipe);
         }
         // How it ended is known only from the first status that says it isn't running.
-        while (($status = proc_get_status($process))['running']) {
-            usleep(self::POLL_MICROSECONDS);
+        while ($status === null || $status['running']) {
+            $status = proc_get_status($process);
+            if ($status['running']) {
+                usleep(self::POLL_MICROSECONDS);
+            }
         }
         proc_close($process);
 

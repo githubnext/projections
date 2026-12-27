@@ -68,4 +68,11 @@ final class ToolsTest
     {
         Assert::throws(ToolNotStartedException::class, 'Could not start projections-no-such-tool', static fn () => self::request(true)->run('projections-no-such-tool'));
     }
+
+    public function testAToolThatClosesItsOutputStillReadsAllOfItsInput(): void
+    {
+        $input = str_repeat('x', 1024 * 1024);
+        $code = 'fclose(STDOUT); fclose(STDERR); exit(strlen(stream_get_contents(STDIN)) === 1024 * 1024 ? 0 : 5);';
+        Assert::same('', self::request(true)->run(PHP_BINARY, ['-n', '-r', $code], stdin: $input)->stdout);
+    }
 }

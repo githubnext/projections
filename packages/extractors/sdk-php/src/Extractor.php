@@ -36,6 +36,9 @@ final class Extractor
     /** The PHP errors that end a script, which no `catch` sees: the shutdown reports them. */
     private const int FATAL = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
 
+    /** The request `runWith` is running, for a fatal error's report: where it goes, and the warnings so far. */
+    private static ?Request $running = null;
+
     private function __construct() {}
 
     /**
@@ -52,13 +55,15 @@ final class Extractor
         ini_set('display_errors', 'stderr');
         $published = false;
         register_shutdown_function(static function () use (&$published): void {
-            // A fatal error ends the script past every `catch`: its report, unless the extractor's document went out.
+            // A fatal error ends the script past every `catch`: its report, where the runner asked for the document,
+            // unless the extractor's document went out.
             $error = error_get_last();
             if (!$published && $error !== null && ($error['type'] & self::FATAL) !== 0) {
                 try {
-                    Publishing::write(STDOUT, Json::encode(self::report(new ExtractorFailedException(Messages::EXTRACTOR_FAILED), []), JSON_INVALID_UTF8_SUBSTITUTE));
+                    $report = Json::encode(self::report(new ExtractorFailedException(Messages::EXTRACTOR_FAILED), self::$running?->warnings() ?? []), JSON_INVALID_UTF8_SUBSTITUTE);
+                    Publishing::publish(Publishing::target(self::$running), $report, STDOUT);
                 } catch (\Throwable) {
-                    // stdout can't take it; the error itself is on stderr.
+                    // Neither can take it; the error itself is on stderr.
                 }
             }
         });
@@ -83,6 +88,7 @@ final class Extractor
         $request = null;
         try {
             $request = Request::readStream($stdin);
+            self::$running = $request;
             $request->logTo($stderr);
             $document = $request->encode($request->finish($extract($request)));
             $target = Publishing::target($request);

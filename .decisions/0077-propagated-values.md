@@ -100,6 +100,10 @@ ordinary data, and runs it on 16 examples.
   value changed.
 - A value whose purpose is to catch an unexpected change in its inputs, such as
   an integrity hash or a signature, is never propagated.
+- A value is propagated only when a change in its inputs is visible elsewhere:
+  as another item in the same extraction, or as an outside fact its cause
+  records by value. A cause's item parts must name items in the same extraction.
+  A value that is the only sign its inputs changed stays ordinary data.
 - The name is "propagated", the term of art for change propagation in
   spreadsheets, reactive programming and build systems. The extraction and
   comparison field is `propagated`. The design records why not "derived" or the

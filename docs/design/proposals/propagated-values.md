@@ -149,7 +149,11 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
    matching not read it? **Propagated.** One exclusion: a value whose purpose is
    to catch an unexpected change in its inputs, such as an integrity hash, a
    signature or a migration checksum, is never propagated. Its inputs are meant
-   to stay fixed, so its change is the news.
+   to stay fixed, so its change is the news. One condition: a change in those
+   facts must be visible somewhere else, either as another item in the same
+   extraction or as an outside fact the value's cause records by value, such as
+   a chart version. If the value is the only sign its inputs changed, such as a
+   bundle hash whose chunk isn't extracted, it's ordinary data.
 5. Otherwise, it's ordinary data.
 
 If two careful readers answer step 3 or 4 differently for a field, that's the
@@ -367,8 +371,10 @@ change lists it in a separate additive `propagated` field:
   switches from ConfigMap A to ConfigMap B names its part, even if neither
   ConfigMap changed. A string part changed when the two sides' strings differ. A
   part present on one side only changed.
-- An item part may name an item neither extraction holds. Views say that cause
-  isn't in this extraction.
+- An item part must name an item in the same extraction (`unknown-cause-item`).
+  A value whose input isn't extracted is ordinary data, because its own change
+  would be the only sign the input changed. A string part records an outside
+  fact by value, so its old and new values show next to the difference.
 - `because` is empty when no part changed, or when the declaration has no cause.
   Views then say no recorded cause changed. The difference still doesn't count.
 - If every difference on a pair is propagated, the pair is `unchanged` and still

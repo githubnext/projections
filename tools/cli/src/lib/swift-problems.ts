@@ -50,7 +50,26 @@ export function swiftProblem(line: string, root: string, directory: string): Pro
   return undefined
 }
 
-/** A line MSBuild ({@link msbuildProblem}) or Swift ({@link swiftProblem}) wrote that names a problem and where. */
+/**
+ * A crash Swift's backtracer reported: its reason (`*** Program crashed: Bad pointer dereference at 0x0 ***`), named
+ * against the package at `directory`, and each frame in the package's own sources
+ * (`3 0x00007f… Tests.listsFiles() + 64 in ProjectionsExtractorTests at /repo/x/Tests/A.swift:12:5`), so a crash in a
+ * parallel test run says where even when it leaves no issue behind.
+ */
+export function crashProblem(line: string, root: string, directory: string): Problem | undefined {
+  const crashed = /^\*\*\* (Program crashed: .+?) \*\*\*$/u.exec(line.trim())
+  if (crashed?.[1] !== undefined) {
+    return {file: `${root}/${directory}`.replaceAll('\\', '/'), line: undefined, message: crashed[1]}
+  }
+  const frame = /^\d+(?: \[[^\]]+\])* +0x[0-9a-f]+ (.+?) in \S+ at (.+?\.swift):(\d+)(?::\d+)?$/u.exec(line.trim())
+  const path = frame?.[2]?.replaceAll('\\', '/')
+  if (frame?.[1] !== undefined && path?.includes(`/${directory}/`)) {
+    return {file: path, line: Number(frame[3]), message: `crashed in ${frame[1]}`}
+  }
+  return undefined
+}
+
+/** A line MSBuild ({@link msbuildProblem}) or Swift ({@link swiftProblem}, {@link crashProblem}) wrote that names a problem and where. */
 export function toolchainProblem(line: string, root: string, directory: string): Problem | undefined {
-  return msbuildProblem(line) ?? swiftProblem(line, root, directory)
+  return msbuildProblem(line) ?? swiftProblem(line, root, directory) ?? crashProblem(line, root, directory)
 }

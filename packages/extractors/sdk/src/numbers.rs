@@ -172,6 +172,13 @@ pub fn read_written(extraction: &mut Value) {
     }
 }
 
+/// A value a writer wrote, whole, as an extractor holds it ([`read_written`] for one value rather than an extraction's
+/// free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved
+/// extraction or comparison it embeds, which [`crate::Context::finish`] then writes again as that writer wrote it.
+pub fn read_written_value(value: Value) -> Value {
+    decode(value)
+}
+
 /// Applies `each` to an extraction's free-form data: each item's `data` and its `metadata`.
 fn free_form(extraction: &mut Map<String, Value>, each: impl Fn(&mut Map<String, Value>)) {
     for collection in ["entities", "relationships"] {

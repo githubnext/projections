@@ -816,6 +816,16 @@ generated value is: each exact number as the number it is, each escaped key with
 starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers
 never escaped as real objects. Anything but an object is left as it is.
 
+### `numbers::read_written_value`
+
+```rust
+pub fn read_written_value(value: Value) -> Value
+```
+
+A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's
+free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved
+extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it.
+
 ### `numbers::string`
 
 ```rust
@@ -1781,6 +1791,7 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
 | `read_written` | `pub fn read_written(extraction: &mut Value)` | An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer, `crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers never escaped as real objects. Anything but an object is left as it is. |
+| `read_written_value` | `pub fn read_written_value(value: Value) -> Value` | A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it. |
 | `string` | `pub fn string(value: &Value) -> Option<&str>` | The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits (`big_integer`), for a double's text a replayed value keeps as it was written, and for anything but a string. |
 | `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its document wrote it, at any depth. |
 

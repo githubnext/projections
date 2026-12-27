@@ -61,8 +61,8 @@ on the class path of a custom extractor whose command starts with `java`, after
 any class path the command names, so a build that pins the SDK runs with its own
 copy. `projections __java-class-path` prints the jar's path, to run the
 extractor by hand. Until the SDK publishes to Maven Central, this is interim
-([0087](../../../.decisions/0087-sdks-bundled-until-their-registry-publishes.md)): the
-starter will then depend on the SDK from Maven Central instead.
+([0087](../../../.decisions/0087-sdks-bundled-until-their-registry-publishes.md)):
+the starter will then depend on the SDK from Maven Central instead.
 
 For a build of your own, a Maven or Gradle project, add the release's Maven
 repository instead.

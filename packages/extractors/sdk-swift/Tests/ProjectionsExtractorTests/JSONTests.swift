@@ -54,6 +54,9 @@ import Testing
     @Test func refusesNestingPastItsDepth() {
         let deep = String(repeating: "[", count: 600) + String(repeating: "]", count: 600)
         #expect(throws: JSONParseError.self) { try JSONValue.parse(deep) }
+        // As deep as it reads, on a test thread's stack, which Windows keeps small: the parser doesn't recurse.
+        let deepest = String(repeating: "[{\"a\":", count: 256) + "1" + String(repeating: "}]", count: 256)
+        #expect(throws: Never.self) { try JSONValue.parse(deepest) }
     }
 }
 

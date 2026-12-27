@@ -5,7 +5,7 @@ defmodule Projections.ExtractorTest do
 
   alias Projections.{Extractor, JSON, Pipeline, Request, Stage}
 
-  @moduletag :tmp_dir
+  setup {Projections.Test.Requests, :tmp_dir}
 
   # An extractor run on a request for `root`, as a process runs it: its status, what it wrote and what it logged.
   defp run(root, extract, options \\ []) do

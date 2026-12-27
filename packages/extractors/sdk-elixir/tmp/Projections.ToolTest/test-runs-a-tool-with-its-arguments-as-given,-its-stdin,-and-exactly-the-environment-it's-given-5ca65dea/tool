@@ -1,2 +1,0 @@
-#!/bin/sh
-printf '%s|' "$@"; cat; printf '|%s|%s' "${GRANTED-unset}" "${HIDDEN-unset}"

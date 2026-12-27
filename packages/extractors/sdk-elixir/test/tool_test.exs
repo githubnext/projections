@@ -5,7 +5,7 @@ defmodule Projections.ToolTest do
 
   alias Projections.{Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError}
 
-  @moduletag :tmp_dir
+  setup {Projections.Test.Requests, :tmp_dir}
 
   setup %{tmp_dir: root} do
     write = fn name, script ->

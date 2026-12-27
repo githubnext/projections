@@ -33,6 +33,10 @@ changes of their own.
   ([#1616](https://github.com/githubnext/projections/pull/1616), being revised
   in parallel): derived values share its Engine path and stay a separate
   concept. This proposal follows 0074's revised framing.
+- Proposed 0083, generated values declared apart from volatile values
+  ([#1873](https://github.com/githubnext/projections/pull/1873)): it adds the
+  canonical special values page, `docs/concepts/special-values.md`. This
+  proposal doesn't add a second one.
 
 ## The problem
 
@@ -49,8 +53,11 @@ see it, and see why it changed.
 ## Special values
 
 Most `data` is ordinary: a difference is a change. Four kinds of value are
-special. Each is a different reason a difference isn't news on its own. This
-section is written to become a docs page.
+special. Each is a different reason a difference isn't news on its own. The
+canonical page for these is `docs/concepts/special-values.md`, proposed in
+[#1873](https://github.com/githubnext/projections/pull/1873). This section is
+the proposal's own summary. Whichever of the two merges second links to the
+other.
 
 **Volatile.** By the nature of the system under inspection, the value can simply
 differ between runs at one revision. Performance data is the typical case: a
@@ -70,7 +77,8 @@ structured data, such as a signature as the language writes it. An extractor may
 supply that text for display only, so extractors and renderers don't need deep
 ecosystem-specific semantics. The item's structured data stays the source of
 truth, and comparison judges that. A difference in the text alone isn't news,
-because any real change shows up in the structured data. The value is still
+because the structured data is what a comparison judges. Whether the text may
+say more than the structured data is an open question, below. The value is still
 shown. Only its change signal is dropped. The schema declares it for fields it
 defines, or the extraction for fields it owns.
 
@@ -92,8 +100,11 @@ value is a `volatile` declaration with `"generated": true`. It is defined as
 LLM-written summary", which is broader than a language model's output.
 [`generated-values.md`](../generated-values.md) also describes it as volatile
 with "a different kind of tolerance". This proposal doesn't change that wire
-format. Whether to split it is a separate decision for the owner. The table
-below describes the concepts, not how the wire format nests them.
+format. Proposed decision 0083
+([#1873](https://github.com/githubnext/projections/pull/1873)) would split it.
+The table below describes the concepts, not how the wire format nests them. If
+0083 is accepted, a comparison lists generated values under `generated` rather
+than `varied`.
 
 ## Side by side
 
@@ -126,7 +137,8 @@ Ask these in order. Stop at the first yes. When unsure at any step, answer no.
 3. Is it ecosystem-idiomatic text the extractor supplies for display, whose
    meaning the item's structured data already carries? **Presentation.** A
    useful check: a renderer couldn't write the text from the structured data
-   without knowing the ecosystem.
+   without knowing the ecosystem. This step follows the narrower of two readings
+   of 0074; see "Can presentation say more than the structured data?" below.
 4. Is it computed by a fixed rule from facts outside this item, so that a change
    with those facts unchanged would be a bug in a tool, not news, and does
    matching not read it? **Derived.**
@@ -178,6 +190,29 @@ None of the examples is left without an answer, but four needed care:
   isn't: it doesn't vary between runs at one revision, and it isn't the system's
   own variation.
 
+### Can presentation say more than the structured data?
+
+This is open, for the owner. 0074 as revised in
+[#1616](https://github.com/githubnext/projections/pull/1616) and step 3 above
+read it differently:
+
+- **Step 3's reading: the structured data already carries the meaning.**
+  Presentation only restates what the structured fields say, in the ecosystem's
+  idiom. Dropping its change signal loses nothing, because any real change shows
+  in the structured fields. Idiomatic text that says more is ordinary data.
+- **Revised 0074's reading: the idiom may say more.** An extractor supplies the
+  value so that nothing has to understand it. It may hold what the structured
+  fields don't model, such as a version constraint in its package manager's
+  syntax. Its changes are shown but never counted, and the structured fields
+  stay the only thing a comparison judges.
+
+The difference matters when only the extra part changes. Under step 3's reading,
+that is a counted change. Under 0074's, it is shown and not counted. The rest of
+this proposal works with either. If the owner picks 0074's reading, step 3
+becomes "Is it a value in the ecosystem's own idiom, supplied for display so
+nothing has to understand it?", and the printed signature, display name and
+OpenAPI example verdicts stay the same.
+
 ## Precision over fewer concepts
 
 The owner's principle: "we put a high value on semantic precision even if it
@@ -188,15 +223,17 @@ other, that's a red flag."
 That is why derived stays separate from presentation at the API surface, even
 though both are differences that don't count:
 
-- Presentation is text for display whose meaning lives in the same item.
-  Dropping its change signal loses nothing.
+- Presentation is the item's own idiomatic text, supplied for display. The
+  structured fields are what's judged, so dropping its change signal hides no
+  judged change.
 - Derived is a consequence of facts elsewhere. Its change can matter, as a pod
   restart does, so it stays visible and names its cause.
 
-The test above separates them with one question: is the meaning held in this
-item (presentation), or outside it (derived)? All 16 examples get an answer. Two
-depend on a fact anyone can check: whether a display name follows an ecosystem
-idiom, and whether a bundle's chunk is extracted.
+The test above separates them with one question: is the value about this item,
+in its own idiom (presentation), or a consequence of facts outside it (derived)?
+All 16 examples get an answer. Two depend on a fact anyone can check: whether a
+display name follows an ecosystem idiom, and whether a bundle's chunk is
+extracted.
 
 ## Naming
 
@@ -448,5 +485,7 @@ The list doesn't declare these paths or commit to supporting these ecosystems.
 - A schema-level mark, like presentation's, if a schema ever defines a derived
   field.
 - The exact visuals.
+- Whether presentation may say more than the structured data (see above).
 - Separately: whether generated values should leave `volatile` in the wire
-  format.
+  format, proposed as 0083 in
+  [#1873](https://github.com/githubnext/projections/pull/1873).

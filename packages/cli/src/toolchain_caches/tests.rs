@@ -281,8 +281,12 @@ fn a_finished_extraction_s_lease_ends_while_a_forked_child_holds_its_lock() {
     let running = Lease::acquire(Some(base.path()), &Scope::default(), &mut BTreeMap::new());
     let child = crate::file_lock::ForkedChild::spawn();
     drop(running);
-    let trimmed = trim(&GO, base.path(), 10, true).unwrap();
+    // Probed without waiting: a trim waits for every lease in this process, and another test's extraction may be
+    // waiting on a pipe the paused child holds.
+    let free = crate::file_lock::Held::try_exclusive(prepare(&GO, base.path()).unwrap()).is_ok();
     child.exec();
+    assert!(free, "the child's copy kept the finished lease's lock");
+    let trimmed = trim(&GO, base.path(), 10, true).unwrap();
     assert_eq!((trimmed.removed, trimmed.busy), (1, false));
     assert!(!file.exists());
 }

@@ -25,6 +25,9 @@ pub(super) struct ContainerRun<'a> {
     /// The Node extractor module's directory, mounted read-only at
     /// [`crate::node::CONTAINER_DIRECTORY`] and preloaded into a bare `node`.
     pub(super) node: Option<&'a Path>,
+    /// The Swift extractor SDK's package, mounted read-only at [`crate::swift::CONTAINER_DIRECTORY`] and named in
+    /// [`crate::swift::VARIABLE`] for a `swift run`, which builds in [`crate::swift::CONTAINER_SCRATCH`].
+    pub(super) swift: Option<&'a Path>,
     /// What the extractor may write: stdout to the definition's limit, and
     /// stderr to its log.
     pub(super) bounds: super::process::Bounds<'a>,
@@ -133,6 +136,7 @@ fn create_argv(
         selected,
         python,
         node,
+        swift,
         ..
     } = *run;
     #[cfg(unix)]
@@ -228,6 +232,15 @@ fn create_argv(
         ]);
         argv = crate::node::preload(&argv, crate::node::CONTAINER_DIRECTORY, '/');
     }
+    // The Swift extractor SDK's package, read-only, for the manifest of a `swift run`, which builds under /tmp.
+    if let Some(package) = swift.and_then(Path::to_str).filter(|package| !package.contains(',')) {
+        create.extend([
+            "--mount".into(),
+            format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
+        ]);
+        container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
+        argv = crate::swift::scratch_path(&argv, crate::swift::CONTAINER_SCRATCH).into_owned();
+    }
     for (key, value) in container_environment {
         create.extend(["--env".into(), format!("{key}={value}")]);
     }
@@ -308,6 +321,7 @@ mod tests {
             selected: &[],
             python: None,
             node: None,
+            swift: None,
             bounds: super::super::process::Bounds {
                 stdout: 1,
                 drain: 1,

@@ -142,6 +142,23 @@ fn helpers(destination: &Path) -> String {
             "The Python built-ins' library, with python-public-api's helper",
         ),
         ("helpers/spring", "../extractors/spring-beans/helper", "The Spring helper source"),
+        // Interim, until the Swift extractor SDK's mirror publishes it
+        // (.decisions/0087-sdks-bundled-until-their-registry-publishes.md): its manifest and the targets it declares.
+        (
+            "helpers/swift-sdk/projections-swift/Package.swift",
+            "../extractors/sdk-swift/Package.swift",
+            "The Swift extractor SDK's manifest, which a custom Swift extractor builds with",
+        ),
+        (
+            "helpers/swift-sdk/projections-swift/Sources",
+            "../extractors/sdk-swift/Sources",
+            "The Swift extractor SDK's sources",
+        ),
+        (
+            "helpers/swift-sdk/projections-swift/Tests",
+            "../extractors/sdk-swift/Tests",
+            "The Swift extractor SDK's tests, a target its manifest declares",
+        ),
         (
             "helpers/dotnet",
             "../extractors/dotnet-support/helper/publish",

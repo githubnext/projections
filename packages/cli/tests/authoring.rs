@@ -257,13 +257,20 @@ fn the_swift_starter_runs_as_scaffolded() {
     )
     .unwrap();
     git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
-    // Package.swift selects Swift, which has no extractor SDK: the starter speaks the protocol itself.
+    // Package.swift selects Swift: the starter is a package on the Swift extractor SDK, which the runner gives it.
     succeed(cli(root, &["init", "layout", "--no-skill"]));
     let definition = read(root, ".github/projections/layout/projection.json");
     assert_eq!(
         definition["extractor"]["command"],
-        json!(["swift", ".github/projections/layout/extract.swift"])
+        json!(["swift", "run", "--package-path", ".github/projections/layout"])
     );
+    assert_eq!(
+        definition["extractor"]["sources"],
+        json!([".github/projections/layout/Package.swift", ".github/projections/layout/Sources"])
+    );
+    let manifest = fs::read_to_string(root.join(".github/projections/layout/Package.swift")).unwrap();
+    assert!(manifest.contains(r#"Context.environment["PROJECTIONS_SWIFT_SDK"]"#), "{manifest}");
+    assert!(root.join(".github/projections/layout/Sources/Extract.swift").is_file());
     // The compiler finds its toolchain, SDK and module cache from these.
     let granted = definition["execution"]["environment"].as_array().unwrap();
     for name in ["HOME", "LOCALAPPDATA", "DEVELOPER_DIR", "SDKROOT"] {
@@ -280,6 +287,9 @@ fn the_swift_starter_runs_as_scaffolded() {
         json!([".yaml"]),
         "{saved}"
     );
+    // SwiftPM built outside the repository, which holds only the starter's own source.
+    assert!(!root.join(".github/projections/layout/.build").exists());
+    assert!(!root.join(".github/projections/layout/Package.resolved").exists());
 }
 
 fn read(root: &Path, path: &str) -> Value {

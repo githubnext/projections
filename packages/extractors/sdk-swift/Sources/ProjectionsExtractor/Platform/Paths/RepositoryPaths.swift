@@ -93,7 +93,9 @@ public enum RepositoryPaths {
             do {
                 type = try FileManager.default.attributesOfItem(atPath: cursor)[.type] as? FileAttributeType
             } catch {
-                if allowMissing, !FileManager.default.fileExists(atPath: cursor), !isLink(cursor) {
+                // Only a component that isn't there is allowed missing, never one that can't be read: what's below an
+                // unreadable directory was never checked for links.
+                if allowMissing, isMissing(error), !isLink(cursor) {
                     continue
                 }
                 throw ExtractorInputError(message: "Cannot access extractor input \(relative)", path: given)
@@ -108,6 +110,17 @@ public enum RepositoryPaths {
             }
         }
         return cursor
+    }
+
+    /// Whether `error`, from reading a path's attributes, says nothing is there: no such file, or a parent that's missing.
+    private static func isMissing(_ error: any Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain, error.code == NSFileReadNoSuchFileError {
+            return true
+        }
+        let underlying = (error.userInfo[NSUnderlyingErrorKey] as? NSError) ?? error
+        return underlying.domain == NSPOSIXErrorDomain
+            && (underlying.code == Int(ENOENT) || underlying.code == Int(ENOTDIR))
     }
 
     private static func isLink(_ path: String) -> Bool {

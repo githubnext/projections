@@ -186,6 +186,15 @@ test('result names the item whose value JSON cannot hold', () => {
   }
 })
 
+test('result rejects a value that holds itself as JSON.stringify does, rather than overflowing the stack', () => {
+  for (const cycle of ['const v = {}; v.self = v', 'const v = []; v.push(v)']) {
+    assert.throws(
+      () => run(`${cycle}; result({entities: [{id: 'b', kind: 'k', label: 'B', data: {v}}]})`),
+      (error: {stdout: string; stderr: string}) => error.stderr.includes('circular structure') && error.stdout === '',
+    )
+  }
+})
+
 test('extraction() and result() take a bigint anywhere a number is in data and metadata, as their types say', () => {
   const fields = {
     entities: [{id: 'a', kind: 'k', label: 'A', data: {large: 9223372036854775807n, list: [{small: 1n}]}}],

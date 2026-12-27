@@ -55,24 +55,30 @@ def _float_or_held(text):
     return value if math.isfinite(value) and _exponential(value) == text else _HeldFloat(text)
 
 
-def _written_fields(fields):
-    """Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms."""
-    return {key: _written(value) for key, value in fields.items()}
+def _written_fields(fields, path=frozenset()):
+    """Each value of `fields`, never `fields` itself: an item's `data` and the `metadata` aren't forms. `path` holds the
+    lists and dicts the walk is in, so a value that holds itself ends it."""
+    within = path | {id(fields)}
+    return {key: _written(value, within) for key, value in fields.items()}
 
 
-def _written(value):
+def _written(value, path=frozenset()):
     text = value.text if isinstance(value, _HeldFloat) else _exact_text(value)
     if text is not None:
         return {_EXACT_NUMBER: text}
-    if isinstance(value, (list, tuple)):
-        return [_written(item) for item in value]
-    if not isinstance(value, dict):
+    if not isinstance(value, (list, tuple, dict)):
         return value
+    if id(value) in path:
+        # A value that holds itself, left as it is for the JSON writer to report against its item, as before.
+        return value
+    if isinstance(value, (list, tuple)):
+        within = path | {id(value)}
+        return [_written(item, within) for item in value]
     if len(value) == 1:
         ((key, inner),) = value.items()
         if isinstance(key, str) and key.lstrip("~") == _EXACT_NUMBER:
-            return {f"~{key}": _written(inner)}
-    return _written_fields(value)
+            return {f"~{key}": _written(inner, path | {id(value)})}
+    return _written_fields(value, path)
 
 
 def _with_exact_numbers(document):

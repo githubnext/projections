@@ -153,7 +153,11 @@ class ResultTest(unittest.TestCase):
                 projections.result()
 
     def test_names_the_item_json_cannot_hold(self):
-        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range")]:
+        cyclic = {}
+        cyclic["self"] = cyclic
+        listed = []
+        listed.append(listed)
+        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range"), (cyclic, "Circular"), (listed, "Circular")]:
             with self.subTest(message=message), fresh_result() as stdout, self.assertRaisesRegex(ValueError, f'"b".*{message}'):
                 projections.result(entities=[{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B", "data": {"v": value}}])
             self.assertEqual(stdout.buffer.getvalue(), b"", "nothing is written")

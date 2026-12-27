@@ -81,7 +81,7 @@ export function measureCardBoxes(root: Element): CardBox[] {
     .map(node => {
       const rect = (node.querySelector('.node-surface, .fp-surface') ?? node).getBoundingClientRect()
       return {
-        id: node.dataset.entityId ?? '',
+        id: node.dataset.entityId ?? node.dataset.graphSynthetic ?? '',
         left: rect.left - origin.left,
         top: rect.top - origin.top,
         right: rect.right - origin.left,

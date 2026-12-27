@@ -292,6 +292,62 @@ test('a labelled pair drawn apart again, its label left out, takes a port each, 
   }
 })
 
+test("fallen-back arrows part gradually as their ends close in a move, and stay on their card's face", async () => {
+  const {separateFallbacks} = await import('../dist/react/graph-canvas/fallback-ports.js')
+  const {drawnEdge} = await import('../dist/graph-canvas/edges.js')
+  const {orthogonalSpline, arrowHeadReach, carrySquare, squareRoute} = await import('../dist/index.js')
+  const node = (id, y) => ({id, x: 100, y, width: 160, height: 40, opacity: 1})
+  const web = node('web', 50),
+    api = node('api', 400)
+  const canvas = {
+    nodes: [web, api],
+    nodeById: new Map([web, api].map(each => [each.id, each])),
+    blockOf: new Map(),
+    borders: {normal: 1, strong: 2},
+  }
+  const at = x =>
+    orthogonalSpline(
+      [
+        {x: 100, y: 70},
+        {x, y: 380},
+      ],
+      {lead: arrowHeadReach},
+    )
+  const link = (key, points) => {
+    const edge = {key, id: key, fromId: 'web', toId: 'api', opacity: 1, points}
+    return {
+      edge,
+      arrow: drawnEdge(edge, web, api),
+      relationship: {kind: key},
+      name: key,
+      emphasis: 0,
+      change: 'modified',
+      paint: {},
+      crosses: [],
+    }
+  }
+  const fallen = {key: 'r', members: ['r', 'w']}
+  const tips = (r, w) => separateFallbacks([link('r', r), link('w', w)], [fallen], canvas).map(drawn => drawn.arrow.tip.x)
+  // One end still while the other closes on it, from a port spacing away to the same port: the tips never leap.
+  const base = squareRoute(at(100))
+  const frames = Array.from({length: 401}, (_, step) => tips(at(100), carrySquare(base, {x: 0, y: 0}, {x: 20 - step / 20, y: 0})))
+  for (const [step, now] of frames.entries()) {
+    const was = frames[step - 1]
+    if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
+  }
+  // Ports shared near the face's end stay on it, kept the kit's inset from its corner.
+  const edge = orthogonalSpline(
+    [
+      {x: 100, y: 70},
+      {x: 100, y: 225},
+      {x: 170, y: 225},
+      {x: 170, y: 380},
+    ],
+    {lead: arrowHeadReach},
+  )
+  for (const x of tips(edge, edge)) assert.ok(x <= 180 - 16 + 1e-6, `tip at ${x}`)
+})
+
 test('a wide label fits on a short route running across it, keeping clear of its ends only along the route', () => {
   // A route between two layers of cards 100 units apart, with a small jog (no straight run), and a pill wider than the
   // route is long.
@@ -328,7 +384,7 @@ test('two relationships drawn as one arrow keep their own routes when its label 
       crosses: [],
     }
   }
-  const links = [link('r', 'references', 95), {...link('w', 'waits-for', 105), emphasis: 0.5, paint: {stroke: 'wait'}}]
+  const links = [link('r', 'references', 90), {...link('w', 'waits-for', 110), emphasis: 0.5, paint: {stroke: 'wait'}}]
   const canvas = {
     comparing: false,
     model: aspire,

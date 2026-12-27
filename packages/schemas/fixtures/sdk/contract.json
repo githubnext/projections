@@ -620,7 +620,7 @@
         "dotnet": ["Basis.Of()"],
         "java": ["Basis.of()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
-        "elixir": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": ["Basis.new()"],
         "php": ["Basis::of()"]
       }
     },
@@ -634,7 +634,7 @@
         "dotnet": ["Basis.Digest()"],
         "java": ["Basis.digest()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
-        "elixir": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": ["Basis.digest()"],
         "php": ["Basis::digest()"]
       }
     },
@@ -648,7 +648,7 @@
         "dotnet": ["Generations.Read()"],
         "java": ["Generations.read()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
-        "elixir": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": ["Generations.read()"],
         "php": ["Generations::read()"]
       }
     },
@@ -662,7 +662,7 @@
         "dotnet": ["Generations.Generate()"],
         "java": ["Generations.generate()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
-        "elixir": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": ["Generations.generate()"],
         "php": ["Generations::generate()"]
       }
     },
@@ -676,7 +676,7 @@
         "dotnet": ["CanonicalJson.Write()"],
         "java": ["CanonicalJson.write()"],
         "swift": {"gap":"not yet: the generated-values tier comes next"},
-        "elixir": {"gap":"not yet: the generated-values tier comes next"},
+        "elixir": ["CanonicalJSON.encode!()"],
         "php": ["CanonicalJson::encode()"]
       }
     },
@@ -733,7 +733,7 @@
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
         "swift": {"gap":"not yet: the pipeline tier comes next"},
-        "elixir": {"gap":"not yet: the pipeline tier comes next"},
+        "elixir": ["Preservation.compose()"],
         "php": ["Preservation::compose()"]
       }
     },
@@ -818,7 +818,7 @@
         "dotnet": ["Request.EstimateTokens()"],
         "java": ["Request.estimateTokens()"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
-        "elixir": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": ["Request.estimate_tokens()"],
         "php": ["Request::estimateTokens()"]
       }
     },
@@ -832,7 +832,7 @@
         "dotnet": ["Tokens.Estimate()"],
         "java": ["Tokens.estimate()"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
-        "elixir": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": ["Tokens.estimate()"],
         "php": ["Tokens::estimate()"]
       }
     },
@@ -846,7 +846,7 @@
         "dotnet": ["Tokens.Estimators"],
         "java": ["Tokens.ESTIMATORS"],
         "swift": {"gap":"not yet: the tokens tier comes next"},
-        "elixir": {"gap":"not yet: the tokens tier comes next"},
+        "elixir": ["Tokens.estimators()"],
         "php": ["Tokens::estimators()"]
       }
     }

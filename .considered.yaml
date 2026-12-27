@@ -262,7 +262,7 @@ variances:
     reason: "The SDK concept table's source: one row per concept with a cell for every extractor SDK, which docs/contracts/extractors.md and the SDK contract are generated from. A row reads best whole, beside its concept."
     metrics:
       scc.code_lines:
-        max: 503
+        max: 501
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."

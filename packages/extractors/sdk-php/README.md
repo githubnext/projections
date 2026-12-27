@@ -117,9 +117,13 @@ the zip in a directory of your project and add it as an `artifact` repository
 ```json
 {
   "repositories": [{"type": "artifact", "url": "composer-packages/"}],
-  "require": {"githubnext/projections-php": "*"}
+  "require": {"githubnext/projections-php": "VERSION"}
 }
 ```
+
+`VERSION` is the exact version of the release that runs your extractor, a
+prerelease's (`0.13.0-rc.1`) too, which Composer's default `minimum-stability`
+would leave out of a range like `*`.
 
 Without the `zip` extension, unzip it and add the directory as a `path`
 repository instead. Without Composer, require its `autoload.php`, which loads

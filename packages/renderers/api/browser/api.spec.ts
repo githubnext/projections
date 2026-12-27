@@ -151,9 +151,9 @@ test("a route's parts nest as contained and never overflow its row, at desktop a
       width,
     })
     await expect(renderer.frame.locator('[data-entity-id]').first()).toBeVisible()
-    expect(await renderer.frame.locator('section[data-entity-id]').evaluateAll(rows => rows.map(row => row.dataset.entityId))).toEqual([
-      'operation:get',
-    ])
+    expect(
+      await renderer.frame.locator('section[data-entity-id]').evaluateAll(sections => sections.map(section => section.dataset.entityId)),
+    ).toEqual(['operation:get'])
     const details = renderer.frame.locator('.api-route-parts')
     await expect(details.locator('summary')).toHaveText('Parameters and responses (1 changed)')
     await expect(details).toHaveAttribute('open', '')

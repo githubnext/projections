@@ -95,12 +95,9 @@ const partTitles: ReadonlyMap<string, string> = new Map([
   ['example', 'Examples'],
 ])
 
-/** A part kind's title: its own (`partTitles`), or else the kind as written, in words (`media-type`: Media type). */
+/** A part kind's title: its own (`partTitles`), or else the kind as written (`media-type`). */
 export function partTitle(kind: string): string {
-  const known = partTitles.get(kind)
-  if (known) return known
-  const words = kind.replaceAll(/[-_]+/gu, ' ').trim()
-  return words.charAt(0).toUpperCase() + words.slice(1)
+  return partTitles.get(kind) ?? kind
 }
 
 /** One kind of a route's parts, as its row lists them. */

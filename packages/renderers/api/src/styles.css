@@ -112,8 +112,18 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+/* Opened, the parts are set in from the route's summary behind a neutral rule, so their statuses read as theirs. */
+.api-route-parts-body {
+  min-width: 0;
+  margin-top: var(--projections-space-1);
+  padding-left: var(--projections-space-3);
+  border-left: var(--projections-border-width) solid var(--border);
+}
 .api-route-part-group {
   min-width: 0;
+}
+.api-route-part-group + .api-route-part-group {
+  margin-top: var(--projections-space-3);
 }
 .api-route-part-kind {
   margin: var(--projections-space-2) 0 0;
@@ -129,8 +139,9 @@
   margin-top: var(--projections-space-2);
   min-width: 0;
 }
-.api-route-part > .entity-link {
+.api-route-part > .api-route-part-name {
   justify-self: start;
+  min-height: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: start;

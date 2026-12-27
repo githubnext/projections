@@ -1391,15 +1391,15 @@ test('a route-kind container decides parts by the contained kind: routes stay ro
     'callback:done': {route: 'operation:get', parent: 'operation:get'},
     'parameter:event': {route: 'operation:notify', parent: 'operation:notify'},
   })
-  assert.equal(partTitle('media-type'), 'Media type')
+  assert.equal(partTitle('media-type'), 'media-type')
   const row = (id, kind) => ({id, after: {id, kind, label: id}})
   const groups = partGroups([row('z', 'link-object'), row('b', 'property'), row('a', 'parameter'), row('r', 'response')], undefined)
   assert.deepEqual(
     groups.map(group => group.title),
-    ['Parameters', 'Properties', 'Responses', 'Link object'],
+    ['Parameters', 'Properties', 'Responses', 'link-object'],
   )
   assert.equal(partsSummary(groups.slice(0, 2)), 'Parameters and properties')
-  assert.equal(partsSummary(groups), 'Parameters, properties, responses, and link object')
+  assert.equal(partsSummary(groups), 'Parameters, properties, responses, and link-object')
 })
 
 test("an OpenAPI operation's parameters and multipart body fields are drawn inside it, never as routes", async () => {

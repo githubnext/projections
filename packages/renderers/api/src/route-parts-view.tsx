@@ -1,9 +1,9 @@
 // A route's parts drawn inside its row: a disclosure of what it contains that isn't a route of its own.
 import {useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {isAnnounced, isChanged, isDrawn, type ChangesScope, type ComparisonModel} from '@githubnext/projections-renderer-kit'
-import {ChangeFooter, Prose, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {BreakableText, ChangeFooter, LabelText, Prose, useDrawnItem, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {identifier, labelRuns, runsFormat, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SectionId} from './sections.js'
 import {partGroups, partsSummary, routeParts, routePartPlaces, type RouteParts} from './route-parts.js'
 import {Attributes} from './attributes-view.js'
@@ -83,19 +83,22 @@ export function RoutePartList({route, parts, ...options}: {route: EntityChange<E
   return (
     <details className="api-route-parts" open={open} onToggle={event => setState({selection: selectedId, open: event.currentTarget.open})}>
       <summary>{`${partsSummary(groups)}${changed.length > 0 ? ` (${changed.length} changed)` : ''}`}</summary>
-      {open &&
-        groups.map(group => (
-          <div key={group.kind} className="api-route-part-group" role="group" aria-label={group.title}>
-            {titled && (
-              <p className="api-route-part-kind" aria-hidden="true">
-                {group.title}
-              </p>
-            )}
-            {group.rows.map(row => (
-              <RoutePart key={row.id} row={row} parts={parts} {...options} />
-            ))}
-          </div>
-        ))}
+      {open && (
+        <div className="api-route-parts-body">
+          {groups.map(group => (
+            <div key={group.kind} className="api-route-part-group" role="group" aria-label={group.title}>
+              {titled && (
+                <p className="api-route-part-kind" aria-hidden="true">
+                  {group.title}
+                </p>
+              )}
+              {group.rows.map(row => (
+                <RoutePart key={row.id} row={row} parts={parts} {...options} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
     </details>
   )
 }
@@ -108,11 +111,10 @@ function RoutePart({row, parts, ...options}: {row: EntityChange<Entity>; parts: 
   const emphasis = emphasisOf(row)
   const classified = compatibility?.changes.get(row.id)
   const inside = parts.inside.get(row.id) ?? []
+  const entity = (diff ? (row.after ?? row.before) : row[side]) ?? row.after ?? row.before
   return (
     <div className="api-route-part" data-entity-id={row.id}>
-      <button type="button" className="entity-link" {...select(selectedId === row.id)} onClick={() => onSelect(row.id)}>
-        {(diff ? (row.after ?? row.before) : row[side])?.label}
-      </button>
+      {entity && <PartName entity={entity} select={select(selectedId === row.id)} onClick={() => onSelect(row.id)} />}
       {diff ? <DiffSignature row={row} /> : <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />}
       <Attributes row={row} side={diff ? undefined : side} emphasized={emphasis > 0} />
       {diff && <DataChanges row={row} emphasis={emphasis} />}
@@ -127,6 +129,7 @@ function RoutePart({row, parts, ...options}: {row: EntityChange<Entity>; parts: 
         </p>
       )}
       {comparing &&
+        isChanged(row) &&
         (compatibility ? (
           <CompatibilityFooter row={row} emphasis={emphasis} classified={classified} diff={diff} />
         ) : (
@@ -140,5 +143,31 @@ function RoutePart({row, parts, ...options}: {row: EntityChange<Entity>; parts: 
         </div>
       )}
     </div>
+  )
+}
+
+/** A part's name, as a declaration's is set: in the code font whole, breaking where data text breaks, or run by run. */
+function PartName({
+  entity,
+  select,
+  onClick,
+}: {
+  entity: Entity
+  select: ReturnType<ReturnType<typeof useSelectControl>>
+  onClick: () => void
+}) {
+  const runs = labelRuns(entity)
+  const code = runsFormat(runs) === 'code'
+  return (
+    <button
+      type="button"
+      className="entity-link api-route-part-name"
+      {...(code ? identifier : {})}
+      title={entity.label}
+      {...select}
+      onClick={onClick}
+    >
+      {code ? <BreakableText text={entity.label} title={entity.label} /> : <LabelText runs={runs} />}
+    </button>
   )
 }

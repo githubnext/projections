@@ -149,6 +149,7 @@ const VALUED: &[&str] = &[
     "--resolver-fingerprint-checking",
     "--resolver-signing-entity-checking",
     "--experimental-explicit-module-build",
+    "--traits",
 ];
 
 /// The arguments SwiftPM reads itself in a `swift run`: those after `run`, up to the executable's name or a `--`.

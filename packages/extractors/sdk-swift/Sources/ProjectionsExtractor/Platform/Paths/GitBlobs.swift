@@ -45,8 +45,8 @@ final class GitBlobs: @unchecked Sendable {
             throw ExtractorInputError(message: "Git object \(id) is missing from the tree \(tree.tree)", path: id)
         }
         if size > maxBytes {
-            // Consumed, so the next read stays in step.
-            _ = try bytes(size + 1)
+            // Consumed and discarded as it arrives, so the next read stays in step without holding the blob.
+            try skip(size + 1)
             throw ExtractorInputError(message: "exceeds \(maxBytes) bytes", path: id)
         }
         let data = try bytes(size + 1)
@@ -100,6 +100,17 @@ final class GitBlobs: @unchecked Sendable {
             }
             try fill()
         }
+    }
+
+    /// Discards the batch's next `count` bytes, holding no more of them than one read of the pipe.
+    private func skip(_ count: Int) throws {
+        var left = count
+        while left > buffer.count {
+            left -= buffer.count
+            buffer.removeAll(keepingCapacity: true)
+            try fill()
+        }
+        buffer.removeSubrange(..<left)
     }
 
     private func bytes(_ count: Int) throws -> [UInt8] {

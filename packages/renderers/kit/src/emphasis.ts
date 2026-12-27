@@ -121,11 +121,16 @@ export function statusParts(change: Classifiable): StatusPart[] {
  * The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
  * with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
  * unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
- * none.
+ * none. `worded` is a domain's own wording of the change (see `StatusPart`), its generic parts otherwise.
  */
-export function shownStatusParts(change: Classifiable, emphasis: number, reserve: boolean): {parts: StatusPart[]; drawn: boolean} {
+export function shownStatusParts(
+  change: Classifiable,
+  emphasis: number,
+  reserve: boolean,
+  worded?: readonly StatusPart[],
+): {parts: StatusPart[]; drawn: boolean} {
   const drawn = isDrawn(emphasis)
-  const all = statusParts(change)
+  const all = worded ? [...worded] : statusParts(change)
   const wraps = all.length > 1 || variedBeyond(change)
   return {parts: drawn || (reserve && wraps) ? all : [], drawn}
 }

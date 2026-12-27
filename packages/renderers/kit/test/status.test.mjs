@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 import {svgStatusWidth} from '../dist/index.js'
-import {SvgChangeStatus} from '../dist/react.js'
+import {ChangeFooter, SvgChangeStatus} from '../dist/react.js'
 
 const status = props => renderToStaticMarkup(createElement('svg', null, createElement(SvgChangeStatus, {emphasis: 1, y: 30, ...props})))
 const words = markup => [...markup.matchAll(/<text[^>]*>([^<]*)<\/text>/gu)].map(match => match[1])
@@ -155,4 +155,23 @@ test('a single extraction reserves no room for change status: no card footer ban
   assert.doesNotMatch(card(false), /pk-entity-card-foot|data-change-footer/u)
   assert.doesNotMatch(card(false), /pk-frame/u)
   assert.doesNotMatch(group(false), /pk-group-status/u)
+})
+
+test("a footer words a change in its domain's words, each in its change's hue, the generic word in its tooltip", () => {
+  const footer = props => renderToStaticMarkup(createElement(ChangeFooter, {emphasis: 1, ...props}))
+  const labels = markup => [...markup.matchAll(/pk-status-word pk-label">([^<]*)</gu)].map(match => match[1])
+  const superseded = {status: 'modified', glyph: '~', icon: 'modified', label: 'Superseded'}
+  const one = footer({change: {status: 'modified'}, parts: [superseded]})
+  assert.deepEqual(labels(one), ['Superseded'])
+  assert.match(one, /title="Modified, Superseded"/u)
+  assert.match(one, /class="pk-status-part modified" data-change-status="modified"/u)
+  // Two parts of one hue each draw: a domain's word and the generic one.
+  const two = footer({change: {status: 'modified'}, parts: [superseded, {...superseded, label: 'Modified'}]})
+  assert.deepEqual(labels(two), ['Superseded', 'Modified'])
+  // Words that hold the generic one already aren't prefixed with it again.
+  assert.match(two, /title="Superseded, Modified"/u)
+  // Without parts, the generic words and tooltip, as before.
+  const generic = footer({change: {status: 'modified'}})
+  assert.deepEqual(labels(generic), ['Modified'])
+  assert.match(generic, /title="Modified"/u)
 })

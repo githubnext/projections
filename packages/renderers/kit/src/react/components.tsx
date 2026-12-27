@@ -24,7 +24,7 @@ import {
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
-import {shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
+import {describeChange, shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
 import {Icon, SvgIcon} from './icons.js'
 import {statusIconTop, svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
 import {FittedStatus} from './fitted-status.js'
@@ -93,24 +93,38 @@ export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?
 }
 
 /**
+ * A status's words as its tooltip says them: its parts' words, after the change's generic words where a domain's own
+ * wording (`worded`) leaves any of them out, as a graph card's accessible name has them ("Modified, Superseded"), so the
+ * generic word is never lost.
+ */
+function statusTitle(change: StatusChange, parts: readonly StatusPart[], worded: boolean): string {
+  const labels = parts.map(part => part.label)
+  const words = labels.join(', ')
+  if (!worded || statusParts(change).every(part => labels.includes(part.label))) return words
+  else return `${describeChange(change)}, ${words}`
+}
+
+/**
  * A change's status as an icon and a word per part (Added, Renamed and
  * Modified, …), tinted with the change color, so status never rests on color
  * alone. Fades with `emphasis` and is empty at 0 (laid out unseen with `reserve`). `boxed` gives each word its
  * own box (`.pk-status-word`), which a footer strip ends in an ellipsis where its parts don't fit, the whole status
- * its tooltip.
+ * its tooltip. `worded` is a domain's own wording of the change (see `StatusPart`).
  */
 function StatusText({
   change,
   emphasis,
   boxed = false,
   reserve = false,
+  worded,
 }: {
   change: StatusChange
   emphasis: number
   boxed?: boolean
   reserve?: boolean
+  worded?: readonly StatusPart[] | undefined
 }) {
-  const {parts, drawn} = shownStatusParts(change, emphasis, reserve)
+  const {parts, drawn} = shownStatusParts(change, emphasis, reserve, worded)
   if (!parts.length) return null
   return (
     <span
@@ -119,10 +133,11 @@ function StatusText({
       style={drawn ? {opacity: Math.min(1, emphasis)} : {visibility: 'hidden'}}
       aria-hidden={!drawn || !isAnnounced(emphasis)}
       // A footer's words may end in an ellipsis (status.css): its whole status is its tooltip.
-      {...(boxed && drawn ? {title: parts.map(part => part.label).join(', ')} : {})}
+      {...(boxed && drawn ? {title: statusTitle(change, parts, worded !== undefined)} : {})}
     >
+      {/* A domain may word one change in two parts of one hue ("Superseded", "Modified"): a part is its hue and word. */}
       {parts.map(part => (
-        <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
+        <span key={`${part.status}:${part.label}`} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
           <Icon name={part.icon} />
           <span className={boxed ? 'pk-status-word pk-label' : 'pk-label'}>{part.label}</span>
         </span>
@@ -137,23 +152,27 @@ function StatusText({
  * Its height is always reserved, for unchanged items too and at every
  * progress, so status appearing or fading never moves anything. It shows the
  * status (see `StatusText`) while the change is emphasized: empty at both
- * endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
- * the change; give them the same fade.
+ * endpoints and with highlighting off. `parts` words the change in its domain's own words (see `StatusPart`), such as
+ * a decision record's `Superseded`, each in the hue of the change it stands for; the generic words otherwise.
+ * `children` follow the status in the strip, such as a domain's own verdict on the change; give them the same fade.
  */
 export function ChangeFooter({
   change,
   emphasis,
+  parts,
   className,
   children,
 }: {
   change: StatusChange
   emphasis: number
+  /** The domain's own wording of this change (see `StatusPart`); the generic wording otherwise. */
+  parts?: readonly StatusPart[] | undefined
   className?: string
   children?: ReactNode
 }) {
   return (
     <div className={`pk-change-footer${className ? ` ${className}` : ''}`} data-change-footer="" {...surfaceMark('band')}>
-      <StatusText change={change} emphasis={emphasis} boxed />
+      <StatusText change={change} emphasis={emphasis} worded={parts} boxed />
       {children}
     </div>
   )

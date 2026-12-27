@@ -1,9 +1,10 @@
 # yaml-language-server: $schema=../../../packages/schemas/schemas/comparator-tests/v0.json
 #
 # What comparator.yaml says about a change, as cases: `projections check -p decisions` runs them. The fixtures are the
-# extractions of three revisions of a small synthetic repository (fixtures/before, after and rewritten), which
+# extractions of four revisions of a small synthetic repository (fixtures/before, after, edited and rewritten), which
 # extract.test.mjs keeps current: three records; a pull request that adds a record superseding another and reformats
-# files both govern, which changes no record or path; and a revision that rewrites an accepted record's Decision while moving it back to proposed,
+# files both govern, which changes no record or path; that pull request with the superseded record's Decision and
+# keywords edited as well; and a revision that rewrites an accepted record's Decision while moving it back to proposed,
 # deletes a record and moves another back to proposed.
 format: projections.comparator-tests
 version: 0
@@ -16,6 +17,18 @@ cases:
       changes:
         - {item: '0004', status: added, summary: '`0004` is a new decision, superseding `0002`.'}
         - {item: '0002', status: modified, summary: '`0002` is now superseded by `0004`.'}
+
+  - name: a record superseded and edited as well
+    before: fixtures/before.json
+    after: fixtures/edited.json
+    expect:
+      changes:
+        - {item: '0004', status: added, summary: '`0004` is a new decision, superseding `0002`.'}
+        - {
+            item: '0002',
+            status: modified,
+            summary: '`0002` is now superseded by `0004`. `0002` was accepted and its Decision changed: unless only its wording changed, supersede it with a new record instead.',
+          }
 
   - name: an accepted record's Decision rewritten while it goes back to proposed, and a record deleted
     before: fixtures/before.json

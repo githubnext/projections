@@ -1,5 +1,5 @@
 import {expect, expectScenarioToPass, openStage, scenarioKeys, test} from '@githubnext/projections-sdk/testing'
-import {NO_RECORDS_SCENARIO, PHONE_WIDTH} from './constants.js'
+import {FOOTER_WORDS, NARROW_WIDTHS, NO_RECORDS_SCENARIO, PHONE_WIDTH, TEXT_SLACK} from './constants.js'
 
 // The built-in renderer checks on every scenario, and the card's own layout: every fact's value starts where its
 // label does. `npm test` builds first.
@@ -43,4 +43,55 @@ for (const key of scenarioKeys('scenarios.json')) {
       expect(offsets.filter(fact => Math.abs(fact.offset) > 0.5)).toEqual([])
     })
   }
+  for (const width of NARROW_WIDTHS) {
+    test(`${key}: no text overflows its card or its block at ${width}px`, async ({page, inspector}) => {
+      const stage = await openStage(page, inspector, {scenario: key, comparisonMode: 'diff', progress: 1})
+      await stage.setWidth(width)
+      const overflows = await stage.frame.locator('body').evaluate((body, slack) => {
+        const blockOf = (element: Element): Element => {
+          for (let node: Element | null = element; node; node = node.parentElement) {
+            if (!getComputedStyle(node).display.startsWith('inline')) return node
+          }
+          return element
+        }
+        const found: string[] = []
+        for (const card of body.querySelectorAll('.pk-entity-card')) {
+          const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const parent = node.parentElement
+            if (!node.textContent?.trim() || !parent || parent.closest('.sr-only')) continue
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            for (const box of range.getClientRects()) {
+              if (box.width === 0) continue
+              for (const holder of [card, blockOf(parent)]) {
+                const room = holder.getBoundingClientRect()
+                if (box.left < room.left - slack || box.right > room.right + slack) {
+                  found.push(`${card.getAttribute('data-entity-id')}: "${node.textContent.trim()}" overflows ${holder.className}`)
+                }
+              }
+            }
+          }
+        }
+        return found
+      }, TEXT_SLACK)
+      expect(overflows).toEqual([])
+    })
+  }
+}
+
+// A status change is worded as the records word it, in place of Modified: alone, or beside Modified for a record edited
+// as well. Any other change keeps the generic words.
+for (const [scenario, cards] of Object.entries(FOOTER_WORDS)) {
+  test(`${scenario}: each changed record's footer names its status change`, async ({page, inspector}) => {
+    const stage = await openStage(page, inspector, {scenario, comparisonMode: 'diff', progress: 1})
+    for (const [id, words] of Object.entries(cards)) {
+      const footer = stage.frame.locator(`[data-entity-id="${id}"] .pk-entity-card-foot`)
+      await expect(footer.locator('.pk-status-word')).toHaveText(words)
+      await expect(footer.locator('[data-change-status]')).toHaveCount(words.length)
+      for (const part of await footer.locator('[data-change-status]').all()) {
+        await expect(part).toHaveAttribute('data-change-status', 'modified')
+      }
+    }
+  })
 }

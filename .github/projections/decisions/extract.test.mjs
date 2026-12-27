@@ -155,8 +155,11 @@ test('a link to a repository path says whether the revision has it; a URL is no 
   ])
 })
 
-/** The fixture revisions: a repository of three records, the pull request the comparator tests read, and a rewrite. */
-const fixtures = ['before', 'after', 'rewritten']
+/**
+ * The fixture revisions: a repository of three records, the pull request the comparator tests read, that pull request
+ * with the superseded record edited as well, and a rewrite.
+ */
+const fixtures = ['before', 'after', 'edited', 'rewritten']
 
 test('each fixture revision extracts to its golden extraction, which comparator.test.yaml compares', async () => {
   for (const name of fixtures) {

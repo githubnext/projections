@@ -23,6 +23,24 @@ export const STATUS_WORDS: Record<string, string> = {
   superseded: 'Superseded',
 }
 
+/**
+ * A status change in a card's footer, in place of the generic `Modified`: the status the record moved to, in the
+ * format's terms (proposed, accepted, superseded). Moving back to proposed is a step back, so it says so. A status
+ * outside these keeps the generic word.
+ */
+export const STATUS_CHANGE_WORDS: Record<string, string> = {
+  accepted: 'Accepted',
+  proposed: 'Proposed again',
+  superseded: 'Superseded',
+}
+
+/**
+ * The `data` fields a status change brings with it, which leave it worded as the status change alone: the records
+ * that supersede it (a record is superseded exactly when it names them) and its date (the day it last changed). A
+ * change to any other field is an edit as well, which the footer adds as `Modified`.
+ */
+export const STATUS_CHANGE_FIELDS = new Set(['status', 'supersededBy', 'date'])
+
 /** The labels of a card's facts, in the order it lists them. */
 export const LABELS = {
   supersedes: 'Supersedes',

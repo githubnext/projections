@@ -1330,7 +1330,10 @@ test('parameter-only changes keep their operation visible in Changes scope', asy
   assert.match(plain(markup), /string/u)
   assert.match(plain(markup), /number/u)
   const readonly = renderToStaticMarkup(createElement(Selectable, {value: false}, createElement(ApiView, props(model, {diff: true}))))
-  assert.match(readonly, /class="api-route-part" data-entity-id="parameter:filter"><button[^>]*tabindex="-1" aria-disabled="true"/u)
+  assert.match(
+    readonly,
+    /class="api-route-part" data-entity-id="parameter:filter"><span class="api-route-part-head"><button[^>]*tabindex="-1" aria-disabled="true"/u,
+  )
   const metadata = {compatibility: {version: 0, changes: {'parameter:filter': {level: 'breaking', reason: 'Parameter type changed'}}}}
   const classifiedMarkup = render({
     ...props(model, {diff: true}),
@@ -1453,6 +1456,42 @@ test('responses, their headers and request bodies are parts of their operation, 
   )
   assert.match(plain(markup), /string/u)
   assert.match(plain(markup), /number/u)
+})
+
+test('a renamed part keeps its previous label, and a removed part whose container left the route stays in the route', async () => {
+  const contains = (from, to) => ({id: `contains:${to}`, kind: 'contains', from, to})
+  const beforeDocument = {
+    ...api([
+      {...declaration('operation:get', 'get() → 200', 'operation'), label: 'GET /items'},
+      {...declaration('parameter:q', 'query q: string', 'parameter'), label: 'q'},
+      {...declaration('response:200', '200: Item', 'response'), label: '200'},
+      {...declaration('header:etag', 'ETag: string', 'header'), label: 'ETag'},
+    ]),
+    relationships: [
+      contains('operation:get', 'parameter:q'),
+      contains('operation:get', 'response:200'),
+      contains('response:200', 'header:etag'),
+    ],
+  }
+  const afterDocument = {
+    ...api([
+      {...declaration('operation:get', 'get() → 200', 'operation'), label: 'GET /items'},
+      {...declaration('parameter:q', 'query q: string', 'parameter'), label: 'query'},
+      {...declaration('response:200', '200: Item', 'response'), label: '200'},
+    ]),
+    relationships: [contains('operation:get', 'parameter:q')],
+  }
+  const model = await comparison(beforeDocument, afterDocument)
+  const markup = render(props(model, {diff: true}))
+  assert.deepEqual(Object.keys(rowsOf(markup)), ['operation:get', 'response:200'])
+  const operation = rowsOf(markup)['operation:get']
+  assert.match(operation, /<summary>Parameters and headers \(2 changed\)<\/summary>/u)
+  assert.match(operation, /data-entity-id="header:etag"/u)
+  assert.match(
+    operation,
+    /data-entity-id="parameter:q"><span class="api-route-part-head"><span class="api-previous-label">.*?<del>q<\/del>/u,
+  )
+  assert.doesNotMatch(rowsOf(markup)['response:200'], /header:etag/u)
 })
 
 test('routes a route contains stay rows: nested Rails scopes and their routes', async () => {

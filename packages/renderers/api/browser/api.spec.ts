@@ -81,6 +81,34 @@ test('a nested parameter reports its selection and its visible change', async ({
   await expect(button).toHaveAttribute('tabindex', '-1')
 })
 
+test('selecting a part again after closing its disclosure opens it again', async ({page}) => {
+  const document = (type: string) =>
+    extraction(
+      'api/v0',
+      [
+        {...declaration('operation:list', 'list(filter)', 'operation'), label: 'GET /items'},
+        {...declaration('parameter:filter', `query filter?: ${type}`, 'parameter'), label: 'filter'},
+        declaration('other', 'other(): void'),
+      ],
+      [{id: 'contains:filter', kind: 'contains', from: 'operation:list', to: 'parameter:filter'}],
+    )
+  const renderer = await openRenderer(page, {
+    renderer: 'api',
+    before: document('string'),
+    after: document('number'),
+    comparisonMode: 'diff',
+  })
+  const details = renderer.frame.locator('.api-route-parts')
+  await renderer.select('parameter:filter')
+  await expect(details).toHaveAttribute('open', '')
+  await details.locator('summary').click()
+  await expect(details).not.toHaveAttribute('open', '')
+  await renderer.select('other')
+  await renderer.select('parameter:filter')
+  await expect(details).toHaveAttribute('open', '')
+  await expect(renderer.frame.locator('[data-entity-id="parameter:filter"]')).toBeVisible()
+})
+
 test('collapsed parameters have no hover targets and opened changes state their status', async ({page}) => {
   const document = (signature: string, name: string) =>
     extraction(

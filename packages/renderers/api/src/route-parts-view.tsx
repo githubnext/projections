@@ -12,6 +12,7 @@ import {DiffSignature, RevisionSignature} from './signature-view.js'
 import type {Side} from './signature.js'
 import {reasonText, type Compatibility} from './compatibility.js'
 import {CompatibilityFooter} from './compatibility-view.js'
+import {PreviousLabel} from './label-view.js'
 import {sharedRoutePrefix} from './routes.js'
 
 /** The path prefix the routes of the revision shown share, its routes' parts left out: they are not paths. */
@@ -75,14 +76,31 @@ export function RoutePartList({route, parts, ...options}: {route: EntityChange<E
     (!isChanged(route) && changed.length > 0) ||
     changed.some(row => compatibility?.changes.has(row.id)) ||
     hasSelection
+  // Open or closed as last toggled, until the selection changes: then it opens when the new selection is one of its parts.
   const [state, setState] = useState({selection: selectedId, open: initialOpen})
-  const open = state.selection !== selectedId && hasSelection ? true : state.open
+  const selectionChanged = state.selection !== selectedId
+  if (selectionChanged) setState({selection: selectedId, open: hasSelection || state.open})
+  const open = selectionChanged ? hasSelection || state.open : state.open
   const groups = useMemo(() => partGroups(parts.inside.get(route.id) ?? [], diff ? undefined : side), [parts, route.id, diff, side])
   if (!all.length) return null
   const titled = groups.length > 1
   return (
-    <details className="api-route-parts" open={open} onToggle={event => setState({selection: selectedId, open: event.currentTarget.open})}>
-      <summary>{`${partsSummary(groups)}${changed.length > 0 ? ` (${changed.length} changed)` : ''}`}</summary>
+    <details
+      className="api-route-parts"
+      open={open}
+      onToggle={event => {
+        const toggled = event.currentTarget.open
+        setState(previous => (previous.open === toggled ? previous : {...previous, open: toggled}))
+      }}
+    >
+      <summary
+        onClick={event => {
+          // The disclosure is controlled: a click (or Enter or Space on it) toggles its state in the same task, so a
+          // selection that follows at once never meets an open attribute its state hasn't caught up with.
+          event.preventDefault()
+          setState(previous => ({...previous, open: !open}))
+        }}
+      >{`${partsSummary(groups)}${changed.length > 0 ? ` (${changed.length} changed)` : ''}`}</summary>
       {open && (
         <div className="api-route-parts-body">
           {groups.map(group => (
@@ -114,7 +132,18 @@ function RoutePart({row, parts, ...options}: {row: EntityChange<Entity>; parts: 
   const entity = (diff ? (row.after ?? row.before) : row[side]) ?? row.after ?? row.before
   return (
     <div className="api-route-part" data-entity-id={row.id}>
-      {entity && <PartName entity={entity} select={select(selectedId === row.id)} onClick={() => onSelect(row.id)} />}
+      {entity && (
+        <span className="api-route-part-head">
+          {diff && row.before && row.after && row.before.label !== row.after.label && (
+            <span className="api-previous-label">
+              <span className="sr-only">Previously </span>
+              <PreviousLabel previous={row.before} />
+              <span aria-hidden="true"> →</span>
+            </span>
+          )}
+          <PartName entity={entity} select={select(selectedId === row.id)} onClick={() => onSelect(row.id)} />
+        </span>
+      )}
       {diff ? <DiffSignature row={row} /> : <RevisionSignature row={row} side={side} emphasized={emphasis > 0} />}
       <Attributes row={row} side={diff ? undefined : side} emphasized={emphasis > 0} />
       {diff && <DataChanges row={row} emphasis={emphasis} />}

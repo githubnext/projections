@@ -139,9 +139,21 @@
   margin-top: var(--projections-space-2);
   min-width: 0;
 }
-.api-route-part > .api-route-part-name {
-  justify-self: start;
+/* A part's name line: a renamed part's previous label, struck and cut short (as a declaration's), before its name. */
+.api-route-part-head > .api-previous-label {
+  max-width: 100%;
+}
+.api-route-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--projections-space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.api-route-part-name {
   min-height: 0;
+  min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
   text-align: start;
@@ -232,7 +244,8 @@
   text-decoration: line-through;
 }
 /* A renamed declaration's previous label gives up its room (down to a letter and the arrow) before the current name does. */
-.api-declaration-head .api-previous-label {
+.api-declaration-head .api-previous-label,
+.api-route-part-head > .api-previous-label {
   display: flex;
   align-items: baseline;
   column-gap: 0.5ch;
@@ -241,7 +254,8 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.api-declaration-head .api-previous-label > [aria-hidden] {
+.api-declaration-head .api-previous-label > [aria-hidden],
+.api-route-part-head > .api-previous-label > [aria-hidden] {
   flex: none;
 }
 .api-view del,

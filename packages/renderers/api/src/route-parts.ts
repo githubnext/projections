@@ -66,6 +66,7 @@ export function routeParts(model: ComparisonModel, side: 'before' | 'after' | un
     rows.push(row)
     map.set(key, rows)
   }
+  const parents = new Map<string, string>()
   for (const row of model.entities) {
     const revision = side ?? (row.after ? 'after' : 'before')
     const entity = row[revision]
@@ -74,8 +75,16 @@ export function routeParts(model: ComparisonModel, side: 'before' | 'after' | un
     const parent = place && model.entityRow[revision].get(place.parent)
     if (!route || !parent) continue
     routes.set(row.id, route)
+    parents.set(row.id, parent)
     add(of, route, row)
-    add(inside, parent, row)
+  }
+  // Placed by different revisions, a removed part's container can be a row of its own now, or a part of another route:
+  // then it is drawn directly in its own route, so every part is reachable from the route that counts it.
+  for (const row of model.entities) {
+    const route = routes.get(row.id)
+    const parent = parents.get(row.id)
+    if (route === undefined || parent === undefined) continue
+    add(inside, parent === route || routes.get(parent) === route ? parent : route, row)
   }
   return {routes, of, inside}
 }

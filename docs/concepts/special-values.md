@@ -80,7 +80,8 @@ the system behaves, so it isn't volatile.
 **Who declares it.** The extraction, in its `generated` list: a `/data/` path,
 the `basis` pointer, and optional `collection` and `kinds`. Today it's a
 `volatile` declaration with `"generated": true` and `basis`, which moves to the
-`generated` list as [0012](../../.decisions/0012-additive-schemas.md) says a
+`generated` list as
+[0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md) says a
 field is replaced. A basis is ordinary data that no declaration may cover.
 
 **In a comparison.** Equal bases leave the item `unchanged`, however the wording

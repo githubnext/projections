@@ -92,7 +92,8 @@ value.
   `volatile`, `generated` and `propagated` lists, and presentation in its
   `presentation` list or through a schema's data rule. No kind is a flag or an
   option on another's declaration. Where a schema nests one in another, the
-  nested form is replaced as 0012 says a field is replaced.
+  nested form is replaced as
+  [0093](0093-schema-field-replaced-in-three-steps.md) says a field is replaced.
 - Within one extraction, the Engine rejects a value declared as two kinds. A
   generated value's basis and a propagated value's cause are ordinary data that
   no declaration may cover; each is read only through its value. Identity (IDs,

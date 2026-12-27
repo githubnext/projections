@@ -68,7 +68,8 @@ Schemas live on their own dedicated host,
   lists it with what replaces it. The next major version leaves it out, and code
   for that version reads older documents through one upgrade step. Before 1.0 a
   release may still change behavior and output, but never drop from a schema
-  what an older release wrote ([0012](../.decisions/0012-additive-schemas.md)).
+  what an older release wrote ([0012](../.decisions/0012-additive-schemas.md),
+  [0093](../.decisions/0093-schema-field-replaced-in-three-steps.md)).
 - **Every release publishes an immutable snapshot** of each schema at
   `<name>/v<major>/<release>.json` (for example,
   `https://schemas.projections.githubnext.com/graph/v0/0.2.0.json`), where

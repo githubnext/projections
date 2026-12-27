@@ -1,5 +1,5 @@
 {
-  "description": "Fields a v0 schema keeps only for compatibility (decision 0012), each with its replacement and how v1's upgrade step handles it. See docs/contracts.md#versioning-and-publishing; tools/scripts/check-removed-in-v1.mjs checks it.",
+  "description": "Fields a v0 schema keeps only for compatibility (decisions 0012 and 0093), each with its replacement and how v1's upgrade step handles it. See docs/contracts.md#versioning-and-publishing; tools/scripts/check-removed-in-v1.mjs checks it.",
   "removals": [
     {
       "schema": "extraction/v0",

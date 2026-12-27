@@ -4,9 +4,10 @@ Status: **proposed.** It applies proposed decision
 [0083](../../../.decisions/0083-special-values-are-peers.md) (volatile,
 generated, propagated and presentation values are peers, each in its own list)
 to generated values, through
-[0012](../../../.decisions/0012-additive-schemas.md)'s procedure for replacing a
-field. Nothing here is implemented. The definitions it relies on are drafted on
-one page, [special values](../../concepts/special-values.md).
+[0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)'s
+procedure for replacing a field. Nothing here is implemented. The definitions it
+relies on are drafted on one page,
+[special values](../../concepts/special-values.md).
 
 ## Settled decisions this touches
 
@@ -21,6 +22,9 @@ one page, [special values](../../concepts/special-values.md).
 - [0041](../../../.decisions/0041-ci-flag-becomes-remote.md): `--ci` stayed for
   one minor version. That window isn't available here, since a schema field
   can't go within v0 (0012). 0041 is a precedent only, not a rule this follows.
+- [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)
+  (proposed): a schema field is replaced in three steps. This proposal is its
+  first application.
 - [0003](../../../.decisions/0003-ci-job-projects-own-commit.md): a pull
   request's comparison reads the base commit's published artifact. An artifact
   written by an older release must keep comparing, so the Engine keeps reading

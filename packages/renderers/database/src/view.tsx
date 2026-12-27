@@ -50,21 +50,28 @@ const moveFrameMs = moveMs / moveFrames
  */
 function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, reducedMotion: boolean): [SchemaFrame, boolean, number] {
   const drawn = useRef(frame)
-  const [seen, setSeen] = useState({layout, document})
-  // The move under way: the frame it starts from, how far it has gone (`mix`, of its time) and how long it takes.
-  const [move, setMove] = useState<{from: SchemaFrame; mix: number; duration: number}>()
-  // A new layout starts its move in the render that draws it, so no frame ever draws the new layout unmoved: the
-  // stage, which keeps a card in view as the drawing moves, never sees the schema jump there and back.
-  if (seen.layout !== layout || seen.document !== document) {
-    setSeen({layout, document})
-    // eslint-disable-next-line react-hooks/refs -- the frame drawn last, which the move starts from in this very render
-    const from = drawn.current
-    const moves = seen.document === document && !reducedMotion
-    setMove(moves ? {from, mix: 0, duration: morphMs(from, frame)} : undefined)
-  }
-  const duration = move?.duration
+  // The frame it moves to, as the move starts: its phases set how long the move takes (`morphMs`).
+  const target = useRef(frame)
+  const seen = useRef({layout, document})
+  // The move under way: the frame it starts from and how far it has gone (`mix`, of its time).
+  const [move, setMove] = useState<{from: SchemaFrame; mix: number}>()
+  // Before the move's effect, in the same commit.
   useLayoutEffect(() => {
-    if (duration === undefined) return undefined
+    target.current = frame
+  })
+  // As the kit's `useViewMorph` does: the commit a new layout lands in draws it at rest, before it is painted, so the
+  // stage's kept view (`useKeptView`) measures where its cards go; the move then starts from what was drawn before, in
+  // a render before the paint. Reduced motion, turned on even mid-move, draws the new layout at once.
+  useLayoutEffect(() => {
+    const changed = seen.current.layout !== layout && seen.current.document === document
+    seen.current = {layout, document}
+    if (!changed || reducedMotion) {
+      setMove(undefined)
+      return undefined
+    }
+    // From what was drawn last, which may itself be mid-move.
+    const from = drawn.current
+    const duration = morphMs(from, target.current)
     let last: number | undefined
     let elapsed = 0
     let handle = 0
@@ -77,12 +84,13 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
       // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
       // The move's phases ease themselves (`morphPhase`).
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
-      flushSync(() => setMove(previous => (t >= 1 || !previous ? undefined : {...previous, mix: t})))
+      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: t}))
       if (t < 1) handle = requestAnimationFrame(step)
     }
+    setMove({from, mix: 0})
     handle = requestAnimationFrame(step)
     return () => cancelAnimationFrame(handle)
-  }, [duration, layout, document])
+  }, [layout, document, reducedMotion])
   const shown = move ? morphSchemaFrame(move.from, frame, move.mix) : frame
   useLayoutEffect(() => {
     drawn.current = shown
@@ -155,7 +163,8 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).
   const provisional = useMemo(() => ({provisional: model}), [model])
   const document = shownDocument ?? provisional
-  const target = union ? union.frame : transition!(progress)
+  // One frame object per progress, so a move's plan (`morphPlan`, cached by frame) is worked out once, not every tick.
+  const target = useMemo(() => (union ? union.frame : transition!(progress)), [union, transition, progress])
   const [frame, moving, moved] = useFrameMorph(target, model, document, props.reducedMotion)
   const tagSource = union ?? transition!
   const admittedTags = useMemo(() => admittedTagIds(tagSource), [tagSource])
@@ -266,8 +275,9 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
               {tableCount} tables, {linkCount} relationships shown.
             </p>
           )}
-          {/* Kept while a step has no tables, so the framing never changes while scrubbing. */}
-          {frame.height > 0 && (
+          {/* Kept while a step has no tables, so the framing never changes while scrubbing, and while a move to a view
+              with none still draws the tables leaving it (drawn past the new view's bounds as they fade). */}
+          {(frame.height > 0 || frame.tables.length > 0 || frame.links.length > 0) && (
             <div className="database-canvas" ref={canvas} style={{width: frame.width, height: frame.height, ...kept}}>
               <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
               <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
@@ -309,7 +319,10 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
               </svg>
             </div>
           )}
-          <DatabaseTags transition={tagSource} frame={frame} props={props} minWidth={frame.width} />
+          {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`). */}
+          <div style={frame.tagsTop === undefined ? undefined : {marginTop: frame.tagsTop - frame.height}}>
+            <DatabaseTags transition={tagSource} frame={frame} props={props} minWidth={frame.width} />
+          </div>
           <Notice shown={Math.min(tagLimit, tagSource.tags.length)} total={tagSource.tags.length} noun="keys and indexes" />
         </div>
       </div>

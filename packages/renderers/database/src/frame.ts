@@ -88,4 +88,10 @@ export interface SchemaFrame {
    * tags wrap it.
    */
   tagMove?: {origin: SchemaFrame; to: string[]; mix: number}
+  /**
+   * While the schema moves between two frames (`morphSchemaFrame`), which it draws in the new frame's bounds: where the
+   * tags under it start, between the two frames' heights as the cards move, so they glide with the schema's foot rather
+   * than jumping to the new one as the move starts.
+   */
+  tagsTop?: number
 }

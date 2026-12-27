@@ -123,8 +123,6 @@ export const moveMs = 320
  * (`morphPhases`); a layout that only moves things takes no time for either.
  */
 export const morphFadeMs = 160
-/** How many points along their moves two cards are checked at for crossing (`crossingCards`). */
-export const crossingSamples = 16
 
 // links-view.tsx
 

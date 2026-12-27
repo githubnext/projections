@@ -106,3 +106,39 @@ test("a link's shaft runs into its arrowhead in one straight piece, however shor
   }
   assert.deepEqual(pieces, [])
 })
+
+test('a card whose move would pass through another fades out and back in, however fast it moves past it', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const card = (id, y) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x: 0, y, width: 200, height: 71},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  const layout = cards => ({
+    mode: 'stack',
+    width: 300,
+    height: 3400,
+    tables: cards,
+    links: [],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  // `fast` crosses `still` within the first thirty-second of its move: between any samples sixteen to a move would take.
+  const [from, to] = [layout([card('fast', 0), card('still', 100)]), layout([card('fast', 3200), card('still', 100)])]
+  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+  for (const [a, b] of [
+    [from, to],
+    [to, from],
+  ]) {
+    for (let index = 0; index <= 4000; index++) {
+      const drawn = morphSchemaFrame(a, b, index / 4000).tables.filter(table => table.opacity > 0)
+      const [one, other] = drawn
+      if (one && other) assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id} at ${index / 4000}`)
+    }
+  }
+})

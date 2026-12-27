@@ -3,7 +3,7 @@ import {morphGroups} from './group-frames.js'
 import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './frame.js'
 import {sideX} from './links.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
-import {crossingSamples, morphFadeMs, moveEasePower, moveMs, pixelTolerance} from './constants.js'
+import {morphFadeMs, moveEasePower, moveMs, pixelTolerance} from './constants.js'
 import {compareIds} from '@githubnext/projections-renderer-kit'
 
 /**
@@ -28,12 +28,33 @@ function drawnIds(frame: SchemaFrame): Set<string> {
   ])
 }
 
-/** Whether two boxes overlap, by more than a hair. */
-const overlapping = (a: SchemaBox, b: SchemaBox) =>
-  a.x < b.x + b.width - pixelTolerance &&
-  b.x < a.x + a.width - pixelTolerance &&
-  a.y < b.y + b.height - pixelTolerance &&
-  b.y < a.y + a.height - pixelTolerance
+/** Where `f`, linear from `f0` at 0 to `f1` at 1, is above 0 within [0, 1]: `[from, to]`, empty when `from >= to`. */
+function positiveSpan(f0: number, f1: number): [number, number] {
+  const slope = f1 - f0
+  if (slope === 0) return f0 > 0 ? [0, 1] : [1, 0]
+  const root = -f0 / slope
+  if (slope > 0) return [Math.max(0, root), 1]
+  else return [0, Math.min(1, root)]
+}
+
+/**
+ * Whether two boxes, each moving in a straight line from its first place to its second (`lerpBox`), overlap by more
+ * than a hair at any point of their moves: each edge's clearance is linear in the move, so the moves overlap where all
+ * four are positive at once, an interval found exactly rather than at samples a fast card could pass between.
+ */
+function movesOverlap(a: [SchemaBox, SchemaBox], b: [SchemaBox, SchemaBox]): boolean {
+  const clearances = (one: SchemaBox, other: SchemaBox) => [
+    other.x + other.width - pixelTolerance - one.x,
+    one.x + one.width - pixelTolerance - other.x,
+    other.y + other.height - pixelTolerance - one.y,
+    one.y + one.height - pixelTolerance - other.y,
+  ]
+  const [start, end] = [clearances(a[0], b[0]), clearances(a[1], b[1])]
+  const spans = start.map((value, index) => positiveSpan(value, end[index] ?? value))
+  const from = Math.max(...spans.map(span => span[0]))
+  const to = Math.min(...spans.map(span => span[1]))
+  return from < to
+}
 
 /**
  * Cards both frames draw whose moves would cross another's: a narrower scope can order a namespace's cards otherwise (its
@@ -47,9 +68,7 @@ function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
     const was = before.get(table.change.id)
     return was ? [{id: table.change.id, was, box: table.box, distance: Math.hypot(table.box.x - was.x, table.box.y - was.y)}] : []
   })
-  const shares = Array.from({length: crossingSamples + 1}, (_, index) => index / crossingSamples)
-  const cross = (one: (typeof moving)[number], other: (typeof moving)[number]) =>
-    shares.some(share => overlapping(lerpBox(one.was, one.box, share), lerpBox(other.was, other.box, share)))
+  const cross = (one: (typeof moving)[number], other: (typeof moving)[number]) => movesOverlap([one.was, one.box], [other.was, other.box])
   let open = moving.flatMap((one, index) => moving.slice(index + 1).flatMap(other => (cross(one, other) ? [[one, other]] : [])))
   const jumpers = new Set<string>()
   while (open.length) {
@@ -285,8 +304,11 @@ export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number
   const tagMove = {origin: from, to: to.tags.map(tag => tag.change.id), mix: move}
   return {
     ...to,
-    width: lerp(from.width, to.width, move),
-    height: lerp(from.height, to.height, move),
+    // Drawn in the new layout's bounds throughout, as the stage lays it out and its kept view measures it as the new
+    // layout lands (`useKeptView`): a card on its way from a larger layout is drawn past them until it arrives.
+    width: to.width,
+    height: to.height,
+    tagsTop: lerp(from.height, to.height, move),
     tables,
     links,
     groups,

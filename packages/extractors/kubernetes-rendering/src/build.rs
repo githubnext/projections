@@ -385,6 +385,12 @@ mod tests {
             // Nor into one holding a link, which Helm could write through as it replaces an archive.
             std::os::unix::fs::symlink("/etc/hosts", root.0.join("real/redis-1.0.0.tgz")).unwrap();
             assert!(!crate::bounds::real_or_absent(&root.0.join("real")));
+            // Past what is checked, one may be a link too.
+            fs::remove_file(root.0.join("real/redis-1.0.0.tgz")).unwrap();
+            for index in 0..=crate::bounds::MOST_CHECKED_ENTRIES {
+                fs::write(root.0.join(format!("real/{index}")), "").unwrap();
+            }
+            assert!(!crate::bounds::real_or_absent(&root.0.join("real")));
         }
     }
 

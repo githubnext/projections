@@ -5,21 +5,24 @@ use projections_extractor_sdk::Context;
 use std::path::Path;
 
 /// Whether `path` is a real directory that holds no link, which Helm could write through as it replaces what is there,
-/// or isn't there.
+/// and no more than [`MOST_CHECKED_ENTRIES`] entries to tell, or isn't there.
 pub(crate) fn real_or_absent(path: &Path) -> bool {
     match std::fs::symlink_metadata(path) {
         Ok(metadata) if metadata.is_dir() => std::fs::read_dir(path).is_ok_and(|entries| {
-            entries
-                .take(MOST_CHECKED_ENTRIES)
-                .all(|entry| entry.is_ok_and(|entry| entry.file_type().is_ok_and(|kind| !kind.is_symlink())))
+            let mut checked = 0;
+            entries.into_iter().all(|entry| {
+                checked += 1;
+                checked <= MOST_CHECKED_ENTRIES && entry.is_ok_and(|entry| entry.file_type().is_ok_and(|kind| !kind.is_symlink()))
+            })
         }),
         Ok(_) => false,
         Err(error) => error.kind() == std::io::ErrorKind::NotFound,
     }
 }
 
-/// The most entries of local dependencies [`links_out`] checks; past it, one counts as leading out.
-const MOST_CHECKED_ENTRIES: usize = 10_000;
+/// The most entries of local dependencies [`links_out`] checks, or of `charts/` [`real_or_absent`] does; past it, one
+/// counts as leading out.
+pub(crate) const MOST_CHECKED_ENTRIES: usize = 10_000;
 
 /// The repository's root and where the local dependency `dependency` of the chart at `relative` (`file://../common`)
 /// is under it: `None` for an absolute path (`file:///srv/common`, `file://C:/common`) or one that leaves it.

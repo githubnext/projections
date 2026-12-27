@@ -374,20 +374,29 @@ only, the change lists it in a separate additive `propagated` field:
   switches from ConfigMap A to ConfigMap B names its part, even if neither
   ConfigMap changed. A string part changed when the two sides' strings differ. A
   part present on one side only changed.
-- An item part must name an item in the same extraction (`unknown-cause-item`).
-  A value whose input isn't extracted is ordinary data, because its own change
-  would be the only sign the input changed. A string part records an outside
-  fact by value, so its old and new values show next to the difference.
+- An item part must name an item in the same extraction (`unknown-cause-item`),
+  and never the item that carries the value (`self-cause`). Its inputs are
+  outside the item by definition, and a self-reference would let the value's own
+  change explain itself. A value whose input isn't extracted is ordinary data,
+  because its own change would be the only sign the input changed. A string part
+  records an outside fact by value, so its old and new values show next to the
+  difference.
 - If the value is the same but a cause part changed, such as a chart string, the
   entry is still listed, with `because`. Skipping the cause path must never hide
   an outside fact's change. The pair stays `unchanged`.
 - If the declaration names a cause and the value differs but no part changed,
   nothing visible explains the difference. The path then compares as ordinary
   data for that pair, and the pair is `modified`. A propagated difference is
-  never the only sign of a change. This catches inputs the cause doesn't cover,
-  such as formatting or a redacted value inside a hashed resource.
-- If the declaration names no cause, `because` is empty and views say no cause
-  is recorded.
+  never the only sign of a change when it has a cause. This catches inputs the
+  cause doesn't cover, such as formatting or a redacted value inside a hashed
+  resource.
+- If the declaration names no cause, the Engine can't check that anything
+  visible explains the difference. This is the one exception to the safety
+  check: the extractor that declares a cause-free path vouches that its inputs'
+  changes show elsewhere. `because` is empty, and views say no cause is
+  recorded. The cause is optional, as the owner's brief asked, for values whose
+  inputs don't fit in 16 parts, such as a count of many items. Whether to
+  require it instead is an open question.
 - If every difference on a pair is propagated, the pair is `unchanged` and still
   listed. It's not in a change step for that difference. A non-propagated
   difference still makes the pair `modified`, and its propagated entries are
@@ -424,14 +433,16 @@ kind a skipped difference was.
 
 Within one extraction, a propagated path can't overlap a volatile path, a
 generated value or its basis, a tolerance input, a presentation field (marked by
-the schema or declared) or another propagated declaration's cause. Each is
-rejected with the offending pointer. Two propagated declarations whose paths
-overlap, for a collection and kinds they both cover, are rejected too
-(`overlapping-propagated`), naming both. A declaration without `kinds` and one
-for `resource` both cover resources, for example. So each propagated value has
-exactly one declaration and one cause, and `because` part names are never
-ambiguous. Across artifacts, the both-sides rule means only paths both versions
-declare are skipped.
+the schema or declared) or any propagated declaration's cause, its own included.
+A declaration whose cause points to, inside or above its own path is rejected
+(`cause-overlap`), as a generated value's basis is; otherwise a value could
+explain its own change. Each is rejected with the offending pointer. Two
+propagated declarations whose paths overlap, for a collection and kinds they
+both cover, are rejected too (`overlapping-propagated`), naming both. A
+declaration without `kinds` and one for `resource` both cover resources, for
+example. So each propagated value has exactly one declaration and one cause, and
+`because` part names are never ambiguous. Across artifacts, the both-sides rule
+means only paths both versions declare are skipped.
 
 Matching must not depend on a propagated value. Comparator validation rejects an
 identity pass that reads a declared propagated path.
@@ -533,6 +544,9 @@ Decided by the owner on December 26:
 - A Helm `checksum/secret` stays `(sensitive value)` and is never propagated.
 
 Still open:
+
+- Whether every propagated declaration must name a cause. Without one, the
+  Engine can't check that something visible explains a difference.
 
 - `*` segments in propagated paths, if a later user needs them.
 - A schema-level mark, like presentation's, if a schema ever defines a

@@ -103,10 +103,13 @@ ordinary data, and runs it on 16 examples.
   an integrity hash or a signature, is never propagated.
 - A value is propagated only when a change in its inputs is visible elsewhere:
   as another item in the same extraction, or as an outside fact its cause
-  records by value. A cause's item parts must name items in the same extraction.
-  A value that is the only sign its inputs changed stays ordinary data. So a
-  difference whose cause has no changed part counts as an ordinary change, and a
-  changed cause part is reported even when the value is the same.
+  records by value. A cause's item parts must name other items in the same
+  extraction, never the item carrying the value, and a cause can't overlap its
+  own declaration's path. A value that is the only sign its inputs changed stays
+  ordinary data. So a difference whose cause has no changed part counts as an
+  ordinary change, and a changed cause part is reported even when the value is
+  the same. A declaration without a cause is the one exception: the Engine can't
+  check it, so the extractor vouches for it. Whether to require a cause is open.
 - The name is "propagated", the term of art for change propagation in
   spreadsheets, reactive programming and build systems. The extraction and
   comparison field is `propagated`. The design records why not "derived" or the

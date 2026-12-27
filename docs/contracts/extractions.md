@@ -163,9 +163,12 @@ canonical text.
   nearest double, for sorting and scales, never for showing) and
   `unescapeReserved` (a real object escaped because it looks like a form, as its
   document wrote it). The kit's `formatValue`, `valueLiteral` and `formatChange`
-  write an exact number as its bare number, and the built-in renderers and the
-  CLI's brief show it exactly. A renderer that doesn't read the form shows the
-  object, which is visible rather than wrong.
+  write an exact number as its bare number, its value components (`ValueChange`,
+  `Fact`, `Field` and the rest) draw one passed straight from the data as its
+  exact text
+  ([renderer kit guide](../guides/renderer-kit-type.md#exact-numbers)), and the
+  built-in renderers and the CLI's brief show it exactly. A renderer that
+  doesn't read the form shows the object, which is visible rather than wrong.
 
 See [exact numbers](../design/proposals/exact-numbers.md) for the design.
 

@@ -5820,6 +5820,14 @@ runStyle(format: LabelRun["format"]): "label" | "mono"
 
 The card text style a run of `format` is drawn in: code in monospace, text in the semibold sans of a label.
 
+### `sameTableValue`
+
+```ts
+sameTableValue(a: TableValue, b: TableValue): boolean
+```
+
+Whether a cell holds the same value in two versions: an exact number by its text, anything else by `Object.is`.
+
 ### `sameValue`
 
 ```ts
@@ -6960,10 +6968,19 @@ The sort control's value for a sort: `<column>:ascending`, `<column>:descending`
 ### `TableValue`
 
 ```ts
-type TableValue = boolean | null | number | string | undefined
+type TableValue = ExactNumber | boolean | null | number | string | undefined
 ```
 
-A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows.
+A cell's value, as a column reads it from one version of a row: what it sorts by and, by default, shows. An exact
+number shows as its exact text and sorts as a number (by its nearest double, `numberValue`).
+
+### `tableValueText`
+
+```ts
+tableValueText(value: TableValue): string
+```
+
+A cell's value as text: an exact number's exact text, anything else as `String` writes it.
 
 ### `takesTime`
 
@@ -7912,7 +7929,7 @@ Props of `Chip`.
 | `emphasis` | `emphasis?: number \| undefined` | How strongly the change is shown (`RendererProps.emphasis`), 0 to 1: the hue and the status tab fade with it. Left out, the chip follows the `--emphasis` of the item around it (fully shown when there is none). |
 | `font` | `font?: "code" \| "text" \| undefined` | `code` (the default) sets the label in the monospace font as an identifier; `text` keeps the UI font. |
 | `id` | `id?: string \| undefined` | Makes the chip a button that selects this ID (`data-entity-id`), with `onSelect`. |
-| `label` | `label: ReactNode` | What the chip names. |
+| `label` | `label: ValueNode` | What the chip names; an exact number is drawn as its exact text (`shownValue`). |
 | `onSelect` | `onSelect?: ((id: string) => void) \| undefined` | Selects the chip's item (`RendererProps.onSelect`). |
 | `paint` | `paint?: boolean \| undefined` | Paints the change: the chip's edge and fill in its hue (the default). Turn it off for a chip that arrives or leaves with an item already marked around it, so change colors never nest; its sign and words still say it. |
 | `selected` | `selected?: boolean \| undefined` | Whether the host has selected the chip's item (`RendererProps.selectedId`). |
@@ -8277,7 +8294,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 ### `Fact`
 
 ```ts
-Fact({ label, children, meta, font, change, emphasis }: { change?: ChangeClassification; children?: ReactNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
+Fact({ label, children: given, meta, font, change, emphasis }: { change?: ChangeClassification; children?: ValueNode; emphasis?: number; font?: TextFont; label: ReactNode; meta?: ReactNode }): Element
 ```
 
 One row of `Facts`: its label, its value and, optionally, a muted note after the value (`meta`: "and 8 run steps"),
@@ -8300,7 +8317,7 @@ expressions), and a row's own `font` sets one.
 ### `Field`
 
 ```ts
-Field({ name, font, children }: { children: ReactNode; font?: TextFont; name: string }): Element
+Field({ name, font, children: given }: { children: ValueNode; font?: TextFont; name: string }): Element
 ```
 
 One row of `Fields`: the name is a code name, in the monospace font, and the value is in `font`, by default the
@@ -9016,7 +9033,7 @@ One pill of a `ChangePills` list.
 | `change` | `change?: "added" \| "modified" \| "removed" \| "unchanged"` | Changed pills carry a sign (+, − or ~) and their hue; unchanged ones are plain. |
 | `entityId` | `entityId?: string` | Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. |
 | `key` | `key: string` | React key for the pill: unique within the list and stable across renders. |
-| `label` | `label: ReactNode` | The pill's content. |
+| `label` | `label: ValueNode` | The pill's content; an exact number is drawn as its exact text (`shownValue`). |
 
 ### `plainBorderProps`
 
@@ -9258,6 +9275,34 @@ Splits the passages drawn inside it (`PassageDiff`, and any component that reads
 `splitter`, such as `nlcstSplitter(ParseEnglish)`, unless a component is given its own. For the whole renderer, pass
 it to `mountRenderer` as `sentenceSplitter` instead. Without a `splitter`, the splitter around it holds.
 
+### `shownChange`
+
+```ts
+shownChange(before: ValueNode, after: ValueNode): [ReactNode, ReactNode]
+```
+
+A change's two values as the kit draws them (`shownValue`). Where either is an exact number and the other is one too,
+or a string, number or boolean, the pair is written as `formatChange` writes it, so an exact number and its digits as
+a string still read as a change (`9223372036854775807 → "9223372036854775807"`).
+
+### `shownTextChange`
+
+```ts
+shownTextChange(before: ExactNumber | number | string, after: ExactNumber | number | string): [string, string]
+```
+
+`shownChange` for a line of text, as `SvgValueChange` draws it: two strings as they are; a number or an exact number
+as `formatChange` writes the pair (an exact number as its exact text).
+
+### `shownValue`
+
+```ts
+shownValue(value: ValueNode): ReactNode
+```
+
+A value as the kit draws it: an exact number as its exact text (`9223372036854775807`, `1e+308`), never rounded to
+a double; anything else as it is.
+
 ### `signIcons`
 
 ```ts
@@ -9425,7 +9470,7 @@ glyph cut out; outline, the glyph in its ring; bare, the glyph alone.
 ### `SvgValueChange`
 
 ```ts
-SvgValueChange({ before: wholeBefore, after: wholeAfter, x, y, anchor, limit, className, ...rest }: { after: string; anchor?: "end" | "middle" | "start"; before: string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
+SvgValueChange({ before: givenBefore, after: givenAfter, x, y, anchor, limit, className, ...rest }: { after: ExactNumber | number | string; anchor?: "end" | "middle" | "start"; before: ExactNumber | number | string; className?: string; limit?: false | number; x: number; y: number } & Record<`data-${string}`, string>): Element
 ```
 
 `ValueChange` inside SVG: one text line at `x`, `y` (the baseline) with
@@ -10073,7 +10118,7 @@ own glide leaves what is inside it alone.
 ### `ValueChange`
 
 ```ts
-ValueChange({ before, after, layout, font, code, variant, limit, members: given, className }: { after?: ReactNode | ReadonlyArray<boolean | null | number | string>; before?: ReactNode | ReadonlyArray<boolean | null | number | string>; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
+ValueChange({ before: givenBefore, after: givenAfter, layout, font, code, variant, limit, members: given, className }: { after?: ReadonlyArray<ExactNumber | boolean | null | number | string> | ValueNode; before?: ReadonlyArray<ExactNumber | boolean | null | number | string> | ValueNode; className?: string; code?: boolean; font?: TextFont; layout?: "inline" | "stacked"; limit?: false | number; members?: ListMembers | undefined; variant?: "pills" | "text" }): Element | null
 ```
 
 A value that changed: the old one struck through in a removed pill, then
@@ -10122,15 +10167,15 @@ One item of a `ValueList`.
 | `change` | `change?: ChangeClassification \| undefined` | The item's own change. Unchanged (the default) draws it plain. |
 | `entityId` | `entityId?: string \| undefined` | Makes the item a selectable part (`data-entity-id`), with the list's `onSelect`. |
 | `key` | `key: string` | React key: unique within the list and stable across renders. |
-| `label` | `label: ReactNode` | What the item says: its value now (or, removed, its last value). |
+| `label` | `label: ValueNode` | What the item says: its value now (or, removed, its last value). An exact number is drawn as its exact text. |
 | `paint` | `paint?: boolean \| undefined` | Paints the item's change in its hue (the default). Turn it off for an item that arrives or leaves with an item already marked around it (a grader of a new stimulus in its Added card), so change colors never nest and the card keeps its fill: its sign, strike and words still say the change. A modified chip says its old and new values in words then, not in pills. |
 | `sign` | `sign?: number \| undefined` | How far the item's sign has grown in now, 0 to 1, as a `Chip`'s numeric `sign`: pass `props.sign(row)` for the row whose change it is (`stepSigns`). The item is then drawn as unchanged at 0 (both endpoints, and before its change's step), and as its change, sign growing in, from there, whatever the host's highlighting; it keeps the room its sign hasn't taken, so nothing around it moves (facts.css). A stepping item shows one value, its `label`, never `was →` before it (`drawsPrevious`): pass the value the step shows. Left out, the item is marked as its `change` says. |
-| `was` | `was?: ReactNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
+| `was` | `was?: ValueNode` | A modified item's previous value: drawn struck through before `label`, with an arrow (`ValueChange variant="text"`); in `layout="lines"`, where both are text, as a word diff of the two (`ProseDiff`). |
 
 ### `ValueList`
 
 ```ts
-ValueList({ items, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: ReadonlyArray<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
+ValueList({ items: givenItems, label, layout, separator, separatorFont, font, code: codeProp, sign, display, emphasis, onSelect, selectedId, className }: { className?: string; code?: boolean; display?: "chips" | "text"; emphasis?: number; font?: TextFont; items: ReadonlyArray<ValueItem>; label: string; layout?: "inline" | "lines" | "stack"; onSelect?: ((id: string) => void) | undefined; selectedId?: null | string | undefined; separator?: "comma" | "dot" | "none"; separatorFont?: TextFont; sign?: boolean }): Element
 ```
 
 A list of values whose items may arrive, leave or change, as text: comma-separated on a line by default, one per
@@ -10157,10 +10202,19 @@ Unchanged, it is the value alone. In a held pane it is marked only on its side (
 sign and nothing struck through, whatever `sign` says. `paint={false}` takes no hue (`unpainted`): for a value that
 arrives or leaves with an item already marked around it, so change colors never nest.
 
+### `ValueNode`
+
+```ts
+type ValueNode = ExactNumber | ReactNode
+```
+
+What a kit component takes as a value: any React node, or an exact number (`{exactNumber: "9223372036854775807"}`)
+straight from an extraction's data, which it draws as its exact text (`shownValue`).
+
 ### `ValueText`
 
 ```ts
-ValueText({ before, after, className, paint }: { after?: ReactNode; before?: ReactNode; className?: string; paint?: boolean }): Element | null
+ValueText({ before: givenBefore, after: givenAfter, className, paint }: { after?: ValueNode; before?: ValueNode; className?: string; paint?: boolean }): Element | null
 ```
 
 A value that changed in place, as text: the old one struck through in the removed hue, an arrow, then the new one

@@ -9,7 +9,7 @@ import PackageDescription
 
 let sdk: Package.Dependency =
     if let path = Context.environment["PROJECTIONS_SWIFT_SDK"] {
-        .package(path: path)
+        .package(name: "projections-swift", path: path)
     } else {
         .package(url: "https://github.com/githubnext/projections-swift", exact: "{{version}}")
     }

@@ -103,16 +103,17 @@ copies its checkout's), unpacked into the per-user cache in a directory named
 finds a dependency only through the manifest that declares one, so for a custom
 extractor whose command is the bare name `swift` with the subcommand `run`, the
 runner names that directory in `PROJECTIONS_SWIFT_SDK`, and the starter's
-`Package.swift` depends on it by path when it's set (`.package(path:)`, read
-from `Context.environment`), else on the mirror by URL at the CLI's version
-(`.package(url:exact:)`). SwiftPM would otherwise build into the package's
-`.build`, inside the examined repository, so the runner also names a build
-directory in the projection's extractor cache (`--scratch-path`), unless the
-command names one or skips the build. An SDK the extractor's environment names
-in `PROJECTIONS_SWIFT_SDK` (a granted variable, or one its container image sets)
-comes first, and gets the same build directory. In a container, the bundled
-package is mounted read-only and the build goes to a tmpfs that may run what it
-holds.
+`Package.swift` depends on it by path when it's set
+(`.package(name: "projections-swift", path:)`, named so that a directory of any
+name serves, read from `Context.environment`), else on the mirror by URL at the
+CLI's version (`.package(url:exact:)`). SwiftPM would otherwise build into the
+package's `.build`, inside the examined repository, so the runner also names a
+build directory in the projection's extractor cache (`--scratch-path`), unless
+the command names one or skips the build. An SDK the extractor's environment
+names in `PROJECTIONS_SWIFT_SDK` (a granted variable, or one its container image
+sets) comes first, and gets the same build directory. In a container, the
+bundled package is mounted read-only and the build goes to a tmpfs that may run
+what it holds.
 
 `projections init --language swift` writes only the team's own source: a
 `Package.swift` and `Sources/Extract.swift`, which need Swift 6.4 or newer

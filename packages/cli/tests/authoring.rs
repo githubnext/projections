@@ -5579,31 +5579,12 @@ fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
     assert_eq!(from_elsewhere, line);
 }
 
-/// A JDK tool: `JAVA_HOME`'s, else the one on PATH, as `publish.mjs` finds it.
-fn jdk_tool(tool: &str) -> std::path::PathBuf {
-    std::env::var_os("JAVA_HOME").map_or_else(
-        || tool.into(),
-        |home| Path::new(&home).join("bin").join(format!("{tool}{}", std::env::consts::EXE_SUFFIX)),
-    )
-}
-
 /// Publishes the Java extractor SDK's jar into this checkout, where a source build of the CLI runs with it; `false`
-/// without Node and JDK 22 or newer, which packing it needs (the jar keeps classes for Java 22).
+/// without Node or a JDK 22 or newer, which packing it needs (the jar keeps classes for Java 22), as `publish.mjs` finds
+/// one.
 fn java_sdk_published() -> bool {
-    let said = Command::new(jdk_tool("javac"))
-        .arg("-version")
-        .output()
-        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr))
-        .unwrap_or_default();
-    let feature = said
-        .split_whitespace()
-        .nth(1)
-        .and_then(|version| version.split('.').next()?.parse::<u32>().ok());
-    if feature.is_none_or(|feature| feature < 22) || Command::new("node").arg("--version").output().is_err() {
-        eprintln!(
-            "skipping the Java starter's run: packing the SDK needs Node and JDK 22 or newer ({})",
-            said.trim()
-        );
+    if Command::new("node").arg("--version").output().is_err() {
+        eprintln!("skipping the Java starter's run: publishing the SDK needs Node");
         return false;
     }
     let published = Command::new("node")
@@ -5611,11 +5592,12 @@ fn java_sdk_published() -> bool {
         .args(["--only", "sdk"])
         .output()
         .unwrap();
-    assert!(
-        published.status.success(),
-        "publishing the SDK failed: {}",
-        String::from_utf8_lossy(&published.stderr)
-    );
+    let stderr = String::from_utf8_lossy(&published.stderr);
+    if !published.status.success() && stderr.contains("requires a JDK 22 or newer") {
+        eprintln!("skipping the Java starter's run: {stderr}");
+        return false;
+    }
+    assert!(published.status.success(), "publishing the SDK failed: {stderr}");
     true
 }
 

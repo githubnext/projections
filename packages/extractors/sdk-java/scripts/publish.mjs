@@ -65,6 +65,32 @@ function jdkRelease(javac, env, minimum = release) {
   return Number(version)
 }
 
+/** setup-java's name for a JDK it installed, beside the default: `JAVA_HOME_<feature>_<architecture>`. */
+const installedJdk = /^JAVA_HOME_(\d+)_(?:X64|AARCH64|ARM64)$/u
+
+/**
+ * The environment and JDK release the SDK's jar builds with: the JDK JAVA_HOME or PATH gives when it is new enough,
+ * else the newest of those setup-java installed beside it that is (`JAVA_HOME_25_X64`), as where a job's default JDK
+ * is older for its own suites. Throws the default's `Unavailable` when none is.
+ */
+function sdkJdk(env) {
+  const beside = Object.entries(env)
+    .map(([name, home]) => ({feature: Number(installedJdk.exec(name)?.[1]), home}))
+    .filter(({feature, home}) => feature >= versionedRelease && home)
+    .toSorted((left, right) => right.feature - left.feature)
+    .map(({home}) => ({...env, JAVA_HOME: home}))
+  let first
+  for (const candidate of [env, ...beside]) {
+    try {
+      return {env: candidate, version: jdkRelease(tool('javac', candidate), candidate, versionedRelease)}
+    } catch (error) {
+      if (!(error instanceof Unavailable)) throw error
+      first ??= error
+    }
+  }
+  throw first
+}
+
 /** Runs a JDK tool, failing with its status. */
 function run(command, args, env) {
   const result = spawnSync(command, args, {env, stdio: ['ignore', 'inherit', 'inherit']})
@@ -241,13 +267,12 @@ export function verifyJavaPrograms(directory = programsDirectory) {
  * `strict`, after removing an earlier build's jar, which would otherwise be embedded as this checkout's.
  */
 export function publishJavaSdk({strict = process.env.PROJECTIONS_REQUIRE_HELPERS === '1', log = message => console.error(message)} = {}) {
-  const env = process.env
-  let version
+  let jdk
   try {
-    version = jdkRelease(tool('javac', env), env, versionedRelease)
+    jdk = sdkJdk(process.env)
   } catch (error) {
     if (!(error instanceof Unavailable)) throw error
-    const message = `The Java extractor SDK's jar requires a JDK ${versionedRelease} or newer at build time (JAVA_HOME, or javac and jar on PATH), since it keeps classes for Java ${versionedRelease}: ${error.message}.`
+    const message = `The Java extractor SDK's jar requires a JDK ${versionedRelease} or newer at build time (JAVA_HOME, javac and jar on PATH, or a JAVA_HOME_<release>_X64 that setup-java installed), since it keeps classes for Java ${versionedRelease}: ${error.message}.`
     if (strict) {
       throw new Error(`${message} Every extractor helper is required (PROJECTIONS_REQUIRE_HELPERS=1 or an explicit publish).`, {
         cause: error,
@@ -259,6 +284,7 @@ export function publishJavaSdk({strict = process.env.PROJECTIONS_REQUIRE_HELPERS
     rmSync(sdkDirectory, {recursive: true, force: true})
     return null
   }
+  const {env, version} = jdk
   const staging = mkdtempSync(path.join(tmpdir(), 'projections-java-sdk-publish-'))
   try {
     buildSdk(path.join(staging, sdkJar), env)

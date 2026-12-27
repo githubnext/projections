@@ -311,6 +311,8 @@ fn private_member_names_of_nominal_classes() {
             class("Older", "class Older", json!({"nominalBrand": true})),
             class("Promoted", "class Promoted", named(&["other", "secret"])),
             class("Shadowed", "class Shadowed", named(&["other", "secret"])),
+            class("Escaped", "class Escaped", named(&["\"a\\\"b\"", "other"])),
+            class("Indexed", "class Indexed", named(&["other", "secret"])),
         ],
         vec![
             class("Added", "class Added", named(&["other", "secret"])),
@@ -334,6 +336,18 @@ fn private_member_names_of_nominal_classes() {
             // A static member of the name doesn't replace an instance one.
             class("Shadowed", "class Shadowed", named(&["other"])),
             member("Shadowed.secret", "Shadowed", "member", "static secret: string", property(true)),
+            // A key that isn't an identifier is quoted in the list, escaped as JSON.
+            class("Escaped", "class Escaped", named(&["other"])),
+            member("Escaped.a\"b", "Escaped", "member", "\"a\\\"b\": string", property(false)),
+            // An index signature still answers bracket access by the name.
+            class("Indexed", "class Indexed", named(&["other"])),
+            member(
+                "Indexed.[string]",
+                "Indexed",
+                "member",
+                "[key: string]: unknown",
+                json!({"declaration": "index", "term": "index", "type": ty("unknown")}),
+            ),
         ],
     );
     assert_eq!(
@@ -370,11 +384,13 @@ fn private_member_names_of_nominal_classes() {
     assert_eq!(
         verdict(&comparison, "Promoted"),
         (
-            "compatible".into(),
+            "unknown".into(),
             vec!["private-member-removed".into()],
-            "Its member `secret` is no longer private".into()
+            "Its member `secret` is no longer private; code using it with bracket access had `any`, and the rules can't tell whether it accepts the member's type".into()
         )
     );
+    assert_eq!(verdict(&comparison, "Escaped").0, "unknown");
+    assert_eq!(verdict(&comparison, "Indexed").0, "unknown");
     assert_eq!(verdict(&comparison, "Promoted.secret").0, "additive");
     assert_eq!(verdict(&comparison, "Shadowed").0, "breaking");
     assert_eq!(verdict(&comparison, "Shadowed").1, ["private-member-removed"]);

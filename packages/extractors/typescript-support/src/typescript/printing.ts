@@ -141,14 +141,24 @@ export function propertyKey(symbol: ts.Symbol): string {
 }
 
 /**
- * The private members a class's declaration file lists, by name, sorted: each `private` member's key as code writes it
- * (`propertyKey`), and `#private` for any number of `#private` members, which declaration emit writes as that one line.
+ * The private members a class's declaration file lists, by name, sorted: each `private` member's key as it writes it
+ * (`privateKey`), and `#private` for any number of `#private` members, which declaration emit writes as that one line.
  * Only names: a consumer's subclass that declares a member of one of them doesn't compile. `kept` picks the private
  * members to list.
  */
 export function privateNames(properties: readonly ts.Symbol[], kept: (symbol: ts.Symbol) => boolean = privateMember): string[] {
-  const names = properties.filter(kept).map(symbol => (hashPrivate(symbol) ? '#private' : propertyKey(symbol)))
+  const names = properties.filter(kept).map(symbol => (hashPrivate(symbol) ? '#private' : privateKey(symbol)))
   return [...new Set(names)].toSorted()
+}
+
+/**
+ * A private member's key as its declaration file writes it: an identifier or a symbol key as it is, any other name
+ * quoted. Unlike `propertyKey`, a member named `new` isn't quoted: a private method is written `private new;`, as a
+ * field is.
+ */
+function privateKey(symbol: ts.Symbol): string {
+  const name = memberName(symbol)
+  return String(symbol.escapedName).startsWith('__@') || isIdentifier(name) ? name : JSON.stringify(name)
 }
 
 /** Whether a name is an identifier, which a key needn't quote. */

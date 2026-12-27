@@ -795,16 +795,18 @@ test('private and hash-private nominal brands change class APIs, listing private
   const grown = await extract('private hiddenBrand = 1; private secret = 2; private method(): void {}; #hash = 3;')
   assert.deepEqual(native(token(grown)), {nominalBrand: true, privateMembers: ['#private', 'hiddenBrand', 'method', 'secret']})
   assert.deepEqual([...modifiedLabels(await compareExtractions(nominal, grown), grown)], ['Token'])
-  // Names are written as code writes the key: a symbol key by its symbol, never the compiler's own id, and a name that
-  // isn't an identifier quoted, so it can't read as `#private`.
+  // Names are written as the declaration file writes the key: a symbol key by its symbol, never the compiler's own id,
+  // a name that isn't an identifier quoted, so it can't read as `#private`, and a method named `new` as a field is.
   const keyed = await collectTypeScript(
     await fixture(
       t,
-      {'index.ts': `const key: unique symbol = Symbol(); ${source('private [key] = 1; private "#private" = 2; #hash = 3;')}`},
+      {
+        'index.ts': `const key: unique symbol = Symbol(); ${source('private [key] = 1; private "#private" = 2; #hash = 3; private new(): void {}')}`,
+      },
       'typescript-public-api',
     ),
   )
-  assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '#private', '[ key ]']})
+  assert.deepEqual(native(token(keyed)), {nominalBrand: true, privateMembers: ['"#private"', '#private', '[ key ]', 'new']})
   const staticBrand = await extract('private static hiddenStatic = 1;')
   assert.deepEqual(native(token(staticBrand)), {staticNominalBrand: true, staticPrivateMembers: ['hiddenStatic']})
   assert.equal((await compareExtractions(structural, staticBrand)).changed, true)

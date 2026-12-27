@@ -966,7 +966,8 @@
                   "privateMembers": [
                     "\"#private\"",
                     "#private",
-                    "[ key ]"
+                    "[ key ]",
+                    "new"
                   ]
                 }
               }

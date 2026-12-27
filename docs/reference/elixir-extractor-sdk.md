@@ -74,7 +74,7 @@ A property's accessors, each with who can use it; an accessor that is absent doe
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.Constituent`
@@ -99,7 +99,7 @@ One member of a union type.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.Contract`
@@ -165,7 +165,7 @@ absent are false. Facts only one ecosystem's rules read are in `native`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.ExportData`
@@ -192,7 +192,7 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.Parameter`
@@ -219,7 +219,7 @@ A parameter, in position order; where arguments are named and their order carrie
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.Signature`
@@ -242,7 +242,7 @@ One way to call or construct a declaration.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.Supertype`
@@ -262,7 +262,7 @@ A type a declaration derives from or implements.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.TypeParameter`
@@ -284,7 +284,7 @@ A generic parameter.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.TypeRef`
@@ -306,7 +306,7 @@ it, its union constituents.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Api.WrittenFragment`
@@ -332,7 +332,7 @@ One fragment of a declaration as its language writes it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Database`
@@ -377,7 +377,7 @@ What an entity's `data` holds when its kind is `column`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Database.ConstraintData`
@@ -398,7 +398,7 @@ What an entity's `data` holds when its kind is `constraint`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Database.ForeignKeyData`
@@ -419,7 +419,7 @@ What a relationship's `data` holds when its kind is `foreign-key`, `relation`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Database.PrimaryKeyData`
@@ -438,7 +438,7 @@ What an entity's `data` holds when its kind is `primary-key`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Domains.Database.TableData`
@@ -458,7 +458,7 @@ What an entity's `data` holds when its kind is `table`, `view`, `enum`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ## Extractor (`Projections`)
@@ -997,7 +997,7 @@ Whether the run is trusted and may use the network.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Confidence`
@@ -1045,7 +1045,7 @@ One thing an extraction describes.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Evidence`
@@ -1066,7 +1066,7 @@ Where an item was found: a file and, optionally, a place in it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Extraction`
@@ -1110,7 +1110,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.ExtractorCache`
@@ -1132,7 +1132,7 @@ Absent for built-in extractors and under container isolation.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.FileList`
@@ -1156,7 +1156,7 @@ tree is the list.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.GenerationSnapshot`
@@ -1177,7 +1177,7 @@ regenerates.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.GitObjects`
@@ -1196,7 +1196,7 @@ In `git-objects` mode: the Git directory and the examined tree.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.LabelFormat`
@@ -1231,7 +1231,7 @@ One run of a label, in one format.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.LinkFreeCopy`
@@ -1255,7 +1255,7 @@ needing to refuse links yourself. Tools still run in `root`. Absent otherwise, a
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Location`
@@ -1274,7 +1274,7 @@ The place in the source, when known.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Presence`
@@ -1321,7 +1321,7 @@ presentation for display concerns; when unsure, model it as structured data.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Projection`
@@ -1341,7 +1341,7 @@ The projection's ID and definition.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Relationship`
@@ -1374,7 +1374,7 @@ A directed link between two entities, by their IDs.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Repository`
@@ -1425,7 +1425,7 @@ Where the examined revision is and what it is.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Request`
@@ -1455,7 +1455,7 @@ The document an extractor receives on stdin.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.ResultFile`
@@ -1480,7 +1480,7 @@ extractor starts don't inherit it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Revision`
@@ -1502,7 +1502,7 @@ The examined revision: a commit, or the working tree.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Tolerance`
@@ -1529,7 +1529,7 @@ numbers on both sides are beyond.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ### `Projections.Schema.Volatile`
@@ -1561,7 +1561,7 @@ basis. A pair's declarations from both sides combine, the tighter winning.
 
 | Member | Signature | Description |
 |---|---|---|
-| `from_json/1` | `@spec from_json(map()) :: t()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
+| `from_json/1` | `@spec from_json(map()) :: t()` | The record the JSON object `json` (a map with string keys) holds, read leniently: a key it doesn't know is kept in `extra`. |
 | `to_json/1` | `@spec to_json(t()) :: map()` | The record as the JSON object it was read from: its set fields under their JSON names, then `extra`. |
 
 ## Testing (`Projections.Testing`)

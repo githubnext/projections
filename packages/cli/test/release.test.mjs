@@ -637,6 +637,9 @@ test('the Composer package proof refuses an archive whose entries could unpack e
   const corrupted = archive('src/A.php')
   corrupted[30 + 'src/A.php'.length] ^= 1
   assert.throws(() => entries(corrupted), /src\/A\.php's bytes don't match its checksum/u)
+  const shortened = archive('src/A.php')
+  shortened.writeUInt32LE(0, shortened.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 20)
+  assert.throws(() => entries(shortened), /src\/A\.php is stored in 0 bytes, not its 6/u)
 })
 
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {

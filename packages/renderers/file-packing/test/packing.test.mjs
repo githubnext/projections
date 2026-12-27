@@ -28,7 +28,7 @@ import {packSnapshot} from '../node_modules/.cache/test/pack/packing.js'
 import {createPackingTransition, diffPacking} from '../node_modules/.cache/test/transition.js'
 import {sideSnapshot} from '../node_modules/.cache/test/snapshots.js'
 import {depthControl, folderControls} from '../node_modules/.cache/test/controls.js'
-import {liesWithin, placeLabels, statusWidth, statusWords} from '../node_modules/.cache/test/labels.js'
+import {liesWithin, loneIconSize, placeLabels, statusWidth, statusWords} from '../node_modules/.cache/test/labels.js'
 import {changeText, circleChanges, distinctNumbers, widestText} from '../node_modules/.cache/test/changes.js'
 
 const engine = createNativeEngine()
@@ -439,6 +439,18 @@ test('a modified file takes the most complete wording that fits, else its icon b
   const tight = placed(31)
   assert.equal(tight.status, 'glyph')
   assert.ok(tight.statusY > tight.labelY, `the icon sits below the lifted name (${tight.statusY}, ${tight.labelY})`)
+})
+
+test('an icon alone shrinking to clear its dots tries the least size itself', () => {
+  // 13 px labels: the least size, 10/12 of 13, isn't a whole number of quarter steps below the full one.
+  const least = (13 * 10) / 12
+  const clearOnlyAtLeast = half => half * 2 <= least + 1e-9
+  assert.equal(loneIconSize(30, 0, {full: 13, least}, clearOnlyAtLeast), least)
+  assert.equal(
+    loneIconSize(30, 0, {full: 13, least}, () => false),
+    undefined,
+    'none where even the least size collides',
+  )
 })
 
 test("an icon alone never covers its file's flag dots", () => {

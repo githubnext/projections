@@ -233,9 +233,13 @@ export function loneIconSize(
   const reach = 2 * fill * fill - y * y
   if (reach <= 0) return undefined
   let size = Math.min(full, Math.max(0, -Math.abs(y) + Math.sqrt(reach)))
-  while (size >= least && !clear(size / 2)) size -= loneIconStep
   if (size < least) return undefined
-  else return size
+  // Shrinks a step at a time to clear the dots, its last step landing on `least` itself rather than past it.
+  while (!clear(size / 2)) {
+    if (size <= least) return undefined
+    size = Math.max(least, size - loneIconStep)
+  }
+  return size
 }
 
 /**

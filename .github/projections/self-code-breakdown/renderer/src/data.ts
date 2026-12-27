@@ -80,9 +80,13 @@ export function segmentLines(b: Breakdown, segment: Segment): number {
 export const drawnChanged = (before: Breakdown, after: Breakdown) =>
   SEGMENTS.some(segment => segment.key !== 'other' && segmentLines(before, segment) !== segmentLines(after, segment))
 
-/** Mixes two breakdowns' counts by `t` (0 Before, 1 After), for a bar that grows through its step. */
+/**
+ * Mixes two breakdowns' counts by `t` (0 Before, 1 After), for a bar that grows through its step: each kind of other
+ * lines too, so what the other lines mostly are always matches their count.
+ */
 export function mix(before: Breakdown, after: Breakdown, t: number): Breakdown {
   const at = (a: number, b: number) => Math.round(a + (b - a) * t)
+  const kinds = [...new Set([...Object.keys(before.otherKinds), ...Object.keys(after.otherKinds)])]
   return {
     ...(t < HALFWAY ? before : after),
     product: at(before.product, after.product),
@@ -91,6 +95,7 @@ export function mix(before: Breakdown, after: Breakdown, t: number): Breakdown {
     proved: at(before.proved, after.proved),
     mutationChecked: at(before.mutationChecked, after.mutationChecked),
     propertyTested: at(before.propertyTested, after.propertyTested),
+    otherKinds: Object.fromEntries(kinds.map(kind => [kind, at(before.otherKinds[kind] ?? 0, after.otherKinds[kind] ?? 0)])),
   }
 }
 

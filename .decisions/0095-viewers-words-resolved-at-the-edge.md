@@ -107,7 +107,7 @@ falling back to English one message at a time.
 - **Languages.** English is the only official language. A message missing from a
   language falls back to its English, one message at a time, so new English
   words can ship before their translations. Other languages arrive by pull
-  request, and each gets a formal internal review.
+  request.
 - **Data.** Data is never translated. Labels, identifiers, paths, kinds as
   written and presentation data ([0074](0074-presentation-data.md)) are a
   message's arguments: shown as written, isolated for bidirectional text, and

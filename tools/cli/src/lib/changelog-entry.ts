@@ -19,7 +19,8 @@ export function unresolvedCreditProblems(file: string, text: string): Problem[] 
           {
             file,
             line: index + 1,
-            message: 'An offline fold (tools version --offline) left this credit unresolved: restore the fragments and fold again without --offline',
+            message:
+              'An offline fold (tools version --offline) left this credit unresolved: restore the fragments and fold again without --offline',
           },
         ]
       : [],

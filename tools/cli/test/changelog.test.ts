@@ -7,13 +7,7 @@ import test from 'node:test'
 import {changelogProblems, hasPullRequestFragment, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
 import {ghCreditLookup} from '../src/lib/changelog-credit-github.ts'
-import {
-  CreditError,
-  creditFragments,
-  type CreditLookup,
-  type CreditMode,
-  type PullRequestPeople,
-} from '../src/lib/changelog-credit.ts'
+import {CreditError, creditFragments, type CreditLookup, type CreditMode, type PullRequestPeople} from '../src/lib/changelog-credit.ts'
 import {changelogReport} from '../src/commands/changelog.ts'
 import {checkReport, preflightReport} from '../src/commands/work/check.ts'
 import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'

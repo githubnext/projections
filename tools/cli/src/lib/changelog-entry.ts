@@ -28,7 +28,7 @@ export function unresolvedCreditProblems(file: string, text: string): Problem[] 
 }
 
 /** A credit written by hand in an entry ("Thanks to @someone."), which the release adds and `credit:` overrides. */
-const handWrittenCredit = /\bthanks to (?:@|\[)/iu
+const handWrittenCredit = /\bthanks\s+to\s+[@[]/iu
 
 /** The pull request a fragment named for one is about: `271.md` and `271-fixes.md` are #271's. */
 export function fragmentPullRequest(file: string): number | undefined {
@@ -36,9 +36,15 @@ export function fragmentPullRequest(file: string): number | undefined {
   return match?.[1] === undefined ? undefined : Number.parseInt(match[1], decimalRadix)
 }
 
-/** The pull request an entry names: its fragment's, if the fragment is named for one, else the first it cites (#271). */
+/** Inline code spans (`#123`), whose text cites nothing. */
+const codeSpans = /(\x60+)[^\x60]*\1/gu
+
+/**
+ * The pull request an entry names: its fragment's, if the fragment is named for one, else the first it cites (#271)
+ * outside inline code.
+ */
 export function entryPullRequest(file: string, line: string): number | undefined {
-  const cited = /(?<![\w/&])#(\d+)\b/u.exec(line)?.[1]
+  const cited = /(?<![\w/&])#(\d+)\b/u.exec(line.replaceAll(codeSpans, ''))?.[1]
   return fragmentPullRequest(file) ?? (cited === undefined ? undefined : Number.parseInt(cited, decimalRadix))
 }
 

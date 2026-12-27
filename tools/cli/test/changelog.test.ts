@@ -350,6 +350,7 @@ test("an entry thanks its pull request's outside author, and no one for the team
         '20.md': fragment('fixes', '- **Outside** (#20).', '  - A detail.', '- **Second** (#20).'),
         '21.md': fragment('fixes', '- **Team** (#21).'),
         'slug.md': fragment('fixes', '- **Slug** (#30, reported in #4).'),
+        'code.md': fragment('fixes', '- **Colors accept `#123` and ``#124``** (#30).'),
         'intro.md': fragment('intro', 'An intro, which names #20 but thanks no one.'),
       },
       mode,
@@ -359,6 +360,7 @@ test("an entry thanks its pull request's outside author, and no one for the team
       '  - A detail.',
       '- **Second** (#20). Thanks to @outsider.',
       '- **Team** (#21).',
+      '- **Colors accept `#123` and ``#124``** (#30). Thanks to @cited.',
       'An intro, which names #20 but thanks no one.',
       '- **Slug** (#30, reported in #4). Thanks to @cited.',
     ],
@@ -424,6 +426,7 @@ test('a credit written by hand fails the check, pointing to "credit:", so no ent
     String(messages('changelog.d/60.md', fragment('fixes', '- **Fix** (#60). Thanks to [Cc](https://x.com/c).'))[0]?.[1]),
     /no credit/u,
   )
+  assert.match(String(messages('changelog.d/60.md', fragment('fixes', '- **Fix** (#60). Thanks  to\t@outsider.'))[0]?.[1]), /no credit/u)
   // Prose that thanks something else is no credit.
   assert.deepEqual(messages('changelog.d/60.md', fragment('fixes', '- **Faster** (#60). Thanks to the cache, it is faster.')), [])
   // A credit moved to front matter is the entry's only one.

@@ -38,7 +38,8 @@ a fix, use one fragment per section (`271.md` and `271-behaviour-changes.md`).
 
 A fragment named for its pull request (`271.md`, `271-fixes.md`) is about that
 pull request; in a slug fragment, each entry cites its pull request, and the
-first number it cites (`(#271)`) is the one the release credits.
+first number it cites outside inline code (`(#271)`) is the one the release
+credits.
 
 ## Credit
 

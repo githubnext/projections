@@ -104,8 +104,12 @@ export function parameterSegments(before: string, was: WrittenParameters, after:
       gapParts(written.text, previous?.[at].end ?? written.list.open, next?.[at].start ?? written.list.close, items, leading)
     const range = (written: Written, at: 'before' | 'after') =>
       [previous?.[at].end ?? written.list.open, next?.[at].start ?? written.list.close] as const
-    // Only one side's parameters, none moved: its text around them is compared with the other side's whole gap.
-    const lone = (gapBefore.length === 0) !== (gapAfter.length === 0) && ![...gapBefore, ...gapAfter].some(item => item.moved)
+    // Only one side's parameters: its text around them is compared with the other side's whole gap, when none moved or,
+    // on After's side, all did (Before's place of a moved parameter leaves its separator out of the merged line).
+    const loneItems = gapBefore.length ? gapBefore : gapAfter
+    const lone =
+      (gapBefore.length === 0) !== (gapAfter.length === 0) &&
+      (!loneItems.some(item => item.moved) || (gapAfter.length > 0 && gapAfter.every(item => item.moved)))
     if (lone) {
       const [mine, theirs, items, at] = gapBefore.length ? ([a, b, gapBefore, 'before'] as const) : ([b, a, gapAfter, 'after'] as const)
       const [from, to] = range(mine, at)

@@ -299,6 +299,10 @@ test('without a written form, the token diff still never marks a separator alone
   ])
 })
 
+test("a single-quoted literal at the text's start is a value, not a lifetime", () => {
+  assert.deepEqual(marks(signatureSegments("'a,b' | Other", "'c;d' | Other")), ['-a,b', '+c;d'])
+})
+
 test("a backticked literal's `,` and `;` are its value, marked when they change", () => {
   assert.deepEqual(marks(signatureSegments('type T = `a,b`', 'type T = `c;d`')), ['-a,b', '+c;d'])
 })
@@ -377,6 +381,24 @@ test('a parameter removed or added beside a keyword-only marker both keep leaves
     marks(merged('def f⟨(«a: A», *, «c: C»)⟩ -> None', ['a', 'c'], 'def f⟨(«a: A», «b: B», *, «c: C»)⟩ -> None', ['a', 'b', 'c'])),
     ['+b: B'],
   )
+})
+
+test('a keyword-only marker both keep stays plain when the parameters before it swap', () => {
+  for (const [before, after] of [
+    [
+      ['a', 'b'],
+      ['b', 'a'],
+    ],
+    [
+      ['b', 'a'],
+      ['a', 'b'],
+    ],
+  ]) {
+    const text = names => `def f⟨(«${names[0]}: ${names[0].toUpperCase()}», «${names[1]}: ${names[1].toUpperCase()}», *, «c: C»)⟩ -> None`
+    const segments = merged(text(before), [...before, 'c'], text(after), [...after, 'c'])
+    const moved = after[1] ?? ''
+    assert.deepEqual(marks(segments), [`~${moved}: ${moved.toUpperCase()}`])
+  }
 })
 
 test('a keyword-only marker lost with a move still shows as removed', () => {

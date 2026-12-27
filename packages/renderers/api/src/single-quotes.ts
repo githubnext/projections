@@ -24,7 +24,7 @@ function previousCharacter(text: string, at: number): string {
 
 /**
  * Whether a `'` at `at` opens a string, closed by a `'` on its line that no name continues (so `'a, 'b` is two
- * lifetimes): after `=`, `|`, an opening bracket, or a `,` or `:` outside a generic, with or without a prefix written
+ * lifetimes): at the text's start, after `=`, `|`, an opening bracket, or a `,` or `:` outside a generic, with or without a prefix written
  * against it (`r'a,b'`); or anywhere inside a generic (`Box<'a,b'>`). Anywhere else it is a lifetime (`&'a str`,
  * `<T: 'static>`).
  */
@@ -33,7 +33,8 @@ function opensString(text: string, at: number, innermost: string | undefined): b
   if (end === undefined || continuesName.test(text.charAt(end + 1))) return false
   if (innermost === '<') return true
   const written = prefix.exec(text.slice(0, at))?.[1] ?? ''
-  return beforeString.test(previousCharacter(text, at - written.length))
+  const before = previousCharacter(text, at - written.length)
+  return before === '' || beforeString.test(before)
 }
 
 /** Where the string a `'` at `at` opens closes: the next `'` on its line that no backslash escapes. */

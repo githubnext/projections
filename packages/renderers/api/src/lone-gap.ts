@@ -13,9 +13,10 @@ export interface GapItem {
 }
 
 /**
- * A gap where only one side has parameters, none moved: that side's text around them (`text` from `from` to `to`) is
- * compared with the other side's whole gap (`other`), token by token, each parameter pushed whole where it is written.
- * What both keep (Python's `*` beside a removed parameter) stays plain; a separator is quiet.
+ * A gap where only one side has parameters, none moved or (After's) all moved: that side's text around them (`text` from
+ * `from` to `to`) is compared with the other side's whole gap (`other`), token by token, each parameter pushed whole
+ * where it is written, removed, added or moved. What both keep (Python's `*` beside a removed or moved parameter) stays
+ * plain; a separator is quiet.
  */
 export function loneGap(text: string, from: number, to: number, items: readonly GapItem[], other: string, side: Side, push: Push): void {
   const own = side === 'before' ? 'removed' : 'added'
@@ -32,7 +33,7 @@ export function loneGap(text: string, from: number, to: number, items: readonly 
   const reach = (count: number) => {
     for (; pushed < count; pushed++) {
       const written = items[pushed]?.written
-      if (written) push(text.slice(written.start, written.end), own)
+      if (written) push(text.slice(written.start, written.end), items[pushed]?.moved ? 'moved' : own, items[pushed]?.moved ? {side} : {})
     }
   }
   const [a, b] = side === 'before' ? [tokens.map(({token}) => token), tokenize(other)] : [tokenize(other), tokens.map(({token}) => token)]

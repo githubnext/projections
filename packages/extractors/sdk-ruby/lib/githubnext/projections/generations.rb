@@ -58,9 +58,13 @@ module GitHubNext
       end
     end
 
-    # `sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes.
+    # `sha256:` and the lowercase hex SHA-256 of `text`'s UTF-8 bytes; text that isn't valid UTF-8 is refused, as
+    # canonical JSON refuses it.
     def self.sha256(text)
-      "sha256:#{Digest::SHA256.hexdigest(text.encode(Encoding::UTF_8))}"
+      utf8 = text.encode(Encoding::UTF_8)
+      raise EncodingError, "Basis text is UTF-8, and #{text.inspect} isn't" unless utf8.valid_encoding?
+
+      "sha256:#{Digest::SHA256.hexdigest(utf8)}"
     end
 
     # A basis from what a value was generated from, `parts` by name: each part hashed (a string as its UTF-8 bytes,

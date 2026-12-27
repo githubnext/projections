@@ -291,8 +291,9 @@ pub fn needs(directory: &Path) -> Needs {
         if let Some(pin) = pin {
             dependency.version.clone_from(&pin.version);
             // Helm builds from where the lock says, so that is what fetching and the repository's bounds are about; an
-            // alias (`@stable`) it still resolves by its name, so that stays.
-            if !pin.repository.is_empty() && dependency.fetchable() {
+            // alias (`@stable`) it still resolves by its name, so that stays. One this reads none for (written through a
+            // YAML merge key, say) is where the lock says too.
+            if !pin.repository.is_empty() && (dependency.repository.is_empty() || dependency.fetchable()) {
                 dependency.repository.clone_from(&pin.repository);
             }
         }
@@ -491,6 +492,16 @@ mod tests {
             "{:?}",
             needs.listed
         );
+    }
+
+    #[test]
+    fn a_dependency_whose_repository_isnt_read_is_fetched_from_where_its_lock_says() {
+        // `<<: *remote` gives it its repository, which isn't read: the lock's still tells that building fetches it.
+        let chart = "apiVersion: v2\nname: a\ndependencies:\n  - {name: redis, version: 1.0.0, <<: {repository: \"oci://registry.example/charts\"}}\n";
+        let lock = "dependencies:\n  - {name: redis, version: 1.0.0, repository: \"oci://registry.example/charts\"}\n";
+        let needs = needs(&chart_of(&[("Chart.yaml", chart), ("Chart.lock", lock)]).0);
+        assert_eq!(needs.listed[0].repository, "oci://registry.example/charts");
+        assert!(needs.listed[0].remote());
     }
 
     #[test]

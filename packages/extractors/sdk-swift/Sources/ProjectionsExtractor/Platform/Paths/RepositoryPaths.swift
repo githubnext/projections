@@ -112,21 +112,6 @@ public enum RepositoryPaths {
         return cursor
     }
 
-    /// Whether `error`, from reading a path's attributes, says nothing is there: no such file, or a parent that's missing.
-    private static func isMissing(_ error: any Error) -> Bool {
-        let error = error as NSError
-        if error.domain == NSCocoaErrorDomain, error.code == NSFileReadNoSuchFileError {
-            return true
-        }
-        let underlying = (error.userInfo[NSUnderlyingErrorKey] as? NSError) ?? error
-        return underlying.domain == NSPOSIXErrorDomain
-            && (underlying.code == Int(ENOENT) || underlying.code == Int(ENOTDIR))
-    }
-
-    private static func isLink(_ path: String) -> Bool {
-        (try? FileManager.default.destinationOfSymbolicLink(atPath: path)) != nil
-    }
-
     /// The bytes of the regular file `relative` (repository-relative) under `root`, at most `maxBytes`, never through a
     /// symlink at any component below `root`, even one swapped in after the path was checked: each directory is opened
     /// relative to the one before it with `O_NOFOLLOW`. Windows has no such call in Foundation, so there a read from a

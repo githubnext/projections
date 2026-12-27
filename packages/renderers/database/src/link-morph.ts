@@ -20,6 +20,7 @@ import {
   isGrown,
   lerpPoint,
   padSlots,
+  routeRadius,
   type MorphSlot,
 } from '@githubnext/projections-renderer-kit'
 import {lerp} from './fading.js'
@@ -136,19 +137,34 @@ function grownRuns(morph: LinkMorph, shape: LinkShape, own: readonly Slot[]): Gr
 const bendRoom = (along: number) => along - Math.min(growingStub, along / growingStubParts)
 
 /**
+ * The most a growing S shifts across in `room` along the axis, on its way to shifting `across` in `full`: what its
+ * bends of the kit's one radius make there (`briefHeldShift`) until the room holds two full turns, then on from those
+ * two turns' shift in proportion to the room it has gained since, so it reaches `across` at full room. Rising with
+ * the room alone, it never steps: a cap lifted at once where the room first holds two turns would let the S jump to
+ * its proportional shift in one frame.
+ */
+function heldShift(room: number, full: number, across: number): number {
+  const brief = briefHeldShift(room)
+  const turns = 2 * routeRadius
+  if (Number.isFinite(brief) || across <= turns || full <= turns) return brief
+  return turns + ((across - turns) * Math.min(room - turns, full - turns)) / (full - turns)
+}
+
+/**
  * How far crossings growing out of an end have moved across, as a share of their full offset, when they are `share`
  * of the way out along the axis: not at all until each S growing with them has room to bend, so none is ever drawn
  * in less room than an S needs, then in proportion to that room, and never further than each S's bends of the kit's
- * one radius make in the room it has yet (`briefHeldShift`), so a growing S is drawn with standard bends throughout.
+ * one radius make in the room it has yet (`heldShift`), so a growing S is drawn with standard bends throughout.
  */
 function rise(share: number, runs: readonly GrownRun[]): number {
   const room = Math.min(...runs.map(run => run.room))
   const proportional =
     !runs.length || room <= growingBendRoom ? share : Math.max(0, Math.min(1, (share * room - growingBendRoom) / (room - growingBendRoom)))
   // Each S's shift so far over the shift it makes at full room: at most 1, so the S grown out reaches its own drawing.
-  const held = runs.map(({room: full, across}) =>
-    across > 0 ? briefHeldShift(bendRoom(share * full)) / Math.min(across, briefHeldShift(bendRoom(full))) : Infinity,
-  )
+  const held = runs.map(({room: full, across}) => {
+    const most = bendRoom(full)
+    return across > 0 ? heldShift(bendRoom(share * full), most, across) / Math.min(across, heldShift(most, most, across)) : Infinity
+  })
   return Math.min(proportional, ...held)
 }
 

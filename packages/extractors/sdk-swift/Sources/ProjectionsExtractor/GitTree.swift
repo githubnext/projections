@@ -95,13 +95,14 @@ struct GitTree: Sendable {
         process.standardInput = FileHandle.nullDevice
         let output = Pipe()
         process.standardOutput = output
+        let ended = ProcessExit(process)
         do {
             try process.run()
         } catch {
             throw ProtocolError("Could not start git, which reading the revision needs")
         }
         let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        ended.wait()
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             throw ProtocolError("git exited with exit code \(process.terminationStatus)")
         }

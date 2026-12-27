@@ -68,6 +68,7 @@ enum ToolRunner {
         process.standardInput = stdin
         process.standardOutput = stdout
         process.standardError = stderr
+        let ended = ProcessExit(process)
         do {
             try process.run()
         } catch {
@@ -94,7 +95,7 @@ enum ToolRunner {
             tail.store(ToolRunner.tail(stderr.fileHandleForReading, maximum: Contract.maxStderr))
         }
         pipes.wait()
-        process.waitUntilExit()
+        ended.wait()
         try? stdout.fileHandleForReading.close()
         try? stderr.fileHandleForReading.close()
         let (output, count) = written.taken()

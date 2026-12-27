@@ -47,7 +47,15 @@ extension Request {
             try self.requireTrust()
         }
         var environment = toolEnvironment(try grantedVariables)
-        environment.merge(command.environment) { _, own in own }
+        for (name, value) in command.environment {
+            // Windows reads names in any case, so the command's own replaces an inherited `PATH` it names `Path`.
+            if ToolPath.windows {
+                for inherited in environment.keys where inherited.lowercased() == name.lowercased() {
+                    environment[inherited] = nil
+                }
+            }
+            environment[name] = value
+        }
         let extraction = maxToolOutput
         // The command's own cap, when it is lower than the extraction's and so the limit the tool is held to.
         let capped = command.maxStandardOutput.map { $0 < extraction } ?? false

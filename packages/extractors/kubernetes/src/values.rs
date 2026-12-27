@@ -74,11 +74,14 @@ pub fn values(object: &Object) -> Map<String, Value> {
                 }
             }
             "data" if config_map && value.as_object().is_some_and(|data| !data.is_empty()) => {
+                // `{name: DB_PASSWORD, value: …}`: the value is what its name says, as [`field`] reads it.
+                let named = value.get("name").and_then(Value::as_str);
                 for (name, value) in value.as_object().into_iter().flatten() {
+                    let said = if name == "value" { named.unwrap_or(name) } else { name };
                     match value.as_str().and_then(|text| embedded(name, text)) {
                         // What order means in a program's configuration is the program's to say.
-                        Some(configuration) => field(&join(key, name), name, &configuration, Ordered(true), &mut out),
-                        None => field(&join(key, name), name, value, ordered, &mut out),
+                        Some(configuration) => field(&join(key, name), said, &configuration, Ordered(true), &mut out),
+                        None => field(&join(key, name), said, value, ordered, &mut out),
                     }
                 }
             }
@@ -505,5 +508,12 @@ mod tests {
         assert!(one.starts_with("(2 lines, sha256 ") && !one.contains("hunter2"), "{one}");
         assert_ne!(config("a = 2\npassword = hunter2\n")["data[app.ini]"], json!(one));
         assert_eq!(config("a = 1")["data[app.ini]"], "a = 1");
+    }
+
+    #[test]
+    fn a_config_maps_value_is_what_its_name_entry_says() {
+        let data = json!({"name": "DB_PASSWORD", "value": "hunter2"});
+        let config = read(json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "c"}, "data": data}));
+        assert_eq!(config["data.value"], SENSITIVE);
     }
 }

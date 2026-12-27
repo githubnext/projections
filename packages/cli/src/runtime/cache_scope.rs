@@ -75,7 +75,7 @@ impl Runner {
 
     /// The Java extractor SDK's jar ([`crate::java::jar_in`]), unpacked in this runner's cache, when a custom
     /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]), or the failure that says this
-    /// CLI was built without it. Interim, `.decisions/0087-java-sdk-bundled-until-maven-central.md`.
+    /// CLI was built without it. Interim, `.decisions/0087-sdks-bundled-until-their-registry-publishes.md`.
     pub(super) fn java_sdk(&self, custom: bool, argv: &[String]) -> anyhow::Result<Option<PathBuf>> {
         use anyhow::Context as _;
         if !custom || !crate::java::takes_class_path(argv) {

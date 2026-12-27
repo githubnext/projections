@@ -1,5 +1,5 @@
 //! Interim, until the Java extractor SDK publishes to Maven Central
-//! (`.decisions/0087-java-sdk-bundled-until-maven-central.md`): the Java extractor SDK's jar
+//! (`.decisions/0087-sdks-bundled-until-their-registry-publishes.md`): the Java extractor SDK's jar
 //! (`packages/extractors/sdk-java/extractor`), which lets a Java extractor read its request and write its extraction
 //! without handling the protocol's JSON. A distribution embeds it (`helpers/java-sdk`, packed by
 //! `packages/extractors/sdk-java/scripts/publish.mjs`) and unpacks it into the per-user cache on first use; a source
@@ -86,17 +86,21 @@ enum Placement {
 
 /// Where `argv`'s class path is, or `None` when it takes none of the runner's: its program isn't the bare name
 /// `java` (a path to a JDK's `java` runs as written), or it runs a jar (`-jar`, whose manifest names its class path)
-/// or a module (`-m`). The launcher's options end at the main class or source file; what follows is its arguments.
+/// or a module (`-m`). The launcher's options end at the main class or source file, and what follows is its
+/// arguments; of several class path options, the last is the one `java` uses.
 fn placement(argv: &[String]) -> Option<Placement> {
     if argv.first().is_none_or(|program| program != "java") {
         return None;
     }
+    let mut found = Placement::New;
     let mut index = 1;
     while let Some(argument) = argv.get(index).map(String::as_str) {
         if matches!(argument, "-cp" | "-classpath" | "--class-path") {
-            return Some(Placement::Value(index + 1));
+            found = Placement::Value(index + 1);
+            index += 2;
         } else if argument.starts_with("--class-path=") {
-            return Some(Placement::Inline(index));
+            found = Placement::Inline(index);
+            index += 1;
         } else if matches!(argument, "-jar" | "-m" | "--module") || argument.starts_with("--module=") {
             return None;
         } else if VALUED.contains(&argument) {
@@ -107,7 +111,7 @@ fn placement(argv: &[String]) -> Option<Placement> {
             break;
         }
     }
-    Some(Placement::New)
+    Some(found)
 }
 
 /// Whether `argv` runs with a class path the runner adds the jar to ([`class_path`]).
@@ -117,14 +121,12 @@ pub fn takes_class_path(argv: &[String]) -> bool {
 
 /// `argv` with `jar` on its class path, joined with `separator`: last on the class path it names, else on
 /// `inherited` (the `CLASSPATH` its environment passes, which a class path option would replace), in a class path
-/// option after `java`. Any other argv (see [`takes_class_path`]) as it is.
+/// option after `java`. A class path that is absent or empty is the current directory to `java`, so `.` stays before
+/// the jar. Any other argv (see [`takes_class_path`]) as it is.
 pub fn class_path(argv: &[String], jar: &str, separator: char, inherited: Option<&str>) -> Vec<String> {
     let appended = |existing: &str| {
-        if existing.is_empty() {
-            jar.to_owned()
-        } else {
-            format!("{existing}{separator}{jar}")
-        }
+        let existing = if existing.is_empty() { "." } else { existing };
+        format!("{existing}{separator}{jar}")
     };
     let mut argv = argv.to_vec();
     match placement(&argv) {
@@ -166,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_java_gets_the_jar_on_a_class_path_of_its_own() {
+    fn a_bare_java_gets_the_jar_on_a_class_path_of_its_own_after_the_current_directory() {
         assert_eq!(
             class_path(
                 &argv(&["java", "--enable-native-access=ALL-UNNAMED", "p/Extract.java", "-cp", "x"]),
@@ -177,29 +179,32 @@ mod tests {
             argv(&[
                 "java",
                 "-cp",
-                "/cache/sdk.jar",
+                ".:/cache/sdk.jar",
                 "--enable-native-access=ALL-UNNAMED",
                 "p/Extract.java",
                 "-cp",
                 "x"
             ]),
-            "the program's own arguments, after its source file, are left alone"
+            "the class path java searches without one, then the jar; the program's own arguments are left alone"
         );
         assert_eq!(
             class_path(&argv(&["java", "Extract.java"]), "/sdk.jar", ';', Some("C:\\lib\\a.jar")),
             argv(&["java", "-cp", "C:\\lib\\a.jar;/sdk.jar", "Extract.java"]),
             "a CLASSPATH the environment passes stays first"
         );
+        assert_eq!(
+            class_path(&argv(&["java", "Main"]), "/sdk.jar", ':', Some("")),
+            argv(&["java", "-cp", ".:/sdk.jar", "Main"])
+        );
     }
 
     #[test]
-    fn a_class_path_the_command_names_comes_first() {
-        for (option, written) in [("-cp", "lib/own.jar"), ("-classpath", "lib/own.jar"), ("--class-path", "")] {
-            let expected = if written.is_empty() {
-                "/sdk.jar".to_owned()
-            } else {
-                format!("{written}:/sdk.jar")
-            };
+    fn the_class_path_the_command_names_comes_first() {
+        for (option, written, expected) in [
+            ("-cp", "lib/own.jar", "lib/own.jar:/sdk.jar"),
+            ("-classpath", "lib/own.jar", "lib/own.jar:/sdk.jar"),
+            ("--class-path", "", ".:/sdk.jar"),
+        ] {
             assert_eq!(
                 class_path(
                     &argv(&["java", "--add-modules", "jdk.incubator.vector", option, written, "Extract.java"]),
@@ -207,19 +212,17 @@ mod tests {
                     ':',
                     Some("ignored")
                 ),
-                argv(&[
-                    "java",
-                    "--add-modules",
-                    "jdk.incubator.vector",
-                    option,
-                    expected.as_str(),
-                    "Extract.java"
-                ])
+                argv(&["java", "--add-modules", "jdk.incubator.vector", option, expected, "Extract.java"])
             );
         }
         assert_eq!(
             class_path(&argv(&["java", "--class-path=a.jar", "Main"]), "/sdk.jar", ':', None),
             argv(&["java", "--class-path=a.jar:/sdk.jar", "Main"])
+        );
+        assert_eq!(
+            class_path(&argv(&["java", "-cp", "a", "-cp", "b", "Main"]), "/sdk.jar", ':', None),
+            argv(&["java", "-cp", "a", "-cp", "b:/sdk.jar", "Main"]),
+            "java uses the last class path option"
         );
     }
 
@@ -227,6 +230,7 @@ mod tests {
     fn jars_modules_and_other_programs_run_as_written() {
         for written in [
             argv(&["java", "-jar", "extractor.jar"]),
+            argv(&["java", "-cp", "a", "-jar", "extractor.jar"]),
             argv(&["java", "-Xmx1g", "-m", "app/app.Main"]),
             argv(&["java", "--module=app/app.Main"]),
             argv(&["/opt/jdk/bin/java", "Extract.java"]),

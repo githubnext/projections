@@ -368,7 +368,7 @@ mod tests {
         let mount = format!("type=bind,src={},dst={},readonly", jar.display(), crate::java::CONTAINER_JAR);
         assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
         assert!(
-            argv.ends_with(&["image", "java", "-cp", crate::java::CONTAINER_JAR, "Extract.java"].map(str::to_owned)),
+            argv.ends_with(&["image", "java", "-cp", &format!(".:{}", crate::java::CONTAINER_JAR), "Extract.java"].map(str::to_owned)),
             "{argv:?}"
         );
     }

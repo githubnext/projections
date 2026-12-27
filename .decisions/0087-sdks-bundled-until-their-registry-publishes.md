@@ -1,6 +1,6 @@
 ---
 id: '0087'
-title: "Interim: the CLI bundles the Java extractor SDK's jar for custom Java extractors, until it publishes to Maven Central"
+title: "Interim: the CLI bundles each extractor SDK for custom extractors until its registry or mirror publishes it"
 status: accepted
 date: 2026-12-26
 kind: decision
@@ -13,7 +13,15 @@ keywords:
   - Java
   - Java SDK
   - Java extractor SDK
+  - extractor SDK
+  - SDKs
+  - registry
+  - mirror
   - Maven Central
+  - PyPI
+  - Python SDK
+  - PYTHONPATH
+  - Swift SDK
   - jar
   - projections-extractor
   - class path
@@ -26,6 +34,7 @@ keywords:
   - helpers/java-sdk
 paths:
   - "packages/cli/src/java.rs"
+  - "packages/cli/src/python.rs"
   - "packages/cli/templates/Extract.java"
   - "packages/extractors/sdk-java/scripts/publish.mjs"
   - "packages/cli/build.rs"
@@ -38,9 +47,22 @@ links:
   - docs/design/proposals/extractor-sdks.md
 ---
 
-# Interim: the CLI bundles the Java extractor SDK's jar for custom Java extractors, until it publishes to Maven Central
+# Interim: the CLI bundles each extractor SDK for custom extractors until its registry or mirror publishes it
 
 ## Decision
+
+Until an extractor SDK publishes to its ecosystem's registry (or, for Swift, a
+package mirror), the CLI bundles that SDK and the runner gives it to a custom
+extractor in that language, as the language finds a dependency: a team's
+repository holds only its own source, never a copy of the SDK. A starter
+(`init --language`) is written to use the bundled SDK, and moves to an ordinary
+dependency on the registry's package once it publishes; then the CLI stops
+bundling it. A copy of the SDK the extractor's own environment provides always
+comes first.
+
+This record covers each such SDK; one added later adds its own section below.
+
+### Java
 
 Until the Java extractor SDK
 (`com.githubnext.projections:projections-extractor`) publishes to Maven Central,
@@ -48,18 +70,22 @@ the CLI embeds its jar (`helpers/java-sdk`, packed by
 `packages/extractors/sdk-java/scripts/publish.mjs`), and the runner puts it on
 the class path of a custom extractor whose command starts with the bare name
 `java`: last on the class path the command names (`-cp`, `-classpath`,
-`--class-path`), else after the `CLASSPATH` its environment passes, in a `-cp`
-of its own. A command that runs a jar (`-jar`) or a module (`-m`) runs as
-written. The Python and Node SDKs are already bundled for custom extractors the
-same way.
+`--class-path`; the last, if several), else after the `CLASSPATH` its
+environment passes, or the current directory that `java` searches without one,
+in a `-cp` of its own. A command that runs a jar (`-jar`) or a module (`-m`)
+runs as written.
 
 `projections init --language java` writes only the team's own source: one
 `Extract.java` that Java's source launcher runs (Java 17 or newer, no build
 step), with nothing of the SDK in the repository.
 
-This ends when the SDK publishes to Maven Central: the starter then declares the
-SDK as an ordinary Maven dependency of the team's build, the CLI stops embedding
-the jar, and the runner stops adding it.
+### Python
+
+Until `githubnext-projections` publishes to PyPI, the CLI embeds the
+`projections` module (`packages/cli/python/projections`) and the runner puts it
+on a custom extractor's `PYTHONPATH`, behind any `projections` its environment
+installed, and records among the extraction's limitations that the bundled copy
+ran. This record names that existing bundling as interim too.
 
 ## Why
 
@@ -67,9 +93,9 @@ the jar, and the runner stops adding it.
   #1806 first did, would leave a binary in every team's repository that outlives
   the interim: each would have to find and remove it when the starter moves to a
   Maven Central dependency. A jar the CLI bundles leaves with the CLI.
-- **The same as the other SDKs.** A custom Python or Node extractor already runs
+- **One rule for every SDK.** A custom Python or Node extractor already runs
   with the SDK the CLI bundles when nothing installed provides it; Java's class
-  path is its search path.
+  path is its search path, and each language that follows uses its own.
 - **Release builds already have a JDK.** `spring-di`'s program
   ([0063](0063-java-extractors-bundled-until-maven-central.md)) needs one to
   build, so packing the SDK's jar adds no new tool to a release, only a newer
@@ -86,15 +112,17 @@ the jar, and the runner stops adding it.
   team that builds its extractor against a pinned SDK runs with that one.
 - The bundled jar's version is the CLI's, so a comparison's two sides run with
   the same SDK, whatever revision supplied the definition.
-- The bridge stays thin and marked interim in code (`packages/cli/src/java.rs`,
-  the CLI's `helpers/java-sdk`, `publish.mjs`'s `publishJavaSdk`), so it can be
-  deleted at the switch.
+- Each bundling stays thin and marked interim in code (for Java,
+  `packages/cli/src/java.rs`, the CLI's `helpers/java-sdk` and `publish.mjs`'s
+  `publishJavaSdk`), so it can be deleted when its SDK publishes.
 
 ## Rejected alternatives
 
-- Committing the jar beside the starter (`lib/`): every team keeps a binary in
-  its repository that it must remove after the interim, and a repository that
-  ignores `*.jar` or `lib/` drops it silently.
+- Committing the SDK beside the starter (Java's jar in `lib/`): every team keeps
+  a copy in its repository that it must remove after the interim, and a
+  repository that ignores `*.jar` or `lib/` drops it silently.
+- A record per SDK: the rule and its end are the same for each, so one record
+  keeps them from drifting apart.
 - Having `init` download the jar from the release: `init` makes no network
   requests ([0040](0040-no-surprise-network-use.md)), and the jar would still be
   committed.

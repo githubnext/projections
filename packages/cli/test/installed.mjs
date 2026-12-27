@@ -291,7 +291,7 @@ try {
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(javaPrograms, "The executable must embed the Java built-ins' programs")
   if (javaPrograms) assert.deepEqual((await readdir(javaPrograms)).toSorted(), javaProgramFiles)
   // The Java extractor SDK's jar, which the runner puts on a custom Java extractor's class path (interim,
-  // .decisions/0087-java-sdk-bundled-until-maven-central.md).
+  // .decisions/0087-sdks-bundled-until-their-registry-publishes.md).
   const javaSdk = (await readdir(helperSets))
     .filter(name => !name.startsWith('.'))
     .map(name => path.join(helperSets, name, 'helpers/java-sdk'))

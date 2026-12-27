@@ -225,7 +225,9 @@ try {
   }
   const cached = async () => {
     const helpers = path.join(expectedCache, 'helpers')
-    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.'))
+    // The full helper set holds a `helpers` directory; the SDKs a custom extractor runs with (the Java SDK's jar for the
+    // Java starter) unpack into sets of their own beside it.
+    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.') && existsSync(path.join(helpers, name, 'helpers')))
     assert.equal(entries.length, 1, `Expected one unpacked helper set in ${helpers}: ${entries}`)
     return path.join(helpers, entries[0], 'helpers')
   }

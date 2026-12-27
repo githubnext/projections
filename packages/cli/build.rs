@@ -150,7 +150,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-sdk",
             "../extractors/sdk-java/extractor/publish",
-            // Interim, until the Java extractor SDK publishes to Maven Central (.decisions/0087-java-sdk-bundled-until-maven-central.md).
+            // Interim, until the Java extractor SDK publishes to Maven Central (.decisions/0087-sdks-bundled-until-their-registry-publishes.md).
             "The Java extractor SDK's jar, which a custom Java extractor runs with (node packages/extractors/sdk-java/scripts/publish.mjs, with a JDK 22 or newer)",
         ),
         (

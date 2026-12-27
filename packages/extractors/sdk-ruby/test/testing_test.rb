@@ -78,7 +78,7 @@ class TestingTest < Minitest::Test
 
   def test_a_fixture_request_lists_the_fixtures_files
     Dir.mktmpdir do |directory|
-      File.write(File.join(directory, "Gemfile"), "")
+      File.binwrite(File.join(directory, "Gemfile"), "")
       request = Testing.fixture_request(directory, inputs: {app: "web"})
 
       assert_equal ["Gemfile"], request.files

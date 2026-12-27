@@ -16,8 +16,8 @@ class GitObjectsTest < Minitest::Test
   def test_a_commit_given_as_git_objects_is_listed_and_read_from_its_tree
     Dir.mktmpdir do |directory|
       FileUtils.mkdir_p(File.join(directory, "config"))
-      File.write(File.join(directory, "config/routes.rb"), "Rails.application.routes.draw {}\n")
-      File.write(File.join(directory, "Gemfile"), "gem 'rails'\n")
+      File.binwrite(File.join(directory, "config/routes.rb"), "Rails.application.routes.draw {}\n")
+      File.binwrite(File.join(directory, "Gemfile"), "gem 'rails'\n")
       File.symlink("Gemfile", File.join(directory, "Gemfile.link")) unless Gem.win_platform?
       git(directory, "init", "-q")
       git(directory, "add", "-A")

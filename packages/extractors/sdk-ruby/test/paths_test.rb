@@ -8,10 +8,10 @@ class PathsTest < Minitest::Test
   def setup
     @root = Dir.mktmpdir
     FileUtils.mkdir_p(File.join(@root, "app/models"))
-    File.write(File.join(@root, "app/models/user.rb"), "class User; end\n")
+    File.binwrite(File.join(@root, "app/models/user.rb"), "class User; end\n")
     File.binwrite(File.join(@root, "latin1.txt"), "caf\xE9".b)
     @outside = Dir.mktmpdir
-    File.write(File.join(@outside, "secret.rb"), "s3cr3t")
+    File.binwrite(File.join(@outside, "secret.rb"), "s3cr3t")
   end
 
   def teardown
@@ -56,7 +56,7 @@ class PathsTest < Minitest::Test
   def test_a_directory_swapped_for_a_link_after_the_check_is_not_followed
     skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
     FileUtils.mkdir_p(File.join(@root, "swapped"))
-    File.write(File.join(@root, "swapped/secret.rb"), "own")
+    File.binwrite(File.join(@root, "swapped/secret.rb"), "own")
     FileUtils.remove_entry(File.join(@root, "swapped"))
     File.symlink(@outside, File.join(@root, "swapped"))
 
@@ -80,7 +80,7 @@ class PathsTest < Minitest::Test
     assert_equal "The extractor read app/models/user.rb, outside its declared scope (lib); declare it in the " \
                  "definition's scope", error.message
     listed = File.join(Dir.mktmpdir, "files.json")
-    File.write(listed, '["latin1.txt"]')
+    File.binwrite(listed, '["latin1.txt"]')
     error = assert_raises(Projections::ExtractorInputError) do
       request(repository: {"files" => {"file" => listed}}).read_text("app/models/user.rb")
     end

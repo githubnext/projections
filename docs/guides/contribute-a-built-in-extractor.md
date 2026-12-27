@@ -214,9 +214,9 @@ The rules for each part:
   [`dotnet-support`](../../packages/extractors/dotnet-support/README.md). Reuse
   the existing support crate for your ecosystem, when it has one, rather than
   adding a second one. A built-in for a language-neutral format, such as a
-  configuration format or a lockfile, reads files without a toolchain and keeps
-  its core in Rust; a built-in for a code ecosystem is written in that
-  ecosystem's language
+  configuration format or a lockfile, keeps its core in Rust, even when it runs
+  that format's own tool (`terraform-infrastructure` can run `terraform`); a
+  built-in for a code ecosystem is written in that ecosystem's language
   ([Ruby, Elixir, PHP and Swift](#ruby-elixir-php-and-swift)).
 - **Helpers ship inside the executable.** They use only the ecosystem's standard
   library and the project's own installed packages, and never download anything

@@ -1,9 +1,4 @@
 {
-  ".github/projections/built-ins/rows.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   ".github/projections/built-ins/sources.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 1
@@ -305,10 +300,10 @@
   },
   "packages/extractors/typescript-support/test/collectors-typescript.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 6
+      "count": 5
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/extractors/typescript-support/test/nestjs.test.ts": {
@@ -2909,9 +2904,6 @@
   "packages/renderers/file-packing/src/labels.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/file-packing/src/pack/arrange.ts": {
@@ -3416,7 +3408,7 @@
   },
   "packages/renderers/kit/src/diff/lines.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/kit/src/diff/model.ts": {
@@ -3522,11 +3514,6 @@
     }
   },
   "packages/renderers/kit/src/graph-canvas/edges.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/renderers/kit/src/graph-canvas/relationship-fields.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }
@@ -4077,7 +4064,7 @@
       "count": 5
     },
     "ternaries/no-returned-after-if": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/renderers/kit/src/svg-status.ts": {
@@ -4264,11 +4251,6 @@
     }
   },
   "packages/renderers/sdk/src/protocol/controls/message.ts": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
-  "packages/renderers/sdk/src/protocol/declared-nouns.ts": {
     "ternaries/no-returned-after-if": {
       "count": 1
     }

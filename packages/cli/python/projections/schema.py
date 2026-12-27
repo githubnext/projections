@@ -25,6 +25,10 @@ Request = TypedDict(
         # examined revision; never its extractions, which must not depend on what it holds. Absent for built-in
         # extractors and under container isolation.
         "cache": "ExtractorCache",
+        # Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which
+        # is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+        # it.
+        "result": "ResultFile",
     },
     total=False,
 )
@@ -82,6 +86,10 @@ Repository = TypedDict(
         # within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in
         # `git-objects` mode, where the Git tree is the list.
         "files": "FileList",
+        # A copy of the revision's files with no links in it, for an extractor whose definition declares
+        # `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to
+        # refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+        "linkFree": "LinkFreeCopy",
     },
     total=False,
 )
@@ -131,6 +139,21 @@ FileList = TypedDict(
     total=False,
 )
 
+# A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree`
+# for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools
+# still run in `root`. Absent otherwise, and in `git-objects` mode.
+# Required: root.
+LinkFreeCopy = TypedDict(
+    "LinkFreeCopy",
+    {
+        # A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and
+        # `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every
+        # symlink, junction, other reparse point and special file is left out.
+        "root": str,
+    },
+    total=False,
+)
+
 # Whether the run is trusted and may use the network.
 # Required: trusted, network.
 Capabilities = TypedDict(
@@ -171,6 +194,22 @@ ExtractorCache = TypedDict(
     total=False,
 )
 
+# Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+# only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+# Required: file, maxBytes.
+ResultFile = TypedDict(
+    "ResultFile",
+    {
+        # The absolute path of the file to publish the result to, in a private directory the runner made for this run:
+        # write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts.
+        "file": str,
+        # The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure
+        # report with the shared `resultTooLarge` message instead and exit 1.
+        "maxBytes": int,
+    },
+    total=False,
+)
+
 # One aspect of the code at one revision, as produced by an extractor on stdout.
 # Required: protocolVersion, schema, entities, relationships.
 Extraction = TypedDict(
@@ -191,6 +230,10 @@ Extraction = TypedDict(
         # Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of
         # the digest.
         "volatile": list["Volatile"],
+        # Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the
+        # structured fields a comparison judges: a difference in one is never a change when it is presentation for both
+        # versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.
+        "presentation": list["Presentation"],
         # Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
         # extraction describes the revision without them, so a comparison shows their contents as added or removed, with
         # a notice. Part of the digest.
@@ -366,6 +409,27 @@ Tolerance = TypedDict(
     total=False,
 )
 
+# A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+# declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+# fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+# presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still shown,
+# validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for display
+# concerns; when unsure, model it as structured data.
+# Required: field.
+Presentation = TypedDict(
+    "Presentation",
+    {
+        # Defaults to `entities`.
+        "collection": Literal["entities", "relationships"],
+        # The kinds it applies to; absent for every kind.
+        "kinds": list[str],
+        # A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the
+        # schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+        "field": str,
+    },
+    total=False,
+)
+
 # Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined
 # revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision
 # predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not
@@ -380,6 +444,11 @@ ApiExportData = TypedDict(
         "signature": str,
         # The facts compatibility rules read about the declaration, in terms every ecosystem shares.
         "contract": "ApiContract",
+        # The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a
+        # declaration with a written form always has), each pointing into `contract` at the structure it writes: each
+        # structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation: a
+        # difference in it is never a change.
+        "written": list["ApiWrittenFragment"],
     },
     total=False,
 )
@@ -518,7 +587,8 @@ ApiSignature = TypedDict(
     total=False,
 )
 
-# A parameter, in position order.
+# A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by
+# name.
 # Required: name, type, optional, variadic, passing.
 ApiParameter = TypedDict(
     "ApiParameter",
@@ -569,6 +639,26 @@ ApiSupertype = TypedDict(
         "relation": Literal["extends", "implements"],
         # The type, as the language writes it.
         "type": str,
+    },
+    total=False,
+)
+
+# One fragment of a declaration as its language writes it.
+# Required: text.
+ApiWrittenFragment = TypedDict(
+    "ApiWrittenFragment",
+    {
+        # Its text, never empty.
+        "text": str,
+        # The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`,
+        # `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`,
+        # `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer
+        # prefixes it. Absent: none.
+        "of": str,
+        # What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver`
+        # the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a
+        # `separator` between two siblings of its structure. Absent: other text.
+        "kind": Literal["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"],
     },
     total=False,
 )

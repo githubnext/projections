@@ -168,7 +168,7 @@ checks the rest. When the extractor checked its subject (`request.subjectExists(
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -179,6 +179,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -199,6 +200,7 @@ What an extraction holds, for `extraction()` and `result()`.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `readonly protocolVersion?: Extraction["protocolVersion"] \| undefined` | The protocol's version, as `extraction()` fills it in, so an extraction it built can be written as it is. |
 | `relationships` | `readonly relationships?: Items<Relationship> \| undefined` |  |
 | `schema` | `readonly schema?: Extraction["schema"] \| undefined` | The domain schema (default `graph/v0`). |
@@ -208,7 +210,7 @@ What an extraction holds, for `extraction()` and `result()`.
 ### `ExtractorRequest`
 
 ```ts
-interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; }, "projection" | "repository">
+interface ExtractorRequest extends Omit<{ cache?: { directory: string; }; capabilities: { network: boolean; trusted: boolean; }; generations?: { file: string; }; projection: { definition: { $schema?: string; comparator?: string | { builtin: "api-compatibility"; options?: Record<string, Json>; } | { file: string; options?: Record<string, Json>; sources?: string[]; } | { options?: { order?: { by: "dependents" | `data.${string}`; direction?: "ascending" | "descending"; }; }; }; configuration?: string[]; correspondence?: Record<string, string[]>; description?: string; execution?: { buildOutputs?: string[]; determinism?: "environmental" | "observed" | "pure"; environment?: string[]; maxEntities?: number; maxOutputBytes?: number; network?: boolean; prepare?: string[]; reproducibility?: "external" | "hermetic" | "local" | "pinned-toolchain" | "unknown"; scope?: string[]; timeoutMs?: number; }; extractor: string | { access?: "checkout" | "files"; command: string[]; linkFree?: ("linux" | "macos" | "windows")[]; sources?: string[]; }; id: string; inputs?: Record<string, Json>; presentation?: { changesOnly?: boolean; durationMs?: number; highlighting?: "animated" | "off" | "on"; kinds?: Record<string, { color?: "amber" | "blue" | "citron" | "cyan" | "danger" | "emerald" | "green" | "indigo" | "info" | "lime" | "neutral" | "orange" | "pink" | "purple" | "red" | "rose" | "sky" | "success" | "teal" | "violet" | "warning"; fields?: Record<string, { phrase?: string; }>; icon?: string; noun?: { plural: string; singular: string; }; }>; mode?: "animated" | "diff" | "side-by-side" | "swipe"; noun?: { plural: string; singular: string; }; rendererOptions?: Record<string, boolean | number | string | { field: string; icon?: string; unit: string; }[]>; versionAttributes?: string[]; }; relevance?: string[]; renderer: string | { bundle: string; sources?: string[]; } | { source: string; sources?: string[]; }; title?: string; tokens?: { estimator: string; family?: string; }; }; id: string; }; protocolVersion: 0; repository: { buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; linkFree?: { root: string; }; mode: "git-objects" | "in-place" | "materialized" | "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" | "working-tree"; ref: string; }; root?: string; scope?: string[]; }; result?: { file: string; maxBytes: number; }; }, "projection" | "repository">
 ```
 
 The document an extractor receives on stdin.
@@ -220,7 +222,8 @@ The document an extractor receives on stdin.
 | `generations` | `generations?: { file: string; }` |  |
 | `projection` | `projection: { definition: Definition; id: string }` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
-| `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
+| `repository` | `repository: Omit<{ buildOutputs?: string[]; checkout?: string; declaredScope?: string[]; files?: { file: string; }; git?: { directory: string; tree: string; }; linkFree?: { root: string; }; mode: "git-objects" \| "in-place" \| "materialized" \| "workspace"; project?: string; revision: { commit: string; dirty: boolean; kind: "commit" \| "working-tree"; ref: string; }; root?: string; scope?: string[]; }, "revision"> & { revision: Revision }` |  |
+| `result` | `result?: { file: string; maxBytes: number; }` |  |
 
 ### `fail`
 
@@ -289,6 +292,16 @@ type Json = ReadonlyArray<Json> | boolean | null | number | string | { readonly 
 ```
 
 JSON values, as an extraction holds them.
+
+### `log`
+
+```ts
+log(...args: Array<unknown>): void
+```
+
+Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+shown with the projection is `warn()`'s, which reports it in the extraction.
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -363,6 +376,16 @@ Immutable, ordered named stages.
 | `run` | `run(context: Context<Analysis, Step>): Promise<void>` | Runs each stage over `context`, in order, awaiting each, then draws the context's entries. A stage's failure rejects with `Stage "<name>" failed`, the stage's error as its `cause`. |
 | `stages` | `readonly stages: ReadonlyArray<Stage<Analysis, Step>>` | Its stages, in the order they run. |
 | `without` | `` without(name: `${string}/${string}`): Pipeline<Analysis, Step> `` | A new pipeline without the stage named `name`; throws when it has no such stage. |
+
+### `Presentation`
+
+```ts
+type Presentation = Presentation
+```
+
+A presentation declaration, one of an extraction's `presentation`: a top-level `data` field the extractor supplies in
+its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in it
+on a matched item is never a change when it is presentation for both versions.
 
 ### `PROTOCOL_VERSION`
 
@@ -460,7 +483,7 @@ protocol still work; `JSON.stringify(request)` writes the request as it came.
 result(fields?: ExtractionFields): Extraction
 ```
 
-Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
+Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
 is written as it is), with the warnings `warn()` reported
 beside it. Call it once, with everything. A value
 JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
@@ -723,6 +746,47 @@ warn(warning: Diagnostic | string): void
 Reports `warning` about the examined revision without failing: `result()` writes it beside the extraction, among
 its `warnings`, which the runner records with the saved extraction's limitations; it is also written to stderr. A
 string is a message without a location. At most {@link MAX_WARNINGS} are kept.
+
+### `Written`
+
+```ts
+class Written
+```
+
+A declaration's written form, built a fragment at a time, so `signature` and `fragments` (`data.written`) come from
+the same calls and always agree.
+
+| Member | Signature | Description |
+|---|---|---|
+| `constructor` | `new (): Written` |  |
+| `fragments` | `` readonly fragments: Array<Merge<Required<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }> & Optional<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }>>> `` | The fragments so far, in order: `data.written`. |
+| `push` | `push(text: string, { of, kind }?: { kind?: WrittenKind; of?: string }): Written` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind`. Empty text appends nothing. |
+| `signature` | `readonly signature: string` | The declaration's text: the fragments' texts joined, `data.signature`. |
+
+### `WrittenFragment`
+
+```ts
+type WrittenFragment = Merge<Required<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }> & Optional<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }>>
+```
+
+One fragment of a declaration's written form: its text, the `contract` structure it belongs to, and what it is.
+
+### `WrittenKind`
+
+```ts
+type WrittenKind = "keyword" | "label" | "literal" | "name" | "operator" | "parameter" | "receiver" | "separator" | "type"
+```
+
+What a written fragment is, lexically.
+
+### `writtenText`
+
+```ts
+writtenText(fragments: ReadonlyArray<Merge<Required<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }> & Optional<{ readonly kind: { readonly description: "What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text."; readonly type: "enum"; readonly values: readonly ["keyword", "name", "parameter", "label", "receiver", "type", "literal", "operator", "separator"] }; readonly of: { readonly description: "The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none."; readonly type: "string" }; readonly text: { readonly description: "Its text, never empty."; readonly required: true; readonly type: "string" } }>>>, of?: string): string
+```
+
+A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that
+belong to it (whose `of` is that pointer or one inside it).
 
 ## Options (`@githubnext/projections-sdk/extractor/options`)
 

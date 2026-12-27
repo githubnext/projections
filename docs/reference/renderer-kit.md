@@ -1177,8 +1177,12 @@ compactCard(text: CompactCardText): CompactCard
 A compact card (`GraphCanvasProps.compact`), the same in every layout: one line (`compactCardMetrics.height`), with no
 kind line and no status footer, since what it stands for has no change; as wide as its icon, its label in the text
 font and its expander need between its insets, rounded up to an even unit, but no wider than `max` (the widest graph
-card by default, rounded down to an even unit), its label then cut short with an ellipsis. It is laid out at this size
-(`GraphTransitionOptions.heights`, `widths`), so its relationships meet its border.
+card by default, rounded down to an even unit). A label longer than that wraps, by the wrap-before-truncating rule:
+between its words and after its dots and hyphens onto at most `titleLines` lines, on the balanced block
+`wrappedLabelRoom` gives it, the card growing `cardTextMetrics.labelLine` for each further line. Only a label that
+needs more is cut, keeping its end, on the widest card, and a word longer than a whole line is cut there with an
+ellipsis, as data text is (`wrapText`), never broken inside: the card's tooltip has the label whole. It is laid out at this size (`GraphTransitionOptions.heights`,
+`widths`), so its relationships meet its border.
 
 ### `CompactCard`
 
@@ -1186,12 +1190,13 @@ card by default, rounded down to an even unit), its label then cut short with an
 interface CompactCard
 ```
 
-A compact card's size, in card units, and its label as drawn: whole, or cut short to fit (see `compactCard`).
+A compact card's size, in card units, and its label as drawn: whole, or wrapped and cut short to fit (see `compactCard`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `height` | `height: number` | Its height, in card units: `compactCardMetrics.height`. |
-| `label` | `label: string` | Its label as drawn: whole, or cut short with an ellipsis. |
+| `height` | `height: number` | Its height, in card units: `compactCardMetrics.height`, and `cardTextMetrics.labelLine` more for each further line. |
+| `label` | `label: string` | Its label as drawn, its `lines` joined: whole, or cut short with an ellipsis. |
+| `lines` | `lines: Array<string>` | Its label's lines as drawn: one when it fits, else wrapped between its words (see `compactCard`). |
 | `width` | `width: number` | Its width, in card units: an even number. |
 
 ### `compactCardMetrics`
@@ -1812,10 +1817,11 @@ takes it in.
 ### `describeChange`
 
 ```ts
-describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): string
+describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): string; describeChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>): string
 ```
 
-A change in words for titles and accessible names: its label, or both for a renamed and changed row.
+A change in words for titles and accessible names: its label, or both for a renamed and changed row (`Renamed and
+modified`), in `messages` (the kit's English by default).
 
 ### `detailField`
 
@@ -2018,7 +2024,7 @@ One entity of a diff view: its row, its change and, when it is on both sides, wh
 | `before` | `before?: Entity` | The Before version; absent for an added entity. |
 | `change` | `change: ChangeClassification` | The row's change, from `classifyChange`. |
 | `entity` | `entity: Entity` | The version to draw: After when it exists, otherwise Before (a removed entity stays as it was). |
-| `fields` | `fields: Array<FieldChange>` | What differs between the two versions, label first, then `data` fields by name; empty unless both exist. |
+| `fields` | `fields: Array<FieldChange>` | What differs between the two versions, label first, then `data` fields by name; empty unless both exist. Presentation fields (`presentationFields`) are left out: a difference in one is never a change. |
 | `id` | `id: string` | The comparison's entity row ID, which the host selects by (`data-entity-id`). |
 | `row` | `row: EntityChange<Entity>` | The comparison's row, both versions included. |
 
@@ -2526,7 +2532,7 @@ that starts where the two differ), which `wrap-before-cut` passes by.
 ### `Extraction`
 
 ```ts
-interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
+interface Extraction extends Omit<{ entities: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; id: string; kind: string; label: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; }[]; metadata?: Record<string, Json>; missingInputs?: string[]; presence?: "absent" | "present"; presentation?: { collection?: "entities" | "relationships"; field: string; kinds?: string[]; }[]; protocolVersion: 0; relationships: { confidence?: "authoritative" | "derived" | "inferred"; data?: Record<string, Json>; evidence?: { kind: string; location?: { column?: number; line: number; }; source: string; }[]; from: string; id: string; kind: string; label?: string; labelFormat?: "code" | "text"; labelParts?: { format: "code" | "text"; text: string; }[]; previousIds?: string[]; to: string; }[]; schema: "api/v0" | "architecture/v0" | "dag/v0" | "database/v0" | "graph/v0" | "metrics/v0" | "treemap/v0"; vocabularies?: ("agentic-workflows/v0" | "aspire/v0" | "dependency-injection/v0" | "infrastructure/v0" | "runtime-policy/v0" | "scenarios/v0")[]; volatile?: { basis?: string; collection?: "entities" | "relationships"; generated?: true; kinds?: string[]; path: string; tolerance?: { absolute?: number; factor?: number; relative?: number; spread?: string; }; }[]; }, "entities" | "relationships">
 ```
 
 One aspect of the code at one revision, as an extractor writes it to stdout.
@@ -2537,6 +2543,7 @@ One aspect of the code at one revision, as an extractor writes it to stdout.
 | `metadata` | `metadata?: Record<string, Json>` |  |
 | `missingInputs` | `missingInputs?: Array<string>` |  |
 | `presence` | `presence?: "absent" \| "present"` |  |
+| `presentation` | `presentation?: Array<{ collection?: "entities" \| "relationships"; field: string; kinds?: string[]; }>` |  |
 | `protocolVersion` | `protocolVersion: 0` |  |
 | `relationships` | `relationships: Array<Relationship>` |  |
 | `schema` | `schema: "api/v0" \| "architecture/v0" \| "dag/v0" \| "database/v0" \| "graph/v0" \| "metrics/v0" \| "treemap/v0"` |  |
@@ -2612,7 +2619,7 @@ One field that differs between two versions of an entity (see `fieldChanges`); v
 ### `fieldChanges`
 
 ```ts
-fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { data?: ReadonlyArray<string>; fields?: ReadonlyArray<string> }): Array<FieldChange>
+fieldChanges(before: Entity | undefined, after: Entity | undefined, options?: { data?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; presentation?: ReadonlySet<string> }): Array<FieldChange>
 ```
 
 What differs between two versions of an entity: its label, kind and
@@ -2620,7 +2627,9 @@ confidence, then each `data` field (by name, so the order is stable), each
 with its `source`. Pass `fields` to compare only those, in that order: the
 entity's own fields by name, the rest `data` fields. Pass `data` instead to
 compare only those `data` fields, whatever their names, so a `data.label`
-is never read as the entity's label.
+is never read as the entity's label. Pass `presentation` (the pair's
+fields from `presentationFields`) to leave out `data` fields whose
+differences are never a change.
 
 ### `fieldLine`
 
@@ -2648,6 +2657,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 |---|---|---|
 | `after` | `after?: string \| undefined` | The After value as written (`formatValue`); `undefined` when only Before has the field, which it then shows as removed (see `fieldStatus`). |
 | `before` | `before?: string \| undefined` | The Before value as written (`formatValue`); `undefined` when only After has the field, which it then shows as added (see `fieldStatus`). |
+| `dataField` | `dataField?: string` | The `data` field a line shows, where its key doesn't say: one named like the item's own field (`fieldLines`' `label`, `kind` or `confidence`, `relationshipLines`' `data.label` or `data.kind`, which can also be one literally named `data.kind`), or the object field a leaf's path is within (`fieldLines`' `object`). |
 | `details` | `details?: ChangedDetails` | The paths within the field's value that changed (`changedDetails`), for two values too deep or long to draw: the line is then a summary that names them after `key` (`summaryText`: `payload details changed: [5].type`). |
 | `field` | `field?: string` | The field a summary line names, as written (`payload`, `methods.add.basis`): drawn in the code font before the line's words in `key` (`changed`), so the line reads `payload changed`. |
 | `key` | `key: string` | The field's name, or a leaf's path within an object field (`hardwareProfile.vmSize`, `ingress[0].from_port`). |
@@ -2660,7 +2670,7 @@ One field change as text, for drawing inline (see `ValueChange` and GraphCanvas 
 ### `fieldLines`
 
 ```ts
-fieldLines(row: EntityChange<Entity>, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; object?: string }): Array<FieldLine>
+fieldLines(row: EntityChange<Entity>, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; object?: string; presentation?: ReadonlySet<string> }): Array<FieldLine>
 ```
 
 Field changes between two versions as text lines (see `fieldChanges`),
@@ -2671,6 +2681,10 @@ strings, numbers or booleans with the members it gained and lost
 `data` field instead, such as a resource's `values`, down to the leaves
 that changed (see `leafChanges`), so a nested setting reads as its own path
 (`properties.hardwareProfile.vmSize`) rather than the whole object twice.
+Pass `presentation` (the row's fields from `presentationFields`) to leave
+out `data` fields whose differences are never a change. A line says which
+`data` field it shows (`FieldLine.dataField`) where its key doesn't: a leaf's,
+and one named like the entity's own label, kind or confidence.
 
 ### `fieldLineValues`
 
@@ -3311,6 +3325,7 @@ How `createGraphTransition` lays out a comparison.
 | `drawn` | `drawn?: ((relationship: Relationship) => string \| undefined) \| undefined` | How a relationship is drawn besides its change, such as its kind's color (`GraphCanvasProps.relationshipColor`): routes drawn differently never share a port or a trunk (`LayoutEdge.bundle`), so neither hides the other. |
 | `footer` | `footer?: boolean` | Whether cards reserve a status footer (`cardFooterHeight`): a comparison's do; one revision's have no status, so by default an extraction's don't. |
 | `grow` | `grow?: ReadonlyMap<string, number>` | How much taller a row's card is than its kind's in every layout, for rows that draw more (badge rows, say). |
+| `headings` | `headings?: ReadonlyMap<string, number>` | The width each row's heading needs on its line should the row be laid out as a boundary (its icon, kind and name): a boundary is at least that wide (`LayoutNode.headingWidth`), so its heading stays inside its outline. |
 | `heights` | `heights?: ReadonlyMap<string, number>` | Cards of a fixed height in every layout, whatever their kind, footer, growth or diff text, and whatever their layer's depth (they take no `layerBands` depth, nor a left-to-right layer's width), such as compact cards (`compactCard`). |
 | `held` | `held?: "after" \| "before"` | Lay out only the revision a held pane shows (`RendererEnvironment.pane`): every frame is that revision, placed in the union's order as the full transition places it. Its `layouts` hold that revision's alone, and its `paired` both revisions', so both panes are framed alike. |
 | `include` | `include?: ReadonlySet<string>` | Entity rows to present; relationships need both endpoints. Defaults to every row. |
@@ -3724,6 +3739,15 @@ joinSplines(first: Spline, second: Spline): Spline
 
 Joins two chains end to start, bridging any gap with a straight cubic.
 
+### `joinStatusLabels`
+
+```ts
+joinStatusLabels(labels: ReadonlyArray<string>): string
+```
+
+Status words as one string in sentence case: one as it is, two joined with "and" (`Superseded and modified`), more
+with commas before the last "and" (`Moved, replace and import`). A word repeated is said once.
+
 ### `keptBeyondScope`
 
 ```ts
@@ -3812,6 +3836,30 @@ kindText(text: string, room?: number): string
 
 A kind line cut to `room` characters: whole when it fits, else its start and an ellipsis (see `cutText`). A kind is
 read from its start, so it is never cut there; a card cuts its note before its kind (see `GraphCanvasProps.kindLine`).
+
+### `KitMessageId`
+
+```ts
+type KitMessageId = "absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading"
+```
+
+A stable ID of one of the kit's fixed words (`kitMessages`).
+
+### `kitMessages`
+
+```ts
+kitMessages: { "absent.explanation": "What this projection describes doesn't exist at this revision."; "absent.explanation-adds": "What this projection describes doesn't exist at this revision. This change adds it."; "absent.explanation-removes": "What this projection describes doesn't exist at this revision. This change removes it."; "absent.not-added-yet": "Not added yet"; "absent.not-in-revision": "Not in this revision"; "absent.removed": "Removed"; "empty.no-visible-entities": "No visible entities"; "failure.comparison": "This comparison could not be presented"; "failure.not-connected": "Renderer not connected"; "failure.presentation": "This presentation could not be rendered"; "failure.presentation-fallback": "The host's table and text views remain available."; "generated.after": "After"; "generated.after-wording": "After's wording"; "generated.before": "Before"; "generated.before-wording": "Before's wording"; "generated.label": "Generated"; "generated.none": "None"; "generated.title": "Generated by the extractor (for example by a language model), not extracted from the code"; "generated.word-diff": "Word diff"; "graph.empty": "No entities to show"; "graph.empty-at-point": "No entities at this point"; "graph.empty-at-point-explanation": "Move the timeline to see the other state."; "graph.empty-explanation": "This extraction has no entities."; "graph.laying-out": "Laying out the graph…"; "graph.one-arrow-relationships": "Relationships drawn as one arrow"; "graph.scrollable": "Scrollable graph"; "graph.shared-dependencies": "Shared dependencies"; "legend.entity-kinds": "Entity kinds"; "matrix.present": "Present"; "matrix.vacant": "None"; "no-changes.explanation": string; "relationships.list": "Relationships"; "status.added": "Added"; "status.modified": "Modified"; "status.removed": "Removed"; "status.renamed": "Renamed"; "status.renamed-and-added": "Renamed and added"; "status.renamed-and-modified": "Renamed and modified"; "status.renamed-and-removed": "Renamed and removed"; "status.unchanged": "Unchanged"; "status.varied-beyond-tolerance": "Volatile field changed beyond tolerance"; "table.change-heading": "Change" }
+```
+
+The kit's fixed words by stable ID, in English: what every renderer shows unless it replaces one (`MountOptions.messages`).
+
+### `KitMessages`
+
+```ts
+type KitMessages = Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>
+```
+
+Every one of the kit's fixed words, by ID: the English defaults with a renderer's replacements applied.
 
 ### `LabelBox`
 
@@ -4041,6 +4089,7 @@ A graph node to lay out: a card of its kind's height (see `cardHeight`) and `car
 
 | Member | Signature | Description |
 |---|---|---|
+| `headingWidth` | `headingWidth?: number \| undefined` | The least width its heading needs, should it become a compound boundary (its icon, kind and name): the boundary is laid out at least this wide, so its heading stays inside its outline. Unused for a card. |
 | `height` | `height?: number \| undefined` | The card's height, when its text makes it taller than its kind's (see `diffCardText`). |
 | `id` | `id: string` | Unique among the nodes: the key of its place in `GraphLayout.points` and `sizes`. |
 | `kind` | `kind: string` | The entity's kind, which sets the card's height (`cardHeight`) and whether it may become a boundary. |
@@ -4473,8 +4522,9 @@ label's runs are themselves.
 mixedChange(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): boolean
 ```
 
-Whether a row changed in two ways, renamed and changed: no one hue is right for it, so a card draws it neutral and
-each status word in its own hue (`pk-mixed-change`), never one change color inside another.
+Whether a row changed in two ways, renamed and changed: no one hue is right for it, so a card draws it neutral
+(`pk-mixed-change`), never one change color inside another, and its one status line (`statusLine`) says both in the
+hue of its content's change ("Renamed and modified").
 
 ### `ModelStep`
 
@@ -4566,6 +4616,15 @@ Layout easing for a step's move window: a pronounced ease-in-out (quintic
 smootherstep) for every kind of step, so a move starts and ends softly and
 a reversed comparison mirrors it exactly. Relationships morph on this same
 clock as their cards.
+
+### `namedDataField`
+
+```ts
+namedDataField(change: FieldChange): { dataField?: string }
+```
+
+The `data` field a change shows (`FieldLine.dataField`), where its key, named like one of the entity's own fields,
+doesn't say: `{dataField: 'label'}` for a `data.label`, nothing for any other.
 
 ### `NeighbourGroup`
 
@@ -5452,7 +5511,7 @@ entity.
 ### `relationshipFieldLines`
 
 ```ts
-relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships"> & Partial<Pick<ComparisonModel, "after" | "before">>, pick?: (row: EntityChange<Relationship>) => ReadonlyArray<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
+relationshipFieldLines(model: Pick<ComparisonModel, "entities" | "entityRow" | "relationships"> & Partial<Pick<ComparisonModel, "after" | "before">>, pick?: (row: EntityChange<Relationship>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> | undefined, phrase?: (kind: string, field: string) => string | undefined): Map<string, Array<FieldLine>>
 ```
 
 Each card's lines for the modified relationships into it, by the card's row: what changed in each relationship
@@ -5470,14 +5529,16 @@ has none.
 ### `relationshipLines`
 
 ```ts
-relationshipLines(row: { after?: Relationship | undefined; before?: Relationship | undefined }, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string> }): Array<FieldLine>
+relationshipLines(row: { after?: Relationship | undefined; before?: Relationship | undefined }, options?: { exclude?: ReadonlyArray<string>; fields?: ReadonlyArray<string>; presentation?: ReadonlySet<string> }): Array<FieldLine>
 ```
 
 A relationship's changes between two versions as text lines, as `fieldLines` gives an entity's: its label, its kind,
 then each `data` field by name (`data.kind` for one named like either of those; or only `fields`, in that order), each one added, removed or modified (`fieldLine`): values verbatim (`formatChange`: as JSON where two would read alike), and a list of
 strings, numbers or booleans with the members it gained and lost (`listMembers`). A relationship that only moved
 between items (its ends changed) has none: the diff draws its old and new routes instead. A label that only repeats
-a data field's change (a dependency labelled with its version range) is left to that field.
+a data field's change (a dependency labelled with its version range) is left to that field. Pass `presentation` (the
+row's fields from `presentationFields`) to leave out `data` fields whose differences are never a change. A line keyed
+`data.label` or `data.kind` names the data field it shows (`FieldLine.dataField`).
 
 ### `RendererLegend`
 
@@ -5499,9 +5560,10 @@ rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts?: ReadonlyArray<S
 ```
 
 The summary a kit renderer posts for a document: a figure per extraction kind with its counts, worded with the
-renderer's `nouns` (see `SummaryNouns`) and the host's words for the rest, then the renderer's domain `facts`
-(see `SummaryFacts`), together at most `rendererLimits.summaryItems`. The shell posts it whenever the document, the
-nouns or the facts change, so a renderer only names its kinds and states its facts.
+definition's nouns where it gives them and the renderer's `nouns` (see `SummaryNouns`) and the host's words for the
+rest, in the order `summaryItems` places them, then the renderer's domain `facts` (see `SummaryFacts`), together at
+most `rendererLimits.summaryItems`. The shell posts it whenever the document, the nouns or the facts change, so a
+renderer only names its kinds and states its facts.
 
 ### `RendererSummary`
 
@@ -5514,6 +5576,15 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 | Member | Signature | Description |
 |---|---|---|
 | `items` | `items: Array<SummaryItem>` | The figures, at most `rendererLimits.summaryItems`, in the order the bar shows them. |
+
+### `repeatedLabel`
+
+```ts
+repeatedLabel(line: FieldLine): FieldLine | undefined
+```
+
+The relationship's label line `relationshipLines` left out because `line`, one of the lines it gave, repeats that
+change: for a caller that drops `line` (a presentation field it wasn't given) to keep the label's change.
 
 ### `RolledGlyph`
 
@@ -6106,13 +6177,14 @@ leave) has no direction to read, so it is absorbed into its neighbour.
 ### `shownStatusParts`
 
 ```ts
-shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean): { drawn: boolean; parts: Array<StatusPart> }
+shownStatusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, emphasis: number, reserve: boolean, worded?: ReadonlyArray<StatusPart>, messages?: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>): { drawn: boolean; parts: Array<StatusPart> }
 ```
 
-The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
-with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
-unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
-none.
+The status a status draws at `emphasis`, as its one line (`statusLine`), and whether it draws it: the line while it
+does; while it doesn't, with `reserve`, the line of a status that may wrap (joined from more than one part, or beside
+the volatile marker), laid out unseen with the marker, so it keeps its height as it fades (a lone word fits the line
+its holder keeps anyway); else none. `worded` is a domain's own wording of the change (see `StatusPart`), its generic
+parts otherwise, worded in `messages` (the kit's English by default).
 
 ### `showsNoChanges`
 
@@ -6409,7 +6481,29 @@ The icon that accompanies each change's word (see `Icon`).
 statusLabels: Record<ChangeClassification, string>
 ```
 
-The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`).
+The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`): the
+English defaults of the kit's messages (`statusMessageIds`). Inside a renderer, read a word that the renderer may
+have replaced through `useKitMessage(statusMessageIds[status])`.
+
+### `statusLine`
+
+```ts
+statusLine(parts: ReadonlyArray<StatusPart>): StatusPart | undefined; statusLine(parts: ReadonlyArray<StatusPart>, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>): StatusPart | undefined
+```
+
+A status as it is drawn: one icon and one string. A lone part is itself; several (a renamed and modified item, a
+domain's own two words) become one, with the last part's change (its hue), icon and glyph, which says what happened
+to the item's content, as `ChangeGlyph` shows it, and its words: the kit's whole message for its own renamed and
+changed parts in `messages` (the kit's English by default), else every part's words joined (`joinStatusLabels`). It
+explains the change when any part does. Undefined for none.
+
+### `statusMessageIds`
+
+```ts
+statusMessageIds: { added: "status.added"; modified: "status.modified"; removed: "status.removed"; renamed: "status.renamed"; unchanged: "status.unchanged" }
+```
+
+The ID of each change's word in the kit's messages (`kitMessages`): `status.added` for `added`.
 
 ### `StatusPart`
 
@@ -6419,7 +6513,10 @@ interface StatusPart
 
 One icon-and-word part of a change's status. `status` chooses the change
 color; a renderer may word a domain's changes its own way (`−/+ Replace`)
-as long as glyph and word say what the color says.
+as long as glyph and word say what the color says. A status is drawn as one
+icon and one string: where a change has several parts (renamed and modified,
+or a domain's two words), the kit joins them into one (`statusLine`) before
+drawing, so no status ever draws two icons.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -6432,10 +6529,11 @@ as long as glyph and word say what the color says.
 ### `statusParts`
 
 ```ts
-statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Array<StatusPart>
+statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }): Array<StatusPart>; statusParts(change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, messages: Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>): Array<StatusPart>
 ```
 
-A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item.
+A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item, worded in `messages`
+(the kit's English by default).
 
 ### `stepEmphasis`
 
@@ -6756,7 +6854,9 @@ A renderer's words for kinds: a noun per kind (`DeclaredNoun`, whose `summary: f
 out), `false` to hide a kind's count (leave it out of the summary), or a `SummaryKindCount` to count a kind's items
 by a key, so items that share one count once. A key may name one collection's kind (`relationships:index`), which
 wins over the bare kind. As a function (given the kind and its collection), `undefined` keeps the host's words.
-Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in.
+Either way, the summary shows kinds in count order (`summaryCounts`), whatever order the nouns name them in, except
+that a count of a subset of another kind comes directly after it: the kind a noun's `parent` names (`SummaryParent`;
+`false` keeps the count in its own place), else the one the data shows (`summaryItems`).
 
 ### `SummaryNounsOf`
 
@@ -6827,10 +6927,10 @@ The width of a request method's pill in an SVG card (`SvgHttpMethod`): its metho
 svgStatusWidth(parts: ReadonlyArray<StatusPart>, change?: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }, textScale?: number): number
 ```
 
-The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: per part an
-icon, a gap and the word, parts a gap apart, then the volatile marker. A card reserves it so its status always
-fits; `textScale` is the theme's extra-small type size over the default 12. Explanations fit the available footer
-instead of widening every card and rewrapping unrelated subtitles at neutral endpoints.
+The width an SVG status line (`SvgChangeStatus`) takes with its words estimated rather than measured: its one icon,
+a gap and its words (`statusLine`, however many parts it has), then the volatile marker. A card reserves it so its
+status always fits; `textScale` is the theme's extra-small type size over the default 12. Explanations fit the
+available footer instead of widening every card and rewrapping unrelated subtitles at neutral endpoints.
 
 ### `systemCategories`
 
@@ -7788,15 +7888,17 @@ How a `ChangeArrow` points: `across` (→) to a value beside it, `down` (↳) to
 ### `ChangeFooter`
 
 ```ts
-ChangeFooter({ change, emphasis, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number }): Element
+ChangeFooter({ change, emphasis, status, className, children }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; children?: ReactNode; className?: string; emphasis: number; status?: StatusPart | undefined }): Element
 ```
 
 A change-status strip at the bottom of an item (a card, chip, tile or row).
 Its height is always reserved, for unchanged items too and at every
 progress, so status appearing or fading never moves anything. It shows the
 status (see `StatusText`) while the change is emphasized: empty at both
-endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
-the change; give them the same fade.
+endpoints and with highlighting off. `status` words the change in its domain's own words (see `StatusPart`), such as
+a decision record's `Superseded`, in the hue of the change it stands for; the generic words otherwise. Either way it
+is one icon and one string.
+`children` follow the status in the strip, such as a domain's own verdict on the change; give them the same fade.
 
 ### `ChangeGlyph`
 
@@ -7921,9 +8023,10 @@ it has an expander, and activated by a click, Enter or Space. Its size is `compa
 CompactCardFace(props: CompactCardFaceProps): Element
 ```
 
-A compact card's surface and its one line, centred on the origin and sized by `compactCard`: the icon at its left
-inset, the label after it in the text font, and the expander, when it has one, at its right inset. It has no kind
-line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
+A compact card's surface and its label, centred on the origin and sized by `compactCard`: the icon at its left inset,
+the label after it in the text font (on the lines `compactCard` wraps it onto, marked one wrapped text of its own,
+`wrapAttribute`), the icon level with its first line, and the expander, when it has one, at its right inset. It has
+no kind line and no status footer: what it stands for has no change. Drawn inside a `.graph-node.pk-compact` (as
 `CompactCard` and the graph canvas draw it), it is quieter than the cards around it.
 
 ### `CompactCardFaceProps`
@@ -7938,7 +8041,7 @@ What a compact card shows.
 |---|---|---|
 | `expanded` | `expanded?: boolean \| undefined` | Whether what it stands for is open (a collapse icon), or closed (expand); no expander when undefined. |
 | `icon` | `icon?: CardIconName \| undefined` | The icon at its left, such as its members' kind's. |
-| `label` | `label: string` | Its text, such as `2 unchanged packages`, cut short to fit as `compactCard` sizes it. |
+| `label` | `label: string` | Its text, such as `2 unchanged packages`, wrapped and cut short to fit as `compactCard` sizes it. |
 | `max` | `max?: number \| undefined` | The widest it may be (see `CompactCardText.max`). |
 | `textScale` | `textScale?: number \| undefined` | The theme's card text size over the default (see `GraphCardText.textScale`). |
 
@@ -7955,7 +8058,7 @@ A compact card as its own control, for a renderer that draws its own SVG cards.
 | `action` | `action?: string \| undefined` | Its accessible name, such as `Show 2 unchanged packages`; its label by default. |
 | `expanded` | `expanded?: boolean \| undefined` | Whether what it stands for is open (a collapse icon), or closed (expand); no expander when undefined. |
 | `icon` | `icon?: CardIconName \| undefined` | The icon at its left, such as its members' kind's. |
-| `label` | `label: string` | Its text, such as `2 unchanged packages`, cut short to fit as `compactCard` sizes it. |
+| `label` | `label: string` | Its text, such as `2 unchanged packages`, wrapped and cut short to fit as `compactCard` sizes it. |
 | `max` | `max?: number \| undefined` | The widest it may be (see `CompactCardText.max`). |
 | `onActivate` | `onActivate: () => void` | Activating it (a click, Enter or Space), such as to open or fold what it stands for. |
 | `textScale` | `textScale?: number \| undefined` | The theme's card text size over the default (see `GraphCardText.textScale`). |
@@ -8191,7 +8294,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
+EntityCard({ id, aliases, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change: given, status, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -8228,6 +8331,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `onSelect` | `onSelect: (id: string) => void` | Selects the entity (the renderer's `onSelect`) with `id`, when the card's button is activated. |
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
+| `status` | `status?: StatusPart \| undefined` | Its change in its domain's own words, in the footer (see `StatusPart`), such as a decision record's `Superseded`: one icon and one string, in the hue of the change it stands for. The generic words (`Modified`) otherwise. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
 | `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word. |
 | `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word. |
@@ -8423,8 +8527,8 @@ and lays out again only when that changes.
 | `anchor` | `anchor?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `badges?: ((entity: Entity) => ReadonlyArray<CardBadge> \| undefined) \| undefined` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). |
 | `band` | `band?: CardBand \| undefined` | A recessed section after badges and before the footer. Return full rows for each revision, not just visible items. |
-| `changedFields` | `changedFields?: ((row: EntityChange<Entity>) => ReadonlyArray<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
-| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>) => ReadonlyArray<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. |
+| `changedFields` | `changedFields?: ((row: EntityChange<Entity>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> \| undefined) \| undefined` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). `context.presentation` names the row's presentation fields (`presentationFields`), to pass to `fieldLines`: a line showing one is never drawn, as its differences are never a change. |
+| `changedRelationshipFields` | `changedRelationshipFields?: ((row: EntityChange<Relationship>, context: { presentation?: ReadonlySet<string> }) => ReadonlyArray<FieldLine> \| undefined) \| false \| undefined` | Diff mode's field changes of a modified relationship (a dependency's version range, a call's weight), drawn on the card it points to after that card's own, each led by the card it comes from: in the phrase the definition declares for the field (`presentation.kinds.<kind>.fields.<field>.phrase`, `@acme/web requires ^5.1.0 → ^5.2.0`), else by the field's name (`← checkout version`), and by its kind when relationships of more than one kind join the two cards (`← web (waits for) conditional`). By default every data field that changed (`relationshipLines`). A relationship whose ends changed is drawn as its old and new routes instead. `false` draws none, for a renderer that shows them another way. It is given the row's presentation fields (`presentationFields`), to pass to `relationshipLines` so a label repeating one gives way to nothing. |
 | `colorMode` | `colorMode: ColorMode` | The host theme's color mode, for colors a renderer computes itself (see `categoryPalette`). |
 | `compact` | `compact?: ((row: EntityChange<Entity>) => boolean) \| undefined` | Cards drawn compact (see `compactCard`): one quiet line, the card's icon, its label in the text font and its expander, without a kind line or a status footer. For a card that stands for items with no change of their own, such as a group of unchanged neighbours (`ScopeView.groups`), which can have no status to show. Asked of the row a card is drawn from, so a card fading out of a view that no longer has it is drawn as it was in the view it leaves. |
 | `comparing` | `comparing: boolean` | Whether this is a comparison (`init.mode === 'comparison'`). |
@@ -8556,6 +8660,37 @@ Props of `Group`: only `title` and `children` are required.
 | `style` | `style?: CSSProperties` | Inline style, such as custom properties the body reads. |
 | `title` | `title: ReactNode` | What the group holds, in a few words or as a code name. |
 | `titleFont` | `titleFont?: TextFont` | The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font. Given, it is declared (`declaredFont`): the `code-font` check takes the title at its word. |
+
+### `HaloText`
+
+```ts
+HaloText({ children, className, id, opacity, style, ...props }: SVGProps<SVGTextElement>): Element
+```
+
+SVG text on a halo: its stroke (the ground's color, in the caller's styles) under every letter, so the words read
+over fills and break the lines they cross. `paint-order: stroke` can't do it: browsers paint stroke then fill per
+run of glyphs, and along a `textPath`, or across `tspan`s, each glyph or span is a run of its own, so each one's halo
+covers the edge of the letter before it. This draws the text twice instead, with the same children: a copy with its
+stroke alone, hidden from assistive technology, never focused and never selected, then the text with its fill alone,
+which keeps its `id`, `ref`, focus, role, accessible name and handlers, and its children's, and is the one read. A
+`textPath` inside may refer to one path from both. An `opacity`, as a prop or in `style`, fades the two as one, in a
+group round them, so the halo never shows through the letters.
+
+### `haloTextHalo`
+
+```ts
+haloTextHalo: "pk-text-halo"
+```
+
+The class of `HaloText`'s first pass, its halo: the text's stroke alone (kit `text.css`).
+
+### `haloTextInk`
+
+```ts
+haloTextInk: "pk-text-ink"
+```
+
+The class of `HaloText`'s second pass, its letters: the text's fill alone (kit `text.css`).
 
 ### `HeldPane`
 
@@ -8703,7 +8838,7 @@ element the drawing is laid out in.
 ### `KindLegend`
 
 ```ts
-KindLegend({ kinds, label }: { kinds: ReadonlyArray<string>; label?: string }): Element | null
+KindLegend({ kinds, label: named }: { kinds: ReadonlyArray<string>; label?: string }): Element | null
 ```
 
 Distinct entity kinds, as a legend the host draws once beside every pane.
@@ -8843,7 +8978,7 @@ its value or any of its cells is, and a column when its value is.
 ### `MatrixGrid`
 
 ```ts
-MatrixGrid({ label, rows, columns, cell, caption, vacant, present, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
+MatrixGrid({ label, rows, columns, cell, caption, vacant: vacantSaid, present: presentSaid, across, emphasis, onSelect, selectedId, headingLines }: { across?: boolean; caption?: ReactNode; cell: (row: string, column: string | undefined) => MatrixCell | null; columns?: MatrixAxis; emphasis?: number; headingLines?: null | number; label: string; onSelect?: ((id: string) => void) | undefined; present?: string; rows: MatrixAxis; selectedId?: null | string | undefined; vacant?: string }): Element
 ```
 
 A grid over two axes, as a table: the axes' names in its corner (`os × compiler`), each axis's values once along its
@@ -8889,6 +9024,7 @@ How `mountRenderer` connects a renderer component to its host.
 | `details` | `details?: DetailsOf` | The renderer's own details of the selected item (`DetailsOf`), for the host's details card and docked details: the prose, lists and values the picture keeps out of the overview (a rule's full clauses, a prompt, a grader's setting), in the renderer's words and with their changes, instead of the item's raw `data`. The shell sends them for the selection whenever it, the document or the controls change (`RendererClient.details`); a part's selection is described by the row it belongs to. Hosts draw them in their own design system; one before it ignores them. |
 | `facts` | `facts?: SummaryFacts` | The renderer's domain facts for the host's summary bar (`SummaryFacts`), computed from the document and the control values whenever either changes, and posted after the kind counts. A renderer draws no summary line of its own: what it would count goes here. |
 | `interactions` | `interactions?: false` | Hover, anchors, scroll mirroring, the host's filter and annotation badges through `connectInteractions` over elements carrying `data-entity-id` (default on). `false` opts out and declares none of the interaction capabilities. |
+| `messages` | `messages?: Partial<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.removed" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.title" \| "generated.word-diff" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.laying-out" \| "graph.one-arrow-relationships" \| "graph.scrollable" \| "graph.shared-dependencies" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "relationships.list" \| "status.added" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading", string>>` | The renderer's own wording of the kit's fixed words, by ID (`kitMessages`, `KitMessageId`): the table's `Change` heading, the status words (`status.added`), an absent revision's titles and the rest. Each ID left out keeps its English. The kit's components read them through `useKitMessage`. Only words without arguments can be replaced so far: words with a count, a name or a noun in them stay English. |
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
@@ -8931,7 +9067,7 @@ NoChanges({ projection }: { projection: NoChangesSubject }): Element
 What a kit renderer draws in the Changes scope of a comparison without changes (`showsNoChanges`), in place of its
 picture: the SDK's `noChangesWords` for `projection` (`init.projection`), which the host's summary and the CLI say
 too. With the definition's noun (`presentation.noun`): "No workflow changes"; without it, its title: "No changes
-tracked by “CI”". It is neutral, as nothing changed; the host's All scope still draws every item.
+tracked by “CI”". Below it, the kit's `no-changes.explanation`. It is neutral, as nothing changed; the host's All scope still draws every item.
 
 ### `Notice`
 
@@ -9278,8 +9414,8 @@ its top inset, so the kit reserves it only in a comparison, whatever change a re
 StatusTab({ change, emphasis, measure }: { change: { renamed?: boolean | undefined; status: ChangeStatus; varied?: EntityChange<unknown>["varied"] | undefined }; emphasis: number; measure?: boolean }): Element
 ```
 
-A pill's or chip's status as a tab hanging off its bottom edge: the icon and
-word per part, filled and edged in the status hue, joined to the pill and
+A pill's or chip's status as a tab hanging off its bottom edge: one icon and
+one string (`statusLine`), filled and edged in the status hue, joined to the pill and
 rounded on its free corners. Render it inside the pill (positioned:
 `position: relative` or otherwise), which keeps its single-line box; the
 pill's container reserves `--pk-tab-height` below every pill, so nothing
@@ -9715,6 +9851,15 @@ useKindNoun(): (kind: string) => SummaryNoun | undefined
 ```
 
 A kind's declared words in this frame, or `undefined` (see `KindNouns`).
+
+### `useKitMessage`
+
+```ts
+useKitMessage(id: "absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading"): string
+```
+
+One of the kit's fixed words (`kitMessages`), as the renderer says it: its replacement from `MountOptions.messages`,
+else its English default.
 
 ### `useLaidOutScope`
 
@@ -10179,7 +10324,7 @@ What `useViewMorph` needs besides the frame.
 ### `ViewOptions`
 
 ```ts
-type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; sentenceSplitter?: SentenceSplitter; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
+type ViewOptions = { absent?: "renderer" | "shell"; controls?: readonly RendererControl[]; details?: DetailsOf; facts?: SummaryFacts; interactions?: false; messages?: Partial<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.removed" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "relationships.list" | "status.added" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>; nouns?: SummaryNouns; nounsOf?: SummaryNounsOf; scope?: { context?: (all: ComparisonModel<Extraction>, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts; } | { layout: "fold"; }; sentenceSplitter?: SentenceSplitter; stepSlots?: StepSlotsOf; steps?: "manual" | "schedule"; subjectLabel?: string; subjectNoun?: string; uncheckedSurfaces?: Readonly<Record<string, string>>; }
 ```
 
 What a view module may export as `options` beside its `View`, for the entry `rendererConfig({view})` generates: the

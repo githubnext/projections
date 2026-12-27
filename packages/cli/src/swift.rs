@@ -189,6 +189,17 @@ pub fn scratch_path<'a>(argv: &'a [String], directory: &str) -> Cow<'a, [String]
     Cow::Owned(argv)
 }
 
+/// Whether `environment` (`NAME=value` variables, as a container image sets them) names an SDK of its own: a
+/// [`VARIABLE`] that isn't empty.
+pub fn names_sdk(environment: &[String]) -> bool {
+    environment.iter().any(|variable| {
+        variable
+            .strip_prefix(VARIABLE)
+            .and_then(|rest| rest.strip_prefix('='))
+            .is_some_and(|value| !value.is_empty())
+    })
+}
+
 /// `argv` building in [`SCRATCH`] under `cache` ([`scratch_path`]) when it builds a `package`, as it is otherwise:
 /// SwiftPM would otherwise build into the examined repository.
 pub fn built_in<'a>(argv: &'a [String], package: bool, cache: Option<&Path>) -> Cow<'a, [String]> {

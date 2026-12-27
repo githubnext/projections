@@ -51,7 +51,12 @@ pub fn program(cx: &Context, program: &Program) -> Result<Value> {
         "java",
         std::env::consts::EXE_SUFFIX,
     );
-    let request = serde_json::to_string(cx.request())?;
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let request = serde_json::to_string(&request)?;
     // The helper's scratch directory is in the temporary directory extraction runs with, which the JVM doesn't read
     // from TMPDIR itself.
     let temporary = format!("-Djava.io.tmpdir={}", std::env::temp_dir().display());

@@ -463,13 +463,15 @@ test("an icon alone never covers its file's flag dots", () => {
     const plain = placeLabels([leaf([], r)], new Map(), 7.44, font).get('f')
     const flagged = placeLabels([leaf(['secret'], r)], new Map(), 7.44, font).get('f')
     if (flagged.status === 'glyph') {
+      const half = flagged.iconSize / 2
       for (const dot of flagDots(r, 1, ringRoom(r))) {
-        const dx = Math.max(0, Math.abs(dot.x) - font / 2),
-          dy = Math.max(0, Math.abs(dot.y - flagged.statusY) - font / 2)
+        const dx = Math.max(0, Math.abs(dot.x) - half),
+          dy = Math.max(0, Math.abs(dot.y - flagged.statusY) - half)
         assert.ok(Math.hypot(dx, dy) >= dot.r, `r=${r}: its icon clears the dot`)
       }
     }
-    if (plain.status === 'glyph' && flagged.status !== 'glyph') moved++
+    // Moved off the dot: shrunk, or not drawn.
+    if (plain.status === 'glyph' && (flagged.status !== 'glyph' || flagged.iconSize < plain.iconSize)) moved++
   }
   assert.ok(moved > 0, 'some icon would have covered a dot')
 })
@@ -489,14 +491,25 @@ test("an icon alone lies on a file's uncovered fill or isn't drawn, and a folder
     local: 1,
     opacity: 1,
   })
-  // An unnamed file's icon: none until the fill its ring and gap leave holds the whole 12 px icon, centred.
+  // An unnamed file's icon, centred: the whole 12 px icon where the fill its ring and gap leave holds it, shrunk to fit
+  // down to 10 px (the kit's smallest icon) where it doesn't, and none below that, where the ring alone says it changed.
   // Below the radius a file is named from (`nameRadius`, 20), where its icon is all it shows.
-  for (let r = 5; r < 20; r++) {
+  let shrunk = 0
+  for (let r = 5; r < 20; r += 0.25) {
     const decoration = placeLabels([file(r)], new Map(), 7.44, 12).get('f')
-    const fits = liesWithin(visibleFill(r, {folder: false, changed: true}), 0, {width: 6, height: 6})
-    assert.equal(decoration.status, fits ? 'glyph' : undefined, `r=${r}`)
-    if (fits) assert.equal(decoration.statusY, 0, `r=${r}: centred`)
+    const fill = visibleFill(r, {folder: false, changed: true})
+    const least = liesWithin(fill, 0, {width: 5, height: 5})
+    assert.equal(decoration.status, least ? 'glyph' : undefined, `r=${r}`)
+    if (!least) continue
+    assert.equal(decoration.statusY, 0, `r=${r}: centred`)
+    const half = decoration.iconSize / 2
+    assert.ok(decoration.iconSize >= 10 && decoration.iconSize <= 12, `r=${r}: ${decoration.iconSize}`)
+    assert.ok(liesWithin(fill + 1e-9, 0, {width: half, height: half}), `r=${r}: on its fill`)
+    assert.deepEqual(decoration.statusHalf, {width: half, height: half}, `r=${r}: its painted box`)
+    if (liesWithin(fill, 0, {width: 6, height: 6})) assert.equal(decoration.iconSize, 12, `r=${r}: whole where it fits`)
+    else shrunk++
   }
+  assert.ok(shrunk > 0, 'some icons shrink to fit')
   // A new folder whose bottom holds a file: its status goes nowhere over it.
   const folder = {id: 'd', row: added('d', 'group'), x: 0, y: 0, r: 30, value: 2, depth: 1, filled: false, local: 1, opacity: 1}
   const inside = file(9, 0, 18, 'low')

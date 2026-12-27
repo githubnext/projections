@@ -110,3 +110,17 @@ artifacts depend on the JDK alone, from Java 17
 ([decision 0058](../../.decisions/0058-java-sdk-jdk-alone.md)). The `java` gate
 packs and proves the repository on every change, and the release proof does it
 again on the attached zip.
+
+## The PHP extractor SDK
+
+The PHP extractor SDK ships as a release asset too, until Packagist reads its
+mirror repository: every release attaches
+`githubnext-projections-php-<version>.zip`, the Composer package
+`githubnext/projections-php` at the CLI's version, which a team installs from a
+Composer `artifact` repository, or unzips and adds as a `path` repository
+([installing](../../packages/extractors/sdk-php/README.md#installing)). It
+depends on PHP 8.3 and its bundled extensions alone
+([decision 0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)).
+The `php` gate packs and proves the archive on every change, and the release
+proof does it again on the attached zip
+([Packagist publishing](../maintainers/packagist-publishing.md)).

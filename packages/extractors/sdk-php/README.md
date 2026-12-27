@@ -105,11 +105,26 @@ value the runner's store holds for it, as every SDK does.
 version the definition's `tokens` names; `Tokens::estimate($text, '1')` with a
 version of your own.
 
-## Using it
+## Installing
 
-Composer installs it as `githubnext/projections-php` once it is published.
-Without Composer, require the SDK's `autoload.php`, which loads its classes from
-`src/` as Composer's autoloader does.
+Every release attaches the SDK as a Composer package,
+`githubnext-projections-php-<version>.zip`, with its `.sha256`, until it
+publishes to Packagist
+([Packagist publishing](../../../docs/maintainers/packagist-publishing.md)). Put
+the zip in a directory of your project and add it as an `artifact` repository
+(Composer reads one with PHP's `zip` extension):
+
+```json
+{
+  "repositories": [{"type": "artifact", "url": "composer-packages/"}],
+  "require": {"githubnext/projections-php": "*"}
+}
+```
+
+Without the `zip` extension, unzip it and add the directory as a `path`
+repository instead. Without Composer, require its `autoload.php`, which loads
+its classes from `src/` as Composer's autoloader does. The zip in the directory
+should be the one of the Projections release that runs your extractor.
 
 ## Developing it
 

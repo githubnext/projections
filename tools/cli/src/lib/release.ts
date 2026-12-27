@@ -123,6 +123,9 @@ export interface MavenPackage {
   dependencies: {artifactId: string; value: string; index: number}[]
 }
 
+/** A Composer package in `packages/`: its `composer.json`, and the `version` in it, which Composer's artifact repositories read. */
+export type ComposerPackage = PythonPackage
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
@@ -131,6 +134,7 @@ export interface Release {
   python: PythonPackage[]
   dotnet: DotnetPackages[]
   maven: MavenPackage[]
+  composer: ComposerPackage[]
 }
 
 const isSdkDeclaration = shape({manifest: optional(isString), root: optional(isString)})
@@ -277,6 +281,24 @@ export function dotnetPackages(root: string): DotnetPackages[] {
   })
 }
 
+/** A `composer.json`'s own `"version"`, a top-level member written two spaces in: its value and the index of the value. */
+export function composerVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^ {2}"version":\s*"([^"]*)"/mu.exec(text)
+  const value = match?.[1]
+  if (!match || value === undefined) return undefined
+  else return {value, index: match.index + match[0].length - value.length - 1}
+}
+
+/** The Composer packages that release: each `composer.json` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function composerPackages(root: string): ComposerPackage[] {
+  return sdkManifests(root, 'composer.json').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: composerVersion(text)}]
+  })
+}
+
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
 export function cargoVersion(cargo: string): string | undefined {
   const workspaceVersion = tableVersion(cargo, 'workspace.package')
@@ -300,5 +322,13 @@ export function readRelease(root: string): Release {
     const manifest = parseJson(text, isRecord, file)
     return [{path, file, name: String(manifest.name), manifest, text, released: isReleased(path)}]
   })
-  return {version, crates, workspaces, python: pythonPackages(root), dotnet: dotnetPackages(root), maven: mavenPackages(root)}
+  return {
+    version,
+    crates,
+    workspaces,
+    python: pythonPackages(root),
+    dotnet: dotnetPackages(root),
+    maven: mavenPackages(root),
+    composer: composerPackages(root),
+  }
 }

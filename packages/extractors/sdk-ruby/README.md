@@ -14,7 +14,7 @@ passes the `core` tier of the
 (`.sdks/ruby.yaml`; the cases it doesn't run yet, and those Ruby rules out, are
 declared in [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). It isn't
 published yet. Why it is built this way is
-[decision 0086](../../../.decisions/0086-ruby-sdk-standard-library-alone.md).
+[decision 0088](../../../.decisions/0088-ruby-sdk-standard-library-alone.md).
 
 ```ruby
 require "githubnext/projections"

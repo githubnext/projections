@@ -1903,8 +1903,8 @@ diffBadges(before: ReadonlyArray<CardBadge>, after: ReadonlyArray<CardBadge>, pr
 
 A modified card's badges in the diff (`unionBadges`), and how each changed (`changes`, by index). A note is never
 marked. Nor is a badge of one of the pair's `presentation` fields (`CardBadge.field`), whose differences are never a
-change: of those, only the after revision's are drawn where it has any, else the before revision's, so the diff
-shows one revision's values, as it does for a field that didn't change.
+change: of those, only the after revision's are drawn (none where it has none), so the diff shows the after
+revision's values, as it does for a field that didn't change. A caption is kept from either revision, unmarked.
 
 ### `DiffCardInput`
 

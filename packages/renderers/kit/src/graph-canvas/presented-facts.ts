@@ -18,9 +18,12 @@ export function cardPresentation(
   return presentationFields({before: model.before, after: model.after}).of('entities', row.before, row.after)
 }
 
-/** The data field a `/data/<field>` pointer names (`CardMetric.path`), or undefined for any other pointer. */
+/**
+ * The top-level data field a `/data/<field>` pointer, or one into it (`/data/<field>/count`), lies in
+ * (`CardMetric.path`): presentation covers a whole field. Undefined for any other pointer.
+ */
 export function pointedField(path: string | undefined): string | undefined {
-  const token = path === undefined ? undefined : /^\/data\/([^/]+)$/u.exec(path)?.[1]
+  const token = path === undefined ? undefined : /^\/data\/([^/]+)(?:\/|$)/u.exec(path)?.[1]
   return token?.replaceAll('~1', '/').replaceAll('~0', '~')
 }
 

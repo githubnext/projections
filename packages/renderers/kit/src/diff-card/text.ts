@@ -14,8 +14,8 @@ import {labelled, labelLines, labelRoomOn, labelWidth, runsOf, spansFrom} from '
 import {lineMethod, pillLeast, pillRoom, routeLabels, type Label} from './method-change.js'
 import type {FieldLine} from '../diff/lines.js'
 import {markOf, shownFields} from './of.js'
+import {shownDetail} from './detail.js'
 import {summarySpans} from './summary.js'
-import {transitionText} from './transition.js'
 import {presented} from '../graph-canvas/presented-facts.js'
 import {cardTextMetrics, cardWidthStep, statusFitMetrics, svgMethodMetrics} from '../constants.js'
 
@@ -34,8 +34,7 @@ function kindLine(input: DiffCardInput): KindLine {
     note,
     noteText: note ? ` · ${note}` : '',
     context: contextLength(input.kind),
-    detail:
-      changed && details[0] !== undefined && details[1] !== undefined ? transitionText(details[0], details[1]) : (details[1] ?? details[0]),
+    detail: shownDetail(details, changed, quiet && Boolean(input.after)),
     details,
     changed,
     indent: input.icon ? cardIconRoom : 0,

@@ -704,6 +704,8 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
   const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
   const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
   const {CardBadges} = await import('../dist/react/graph-canvas/facts.js')
+  const {diffBadges} = await import('../dist/index.js')
+  const {metricLayout} = await import('../dist/card-metrics.js')
   // `display` and `size` are presentation in both revisions; `tier` and `lines` are data.
   const presentation = [{field: 'display'}, {field: 'size'}]
   const service = (id, display, size, tier) => entity(id, 'service', {data: {display, size, tier, lines: size * 2}})
@@ -792,6 +794,38 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
   assert.notDeepEqual(
     kindLine(new Set()).spans.map(span => span.text),
     ['12'],
+  )
+  // A presentation value only the before revision has isn't shown as current in the diff: not as a badge, a number
+  // (nor one within the field, `/data/size/…`) or the detail.
+  const dropped = {...row.after, data: {tier: 'silver', lines: 24}}
+  const gone = {...row, after: dropped}
+  assert.deepEqual(
+    diffBadges(
+      badges(row.before),
+      badges(dropped).filter(badge => badge.text !== undefined),
+      new Set(['display']),
+    ).badges.map(badge => badge.text),
+    ['silver', 'gold'],
+  )
+  const nested = item => [{path: '/data/size/value', unit: 'KB', value: item.data.size}].filter(metric => metric.value !== undefined)
+  assert.deepEqual(
+    metricLayout({...gone, presentation: new Set(['size'])}, nested, true, 1).slots.map(slot => slot.unit),
+    [],
+  )
+  assert.deepEqual(
+    metricLayout({...row, presentation: new Set(['size'])}, nested, true, 1).slots.map(slot => [slot.now, slot.changed]),
+    [['12', false]],
+  )
+  assert.equal(
+    diffCardText({
+      before: row.before,
+      after: dropped,
+      kind: {text: 'Service'},
+      detail: item => item.data.size?.toString(),
+      detailField: 'size',
+      presentation: new Set(['size']),
+    }).lines.find(line => line.className === 'node-detail'),
+    undefined,
   )
 })
 

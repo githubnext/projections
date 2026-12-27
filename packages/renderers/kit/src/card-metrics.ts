@@ -65,7 +65,12 @@ export function metricLayout(row: Sides, metrics: CardMetrics | undefined, diff:
   const before = byUnit(row.before, metrics)
   const after = byUnit(row.after, metrics)
   const keys = new Set([...after.keys(), ...before.keys()])
-  const slots = [...keys].map((key): MetricSlot => {
+  // In the diff, a presentation field's number is the after revision's: a slot only the before revision has is left out.
+  const shown = [...keys].filter(key => {
+    const metric = before.get(key)
+    return !(diff && row.after && !after.has(key) && metric && presented(pointedField(metric.path), row.presentation))
+  })
+  const slots = shown.map((key): MetricSlot => {
     const left = before.get(key)
     const right = after.get(key)
     const metric = right ?? left

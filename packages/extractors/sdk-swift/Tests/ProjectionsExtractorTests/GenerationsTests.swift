@@ -15,7 +15,7 @@ import Testing
     @Test func writesCanonicalJSONAsTheOtherSDKsDo() throws {
         let value = try JSONValue.parse(
             #"{"b":[1,2.5,1e21,null,true,1e-7,100.0],"a":"x\n","é":0.1,"😀":1,"｡":2}"#)
-        #expect(value.canonicalJSON == #"{"a":"x\n","b":[1,2.5,1e+21,null,true,1e-7,100],"é":0.1,"😀":1,"｡":2}"#)
+        #expect(try value.canonicalJSON == #"{"a":"x\n","b":[1,2.5,1e+21,null,true,1e-7,100],"é":0.1,"😀":1,"｡":2}"#)
     }
 
     @Test func digestsABasisAsTheOtherSDKsDo() throws {
@@ -34,6 +34,8 @@ import Testing
         #expect(throws: ProtocolError.self) { try Basis(["1st": "x"]) }
         #expect(throws: ProtocolError.self) { try Basis(["model": ""]) }
         #expect(throws: ProtocolError.self) { try Basis(["model": String(repeating: "m", count: 257)]) }
+        // RFC 8785 can't write a number no finite double holds, which a basis would otherwise hash as null.
+        #expect(throws: ProtocolError.self) { try Basis(json: ["n": try JSONValue.parse("1e400")]) }
     }
 
     @Test func reusesAStoredValueForAnEqualBasis() throws {
@@ -41,9 +43,12 @@ import Testing
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
         defer { try? FileManager.default.removeItem(atPath: file) }
         let entry: JSONValue = ["path": "/entities/a/data/summary", "basis": .string(basis.digest), "value": "stored"]
-        try Data(("\u{FEFF}" + entry.json + "\nnot json\n").utf8).write(to: URL(fileURLWithPath: file))
+        let other: JSONValue = ["path": "/entities/c/data/summary", "basis": .string(basis.digest), "value": "kept"]
+        // Windows line ends, as a store checked out with autocrlf has them.
+        try Data(("\u{FEFF}" + entry.json + "\r\nnot json\r\n" + other.json + "\r\n").utf8).write(
+            to: URL(fileURLWithPath: file))
         let store = Generations.read(file: file)
-        #expect(store.count == 1)
+        #expect(store.count == 2)
         #expect(store.generate(path: "/entities/a/data/summary", basis: basis) { "new" } == "stored")
         #expect(store.generate(path: "/entities/b/data/summary", basis: basis) { "new" } == "new")
     }

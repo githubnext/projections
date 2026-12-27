@@ -5,6 +5,9 @@ public struct Basis: Hashable, Sendable {
     /// The basis as the extraction records it: each part's name, and its value or `sha256:` digest.
     public let json: JSONObject
 
+    /// The basis's digest, `sha256:` and the SHA-256 of its canonical JSON: what the generation store keys it by.
+    public let digest: String
+
     /// The part kept verbatim unless the basis names others.
     public static let model = "model"
 
@@ -14,8 +17,8 @@ public struct Basis: Hashable, Sendable {
     /// The basis of `parts`, each a string, hashed unless named in `verbatim`.
     ///
     /// - Throws: ``ProtocolError`` when it has no parts or more than ``Contract/maxBasisParts``, a part's name isn't a
-    ///   letter then up to 63 letters, digits, `_` or `-`, or a part kept verbatim isn't a nonempty string of at most
-    ///   ``Contract/maxBasisPartBytes`` bytes.
+    ///   letter then up to 63 letters, digits, `_` or `-`, a part kept verbatim isn't a nonempty string of at most
+    ///   ``Contract/maxBasisPartBytes`` bytes, or a part holds a number no finite double can (``JSONValue/canonicalJSON``).
     public init(_ parts: KeyValuePairs<String, String>, verbatim: Set<String> = [Basis.model]) throws {
         try self.init(json: JSONObject(parts.map { ($0.key, JSONValue.string($0.value)) }), verbatim: verbatim)
     }
@@ -38,14 +41,10 @@ public struct Basis: Hashable, Sendable {
             guard Basis.isPartName(name) else {
                 throw ProtocolError(Words.say(Messages.basisPartName, ["name": Words.quoted(name)]))
             }
-            basis[name] = .string(verbatim.contains(name) ? try Basis.verbatim(name, value) : Basis.hashed(value))
+            basis[name] = .string(verbatim.contains(name) ? try Basis.verbatim(name, value) : try Basis.hashed(value))
         }
         json = basis
-    }
-
-    /// The basis's digest, `sha256:` and the SHA-256 of its canonical JSON: what the generation store keys it by.
-    public var digest: String {
-        Basis.sha256(JSONValue.object(json).canonicalJSON)
+        digest = Basis.sha256(try JSONValue.object(basis).canonicalJSON)
     }
 
     /// `sha256:` and the SHA-256 of `text`'s UTF-8.
@@ -69,11 +68,11 @@ public struct Basis: Hashable, Sendable {
         )
     }
 
-    private static func hashed(_ value: JSONValue) -> String {
+    private static func hashed(_ value: JSONValue) throws -> String {
         if case .string(let text) = value {
             return sha256(text)
         }
-        return sha256(value.canonicalJSON)
+        return sha256(try value.canonicalJSON)
     }
 }
 
@@ -86,13 +85,17 @@ extension Unicode.Scalar {
 extension JSONValue {
     /// This value as canonical JSON (RFC 8785): an object's members in UTF-16 code unit order, numbers as JavaScript
     /// writes them, no white space. What a basis hashes, so every SDK's digest of a value is the same.
+    ///
+    /// - Throws: ``ProtocolError`` when it holds a number no finite double can (`1e400`), which RFC 8785 can't write.
     public var canonicalJSON: String {
-        var text = ""
-        canonical(into: &text)
-        return text
+        get throws {
+            var text = ""
+            try canonical(into: &text)
+            return text
+        }
     }
 
-    private func canonical(into text: inout String) {
+    private func canonical(into text: inout String) throws {
         switch self {
         case .object(let object):
             text += "{"
@@ -100,19 +103,22 @@ extension JSONValue {
                 if index > 0 { text += "," }
                 JSONWriter.quote(name, to: &text)
                 text += ":"
-                (object[name] ?? .null).canonical(into: &text)
+                try (object[name] ?? .null).canonical(into: &text)
             }
             text += "}"
         case .array(let items):
             text += "["
             for (index, item) in items.enumerated() {
                 if index > 0 { text += "," }
-                item.canonical(into: &text)
+                try item.canonical(into: &text)
             }
             text += "]"
         case .number(let number):
             let value = number.doubleValue
-            text += value.isFinite ? JSONNumber(value).text : "null"
+            guard value.isFinite else {
+                throw ProtocolError(Words.say(Messages.numberNotFinite, ["value": number.text]))
+            }
+            text += JSONNumber(value).text
         default:
             JSONWriter.write(self, to: &text)
         }

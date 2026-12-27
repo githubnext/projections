@@ -27,7 +27,8 @@ public struct Generations: Sendable {
         if text.hasPrefix("\u{FEFF}") {
             text.removeFirst()
         }
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+        // Swift reads CRLF as one character, so a store with Windows line ends splits on it too.
+        for line in text.split(omittingEmptySubsequences: true, whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
             guard let entry = (try? JSONValue.parse(String(line)))?.objectValue, let path = entry.string("path"),
                 let digest = entry.string("basis"), let value = entry["value"]
             else {

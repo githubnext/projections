@@ -70,7 +70,7 @@ without holding the inputs. Its `digest` names it.
 
 | Member | Signature | Description |
 |---|---|---|
-| `digest` | `var digest: String { get }` | The basis's digest, `sha256:` and the SHA-256 of its canonical JSON: what the generation store keys it by. |
+| `digest` | `let digest: String` | The basis's digest, `sha256:` and the SHA-256 of its canonical JSON: what the generation store keys it by. |
 | `init(_:verbatim:)` | `init(_ parts: KeyValuePairs<String, String>, verbatim: Set<String> = [Basis.model]) throws` | The basis of `parts`, each a string, hashed unless named in `verbatim`. |
 | `init(json:verbatim:)` | `init(json parts: JSONObject, verbatim: Set<String> = [Basis.model]) throws` | The basis of `parts`, each any JSON value, hashed (a string's text, any other value's canonical JSON) unless named in `verbatim`. |
 | `json` | `let json: JSONObject` | The basis as the extraction records it: each part's name, and its value or `sha256:` digest. |
@@ -567,15 +567,18 @@ enum JSONValue
 
 A JSON value, as the protocol reads and writes it: an object keeps its members in the order they were written, and
 a number keeps the text it was written with, so nothing read loses precision or order when it's written again.
+Strings compare by their code units, as JSON and the Engine compare them, not by Swift's canonical equivalence.
 
 | Member | Signature | Description |
 |---|---|---|
+| `==(_:_:)` | `static func == (left: JSONValue, right: JSONValue) -> Bool` |  |
 | `arrayValue` | `var arrayValue: [JSONValue]? { get }` | The array this value is, or nil. |
 | `boolValue` | `var boolValue: Bool? { get }` | The Boolean this value is, or nil. |
-| `canonicalJSON` | `var canonicalJSON: String { get }` | This value as canonical JSON (RFC 8785): an object's members in UTF-16 code unit order, numbers as JavaScript writes them, no white space. What a basis hashes, so every SDK's digest of a value is the same. |
+| `canonicalJSON` | `var canonicalJSON: String { get throws }` | This value as canonical JSON (RFC 8785): an object's members in UTF-16 code unit order, numbers as JavaScript writes them, no white space. What a basis hashes, so every SDK's digest of a value is the same. |
 | `decode(as:)` | `func decode<T>(as type: T.Type = T.self) throws -> T where T : Decodable` | This value decoded as `type`, through its `Decodable` conformance. |
 | `description` | `var description: String { get }` |  |
 | `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
+| `hash(into:)` | `func hash(into hasher: inout Hasher)` |  |
 | `init(arrayLiteral:)` | `init(arrayLiteral elements: JSONValue...)` |  |
 | `init(booleanLiteral:)` | `init(booleanLiteral value: Bool)` |  |
 | `init(dictionaryLiteral:)` | `init(dictionaryLiteral elements: (String, JSONValue)...)` |  |

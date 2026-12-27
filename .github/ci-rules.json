@@ -175,6 +175,10 @@
         ]
       }
     },
+    "swift-os-specific": {
+      "description": "The Swift SDK's OS-dependent sources and tests (under Platform/) and the toolchain CI installs: what macOS checks beyond Linux for Swift, whose reads there go through openat and whose tools run as macOS runs processes",
+      "when": {"changes": ["packages/extractors/sdk-swift/**/Platform/**", "tools/scripts/swift-toolchain.mjs"]}
+    },
     "os-specific": {
       "description": "Rust, the GitHub Action or the CLI's packaging scripts: what macOS checks beyond Linux",
       "when": {
@@ -214,8 +218,6 @@
               "packages/extractors/sdk-java/spring/src/**",
               "packages/extractors/sdk-java/jpa/src/**",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
-              "packages/extractors/sdk-swift/**/Platform/**",
-              "tools/scripts/swift-toolchain.mjs",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",
@@ -233,6 +235,7 @@
               "**/*_unix*.go"
             ]
           },
+          {"if": "swift-os-specific"},
           {
             "contains": [
               "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
@@ -337,8 +340,8 @@
         },
         {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, or the Java SDK's no-follow reads and processes and the Java libraries that read a revision: the checks (the Java SDK's tests among them), the Node suites and the installed CLI",
-          "when": {"any": [{"if": "os-specific"}, {"if": "java-os-specific"}]},
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, or the Swift SDK's OS-dependent code: the checks (the Java and Swift SDKs' tests among them), the Node suites and the installed CLI",
+          "when": {"any": [{"if": "os-specific"}, {"if": "java-os-specific"}, {"if": "swift-os-specific"}]},
           "with": {"os": "macos-latest", "part": "checks node"}
         }
       ]

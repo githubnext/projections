@@ -3,7 +3,7 @@ use std::fs;
 use anyhow::Result;
 use serde_json::json;
 
-use super::{copy, declared};
+use super::{copy, declared, left_out_reads_absent};
 
 fn paths(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
@@ -141,6 +141,34 @@ fn a_path_whose_name_an_earlier_one_holds_fails_the_copy_rather_than_reading_as_
     } else {
         assert_eq!(fs::read_to_string(copied.unwrap().root().join("A.txt")).unwrap(), "upper");
     }
+}
+
+#[test]
+fn a_path_left_out_must_not_name_a_file_copied_for_another() {
+    let copied = tempfile::tempdir().unwrap();
+    fs::write(copied.path().join("A.txt"), "upper").unwrap();
+    let left_out = paths(&["a.txt", "missing.txt"]);
+    let checked = left_out_reads_absent(copied.path(), left_out.iter());
+    if copied.path().join("a.txt").exists() {
+        // This file system ignores case: a.txt, left out, would read as A.txt.
+        let error = format!("{:#}", checked.expect_err("the check fails"));
+        assert!(error.contains("can't hold a.txt"), "{error}");
+    } else {
+        checked.unwrap();
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn the_copy_is_inside_a_directory_only_its_owner_can_enter() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir().unwrap();
+    fs::write(root.path().join("a.txt"), "a").unwrap();
+    let copied = copy(root.path(), paths(&["a.txt"]), &never_cancelled).unwrap();
+    let enclosing = copied.root().parent().unwrap();
+    assert_eq!(fs::metadata(enclosing).unwrap().permissions().mode() & 0o777, 0o700);
+    assert_eq!(fs::read_to_string(copied.root().join("a.txt")).unwrap(), "a");
 }
 
 #[cfg(unix)]

@@ -10,7 +10,7 @@
 use std::{
     fs::{self, File},
     io::{self, Read},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use anyhow::{Context, Result, ensure};
@@ -33,16 +33,22 @@ pub(super) fn declared(definition: &Value) -> bool {
         .is_some_and(|systems| systems.iter().any(|system| system == std::env::consts::OS))
 }
 
-/// A link-free copy, removed when dropped.
+/// The copy's own directory, inside its private one: open to read, so a container engine whose user namespace maps the
+/// extractor's user away from the owner (rootless Podman's) can read it, which only the owner can reach.
+#[cfg(unix)]
+const COPY_MODE: u32 = 0o755;
+
+/// A link-free copy, removed when dropped: `root`, inside a directory only its owner can enter.
 pub(super) struct LinkFree {
     directory: TempDir,
+    root: PathBuf,
     /// The paths left out because they, or a directory on the way to them, were a link or a special file.
     omitted: Vec<String>,
 }
 
 impl LinkFree {
     pub(super) fn root(&self) -> &Path {
-        self.directory.path()
+        &self.root
     }
 
     /// What the extraction's limitations say about the copy.
@@ -119,15 +125,18 @@ pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> 
         too_large(&format!("{MAX_FILES} files")),
         paths.len()
     );
-    let directory = tempfile::Builder::new().prefix("projections-link-free-").tempdir()?;
-    let mut omitted = Vec::new();
+    let (directory, copied) = private_directory()?;
+    let (mut omitted, mut missing) = (Vec::new(), Vec::new());
     let mut bytes: u64 = 0;
     for path in &paths {
         cancelled()?;
         let file = match open_beneath(root, path) {
             Ok(file) => file,
             Err(error) => match refused(root, path) {
-                Refusal::Missing => continue,
+                Refusal::Missing => {
+                    missing.push(path);
+                    continue;
+                }
                 Refusal::LinkOrSpecial => {
                     omitted.push(path.clone());
                     continue;
@@ -138,16 +147,60 @@ pub(super) fn copy(root: &Path, mut paths: Vec<String>, cancelled: &dyn Fn() -> 
         let size = file.metadata()?.len();
         bytes = bytes.saturating_add(size);
         ensure!(bytes <= copy_limit() as u64, too_large(&copy_limit_text()));
-        let destination = path
-            .split('/')
-            .fold(directory.path().to_path_buf(), |destination, segment| destination.join(segment));
         ensure!(
-            write(file, size, &destination).with_context(|| format!("Cannot copy {path}"))?,
-            "A copy with no links in it (extractor.linkFree) can't hold {path}: another of the revision's paths has the same name in {}, whose file system ignores case or Unicode normalization, so a read of either could find the other's file. Point TMPDIR at a directory on a case-sensitive file system",
-            directory.path().display()
+            write(file, size, &copied_at(&copied, path)).with_context(|| format!("Cannot copy {path}"))?,
+            same_name(path, &copied)
         );
     }
-    Ok(LinkFree { directory, omitted })
+    left_out_reads_absent(&copied, omitted.iter().chain(missing))?;
+    Ok(LinkFree {
+        directory,
+        root: copied,
+        omitted,
+    })
+}
+
+/// Fails unless each path `left_out` of the copy at `copied` reads as absent there: where its file system ignores case or
+/// Unicode normalization, one could name a file copied for another path, which a read of it would then find.
+fn left_out_reads_absent<'a>(copied: &Path, left_out: impl Iterator<Item = &'a String>) -> Result<()> {
+    for path in left_out {
+        ensure!(fs::symlink_metadata(copied_at(copied, path)).is_err(), same_name(path, copied));
+    }
+    Ok(())
+}
+
+/// A new directory only its owner can enter, made so at once (`0700`), and inside it the one the copy is written to.
+fn private_directory() -> Result<(TempDir, PathBuf)> {
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("projections-link-free-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(fs::Permissions::from_mode(0o700));
+    }
+    let directory = builder.tempdir()?;
+    let copied = directory.path().join("copy");
+    fs::create_dir(&copied)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&copied, fs::Permissions::from_mode(COPY_MODE))?;
+    }
+    Ok((directory, copied))
+}
+
+/// Where `path` (`/`-separated) is in the copy at `copied`.
+fn copied_at(copied: &Path, path: &str) -> PathBuf {
+    path.split('/')
+        .fold(copied.to_path_buf(), |destination, segment| destination.join(segment))
+}
+
+/// Why the copy at `copied` can't hold `path`: another of the revision's paths has its name there.
+fn same_name(path: &str, copied: &Path) -> String {
+    format!(
+        "A copy with no links in it (extractor.linkFree) can't hold {path}: another of the revision's paths has the same name in {}, whose file system ignores case or Unicode normalization, so a read of either could find the other's file. Point TMPDIR at a directory on a case-sensitive file system",
+        copied.display()
+    )
 }
 
 /// Why opening a path failed, as far as the copy is concerned.

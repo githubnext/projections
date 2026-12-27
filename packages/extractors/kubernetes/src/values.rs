@@ -78,7 +78,7 @@ pub fn values(object: &Object) -> Map<String, Value> {
                 let named = value.get("name").and_then(Value::as_str);
                 for (name, value) in value.as_object().into_iter().flatten() {
                     let said = if name == "value" { named.unwrap_or(name) } else { name };
-                    match value.as_str().and_then(|text| embedded(name, text)) {
+                    match value.as_str().and_then(|text| embedded(said, text)) {
                         // What order means in a program's configuration is the program's to say.
                         Some(configuration) => field(&join(key, name), said, &configuration, Ordered(true), &mut out),
                         None => field(&join(key, name), said, value, ordered, &mut out),
@@ -515,5 +515,13 @@ mod tests {
         let data = json!({"name": "DB_PASSWORD", "value": "hunter2"});
         let config = read(json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "c"}, "data": data}));
         assert_eq!(config["data.value"], SENSITIVE);
+        let data = json!({"name": "DB_PASSWORD", "value": "{\n  \"payload\": \"hunter2\"\n}\n"});
+        let config = read(json!({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "c"}, "data": data}));
+        assert!(
+            !config
+                .values()
+                .any(|value| value.as_str().is_some_and(|text| text.contains("hunter2"))),
+            "{config:?}"
+        );
     }
 }

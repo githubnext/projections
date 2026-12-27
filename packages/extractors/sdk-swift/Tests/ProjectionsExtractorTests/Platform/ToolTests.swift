@@ -50,6 +50,18 @@
             }
         }
 
+        @Test func runsToolsAtOnceFromConcurrentTasks() async throws {
+            // More at once than macOS gives Swift concurrency threads: each blocks one while its pipes drain.
+            let request = request
+            let outputs = try await withThrowingTaskGroup(of: String.self) { group in
+                for index in 0..<16 {
+                    group.addTask { try request.run(ToolCommand("sh", ["-c", "printf \(index)"])).standardOutput }
+                }
+                return try await group.reduce(into: Set<String>()) { $0.insert($1) }
+            }
+            #expect(outputs == Set((0..<16).map(String.init)))
+        }
+
         @Test func boundsWhatAToolWrites() {
             #expect {
                 try request.run(ToolCommand("sh", ["-c", "printf abc"], maxStandardOutput: 2))

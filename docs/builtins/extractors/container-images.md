@@ -52,7 +52,7 @@ absent, as it is for a revision without any.
 <!-- prettier-ignore -->
 | Entity | ID | What it says |
 |---|---|---|
-| `stage` | `stage:<file>#<name>` | A build stage: its file, position, name and platform, and whether it is the final one. One without an `AS` name is named by its image (`alpine`, then `alpine-2`), so a stage added above it keeps its ID; names match whatever their case, as the builder matches them |
+| `stage` | `stage:<file>#<name>` | A build stage: its file, position, name and platform, and whether it is the final one. One without an `AS` name is named by its role: `final` for the file's last stage, `for-<key>` for one a single later stage copies from (`for-final`), else by its image (`alpine`, then `alpine-2`); keyed by role, it keeps its ID when a stage is added above it or its base image changes; names match whatever their case, as the builder matches them |
 | `image` | `image:<registry>/<repository>` | An image stages start from: its registry (`docker.io` when the reference names none or names Docker Hub as `index.docker.io`) and repository (`library/node` for `node` and `docker.io/node`; another registry's repository is kept as written). Every stage built on it shares it. One whose registry a variable without a default decides (`${REG}/base`) is `image:<name>`, with `unresolvedRegistry` and no registry |
 | `download` | `download:<file>#<stage>/<name>` | A file downloaded with `curl`, `wget` or `ADD`: URL (without credentials, query or fragment), version, whether a checksum is `checked`, and the `checksum` when the file states it |
 | `package` | `package:<file>#<stage>/<manager>/<name>` | A package installed with `apt-get install` or `apk add`, and its `version` when pinned |

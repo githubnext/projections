@@ -31,8 +31,9 @@ pub struct BuildStage {
 
 impl BuildStage {
     /// How the stage is named in IDs: its name in lower case, as the builder matches stage names; else, for a stage
-    /// without one, the last part of its image's name, with `-2`, `-3`… after it for the second and later such stage
-    /// (`alpine`, `alpine-2`), so a stage added above it doesn't rename it. One the reader didn't set is its index.
+    /// without one, its role (`final`, `for-final`) or the last part of its image's name (`alpine`), as [`set_keys`]
+    /// sets them, so neither a stage added above it nor a new base image renames it. One the reader didn't set is its
+    /// index.
     pub fn key(&self) -> String {
         if self.key.is_empty() {
             self.index.to_string()
@@ -47,18 +48,54 @@ impl BuildStage {
     }
 }
 
-/// Sets each stage's [`BuildStage::key`]: its name in lower case, else the last part of its image's name, made unique
-/// among the file's stages with `-2`, `-3`….
+/// Sets each stage's [`BuildStage::key`], by what the stage is rather than where it is or what it starts from, so that
+/// neither a stage added above it nor a new base image renames it:
+///
+/// - a named stage: its name in lower case;
+/// - else the file's last stage: `final`;
+/// - else a stage one later stage copies from (`COPY --from=0`) whose own key is by name or role: `for-` and that
+///   stage's key (`for-final`);
+/// - else (several stages copy from it, say): the last part of its image's name (`alpine`).
+///
+/// Each is made unique among the file's stages with `-2`, `-3`…: the keys by role from the last stage up, then the
+/// keys by image from the first stage down.
 pub(crate) fn set_keys(stages: &mut [BuildStage]) {
     let mut taken: Vec<String> = stages
         .iter()
         .filter_map(|stage| stage.name.as_deref().map(str::to_ascii_lowercase))
         .collect();
+    let unique = |base: String, taken: &mut Vec<String>| {
+        let key = (1..)
+            .map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") })
+            .find(|key| !taken.contains(key))
+            .unwrap_or_default();
+        taken.push(key.clone());
+        key
+    };
     for stage in stages.iter_mut() {
         if let Some(name) = &stage.name {
             stage.key = name.to_ascii_lowercase();
+        }
+    }
+    // By role, from the last stage up: a stage only copies from earlier ones, so its own key is set first.
+    for index in (0..stages.len()).rev() {
+        if stages[index].name.is_some() {
             continue;
         }
+        let role = if index + 1 == stages.len() {
+            Some("final".to_owned())
+        } else {
+            match consumers(stages, index).as_slice() {
+                [only] if !stages[*only].key.is_empty() => Some(format!("for-{}", stages[*only].key)),
+                _ => None,
+            }
+        };
+        if let Some(role) = role {
+            stages[index].key = unique(role, &mut taken);
+        }
+    }
+    // By image, from the first stage down.
+    for stage in stages.iter_mut().filter(|stage| stage.key.is_empty()) {
         let last = stage.from.image.name.rsplit('/').next().unwrap_or_default().to_ascii_lowercase();
         let base: String = last
             .chars()
@@ -74,13 +111,23 @@ pub(crate) fn set_keys(stages: &mut [BuildStage]) {
             "" => "stage".to_owned(),
             trimmed => trimmed.to_owned(),
         };
-        let key = (1..)
-            .map(|n| if n == 1 { base.clone() } else { format!("{base}-{n}") })
-            .find(|key| !taken.contains(key))
-            .unwrap_or_default();
-        taken.push(key.clone());
-        stage.key = key;
+        stage.key = unique(base, &mut taken);
     }
+}
+
+/// The later stages that copy from the unnamed stage `index` (`COPY --from=0`, `ADD --from=0`), each once.
+fn consumers(stages: &[BuildStage], index: usize) -> Vec<usize> {
+    let reference = index.to_string();
+    stages[index + 1..]
+        .iter()
+        .filter(|stage| {
+            stage
+                .instructions
+                .iter()
+                .any(|instruction| instruction.flag("from") == Some(reference.as_str()))
+        })
+        .map(|stage| stage.index)
+        .collect()
 }
 
 /// A stage's `FROM`.

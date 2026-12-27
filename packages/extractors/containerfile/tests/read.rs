@@ -79,7 +79,7 @@ fn base_images_say_how_each_stage_pins_them() {
     assert_eq!(build["to"], "image:registry.example.com/library/node");
     assert_eq!(build["data"]["pin"], "digest");
     assert_eq!(build["data"]["tag"], "22-bookworm");
-    let alpine = builds_on(&extraction, "stage:Dockerfile#alpine");
+    let alpine = builds_on(&extraction, "stage:Dockerfile#final");
     assert_eq!(alpine["to"], "image:docker.io/library/alpine");
     assert_eq!(alpine["data"]["pin"], "tag");
 }
@@ -156,7 +156,7 @@ fn downloads_say_whether_a_checksum_is_checked() {
     assert_eq!((cli["checked"].clone(), cli["via"].clone()), (true.into(), "ADD --checksum".into()));
     let script = &entity(&extraction, "download:Dockerfile#build/install")["data"];
     assert_eq!(script["checked"], false);
-    let helper = &entity(&extraction, "download:Dockerfile#alpine/helper")["data"];
+    let helper = &entity(&extraction, "download:Dockerfile#final/helper")["data"];
     assert_eq!(
         (helper["checked"].clone(), helper["version"].clone()),
         (false.into(), "2.1.0".into())
@@ -172,10 +172,10 @@ fn packages_say_whether_they_are_pinned() {
     );
     assert_eq!(entity(&extraction, "package:Dockerfile#build/apt/git")["data"]["pinned"], false);
     assert_eq!(
-        entity(&extraction, "package:Dockerfile#alpine/apk/curl")["data"]["version"],
+        entity(&extraction, "package:Dockerfile#final/apk/curl")["data"]["version"],
         "8.9.1-r0"
     );
-    assert_eq!(entity(&extraction, "package:Dockerfile#alpine/apk/jq")["data"]["pinned"], false);
+    assert_eq!(entity(&extraction, "package:Dockerfile#final/apk/jq")["data"]["pinned"], false);
     let ids: Vec<&str> = extraction["entities"]
         .as_array()
         .unwrap()
@@ -202,11 +202,11 @@ fn stages_relate_to_what_they_build_on_copy_download_and_install() {
         })
         .collect();
     assert!(
-        edges.contains(&"stage:Dockerfile#alpine copies-from stage:Dockerfile#build".to_owned()),
+        edges.contains(&"stage:Dockerfile#final copies-from stage:Dockerfile#build".to_owned()),
         "{edges:#?}"
     );
     assert!(edges.contains(&"stage:Dockerfile#build builds-on image:registry.example.com/library/node".to_owned()));
-    assert!(edges.contains(&"stage:Dockerfile#alpine installs package:Dockerfile#alpine/apk/jq".to_owned()));
+    assert!(edges.contains(&"stage:Dockerfile#final installs package:Dockerfile#final/apk/jq".to_owned()));
 }
 
 #[test]
@@ -294,20 +294,19 @@ fn continuations_join_as_the_builder_joins_them() {
     let env = &file.stages[0].instructions[0].variables[0];
     assert_eq!(env.value.as_deref(), Some("https://downloads.example.com/tool/1.0.0/tool.tgz"));
     let extraction = extract(vec![file], defaults(&Options::default())).unwrap();
-    let download = entity(&extraction, "download:Dockerfile#alpine/tool");
+    let download = entity(&extraction, "download:Dockerfile#final/tool");
     assert_eq!(download["data"]["url"], "https://downloads.example.com/tool/1.0.0/tool.tgz");
-    entity(&extraction, "package:Dockerfile#alpine/apk/jq");
-    entity(&extraction, "package:Dockerfile#alpine/apk/git");
+    entity(&extraction, "package:Dockerfile#final/apk/jq");
+    entity(&extraction, "package:Dockerfile#final/apk/git");
 }
 
 #[test]
 fn stage_ids_survive_a_stage_added_above_and_names_ignore_case() {
-    let keys = |text: &str| -> Vec<String> { parse("Dockerfile", text).unwrap().stages.iter().map(|stage| stage.key()).collect() };
     let before = keys("FROM alpine:3.20\nFROM alpine:3.20\nFROM scratch\n");
     let after = keys("FROM golang:1.23 AS Build\nFROM alpine:3.20\nFROM alpine:3.20\nFROM scratch\n");
-    assert_eq!(before, ["alpine", "alpine-2", "scratch"]);
-    assert_eq!(after, ["build", "alpine", "alpine-2", "scratch"]);
-    assert_eq!(keys("FROM node AS node\nFROM node\nFROM ${BASE}\n"), ["node", "node-2", "base"]);
+    assert_eq!(before, ["alpine", "alpine-2", "final"]);
+    assert_eq!(after, ["build", "alpine", "alpine-2", "final"]);
+    assert_eq!(keys("FROM node AS node\nFROM node\nFROM ${BASE}\n"), ["node", "node-2", "final"]);
 
     let extraction = extraction("FROM golang:1.23 AS Build\nFROM BUILD AS test\nFROM alpine:3.20\nCOPY --from=build /out /out\n");
     let edges: Vec<String> = extraction["relationships"]
@@ -328,7 +327,7 @@ fn stage_ids_survive_a_stage_added_above_and_names_ignore_case() {
         "{edges:?}"
     );
     assert!(
-        edges.contains(&"stage:Dockerfile#alpine copies-from stage:Dockerfile#build".to_owned()),
+        edges.contains(&"stage:Dockerfile#final copies-from stage:Dockerfile#build".to_owned()),
         "{edges:?}"
     );
 }
@@ -336,8 +335,8 @@ fn stage_ids_survive_a_stage_added_above_and_names_ignore_case() {
 #[test]
 fn a_variable_of_several_packages_installs_each() {
     let extraction = extraction("FROM alpine:3.20\nARG DEPS=\"curl git\"\nARG LITERAL='$DEPS'\nRUN apk add --no-cache $DEPS\n");
-    entity(&extraction, "package:Dockerfile#alpine/apk/curl");
-    entity(&extraction, "package:Dockerfile#alpine/apk/git");
+    entity(&extraction, "package:Dockerfile#final/apk/curl");
+    entity(&extraction, "package:Dockerfile#final/apk/git");
     let file = parse("Dockerfile", "FROM alpine:3.20\nARG DEPS=x\nARG LITERAL='$DEPS'\n").unwrap();
     assert_eq!(file.stages[0].instructions[1].variables[0].value.as_deref(), Some("$DEPS"));
 }
@@ -374,7 +373,7 @@ fn a_second_download_with_the_same_id_is_noted_not_dropped_unsaid() {
         .collect();
     assert_eq!(
         notes,
-        ["Skipped the download on line 3, which another with its ID (download:Dockerfile#alpine/tool) was found before, in Dockerfile."]
+        ["Skipped the download on line 3, which another with its ID (download:Dockerfile#final/tool) was found before, in Dockerfile."]
     );
 }
 
@@ -456,5 +455,65 @@ fn env_wins_over_an_arg_of_its_name_and_only_a_stage_built_on_passes_it() {
         packages.contains(&"package:Dockerfile#other/apk/$DEPS".to_owned())
             && packages.contains(&"package:Dockerfile#tagged/apk/$DEPS".to_owned()),
         "a copy or an image of the same name inherits nothing: {packages:#?}"
+    );
+}
+
+/// The key of each stage of `text`, in order.
+fn keys(text: &str) -> Vec<String> {
+    parse("Dockerfile", text).unwrap().stages.iter().map(|stage| stage.key()).collect()
+}
+
+#[test]
+fn an_unnamed_stage_keeps_its_id_when_its_base_image_changes() {
+    let file = |base: &str| format!("ARG BASE={base}\nFROM ${{BASE}}\nRUN make\nFROM ${{BASE}}\nCOPY --from=0 /out /out\n");
+    assert_eq!(keys(&file("alpine:3.20")), ["for-final", "final"]);
+    assert_eq!(keys(&file("debian:12")), ["for-final", "final"]);
+    let ids = |base: &str| -> Vec<String> {
+        let extraction = extraction(&file(base));
+        let entities = extraction["entities"].as_array().unwrap().iter();
+        entities
+            .filter(|entity| entity["kind"] == "stage")
+            .map(|entity| entity["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(ids("alpine:3.20"), ids("debian:12"));
+    assert_eq!(ids("alpine:3.20"), ["stage:Dockerfile#final", "stage:Dockerfile#for-final"]);
+}
+
+#[test]
+fn an_unnamed_stage_keeps_its_id_when_a_stage_is_added_above() {
+    let before = keys("FROM golang:1.23\nRUN make\nFROM alpine:3.20\nCOPY --from=0 /out /out\n");
+    let after = keys("FROM node:22\nFROM golang:1.23\nRUN make\nFROM alpine:3.20\nCOPY --from=1 /out /out\n");
+    assert_eq!(before, ["for-final", "final"]);
+    assert_eq!(after, ["node", "for-final", "final"]);
+}
+
+#[test]
+fn unnamed_stages_copied_by_different_stages_are_keyed_by_each() {
+    let text = "FROM golang:1.23\nFROM node:22\nFROM alpine:3.20 AS App\nCOPY --from=0 /a /a\n\
+                FROM scratch\nCOPY --from=1 /b /b\nCOPY --from=app / /\n";
+    assert_eq!(keys(text), ["for-app", "for-final", "app", "final"]);
+    // Two copied by the one stage are told apart from the last up; one copied by two stages is ambiguous, keyed by its
+    // image; and so is one copied by a stage keyed by its image.
+    assert_eq!(
+        keys("FROM golang:1.23\nFROM node:22\nFROM scratch\nCOPY --from=0 /a /a\nCOPY --from=1 /b /b\n"),
+        ["for-final-2", "for-final", "final"]
+    );
+    assert_eq!(
+        keys("FROM golang:1.23\nFROM alpine:3.20 AS a\nCOPY --from=0 /a /a\nFROM scratch\nCOPY --from=0 /a /a\n"),
+        ["golang", "a", "final"]
+    );
+    assert_eq!(
+        keys("FROM golang:1.23\nFROM node:22\nCOPY --from=0 /a /a\nFROM scratch AS out\n"),
+        ["golang", "node", "out"]
+    );
+}
+
+#[test]
+fn named_stages_keep_their_names_and_a_role_never_takes_one() {
+    assert_eq!(keys("FROM golang:1.23 AS Build\nFROM scratch AS Final\n"), ["build", "final"]);
+    assert_eq!(
+        keys("FROM golang:1.23\nFROM alpine:3.20 AS final\nCOPY --from=0 /a /a\nFROM scratch\n"),
+        ["for-final", "final", "final-2"]
     );
 }

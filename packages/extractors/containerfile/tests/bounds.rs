@@ -45,7 +45,7 @@ fn a_run_expanding_past_the_limit_is_skipped_by_its_line() {
     let limitations = limitations(&extraction);
     let skipped = format!("Skipped the RUN on line 3, whose variables expand past {MAX_EXPANDED} bytes in Dockerfile.");
     assert!(limitations.contains(&skipped), "{limitations:#?}");
-    assert!(extraction.to_string().contains("package:Dockerfile#alpine/apk/curl"));
+    assert!(extraction.to_string().contains("package:Dockerfile#final/apk/curl"));
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_long_value_copied_line_after_line_is_skipped_past_the_file_limit() {
     );
     let text = extraction.to_string();
     assert!(!text.contains("fixture-secret"), "never quoted");
-    assert!(text.contains("package:Dockerfile#alpine/apk/curl"), "what adds nothing still reads");
+    assert!(text.contains("package:Dockerfile#final/apk/curl"), "what adds nothing still reads");
 }
 
 #[test]

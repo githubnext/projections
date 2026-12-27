@@ -41,8 +41,11 @@ Each input builds a stage, or selects what the loader reads:
 | `download` | `download:` | `download:Dockerfile#runtime/caddy-linux-amd64` |
 | `package`  | `package:`  | `package:Dockerfile#runtime/apt/curl`           |
 
-A stage is named by its `AS` name in lower case, else by its image's last name
-part (`alpine`, then `alpine-2`), so adding a stage above it doesn't rename it.
+A stage is named by its `AS` name in lower case. One without a name is named by
+its role: `final` for the file's last stage, `for-<key>` for one a single later
+stage copies from (`for-final`); else by its image's last name part (`alpine`,
+then `alpine-2`). Keyed by role, it keeps its ID when a stage is added above it
+or its base image changes.
 Relationships go from a stage: `builds-on` (its base image, or an earlier
 stage), `copies-from`, `downloads` and `installs`. Locations are evidence, never
 part of an ID.

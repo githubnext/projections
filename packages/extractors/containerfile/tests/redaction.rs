@@ -34,7 +34,7 @@ fn a_url_without_a_path_is_named_by_its_host_never_its_credentials() {
     assert!(!text.contains("reader:"), "{text}");
     assert_eq!(
         downloads(&extraction),
-        [("download:Dockerfile#alpine/example-test".to_owned(), "example-test".to_owned())]
+        [("download:Dockerfile#final/example-test".to_owned(), "example-test".to_owned())]
     );
 }
 
@@ -101,5 +101,5 @@ fn a_noted_collision_names_no_credentials() {
     let text = extraction.to_string();
     assert!(!text.contains("fixture-password"), "{text}");
     let limitations = extraction["metadata"]["limitations"].to_string();
-    assert!(limitations.contains("download:Dockerfile#alpine/tool"), "{limitations}");
+    assert!(limitations.contains("download:Dockerfile#final/tool"), "{limitations}");
 }

@@ -35,7 +35,7 @@
           "source": "Dockerfile"
         }
       ],
-      "id": "stage:Dockerfile#alpine",
+      "id": "stage:Dockerfile#final",
       "kind": "stage",
       "label": "stage 0"
     }
@@ -61,8 +61,8 @@
         "reference": "alpine:3.20",
         "tag": "3.20"
       },
-      "from": "stage:Dockerfile#alpine",
-      "id": "builds-on:stage%3ADockerfile%23alpine:image%3Adocker.io%2Flibrary%2Falpine",
+      "from": "stage:Dockerfile#final",
+      "id": "builds-on:stage%3ADockerfile%23final:image%3Adocker.io%2Flibrary%2Falpine",
       "kind": "builds-on",
       "to": "image:docker.io/library/alpine"
     }

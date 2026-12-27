@@ -9,7 +9,7 @@ const SUM: &str = "1111111111111111111111111111111111111111111111111111111111111
 /// Whether the download named `name`, of the only stage (on `alpine`), is checked.
 fn checked(text: &str, name: &str) -> bool {
     let extraction: Value = extract(vec![parse("Dockerfile", text).unwrap()], defaults(&Options::default())).unwrap();
-    let id = format!("download:Dockerfile#alpine/{name}");
+    let id = format!("download:Dockerfile#final/{name}");
     let entity = extraction["entities"]
         .as_array()
         .unwrap()

@@ -96,11 +96,7 @@ fn extraction(schema: &str, vocabulary: Option<&str>, collection: &str, kind: &s
 /// The record a field holds, itself or as an array's items.
 fn record_of(field: &Field) -> Option<&'static [Field]> {
     match field.field_type {
-        FieldType::Record(record) => Some(record.fields),
-        FieldType::Array(items) => match *items {
-            FieldType::Record(record) => Some(record.fields),
-            _ => None,
-        },
+        FieldType::Record(record) | FieldType::Array(&FieldType::Record(record)) => Some(record.fields),
         _ => None,
     }
 }
@@ -157,11 +153,7 @@ fn field_cases(
             ));
         }
         let record = match field.field_type {
-            FieldType::Record(record) => Some(record),
-            FieldType::Array(items) => match *items {
-                FieldType::Record(record) => Some(record),
-                _ => None,
-            },
+            FieldType::Record(record) | FieldType::Array(&FieldType::Record(record)) => Some(record),
             _ => None,
         };
         if let Some(record) = record {

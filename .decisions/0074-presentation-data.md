@@ -51,8 +51,12 @@ as it is, and nothing has to understand it.
 
 A top-level `data` field that holds such a value is **presentation**. The item's
 structured fields stay the semantic source of truth: they are what a comparison
-judges. A presentation value may say more than they do, in its idiom, but that
-never adds to or overrides what the comparison judges.
+judges. Factual content belongs in the structured fields; presentation is for
+how the ecosystem says it. The line between the two isn't sharp, since rendering
+something in its idiom can itself carry nuance the structured fields don't
+capture. Whatever a presentation value carries, the comparison judges only the
+structured fields, so an extractor that wants a fact judged models it as
+structured data.
 
 - A schema declares presentation for the fields it defines, with
   `presentation: true` on the data rule's field.
@@ -88,9 +92,10 @@ can all read it.
 
 ## Implications
 
-- What a comparison judges is what the structured fields model. An idiom can say
-  more than they do; a change only in what it says is shown, never counted. An
-  extractor that needs such a change counted models it as structured data.
+- What a comparison judges is what the structured fields model. A change that
+  shows only in a presentation value is shown, never counted. Extractor authors
+  should put facts in structured fields and keep presentation for display
+  concerns; when unsure, model it as structured data.
 - `api/v0`'s `written` (0049) is presentation through its data rule, with no
   list in Engine code.
 - An extraction can't declare a field any rule of its schema defines, in any

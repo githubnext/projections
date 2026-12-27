@@ -14,7 +14,10 @@ semantics into extractors and renderers alike. It is simpler to let an extractor
 include such a value in its ecosystem's own idiom, on the understanding that it
 is there specifically for presentation: renderers show it, and nothing has to
 understand it. The item's structured fields stay the semantic source of truth,
-and they are what a comparison judges.
+and they are what a comparison judges. Factual content belongs there;
+presentation is for how the ecosystem says it. The line isn't sharp, since an
+idiom can carry nuance the structured fields don't, so when unsure, an extractor
+models it as structured data.
 
 The first case is an `api/v0` declaration's `written` (decision 0049, in
 [#1360](https://github.com/githubnext/projections/pull/1360)): its text as the
@@ -278,6 +281,56 @@ Once this lands, #1360 rebases onto it:
      digest including presentation.
 2. **#1360**, rebased on main and that PR, with the changes above.
 3. **The writers**, after the release, as already planned.
+
+## Open question: comparators that never receive presentation
+
+The owner raised whether presentation fields should not be handed to comparators
+at all. It would make the philosophy structural: if a comparator can't read an
+idiom, it can't depend on one. This PR doesn't do it; this section weighs it.
+
+**What comparators receive today.** There are two kinds, both Projections' own
+WebAssembly modules (users never supply one): the default comparator, and the
+rules interpreter running a comparator file (anyone's, and built-ins such as
+`api-compatibility`). Both receive the two whole extractions, as
+`{protocolVersion, before, after, baseline, options}`. Presentation is applied
+afterwards, by the Engine: its assessment of each pair skips presentation fields
+(`volatility/assess.rs`), and its integrity check holds every one-to-one change
+to that assessment (`comparison/integrity.rs`), so no comparator can make a
+presentation-only difference a change or hide a real one.
+
+**What stripping would change.** The Engine could remove presentation fields
+from the extractions it hands either module, and keep the full extractions for
+everything else:
+
+- Validation, digests, the canonical form and rerun checks read the extractions
+  themselves, not a comparator's input, so they don't change. Nor does `varied`:
+  a presentation field can't overlap a volatile path.
+- Renderers build their model from both extractions and the comparison, so they
+  still show both values.
+- The default comparator's groups of identical changes compare every `data`
+  field, so today a presentation difference can keep two otherwise identical
+  changes apart. Stripping would fix that.
+- A comparator file loses the idiom. A rule that quotes it in a summary (a
+  signature as written), matches unmatched items by it in an `identity` pass, or
+  classifies by it would stop working, or would type-check against data that no
+  longer arrives. None of the built-in rules reads one today:
+  `api-compatibility` reads `contract` and its signatures, never `written`.
+- Presentation is decided per pair (both versions must declare it), but a
+  comparator's input comes before pairing. The Engine could strip only what both
+  extractions mark for an item's kind and collection (every schema-marked field,
+  and an extraction-declared field both extractions declare), which agrees with
+  the pair rule except for an item whose kind changes between them.
+- It changes the comparator protocol's input, so the interpreter's documentation
+  and any comparator test fixtures that carry presentation fields change with
+  it.
+
+**Recommendation.** It is feasible, and cheapest now, while no bundled extractor
+writes `presentation` and no built-in rule reads a presentation field, so
+nothing depends on the current behavior. Do it as its own decision rather than
+in this one: strip at the Engine's boundary for both modules, as above, and
+decide separately whether comparator summaries need the idiom (for example, a
+read-only view a summary may quote but identity and classification can't use),
+since quoting a signature in a sentence is itself a display concern.
 
 ## Critique and responses
 

@@ -398,7 +398,8 @@ pub struct Tolerance {
 /// declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
 /// fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
 /// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
-/// shown, validated, part of the digest and checked by reruns.
+/// shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+/// display concerns; when unsure, model it as structured data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Presentation {
     /// Defaults to `entities`.

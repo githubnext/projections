@@ -378,9 +378,13 @@ exhausting to model as structured data. An extractor may supply such a value
 specifically for presentation: renderers show it as it is, and the item's
 structured fields stay what a comparison judges. A difference in such a field on
 a matched pair is never a change on its own, whether both versions have it or
-only one does ([decision 0074](../../.decisions/0074-presentation-data.md)). It
-names a whole top-level `data` field, never a path inside one, and it is
-declared by whoever owns the field:
+only one does ([decision 0074](../../.decisions/0074-presentation-data.md)).
+Factual content belongs in the structured fields; presentation is for how the
+ecosystem says it. The line isn't sharp, since an idiom can carry nuance the
+structured fields don't, so put facts in structured fields and keep presentation
+for display concerns; when unsure, model it as structured data. It names a whole
+top-level `data` field, never a path inside one, and it is declared by whoever
+owns the field:
 
 - **A schema** marks the fields it defines with `presentation: true` in its data
   rules. The mark applies to every extraction of that schema (and, for a

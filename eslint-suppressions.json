@@ -2607,9 +2607,6 @@
   "packages/renderers/database/src/interpolate.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 29
-    },
-    "ternaries/no-returned-after-if": {
-      "count": 1
     }
   },
   "packages/renderers/database/src/layout.ts": {

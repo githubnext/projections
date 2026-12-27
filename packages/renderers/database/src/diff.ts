@@ -3,7 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {compareIds, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {layoutStates} from './layout.js'
 import {frameGroups} from './group-frames.js'
-import {namedOf} from './groups.js'
+import {namedOf} from './names.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
 import {isBracket, loopRoom} from './brackets.js'
 import {selfLoopClearance} from './constants.js'
@@ -133,19 +133,34 @@ function diffTags({rows, union, state}: Analysis) {
 
 export function createDatabaseDiff(
   model: ComparisonModel,
-  options: {available: number; links?: boolean; measure?: MeasureText; chrome?: TextChrome},
+  options: {
+    available: number
+    links?: boolean
+    measure?: MeasureText
+    chrome?: TextChrome
+    /** The namespaces' order every scope of the comparison shares (`diffNamespaces`); this model's own when absent. */
+    namespaces?: readonly string[] | undefined
+  },
 ): DatabaseDiff {
   const showLinks = options.links ?? true
   const analysis = analyse(model)
   const {rows, union} = analysis
   addChangeSlots(analysis)
-  const layout = layoutStates([union], options.available, showLinks, options.measure, options.chrome, card => {
-    const row = rows.get(card)
-    return {
-      status: row ? statusParts(row).map(part => part.label) : [],
-      ...(row?.before && row.after ? {before: namedOf(row.before)} : {}),
-    }
-  })[0]!
+  const layout = layoutStates(
+    [union],
+    options.available,
+    showLinks,
+    options.measure,
+    options.chrome,
+    card => {
+      const row = rows.get(card)
+      return {
+        status: row ? statusParts(row).map(part => part.label) : [],
+        ...(row?.before && row.after ? {before: namedOf(row.before)} : {}),
+      }
+    },
+    options.namespaces,
+  )[0]!
   const mode = layout.mode
   const tables = diffTables(analysis, layout)
   const links = diffLinks(model, analysis, layout, showLinks)

@@ -9,7 +9,8 @@ import type {LinkMorph} from './link-morph.js'
 import {columnKey, type fades} from './stages.js'
 import {roleSource} from './role-lines.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {jumpFadeSpan, slideSpan, slideStart} from './constants.js'
+import {slideSpan, slideStart} from './constants.js'
+import {cardBetween, jumperOpacity, rowHeight, rowRoom} from './jumps.js'
 import {cardsMoved, movesNamespace} from './groups.js'
 
 /** Everything a frame is interpolated from: the stages, their layouts and drawings, and every item's fade. */
@@ -31,16 +32,6 @@ export interface Staged extends ReturnType<typeof fades> {
 
 export type Stage = SchemaFrame['stage']
 
-/**
- * How present a row is that changes order (a jumper) at this point of the change: it fades out over the first
- * `jumpFadeSpan`, moves at the crossover and fades back in over the last, rather than sliding through its neighbours.
- * Every other row is wholly present.
- */
-function jumperOpacity(jumper: boolean, mix: number): number {
-  if (!jumper) return 1
-  return showsAfter(mix) ? smooth((mix - (1 - jumpFadeSpan)) / jumpFadeSpan) : 1 - smooth(mix / jumpFadeSpan)
-}
-
 /** Where something that exists in neither stage of a frame was last (or will next be) laid out. */
 export function nearest<T>({last}: Staged, from: number, pick: (stage: number) => T | undefined): T | undefined {
   const inRange = (stage: number) => stage >= 0 && stage <= last
@@ -59,13 +50,17 @@ export interface Placed {
   columnOpacity: Map<string, number>
 }
 
-/** A card's rows at this frame; rows that change order fade out, the others close and open gaps, then they fade in. */
+/**
+ * A card's rows at this frame; rows that change order fade out, the others close and open gaps, then they fade in. A
+ * card that changes namespace (`jumping`) is drawn whole at one stage's place or the other's (`frameTables`), so its rows
+ * are that stage's, where that stage has them: a row only the other stage has waits for the card to be drawn there.
+ */
 function frameColumns(
   staged: Staged,
   id: string,
   t: number,
   {from, to, mix}: Stage,
-  card: {header: number; height: number},
+  card: {header: number; height: number; jumping: boolean},
   placed: Placed,
 ): FrameColumn[] {
   const {header} = card
@@ -88,7 +83,9 @@ function frameColumns(
     const a = layouts[from]!.offsets.get(column),
       b = layouts[to]!.offsets.get(column)
     // A row in both stages slides (or, changing order, jumps at the crossover); one in a single stage stays where it is.
+    const drawnTop = showsAfter(mix) ? b : a
     const rowTop = () => {
+      if (card.jumping) return drawnTop ?? b ?? a ?? header
       if (a === undefined || b === undefined) return b ?? a ?? header
       if (jumper) return showsAfter(mix) ? b : a
       return lerp(a, b, slide)
@@ -97,9 +94,11 @@ function frameColumns(
     placed.tops.set(column, top)
     const ha = layouts[from]!.heights.get(column),
       hb = layouts[to]!.heights.get(column)
-    const height = ha !== undefined && hb !== undefined ? lerp(ha, hb, mix) : (hb ?? ha ?? schemaMetrics.row)
-    // A row only one stage has is never more present than its card has room for it, so it never shows clipped.
-    const room = a !== undefined && b !== undefined ? 1 : Math.max(0, Math.min(1, (card.height - top) / height))
+    const drawnHeight = showsAfter(mix) ? hb : ha
+    const height = rowHeight(ha, hb, card.jumping ? drawnHeight : undefined, mix)
+    // A row only one stage has is never more present than its card has room for it, so it never shows clipped; on a card
+    // that changes namespace, a row the stage it is drawn at doesn't have isn't drawn.
+    const room = rowRoom(a !== undefined && b !== undefined, card, top, height, drawnTop !== undefined)
     const rowOpacity = columnFade.get(columnKey(id, column))!(t) * room * jumperOpacity(jumper, mix)
     placed.columnOpacity.set(column, rowOpacity)
     if (rowOpacity <= VISIBLE) continue
@@ -124,15 +123,6 @@ function frameColumns(
     })
   }
   return columns
-}
-
-/**
- * A card's place (or header) between two stages: `moved` of the way, or, for a card that changes namespace (no `moved`),
- * at one stage's place or the other's, either side of the crossover, where it is faded out.
- */
-function cardBetween<T>(x: T, y: T, blend: (x: T, y: T, t: number) => T, moved: number | undefined, mix: number): T {
-  if (moved === undefined) return showsAfter(mix) ? y : x
-  return blend(x, y, moved)
 }
 
 /**
@@ -163,7 +153,7 @@ export function frameTables(staged: Staged, t: number, stage: Stage, placed: Pla
     const opacity = tableFade.get(id)!(t) * jumperOpacity(jumper, mix)
     if (opacity <= VISIBLE) continue
     const change = rows.get(id)!
-    const columns = frameColumns(staged, id, t, stage, {header, height: box.height}, placed)
+    const columns = frameColumns(staged, id, t, stage, {header, height: box.height, jumping: jumper}, placed)
     const status = layouts[to]!.statuses.get(id) ?? layouts[from]!.statuses.get(id) ?? 0
     // A card that changes namespace is the version of the stage it is drawn at, so its name and namespace match its box.
     const version = current(change, timeline.local(id, t))

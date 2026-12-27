@@ -16,7 +16,8 @@ import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
 import {columnCardWidth, layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
-import {bandsOf, crossesNamespaces, headerNames, sharedOrder, withGroups} from './groups.js'
+import {bandsOf, crossesNamespaces, sharedOrder, withGroups} from './groups.js'
+import {headerNames} from './names.js'
 import {groupMetrics} from './constants.js'
 
 /** The width a grouped schema's frame adds to its columns of cards: its boxes' padding each side. */
@@ -85,8 +86,10 @@ export function layoutStates(
   measure?: MeasureText,
   chrome?: TextChrome,
   extra?: (card: string) => CardExtra,
+  namespaces?: readonly string[],
 ): SchemaLayout[] {
-  const order = sharedOrder(source)
+  // The order every scope shares, when the view knows it (`namespace-order.ts`), else this layout's own.
+  const order = namespaces ?? sharedOrder(source)
   const sizer = stageSizer(source, order, measure, chrome, extra)
   const {maxStackedCard} = schemaMetrics
   const depth = sharedDepths(source, order)

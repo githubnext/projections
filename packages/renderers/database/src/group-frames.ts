@@ -4,6 +4,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {compareIds} from '@githubnext/projections-renderer-kit'
 import type {SchemaBox, SchemaLayout, SchemaModel} from './schema.js'
 import type {FrameGroup, SchemaFrame} from './frame.js'
+import type {MorphPhase} from './morph.js'
 import {lerp, lerpBox} from './fading.js'
 import {groupMetrics, groupReach} from './constants.js'
 import {cardsMoved, footroom, headroom, movesNamespace, namespaceOf} from './groups.js'
@@ -79,14 +80,16 @@ export function frameGroups(
 }
 
 /**
- * The namespaces of a view change's frame (`morphSchemaFrame`): each moves between the two frames' boxes, or fades, and
- * reaches round each of its cards as the frame draws them (`encloseMembers`), so a card the change reveals or hides is
- * never visible outside its box.
+ * The namespaces of a view change's frame (`morphSchemaFrame`), in its phases (`morphPhase`): a box only the old frame
+ * draws fades out where it is before anything moves, a box both draw moves between their places with its cards, and a
+ * box only the new frame draws fades in where it goes once they have moved, so no box is drawn where another box or a
+ * card passes. Each reaches round its cards as the frame draws them (`encloseMembers`), so a card the change reveals or
+ * hides is never visible outside its box.
  */
 export function morphGroups(
   from: readonly FrameGroup[] | undefined,
   to: readonly FrameGroup[] | undefined,
-  mix: number,
+  phase: MorphPhase,
   tables: readonly (DrawnCard & {entity: Entity})[],
 ): FrameGroup[] {
   const before = new Map((from ?? []).map(group => [group.name, group]))
@@ -101,9 +104,11 @@ export function morphGroups(
   })
   const moved = (group: FrameGroup) => {
     const old = before.get(group.name)
-    if (!old) return {...group, opacity: group.opacity * mix}
-    return {...group, box: lerpBox(old.box, group.box, mix), opacity: lerp(old.opacity, group.opacity, mix)}
+    if (!old) return {...group, opacity: group.opacity * phase.arrive}
+    return {...group, box: lerpBox(old.box, group.box, phase.move), opacity: lerp(old.opacity, group.opacity, phase.move)}
   }
   const leaving = (from ?? []).filter(group => !names.has(group.name))
-  return [...(to ?? []).map(moved), ...leaving.map(group => ({...group, opacity: group.opacity * (1 - mix)}))].map(enclosed)
+  return [...(to ?? []).map(moved), ...leaving.map(group => ({...group, opacity: group.opacity * phase.leave}))]
+    .filter(group => group.opacity > 0)
+    .map(enclosed)
 }

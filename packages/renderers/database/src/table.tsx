@@ -31,7 +31,8 @@ import {placeAttributes, rowPlaces, runAttributes, type RowPlace} from './row-ed
 import {presentsChange} from './drawn.js'
 import {FoldIcon, isOpenFold, useFoldAttributes} from './mass-folds.js'
 import {namespaceNoun, pixelTolerance} from './constants.js'
-import {headerLabels, namespaceOf} from './groups.js'
+import {namespaceOf} from './groups.js'
+import {headerLabels} from './names.js'
 import {placingAliases} from './placing.js'
 
 /** What every row of one card is drawn with. */

@@ -17,9 +17,9 @@ const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.jso
 const [commerceBefore, commerceAfter] = [fixture('sql-commerce-before'), fixture('sql-commerce-after')]
 const namespaceOf = entity => entity.data?.namespace ?? ''
 
-async function transitionOf(a, b, available) {
+async function transitionOf(a, b, available, options = {}) {
   const model = comparisonModel(a, b, await engine.compare(a, b))
-  return createDatabaseTransition(model, scheduleSteps(model), {available})
+  return createDatabaseTransition(model, scheduleSteps(model), {available, ...options})
 }
 
 /** `extraction` with every table, view and enum in the namespace `name` (null: none). */
@@ -459,12 +459,15 @@ const unqualified = extraction => ({
       : entity,
   ),
 })
+/** `data` in `namespace`, or in none ('', without the field). */
+function withNamespace(data, namespace) {
+  const {namespace: _, ...rest} = data ?? {}
+  return namespace ? {...rest, namespace} : rest
+}
 /** `extraction` with the card `id` in `namespace` ('' for none), its label as it was. */
 const inNamespaceOf = (extraction, id, namespace) => ({
   ...extraction,
-  entities: extraction.entities.map(entity =>
-    entity.id === id ? {...entity, data: {...entity.data, ...(namespace ? {namespace} : {namespace: undefined})}} : entity,
-  ),
+  entities: extraction.entities.map(entity => (entity.id === id ? {...entity, data: withNamespace(entity.data, namespace)} : entity)),
 })
 
 test('in the diff, a table that changes namespace with its label unchanged reads old → new, from or to the default namespace too', async () => {
@@ -483,4 +486,131 @@ test('in the diff, a table that changes namespace with its label unchanged reads
   assert.deepEqual(drawn(header(out, 'Table organizations')), ['catalog.organizations', 'organizations'])
   // A table that stays where it is reads as it always did.
   assert.deepEqual(drawn(header(across, 'Table products, in the catalog schema')), ['products'])
+})
+
+/** `extraction` without the namespace `name`'s cards, their rows and keys, and every relationship that touches them. */
+function withoutNamespace(extraction, name) {
+  const gone = new Set(
+    extraction.entities
+      .filter(entity => ['table', 'view', 'enum'].includes(entity.kind) && namespaceOf(entity) === name)
+      .map(entity => entity.id),
+  )
+  const touches = id => [...gone].some(card => id === card || id.includes(encodeURIComponent(card)))
+  return {
+    ...extraction,
+    entities: extraction.entities.filter(entity => !touches(entity.id) && !gone.has(entity.data?.table)),
+    relationships: extraction.relationships.filter(relationship => ![relationship.id, relationship.from, relationship.to].some(touches)),
+  }
+}
+
+/** A frame's boxes, top to bottom. */
+const boxOrder = frame =>
+  frame.groups
+    .filter(group => group.opacity > 0)
+    .toSorted((a, b) => a.box.y - b.box.y)
+    .map(group => group.name)
+
+test('a narrower scope keeps the namespaces in the order of every item, though its own keys would order them otherwise', async () => {
+  const {transitionNamespaces} = await import('../node_modules/.cache/test/namespace-order.js')
+  const all = comparisonModel(commerceBefore, commerceAfter, await engine.compare(commerceBefore, commerceAfter))
+  const namespaces = transitionNamespaces(all)
+  const [a, b] = [withoutNamespace(commerceBefore, 'fulfillment'), withoutNamespace(commerceAfter, 'fulfillment')]
+  // Without fulfillment's keys, the narrower scope would put audit above billing.
+  const own = boxOrder((await transitionOf(a, b, 1600))(1))
+  assert.ok(own.indexOf('audit') < own.indexOf('billing'), own.join(','))
+  for (const available of [390, 1600]) {
+    const full = boxOrder((await transitionOf(commerceBefore, commerceAfter, available, {namespaces}))(1))
+    const scoped = boxOrder((await transitionOf(a, b, available, {namespaces}))(1))
+    assert.deepEqual(
+      scoped,
+      full.filter(name => scoped.includes(name)),
+      `at ${available}px`,
+    )
+  }
+})
+
+test('switching scope to hide or reveal a whole namespace never draws a box over another, or over a card it does not hold, either way', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {transitionNamespaces} = await import('../node_modules/.cache/test/namespace-order.js')
+  const all = comparisonModel(commerceBefore, commerceAfter, await engine.compare(commerceBefore, commerceAfter))
+  const namespaces = transitionNamespaces(all)
+  for (const hidden of ['catalog', 'billing', 'fulfillment']) {
+    for (const available of [390, 1600]) {
+      const whole = (await transitionOf(commerceBefore, commerceAfter, available, {namespaces}))(1)
+      const scoped = (
+        await transitionOf(withoutNamespace(commerceBefore, hidden), withoutNamespace(commerceAfter, hidden), available, {namespaces})
+      )(1)
+      for (const [from, to] of [
+        [whole, scoped],
+        [scoped, whole],
+      ]) {
+        for (let index = 0; index <= 400; index++) {
+          const frame = morphSchemaFrame(from, to, index / 400)
+          const where = `hiding ${hidden} at ${available}px, ${from === whole ? 'All to scope' : 'scope to All'}, ${index / 400}`
+          const cards = frame.tables.filter(table => table.opacity > 0)
+          const boxes = frame.groups.filter(group => group.opacity > 0)
+          for (const [i, one] of cards.entries()) {
+            for (const other of cards.slice(i + 1)) {
+              assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id}, ${where}`)
+            }
+          }
+          for (const [i, one] of boxes.entries()) {
+            for (const other of boxes.slice(i + 1)) {
+              assert.ok(!overlaps(one.box, other.box), `${one.name}'s box over ${other.name}'s, ${where}`)
+            }
+            for (const card of cards.filter(table => namespaceOf(table.entity) !== one.name)) {
+              assert.ok(!overlaps(one.box, card.box), `${one.name}'s box over ${card.change.id}, ${where}`)
+            }
+          }
+        }
+      }
+    }
+  }
+})
+
+test('an enum that changes namespace in the step that adds a value above its others draws every row inside it, in every frame', async () => {
+  const card = 'enum:billing.invoice_state'
+  // One change to the enum: it moves to fulfillment, keeping its ID, and gains a first value, so every value under it
+  // is a row lower in After.
+  const grown = {
+    ...commerceBefore,
+    entities: commerceBefore.entities.map(entity =>
+      entity.id === card
+        ? {...entity, data: {...entity.data, namespace: 'fulfillment', values: ['pending', ...entity.data.values]}}
+        : entity,
+    ),
+  }
+  for (const [a, b] of [
+    [commerceBefore, grown],
+    [grown, commerceBefore],
+  ]) {
+    for (const available of [390, 1600]) {
+      const transition = await transitionOf(a, b, available)
+      assert.equal(transition.models.length, 2, 'the move and the new value are one step')
+      for (let index = 0; index <= 1000; index++) {
+        const drawnCard = transition(index / 1000).tables.find(item => item.change.id === card)
+        if (!drawnCard) continue
+        for (const row of drawnCard.columns.filter(item => item.opacity > 0)) {
+          const where = `${row.change.id} at ${available}px, ${index / 1000}`
+          assert.ok(row.top + row.height <= drawnCard.box.height + 0.5, `${where}: below its card`)
+        }
+      }
+    }
+  }
+})
+
+test('in the diff, a table that moves into the only named namespace from the default one reads old → new, without boxes', async () => {
+  // As Ecto writes it: every table in analytics, with labels that don't name it; one of them came from the default namespace.
+  const now = inNamespace(before, 'analytics')
+  const card = now.entities.find(entity => entity.kind === 'table')
+  const was = inNamespaceOf(now, card.id, '')
+  const html = await markup(was, now, true)
+  // One namespace in the union: no boxes, so nothing else changes.
+  assert.doesNotMatch(html, /, in the analytics schema"/u)
+  const moved = header(html, `Table ${card.label}`)
+  assert.deepEqual(drawn(moved), [card.label, `analytics.${card.label}`])
+  assert.match(moved, new RegExp(`title="analytics\\.${card.label} \\(was ${card.label}\\)"`, 'u'))
+  // A table that stays where it is reads as it always did.
+  const other = now.entities.find(entity => entity.kind === 'table' && entity.id !== card.id)
+  assert.deepEqual(drawn(header(html, `Table ${other.label}`)).join(''), other.label)
 })

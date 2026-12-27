@@ -19,6 +19,7 @@ import {ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {accepts} from './accepts.js'
 import {createDatabaseTransition} from './transition.js'
 import {createDatabaseDiff} from './diff.js'
+import {scopeNamespaces} from './namespace-order.js'
 import {useTextMeasure} from './measure.js'
 import {withoutStatus} from './text.js'
 import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
@@ -30,10 +31,10 @@ import {GroupHeadings, GroupOutlines} from './groups-view.js'
 import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
-import {morphSchemaFrame} from './morph.js'
+import {morphMs, morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
-import {moveMs, moveEasePower, moveFrames, openingOpacity} from './constants.js'
+import {moveMs, moveFrames, openingOpacity} from './constants.js'
 
 /** The most one painted frame advances a move: a move spans at least eight frames, however long each takes. */
 const moveFrameMs = moveMs / moveFrames
@@ -46,8 +47,14 @@ const moveFrameMs = moveMs / moveFrames
  */
 function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, reducedMotion: boolean): [SchemaFrame, boolean] {
   const drawn = useRef(frame)
+  // The frame it moves to, as the move starts: its phases set how long the move takes (`morphMs`).
+  const target = useRef(frame)
   const seen = useRef({layout, document})
   const [move, setMove] = useState<{from: SchemaFrame; mix: number}>()
+  // Before the move's effect, in the same commit.
+  useLayoutEffect(() => {
+    target.current = frame
+  })
   useLayoutEffect(() => {
     const same = seen.current.document === document
     if (seen.current.layout === layout || !same || reducedMotion) {
@@ -58,6 +65,7 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
     seen.current = {layout, document}
     // From what was drawn last, which may itself be mid-move.
     const from = drawn.current
+    const duration = morphMs(from, target.current)
     let last: number | undefined
     let elapsed = 0
     let handle = 0
@@ -66,10 +74,11 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
       // frames, rather than jumping most of the way at once after one long frame.
       elapsed += last === undefined ? 0 : Math.min(now - last, moveFrameMs)
       last = now
-      const t = Math.min(1, elapsed / moveMs)
+      const t = Math.min(1, elapsed / duration)
       // Drawn in this frame, not in a task after it: otherwise a painted frame can miss a step and the next show two.
+      // The move's phases ease themselves (`morphPhase`).
       // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- each step must render in its frame, before its layout and paint.
-      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: 1 - (1 - t) ** moveEasePower}))
+      flushSync(() => setMove(t >= 1 ? undefined : {from, mix: t}))
       if (t < 1) handle = requestAnimationFrame(step)
     }
     setMove({from, mix: 0})
@@ -112,6 +121,10 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const text = useTextMeasure()
   // A single extraction has no change status to show, so its rows reserve no room for one.
   const chrome = useMemo(() => (props.comparing ? text.chrome : withoutStatus(text.chrome)), [props.comparing, text.chrome])
+  // Every scope of the comparison orders its namespaces as the model of every item does, so a scope switch never swaps
+  // two boxes (`namespace-order.ts`).
+  const all = props.scope?.all
+  const namespaces = useMemo(() => scopeNamespaces(all, diff), [all, diff])
   const transition = useMemo(
     () =>
       diff
@@ -121,15 +134,22 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
             links,
             ...(text.measure ? {measure: text.measure} : {}),
             chrome,
+            namespaces,
           }),
-    [diff, model, schedule, available, links, text.measure, chrome],
+    [diff, model, schedule, available, links, text.measure, chrome, namespaces],
   )
   const union = useMemo(
     () =>
       diff
-        ? createDatabaseDiff(model, {available, links, ...(text.measure ? {measure: text.measure} : {}), chrome: text.chrome})
+        ? createDatabaseDiff(model, {
+            available,
+            links,
+            ...(text.measure ? {measure: text.measure} : {}),
+            chrome: text.chrome,
+            namespaces,
+          })
         : undefined,
-    [diff, model, available, links, text.measure, text.chrome],
+    [diff, model, available, links, text.measure, text.chrome, namespaces],
   )
   // Before the host's filter, every table is drawn provisionally, as a document of its own for each model: the first
   // scope the host chooses is drawn at once, and so is every new model while no filter comes (a host without one).

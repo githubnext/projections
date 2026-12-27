@@ -118,6 +118,13 @@ export const textMetrics = {
 
 /** How long cards, rows and links move to a new layout of the schema. */
 export const moveMs = 320
+/**
+ * How long what a new layout of the schema drops fades out before the rest moves, and what it adds fades in after
+ * (`morphPhases`); a layout that only moves things takes no time for either.
+ */
+export const morphFadeMs = 160
+/** How many points along their moves two cards are checked at for crossing (`crossingCards`). */
+export const crossingSamples = 16
 
 // links-view.tsx
 

@@ -42,6 +42,8 @@ export interface DatabaseTransitionOptions {
   measure?: MeasureText
   /** Widths that aren't text, read from the styles; the defaults match styles.css. */
   chrome?: TextChrome
+  /** The namespaces' order every scope of the comparison shares (`transitionNamespaces`); this model's own when absent. */
+  namespaces?: readonly string[] | undefined
 }
 
 /**
@@ -61,9 +63,15 @@ export function createDatabaseTransition(
   // Stages don't depend on the steps' windows: lay them out first, then time each step by the rows it adds and removes.
   const {rows, states, models, owner} = stagedModels(model, createStagedTimeline(model, schedule))
   const timeline = createStagedTimeline(model, schedule, {parts: drawnParts(models)})
-  const layouts = layoutStates(models, options.available, showLinks, options.measure, options.chrome, card => ({
-    status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : [],
-  }))
+  const layouts = layoutStates(
+    models,
+    options.available,
+    showLinks,
+    options.measure,
+    options.chrome,
+    card => ({status: rows.has(card) ? statusParts(rows.get(card)!).map(part => part.label) : []}),
+    options.namespaces,
+  )
   const last = layouts.length - 1
   const windows = timeline.windows
   const mode = layouts[last]!.mode

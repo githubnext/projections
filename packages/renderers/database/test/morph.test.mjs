@@ -45,12 +45,23 @@ test('a tag only one frame draws fades in or out, and the move says which tags e
   const tag = id => ({change: {id}, opacity: 1, label: {from: id, to: id, mix: 0}})
   const from = {...frame(), tags: [tag('pgcrypto'), tag('citext')]}
   const to = {...frame(), tags: [tag('citext'), tag('uuid')]}
-  const half = morphSchemaFrame(from, to, 0.3)
-  const opacity = id => half.tags.find(item => item.change.id === id)?.opacity
-  assert.ok(opacity('pgcrypto') > 0 && opacity('pgcrypto') < 1, 'fading out')
-  assert.equal(opacity('citext'), 1)
-  assert.equal(opacity('uuid'), 0, 'arrives late, as cards do')
-  assert.deepEqual(half.tagMove, {origin: from, to: ['citext', 'uuid'], mix: 0.3})
+  const at = mix => {
+    const drawn = morphSchemaFrame(from, to, mix)
+    return {frame: drawn, opacity: id => drawn.tags.find(item => item.change.id === id)?.opacity}
+  }
+  // The leaving tag fades out first, before any slot moves; the kept one moves; the arriving one fades in last.
+  const leaving = at(0.1)
+  assert.ok(leaving.opacity('pgcrypto') > 0 && leaving.opacity('pgcrypto') < 1, 'fading out')
+  assert.equal(leaving.opacity('citext'), 1)
+  assert.equal(leaving.opacity('uuid'), 0)
+  assert.deepEqual(leaving.frame.tagMove, {origin: from, to: ['citext', 'uuid'], mix: 0})
+  const moving = at(0.5)
+  assert.equal(moving.opacity('pgcrypto'), 0, 'gone before the slots move')
+  assert.equal(moving.opacity('uuid'), 0, 'arrives only once the slots have moved')
+  assert.ok(moving.frame.tagMove.mix > 0 && moving.frame.tagMove.mix < 1)
+  const arriving = at(0.9)
+  assert.ok(arriving.opacity('uuid') > 0 && arriving.opacity('uuid') < 1, 'fading in')
+  assert.equal(arriving.frame.tagMove.mix, 1)
   assert.equal(morphSchemaFrame(from, to, 1).tagMove, undefined, 'landed')
 })
 

@@ -2,7 +2,7 @@ import {memo, useEffect, useId, useMemo, type KeyboardEvent} from 'react'
 import {classifyChange, isDrawn, otherToken, statusParts} from '@githubnext/projections-renderer-kit'
 import {identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
-import {plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {HaloText, plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {flagLimit, leavingArcPrefix, ringClearance, flagDotMetrics, removedGhostFade, statusPartGap} from './constants.js'
 
 /**
@@ -17,7 +17,7 @@ function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y
   const parts = isDrawn(emphasis) ? statusParts(row) : []
   if (!parts.length) return null
   return (
-    <text
+    <HaloText
       y={y}
       textAnchor="middle"
       dominantBaseline="central"
@@ -35,7 +35,7 @@ function StatusLine({row, emphasis, y}: {row: Circle['row']; emphasis: number; y
           {`${part.glyph} ${part.label}`}
         </tspan>
       ))}
-    </text>
+    </HaloText>
   )
 }
 
@@ -44,7 +44,7 @@ function StatusGlyph({row, emphasis, y}: {row: Circle['row']; emphasis: number; 
   const parts = isDrawn(emphasis) ? statusParts(row) : []
   if (!parts.length) return null
   return (
-    <text
+    <HaloText
       y={y}
       textAnchor="middle"
       dominantBaseline="central"
@@ -57,7 +57,7 @@ function StatusGlyph({row, emphasis, y}: {row: Circle['row']; emphasis: number; 
           {part.glyph}
         </tspan>
       ))}
-    </text>
+    </HaloText>
   )
 }
 
@@ -225,7 +225,7 @@ export const Circles = memo(
                           d={`M ${-r} 0 A ${r} ${r} 0 0 ${arc === 'bottom' ? 0 : 1} ${r} 0`}
                         />
                       </defs>
-                      <text className="fp-label fp-folder-label" data-arc={arc} dominantBaseline="central" {...identifier}>
+                      <HaloText className="fp-label fp-folder-label" data-arc={arc} dominantBaseline="central" {...identifier}>
                         {/* WebKit doesn't inherit dominant-baseline into a textPath: without its own, the name sits above the outline. */}
                         <textPath
                           href={`#${arcIds.get(id) ?? leavingArc(drawing, places.get(id) ?? 0)}`}
@@ -235,10 +235,10 @@ export const Circles = memo(
                         >
                           {text}
                         </textPath>
-                      </text>
+                      </HaloText>
                     </>
                   ) : (
-                    <text
+                    <HaloText
                       className={folder ? 'fp-label fp-folder-label' : 'fp-label'}
                       y={labelY}
                       textAnchor="middle"
@@ -247,7 +247,7 @@ export const Circles = memo(
                       {...identifier}
                     >
                       {text}
-                    </text>
+                    </HaloText>
                   ))}
                 {status === 'line' && <StatusLine row={row} emphasis={emphasis} y={statusY} />}
                 {status === 'glyph' && <StatusGlyph row={row} emphasis={emphasis} y={statusY} />}

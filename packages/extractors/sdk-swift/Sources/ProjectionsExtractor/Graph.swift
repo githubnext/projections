@@ -30,7 +30,7 @@ public struct Graph: Sendable {
     /// - Throws: ``ProtocolError`` when it has no ID, kind or label, or a relationship has its ID.
     @discardableResult
     public mutating func add(_ entity: Entity) throws -> String {
-        guard !entity.id.isBlank, !entity.kind.isBlank else {
+        guard !entity.id.isBlank, !entity.kind.isBlank, !entity.label.isBlank else {
             throw ProtocolError("An entity needs an ID, a kind and a label")
         }
         if relationships[ExactString(entity.id)] != nil {

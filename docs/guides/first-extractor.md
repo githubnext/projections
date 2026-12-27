@@ -138,7 +138,7 @@ reads the request and writes what your function returns, with `request.root()`,
 command names comes first, so a build that pins the SDK runs with its own copy.
 Until the SDK publishes to Maven Central, this copy is the one way to use it
 without adding the release's Maven repository
-([0087](../../.decisions/0087-sdks-bundled-until-their-registry-publishes.md)).
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 To run the extractor by hand while debugging:
 `java -cp "$(projections __java-class-path)" Extract.java < request.json`.
 

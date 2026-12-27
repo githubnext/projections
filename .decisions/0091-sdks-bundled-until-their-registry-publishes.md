@@ -1,5 +1,5 @@
 ---
-id: '0087'
+id: '0091'
 title: "Interim: the CLI bundles each extractor SDK for custom extractors until its registry or mirror publishes it"
 status: accepted
 date: 2026-12-26

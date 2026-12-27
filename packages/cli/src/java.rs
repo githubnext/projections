@@ -87,7 +87,8 @@ enum Placement {
 /// Where `argv`'s class path is, or `None` when it takes none of the runner's: its program isn't the bare name
 /// `java` (a path to a JDK's `java` runs as written), or it runs a jar (`-jar`, whose manifest names its class path)
 /// or a module (`-m`). The launcher's options end at the main class or source file, and what follows is its
-/// arguments; of several class path options, the last is the one `java` uses.
+/// arguments; of several class path options, the last is the one `java` uses. An argument file (`@file`) is read only
+/// by `java`, so the scan stops there and leaves it and what follows as written.
 fn placement(argv: &[String]) -> Option<Placement> {
     if argv.first().is_none_or(|program| program != "java") {
         return None;
@@ -105,7 +106,7 @@ fn placement(argv: &[String]) -> Option<Placement> {
             return None;
         } else if VALUED.contains(&argument) {
             index += 2;
-        } else if argument.starts_with('-') || argument.starts_with('@') {
+        } else if argument.starts_with('-') {
             index += 1;
         } else {
             break;
@@ -223,6 +224,11 @@ mod tests {
             class_path(&argv(&["java", "-cp", "a", "-cp", "b", "Main"]), "/sdk.jar", ':', None),
             argv(&["java", "-cp", "a", "-cp", "b:/sdk.jar", "Main"]),
             "java uses the last class path option"
+        );
+        assert_eq!(
+            class_path(&argv(&["java", "@options", "-cp", "x"]), "/sdk.jar", ':', None),
+            argv(&["java", "-cp", ".:/sdk.jar", "@options", "-cp", "x"]),
+            "what follows an argument file may be the program's own arguments"
         );
     }
 

@@ -287,6 +287,30 @@ export const sdkConcepts: readonly SdkConcept[] = [
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
   {
+    concept: "Write a declaration's written form",
+    cells: {
+      typescript: ['Written'],
+      python: ['Written'],
+      rust: ['Written'],
+      go: ['Written'],
+      dotnet: ['Written'],
+      java: ['Written'],
+      ruby: ['Written'],
+    },
+  },
+  {
+    concept: "A written form's text",
+    cells: {
+      typescript: ['writtenText()'],
+      python: ['written_text()'],
+      rust: ['written_text'],
+      go: ['WrittenText'],
+      dotnet: ['Written.Text()'],
+      java: ['Written.text()'],
+      ruby: ['Written.text'],
+    },
+  },
+  {
     concept: 'Compose a pipeline of stages',
     cells: {
       typescript: ['Pipeline'],

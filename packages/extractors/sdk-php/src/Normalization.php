@@ -95,7 +95,7 @@ final class Normalization
         if ($items instanceof \stdClass || (is_array($items) && !array_is_list($items))) {
             foreach (Json::fields($items) as $key => $item) {
                 $key = (string) $key;
-                $item = self::tree($item, $key);
+                $item = self::item(self::tree($item, $key));
                 if (!$item instanceof \stdClass) {
                     throw new \InvalidArgumentException(Words::say(Messages::ITEM_NOT_OBJECT, [
                         'field' => $field,
@@ -114,7 +114,7 @@ final class Normalization
             }
         } elseif (is_array($items)) {
             foreach ($items as $index => $item) {
-                $item = self::tree($item, null);
+                $item = self::item(self::tree($item, null));
                 if (!$item instanceof \stdClass) {
                     throw new \InvalidArgumentException(Words::say(Messages::ITEM_NOT_OBJECT, [
                         'field' => $field,
@@ -164,13 +164,7 @@ final class Normalization
     private static function tree(mixed $value, ?string $key): mixed
     {
         try {
-            $tree = Json::tree($value);
-            // An item's data is an object: an empty array given for it is the empty one, as `Entity` writes it.
-            if ($tree instanceof \stdClass && ($tree->data ?? null) === []) {
-                $tree->data = new \stdClass();
-            }
-
-            return $tree;
+            return Json::tree($value);
         } catch (\JsonException $error) {
             $fields = Json::fields($value);
             $id = $key ?? (is_object($value) && !$value instanceof \stdClass ? ($value->id ?? null) : ($fields['id'] ?? null));
@@ -182,6 +176,16 @@ final class Normalization
                 $error,
             );
         }
+    }
+
+    /** `item` with its data an object: an empty array given for it is the empty one, as `Entity` writes it. */
+    private static function item(mixed $item): mixed
+    {
+        if ($item instanceof \stdClass && ($item->data ?? null) === []) {
+            $item->data = new \stdClass();
+        }
+
+        return $item;
     }
 
     /**

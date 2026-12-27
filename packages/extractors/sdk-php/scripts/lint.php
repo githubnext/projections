@@ -7,6 +7,8 @@ declare(strict_types=1);
 // there is one.
 
 $root = dirname(__DIR__);
+// Problems name files from the repository's root, as the gate that runs this reads them.
+$repository = dirname($root, 3);
 $problems = 0;
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 $paths = [];
@@ -21,7 +23,7 @@ foreach ($paths as $path) {
     $said = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
     if (proc_close($process) !== 0) {
         $problems++;
-        $relative = substr($path, strlen($root) + 1);
+        $relative = str_replace(DIRECTORY_SEPARATOR, '/', substr($path, strlen($repository) + 1));
         $line = preg_match('/ on line (\d+)/', $said, $match) === 1 ? $match[1] : '1';
         $message = trim(preg_replace('/^(PHP )?(Parse|Fatal) error:\s*| in \S+ on line \d+|Errors parsing \S+/m', '', $said));
         fwrite(STDERR, "{$relative}:{$line}: {$message}\n");

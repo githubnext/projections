@@ -162,12 +162,12 @@ final class ExtractorTest
         Assert::json('{"protocolVersion":0,"failure":{"summary":"The extractor failed"},"warnings":[{"message":"Slow to read"}]}', Json::decode(file_get_contents($result)));
     }
 
-    public function testEmptyArraysForDataAndMetadataAreTheObjectsTheSchemaWants(): void
+    public function testAnItemsEmptyDataIsTheObjectTheSchemaWantsAndMetadataIsAsGiven(): void
     {
         [$status, $stdout, $stderr] = self::run(<<<'PHP'
-            Extractor::run(fn (Request $request): array => ['entities' => [['id' => 'a', 'kind' => 'k', 'label' => 'A', 'data' => []]], 'metadata' => []]);
+            Extractor::run(fn (Request $request): array => ['entities' => [['id' => 'a', 'kind' => 'k', 'label' => 'A', 'data' => []]], 'metadata' => ['data' => []]]);
             PHP, self::request($this->revision([])));
         Assert::same(0, $status, $stderr);
-        Assert::same('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{}}],"relationships":[],"metadata":{}}', $stdout);
+        Assert::same('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{}}],"relationships":[],"metadata":{"data":[]}}', $stdout);
     }
 }

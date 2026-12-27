@@ -22,6 +22,7 @@ final class OrderTest
     {
         Assert::same('[1e+21,100000000000000000000,1e-7,0.000001,0.30000000000000004,-5,0]', CanonicalJson::encode([1e21, 1e20, 1e-7, 1e-6, 0.1 + 0.2, -5, -0.0]));
         Assert::same("{\"a\":[],\"b\":{\"\u{1F600}\":true,\"\u{FF5E}\":null}}", CanonicalJson::encode(['b' => ["\u{FF5E}" => null, "\u{1F600}" => true], 'a' => []]));
+        Assert::same('{"presence":"present"}', CanonicalJson::encode(['presence' => \GitHubNext\Projections\Extractor\Schema\Presence::Present]));
         Assert::throws(\InvalidArgumentException::class, 'JSON numbers are finite, not NaN', static fn () => CanonicalJson::encode(['n' => NAN]));
     }
 

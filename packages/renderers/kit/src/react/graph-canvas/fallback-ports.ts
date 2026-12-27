@@ -25,7 +25,7 @@ export interface FallbackContext {
  * The links drawn, with the relationships of each label that fell back to their own arrows (`fallen`) that the layout
  * brought into one port for the arrow they were to be drawn as (`mergeGroups`) moved apart: each toward a port of its
  * own, spread across the card's face about where they meet as the kit spreads a face's ports (`spreadPorts`), kept
- * inside the face, in the order their ends lie across it, each route carried there square (`carrySquare`). So neither covers the
+ * inside the face, in the order of their keys, each route carried there square (`carrySquare`). So neither covers the
  * other, and each is seen and inspected on its own. How far they move grows as their ends close, from none where they
  * are already a spread apart to all the way where they meet, so routes that converge in a move part without a jump.
  */
@@ -42,9 +42,10 @@ export function separateFallbacks(links: readonly DrawnLink[], fallen: readonly 
 }
 
 /**
- * A fallen label's links into one card face, each moved toward its own port (see `separateFallbacks`): in the order
- * their ends lie across the face (their keys' order where ends meet), so ports never swap sides, and only as far as
- * the least present of them is drawn, so an arrow whose partner arrives or leaves moves with it rather than at once.
+ * A fallen label's links into one card face, each moved toward its own port (see `separateFallbacks`): always in their
+ * keys' order, never in the order their ends happen to lie, so the assignment never flips as ends pass each other and
+ * nothing jumps (two converging from the other side cross over, continuously, as they part). And only as far as the
+ * least present of them is drawn, so an arrow whose partner arrives or leaves moves with it rather than at once.
  */
 function apartGroup(keyed: readonly DrawnLink[], context: FallbackContext): DrawnLink[] {
   const to = context.nodeById.get(keyed[0]?.edge.toId ?? '')
@@ -56,7 +57,7 @@ function apartGroup(keyed: readonly DrawnLink[], context: FallbackContext): Draw
   if (keyed.length < 2 || located.length < keyed.length || !to || !first) return []
   // Ends on one face: entering it the same way, level with each other across it.
   if (located.some(({end}) => end.intoRow !== first.intoRow || Math.abs(end.across - first.across) > positionTolerance)) return []
-  const group = located.toSorted((a, b) => a.end.along - b.end.along)
+  const group = located
   const length = first.intoRow ? to.width : to.height
   const offsets = spreadPorts(group.length, length)
   const range = (offsets.at(-1) ?? 0) - (offsets[0] ?? 0)

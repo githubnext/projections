@@ -335,9 +335,13 @@ test("fallen-back arrows part gradually as their ends close in a move, and stay 
     const was = frames[step - 1]
     if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
   }
-  // Ends nearly a spread apart, in the reverse of their keys' order: each keeps its side, rather than both meeting.
-  const [left, right] = tips(carrySquare(base, {x: 0, y: 0}, {x: 4.9443, y: 0}), carrySquare(base, {x: 0, y: 0}, {x: -4.9443, y: 0}))
-  assert.ok(left - right > 9, `tips at ${left} and ${right}`)
+  // One end passing the other, from either side of their keys' order, through the point where they meet: no step of
+  // 0.01 px moves either tip more than 1 px, whichever way round they arrive.
+  const passing = Array.from({length: 2001}, (_, step) => tips(at(100), carrySquare(base, {x: 0, y: 0}, {x: 10 - step / 100, y: 0})))
+  for (const [step, now] of passing.entries()) {
+    const was = passing[step - 1]
+    if (was) assert.ok(Math.max(...now.map((x, index) => Math.abs(x - was[index]))) < 1, `${was} to ${now} at step ${step}`)
+  }
   // A partner fading out takes the separation with it: the arrow that stays moves back to its own end gradually.
   const fading = Array.from({length: 101}, (_, step) => {
     const [stays, goes] = [link('r', at(100)), link('w', at(100))]

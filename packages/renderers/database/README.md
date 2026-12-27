@@ -93,9 +93,12 @@ row that changes order does: it never glides over the cards between the boxes.
 In its box, a card's name leaves out the namespace the heading already says:
 `warehouses` in the catalog box, not `catalog.warehouses`. Its title and
 accessible name keep the whole name, as do the accessible names of keys, which
-can run between boxes. A renamed card's old name in another namespace stays
-whole (`billing.tax_rates → tax_rates` in the catalog box). Only what's drawn
-changes: IDs, matching and the extraction keep the whole name.
+can run between boxes. In the diff, a card renamed or moved to another namespace
+reads old → new, its names compared whole, so a move shows even where the label
+stays (Ecto's `events`): its old name in another namespace stays whole
+(`billing.tax_rates → tax_rates` in the catalog box), and a card that leaves the
+default namespace keeps its new one whole (`events → analytics.events`). Only
+what's drawn changes: IDs, matching and the extraction keep the whole name.
 
 Tables rank from referenced (principal) tables on the left to dependent tables
 on the right, and each foreign key links its dependent row to the principal row,

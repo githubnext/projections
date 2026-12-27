@@ -91,6 +91,13 @@ export interface CardText {
   rename?: string | undefined
 }
 
+/** What a stage adds to its cards' text: their status words and, in a diff, each matched card's other version. */
+export interface CardExtra {
+  status?: readonly string[] | undefined
+  /** Diff mode: the card's Before, whose name and namespace its header compares with its own (`headerNames`). */
+  before?: {label: string; namespace: string} | undefined
+}
+
 /**
  * Where a text is wrapped: a header's name, a row's part, a value pill in a change line, a pill in a header, or a change
  * line's own text under its word (a list change).

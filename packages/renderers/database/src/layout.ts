@@ -1,5 +1,14 @@
 import {openingFloorPx} from '@githubnext/projections-renderer-sdk/presentation'
-import {createTextSizer, defaultChrome, type CardText, type MeasureText, type RowText, type TextChrome, type TextSizer} from './text.js'
+import {
+  createTextSizer,
+  defaultChrome,
+  type CardExtra,
+  type CardText,
+  type MeasureText,
+  type RowText,
+  type TextChrome,
+  type TextSizer,
+} from './text.js'
 import {columnsLayout} from './columns-layout.js'
 import {schemaMetrics, type SchemaLayout, type SchemaModel} from './schema.js'
 import {layerDepths} from './schema-model.js'
@@ -7,7 +16,7 @@ import {laneAssignments, stackLayout, type LaneSharing} from './stack-layout.js'
 import {columnCardWidth, layoutPlan, stackGutter} from './layout-plan.js'
 import {gapGrowth, widenGaps} from './links.js'
 import {wrapRanks} from './wrapped-ranks.js'
-import {bandsOf, crossesNamespaces, nameInBox, sharedOrder, withGroups} from './groups.js'
+import {bandsOf, crossesNamespaces, headerNames, sharedOrder, withGroups} from './groups.js'
 import {groupMetrics} from './constants.js'
 
 /** The width a grouped schema's frame adds to its columns of cards: its boxes' padding each side. */
@@ -75,7 +84,7 @@ export function layoutStates(
   links: boolean,
   measure?: MeasureText,
   chrome?: TextChrome,
-  extra?: (card: string) => Pick<CardText, 'status' | 'rename'>,
+  extra?: (card: string) => CardExtra,
 ): SchemaLayout[] {
   const order = sharedOrder(source)
   const sizer = stageSizer(source, order, measure, chrome, extra)
@@ -197,16 +206,18 @@ function stageSizer(
   order: readonly string[] | undefined,
   measure?: MeasureText,
   chrome?: TextChrome,
-  extra?: (card: string) => Pick<CardText, 'status' | 'rename'>,
+  extra?: (card: string) => CardExtra,
 ): TextSizer {
   const cards = new Map<string, CardText[]>()
   const rows = new Map<string, RowText[]>()
   const add = <T>(map: Map<string, T[]>, id: string, value: T) => map.set(id, [...(map.get(id) ?? []), value])
   const shown = (model: SchemaModel, id: string, text: CardText): CardText => {
-    const box = order ? (model.namespaces.get(id) ?? '') : ''
-    return {...text, label: nameInBox(text.label, box), ...(text.rename === undefined ? {} : {rename: nameInBox(text.rename, box)})}
+    const {before, ...more} = extra?.(id) ?? {}
+    const namespace = model.namespaces.get(id) ?? ''
+    const {name, was} = headerNames({label: text.label, namespace}, before, order ? namespace : undefined)
+    return {...text, ...more, label: name, ...(was === undefined ? {} : {rename: was})}
   }
-  for (const model of models) for (const [id, text] of model.texts.cards) add(cards, id, shown(model, id, {...text, ...extra?.(id)}))
+  for (const model of models) for (const [id, text] of model.texts.cards) add(cards, id, shown(model, id, text))
   for (const model of models) for (const [id, text] of model.texts.rows) add(rows, id, text)
   return createTextSizer(
     id => cards.get(id) ?? [],

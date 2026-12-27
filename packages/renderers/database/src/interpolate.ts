@@ -143,6 +143,8 @@ export function frameTables(staged: Staged, t: number, stage: Stage, placed: Pla
   const {layouts, models, rows, tableIds, tableFade, timeline} = staged
   const {from, to, mix} = stage
   const moved = cardsMoved(models[from], models[to], mix)
+  // The stage a card that changes namespace is drawn at: its source's until the crossover, its destination's after.
+  const drawnStage = showsAfter(mix) ? to : from
   const tables: FrameTable[] = []
   for (const id of tableIds) {
     const jumper = movesNamespace(models[from], models[to], id)
@@ -163,7 +165,10 @@ export function frameTables(staged: Staged, t: number, stage: Stage, placed: Pla
     const change = rows.get(id)!
     const columns = frameColumns(staged, id, t, stage, {header, height: box.height}, placed)
     const status = layouts[to]!.statuses.get(id) ?? layouts[from]!.statuses.get(id) ?? 0
-    tables.push({change, entity: current(change, timeline.local(id, t)), box, header, status, opacity, columns})
+    // A card that changes namespace is the version of the stage it is drawn at, so its name and namespace match its box.
+    const version = current(change, timeline.local(id, t))
+    const entity = jumper ? (staged.states[drawnStage]?.entities.get(id) ?? version) : version
+    tables.push({change, entity, box, header, status, opacity, columns})
   }
   return tables
 }

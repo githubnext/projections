@@ -3,6 +3,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import {compareIds, statusParts, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {layoutStates} from './layout.js'
 import {frameGroups} from './group-frames.js'
+import {namedOf} from './groups.js'
 import {schemaMetrics, type SchemaLayout} from './schema.js'
 import {isBracket, loopRoom} from './brackets.js'
 import {selfLoopClearance} from './constants.js'
@@ -142,7 +143,7 @@ export function createDatabaseDiff(
     const row = rows.get(card)
     return {
       status: row ? statusParts(row).map(part => part.label) : [],
-      ...(row?.before && row.after && row.before.label !== row.after.label ? {rename: row.before.label} : {}),
+      ...(row?.before && row.after ? {before: namedOf(row.before)} : {}),
     }
   })[0]!
   const mode = layout.mode

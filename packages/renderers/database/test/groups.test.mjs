@@ -426,3 +426,61 @@ test("a card in a namespace's box is sized for its name without the namespace, h
     }
   }
 })
+
+test("a table that changes namespace in the step that drops one of its columns is named for the box it's drawn in, in every frame", async () => {
+  const country = 'column:table%3Abilling.tax_rates/country'
+  const moved = movedInPlace('fulfillment')
+  const dropped = {
+    ...moved,
+    entities: moved.entities.filter(entity => entity.id !== country),
+    relationships: moved.relationships.filter(relationship => relationship.from !== country && relationship.to !== country),
+  }
+  for (const [a, b] of [
+    [commerceBefore, dropped],
+    [dropped, commerceBefore],
+  ]) {
+    const transition = await transitionOf(a, b, 1600)
+    for (let index = 0; index <= 400; index++) {
+      const frame = transition(index / 400)
+      const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
+      if (!card) continue
+      const holding = frame.groups.filter(group => inside(card.box, group.box)).map(group => group.name)
+      assert.deepEqual(holding, [namespaceOf(card.entity)], `at ${index / 400}`)
+    }
+  }
+})
+
+/** `extraction` with each card's label without its namespace, as Ecto writes them (`events`, in `analytics`). */
+const unqualified = extraction => ({
+  ...extraction,
+  entities: extraction.entities.map(entity =>
+    namespaceOf(entity) && entity.label.startsWith(`${namespaceOf(entity)}.`)
+      ? {...entity, label: entity.label.slice(namespaceOf(entity).length + 1)}
+      : entity,
+  ),
+})
+/** `extraction` with the card `id` in `namespace` ('' for none), its label as it was. */
+const inNamespaceOf = (extraction, id, namespace) => ({
+  ...extraction,
+  entities: extraction.entities.map(entity =>
+    entity.id === id ? {...entity, data: {...entity.data, ...(namespace ? {namespace} : {namespace: undefined})}} : entity,
+  ),
+})
+
+test('in the diff, a table that changes namespace with its label unchanged reads old → new, from or to the default namespace too', async () => {
+  const plain = unqualified(commerceBefore)
+  const [taxRates, organizations] = ['table:billing.tax_rates', 'table:organizations']
+  // From billing to catalog: in catalog's box, its old name says billing.
+  const across = await markup(plain, inNamespaceOf(plain, taxRates, 'catalog'), true)
+  assert.deepEqual(drawn(header(across, 'Table tax_rates, in the catalog schema')), ['billing.tax_rates', 'tax_rates'])
+  // From the default namespace into catalog: the new name keeps its namespace, so the two never read the same.
+  const into = await markup(plain, inNamespaceOf(plain, organizations, 'catalog'), true)
+  const intoCard = header(into, 'Table organizations, in the catalog schema')
+  assert.deepEqual(drawn(intoCard), ['organizations', 'catalog.organizations'])
+  assert.match(intoCard, /title="catalog\.organizations \(was organizations\)"/u)
+  // And out of it, into no box.
+  const out = await markup(inNamespaceOf(plain, organizations, 'catalog'), plain, true)
+  assert.deepEqual(drawn(header(out, 'Table organizations')), ['catalog.organizations', 'organizations'])
+  // A table that stays where it is reads as it always did.
+  assert.deepEqual(drawn(header(across, 'Table products, in the catalog schema')), ['products'])
+})

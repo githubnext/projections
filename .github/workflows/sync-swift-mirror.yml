@@ -55,9 +55,11 @@ jobs:
     if: needs.configured.outputs.mirror
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # One sync at a time, in order; queue: max keeps every pending release's sync rather than only the newest.
     concurrency:
       group: sync-swift-mirror
       cancel-in-progress: false
+      queue: max
     # No reviewers: the release was approved in the release environment. Only v*.*.* tags may deploy here.
     environment: swift-mirror
     permissions:

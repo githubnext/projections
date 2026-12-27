@@ -634,6 +634,7 @@ test('the Swift mirror is synced only once configured, from the attested release
   assert.match(configured.steps[0].run, /::notice title=Swift mirror not synced::/u)
   assert.equal(sync.if, 'needs.configured.outputs.mirror')
   assert.equal(sync.environment, 'swift-mirror')
+  assert.deepEqual(sync.concurrency, {group: 'sync-swift-mirror', 'cancel-in-progress': false, queue: 'max'}, 'no release loses its sync')
   assert.deepEqual(sync.permissions, {attestations: 'read', contents: 'read'})
   for (const step of sync.steps) {
     if (step.uses) assertLocked('sync-swift-mirror.yml', step.uses)

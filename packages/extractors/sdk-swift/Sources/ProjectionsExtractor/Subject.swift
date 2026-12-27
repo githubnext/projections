@@ -47,15 +47,16 @@ struct Subject {
         {
             throw ProtocolError(Words.say(Messages.anchorOutsideProject, ["anchor": Words.quoted(anchor)]))
         }
-        var name = Substring(anchor)
-        while name.utf8.starts(with: "./".utf8) {
-            name = name.dropFirst(2)
+        // Trimmed by bytes: Swift reads a `/` and a combining mark after it as one character.
+        var name = anchor
+        while name.startsExactly(with: "./") {
+            name = name.dropping(prefix: "./")
         }
         while name.utf8.last == UInt8(ascii: "/") {
-            name = name.dropLast()
+            name = String(decoding: name.utf8.dropLast(), as: UTF8.self)
         }
-        if name != ".", !name.isEmpty {
-            return String(name)
+        if !name.isExactly("."), !name.isEmpty {
+            return name
         } else if glob {
             throw invalid
         } else {

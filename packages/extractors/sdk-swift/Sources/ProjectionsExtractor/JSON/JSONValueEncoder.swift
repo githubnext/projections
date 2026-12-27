@@ -36,6 +36,8 @@ private final class Node {
                 return existing.1
             }
             let node = Node()
+            // Released first, so appending doesn't copy every member already there.
+            content = .value(.null)
             members.append((name, node))
             content = .object(members)
             return node
@@ -48,6 +50,9 @@ private final class Node {
     func appended() -> Node {
         let node = Node()
         if case .array(var items) = content {
+            // Released first, so appending doesn't copy every item already there: an extraction's 50,000 entities
+            // would otherwise take quadratic time.
+            content = .value(.null)
             items.append(node)
             content = .array(items)
         } else {

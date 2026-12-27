@@ -609,3 +609,10 @@ export const motionFrame = {width: 1280, height: 800} as const
 
 /** Half way through an animated comparison: a frame its routes are moving in, where `link-shape` reads them too. */
 export const midMove = 0.5
+
+// checks/frame/drawn.ts
+
+/** Most entity kinds the `drawn-reported` check names when a renderer drew nothing it reports for them. */
+export const undrawnKindsNamed = 6
+/** Longest SDK version a renderer bundle records that the `drawn-reported` check trusts and prints, characters. */
+export const sdkVersionLength = 64

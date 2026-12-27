@@ -448,8 +448,8 @@ routes morph segment-by-segment by arc position while preserving tangent
 continuity; if morphing would clip a card, wiggle, bend further than either
 endpoint, or slant a straight run, the route crossfades out and in instead while
 anchoring its tail stub and lead-in to its cards so their lengths never distort.
-Only one passing a card on opposite sides may fade (0054); `drawnEdge` and
-`cardBox` give the rendered edge and card geometry.
+A route between still cards keeps one course that fits every layout; only one
+passing a card on opposite sides may fade (0054). See `drawnEdge`, `cardBox`.
 
 **Arrowheads.** Every kit renderer draws the same arrowhead via
 `arrowHead(tip, direction)` and `arrowHeadStyle(color)`: an equilateral triangle

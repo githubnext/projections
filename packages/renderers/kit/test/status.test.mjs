@@ -166,3 +166,11 @@ test('a status cut short keeps each character whole, a letter with its accent', 
     ['e\u0301…'],
   )
 })
+
+test('a status word whose next part is left out stays whole, however short, with an ellipsis for that part', async () => {
+  const {fitWords} = await import('../dist/react/fit-words.js')
+  const width = parts => parts.join(' ').length
+  // Room for one word and the ellipsis, but not for any of the second word.
+  assert.deepEqual(fitWords(['改', '変更'], 2, width), ['改…'])
+  assert.deepEqual(fitWords(['Renamed', 'Modified'], 9, width), ['Renamed…'])
+})

@@ -19,7 +19,8 @@ export function fitWords(words: readonly string[], room: number | undefined, lin
     const word = words[index] ?? ''
     const characters = graphemes(word)
     let low = 0
-    let high = characters.length
+    // A word whose next part was left out may keep all of itself, with the ellipsis for what was left out.
+    let high = index < words.length - 1 ? characters.length + 1 : characters.length
     while (high - low > 1) {
       const keep = Math.floor((low + high) / 2)
       fitted[index] = `${characters.slice(0, keep).join('').trimEnd()}…`

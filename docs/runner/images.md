@@ -162,3 +162,4 @@ launches; different machines, browser versions, or system fonts can vary more.
 **Not SVG.** Image output is raster-only. Because renderers are untrusted code
 running inside sandboxed frames, an SVG they emit could contain scripts,
 external references, or markup that escapes its frame. Safe vector export would
+need a sanitizer and a dedicated vector renderer contract, which is future work.

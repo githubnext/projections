@@ -307,6 +307,11 @@ impl Schema {
         }
         for table in &mut self.tables {
             clear_replay_data(&mut table.data);
+            // PostgreSQL needs creation order to bind foreign keys during replay. Consumers
+            // such as Rails expect the primary key first, with every other constraint in order.
+            if let Some(at) = table.constraints.iter().position(|c| c.kind == "primary-key") {
+                table.constraints[..=at].rotate_right(1);
+            }
             let Table {
                 columns,
                 constraints,

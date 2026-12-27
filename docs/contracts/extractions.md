@@ -2,9 +2,9 @@
 
 An extraction is the snapshot an extractor produces for a single revision. Every
 extraction includes `protocolVersion: 0`, a domain `schema`, `entities`, and
-`relationships`, along with optional `volatile`, `missingInputs`, `presence`,
-and `metadata` fields; `failure` and `warnings` are reserved for what the
-extractor protocol carries beside an extraction (see
+`relationships`, along with optional `volatile`, `presentation`,
+`missingInputs`, `presence`, and `metadata` fields; `failure` and `warnings` are
+reserved for what the extractor protocol carries beside an extraction (see
 [failures and warnings](extractors.md#failures-and-warnings)) and are never its
 fields. The seven domain schemas are `graph/v0`, `dag/v0`, `treemap/v0`,
 `metrics/v0`, `api/v0`, `database/v0`, and `architecture/v0`. Extractor IDs are
@@ -118,6 +118,99 @@ each to its definition's limits, 50,000 entities and 64 MiB by default (see
 and unknown fields are rejected outright rather than silently dropped—any custom
 extension belongs in explicit `data` or `metadata` objects.
 
+## Exact numbers
+
+Documents hold numbers past that range (`int64` bounds, `BIGINT` defaults,
+`1e308` sentinels), and JavaScript, where every host and renderer reads
+extractions, would round them. So an extraction writes such a number as an exact
+number: an object with the one key `exactNumber`, whose value is the number's
+canonical text.
+
+```json
+{"maximum": {"exactNumber": "9223372036854775807"}, "default": {"exactNumber": "1e+308"}}
+```
+
+- **When.** Only for a number the Engine rejects: an integer outside ±(2^53 −
+  1), or an integer-valued double of that magnitude. A number in range is always
+  a plain JSON number, so an extraction that holds none is written exactly as
+  before.
+- **Canonical text.** A function of the value and its numeric type, never of how
+  the source spelled it, so the same number is always the same string, and an
+  integer and a double never share one. An integer is its exact decimal digits,
+  with `-` when negative and no `+`, leading zeros or exponent
+  (`"-9223372036854775808"`). A double is its shortest round-trip digits
+  ([RFC 8785](https://www.rfc-editor.org/rfc/rfc8785#section-3.2.2.3)), always
+  in exponent form, as ECMAScript's `Number#toExponential()` writes it
+  (`"1e+308"`, `"9.223372036854776e+18"`), which JavaScript's `Number()` reads
+  back exactly. So the double 2^63 (`"9.223372036854776e+18"`) and the integer
+  9223372036854776000 (`"9223372036854776000"`) differ. The text matches the
+  extraction schema's `$defs/exactNumber`.
+- **Who writes it.** Each extractor SDK's output writer converts the numbers an
+  extractor holds as it writes the extraction, so extractors never build the
+  form themselves. A writer keeps what it's given: an integer already read into
+  a double has lost its digits, so exactness needs exact readers too. The SDKs'
+  writers take this on in turn; until an SDK's does, an extractor written with
+  it writes the form itself.
+- **Comparison.** Because the text is canonical, the Engine's structural
+  comparison is exact: two exact numbers are equal exactly when their numbers
+  and numeric types are, and a value that crosses the range between revisions is
+  a number on one side and an exact number on the other, so it's modified. The
+  Engine doesn't interpret the form. It's an object like any other, and an
+  extractor that writes the bare number still gets `unsafe-integer`, whose
+  message names this form.
+- **Reading.** The renderer SDK reads it: `isExactNumber`, `valueText` (a
+  number's exact text, a JSON number's or an exact number's), `numberValue` (its
+  nearest double, for sorting and scales, never for showing) and
+  `unescapeReserved` (a real object escaped because it looks like a form, as its
+  document wrote it). The kit's `formatValue`, `valueLiteral` and `formatChange`
+  write an exact number as its bare number, its value components (`ValueChange`,
+  `Fact`, `Field` and the rest) draw one passed straight from the data as its
+  exact text
+  ([renderer kit guide](../guides/renderer-kit-type.md#exact-numbers)), and the
+  built-in renderers and the CLI's brief show it exactly. A renderer that
+  doesn't read the form shows the object, which is visible rather than wrong.
+
+See [exact numbers](../design/proposals/exact-numbers.md) for the design.
+
+## Reserved forms
+
+A reserved form is a value the protocol reserves inside an extraction's
+free-form data: an item's `data` and the extraction's `metadata`. It's a
+single-key object whose key is one of the reserved names below, and it may
+appear anywhere in that data. An object with a reserved name and any other key
+is ordinary data. This list is the only place a name is reserved
+([0064](../../.decisions/0064-reserved-forms-only-in-written-data.md)).
+
+<!-- prettier-ignore -->
+| Name | Value | Form |
+|---|---|---|
+| `exactNumber` | A string: a number's canonical text | [Exact numbers](#exact-numbers) |
+
+Free-form data holds whatever a document says, so it can hold a real object that
+looks like a reserved form. Such an object is escaped: a single-key object whose
+key is a reserved name preceded by zero or more `~` gets one more `~`, whatever
+its value. A real `{"exactNumber": "12"}` is written `{"~exactNumber": "12"}`,
+and a real `{"~exactNumber": 5}` is written `{"~~exactNumber": 5}`. Readers that
+interpret reserved forms strip exactly one `~`. Escaping is reversible, touches
+only objects of exactly that shape, and never fails.
+
+- Each extractor SDK's output writer escapes as it writes, before it writes its
+  own reserved forms, so no extractor or builder escapes for itself.
+- `data` and `metadata` themselves are never forms or escaped; the values inside
+  them are, however deep.
+- The Engine reads paths literally: a volatile `path`, a tolerance's `spread` or
+  a generated value's `basis` aimed at a real `exactNumber` key names the key as
+  written, `/data/value/~0exactNumber` (RFC 6901 spells `~` as `~0`), and a
+  basis whose only part is named `exactNumber` is escaped like any such object,
+  which isn't a part name, so give it another name or a second part.
+- From this release, a single-key `exactNumber` object is a tag; a literal one
+  written by an older release is read as a tag. The Engine escapes and
+  interprets nothing, so extractions and their digests are as their writers
+  wrote them.
+
+A definition's `inputs` and a comparator's options have no writer (people write
+them), so they hold no reserved forms and are read literally.
+
 ## Label formats
 
 A label is either code (an identifier, a path, a route, or a package ID) or text
@@ -201,7 +294,9 @@ Extractors set `presence` through the SDK helpers: `subject_exists` and
 `request.subjectMatches()` in Node, `request.subject_exists()` and
 `request.subject_matches()` in Python. Each records an anchor of the subject.
 The extraction is `absent` when none of the anchors checked exists, and
-`present` otherwise. Each missing anchor is also added to `missingInputs` (see
+`present` otherwise. When it's absent, the anchors checked are added to
+`missingInputs`. When one exists, those checked beside it, such as a fallback
+location, aren't missing, so they aren't added (see
 [extractors](extractors.md#an-absent-subject)).
 
 A pair of extractions has one presence state, which the engine derives
@@ -368,16 +463,78 @@ followed by the lowercase hex SHA-256 of the basis's RFC 8785 canonical JSON;
 paired with the declaration's `path`, it keys the runner's
 [generation store](../runner/caches.md#generation-store).
 
+## Presentation data
+
+Some of what people need to see of an item is best said in its ecosystem's own
+idiom, such as a declaration as its language writes it, which would be
+exhausting to model as structured data. An extractor may supply such a value
+specifically for presentation: renderers show it as it is, and the item's
+structured fields stay what a comparison judges. A difference in such a field on
+a matched pair is never a change on its own, whether both versions have it or
+only one does ([decision 0074](../../.decisions/0074-presentation-data.md)).
+Factual content belongs in the structured fields; presentation is for how the
+ecosystem says it. The line isn't sharp, since an idiom can carry nuance the
+structured fields don't, so put facts in structured fields and keep presentation
+for display concerns; when unsure, model it as structured data. It names a whole
+top-level `data` field, never a path inside one, and it is declared by whoever
+owns the field:
+
+- **A schema** marks the fields it defines with `presentation: true` in its data
+  rules. The mark applies to every extraction of that schema (and, for a
+  vocabulary's rule, every extraction declaring the vocabulary), so no extractor
+  restates it.
+- **An extraction** declares the fields it owns in a top-level `presentation`
+  list of up to 256 entries:
+
+```json
+"presentation": [
+  {"field": "display", "kinds": ["service"], "collection": "entities"}
+]
+```
+
+- `field` is one top-level `data` key. `kinds` (nonempty, unique, every kind
+  when omitted) and `collection` (`entities` by default) scope it as they do a
+  volatile declaration.
+- A field counts as presentation for a matched pair only when it is for both
+  versions, each marked by the schema or declared by its own extraction, so one
+  side can't turn the other's facts into presentation. A field one side declares
+  and the other doesn't, or a marked field on an item whose kind changed to one
+  the mark doesn't cover, compares like any data.
+- An extraction can't declare a field that any data rule of its schema defines
+  for those kinds, in any vocabulary (`presentation-schema-field`): the schema
+  decides what its fields mean.
+- A presentation field is never volatile. The engine rejects a declaration whose
+  field a volatile path, generated value's basis, or tolerance's spread
+  addresses (its first segment is the field or `*`) for an overlapping
+  collection and kinds (`presentation-volatile` at `/presentation/N/field`), and
+  a volatile declaration addressing a field the schema marks, by its own rules
+  or those of a vocabulary the extraction declares (`presentation-volatile` at
+  `/volatile`).
+- Duplicate declarations (`duplicate-presentation`), unknown keys, and more than
+  256 declarations (`presentation-limit`) are rejected. Normalized declarations
+  always include `collection`, sort their kinds, and are ordered by collection,
+  field, then kinds.
+
+Presentation values are still data. They are validated against the schema's
+rules and included in the extraction's canonical bytes and digest, and a rerun
+check compares them like any other field: a printer that formats differently
+across two runs at one revision is not reproducible. A comparison leaves a pair
+whose only differences are presentation out of `changes`, and a pair listed for
+other reasons is `modified` only when something else differs. Renderers read
+presentation values freely and leave them out of their lists of changed fields
+(`presentationFields` in `@githubnext/projections-schemas` and the renderer
+SDK).
+
 ## Canonical bytes
 
 Canonical bytes are produced by sorting `entities` and `relationships` by UTF-16
 code-unit ID order and serializing with RFC 8785 JSON canonicalization. Omitted
 item `data` becomes `{}`. Evidence, previous IDs, label formats (`labelFormat`
 and `labelParts`), and extraction metadata are excluded, while kind, label,
-data, confidence, relationship endpoints, IDs, normalized `volatile`
-declarations, `missingInputs`, and `presence` (when written) are included.
-Because volatile values are still ordinary data, two runs that differ within
-tolerance produce different digests. Negative zero canonicalizes to zero, and
-object keys and numeric formatting follow RFC 8785 rather than locale sorting or
-host insertion order. The extraction digest is the lowercase SHA-256 of these
-UTF-8 bytes.
+data, confidence, relationship endpoints, IDs, normalized `volatile` and
+`presentation` declarations, `missingInputs`, and `presence` (when written) are
+included. Because volatile values are still ordinary data, two runs that differ
+within tolerance produce different digests. Negative zero canonicalizes to zero,
+and object keys and numeric formatting follow RFC 8785 rather than locale
+sorting or host insertion order. The extraction digest is the lowercase SHA-256
+of these UTF-8 bytes.

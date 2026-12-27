@@ -67,25 +67,29 @@ local extractor.
 [two levels](#conventions-options-then-code): options, whose schema each
 extractor declares and core validates, and, as the deep fallback, a local
 extractor in the repository that composes a published extractor's stages with
-its own. Whether an option accepts an expression is the extractor's own design;
-we encourage CEL when it does, but it isn't a central tier. Options need no SDK
-in the team's language and add no `--trust` requirement of their own: the
-extractor they configure runs under its own rules, so a published extractor
-still needs `--trust` ([trust](#trust)). Of 46 built-ins, 37 need only options,
-two need none, and seven need code regularly: the four dependency injection
-built-ins, `go-request-flows`, `rails-routes` and `phoenix-routes`
+its own. Options are data, with no expression language: what data can't say is
+code in the team's own language. Options need no SDK in the team's language and
+add no `--trust` requirement of their own: the extractor they configure runs
+under its own rules, so a published extractor still needs `--trust`
+([trust](#trust)). Of 46 built-ins, 37 need only options, two need none, and
+seven need code regularly: the four dependency injection built-ins,
+`go-request-flows`, `rails-routes` and `phoenix-routes`
 ([every built-in by what it needs](#every-built-in-by-what-it-needs)).
 
 **Migration, with no big bang** ([order of work](#order-of-work)). First, every
 built-in runs through the extractor protocol in process, each with its own
 version. Then they move out, one at a time, to extractors in their ecosystems:
 the .NET ones first, on the .NET SDK (`net10.0`), from which they require a .NET
-10 runtime; Java (`spring-di`) next; then demand decides (issues, discussions,
-contributors, trials), defaulting to where code is needed most: Ruby and Elixir,
-then Python and PHP. Prisma and GORM move to the TypeScript and Go SDKs, which
-exist. A new built-in for a code ecosystem, such as Drizzle
-([#1280](https://github.com/githubnext/projections/pull/1280)), may land bundled
-and move out later. We're before 1.0, so a move may change an extractor's API.
+10 runtime; Java (`spring-di`) next, with the Ruby, Elixir, PHP and Swift SDKs
+beside it. Every built-in that reads an ecosystem's source or runs its toolchain
+moves ([0018](../../../.decisions/0018-integrations-as-extractors.md)). GORM
+moves to the Go SDK, which exists, and Drizzle and NestJS routes to TypeScript.
+Prisma stays bundled: a Prisma 8 project commits its schema as `contract.json`,
+a language-neutral format the Rust built-in reads
+([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)). A new
+built-in for a code ecosystem starts on that ecosystem's SDK, with an issue
+first while the SDK isn't released. We're before 1.0, so a move may change an
+extractor's API.
 
 **Generated from one source** (the published JSON Schemas, plus a new `sdk.ts`
 contract for what isn't a schema), by our own generator in `tools/sdkgen/`:
@@ -545,30 +549,40 @@ extractor, is removed
    to an extractor in its ecosystem's language, in a release whose changelog
    says so, with a migration note. We're before 1.0, so a move may break an
    extractor's API.
-3. **New built-ins may start bundled.** Drizzle
-   ([#1280](https://github.com/githubnext/projections/pull/1280)) can land as a
-   bundled built-in now and move out to TypeScript later.
+3. **New built-ins start in their ecosystem.** A new built-in for a code
+   ecosystem is written on that ecosystem's SDK; while the SDK isn't released,
+   it starts with an issue, not a Rust source reader
+   ([0018](../../../.decisions/0018-integrations-as-extractors.md)). Drizzle
+   ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
+   bundled, and moves out to TypeScript
+   ([#1842](https://github.com/githubnext/projections/pull/1842)).
 
 [The problem](#the-problem)'s table lists where each built-in is today and where
 it goes.
 
 ### Worked examples
 
-- **Prisma** becomes `@githubnext/projections-prisma`, in TypeScript, pinned in
-  the team's `package.json`. The prototype
-  ([#1312](https://github.com/githubnext/projections/pull/1312)) reads Prisma
-  8's `contract.json`, builds a `database/v0` extraction with exported stages,
-  keeps `prisma-schema`'s item IDs so a project moving from Prisma 7 keeps them,
-  and has a team example that adds one stage. How `readSchema` reads the schema
-  (a port of today's Rust parser, a parser compiled into the package, or Prisma
-  8's documented, versioned `contract.json`) is the extractor's choice, and
-  changing it is a release of the extractor, not of core.
-- **Drizzle** lands bundled
-  ([#1280](https://github.com/githubnext/projections/pull/1280)) and later moves
-  out to TypeScript. It reads drizzle-kit's migration snapshots, which are
-  versioned but undocumented, and whose format changed three times in
-  drizzle-kit's 1.0 pre-releases. That's the churn an extractor's own version
-  absorbs: each change is a release of the Drizzle extractor, never of core.
+- **Prisma** stays bundled, in Rust
+  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
+  Prisma 8 emits `contract.json` from its schema: deterministic, versioned
+  (`formatVersion` 1) and documented for tools, and Prisma 8 projects commit it,
+  so it's a language-neutral format like Kubernetes' or OpenAPI's.
+  `prisma-schema` reads a Prisma 5–7 schema as before, and for a schema marked
+  `// use prisma-8` reads its committed contract, statically: no Node, none of
+  the project's code, no `--trust`. A Prisma 8 project's tables, columns and
+  keys keep the IDs its Prisma 7 schema gave them.
+  `@githubnext/projections-prisma`
+  ([#1312](https://github.com/githubnext/projections/pull/1312)), in TypeScript,
+  reads the same contract with the same IDs, for a team that writes its stages
+  in TypeScript or has its own Prisma emit the contract (`emit`, with
+  `--trust`).
+- **Drizzle** landed bundled
+  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
+  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)).
+  It reads drizzle-kit's migration snapshots, which are versioned but
+  undocumented, and whose format changed three times in drizzle-kit's 1.0
+  pre-releases. That's the churn an extractor's own version absorbs: each change
+  is a release of the Drizzle extractor, never of core.
 - **.NET**: `dotnet-di`, `efcore-schema` and `dotnet-public-api` become C#
   extractors on the .NET SDK, running their helper privately
   ([phase 1](#phase-1-the-net-sdk-and-its-libraries)).
@@ -602,7 +616,8 @@ a change to how one ecosystem is read is a release of all of Projections.
 | `nestjs-routes`                                                        | `nestjs-routing`                                        | Rust, reading TypeScript controllers               | a TypeScript extractor, on npm |
 | `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
 | `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
-| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | a TypeScript extractor, on npm |
+| `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
+| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | bundled, in Rust               |
 | `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                            | a Go extractor, a Go module    |
 | `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                      | TypeScript extractors, on npm  |
 | `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                           | Go extractors, Go modules      |
@@ -1059,12 +1074,13 @@ follow:
   folder, a wheel file), as it does the npm tarball today.
 - **Each SDK's core depends on its language's standard library alone**, as the
   Go SDK does: `System.Text.Json` in .NET, `json` in Python, Ruby and PHP,
-  Elixir's `JSON` (1.18 and later), Foundation in Swift. Java has no JSON parser
-  in the JDK, so its core carries a small strict reader of its own, which it
-  needs anyway to reject duplicate keys and unsafe numbers as the Engine does. A
-  team adding an SDK then fetches nothing new, and the ecosystems the proxy
-  doesn't serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from
-  it.
+  Foundation in Swift. Java has no JSON parser in the JDK, so its core carries a
+  small strict reader of its own, which it needs anyway to reject duplicate keys
+  and unsafe numbers as the Engine does. Elixir's does too: its `JSON` arrived
+  in 1.18, past the oldest Elixir still supported
+  ([0087](../../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)). A team
+  adding an SDK then fetches nothing new, and the ecosystems the proxy doesn't
+  serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from it.
 
 ## Built from public parts: the rule and its gate
 
@@ -1189,10 +1205,10 @@ Under [integrations as extractors](#integrations-as-extractors), every
 integration for a code ecosystem moves out to an extractor in its ecosystem's
 language, one at a time. The Rust libraries they leave behind include three that
 shipped stable in 0.7.0 over a helper (`dotnet-services`, `spring-beans` and
-`python-api`) and the Rust readers of source (`jpa`, `prisma`, `go-orm`,
-`django`, `django-models`, `rails-routing`, `active-record`, `phoenix-routing`,
-`ecto`, `laravel-routing`, `laravel-database`, `php-api`, `swift-api` and
-`aspire`). `efcore`
+`python-api`) and the Rust readers of source (`jpa`, `go-orm`, `django`,
+`django-models`, `rails-routing`, `active-record`, `phoenix-routing`, `ecto`,
+`laravel-routing`, `laravel-database`, `php-api`, `swift-api`, `nestjs-routing`,
+`drizzle` and `aspire`). `efcore`
 ([#1185](https://github.com/githubnext/projections/pull/1185)) would join them
 if it shipped first.
 
@@ -1211,10 +1227,12 @@ Until then:
   will be ported.
 - `efcore-schema`'s Rust library (#1185) and the library for `dotnet-public-api`
   are **held**, so neither ships a Rust library that phase 1 would remove.
-- New built-ins for .NET, Java, Ruby and Elixir that need code conventions start
-  with an issue, as
+- New built-ins for a code ecosystem start on that ecosystem's SDK. For Ruby,
+  Elixir, PHP and Swift, whose SDKs are in progress, and for any ecosystem whose
+  SDK isn't released yet, they start with an issue, as
   [#1217](https://github.com/githubnext/projections/pull/1217)'s interim
-  guidance says.
+  guidance says, never as a new Rust source reader
+  ([0018](../../../.decisions/0018-integrations-as-extractors.md)).
 
 The release that removes one says so as a behavior change, with a migration
 note: the package that replaces it, its stage names beside the Rust ones, and
@@ -1224,7 +1242,7 @@ to add. The extractor's own extraction doesn't change.
 
 How a moved extractor reads its source is its choice: the ecosystem's own tools
 where they exist, or a port of today's Rust reader. The Ruby, Elixir and JPA
-readers are thousands of lines each, so those moves wait for demand.
+readers are thousands of lines each, so those moves are the largest.
 
 **Bundled extractors keep their Rust libraries**: `kubernetes`, `terraform-*`,
 `github-actions`, `openapi`, `arm`, `tetragon`, `graphql`, `sql-ddl`,
@@ -1267,19 +1285,16 @@ team uses the first that can say what it means:
    ([a pipeline of named stages](#an-extractor-is-a-pipeline-of-named-stages)).
    It needs `--trust`, and is written in that extractor's language.
 
-**Expressions are an extractor's own choice.** Whether an option accepts an
-expression (a computed name, a condition, a value from two fields) is that
-extractor's design, with no central tier and no central enforcement. When an
-extractor wants an expression language, we encourage CEL: it's already
-Projections' expression language for
-[comparators](../../contracts/comparisons.md) and
-[structural rules](../../contracts/structural-rules.md), type-checked when it
-loads and bounded by a deterministic cost budget, and cluster operators know it
-from Kubernetes' ValidatingAdmissionPolicy and CRD validation rules. The SDKs
-may offer optional CEL utilities for that, as the Rust SDK's `hooks` feature
-does ([#1256](https://github.com/githubnext/projections/pull/1256)):
-`prisma-schema` and `go-orm-schema` take CEL hooks this way, as options of their
-own. Comparators and structural rules are unchanged.
+**Options are data, with no expression language.** A computed name, a condition
+or a value from two fields is a stage in the team's own language, not an
+expression in an option: one way to customize beyond data, in a language the
+team already uses
+([0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md),
+which removed the CEL hooks `prisma-schema` and `go-orm-schema` once took, and
+the Rust SDK's `hooks` feature,
+[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
+expression language of [comparators](../../contracts/comparisons.md) and
+[structural rules](../../contracts/structural-rules.md).
 
 A team that outgrows one option writes that one as a stage in its local
 extractor and keeps the rest, since the extractor's stages take the same
@@ -1313,7 +1328,8 @@ no ecosystem language to write them in, and no ecosystem package manager to
 install them with. Their conventions are options, so a team's rare code is a
 local Rust extractor that composes the bundled extractor's stages.
 `aspire-app-model` is the exception: AppHosts are C#, so it moves out to a C#
-extractor, by demand, and stays bundled until then.
+extractor ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and
+stays bundled until then.
 
 ### What their conventions look like
 
@@ -1575,9 +1591,10 @@ What that means for the SDKs:
 - The languages code is needed in, excluding Go and TypeScript, whose SDKs
   exist: **C#** (`dotnet-di`), **Java** (`spring-di`), **Ruby**
   (`rails-routes`), **Elixir** (`phoenix-routes`), then **PHP**
-  (`laravel-routes`) and, rarely, **Python** (`django-migrations`). So the order
-  after .NET is Java, then Ruby and Elixir, then PHP and Python. Python moves
-  later than the first ordering had it.
+  (`laravel-routes`) and, rarely, **Python** (`django-migrations`). That's where
+  a team's code conventions concentrate, but it doesn't set the order: every
+  ecosystem's built-ins move, and the Ruby, Elixir, PHP and Swift SDKs come
+  beside Java.
 - When an ecosystem's SDK arrives, its integrations move out to it one at a
   time, schemas and public APIs included, even where their conventions are only
   options: an extractor is written in its ecosystem's language. Configuration's
@@ -1750,8 +1767,6 @@ need nothing more, so they ship alongside the .NET phase:
   a built-in at a time, each building a stage inside it;
 - shared option fragments first: Kubernetes and Tetragon `workloads`, database
   `naming`, public API `exclude` and `mark`;
-- an optional CEL utility in each SDK, for an extractor whose options accept an
-  expression, as the Rust SDK's `hooks` feature already is;
 - each built-in's README gains a "Conventions" section before `## Extending`, so
   a team reads options before code.
 
@@ -1762,27 +1777,30 @@ what its extractor needs.
 
 ### Extractors on SDKs we have
 
-`prisma-schema` and `go-orm-schema` move out to the TypeScript and Go SDKs,
-which exist, so they need no new SDK. They come after phase 1, and their order
-beside Java is by demand:
+`go-orm-schema` moves out to the Go SDK, which exists, so it needs no new SDK.
+It comes after phase 1, beside Java:
 
-- `prisma-schema` becomes `@githubnext/projections-prisma`, an npm package whose
-  stages and default pipeline are
-  [the example](#an-extractor-is-a-pipeline-of-named-stages)'s.
 - `go-orm-schema` becomes a Go extractor, reading Go source with Go's own
-  packages, as `go-request-flows` does, where today a Rust lexer reads it.
-- Each removes its Rust library in the same release, with a migration note.
-- Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) lands
-  bundled, and moves out to TypeScript the same way, in a release of its own.
+  packages, as `go-request-flows` does, where today a Rust lexer reads it. It
+  removes its Rust library in the same release, with a migration note.
+- `prisma-schema` doesn't move: it stays bundled, in Rust, reading Prisma 5–7
+  schemas and a Prisma 8 project's committed `contract.json`
+  ([0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md)).
+  `@githubnext/projections-prisma` is a TypeScript extractor beside it, with
+  [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages.
+- Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
+  bundled, and moves out to TypeScript the same way, in a release of its own
+  ([#1842](https://github.com/githubnext/projections/pull/1842)).
+  `nestjs-routes` moves out to TypeScript too.
 
-### Then, by demand
+### Then, every remaining ecosystem
 
 Each later SDK repeats phase 1's list: the core and driver, `tools` support, a
 CI job, its extractors, the gate adapter, `.sdks/<language>.yaml`, publishing
-and documentation, with its integrations moving out one at a time. Java is next.
-After it, demand decides (issues, discussions, contributors, trials), defaulting
-to where code is needed (see
-[every built-in by what it needs](#what-it-says-about-the-order)):
+and documentation, with its integrations moving out one at a time. Java is next,
+and the Ruby, Elixir, PHP and Swift SDKs come beside it. Every built-in that
+reads an ecosystem's source or runs its toolchain moves to its ecosystem's SDK
+([0018](../../../.decisions/0018-integrations-as-extractors.md)):
 
 1. **Java**: `spring-di`'s helper is already Java, so `spring-beans` moves to a
    Java extractor, with the helper inside it, as `dotnet-services` does, and is
@@ -1792,8 +1810,10 @@ to where code is needed (see
    `ecto-schema`. A team's routing helper is a `Method` (`rails-routing`) or a
    `Macro` (`phoenix-routing`) inside today's Rust evaluator; in a Ruby or
    Elixir extractor it is code in the team's own language, between the
-   evaluator's stages. Until then, a data-driven DSL stays a Rust stage on the
-   existing `Method` and `Macro` extension points.
+   evaluator's stages. So the route built-ins need a staged evaluator boundary,
+   at which a helper in Ruby or Elixir takes part, before they move; the schema
+   built-ins don't wait for it. Until then, a data-driven DSL stays a Rust stage
+   on the existing `Method` and `Macro` extension points.
 3. **Python and PHP**. Python: the runner's module becomes the published SDK
    from the same source, and `python-public-api`, `django-schema` and
    `django-migrations` move to Python extractors, the first two with their
@@ -1802,8 +1822,7 @@ to where code is needed (see
 4. **Swift**: `swift-public-api` moves to a Swift extractor; its conventions are
    options. The SDK also serves custom extractors, whose `projections init`
    starter speaks the protocol today, from its mirror repository.
-5. **Aspire**: `aspire-app-model` moves to a C# extractor when its users need
-   code regularly.
+5. **Aspire**: `aspire-app-model` moves to a C# extractor.
 
 ## Alternatives considered
 
@@ -1877,7 +1896,8 @@ The owner's decisions:
    decision 19 for expressions).
 5. **Migration with no big bang.** Every built-in first runs through the
    protocol in process, with its own version; then they move out, one at a time.
-   Before 1.0, a move may break. A new built-in may start bundled.
+   Before 1.0, a move may break. A new built-in for a code ecosystem starts on
+   that ecosystem's SDK, with an issue first while the SDK isn't released.
 6. **Rust libraries that move** are removed in the release that ships their
    extractor ([built-ins that move out](#built-ins-that-move-out)).
 7. **The held libraries** (`efcore-schema`,
@@ -1902,9 +1922,10 @@ The owner's decisions:
     the Release workflow, built only when each SDK starts.
 13. **Typed Rust.** Generate the typed `schema` module and adopt it
     incrementally: new or touched built-ins use it; no migration all at once.
-14. **The order after .NET.** Java is next. After it, demand decides (issues,
-    discussions, contributors, trials), defaulting to where code is needed most:
-    Ruby and Elixir, then Python and PHP. Options ship alongside the .NET phase.
+14. **The order after .NET.** Java is next, with the Ruby, Elixir, PHP and Swift
+    SDKs beside it; every built-in that reads an ecosystem's source or runs its
+    toolchain moves to its ecosystem's SDK. Options ship alongside the .NET
+    phase.
 15. **A .NET 10 runtime for the .NET extractors.** `dotnet-di`, `efcore-schema`
     and `dotnet-public-api` require a .NET 10 runtime from phase 1, since they
     are `net10.0` extractors; their READMEs and the changelog say so. The SDK
@@ -1930,14 +1951,14 @@ The owner's decisions:
     output, and `extractor.upstream` is removed
     ([0045](../../../.decisions/0045-extractions-combine-within-one-extractor.md),
     [extractors are self-contained](#extractors-are-self-contained)).
-19. **CEL isn't a central tier** (2026-12-18). Whether an extractor's options
-    accept an expression language is that extractor's own design, with no
-    central enforcement. We encourage CEL when an extractor wants one, and the
-    SDKs may offer optional CEL utilities, as the Rust SDK's `hooks` feature
-    does. `prisma-schema` and `go-orm-schema` keep their CEL hooks as their own
-    options, with no change in behavior. CEL in structural rules and custom
-    comparators is unchanged. A central tier can come back if one proves
-    warranted ([conventions](#conventions-options-then-code)).
+19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
+    extractor's options accept an expression language was that extractor's own
+    design. Superseded by
+    [0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md):
+    extractors take conventions as data, with no expression hooks, and the CEL
+    hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
+    feature are removed. CEL in structural rules and custom comparators is
+    unchanged ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

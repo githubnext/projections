@@ -44,6 +44,10 @@ fn present(cx: &Context) -> Result<Option<Value>> {
         } else {
             cx.subject_exists(path)?
         };
+        // A declared one the revision lacks is a missing input even when another is there.
+        if !exists && !path.contains('*') {
+            cx.missing_input(path);
+        }
         present += usize::from(exists);
         Ok(exists)
     };
@@ -139,6 +143,9 @@ fn pattern_exists(cx: &Context, pattern: &str) -> Result<bool> {
         .any(|file| pattern_matches(&normalized, file) || manifest::patterns::pattern_star(&normalized, file).is_some());
     // Matched with Node's subpath patterns rather than the SDK's glob grammar (subject_matches), so anchored directly.
     cx.subject_found(pattern, exists);
+    if !exists {
+        cx.missing_input(pattern);
+    }
     Ok(exists)
 }
 

@@ -90,11 +90,14 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual([item["id"] for item in document["entities"]], ["a", "\U0001F600", "\uFF5E"])
 
     def test_takes_a_schema_and_optional_fields(self):
-        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None)
+        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None, presentation=None)
         self.assertEqual(document["schema"], "architecture/v0")
         self.assertEqual(document["metadata"], {"authority": "declared"})
         self.assertEqual(document["missingInputs"], ["a.yaml"])
         self.assertNotIn("volatile", document)
+        self.assertNotIn("presentation", document)
+        presentation = [{"field": "display"}, {"collection": "relationships", "kinds": ["calls"], "field": "caption"}]
+        self.assertEqual(extraction(presentation=presentation)["presentation"], presentation)
         self.assertEqual((document["entities"], document["relationships"]), ([], []))
 
     def test_explains_what_is_wrong(self):
@@ -162,6 +165,54 @@ class CanonicalTest(unittest.TestCase):
                 projections.canonical_json({"n": value})
 
 
+class WrittenTest(unittest.TestCase):
+    PARAMETERS = "/signatures/0/parameters"
+    FIRST = PARAMETERS + "/0"
+    SECOND = PARAMETERS + "/1"
+
+    def written(self):
+        return (
+            projections.Written()
+            .push("def ", kind="keyword")
+            .push("f", kind="name")
+            .push("(", self.PARAMETERS)
+            .push("a", self.FIRST, "parameter")
+            .push(": ", self.FIRST)
+            .push("str", self.FIRST + "/type", "type")
+            .push(", ", self.PARAMETERS, "separator")
+            .push("b", self.SECOND, "parameter")
+            .push("", self.SECOND)
+            .push(": ", self.SECOND)
+            .push("int", self.SECOND + "/type", "type")
+            .push(")", self.PARAMETERS)
+            .push(" -> ", "/signatures/0")
+            .push("bool", "/signatures/0/returns", "type")
+        )
+
+    def test_its_signature_is_its_fragments_text(self):
+        written = self.written()
+        self.assertEqual(written.signature, "def f(a: str, b: int) -> bool")
+        self.assertTrue(all(fragment["text"] for fragment in written.fragments), "empty text appends nothing")
+        self.assertEqual(written.fragments[:3], [
+            {"text": "def ", "kind": "keyword"},
+            {"text": "f", "kind": "name"},
+            {"text": "(", "of": self.PARAMETERS},
+        ])
+
+    def test_a_structures_text_is_its_fragments(self):
+        fragments = self.written().fragments
+        for of, expected in [
+            (None, "def f(a: str, b: int) -> bool"),
+            (self.SECOND, "b: int"),
+            (self.PARAMETERS, "(a: str, b: int)"),
+            ("/signatures/0", "(a: str, b: int) -> bool"),
+            # A pointer belongs to a structure segment by segment, never by a prefix of a segment.
+            ("/signatures/0/param", ""),
+        ]:
+            with self.subTest(of=of):
+                self.assertEqual(projections.written_text(fragments, of), expected)
+
+
 class FailureTest(unittest.TestCase):
     def test_an_uncaught_base_exception_is_a_failure_report(self):
         saved, shown = sys.excepthook, []
@@ -204,6 +255,29 @@ class FailureTest(unittest.TestCase):
             sys.excepthook = saved
         report = json.loads(stdout.buffer.getvalue().decode("utf-8"))
         self.assertEqual(report["failure"]["summary"], "The schema has no tables")
+
+    def test_an_extractor_writes_line_feeds_where_its_text_streams_would_write_crlf(self):
+        # Windows' text streams, on any platform: each `\n` written to them becomes `\r\n` unless the SDK says otherwise.
+        crlf = (
+            "import io, sys; sys.path.insert(0, sys.argv[1])\n"
+            "for name in ('stdout', 'stderr'):\n"
+            "    setattr(sys, name, io.TextIOWrapper(getattr(sys, name).buffer, encoding='utf-8', newline='\\r\\n'))\n"
+            "import projections\n"
+        )
+        module = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+        for ending in [
+            "projections.warn('passed over')\nsys.stderr.write('a note\\n')\nprint('{}')\n",
+            "projections.fail('The schema has no tables')\n",
+        ]:
+            script = crlf + "projections.read_request()\n" + ending
+            run = subprocess.run(
+                [sys.executable, "-c", script, module], input=json.dumps(REQUEST).encode(), capture_output=True, check=False
+            )
+            self.assertIn(b"\n", run.stderr, ending)
+            self.assertNotIn(b"\r", run.stdout + run.stderr, ending)
+        # Without the SDK, the same streams would write `\r\n`: the test emulates what it says.
+        run = subprocess.run([sys.executable, "-c", crlf.replace("import projections\n", "print('{}')\n"), module], capture_output=True)
+        self.assertIn(b"\r\n", run.stdout)
 
     def test_an_uncaught_error_in_a_worker_thread_ends_the_extractor_with_a_report(self):
         script = (

@@ -619,9 +619,6 @@
     "analysis": "`go/types` exported package-level declarations, method sets and selectable fields of importable packages",
     "ecosystem": "go"
   },
-  "missingInputs": [
-    "go.mod"
-  ],
   "presence": "present",
   "protocolVersion": 0,
   "relationships": [

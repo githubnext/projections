@@ -62,10 +62,12 @@ item apart.
   item wraps as far as it needs.
 - **Cut last, keeping what differs.** Only text that needs more lines, or a word
   longer than a whole line, is cut, with the whole text in a tooltip or the
-  details. A name cut past its lines keeps its end (`cutKeepingEnd`:
-  `Microsoft.…Abstractions`, `Refresh…missing episodes`), where names sharing a
-  namespace or verb differ; a changed value starts where its two sides differ
-  (`cutChange`).
+  details. A graph card's title is read whole, so it breaks such a word inside
+  where its line ends and goes on wrapping (`wrapTitle`:
+  `tracingpoliciesnamespace` then `d.cilium.io`). A name cut past its lines
+  keeps its end (`cutKeepingEnd`: `Microsoft.…Abstractions`,
+  `Refresh…missing episodes`), where names sharing a namespace or verb differ; a
+  changed value starts where its two sides differ (`cutChange`).
 - **One line by design.** A few pieces are held to one line because their band
   never changes height: change status in its footer band or status cell, a
   card's kind line, its note and the detail beside them, and a graph's footer
@@ -188,6 +190,50 @@ with an item already marked around it (the graders of an added stimulus, in its
 Added card) takes `paint: false`, as a `Chip` can. It keeps its sign, strike and
 words but takes no hue and marks no change of its own, so the card keeps its
 fill and change colors never nest.
+
+## Exact numbers
+
+An extraction writes a number past JavaScript's safe-integer range, such as an
+`int64` bound or a `1e308` sentinel, as an
+[exact number](../contracts/extractions.md#exact-numbers):
+`{"exactNumber": "9223372036854775807"}`. Pass it to the kit as it comes from
+the data. Every kit component that takes a value draws it as its exact text,
+never rounded to a double and never as an object, just as the built-in renderers
+do:
+
+- `ValueChange`, `ValueText` and `SvgValueChange` (`before`, `after`), `Fact`
+  and `Field` (`children`), `ValueList` items (`label`, `was`), `Chip` and
+  `ChangePills` items (`label`). `ValueChange` also takes exact numbers inside a
+  list of scalars.
+- A change between an exact number and the same digits as a string still reads
+  as a change: `9223372036854775807 → "9223372036854775807"`.
+- A `DataTable` column's `value` can return one. It shows as its exact text,
+  sorts as a number, and changes only when its text does.
+
+```tsx
+import {Field, Fields, ValueChange} from '@githubnext/projections-sdk/kit/react'
+
+// data.max is 50 in Before and {"exactNumber": "9223372036854775807"} in After.
+<Fields>
+  <Field name="max">{after.data.max}</Field>
+</Fields>
+<ValueChange before={before.data.max} after={after.data.max} />
+```
+
+For your own drawing, `shownValue(value)` and `shownChange(before, after)`
+(`/kit/react`) give what those components draw. The kit's `formatValue`,
+`formatChange` and `fieldLines` (`/kit`) write an exact number as its bare
+number, and treat it as a leaf rather than an object to walk into. The renderer
+SDK (`/renderer`) reads the form:
+
+- `isExactNumber(value)`: whether a value is an exact number. A real object that
+  looks like one, which its writer escaped as `{"~exactNumber": …}`, is not.
+- `valueText(value)`: a number's exact text, from a JSON number or an exact
+  number.
+- `numberValue(value)`: its nearest double, for sorting and scales only. Two
+  different exact numbers can round to the same double, so never use it to show
+  or compare values.
+- `unescapeReserved(value)`: an escaped object as its document wrote it.
 
 ## Prose that changed
 
@@ -348,6 +394,19 @@ in monospace, inheriting the surrounding text color with no fill or border.
 `Slot` renders a named placeholder in a template (`Build on os`) as muted
 monospace without brackets. `Tag` renders a quiet category label (such as a
 lifetime or mode) with a recessed fill and no border.
+
+## Text on a halo
+
+SVG text that sits over fills or crosses lines (a name along a circle's outline,
+a status over a file's color) stands on a halo of the ground around it: a stroke
+in that ground's color, set by your styles. Draw it with `HaloText`, which takes
+the props and children of a `<text>`, `tspan`s and a `textPath` included. Don't
+use `paint-order: stroke`: browsers paint stroke then fill one run at a time,
+and along a `textPath`, or across `tspan`s, each glyph or span is its own run,
+so its halo covers the edge of the letter before it. `HaloText` draws the text
+twice instead: the halo alone (`pk-text-halo`, hidden from assistive technology
+and never selected), then the letters alone (`pk-text-ink`), with any `opacity`
+on a group round both so they fade as one.
 
 ## Grids over two axes
 

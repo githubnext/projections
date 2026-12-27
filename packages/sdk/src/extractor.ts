@@ -1,16 +1,19 @@
 // Helpers for extractors, so an extractor handles none of the protocol's JSON: `request` is the request on stdin
-// (`readRequest()` reads it), with accessors such as `request.root` and `request.inputs`, and `result()` writes the
-// extraction to stdout (`extraction()` builds it), with the protocol's fields filled in and its items sorted. For
+// (`readRequest()` reads it), with accessors such as `request.root` and `request.inputs`, and `result()` publishes the
+// extraction to the file the request names, else stdout (`extraction()` builds it), with the protocol's fields filled
+// in and its items sorted; `log()` writes diagnostics to stderr, the run's log. For
 // extractors that write generated values (see docs/design/generated-values.md), `basis()` records what a value was
 // generated from, `basisDigest()` names it, and `generations()` reuses a value the runner's generation store already
 // holds for the same declared path and basis, so equal inputs give byte-identical text. An extractor library is a
 // pipeline of named stages sharing a context (`Pipeline`, `Stage`, `Context`), which a team composes with stages of
-// its own; `/extractor/testing` checks such a composition. Node only.
+// its own; `/extractor/testing` checks such a composition. An api/v0 extractor writes a declaration's `signature` and
+// `written` form together with `Written`. Node only.
 //
 // The runner gives a custom extractor run with `node` this module under `@githubnext/projections-sdk/extractor`, so it
 // needs nothing installed (packages/cli/node); installing the package adds its types.
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
+import type {Presentation as PresentationDeclaration} from '@githubnext/projections-schemas'
 import {MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS} from './extractor/constants/contract.generated.ts'
 import {say} from './extractor/messages.ts'
 
@@ -20,6 +23,7 @@ export {Request, readRequest, request} from './extractor/request.ts'
 export {ToolError, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from './extractor/tool-error.ts'
 export type {ToolEnding} from './extractor/tool-error.ts'
 export type {ToolOptions, ToolOutput} from './extractor/tool-runner.ts'
+export {log} from './extractor/log.ts'
 export {MAX_WARNINGS, fail, setSummaries, warn} from './extractor/report.ts'
 export type {Diagnostic, Summaries} from './extractor/report.ts'
 export {TOKEN_ESTIMATORS, estimateTokens} from './extractor/tokens.ts'
@@ -28,6 +32,15 @@ export type {Extraction, ExtractorRequest} from '@githubnext/projections-schemas
 export type {Data} from './extractor/json.ts'
 export {Context, Graph, Namespace, Pipeline, relationshipId, stageNames} from './extractor/pipeline.ts'
 export type {Edge, Entry, Node, Relationship, Stage, StageName, StageNames} from './extractor/pipeline.ts'
+export {Written, writtenText} from './extractor/written.ts'
+export type {WrittenFragment, WrittenKind} from './extractor/written.ts'
+
+/**
+ * A presentation declaration, one of an extraction's `presentation`: a top-level `data` field the extractor supplies in
+ * its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in it
+ * on a matched item is never a change when it is presentation for both versions.
+ */
+export type Presentation = PresentationDeclaration
 
 /** A generated value's basis: named parts, each a nonempty string of at most 256 UTF-8 bytes. */
 export type Basis = Readonly<Record<string, string>>

@@ -53,7 +53,7 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
             AlterTableOperation::RenameColumn {
                 old_column_name,
                 new_column_name,
-            } => self.rename_column(table, &old_column_name.value, &new_column_name.value),
+            } => self.rename_column(table, old_column_name, new_column_name),
             AlterTableOperation::RenameTable { table_name } => {
                 let (RenameTableNameKind::As(to) | RenameTableNameKind::To(to)) = table_name;
                 let to = self.renamed(table, &self.name(to));
@@ -67,27 +67,13 @@ impl<'x, 's, 'a> Applier<'x, 's, 'a> {
                 data_type,
                 options,
                 column_position,
-            } => self.redefine_column(
-                table,
-                (old_name, &new_name.value),
-                data_type,
-                options,
-                column_position.as_ref(),
-                item,
-            ),
+            } => self.redefine_column(table, (old_name, new_name), data_type, options, column_position.as_ref(), item),
             AlterTableOperation::ModifyColumn {
                 col_name,
                 data_type,
                 options,
                 column_position,
-            } => self.redefine_column(
-                table,
-                (col_name, &col_name.value),
-                data_type,
-                options,
-                column_position.as_ref(),
-                item,
-            ),
+            } => self.redefine_column(table, (col_name, col_name), data_type, options, column_position.as_ref(), item),
             AlterTableOperation::DropConstraint {
                 name,
                 if_exists,

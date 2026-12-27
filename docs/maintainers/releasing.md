@@ -29,6 +29,12 @@ the rule is automatic and needs no manual allowlist:
 - The `[project] version` of the Python extractor SDK, `githubnext-projections`
   (`packages/cli/python/pyproject.toml`): each `pyproject.toml` in `packages/`
   that `.sdks/` names as an SDK's manifest.
+- The `<Version>` of the .NET extractor SDK's packages,
+  `GitHubNext.Projections.*`
+  (`packages/extractors/sdk-dotnet/Directory.Build.props`): each
+  `Directory.Build.props` in `packages/` that `.sdks/` names as an SDK's
+  manifest, which every package under it packs with
+  ([NuGet publishing](nuget-publishing.md)).
 - Every internal dependency between those packages. Workspaces pin each other to
   the exact release version (`"@githubnext/projections-schemas": "0.1.0"`), as
   do versioned Cargo path dependencies.
@@ -63,9 +69,12 @@ npm ci && cargo check --workspace --locked   # confirm both lockfiles
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
 deleted. If a fragment is invalid, the command lists the problem and changes
-nothing. Review the release notes, commit everything together (for example,
-"Release 0.2.0"), and merge through the normal PR flow with the `no changelog`
-label. For a prerelease, use a tag like `0.2.0-beta.1`.
+nothing. Folding the fragments looks up each entry's credit on GitHub with `gh`,
+as `gh` is signed in (see [credit](#credit)), so the bump needs the network;
+`--offline` folds without it, for a local preview. Review the release notes,
+commit everything together (for example, "Release 0.2.0"), and merge through the
+normal PR flow with the `no changelog` label. For a prerelease, use a tag like
+`0.2.0-beta.1`.
 
 ## Checking the version
 
@@ -126,6 +135,32 @@ Before bumping, preview the release notes with
 fragment (or write it directly in `CHANGELOG.md` after the bump), and edit the
 assembled release notes so they read well as a whole. dist also bundles
 `CHANGELOG.md` into every CLI archive next to the README and license.
+
+### Credit
+
+Contributors write no credit in their fragments. When the bump folds them, each
+entry ends with "Thanks to @handle." for the people outside the team who wrote
+the pull request it names: its author and its merge commit's `Co-authored-by`
+trailers, without bots or coding agents.
+[`changelog.d/credit.json`](../../changelog.d/credit.json) lists the team and
+the coding agents' emails; add a new maintainer there. The bump looks up every
+pull request with `gh api graphql` before it changes anything, and says so on
+stderr. It fails, naming each entry, when a number isn't a pull request, the
+pull request isn't merged, or a co-author's email belongs to no GitHub account.
+Fix the fragment's citation, or give the fragment `credit:`, and bump again.
+
+Use a fragment's `credit:` front matter only for what the lookup can't see: to
+thank someone who isn't an author, such as a reporter
+(`credit: @someone for the report (#123)`), to write a name as its owner
+prefers, or, with `credit: none`, to thank no one. It replaces the looked-up
+credit, so it names everyone to thank. The format is in
+[`changelog.d/README.md`](../../changelog.d/README.md#credit).
+
+`npm run tools -- version <version> --offline` folds without looking anything up
+and writes `(credit unresolved: #123)` where the credit would go. That's for a
+local preview: the `changelog` gate fails `CHANGELOG.md` while a mark is there.
+Likewise, `npm run tools -- changelog <version>` previews offline unless you add
+`--remote`.
 
 To preview the title and body before tagging, run the dist version pinned in
 `dist-workspace.toml` (its default output only lists artifacts):
@@ -232,11 +267,12 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk`. Once all checks pass, it pauses at **Release
-   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
-   until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and draft the `v0.2.0` GitHub release with its
-   [notes](#release-notes), which dist's announce job publishes containing:
+   `@githubnext/projections-sdk` and the .NET extractor SDK's packages. Once all
+   checks pass, it pauses at **Release approval / Approve and attest**
+   (`release-approval.yml`, a dist publish job) until a `release` environment
+   reviewer approves it. Only after approval does it attest the assets and draft
+   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
+   announce job publishes containing:
 
    | Asset                                                           | What                                                                      |
    | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -246,6 +282,7 @@ first release:
    | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API      |
    | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
+   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
 
    Every asset receives an attestation in the approved job, and dist also
@@ -286,6 +323,11 @@ first release:
    with Vite alone (confirming React isn't bundled), and a renderer scaffolded
    by the release CLI against the release URL.
 
+   The `.nupkg` files are packed deterministically from the release's commit
+   with the .NET helper the CLI embeds, held to the contents and metadata
+   `packages/extractors/sdk-dotnet/packages.json` records, and installed from a
+   local folder source by a project outside the repository before they are
+   attached ([NuGet publishing](nuget-publishing.md)).
    `githubnext-projections-maven-<version>.zip` holds the Java extractor SDK's
    artifacts (`com.githubnext.projections:projections-extractor`,
    `projections-extractor-testing` and `projections-spring`) in a Maven
@@ -298,9 +340,10 @@ first release:
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
-   ([npm publishing](npm-publishing.md)), tag the Go extractor SDK, and — for
-   stable releases — advance the major-version tag (`v0`) that
-   `uses: githubnext/projections@v0` tracks.
+   ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
+   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
+   extractor SDK, and — for stable releases — advance the major-version tag
+   (`v0`) that `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the
@@ -318,6 +361,17 @@ first release:
    the tag backward or onto a prerelease, and creates it if it doesn't exist
    yet. If you ever need to re-run it for a release, invoke:
    `gh workflow run move-major-tag.yml --ref v0.2.0 -f tag=v0.2.0`.
+
+6. Once the stable release is published, move the upgrade test to it: the
+   release its extractions come from is pinned in
+   `tools/scripts/upgrade/release.json`, so a new release never changes an
+   unrelated pull request's result, and the nightly run fails while the pin is
+   behind the latest release. In a pull request, run
+   `node tools/scripts/upgrade.mjs --pin-latest`, then
+   `tools build packages/cli` and `node tools/scripts/upgrade.mjs --record`,
+   which rewrites `tools/scripts/upgrade/known.json` from the new pin's run:
+   remove the entries the new release fixed, and give each new failure a reason
+   (see [the upgrade test](../../tools/scripts/upgrade.mjs)).
 
 Prerelease tags like `v0.2.0-beta.1` publish as GitHub prereleases under npm's
 `next` tag, tag the Go module `packages/extractors/sdk-go/v0.2.0-beta.1`, and

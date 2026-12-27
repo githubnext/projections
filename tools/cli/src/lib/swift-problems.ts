@@ -1,5 +1,6 @@
 // Swift's diagnostics as problems, for the `swift` gate and `swift test`: the compiler's, a Swift Testing issue's and a
 // crash's, so a failed run says where, not only how its output ended.
+import {msbuildProblem} from './msbuild-problems.ts'
 import type {Problem} from './problems.ts'
 
 /**
@@ -21,4 +22,9 @@ export function swiftProblem(line: string): Problem | undefined {
     return {file: fatal[1], line: Number(fatal[2]), message: `Fatal error: ${fatal[3]}`}
   }
   return undefined
+}
+
+/** A line MSBuild ({@link msbuildProblem}) or Swift ({@link swiftProblem}) wrote that names a problem and where it is. */
+export function toolchainProblem(line: string): Problem | undefined {
+  return msbuildProblem(line) ?? swiftProblem(line)
 }

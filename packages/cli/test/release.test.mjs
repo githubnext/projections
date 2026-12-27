@@ -129,7 +129,7 @@ test('the generated workflow pins every action and announces only after every pr
     ['custom-publish-schemas', {contents: 'read', 'id-token': 'write'}],
     ['custom-publish-npm', {actions: 'write', contents: 'read', 'id-token': 'write'}],
     ['custom-publish-nuget', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
-    ['custom-publish-hex', {actions: 'read', attestations: 'read', contents: 'read'}],
+    ['custom-publish-hex', {actions: 'write', attestations: 'read', contents: 'read', 'id-token': 'write'}],
   ]) {
     assert.deepEqual(release.jobs[job].needs, ['plan', 'announce'], job)
     assert.deepEqual(release.jobs[job].permissions, permissions, job)
@@ -639,34 +639,37 @@ test('Hex publishing is inert until configured, needs a protected environment, a
   const hex = await workflow('publish-hex.yml')
   assert.deepEqual(hex.permissions, {})
   assert.deepEqual(Object.keys(hex.on).toSorted(), ['workflow_call', 'workflow_dispatch'])
-  const {configured, publish} = hex.jobs
+  const {configured, dispatch, publish} = hex.jobs
   assert.equal(configured.steps[0].env.METHOD, '${{ vars.HEX_PUBLISHING }}')
   assert.deepEqual(configured.permissions, {actions: 'read'})
   const protection = configured.steps[1]
   assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
   assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'hex', TAGS: 'v*.*.*'})
   await assertEnvironmentCheck(t, protection.run, 'hex')
-  assert.match(configured.steps[0].run, /^\s+key\) echo ready=true/mu, 'an API key is the only method')
-  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true'/u)
-  assert.equal(publish.environment, 'hex', 'only the protected environment holds the key')
-  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read'})
+  assert.match(configured.steps[0].run, /^\s+trusted \| key\) echo ready=true/mu, 'workload identity, or a key for the first release')
+  // hex.pm's workload identity names one workflow file, so the release dispatches this one rather than calling it.
+  assert.match(dispatch.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.plan != ''/u)
+  assert.match(dispatch.steps[0].run, /gh workflow run publish-hex\.yml --repo "\$REPOSITORY" --ref "\$TAG" -f tag="\$TAG"/u)
+  assert.match(publish.if, /needs\.configured\.outputs\.ready == 'true' && inputs\.tag != ''/u)
+  assert.equal(publish.environment, 'hex')
+  assert.deepEqual(publish.permissions, {contents: 'read', attestations: 'read', 'id-token': 'write'})
   for (const step of publish.steps) {
-    assert.equal(step.uses, undefined, 'it runs no action beside the key')
+    assert.equal(step.uses, undefined, 'no action runs where the job can mint a Hex token')
     if (step.run) assert.equal(step.run.includes('${{'), false, 'Expressions must enter through environment, not shell text')
   }
   const names = publish.steps.map(step => step.name ?? step.id)
-  assert.ok(names.indexOf("Download and verify the release's package") < names.indexOf('Publish with the API key'))
+  assert.ok(names.indexOf("Download and verify the release's package") < names.indexOf('Publish'))
   assert.equal(
     publish.steps.findIndex(step => step.env?.HEX_API_KEY),
-    names.indexOf('Publish with the API key'),
+    names.indexOf('Publish'),
     'only the publish step sees the key',
   )
 })
 
-test("Hex publishing verifies the attestation exactly, and publishes a version only once, with the release's bytes", async t => {
+test("Hex publishing verifies the attestation exactly, and publishes a version once, with the release's bytes", async t => {
   const steps = (await workflow('publish-hex.yml')).jobs.publish.steps
   const verify = steps.find(step => step.name === "Download and verify the release's package").run
-  const publish = steps.find(step => step.name === 'Publish with the API key').run
+  const publish = steps.find(step => step.name === 'Publish').run
   const directory = await mkdtemp(path.join(tmpdir(), 'projections-publish-hex-'))
   t.after(() => rm(directory, {recursive: true, force: true}))
   const bin = path.join(directory, 'bin')
@@ -689,21 +692,30 @@ if (args[0] === 'release') {
 }
 `,
   )
-  // A fake curl: hex.pm answers a release's GET with EXISTING (a status and checksum), and records a publish.
+  // A fake curl for GitHub's OIDC endpoint and hex.pm, which logs each request to ./calls: a release's GET answers
+  // EXISTING (a status and checksum), the audience AUDIENCE, the token exchange EXCHANGE, and a publish PUBLISHED.
   await writeFile(
     path.join(bin, 'curl'),
     `#!/usr/bin/env node
 const {appendFileSync, writeFileSync} = require('node:fs')
 const args = process.argv.slice(2)
-const output = args[args.indexOf('-o') + 1]
-if (args.includes('POST')) {
-  appendFileSync('posted', args.find(arg => arg.startsWith('@')) + ' ' + args.at(-1) + '\\n')
-  writeFileSync(output, JSON.stringify({html_url: 'https://hex.pm/packages/githubnext_projections/1.2.3'}))
-  process.stdout.write('201')
-} else {
+const url = args.find(arg => /^https:/.test(arg))
+const output = args.includes('-o') ? args[args.indexOf('-o') + 1] : undefined
+const header = name => args.find(arg => arg.toLowerCase().startsWith(name + ': '))
+const data = args.flatMap((arg, at) => (args[at - 1] === '--data-urlencode' ? [arg] : []))
+appendFileSync('calls', JSON.stringify({url, authorization: header('authorization'), data, file: args.find(arg => arg.startsWith('@'))}) + '\\n')
+const write = body => (output ? writeFileSync(output, body) : process.stdout.write(body))
+if (url.includes('/releases/')) {
   const [status, checksum] = process.env.EXISTING.split(' ')
-  writeFileSync(output, JSON.stringify(checksum ? {checksum} : {}))
+  write(JSON.stringify(checksum ? {checksum} : {}))
   process.stdout.write(status)
+} else if (url.endsWith('/oidc/audience')) write(JSON.stringify({audience: process.env.AUDIENCE}))
+else if (url.startsWith('https://oidc.example/')) write(JSON.stringify({value: 'oidc-jwt'}))
+else if (url.endsWith('/oauth/token')) write(process.env.EXCHANGE)
+else if (url.endsWith('/oauth/revoke')) write('')
+else {
+  write(process.env.PUBLISHED)
+  process.stdout.write(process.env.PUBLISH_STATUS)
 }
 `,
   )
@@ -715,7 +727,8 @@ if (args.includes('POST')) {
     sourceRepositoryRef: 'refs/tags/v1.2.3',
     sourceRepositoryIdentifier: 1457238537,
   }
-  const run = async (name, {certificate = approved, existing = '404', key = 'key'} = {}) => {
+  const published = JSON.stringify({html_url: 'https://hex.pm/packages/githubnext_projections/1.2.3'})
+  const run = async (name, options = {}) => {
     const cwd = path.join(directory, name)
     await mkdir(cwd)
     const env = {
@@ -726,30 +739,92 @@ if (args.includes('POST')) {
       VERSION: '1.2.3',
       REPOSITORY: 'githubnext/projections',
       REPOSITORY_ID: '1457238537',
-      CERTIFICATE: JSON.stringify(certificate),
+      CERTIFICATE: JSON.stringify(options.certificate ?? approved),
       GITHUB_ENV: path.join(cwd, 'github-env'),
-      EXISTING: existing,
-      HEX_API_KEY: key,
+      ACTIONS_ID_TOKEN_REQUEST_URL: 'https://oidc.example/token?for=job',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'request-token',
+      METHOD: 'trusted',
+      HEX_API_KEY: '',
+      EXISTING: '404',
+      AUDIENCE: 'hexpm',
+      EXCHANGE: JSON.stringify({access_token: 'hex-token', token_type: 'bearer'}),
+      PUBLISHED: published,
+      PUBLISH_STATUS: '201',
+      ...options.env,
     }
     const verified = spawnSync('bash', ['-c', verify], {cwd, encoding: 'utf8', env})
-    const published =
+    const result =
       verified.status === 0
         ? spawnSync('bash', ['-c', publish], {cwd, encoding: 'utf8', env: {...env, PACKAGE: 'package/githubnext_projections-1.2.3.tar'}})
         : verified
-    const posted = await readFile(path.join(cwd, 'posted'), 'utf8').catch(() => '')
-    return {code: published.status, output: verified.stdout + verified.stderr + published.stdout + published.stderr, posted}
+    const calls = (await readFile(path.join(cwd, 'calls'), 'utf8').catch(() => ''))
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line))
+    const posts = calls.filter(call => call.url?.includes('/publish'))
+    return {code: result.status, output: verified.stdout + verified.stderr + result.stdout + result.stderr, calls, posts}
   }
   const checksum = createHash('sha256').update('package').digest('hex')
-  const first = await run('first')
-  assert.equal(first.code, 0, first.output)
-  assert.equal(first.posted, '@package/githubnext_projections-1.2.3.tar https://hex.pm/api/publish?replace=false\n')
-  const again = await run('again', {existing: `200 ${checksum}`})
+  const publishUrl = 'https://hex.pm/api/publish?replace=false'
+
+  const trusted = await run('trusted')
+  assert.equal(trusted.code, 0, trusted.output)
+  assert.match(trusted.output, /Published githubnext_projections 1\.2\.3 to hex\.pm/u)
+  const exchange = trusted.calls.find(call => call.url === 'https://hex.pm/api/oauth/token')
+  assert.deepEqual(exchange.data, [
+    'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer',
+    'assertion=oidc-jwt',
+    'scope=package:hexpm/githubnext_projections',
+  ])
+  assert.ok(
+    trusted.calls.some(call => call.url === 'https://oidc.example/token?for=job&audience=hexpm'),
+    'its own audience',
+  )
+  assert.deepEqual(trusted.posts, [
+    {url: publishUrl, authorization: 'Authorization: Bearer hex-token', data: [], file: '@package/githubnext_projections-1.2.3.tar'},
+  ])
+  assert.ok(
+    trusted.calls.some(call => call.url === 'https://hex.pm/api/oauth/revoke'),
+    'the token is revoked once used',
+  )
+
+  const key = await run('key', {env: {METHOD: 'key', HEX_API_KEY: 'hex-key'}})
+  assert.equal(key.code, 0, key.output)
+  assert.deepEqual(
+    key.posts.map(call => call.authorization),
+    ['Authorization: hex-key'],
+  )
+  assert.equal(
+    key.calls.some(call => call.url.includes('oauth') || call.url.includes('oidc')),
+    false,
+    'a key needs no token',
+  )
+
+  const staged = await run('staged', {
+    env: {
+      PUBLISHED: JSON.stringify({status: 'staged', expires_at: '2026-12-31T00:00:00Z', html_url: 'https://hex.pm/dashboard/staged/1'}),
+    },
+  })
+  assert.equal(staged.code, 0, staged.output)
+  assert.match(staged.output, /awaits an owner's approval on hex\.pm until 2026-12-31T00:00:00Z: https:\/\/hex\.pm\/dashboard\/staged\/1/u)
+  assert.doesNotMatch(staged.output, /Published/u, 'a staged release is not published yet')
+
+  const again = await run('again', {env: {EXISTING: `200 ${checksum}`}})
   assert.equal(again.code, 0, again.output)
-  assert.equal(again.posted, '', 'a version already on hex.pm is left as it is')
+  assert.deepEqual(again.posts, [], 'a version already on hex.pm is left as it is')
+  assert.equal(
+    again.calls.some(call => call.url.includes('oauth')),
+    false,
+    'and no token is minted for it',
+  )
+
   for (const [why, options] of [
-    ['other bytes on hex.pm', {existing: `200 ${'0'.repeat(64)}`}],
-    ['hex.pm unreachable', {existing: '503'}],
-    ['no key', {key: ''}],
+    ['other bytes on hex.pm', {env: {EXISTING: `200 ${'0'.repeat(64)}`}}],
+    ['hex.pm unreachable', {env: {EXISTING: '503'}}],
+    ['another audience', {env: {AUDIENCE: 'registry.example'}}],
+    ['no workload identity', {env: {EXCHANGE: JSON.stringify({error: 'access_denied'})}}],
+    ['no key', {env: {METHOD: 'key'}}],
+    ['refused', {env: {PUBLISH_STATUS: '422', PUBLISHED: JSON.stringify({errors: {version: 'invalid'}})}}],
     ['another tag', {certificate: {...approved, sourceRepositoryRef: 'refs/tags/v1.2.2'}}],
     [
       'another workflow',
@@ -759,8 +834,14 @@ if (args.includes('POST')) {
     const failed = await run(why.replaceAll(' ', '-'), options)
     assert.equal(failed.code, 1, `${why}: ${failed.output}`)
     assert.match(failed.output, /Nothing was published/u, why)
-    assert.equal(failed.posted, '', why)
+    if (why !== 'refused') assert.deepEqual(failed.posts, [], why)
   }
+  const audience = await run('audience-checked', {env: {AUDIENCE: 'registry.example'}})
+  assert.equal(
+    audience.calls.some(call => call.url.startsWith('https://oidc.example/')),
+    false,
+    'no OIDC token for an audience the server chose',
+  )
 })
 
 test("the .NET pack check refuses packages that drift from packages.json, the release's version or commit, or the helper", async t => {

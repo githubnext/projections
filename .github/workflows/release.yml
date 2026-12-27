@@ -432,9 +432,10 @@ jobs:
       plan: ${{ needs.plan.outputs.val }}
     secrets: inherit
     permissions:
-      "actions": "read"
+      "actions": "write"
       "attestations": "read"
       "contents": "read"
+      "id-token": "write"
 
   custom-tag-go-module:
     needs:

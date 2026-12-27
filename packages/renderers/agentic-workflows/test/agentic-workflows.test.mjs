@@ -571,6 +571,45 @@ test("Also changed hides a finding field only where this revision's warning show
   )
 })
 
+test('a warning an earlier release saved without its facts pairs with the same warning worded from its facts', async () => {
+  const now = golden('gh-aw-bump-after')
+  // As v0.12.0 saved it: each finding its kind and message, and unknown fields one finding per file.
+  const old = structuredClone(now)
+  const workflow = firstWorkflow(old)
+  const [compiler, , mood] = workflow.data.findings
+  workflow.data.findings = [
+    {kind: compiler.kind, message: compiler.message},
+    {kind: 'unrecognized', message: "gh-aw `v1.3.0` doesn't know `clairvoyance`, `telepathy`: a newer gh-aw's field, or one it rejects."},
+    {kind: mood.kind, message: mood.message},
+  ]
+  const changes = warningChanges(firstWorkflow(old), firstWorkflow(now)).map(({warning, change}) => [change, sentence(warning)])
+  assert.deepEqual(changes, [
+    [
+      'unchanged',
+      "Compiled by gh-aw `v1.4.8`, newer than `v1.3.0`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.",
+    ],
+    // The per-file finding has no finding saying exactly the same: it is resolved, and the per-field one new.
+    ['added', "gh-aw `v1.3.0` doesn't know `clairvoyance`: a newer gh-aw's field, or one it rejects."],
+    ['unchanged', "gh-aw `v1.3.0` doesn't know `mood` in `shared/v2.0.md`: a newer gh-aw's field, or one it rejects."],
+    ['removed', "gh-aw `v1.3.0` doesn't know `clairvoyance`, `telepathy`: a newer gh-aw's field, or one it rejects."],
+  ])
+  // The card says so: the compiler warning drawn once, never resolved, and the facts it gained not listed as changes.
+  const comparison = await interpreted(old, now)
+  const init = {mode: 'comparison', comparisonMode: 'diff', comparison, before: old, after: now}
+  const markup = renderToStaticMarkup(createElement(AgenticWorkflowsView, props(comparisonModel(old, now, comparison), init)))
+  const notes = plain(markup.match(/<ul class="aw-notes".*?<\/ul>/u)[0])
+  assert.equal(notes.match(/Compiled by/gu)?.length, 1, notes)
+  assert.doesNotMatch(notes, /Resolved: Compiled by/u)
+  assert.doesNotMatch(plain(markup), /findings\[/u)
+  // Two findings of a kind that say different things don't pair.
+  assert.deepEqual(
+    warningChanges({data: {findings: [{kind: 'newer-compiler', message: 'Compiled by gh-aw `v1.4.0`.'}]}}, firstWorkflow(now))
+      .filter(({warning}) => warning.kind === 'newer-compiler')
+      .map(({change}) => change),
+    ['added', 'removed'],
+  )
+})
+
 test('a reworded description is a word diff in the body font, not two struck and added blocks of code', async () => {
   const extraction = description => ({
     protocolVersion: 0,

@@ -70,21 +70,50 @@ export function changedFacts(warning: Warning, was: Warning): Set<string> {
 }
 
 /**
+ * Whether a warning read from its message alone (an extraction saved before findings stated their facts) and one worded
+ * from its facts are the same warning: one of each, of one kind, saying exactly the same thing.
+ */
+const sameAcrossFacts = (one: Warning, other: Warning) =>
+  !one.parts !== !other.parts && one.kind === other.kind && one.message === other.message
+
+/**
+ * Each of the after revision's warnings paired with the before revision's that is the same warning: by identity, or,
+ * when only one of the two states its facts, by kind and identical message.
+ */
+function counterparts(old: readonly Warning[], now: readonly Warning[]): Map<Warning, Warning> {
+  const byKey = new Map(old.map(warning => [warning.key, warning]))
+  const pairs = new Map<Warning, Warning>()
+  for (const warning of now) {
+    const was = byKey.get(warning.key)
+    if (was) pairs.set(warning, was)
+  }
+  const unpaired = new Set(old.filter(warning => ![...pairs.values()].includes(warning)))
+  for (const warning of now.filter(each => !pairs.has(each))) {
+    const was = [...unpaired].find(candidate => sameAcrossFacts(candidate, warning))
+    if (!was) continue
+    pairs.set(warning, was)
+    unpaired.delete(was)
+  }
+  return pairs
+}
+
+/**
  * The after revision's warnings, each new, unchanged or modified against the before revision's, then the before
  * revision's that the change resolved. Without a before revision, each is as it is.
  */
 export function warningChanges(before: WorkflowItem['entity'] | undefined, after: WorkflowItem['entity'] | undefined): WarningChange[] {
   const now = warningsOf(after)
   if (!before) return now.map(warning => ({warning, change: 'unchanged'}))
-  const old = new Map(warningsOf(before).map(warning => [warning.key, warning]))
-  const kept = new Set(now.map(warning => warning.key))
+  const old = warningsOf(before)
+  const pairs = counterparts(old, now)
+  const kept = new Set(pairs.values())
   return [
     ...now.map((warning): WarningChange => {
-      const was = old.get(warning.key)
+      const was = pairs.get(warning)
       if (was === undefined) return {warning, change: 'added'}
       if (sentence(was) === sentence(warning)) return {warning, change: 'unchanged'}
       return {warning, change: 'modified', was}
     }),
-    ...[...old.values()].filter(warning => !kept.has(warning.key)).map((warning): WarningChange => ({warning, change: 'removed'})),
+    ...old.filter(warning => !kept.has(warning)).map((warning): WarningChange => ({warning, change: 'removed'})),
   ]
 }

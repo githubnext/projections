@@ -170,4 +170,25 @@ final class ExtractorTest
         Assert::same(0, $status, $stderr);
         Assert::same('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A","data":{}}],"relationships":[],"metadata":{"data":[]}}', $stdout);
     }
+
+    public function testRunWithSendsPhpsOwnWarningsToTheStderrItIsGiven(): void
+    {
+        $stdin = fopen('php://memory', 'w+');
+        fwrite($stdin, self::request($this->revision([])));
+        rewind($stdin);
+        $stdout = fopen('php://memory', 'w+');
+        $stderr = fopen('php://memory', 'w+');
+        $status = \GitHubNext\Projections\Extractor\Extractor::runWith(function (): array {
+            $missing = [];
+            $missing['key'] .= 'x';
+
+            return ['entities' => ['a' => ['kind' => 'k', 'label' => 'A']]];
+        }, $stdin, $stdout, $stderr);
+        rewind($stdout);
+        rewind($stderr);
+        $log = stream_get_contents($stderr);
+        Assert::same(0, $status, $log);
+        Assert::json('{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"a","kind":"k","label":"A"}],"relationships":[]}', Json::decode(stream_get_contents($stdout)));
+        Assert::same(true, str_contains($log, 'Undefined array key'), $log);
+    }
 }

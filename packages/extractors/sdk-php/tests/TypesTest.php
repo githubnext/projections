@@ -16,6 +16,13 @@ use GitHubNext\Projections\Extractor\Schema\Presence;
 /** The generated protocol and domain types: written as the protocol's JSON, and read back leniently. */
 final class TypesTest
 {
+    public function testAWholeNumberPastWhatAnIntHoldsIsntOne(): void
+    {
+        Assert::same(PHP_INT_MIN, Json::int(Json::decode('-9223372036854775808')));
+        Assert::same(null, Json::int(Json::decode('9223372036854775808')));
+        Assert::same(9007199254740992, Json::int(9007199254740992.0));
+    }
+
     public function testAnEntityWritesItsFieldsThatAreSetAndAnEmptyObjectAsOne(): void
     {
         $entity = new Entity(id: 'a', kind: 'k', label: 'A', labelFormat: LabelFormat::Text, data: [], confidence: Confidence::Derived);

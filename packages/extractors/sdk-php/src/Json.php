@@ -87,12 +87,12 @@ final class Json
         return is_bool($value) ? $value : null;
     }
 
-    /** `value` when it is a whole number (`3`, or `3.0`, as JSON reads it), else null. */
+    /** `value` when it is a whole number an `int` holds (`3`, or `3.0`, as JSON reads it), else null. */
     public static function int(mixed $value): ?int
     {
         if (is_int($value)) {
             return $value;
-        } elseif (is_float($value) && is_finite($value) && floor($value) === $value && abs($value) <= PHP_INT_MAX) {
+        } elseif (is_float($value) && is_finite($value) && floor($value) === $value && $value >= (float) PHP_INT_MIN && $value < -(float) PHP_INT_MIN) {
             return (int) $value;
         } else {
             return null;

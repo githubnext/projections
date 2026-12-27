@@ -36,6 +36,9 @@ final class Extractor
     /** The PHP errors that end a script, which no `catch` sees: the shutdown reports them. */
     private const int FATAL = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
 
+    /** The levels of PHP's diagnostics that don't end the script: the ones `runWith` writes to its stderr. */
+    private const int DIAGNOSTICS = E_WARNING | E_NOTICE | E_DEPRECATED | E_USER_WARNING | E_USER_NOTICE | E_USER_DEPRECATED;
+
     /** The request `runWith` is running, for a fatal error's report: where it goes, and the warnings so far. */
     private static ?Request $running = null;
 
@@ -84,6 +87,39 @@ final class Extractor
      * @return int 0, or 1 when it failed
      */
     public static function runWith(callable $extract, $stdin, $stdout, $stderr, Summaries $summaries = Summaries::Sdk): int
+    {
+        // PHP's warnings and notices go to `stderr` while it runs, never where PHP displays them, which may be stdout.
+        set_error_handler(static function (int $level, string $message, string $file, int $line) use ($stderr): bool {
+            if ((error_reporting() & $level) !== 0) {
+                @fwrite($stderr, sprintf("PHP %s:  %s in %s on line %d\n", self::level($level), $message, $file, $line));
+            }
+
+            return true;
+        }, self::DIAGNOSTICS);
+        try {
+            return self::runIn($extract, $stdin, $stdout, $stderr, $summaries);
+        } finally {
+            restore_error_handler();
+        }
+    }
+
+    /** What PHP calls a diagnostic of `level`, as it shows one. */
+    private static function level(int $level): string
+    {
+        return match ($level) {
+            E_NOTICE, E_USER_NOTICE => 'Notice',
+            E_DEPRECATED, E_USER_DEPRECATED => 'Deprecated',
+            default => 'Warning',
+        };
+    }
+
+    /**
+     * @param callable(Request): (Extraction|array<string, mixed>|\stdClass) $extract
+     * @param resource $stdin
+     * @param resource $stdout
+     * @param resource $stderr
+     */
+    private static function runIn(callable $extract, $stdin, $stdout, $stderr, Summaries $summaries): int
     {
         $request = null;
         try {

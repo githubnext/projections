@@ -19,7 +19,8 @@ def _exponential(value):
     """A float as ECMAScript's `Number#toExponential()` writes it: its shortest round-trip digits (`repr`), one before
     the point, and a signed exponent (`1e+308`, `9.223372036854776e+18`)."""
     # `as_tuple` is exact whatever the decimal context; `normalize()` would round to its precision.
-    sign, digits, exponent = Decimal(repr(value)).as_tuple()
+    # `float.__repr__`, not `repr`: a subclass's own `__repr__` is display text, not its digits.
+    sign, digits, exponent = Decimal(float.__repr__(value)).as_tuple()
     places = "".join(str(digit) for digit in digits)
     power = exponent + len(places) - 1
     places = places.rstrip("0") or "0"
@@ -33,7 +34,8 @@ def _exact_text(value):
     if isinstance(value, bool):
         return None
     if isinstance(value, int):
-        return str(value) if abs(value) > _SAFE_INTEGER else None
+        # `int.__repr__`, not `str`: a subclass's own `__str__` (an `IntEnum`'s, say) is display text, not its digits.
+        return int.__repr__(value) if abs(value) > _SAFE_INTEGER else None
     if isinstance(value, float) and value.is_integer() and abs(value) > _SAFE_INTEGER:
         return _exponential(value)
     return None

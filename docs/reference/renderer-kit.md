@@ -1177,10 +1177,11 @@ compactCard(text: CompactCardText): CompactCard
 A compact card (`GraphCanvasProps.compact`), the same in every layout: one line (`compactCardMetrics.height`), with no
 kind line and no status footer, since what it stands for has no change; as wide as its icon, its label in the text
 font and its expander need between its insets, rounded up to an even unit, but no wider than `max` (the widest graph
-card by default, rounded down to an even unit). A label longer than that wraps, by the wrap-before-truncating rule a
-card's label follows (`cardLabelLines`): between its words and after its dots and hyphens onto at most `titleLines` lines, on
-the balanced block `wrappedLabelRoom` gives it, the card growing `cardTextMetrics.labelLine` for each further line;
-only a label that needs more is cut, keeping its end, on the widest card. It is laid out at this size (`GraphTransitionOptions.heights`,
+card by default, rounded down to an even unit). A label longer than that wraps, by the wrap-before-truncating rule:
+between its words and after its dots and hyphens onto at most `titleLines` lines, on the balanced block
+`wrappedLabelRoom` gives it, the card growing `cardTextMetrics.labelLine` for each further line. Only a label that
+needs more is cut, keeping its end, on the widest card, and a word longer than a whole line is cut there with an
+ellipsis, as data text is (`wrapText`), never broken inside: the card's tooltip has the label whole. It is laid out at this size (`GraphTransitionOptions.heights`,
 `widths`), so its relationships meet its border.
 
 ### `CompactCard`
@@ -1195,7 +1196,7 @@ A compact card's size, in card units, and its label as drawn: whole, or wrapped 
 |---|---|---|
 | `height` | `height: number` | Its height, in card units: `compactCardMetrics.height`, and `cardTextMetrics.labelLine` more for each further line. |
 | `label` | `label: string` | Its label as drawn, its `lines` joined: whole, or cut short with an ellipsis. |
-| `lines` | `lines: Array<string>` | Its label's lines as drawn: one when it fits, else wrapped between its words (see `cardLabelLines`). |
+| `lines` | `lines: Array<string>` | Its label's lines as drawn: one when it fits, else wrapped between its words (see `compactCard`). |
 | `width` | `width: number` | Its width, in card units: an even number. |
 
 ### `compactCardMetrics`

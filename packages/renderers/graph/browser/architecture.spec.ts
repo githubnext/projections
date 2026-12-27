@@ -369,12 +369,34 @@ test('component and module names are monospace identifiers; kinds stay sans', as
   expect(families.kind).not.toBe(families.name)
 })
 
+/** `extraction` with an unchanged module more, its consumers notified by an event the extraction has. */
+function withModule(extraction: Extraction, module: string): Extraction {
+  const consumers = ['EventConsumer', 'CacheConsumer'].map(consumer => `consumer:${module}.${consumer}`)
+  return {
+    ...extraction,
+    entities: [
+      ...extraction.entities,
+      {id: `module:${module}`, kind: 'module', label: module},
+      ...consumers.map(id => ({id, kind: 'consumer', label: id.slice(id.lastIndexOf('.') + 1)})),
+    ],
+    relationships: [
+      ...extraction.relationships,
+      ...consumers.flatMap(id => [
+        {id: `contains:module:${module}->${id}`, kind: 'contains', from: `module:${module}`, to: id},
+        {id: `notifies:event:OrderPlaced->${id}`, kind: 'notifies', from: 'event:OrderPlaced', to: id},
+      ]),
+    ],
+  }
+}
+
 test("a boundary is as wide as its long heading, and its compact cards' long names wrap before they are cut", async ({page}) => {
-  // A dotted name longer than the one card its boundary holds, and modules collapsed into compact cards named for them.
+  // A dotted name longer than the one card its boundary holds, and modules collapsed into compact cards named for them,
+  // one a Go package path whose last segment is wider than a compact card's line.
+  const goPackage = 'storefront/internal/recommendationsearchassistantconsumers'
   const renderer = await openRenderer(page, {
     renderer: 'architecture',
-    before: fixture('long-module-names-before'),
-    after: fixture('long-module-names-after'),
+    before: withModule(fixture('long-module-names-before'), goPackage),
+    after: withModule(fixture('long-module-names-after'), goPackage),
     comparisonMode: 'diff',
   })
   const fit = await renderer.frame.locator('svg.graph').evaluate(svg =>
@@ -395,7 +417,10 @@ test("a boundary is as wide as its long heading, and its compact cards' long nam
   // Dotted and hyphenated names alike break after a separator, whole, rather than being cut on one line.
   expect(compact).toContainEqual(['Storefront.Plugin.Widgets.', 'CustomerReviewsCarousel'])
   expect(compact).toContainEqual(['storefront-docker-compose-', 'service-connections'])
+  // A segment wider than a line is cut with an ellipsis where its line ends, never broken inside onto the next.
+  expect(compact.find(lines => lines[0] === 'storefront/internal/')?.at(-1)).toMatch(/^recommendation\w+…$/u)
   expect(await renderer.measure<unknown[]>('textCuts')).toEqual([])
+  expect(await renderer.measure<unknown[]>('textBreaks')).toEqual([])
 })
 
 test("a relationship crosses a boundary's outline but passes behind its heading", async ({page}) => {

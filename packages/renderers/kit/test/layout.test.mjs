@@ -2309,6 +2309,10 @@ test('a compact card is one line, as wide as its icon, label and expander need, 
   const widest = 2 * Math.floor((cardWidthRange.max + cardIconRoom) / 2)
   assert.equal(long.width, widest, 'the widest graph card with an icon')
   assert.match(long.label, /…$/u, 'a word too long for the widest card is cut short')
+  // It is cut where its line ends, never broken inside onto another line (the text-breaks rule).
+  assert.equal(long.lines.length, 2)
+  assert.equal(long.lines[0], 'Unchanged: ')
+  assert.match(long.lines[1], /^x+…$/u)
   assert.ok(
     long.lines.every(line => line.trimEnd().length * 6.6 <= widest - 2 * inset),
     'each line of the cut label fits between the insets',

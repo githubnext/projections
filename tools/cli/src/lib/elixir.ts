@@ -38,9 +38,15 @@ export function mix(...args: string[]): string[] {
   return process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'mix', ...args] : ['mix', ...args]
 }
 
-/** A Mix project's tests (`mix test`), those whose full name (`test reads the request`) is `filter`. */
-export function elixirTestArguments(filter: string | undefined): string[] {
-  return mix('test', ...(filter === undefined ? [] : ['--exclude', 'test', '--include', `test:${filter}`]))
+/** The variable a Mix project's `test_helper.exs` reads the test filter from, as ExUnit's `test:` tag. */
+export const elixirTestFilterVariable = 'PROJECTIONS_TEST_FILTER'
+
+/**
+ * A Mix project's tests (`mix test`), those whose full name (`test reads the request`) is `filter`. The filter goes
+ * through the environment, never the command line, which on Windows cmd.exe would read as more commands or variables.
+ */
+export function elixirTestCommand(filter: string | undefined): {argv: string[]; env?: Record<string, string>} {
+  return {argv: mix('test'), ...(filter === undefined ? {} : {env: {[elixirTestFilterVariable]: filter}})}
 }
 
 /** The Mix projects to check: every one, or those the change touches. */

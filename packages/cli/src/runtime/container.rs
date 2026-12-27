@@ -41,7 +41,11 @@ impl Runner {
         let name = format!("projections-{}", uuid::Uuid::new_v4());
         let acquisition = Runner::new(root.to_owned(), false);
         let host_environment = self.environment(&[])?;
-        let create = create_argv(engine, image, &name, &run, paths)?;
+        // A bare `java` given the SDK keeps the class path the image sets, which a class path option would replace.
+        let image_class_path = run
+            .java
+            .and_then(|_| image_class_path(&acquisition, engine, image, root, &host_environment));
+        let create = create_argv(engine, image, &name, &run, paths, image_class_path.as_deref())?;
         let created = acquisition.run_argv(&create, root, None, 30_000, &host_environment);
         if created.as_ref().err().is_some_and(|error| {
             error
@@ -128,6 +132,7 @@ fn create_argv(
     name: &str,
     run: &ContainerRun<'_>,
     (root_text, program_text): (&str, &str),
+    image_class_path: Option<&str>,
 ) -> Result<Vec<String>> {
     let ContainerRun {
         argv,
@@ -246,7 +251,10 @@ fn create_argv(
             "--mount".into(),
             format!("type=bind,src={jar},dst={},readonly", crate::java::CONTAINER_JAR),
         ]);
-        let inherited = container_environment.get(crate::java::VARIABLE).map(String::as_str);
+        let inherited = container_environment
+            .get(crate::java::VARIABLE)
+            .map(String::as_str)
+            .or(image_class_path);
         argv = crate::java::class_path(&argv, crate::java::CONTAINER_JAR, ':', inherited);
     }
     for (key, value) in container_environment {
@@ -255,6 +263,24 @@ fn create_argv(
     create.push(image.into());
     create.extend(argv);
     Ok(create)
+}
+
+/// The `CLASSPATH` `image` sets (its `ENV`), as `engine` reports it; `None` when it sets none or can't be read.
+fn image_class_path(
+    acquisition: &Runner,
+    engine: &str,
+    image: &str,
+    root: &Path,
+    environment: &BTreeMap<String, String>,
+) -> Option<String> {
+    let inspect = [engine, "image", "inspect", "--format", "{{json .Config.Env}}", image].map(str::to_owned);
+    let output = acquisition.run_argv(&inspect, root, None, 30_000, environment).ok()?;
+    let variables: Vec<String> = serde_json::from_str(output.stdout.trim()).ok()?;
+    let prefix = format!("{}=", crate::java::VARIABLE);
+    variables
+        .iter()
+        .find_map(|variable| variable.strip_prefix(&prefix))
+        .map(str::to_owned)
 }
 
 /// The environment the container's process gets from the extractor's `environment`: its own home and temporary
@@ -339,7 +365,7 @@ mod tests {
                 result: Some(&result),
             },
         };
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap()).unwrap();
+        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), None).unwrap();
         let mount = format!("type=bind,src={},dst=/result", result.directory().display());
         assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
         // Twice the larger bound, here the definition's 100 MiB.
@@ -372,11 +398,26 @@ mod tests {
                 result: None,
             },
         };
-        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap()).unwrap();
+        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), None).unwrap();
         let mount = format!("type=bind,src={},dst={},readonly", jar.display(), crate::java::CONTAINER_JAR);
         assert!(argv.windows(2).any(|pair| pair == ["--mount", mount.as_str()]), "{argv:?}");
         assert!(
             argv.ends_with(&["image", "java", "-cp", &format!(".:{}", crate::java::CONTAINER_JAR), "Extract.java"].map(str::to_owned)),
+            "{argv:?}"
+        );
+        // The class path the image sets stays first.
+        let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), Some("/opt/x/*")).unwrap();
+        assert!(
+            argv.ends_with(
+                &[
+                    "image",
+                    "java",
+                    "-cp",
+                    &format!("/opt/x/*:{}", crate::java::CONTAINER_JAR),
+                    "Extract.java"
+                ]
+                .map(str::to_owned)
+            ),
             "{argv:?}"
         );
     }

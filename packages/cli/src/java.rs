@@ -88,7 +88,8 @@ enum Placement {
 /// `java` (a path to a JDK's `java` runs as written), or it runs a jar (`-jar`, whose manifest names its class path)
 /// or a module (`-m`). The launcher's options end at the main class or source file, and what follows is its
 /// arguments; of several class path options, the last is the one `java` uses. An argument file (`@file`) is read only
-/// by `java`, so the scan stops there and leaves it and what follows as written.
+/// by `java`, so the scan stops there and leaves it and what follows as written; a class path read from one is the
+/// command's own, which runs as written.
 fn placement(argv: &[String]) -> Option<Placement> {
     if argv.first().is_none_or(|program| program != "java") {
         return None;
@@ -96,7 +97,12 @@ fn placement(argv: &[String]) -> Option<Placement> {
     let mut found = Placement::New;
     let mut index = 1;
     while let Some(argument) = argv.get(index).map(String::as_str) {
-        if matches!(argument, "-cp" | "-classpath" | "--class-path") {
+        // `java` expands an argument file (`@file`) even as an option's value: a class path read from one is the
+        // command's own, and after one, what follows can't be told apart from the program's arguments.
+        let from_file = argv.get(index + 1).is_some_and(|value| value.starts_with('@'));
+        if is_class_path_option(argument) && from_file {
+            return None;
+        } else if is_class_path_option(argument) {
             found = Placement::Value(index + 1);
             index += 2;
         } else if argument.starts_with("--class-path=") {
@@ -104,6 +110,8 @@ fn placement(argv: &[String]) -> Option<Placement> {
             index += 1;
         } else if matches!(argument, "-jar" | "-m" | "--module") || argument.starts_with("--module=") {
             return None;
+        } else if VALUED.contains(&argument) && from_file {
+            break;
         } else if VALUED.contains(&argument) {
             index += 2;
         } else if argument.starts_with('-') {
@@ -113,6 +121,11 @@ fn placement(argv: &[String]) -> Option<Placement> {
         }
     }
     Some(found)
+}
+
+/// Whether `argument` is a class path option that takes its value as the next argument.
+fn is_class_path_option(argument: &str) -> bool {
+    matches!(argument, "-cp" | "-classpath" | "--class-path")
 }
 
 /// Whether `argv` runs with a class path the runner adds the jar to ([`class_path`]).
@@ -230,6 +243,16 @@ mod tests {
             argv(&["java", "-cp", ".:/sdk.jar", "@options", "-cp", "x"]),
             "what follows an argument file may be the program's own arguments"
         );
+        assert_eq!(
+            class_path(
+                &argv(&["java", "--add-modules", "@modules", "-cp", "x", "Main"]),
+                "/sdk.jar",
+                ':',
+                None
+            ),
+            argv(&["java", "-cp", ".:/sdk.jar", "--add-modules", "@modules", "-cp", "x", "Main"]),
+            "an argument file as an option's value is opaque too"
+        );
     }
 
     #[test]
@@ -237,6 +260,7 @@ mod tests {
         for written in [
             argv(&["java", "-jar", "extractor.jar"]),
             argv(&["java", "-cp", "a", "-jar", "extractor.jar"]),
+            argv(&["java", "-cp", "@classpath", "Extract.java"]),
             argv(&["java", "-Xmx1g", "-m", "app/app.Main"]),
             argv(&["java", "--module=app/app.Main"]),
             argv(&["/opt/jdk/bin/java", "Extract.java"]),

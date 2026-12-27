@@ -71,9 +71,11 @@ the CLI embeds its jar (`helpers/java-sdk`, packed by
 the class path of a custom extractor whose command starts with the bare name
 `java`: last on the class path the command names (`-cp`, `-classpath`,
 `--class-path`; the last, if several), else after the `CLASSPATH` its
-environment passes, or the current directory that `java` searches without one,
-in a `-cp` of its own. A command that runs a jar (`-jar`) or a module (`-m`)
-runs as written.
+environment passes (in a container, else the one its image sets), or the current
+directory that `java` searches without one, in a `-cp` of its own. A command
+that runs a jar (`-jar`) or a module (`-m`), or reads its class path from an
+argument file (`-cp @file`), runs as written; the runner leaves an argument file
+and what follows it as written.
 
 `projections init --language java` writes only the team's own source: one
 `Extract.java` that Java's source launcher runs (Java 17 or newer, no build

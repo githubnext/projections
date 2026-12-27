@@ -89,7 +89,9 @@ pub(crate) fn dependencies(cx: &Context, chart: &Chart<'_>, checked: &str, value
         ));
     }
     // Helm moves archives into `charts/`, so through a link there it would write outside the revision: a copy then.
+    // A local dependency may hold links Helm would follow out of the repository, which a copy leaves out.
     let in_place = bounds::real_or_absent(&directory.join("charts"))
+        && !needs.listed.iter().any(Dependency::local)
         && (cx.mode() != IN_PLACE || (needs.locked && ignored(cx, relative, &directory, &needs.listed)));
     let built = if in_place {
         Built::in_place(cx)
@@ -158,9 +160,13 @@ fn repositories(listed: &[Dependency]) -> String {
 const IN_PLACE: &str = "in-place";
 
 /// Whether Git ignores, in the working tree, every archive `helm dependency build` writes for `listed` in the
-/// `charts/` directory of the chart at `relative` (on disk at `directory`), and every archive there already, which it
-/// may replace or remove. Where Git can't say, or a file is tracked, they aren't.
+/// `charts/` directory of the chart at `relative` (on disk at `directory`), and every file there already, which it
+/// may replace or remove whatever its name. Where Git can't say, or a file is tracked, they aren't; nor are they for a
+/// dependency from a chart repository's index, whose archive is named as its download URL is, not known here.
 fn ignored(cx: &Context, relative: &str, directory: &Path, listed: &[Dependency]) -> bool {
+    if listed.iter().any(Dependency::indexed) {
+        return false;
+    }
     let written = listed
         .iter()
         .filter(|dependency| dependency.fetchable())
@@ -169,8 +175,7 @@ fn ignored(cx: &Context, relative: &str, directory: &Path, listed: &[Dependency]
         .into_iter()
         .flatten()
         .flatten()
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
-        .filter(|name| name.ends_with(".tgz"));
+        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned));
     written.chain(present).all(|archive| {
         let archive = within_chart(relative, &format!("charts/{archive}"));
         cx.tool("git")
@@ -280,7 +285,7 @@ fn copy_tree(from: &Path, to: &Path, relative: &str) -> Result<()> {
 mod tests {
     use super::{copied, copy_tree, joined, repositories};
     use crate::dependencies::Dependency;
-    use projections_extractor_sdk::{Context, Scratch, testing};
+    use projections_extractor_sdk::{Context, Output, Scratch, testing};
     use serde_json::json;
     use std::fs;
 
@@ -333,6 +338,35 @@ mod tests {
         }
         assert_eq!(joined("charts/app", "../common").as_deref(), Some("charts/common"));
         assert_eq!(joined("charts/app", "../../../outside"), None);
+    }
+
+    #[test]
+    fn a_working_tree_build_in_place_needs_every_file_in_charts_ignored_and_known_names() {
+        let root = Scratch::temporary("ignored-charts").unwrap();
+        fs::create_dir_all(root.0.join("charts")).unwrap();
+        // Git ignores the archives, and nothing else.
+        let cx = testing::trusted(&root.0, json!({"id": "p", "extractor": "kubernetes-resources", "inputs": {}})).with_tools(|call| {
+            if call.argv.last().is_some_and(|path| path.ends_with(".tgz")) {
+                Ok(Output {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                })
+            } else {
+                anyhow::bail!("git check-ignore exited with exit code 1")
+            }
+        });
+        let dependency = |repository: &str| Dependency {
+            name: "metrics".into(),
+            version: "6.4.1".into(),
+            repository: repository.into(),
+        };
+        let oci = [dependency("oci://registry.example/charts")];
+        assert!(super::ignored(&cx, "", &root.0, &oci));
+        // A dependency from a repository's index is downloaded under its URL's name, which isn't known here.
+        assert!(!super::ignored(&cx, "", &root.0, &[dependency("https://charts.example/stable")]));
+        // And Helm may remove any file in charts/, whatever its name.
+        fs::write(root.0.join("charts/old.tar.gz"), "").unwrap();
+        assert!(!super::ignored(&cx, "", &root.0, &oci));
     }
 
     #[test]

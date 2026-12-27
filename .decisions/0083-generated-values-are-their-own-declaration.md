@@ -28,7 +28,8 @@ keywords:
   - varied
   - special values
   - presentation
-  - derived
+    - propagated
+
   - deprecation
   - extraction/v1
   - comparison/v1
@@ -124,17 +125,17 @@ meaning visible where it's declared, where it's compared and where it's drawn.
   ([0003](0003-ci-job-projects-own-commit.md)).
 - A basis is ordinary data that no declaration may cover: not volatile, not
   generated, not presentation (0074, proposed in
-  [#1616](https://github.com/githubnext/projections/pull/1616)) and not derived
-  (0077, proposed in
+  [#1616](https://github.com/githubnext/projections/pull/1616)) and not
+  propagated (0077, proposed in
   [#1660](https://github.com/githubnext/projections/pull/1660)). It's judged
-  only through its value.
+  only through its value. A propagated value's `cause` follows the same rule.
 - The generation store, its keys (declared path and basis digest), `basis()`,
   `generations()`, `provenance.generated`, `--regenerate` and the rules helpers
   `generated.because` and `generated.only` keep their names and meaning.
 - All six extractor SDKs gain the `Generated` declaration and the extraction's
   `generated` field through `tools/sdkgen`; the renderer SDK reads both forms,
   so a renderer built on it draws old saved comparisons too.
-- The canonical definitions of volatile, generated, presentation and derived
+- The canonical definitions of volatile, generated, presentation and propagated
   values, and the order to test a field against them, live on one page,
   [special values](../docs/concepts/special-values.md).
 

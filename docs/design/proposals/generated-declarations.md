@@ -38,12 +38,12 @@ relies on are drafted on one page,
   says.
 - 0074, presentation data, proposed in
   [#1616](https://github.com/githubnext/projections/pull/1616), and 0077,
-  derived values, proposed in
+  propagated values, proposed in
   [#1660](https://github.com/githubnext/projections/pull/1660): both already
-  treat volatile, generated, presentation and derived as separate declarations
-  that may not overlap. This proposal makes the shipped contract match them.
-  [Where the documents disagree](#where-the-documents-disagree) lists what
-  differs.
+  treat volatile, generated, presentation and propagated as separate
+  declarations that may not overlap. This proposal makes the shipped contract
+  match them. [Where the documents disagree](#where-the-documents-disagree)
+  lists what differs.
 
 ## The problem
 
@@ -84,7 +84,7 @@ generated judgments as `varied` with `within`
 (`packages/engine/src/parse/encode.rs:308`), rules read `Varied.generated`
 (`packages/comparators/rules/language.json:378`), and the "identifiable input"
 definition admits a deterministic value computed by a fixed rule, which is
-[derived](../../concepts/special-values.md#derived), not generated.
+[propagated](../../concepts/special-values.md#propagated), not generated.
 
 ## Proposal
 
@@ -144,16 +144,16 @@ Each kind of special value covers its own values, and identity is never special.
 Within one extraction the Engine rejects every overlap:
 
 <!-- prettier-ignore -->
-| | volatile | generated | a basis (generated or derived) | presentation (0074) | derived (0077) |
+| | volatile | generated | a generated basis or a propagated cause | presentation (0074) | propagated (0077) |
 |---|---|---|---|---|---|
 | **volatile** | allowed (tighter bound wins) | `generated-volatile` | `volatile-basis` | rejected by 0074 | rejected by 0077 |
 | **generated** | `generated-volatile` | `duplicate-generated` when identical | `generated-basis` | rejected by 0074 once it names generated paths (see [disagreements](#where-the-documents-disagree)) | rejected by 0077 |
 | **identity** (IDs, kinds, labels, endpoints, anything matching reads) | outside `/data/` | outside `/data/` | outside `/data/` | top-level `data` fields only | rejected by 0077 |
 
 A basis stays ordinary data. It isn't volatile, generated, presentation or
-derived, and the Engine judges it only through its value, never as a data
-difference of its own. #1660 gives derived values an optional basis too, which
-only attributes a change; the same rule covers it.
+propagated, and the Engine judges it only through its value, never as a data
+difference of its own. #1660 gives propagated values an optional `cause`, which
+only says what changed a value; the same rule covers it.
 
 Across the two sides of a pair, declarations from both apply, as today. When one
 side declares a path generated and the other declares it volatile (an extractor
@@ -344,9 +344,9 @@ section: renderer-authors
 Read on December 26, 2026, from the branches of
 [#1616](https://github.com/githubnext/projections/pull/1616) (presentation,
 0074, last pushed at 4:15 PM) and
-[#1660](https://github.com/githubnext/projections/pull/1660) (derived, 0077,
-last pushed at 4:07 PM). Both are still being revised; this list is for their
-authors and the owner to settle, not settled here.
+[#1660](https://github.com/githubnext/projections/pull/1660) (propagated, 0077,
+last pushed at 9:41 PM). This list is for their authors and the owner to settle,
+not settled here.
 
 1. **Generated's definition.** The shipped contract and design say "produced
    from an identifiable input", whatever produced it. The owner's definition,
@@ -359,45 +359,31 @@ authors and the owner to settle, not settled here.
    Once generated has its own list, 0074 needs to say "a `volatile` or
    `generated` path", or a field could be both generated and presentation. #1660
    already says "a volatile path, a generated value or its basis".
-3. **What presentation may say.** The owner approved this wording for 0074:
-   "Factual content belongs in the structured fields; presentation is for how
-   the ecosystem says it. The line between the two isn't sharp, since rendering
-   something in its idiom can itself carry nuance the structured fields don't
-   capture. Whatever a presentation value carries, the comparison judges only
-   the structured fields, so an extractor that wants a fact judged models it as
-   structured data." The page follows it. #1660's decision test asks whether the
-   structured data "already carries" the text's meaning, which is stricter.
-4. **"Basis" means two things.** A generated basis judges the value, and its
-   parts must be strings. #1660's derived basis only attributes a change, and
-   its parts may be objects (`{"item": "<id>"}`). Both proposals agree that no
-   declaration may cover either kind. The contract and the special values page
-   will need to say "a generated value's basis" and "a derived value's basis"
-   every time, or #1660 could name its own "cause".
-5. **Which side's declaration applies.** Volatile and generated apply from
-   either side, the stricter judgment winning; presentation (0074) and derived
-   (0077) apply only where both versions declare them. This proposal keeps
-   generated on either side: a declaration on one side can't hide a change,
-   since a basis on one side only is already a change. No conflict, recorded
-   because the rules differ.
-6. **Two drafts of one page.** #1660's "Special values" section says it's
+3. **Which side's declaration applies.** Volatile and generated apply from
+   either side, the stricter judgment winning; presentation (0074) and
+   propagated (0077) apply only where both versions declare them. This proposal
+   keeps generated on either side: a declaration on one side can't hide a
+   change, since a basis on one side only is already a change. No conflict,
+   recorded because the rules differ.
+4. **Two drafts of one page.** #1660's "Special values" section says it's
    written to become a docs page, and this proposal drafts
    [special values](../../concepts/special-values.md). They agree on substance,
    including the decision test's order. One should link to the other rather than
    both landing.
-7. **Derived's name.** #1660 recommends "follow-on" (`followOn`). The page keeps
-   "derived" until the owner picks.
-8. **How many SDKs.** #1616's design says "all five SDKs" but its diff adds the
+5. **How many SDKs.** #1616's design says "all five SDKs" but its diff adds the
    type to the Java SDK as well. There are six: TypeScript, Python, Rust, Go,
    Java and .NET, and this proposal counts six.
-9. **Where generated values are listed.** #1660's side-by-side table lists them
+6. **Where generated values are listed.** #1660's side-by-side table lists them
    in `varied`, with `generated` and `because`, which is the shipped wire
    format; it leaves the split to this decision. If 0083 is accepted, that cell
    reads `generated`.
 
-#1660's earlier draft said a derived value's source "might be another field",
-which overlapped presentation; its revision says "facts outside its item", as
-the page does. Both drafts agree that only volatile and generated values (with
-an equal basis) are excused in a rerun.
+Settled since the first draft: #1660 renamed derived values to **propagated**
+and named their pointer `cause`, so "basis" keeps one meaning, the inputs that
+judge a generated value. #1660's presentation step now uses the owner's approved
+0074 wording, as the page does. Its earlier "another field" source became "facts
+outside its item". Both drafts agree that only volatile and generated values
+(with an equal basis) are excused in a rerun.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {describeChange, kitMessages, statusLabels, statusParts} from '../dist/index.js'
+import {describeChange, kitMessages, statusLabels, statusLine, statusParts} from '../dist/index.js'
 import {kitMessageIds, resolveKitMessages} from '../dist/messages.js'
 
 test("every one of the kit's words has a stable ID and an English default", () => {
@@ -32,6 +32,20 @@ test("a renderer's words replace the defaults it names, and every other ID keeps
     [{status: 'removed'}].map(statusParts).map(parts => parts.map(part => part.label)),
     [['Removed']],
   )
+})
+
+test("a renamed and changed status is drawn as the kit's whole message in the renderer's words, never two words joined", () => {
+  const messages = resolveKitMessages({'status.renamed-and-modified': 'Renombrado y modificado'})
+  const change = {status: 'modified', renamed: true}
+  assert.equal(statusLine(statusParts(change, messages), messages)?.label, 'Renombrado y modificado')
+  // In English it says what joining the words says.
+  assert.equal(statusLine(statusParts(change))?.label, 'Renamed and modified')
+  // A domain's own words are joined, in English, until the kit has a message format.
+  const domain = [
+    {status: 'renamed', glyph: '→', icon: 'moved', label: 'Moved'},
+    {status: 'modified', glyph: '~', icon: 'modified', label: 'Superseded'},
+  ]
+  assert.equal(statusLine(domain, messages)?.label, 'Moved and superseded')
 })
 
 test('a blank word keeps the English, but for a legend title, which blank leaves out', () => {

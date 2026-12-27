@@ -27,13 +27,16 @@ mod failure_log;
 mod fallback;
 mod files_access;
 mod freshness;
+pub mod hold;
 mod identity;
 mod in_place;
 mod install;
 mod install_report;
 pub(crate) mod lending;
 pub mod limits;
+mod link_free;
 mod listing;
+mod node_dependencies;
 mod not_installed;
 mod output;
 mod own_files;
@@ -43,6 +46,7 @@ mod portable;
 pub(crate) mod process;
 mod reasons;
 mod remedies;
+mod request;
 mod result_file;
 mod revision;
 pub mod scope;
@@ -51,6 +55,7 @@ pub mod sizes;
 mod stale_outputs;
 mod supplied;
 mod temporary;
+mod trials;
 mod unbuilt;
 mod unprepared;
 mod verify;
@@ -68,6 +73,7 @@ pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, ti
 pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
+pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
@@ -231,6 +237,8 @@ pub struct Runner {
     clone_shape: Arc<std::sync::OnceLock<CloneShape>>,
     /// What network use the person allowed ([`crate::network`]).
     network: crate::network::Policy,
+    /// Hold the extractor fixed ([`hold`]), as `--hold-extractor` does for every runner.
+    hold_extractor: bool,
     /// Where the command reads definitions, said after a projection it found defined nowhere it looked: `pr` reads
     /// only a pull request's commits, never a working tree.
     pub undefined_note: Option<String>,
@@ -326,6 +334,7 @@ impl Runner {
             install_failures: Arc::new(Mutex::new(Vec::new())),
             clone_shape: Arc::new(std::sync::OnceLock::new()),
             network: crate::network::Policy::default(),
+            hold_extractor: false,
             undefined_note: None,
         }
     }
@@ -491,36 +500,6 @@ impl Runner {
     pub fn with_in_place(mut self, allowed: bool) -> Self {
         self.in_place_allowed = allowed;
         self
-    }
-
-    /// Adds trial definitions (each validated) that every revision defines
-    /// unless its own definitions use the same ID: explore's candidates.
-    pub fn with_trials(mut self, trials: Vec<Value>) -> Result<Self> {
-        let trials = trials
-            .iter()
-            .map(|trial| {
-                artifact::validate_definition(trial).with_context(|| {
-                    format!(
-                        "The trial definition {} is invalid",
-                        trial["id"].as_str().unwrap_or("without an ID")
-                    )
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        self.trials = Arc::new(trials);
-        Ok(self)
-    }
-
-    /// This runner without trial definitions: only what the repository defines.
-    pub fn without_trials(&self) -> Self {
-        let mut runner = self.clone();
-        runner.trials = Arc::new(Vec::new());
-        runner
-    }
-
-    /// The trial definitions this runner adds.
-    pub fn trials(&self) -> &[Value] {
-        &self.trials
     }
 
     /// A runner like this one (repository, trust, cancellation, executable,

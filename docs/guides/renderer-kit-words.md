@@ -50,6 +50,10 @@ each is listed as a whole sentence with its arguments:
   `added {value}` and `removed {value}`, and `HttpRoute`'s
   `{status}: method {before} to {after}`.
 - A regenerated passage (`GeneratedText`): `{why}; the wording is the same`.
+- A status of a domain's own words, drawn as one line (`statusLine`):
+  `{first} and {second}`, and `{first}, {second} and {last}` for more. The kit's
+  own renamed and changed status is a whole message
+  (`status.renamed-and-modified`), never two words joined.
 
 Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,

@@ -27,7 +27,7 @@ Built-in Projections agentic workflows renderer: each workflow's triggers, scope
 - Handles: `agentic-workflows`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-agentic-workflows`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/agentic-workflows/scenarios.json)): Widen a documentation bot and drop a guardrail; The same change as a matrix; Widen a public workflow's network; The same change, default comparator; Public workflows at a glance
+- Example scenarios ([`scenarios.json`](../../packages/renderers/agentic-workflows/scenarios.json)): Widen a documentation bot and drop a guardrail; The same change as a matrix; Widen a public workflow's network; The same change, default comparator; Bump gh-aw with warnings that still apply; Public workflows at a glance
 
 ## `api`
 
@@ -36,7 +36,7 @@ Built-in Projections API renderer: exported declarations with before and after s
 - Handles: `api`
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-api`
-- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); Notes MCP server 1.1; Ledger kit 2.0 (Python); Ledger kit 2.0 (PHP); Payments gateway (TypeScript); HTTP client 2.0; Parser options; Storefront schema (GraphQL); Pet store API 1.1 (OpenAPI); Inventory API 2.1 (Swagger); Storefront routes (Rails); Storefront routes (Phoenix); Helpdesk routes (Laravel); Orders routes (NestJS); A long type changes one property; An enum gains members; Aliases change under unchanged signatures; Long names with no parameters; Signatures gaining a short run; Operations whose filters wrap; Redis hosting overloads (.NET); Long import paths (Go); Routes under a locale scope (Rails); HTTP client surface; A large surface
+- Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); Notes MCP server 1.1; Ledger kit 2.0 (Python); Ledger kit 2.0 (PHP); Payments gateway (TypeScript); Parameters added, removed, retyped and moved; HTTP client 2.0; Parser options; Storefront schema (GraphQL); Pet store API 1.1 (OpenAPI); Inventory API 2.1 (Swagger); Storefront routes (Rails); Storefront routes (Phoenix); Helpdesk routes (Laravel); Orders routes (NestJS); A long type changes one property; An enum gains members; Aliases change under unchanged signatures; Long names with no parameters; Signatures gaining a short run; Operations whose filters wrap; Redis hosting overloads (.NET); Long import paths (Go); Routes under a locale scope (Rails); HTTP client surface; A large surface
 
 ## `code-statistics`
 

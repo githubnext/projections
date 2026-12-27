@@ -58,27 +58,29 @@ a nested declaration is named by its qualified name alone, from its package down
 (a package or module, by `contract.declaration`, written by its own name, the
 last segment of its import path before any `/vN`, or as many last segments as
 tell apart packages of the same own name: `client/dynamic`, `server/dynamic`). A
-name in code that ends in its label leads with it (`leaf-name.ts`): the label in
-the foreground, then what contains it, muted (`memo  ledgerkit.Entry`), so the
-list scans down its rows' own names and no row repeats its name in full color.
-It wraps (`BreakableText`) where its row is taller than a line anyway, its
-signature wrapping or stacked under it; only a row that would otherwise be one
-line keeps it to one line, cut at its start by CSS (the button, or each part of
-a split name, runs right to left around its left-to-right text, so its ellipsis
-is at its left; what contains the name gives way before the name) and marked as
-a density cut (`name-fit.ts`: the list measures all its rows at once and marks
-the cuts in place, so a long list isn't redrawn). Its whole name is its tooltip.
-A path prefix every route shares on whole segments (`sharedRoutePrefix`) is
-shown once on the Routes section and left out of each compact route's name; a
-required prefix that is a route's whole path isn't shared. The prefix is the
-revision shown's (After in the diff), so an unchanged route reads the same
-whatever the other revision removes; a removed route outside it keeps its whole
-path and says so (`GET /old (not under /api)`). Declarations that would share a
-qualified name are told apart by what differs, tried in order and added only
-where it helps: their package (`data.package`, their own or their nearest
-container's, written first: `@scope/pkg · Name`), their parameter types from
-`data.contract.signatures` without namespaces (`Add(String, Int32?)`), the same
-types in full, and last their readable IDs (`names.ts`).
+name in code that ends in its label sets the label apart (`leaf-name.ts`): what
+contains the declaration, muted, then its own name in the foreground
+(`ledgerkit.Entry.` then `memo`), so a row reads as its qualified name while the
+names that tell rows apart stand out, and no row repeats its container in full
+color. It wraps (`BreakableText`) where its row is taller than a line anyway,
+its signature wrapping or stacked under it; only a row that would otherwise be
+one line keeps it to one line, cut at its start by CSS (the button, or each part
+of a split name, runs right to left around its left-to-right text, so its
+ellipsis is at its left; what contains the name gives way before the name) and
+marked as a density cut (`name-fit.ts`: the list measures all its rows at once
+and marks the cuts in place, so a long list isn't redrawn). Its whole name is
+its tooltip. A path prefix every route shares on whole segments
+(`sharedRoutePrefix`) is shown once on the Routes section and left out of each
+compact route's name; a required prefix that is a route's whole path isn't
+shared. The prefix is the revision shown's (After in the diff), so an unchanged
+route reads the same whatever the other revision removes; a removed route
+outside it keeps its whole path and says so (`GET /old (not under /api)`).
+Declarations that would share a qualified name are told apart by what differs,
+tried in order and added only where it helps: their package (`data.package`,
+their own or their nearest container's, written first: `@scope/pkg · Name`),
+their parameter types from `data.contract.signatures` without namespaces
+(`Add(String, Int32?)`), the same types in full, and last their readable IDs
+(`names.ts`).
 
 `data.attributes`, a list of `{name, value, quiet?}`, follows the signature:
 each attribute a muted name and its value, a quiet one (such as a type's

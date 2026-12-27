@@ -667,7 +667,9 @@ test('a compact name wraps where its row has room, and is a density cut only whe
   await expect(name('flat')).toHaveAttribute('data-projections-cut', 'density')
 })
 
-test("a compact name leads with the declaration's own name; cut to one line, what contains it gives way first", async ({page}) => {
+test("a compact name sets the declaration's own name apart after what contains it; cut to one line, what contains it gives way first", async ({
+  page,
+}) => {
   const container = 'anUnreasonablyLongContainerNameThatTakesMoreThanTheWholeNameColumnOnItsOwnAndThenSomeMore'
   const surface = extraction(
     'api/v0',
@@ -704,26 +706,28 @@ test("a compact name leads with the declaration's own name; cut to one line, wha
         text: element.textContent,
         leafWhole: leaf ? leaf.scrollWidth <= leaf.clientWidth : false,
         containerCut: held ? held.scrollWidth > held.clientWidth : false,
-        leafFirst: (box('.api-leaf')?.left ?? Number.NaN) < (box('.api-container')?.left ?? Number.NaN),
+        containerFirst: (box('.api-container')?.left ?? Number.NaN) < (box('.api-leaf')?.left ?? Number.NaN),
+        nameMuted: held ? getComputedStyle(held).color !== getComputedStyle(leaf ?? held).color : false,
         inCell: cell ? element.getBoundingClientRect().right <= cell.right + 1 : false,
         lines: Math.round(element.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(element).lineHeight)),
       }
     })
-  // One line beside a one-line signature: its own name whole, first, and what contains it cut, inside its cell.
+  // One line beside a one-line signature: what contains it first, muted and cut, then its own name whole, inside its cell.
   await expect(button).toHaveAttribute('data-projections-cut', 'density')
   expect(await parts()).toEqual({
-    text: `field3 in ${container}`,
+    text: `${container}.field3`,
     leafWhole: true,
     containerCut: true,
-    leafFirst: true,
+    containerFirst: true,
+    nameMuted: true,
     inCell: true,
     lines: 1,
   })
-  // Stacked under its name in a narrow frame, the row has room: it wraps, its own name still first, nothing cut.
+  // Stacked under its name in a narrow frame, the row has room: it wraps, nothing cut.
   await page.setViewportSize({width: 390, height: 900})
   await expect(button).not.toHaveAttribute('data-projections-cut')
   const narrow = await parts()
-  expect(narrow).toMatchObject({leafWhole: true, containerCut: false, inCell: true})
+  expect(narrow).toMatchObject({containerCut: false, inCell: true})
   expect(narrow.lines).toBeGreaterThan(1)
   // Its own name and what contains it are two values: the line between them breaks no word.
   expect(await renderer.measure('textBreaks')).toEqual([])

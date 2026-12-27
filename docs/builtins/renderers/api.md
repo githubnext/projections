@@ -106,28 +106,28 @@ truncate with an ellipsis only when the column runs out of room, with the full
 label in a tooltip. Signatures wrap between their parameters, so each moves to
 the next line whole. Containment relationships aren't drawn. A list of more than
 30 rows is compact: rows sit closer, and a nested declaration is named on one
-line by its own name, then what contains it, muted
-(`DeepCopyInto  dynamic.RequestMirror`), instead of its label with the qualified
-name underneath. The density, the name column's width and the status column's
-width follow the whole list, so the Changes scope looks like All's list and
-switching between them never resizes a row. What contains the declaration starts
-from its package (`dynamic.RequestMirror`, not
+line by its qualified name, what contains it muted and its own name in the
+foreground (`dynamic.RequestMirror.`**`DeepCopyInto`**), instead of its label
+with the qualified name underneath. The density, the name column's width and the
+status column's width follow the whole list, so the Changes scope looks like
+All's list and switching between them never resizes a row. What contains the
+declaration starts from its package (`dynamic.RequestMirror`, not
 `github.com/traefik/traefik/v3/pkg/config/dynamic.RequestMirror`), since the
 package's own row above it gives the rest. Two packages of the same own name are
-written by as much of their paths as tells them apart (`New  client/dynamic`,
-`New  server/dynamic`). Where a row is taller than a line anyway (its signature
+written by as much of their paths as tells them apart (`client/dynamic.New`,
+`server/dynamic.New`). Where a row is taller than a line anyway (its signature
 wraps, or sits under the name in a narrow frame), the name wraps too, after `.`
 and `, ` and before an argument list, so the part that tells overloads apart is
 never hidden. Only a row that would otherwise be one line keeps its name to one
 line: what contains it is cut first, at its start
-(`DeepCopyInto  …RequestMirror`), and the declaration's own name only once that
+(`…RequestMirror.DeepCopyInto`), and the declaration's own name only once that
 is gone, also at its start, so its end, where names differ, stays. The whole
 qualified name is in the tooltip; the name a screen reader or voice command uses
-is the one the row shows (`DeepCopyInto in dynamic.RequestMirror`). A path
-prefix every route shares, such as Rails' optional `(/locale/:locale)`, is shown
-once on the Routes section (`Routes under (/locale/:locale)`) instead of on
-every row. The prefix comes from the revision shown (After in the diff), and a
-removed route outside it keeps its whole path and says so
+is the one the row shows (`dynamic.RequestMirror.DeepCopyInto`). A path prefix
+every route shares, such as Rails' optional `(/locale/:locale)`, is shown once
+on the Routes section (`Routes under (/locale/:locale)`) instead of on every
+row. The prefix comes from the revision shown (After in the diff), and a removed
+route outside it keeps its whole path and says so
 (`GET /resource0 (not under /api)`), so it doesn't read as one under it. A route
 or operation leads with its request method in the renderer kit's pill
 (`HttpMethod`), then its path; a cut name never cuts the method. The list caps

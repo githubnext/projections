@@ -238,30 +238,21 @@
   unicode-bidi: isolate;
 }
 /*
- * A compact name that leads with the declaration's own name (`leafName`): its own name in the foreground, then what
- * contains it, muted and at the regular weight, on the same line while they fit and wrapped after it where the row has
- * room. Cut to keep its row one line (a density cut), it stays one line, and what contains it gives way first, cut at
- * its start so the part nearest the name stays; the name itself is cut, at its start too, only once that is gone. Each
- * part's text runs left to right inside its right-to-left box, isolated, so it reads as written.
+ * A compact name split by `leafName`: what contains the declaration, muted and at the regular weight, then its own name
+ * in the foreground (`ledgerkit.Entry.` then `memo`), flowing as one name and wrapping where it has room, between the
+ * two or where code breaks. Cut to keep its row one line (a density cut), it stays one line, and what contains it gives
+ * way first, cut at its start; the name itself is cut, at its start too, only once that is gone. Each part's text runs
+ * left to right inside its right-to-left box, isolated, so it reads as written.
  */
-.api-declaration-head .api-leaf-name,
-.api-declaration-head .api-leaf-name[data-projections-cut='density'] {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.75ch;
-  direction: ltr;
-  text-align: left;
-}
-.api-leaf-name > :is(.api-leaf, .api-container) {
-  min-width: 0;
-}
 .api-leaf-name > .api-container {
   color: var(--muted);
   font-weight: var(--projections-font-weight-normal);
 }
 .api-declaration-head .api-leaf-name[data-projections-cut='density'] {
-  flex-wrap: nowrap;
+  display: inline-flex;
+  align-items: baseline;
+  direction: ltr;
+  text-align: left;
 }
 .api-leaf-name[data-projections-cut='density'] > :is(.api-leaf, .api-container) {
   min-width: 0;
@@ -270,10 +261,10 @@
   white-space: nowrap;
   direction: rtl;
 }
-/* The name doesn't shrink while what contains it has room to give: it is only ever as wide as the button, less the gap. */
+/* The name doesn't shrink while what contains it has room to give: it is only ever as wide as the button. */
 .api-leaf-name[data-projections-cut='density'] > .api-leaf {
   flex: none;
-  max-width: calc(100% - 0.75ch);
+  max-width: 100%;
 }
 .api-leaf-name[data-projections-cut='density'] > .api-container {
   flex: 0 1 auto;

@@ -62,17 +62,16 @@ final class Watchdog: @unchecked Sendable {
         guard tests.contains(where: { $0.1 > Watchdog.limit }) else {
             return
         }
-        var said = Watchdog.waits().map {
-            "✘ Test watchdog recorded an issue at \($0.at):1: a thread waits in \($0.in)"
-        }
+        var said = Watchdog.waits().map { "✘ Test watchdog recorded an issue at \($0.at):1: \($0.stack)" }
         said += tests.map { "✘ \($0.0): hung, running for \(Int($0.1)) s" }
         FileHandle.standardError.write(Data((said.joined(separator: "\n") + "\n").utf8))
         abort()
     }
 
-    /// Where the package's code waits in each thread, by `sample`'s call graph on macOS: its frames that name a
-    /// source line (`Tool.swift:97`) and the function there; none elsewhere.
-    private static func waits() -> [(at: String, in: String)] {
+    /// Where each thread that runs the package's code waits, by `sample`'s call graph on macOS: the innermost frame
+    /// (a system call, say), then the package's frames that name a source line (`Tool.swift:97`), innermost first, at
+    /// the innermost of those; none elsewhere.
+    private static func waits() -> [(at: String, stack: String)] {
         #if os(macOS)
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("watchdog-\(UUID().uuidString)")
             defer { try? FileManager.default.removeItem(at: file) }
@@ -83,19 +82,44 @@ final class Watchdog: @unchecked Sendable {
             sample.standardError = FileHandle.nullDevice
             try? sample.run()
             sample.waitUntilExit()
-            let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-            var seen = Set<String>()
-            return text.split(separator: "\n").compactMap { line -> (at: String, in: String)? in
-                guard let module = line.range(of: " (in ProjectionsExtractor"),
-                    let at = line.split(separator: " ").last, at.contains(".swift:"), seen.insert(String(at)).inserted
-                else {
-                    return nil
-                }
-                let function = line[..<module.lowerBound].drop { "+!:| 0123456789".contains($0) }
-                return (String(at), String(function))
-            }
+            return stacks((try? String(contentsOf: file, encoding: .utf8)) ?? "")
         #else
             return []
         #endif
+    }
+
+    /// The threads that run the package's code in `sample`'s report `text`, as ``waits()`` says them.
+    static func stacks(_ text: String) -> [(at: String, stack: String)] {
+        var threads: [(innermost: String, frames: [(at: String, in: String)])] = []
+        // The call graph alone: the summary after it names frames by no thread.
+        let graph = text.components(separatedBy: "Total number in stack").first ?? ""
+        for line in graph.split(separator: "\n") {
+            let words = line.split(separator: " ")
+            if words.count > 1, words[0].allSatisfy(\.isNumber), words[1].hasPrefix("Thread_") {
+                threads.append(("", []))
+                continue
+            }
+            guard !threads.isEmpty, let module = line.range(of: " (in ") else {
+                continue
+            }
+            let function = line[..<module.lowerBound].drop { "+!:| 0123456789".contains($0) }
+                .trimmingCharacters(in: .whitespaces)
+            threads[threads.count - 1].innermost = function
+            // The package's own frames, not the test runner's or this watchdog's.
+            guard line[module.lowerBound...].hasPrefix(" (in ProjectionsExtractor"), let at = words.last,
+                at.contains(".swift:"), !at.hasPrefix("@__swiftmacro"), !at.hasPrefix("test_entry_point"),
+                !at.hasPrefix("Watchdog.swift")
+            else {
+                continue
+            }
+            threads[threads.count - 1].frames.append((String(at), function))
+        }
+        return threads.compactMap { thread in
+            guard let innermost = thread.frames.last else {
+                return nil
+            }
+            let frames = thread.frames.reversed().map { "\($0.in) (\($0.at))" }
+            return (innermost.at, "a thread waits in \(thread.innermost) ← " + frames.joined(separator: " ← "))
+        }
     }
 }

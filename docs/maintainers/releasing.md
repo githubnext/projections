@@ -48,7 +48,11 @@ Action has no separate version — `uses: githubnext/projections@v0.1.0` (or
 `@v0`) _is_ its version, and it installs the matching CLI release. Likewise the
 Go extractor SDK (`packages/extractors/sdk-go`): a Go module has no version in
 its `go.mod`, only the tag `packages/extractors/sdk-go/v0.1.0`, which the
-release creates (see [Cutting a release](#cutting-a-release)).
+release creates (see [Cutting a release](#cutting-a-release)). The Swift
+extractor SDK (`packages/extractors/sdk-swift`) has none in its `Package.swift`
+either: its source archive takes `Cargo.toml`'s version, and its mirror
+repository's tag is that version without the `v`
+([the Swift mirror](swift-mirror.md)).
 
 Note that the release version is separate from the protocol and schema versions.
 Those are [contracts](../contracts.md#versioning-and-publishing) with their own
@@ -255,6 +259,7 @@ first release:
    | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
    | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
    | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
+   | `githubnext-projections-swift-<version>.tar.gz`                 | the Swift extractor SDK's source archive, a SwiftPM package               |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -307,14 +312,22 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+   `githubnext-projections-swift-<version>.tar.gz` is the Swift extractor SDK's
+   SwiftPM package, the one its mirror repository holds at the version. The
+   release proof's `swift-package` job packs it and proves it with
+   `node packages/extractors/sdk-swift/scripts/check-package.mjs --archive`: its
+   files, its README's links at the tag, and an extractor outside the repository
+   built on it by path ([the Swift mirror](swift-mirror.md)).
 
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
    NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
-   extractor SDK, and — for stable releases — advance the major-version tag
-   (`v0`) that `uses: githubnext/projections@v0` tracks.
+   extractor SDK, sync the Swift extractor SDK's mirror repository once it's
+   configured ([the Swift mirror](swift-mirror.md)), and — for stable releases —
+   advance the major-version tag (`v0`) that `uses: githubnext/projections@v0`
+   tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

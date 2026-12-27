@@ -15,7 +15,10 @@ name: Release proof
 # teams add them as a local folder source until NuGet.org publishing is approved
 # (docs/maintainers/nuget-publishing.md). The maven-package job packs the Java extractor SDK's artifacts as a Maven
 # repository, a team's file repository until Maven Central is approved, proves it on Java 25 and 17 and attaches it as
-# githubnext-projections-maven-<version>.zip with its .sha256. dist hosts and announces the release only
+# githubnext-projections-maven-<version>.zip with its .sha256. The swift-package job packs the Swift extractor SDK's
+# source archive, the SwiftPM package the githubnext/projections-swift mirror holds at the release's version
+# (sync-swift-mirror.yml), proves it by building an extractor on it, and attaches it as
+# githubnext-projections-swift-<version>.tar.gz with its .sha256. dist hosts and announces the release only
 # after every proof passes and a person approves it (release-approval.yml, which
 # attests every asset); a dry run runs the proofs without publishing.
 on:
@@ -221,6 +224,57 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: artifacts-maven-package
+          if-no-files-found: error
+          path: |
+            release/${{ env.ASSET }}
+            release/${{ env.ASSET }}.sha256
+  swift-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # Swift 6.4, the SDK's floor: swift.org's toolchain for the runner's Ubuntu release, checked against its pinned
+      # digest, with the libraries swift.org lists for it.
+      - name: Swift
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binutils libc6-dev libcurl4-openssl-dev libedit2 \
+            libgcc-13-dev libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config \
+            tzdata zlib1g-dev
+          node tools/scripts/swift-toolchain.mjs install
+      - name: Check the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # The archive takes the CLI's version, which the tag must carry. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Pack and prove the source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          node packages/extractors/sdk-swift/scripts/release-asset.mjs release
+          asset="$(cat release/asset-name)"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          rm release/asset-name
+          # One projections-swift/ directory with Package.swift at its root and the README's links at the tag, and an
+          # extractor outside the repository that depends on it by path built and run.
+          node packages/extractors/sdk-swift/scripts/check-package.mjs --archive "release/$asset"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-swift-package
           if-no-files-found: error
           path: |
             release/${{ env.ASSET }}

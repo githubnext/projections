@@ -54,8 +54,9 @@ build, in order.
 - [0013](../../../.decisions/0013-committed-registry.md): `messageformat` is
   installed through the committed registry.
 - [0006](../../../.decisions/0006-browser-safe-packages.md) and
-  [0008](../../../.decisions/0008-downward-dependencies.md): the resolver lives
-  in a browser-safe package, below the hosts that call it.
+  [0008](../../../.decisions/0008-downward-dependencies.md): the resolver and
+  the noun functions live in the renderer SDK, a browser-safe package below both
+  the kit and host core, which both call it; neither imports the other.
 
 ## Where things are today
 
@@ -101,7 +102,9 @@ flowchart LR
 The kit's messages with counts and nouns, the ones #1699 left English, become
 MF2 messages in `kitMessages`, each a whole sentence.
 
-- Add `messageformat` (Apache-2.0) to the kit, from the committed registry.
+- Add `messageformat` (Apache-2.0), from the committed registry, to the renderer
+  SDK, which the kit and host core both depend on, so both format with one
+  implementation.
 - `useKitMessage(id, args)` formats a message with its arguments in the locale
   of the catalog it came from, not the frame's: an English message that a
   Japanese reader falls back to keeps English's plurals
@@ -109,14 +112,15 @@ MF2 messages in `kitMessages`, each a whole sentence.
   for 1. `useKitMessage(id)` keeps working for messages without arguments. The
   arguments' types come from each message, so a call with a missing or
   misspelled argument fails to type-check.
-- A noun is an argument, not text spliced into English. The kit registers MF2
-  functions of its own, under its own namespace as MF2 asks of custom functions:
-  `:kit:noun` picks a noun's form for a count by `Intl.PluralRules`,
-  `:kit:gender` selects on its grammatical gender, and `:kit:trait` selects on
-  any other property a language's grammar needs, such as animacy. `:kit:noun`
-  also takes a grammatical case (`case=accusative`), for languages whose noun
-  changes with its role in the sentence: German's closed fold says
-  `1 unveränderter Kunde`, but its Hide button
+- A noun is an argument, not text spliced into English. The renderer SDK
+  registers MF2 functions of its own, under the `kit` namespace as MF2 asks of
+  custom functions, so the kit and the host's summary bar choose nouns' forms
+  the same way: `:kit:noun` picks a noun's form for a count by
+  `Intl.PluralRules`, `:kit:gender` selects on its grammatical gender, and
+  `:kit:trait` selects on any other property a language's grammar needs, such as
+  animacy. `:kit:noun` also takes a grammatical case (`case=accusative`), for
+  languages whose noun changes with its role in the sentence: German's closed
+  fold says `1 unveränderter Kunde`, but its Hide button
   `1 unveränderten Kunden ausblenden`. It takes a variant too
   (`variant=definite`), for any other form a language builds its sentences with.
   Until slice 3 gives nouns more forms, a noun's `{singular, plural}` maps to
@@ -214,9 +218,10 @@ the locale it was found in, and is formatted in that locale (its plurals, its
 nouns' forms and its numbers), so a fallback reads as correct English rather
 than English words under another language's rules.
 
-- The resolver lives in host core, which every host and the CLI's pages use, and
-  negotiates locales with `Intl.Locale` and the chain above, nothing more. The
-  kit runs the same resolution inside the frame.
+- The resolver lives in the renderer SDK, below both the kit and host core
+  (0008), and negotiates locales with `Intl.Locale` and the chain above, nothing
+  more. Host core calls it for the host's words and the producers', and the kit
+  calls it inside the frame, so there is one implementation of the rule.
 - An ID that no owner defines, or a replacement whose arguments differ from the
   English, is an error the
   [completeness check](#6-a-completeness-check-per-language) reports. At run
@@ -240,9 +245,16 @@ it can read, with the same rule:
 
 **Delivery to a renderer.** `init` and `environment` gain an optional
 `messages`: the frame's locale chain, and for each locale in it the definition's
-and repository's entries for kit and renderer IDs, beside `theme.tokens`. A
-renderer's bundle keeps its own English and its own catalogs, so a renderer with
-an older host, or a host that sends nothing, still shows its words.
+and repository's entries for kit and renderer IDs, and the definition's noun
+entries (`/presentation/noun` and each kind's `noun`,
+[slice 3](#3-catalog-files-for-definitions)) with all their grammatical data,
+beside `theme.tokens`. The protocol's `{singular, plural}` nouns stay, as the
+English. A message formatted in a locale takes each noun's entry for that
+locale, walking the same chain down to the English, so a message that falls back
+to English gets the English noun, and a translated message gets the noun's
+forms, gender, cases, variants and traits in its own language. A renderer's
+bundle keeps its own English and its own catalogs, so a renderer with an older
+host, or a host that sends nothing, still shows its words.
 `MountOptions.messages` grows to take catalogs per locale as well as one English
 set. The entries a definition or repository writes for one renderer are few, so
 they fit well within the protocol's 64 KiB limit per message.
@@ -257,11 +269,24 @@ catalogs in its renderer source, which the CLI already reads.
 panels) move into host core's catalog the same way the kit's did in #1699,
 starting with those without arguments.
 
-**Checks.** The resolver's fallback and precedence are unit tests, in host core
-and in the kit, including a renderer's override that no kit default replaces,
-and an English fallback formatted with English's plurals under a Japanese
-locale; the frames contract and the protocol schema describe `messages`; an
-`init` with and without `messages` draws the same English.
+**The summary bar's nouns.** A renderer's summary reaches the host with each
+kind's noun as `{singular, plural}` only, and `kindCountText` picks one with
+`count === 1`, so the host couldn't say Polish's forms for 2 and for 5 even when
+a renderer had them. The renderer's `summary` message gains, additively, a
+noun's full data beside its `{singular, plural}` (the forms by plural category,
+and its gender, cases, variants and traits), per locale in the frame's chain, or
+a reference to a definition noun the host already holds. The host formats its
+counts with the same noun functions and messages, and falls back to
+`{singular, plural}` as English when a renderer sends nothing new.
+
+**Checks.** The resolver's fallback and precedence are unit tests in the
+renderer SDK, and the kit's and host core's use of it is tested in each,
+including a renderer's override that no kit default replaces, an English
+fallback formatted with English's plurals under a Japanese locale, a translated
+message that takes a definition noun's gender and case in the frame, and the
+host's summary bar saying a Polish noun's forms for 1, 2 and 5; the frames
+contract and the protocol schema describe `messages`; an `init` with and without
+`messages` draws the same English.
 
 ### 3. Catalog files for definitions
 
@@ -340,10 +365,11 @@ English: an ID and its arguments.
   message with sample arguments and compares it with Rust's fallback, so the two
   can't drift.
 - **A rule's own message.** A `message` a team writes as a CEL expression is the
-  definition's words. It can be translated only through the definition's
-  catalog, keyed by the rule's pointer, with the violation's fields (`from`,
-  `to`, `entity`, `field`) as its arguments; see
-  [open questions](#open-questions).
+  team's own words, and this slice leaves it English. A rule lives in
+  `rules.yaml`, not in the definition, so slice 3's pointers into
+  `projection.json` can't address it; how a catalog addresses a rule, and which
+  arguments its message gets, is an [open question](#open-questions). The rules
+  comparator's generated messages are structured like any producer's.
 - **The PR comment.** The Action words its comment from the structured messages
   in the CLI's JSON, instead of the CLI's text, in the `locale` slice 5 adds;
   the comment's own words move into a catalog of the Action's.
@@ -408,9 +434,12 @@ These are open within 0095; none reopens it.
   configuration exists. `.github/projections/messages/` would collide with a
   projection named `messages`. Until it is decided, a definition's catalog can
   reword words for its own projection (slice 3).
-- **A rule's CEL message.** Whether it stays the team's own words, translated
-  only through its definition's catalog, or the rules comparator's generated
-  messages become the default for every language and CEL remains English-only.
+- **A rule's CEL message.** How it can be translated, if at all. A rule lives in
+  `rules.yaml`, so its catalog entries would need a namespace of their own (keys
+  such as `rules:/rules/3/message`, validated against the rules file, with the
+  violation's fields `from`, `to`, `entity` and `field` as arguments); or the
+  rules comparator's generated messages become the default in every language and
+  a CEL message stays English.
 - **Catalogs as the MF2 resource format** once it is stable, beside JSON.
 - **Stale translations.** Whether a catalog records the English each translation
   was made from, so the check can report a translation whose English changed

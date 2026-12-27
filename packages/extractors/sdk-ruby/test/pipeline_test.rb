@@ -43,6 +43,6 @@ class PipelineTest < Minitest::Test
     error = assert_raises(Projections::StageFailedError) { Projections::Pipeline.new([failing]).run([]) }
     error.message << ": s3cr3t-token"
 
-    refute_includes Projections::FailureSummary.of(error), "s3cr3t-token"
+    refute_includes Projections.const_get(:FailureSummary).of(error), "s3cr3t-token"
   end
 end

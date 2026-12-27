@@ -23,11 +23,12 @@
             let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: directory) }
-            let script = directory.appendingPathComponent("tool.sh")
-            try Data("#!/bin/sh\nprintf here\n".utf8).write(to: script)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
-            let output = try request.run(ToolCommand("./tool.sh", workingDirectory: directory.path))
-            #expect(output.standardOutput == "here")
+            // A link to a tool, not a script written here: one being written can't run while a tool another test
+            // starts holds it open (ETXTBSY).
+            try FileManager.default.createSymbolicLink(
+                atPath: directory.appendingPathComponent("tool").path, withDestinationPath: "/bin/echo")
+            let output = try request.run(ToolCommand("./tool", ["here"], workingDirectory: directory.path))
+            #expect(output.standardOutput == "here\n")
         }
 
         @Test func saysHowAToolEndedAndNeverWhatItWasGiven() {

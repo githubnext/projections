@@ -94,6 +94,35 @@ defmodule Projections.ToolTest do
     end
   end
 
+  @tag :unix
+  test "relative and empty PATH entries are resolved from the tool's working directory", %{
+    root: root,
+    write: write
+  } do
+    File.mkdir_p!(Path.join(root, "bin"))
+    write.("bin/path-tool", "printf found")
+    write.("local-tool", "printf local")
+
+    assert Request.run(request(root), "path-tool", [], env: %{"PATH" => "./bin"}).stdout ==
+             "found"
+
+    assert Request.run(request(root), "local-tool", [], env: %{"PATH" => ""}).stdout == "local"
+  end
+
+  @tag :unix
+  test "an exec failure is distinct from a tool exiting 126 or 127", %{root: root, write: write} do
+    broken = Path.join(root, "broken")
+    File.write!(broken, "#!/no-such-projections-interpreter\n")
+    File.chmod!(broken, 0o755)
+    assert_raise ToolNotStartedError, fn -> Request.run(request(root), broken) end
+
+    for status <- [126, 127] do
+      tool = write.("exit-#{status}", "exit #{status}")
+      error = assert_raise ToolFailedError, fn -> Request.run(request(root), tool) end
+      assert error.exit_status == status
+    end
+  end
+
   test "the end of a long output keeps whole lines, after a note" do
     assert Projections.Tool.tail("first\nsecond\nthird\n", 8) ==
              "[earlier output omitted]\nthird\n"

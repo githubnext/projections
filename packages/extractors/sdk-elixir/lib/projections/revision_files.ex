@@ -85,7 +85,10 @@ defmodule Projections.RevisionFiles do
   defp tree(%{"directory" => directory, "tree" => tree})
        when is_binary(directory) and is_binary(tree) do
     File.cwd!()
-    |> git(["ls-tree", "-r", "-z", "--full-tree", tree], [{"GIT_DIR", directory}])
+    |> git(["ls-tree", "-r", "-z", "--full-tree", tree], [
+      {"GIT_DIR", directory},
+      {"GIT_NO_REPLACE_OBJECTS", "1"}
+    ])
     |> String.split(<<0>>, trim: true)
     |> Enum.flat_map(fn entry ->
       [mode_and_type, name] = String.split(entry, "\t", parts: 2)

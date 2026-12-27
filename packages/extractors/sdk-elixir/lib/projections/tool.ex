@@ -185,9 +185,20 @@ defmodule Projections.Tool do
       program = Path.expand(tool, cwd)
       if File.regular?(program) and executable?(program), do: program
     else
+      path = path || System.get_env("PATH")
+      separator = if windows?(), do: ";", else: ":"
+
+      search =
+        if path do
+          path
+          |> String.split(separator)
+          |> Enum.map(&Path.expand(&1, cwd))
+          |> Enum.join(separator)
+        end
+
       found =
-        if path,
-          do: :os.find_executable(String.to_charlist(tool), String.to_charlist(path)),
+        if search,
+          do: :os.find_executable(String.to_charlist(tool), String.to_charlist(search)),
           else: :os.find_executable(String.to_charlist(tool))
 
       if found, do: List.to_string(found)

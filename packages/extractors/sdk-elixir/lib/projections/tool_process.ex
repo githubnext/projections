@@ -8,9 +8,9 @@ defmodule Projections.ToolProcess do
 
   alias Projections.Contract
 
-  # The script that starts a tool on POSIX systems: `$0` is its stdin's file, `$1` its stderr's, and the rest its
-  # argument list, exec'd as given.
-  @start ~S(in=$0; err=$1; shift; exec "$@" <"$in" 2>"$err")
+  # On exec failure the shell exits and its trap records that the tool never started; a successful exec replaces the
+  # shell without running the trap, even when the tool itself later exits 126 or 127.
+  @start ~S(in=$0; err=$1; marker=$2; shift 2; trap 'printf failed > "$marker"' 0; exec "$@" <"$in" 2>"$err")
 
   @doc false
   # Runs `program`: what it wrote to stdout, kept up to `limit` bytes, how much it wrote, how it exited (`:not_started`
@@ -27,15 +27,22 @@ defmodule Projections.ToolProcess do
       directory = private_directory()
       input = if stdin, do: Path.join(directory, "stdin"), else: "/dev/null"
       errors = Path.join(directory, "stderr")
+      marker = Path.join(directory, "not-started")
 
       try do
         if stdin, do: File.write!(input, stdin)
         File.write!(errors, "")
 
         port =
-          open("/bin/sh", ["-c", @start, input, errors, program | arguments], cwd, environment)
+          open(
+            "/bin/sh",
+            ["-c", @start, input, errors, marker, program | arguments],
+            cwd,
+            environment
+          )
 
         {output, counted, status} = if port, do: collect(port, limit), else: {"", 0, :not_started}
+        status = if File.exists?(marker), do: :not_started, else: status
         {output, counted, status, Projections.Tool.tail(read_end(errors), Contract.max_stderr())}
       after
         File.rm_rf(directory)

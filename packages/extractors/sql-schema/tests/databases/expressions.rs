@@ -391,6 +391,25 @@ fn compared(left: &Expr, right: &Expr, scope: Scope) -> Option<Kind> {
     (kind > Kind::Integer).then_some(kind)
 }
 
+/// `value [NOT] [I]LIKE pattern`, however it's written: PostgreSQL stores it as `~~` (`~~*`, `!~~`, `!~~*`) and an
+/// ESCAPE as `like_escape(pattern, escape)`.
+fn like(value: &Expr, pattern: &Expr, escape: Option<&Expr>, insensitive: bool, negated: bool, scope: Scope) -> String {
+    let outside = scope.within(false);
+    let op = match (insensitive, negated) {
+        (false, false) => "like",
+        (false, true) => "not like",
+        (true, false) => "ilike",
+        (true, true) => "not ilike",
+    };
+    let (written, escape) = (print(pattern, outside), escape.map(|escape| print(escape, outside)));
+    let pattern = match (escape, scope.engine) {
+        (Some(escape), Engine::Postgres) => format!("like_escape({written}, {escape})"),
+        (Some(escape), Engine::Sqlite) => format!("{written} escape {escape}"),
+        (None, _) => written,
+    };
+    binary(&print(value, outside), op, &pattern)
+}
+
 /// `left op right`, a comparison: in the kind of number it's done in ([`compared`]), or as each is.
 fn compare(left: &Expr, op: &str, right: &Expr, scope: Scope) -> String {
     match compared(left, right, scope) {
@@ -529,6 +548,34 @@ fn print(expression: &Expr, scope: Scope) -> String {
                 _ => print(operand, scope.within(true)),
             };
             binary(&side(left), &op.to_string().to_lowercase(), &side(right))
+        }
+        Expr::Like {
+            negated,
+            any: false,
+            expr,
+            pattern,
+            escape_char,
+        } => like(expr, pattern, escape_char.as_deref(), false, *negated, scope),
+        Expr::ILike {
+            negated,
+            any: false,
+            expr,
+            pattern,
+            escape_char,
+        } => like(expr, pattern, escape_char.as_deref(), true, *negated, scope),
+        // As PostgreSQL stores LIKE and ILIKE: `email ~~ '%@%'::text`.
+        Expr::BinaryOp {
+            left,
+            op:
+                op @ (BinaryOperator::PGLikeMatch
+                | BinaryOperator::PGILikeMatch
+                | BinaryOperator::PGNotLikeMatch
+                | BinaryOperator::PGNotILikeMatch),
+            right,
+        } => {
+            let insensitive = matches!(op, BinaryOperator::PGILikeMatch | BinaryOperator::PGNotILikeMatch);
+            let negated = matches!(op, BinaryOperator::PGNotLikeMatch | BinaryOperator::PGNotILikeMatch);
+            like(left, right, None, insensitive, negated, scope)
         }
         Expr::BinaryOp { left, op, right } if comparison(op) => compare(left, &op.to_string().to_lowercase(), right, scope),
         Expr::BinaryOp { left, op, right } => binary(&print(left, outside), &op.to_string().to_lowercase(), &print(right, outside)),
@@ -965,5 +1012,17 @@ mod tests {
         let sqlite = |text| canonical(text, Engine::Sqlite, &columns);
         assert_ne!(sqlite("a = b"), sqlite("CAST(a AS NUMERIC) = b"));
         assert_ne!(sqlite("a / b"), sqlite("CAST(a AS NUMERIC) / b"));
+    }
+
+    #[test]
+    fn like_reads_as_postgresql_stores_it() {
+        same("((status)::text ~~ '%@%'::text)", "status LIKE '%@%'");
+        same("((status)::text !~~* 'admin%'::text)", "status NOT ILIKE 'admin%'");
+        same(
+            "((status)::text ~~ like_escape('a#_%'::text, '#'::text))",
+            "status LIKE 'a#_%' ESCAPE '#'",
+        );
+        assert_ne!(postgres("status LIKE 'a%'"), postgres("status ILIKE 'a%'"));
+        assert_ne!(postgres("status LIKE 'a%'"), postgres("status NOT LIKE 'a%'"));
     }
 }

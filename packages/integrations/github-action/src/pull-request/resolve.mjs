@@ -29,6 +29,7 @@ import {
   comparatorsDirectory,
   manifestProblem,
   maxArtifactBytes,
+  maxHeadTries,
   maxComparatorBytes,
   mergeParents,
   planFile,
@@ -138,11 +139,12 @@ const {number, manifest: triggered} = await pullRequestOf(run)
 // The pull request number is the artifact's: it must be the one GitHub associates with the run.
 const {pull, problem: unbound} = await runPullRequest(client.request, run, number)
 if (unbound) skip(unbound, 'warning')
-// Its newest run with an artifact at its head, which may not be the run that triggered this comparison.
-const newest = (await artifacts.newestRun(run, pull.head.sha, number)) ?? run
+// Its runs with an artifact at its head, newest first: the newest it can compare may not be the run that triggered this
+// comparison.
+const candidates = await artifacts.runsWithArtifacts(run, pull.head.sha, number, maxHeadTries)
 
 const chosen = await chooseHead({
-  newest,
+  candidates,
   requested: run,
   triggered,
   download: head => {
@@ -156,8 +158,8 @@ const chosen = await chooseHead({
 if (!chosen.head) skip(chosen.problem, chosen.level)
 console.log(chosen.log)
 const {manifest: headManifest} = chosen
-// The refused artifact, by its ID: a later attempt of that run may upload one that can be compared.
-const refused = chosen.refused && downloaded.get(chosen.refused)
+// The refused artifacts, by their IDs: a later attempt of one of their runs may upload one that can be compared.
+const refused = chosen.refused.map(id => downloaded.get(id)).filter(Boolean)
 run = chosen.head
 if (pull.head?.sha !== run.head_sha) skip(`pull request #${number} has moved on from ${run.head_sha.slice(0, 7)}`)
 const {revision} = headManifest.subject
@@ -343,8 +345,8 @@ const plan = {
     attempt: headManifest.run.attempt,
     artifact: downloaded.get(run.id),
     cli: producerTag(headManifest),
-    // The artifact of a newer run at the head that compare refused, which the comment command waits on no comparison of.
-    ...(refused ? {refused} : {}),
+    // The artifacts of newer runs at the head that compare refused, which the comment command waits on no comparison of.
+    ...(refused.length ? {refused} : {}),
   },
   artifactName,
   // The run the comparison was asked for, which names its artifact, when it compared another (the pull request's newest).

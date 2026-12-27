@@ -264,7 +264,7 @@ test("a pull request's newest run with an artifact is found past the first page 
       return runs.slice(0, 100 * limit)
     },
   }
-  const found = await runArtifacts(client, 'projections').newestRun(run(150), sha('b'), 7)
+  const [found] = await runArtifacts(client, 'projections').runsWithArtifacts(run(150), sha('b'), 7, 1)
   assert.equal(found?.id, 1)
 })
 
@@ -284,28 +284,31 @@ test("a head artifact's attempt must be one its run has had, an earlier one's wh
   for (const attempt of [3, 999_999_999, 0, 1.5]) assert.match(problem(attempt), impossible, String(attempt))
 })
 
-test('compare falls back to the run asked for only with an artifact it can still take', async () => {
+test('compare takes the newest run whose artifact it can, naming the newer ones it refused', async () => {
   const run = id => ({id})
-  const check = manifest => (manifest?.ok ? {} : {problem: 'refused', level: 'warning'})
+  const check = manifest => (manifest?.ok ? {} : {problem: `refused ${manifest?.id}`, level: 'warning'})
   const warning = text => text
-  const chosen = downloads =>
+  const chosen = (downloads, triggered = {ok: true, id: 1}) =>
     chooseHead({
-      newest: run(2),
+      candidates: [run(3), run(2), run(1)],
       requested: run(1),
-      triggered: {ok: true},
+      triggered,
       download: async head => downloads[head.id],
       check,
       warning,
       number: 7,
     })
-  assert.deepEqual(await chosen({2: {ok: false}, 1: {ok: true}}), {
+  // The newest two can't be compared: the run asked for is, downloaded and checked again since others were downloaded.
+  assert.deepEqual(await chosen({3: {id: 3}, 2: {id: 2}, 1: {ok: true, id: 1}}), {
     head: run(1),
-    manifest: {ok: true},
-    refused: 2,
-    log: 'refused: comparing run 1 instead',
+    manifest: {ok: true, id: 1},
+    refused: [3, 2],
+    log: 'refused 3: comparing run 1 instead',
   })
-  // A re-run replaced the run asked for's artifact (or removed it) meanwhile: nothing is compared.
-  assert.deepEqual(await chosen({2: {ok: false}, 1: undefined}), {problem: 'refused', level: 'warning'})
+  // An older run than the newest can be, though the run asked for uploaded none it can: it is compared.
+  assert.equal((await chosen({3: {id: 3}, 2: {ok: true, id: 2}, 1: {id: 1}}, undefined)).head.id, 2)
+  // A re-run replaced the run asked for's artifact meanwhile, and nothing else can be: nothing is compared.
+  assert.deepEqual(await chosen({3: {id: 3}, 2: {id: 2}, 1: undefined}), {problem: 'refused 3', level: 'warning', refused: [3, 2, 1]})
 })
 
 test("a stacked base that withholds projections is checked again when it's downloaded again", async () => {
@@ -1176,7 +1179,7 @@ test(
       assert.match(fallback.stdout, /run 105's projections artifact can't be compared: it says attempt 9 .*: comparing run 100 instead/u)
       const fallbackPlan = JSON.parse(readFileSync(path.join(fallback.outputs.directory, planFile), 'utf8'))
       assert.equal(fallbackPlan.head.run, 100)
-      assert.equal(fallbackPlan.head.refused, 106)
+      assert.deepEqual(fallbackPlan.head.refused, [106])
       assert.equal(fallbackPlan.requestedRun, undefined)
       // The run asked for is the one whose artifact compare refuses, and finished last: the pull request is found
       // through GitHub, and its newest run's artifact compared.

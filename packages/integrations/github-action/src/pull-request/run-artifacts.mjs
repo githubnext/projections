@@ -27,25 +27,31 @@ export function headRefusal(manifest, head, {repository, artifactName, number}) 
 }
 
 /**
- * The head pull request `number`'s comparison compares: its newest run with an artifact (`newest`); or, when that one
- * can't be compared (`check`) and the run it was asked for (`requested`) has an artifact it can (`triggered`, its
- * manifest), that one, naming the refused run (`refused`) so the comment command waits on no comparison of its artifact.
- * `download` downloads a run's artifact as the head, and `warning` makes a warning annotation. `{head, manifest,
- * refused?, log}` (`log` says which it compares), or `{problem, level}` when there is none.
+ * The head pull request `number`'s comparison compares: of its runs with an artifact (`candidates`, newest first; the
+ * run it was asked for, `requested`, when there are none), the newest whose artifact can be compared (`check`), naming
+ * the newer ones refused (`refused`, their runs) so the comment command waits on no comparison of them. `triggered` is
+ * the requested run's manifest, when it uploaded one that can be; `download` downloads a run's artifact as the head,
+ * and `warning` makes a warning annotation. `{head, manifest, refused, log}` (`log` says which it compares), or
+ * `{problem, level, refused}` when none can be.
  */
-export async function chooseHead({newest, requested, triggered, download, check, warning, number}) {
-  const log = `Run ${newest.id} is pull request #${number}'s newest at its head: comparing it rather than run ${requested.id}.`
-  if (newest.id === requested.id && triggered) return {head: requested, manifest: triggered, log: ''}
-  const manifest = await download(newest)
-  const {problem, level} = check(manifest, newest)
-  if (!problem) return {head: newest, manifest, log: newest.id === requested.id ? '' : log}
-  if (newest.id === requested.id || !triggered) return {problem, level}
-  // Downloaded again, and checked again: a re-run of it may have replaced its artifact meanwhile.
-  const again = await download(requested)
-  const recheck = check(again, requested)
-  if (recheck.problem) return recheck
-  const fallback = warning(`${problem}: comparing run ${requested.id} instead`)
-  return {head: requested, manifest: again, refused: newest.id, log: fallback}
+export async function chooseHead({candidates, requested, triggered, download, check, warning, number}) {
+  const refused = []
+  let first
+  for (const candidate of candidates.length ? candidates : [requested]) {
+    // The requested run's artifact was downloaded and checked already, unless another was downloaded over it since,
+    // when it is downloaded and checked again (a re-run of it may have replaced it meanwhile).
+    const reuse = candidate.id === requested.id && triggered && !refused.length
+    const manifest = reuse ? triggered : await download(candidate)
+    const found = reuse ? {} : check(manifest, candidate)
+    if (!found.problem) {
+      const switched = `Run ${candidate.id} is pull request #${number}'s newest at its head: comparing it rather than run ${requested.id}.`
+      const log = first ? warning(`${first.problem}: comparing run ${candidate.id} instead`) : switched
+      return {head: candidate, manifest, refused, log: candidate.id === requested.id && !first ? '' : log}
+    }
+    refused.push(candidate.id)
+    first ??= found
+  }
+  return {...first, refused}
 }
 
 /**
@@ -74,12 +80,12 @@ export function runArtifacts(client, artifactName) {
   }
 
   /**
-   * Pull request `number`'s newest run of `from`'s workflow and branch at `head` with an artifact (a run being re-run
-   * keeps its earlier attempt's), or undefined: runs finish in any order, and a pull request run's completion
-   * supersedes the comparisons of the runs before it (the caller's concurrency group cancels them), so whichever run's
-   * completion is compared compares the newest.
+   * Pull request `number`'s runs of `from`'s workflow and branch at `head` with an artifact (a run being re-run keeps
+   * its earlier attempt's), newest first, up to `limit` of them: runs finish in any order, and a pull request run's
+   * completion supersedes the comparisons of the runs before it (the caller's concurrency group cancels them), so
+   * whichever run's completion is compared compares the newest that can be.
    */
-  async function newestRun(from, head, number) {
+  async function runsWithArtifacts(from, head, number, limit) {
     const runs = await client.list(`/actions/workflows/${from.workflow_id}/runs?head_sha=${head}&event=pull_request`, {
       key: 'workflow_runs',
       limit: headRunPages,
@@ -91,8 +97,12 @@ export function runArtifacts(client, artifactName) {
       workflowId: from.workflow_id,
       number,
     }
-    for (const value of stackedRuns(runs, own)) if (await newest(value.id)) return value
-    return undefined
+    const found = []
+    for (const value of stackedRuns(runs, own)) {
+      if (found.length === limit) break
+      if (await newest(value.id)) found.push(value)
+    }
+    return found
   }
 
   /** `runs` that uploaded an artifact, each with its newest one's ID (`artifact`), newest upload first (the one order). */
@@ -105,5 +115,5 @@ export function runArtifacts(client, artifactName) {
     return withArtifacts.toSorted(newestUploadFirst)
   }
 
-  return {newest, newestRun, inUploadOrder}
+  return {newest, runsWithArtifacts, inUploadOrder}
 }

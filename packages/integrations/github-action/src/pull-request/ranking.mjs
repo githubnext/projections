@@ -3,6 +3,7 @@
 // show) only when the comparison the comment records doesn't outrank it, and only when no newer input it didn't see
 // exists, whose own comparison decides instead. post.mjs gathers the facts from GitHub's API; this decides. No dependencies.
 import {commitSha} from '../lib.mjs'
+import {maxHeadTries} from './lib.mjs'
 import {uploadedAfter} from './workflow-runs.mjs'
 
 /** How complete a comparison is, higher being more: its base wasn't compared, some projections weren't, or all were. */
@@ -58,7 +59,9 @@ const positive = value => Number.isSafeInteger(value) && value > 0
 const rankFields = {
   'head.attempt': index => index.head.attempt === undefined || positive(index.head.attempt),
   'head.artifact': index => index.head.artifact === undefined || positive(index.head.artifact),
-  'head.refused': index => index.head.refused === undefined || positive(index.head.refused),
+  'head.refused': index =>
+    index.head.refused === undefined ||
+    (Array.isArray(index.head.refused) && index.head.refused.length <= maxHeadTries && index.head.refused.every(positive)),
   artifactName: index => index.artifactName === undefined || /^[\w.-]{1,100}$/u.test(String(index.artifactName)),
   // The run the comparison was asked for, which names its artifact, when it compared another.
   requestedRun: index => index.requestedRun === undefined || positive(index.requestedRun),
@@ -151,11 +154,13 @@ export function shownRank(body, {compared, run} = {}) {
  * @param {{headRuns: {id: number, artifacts: number[]}[], baseRuns: {id: number, artifacts: number[]}[]}} facts
  */
 export function newerInput(index, {headRuns, baseRuns}) {
-  // Not for the artifact compare refused (`head.refused`): its own comparison is refused too.
-  const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.some(id => id !== index.head.refused))
+  // Not for an artifact compare refused (`head.refused`): its own comparison is refused too.
+  const refused = index.head.refused ?? []
+  const counted = id => !refused.includes(id)
+  const newerRun = headRuns.find(run => run.id > index.head.run && run.artifacts.some(counted))
   if (newerRun) return `run ${newerRun.id} is newer, and its comparison decides`
   const own = headRuns.find(run => run.id === index.head.run)
-  if (index.head.artifact && own?.artifacts.some(id => uploadedAfter(id, index.head.artifact))) {
+  if (index.head.artifact && own?.artifacts.some(id => counted(id) && uploadedAfter(id, index.head.artifact))) {
     return `a newer attempt of run ${index.head.run} uploaded an artifact, and its comparison decides`
   }
   const newerBase = baseRuns.find(run => run.artifacts.some(id => uploadedAfter(id, index.base.seen)))

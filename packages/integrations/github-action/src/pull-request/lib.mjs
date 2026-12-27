@@ -26,6 +26,11 @@ export const maxArtifactBytes = 1024 * 1024 * 1024
  * newest page may hold none with one.
  */
 export const headRunPages = 10
+/**
+ * The most runs at a pull request's head whose artifacts compare tries, newest first, when a newer one's can't be
+ * compared: each is a download, so a pull request's own runs can't make it download without end.
+ */
+export const maxHeadTries = 5
 /** Pages of a base branch commit's push runs, of the compared run's workflow, read: there is one, but for re-runs. */
 export const baseRunPages = 1
 /**

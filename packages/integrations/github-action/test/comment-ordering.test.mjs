@@ -87,7 +87,7 @@ test("a comparison defers to a newer artifact it didn't look at, whose own compa
   assert.match(newerInput(index, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [31]}]}), /run 11 is newer/u)
   assert.equal(newerInput(index, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: []}]}), undefined)
   // Not for an artifact compare refused, whose own comparison is refused too; a later attempt's of that run does count.
-  const refused = {...index, head: {...index.head, refused: 31}}
+  const refused = {...index, head: {...index.head, refused: [31]}}
   assert.equal(newerInput(refused, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [31]}]}), undefined)
   assert.match(newerInput(refused, {...none, headRuns: [...none.headRuns, {id: 11, artifacts: [35]}]}), /run 11 is newer/u)
   assert.match(newerInput(index, {...none, headRuns: [{id: 10, artifacts: [30, 32]}]}), /newer attempt of run 10/u)

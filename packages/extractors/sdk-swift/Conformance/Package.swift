@@ -5,6 +5,7 @@ import PackageDescription
 
 let package = Package(
     name: "projections-swift-conformance",
+    platforms: [.macOS(.v15)],
     dependencies: [.package(path: "..")],
     targets: [
         .executableTarget(

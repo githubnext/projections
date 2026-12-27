@@ -54,7 +54,8 @@ macOS and Windows: it publishes patch releases for the newest release series
 alone (6.3's last, 6.3.3, came before 6.4.0). Its package's tools version is
 6.4, it builds in the Swift 6 language mode with strict concurrency checking,
 and CI builds and tests it on 6.4. On macOS that is Xcode 27, or swift.org's
-toolchain.
+toolchain, and the package needs macOS 15 or newer, whose standard library and
+Foundation it uses.
 
 ## Installing
 
@@ -67,6 +68,7 @@ import PackageDescription
 
 let package = Package(
     name: "my-extractor",
+    platforms: [.macOS(.v15)],
     dependencies: [.package(path: "../projections/packages/extractors/sdk-swift")],
     targets: [
         .executableTarget(

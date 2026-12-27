@@ -4,6 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "projections-swift",
+    platforms: [.macOS(.v15)],
     products: [
         .library(name: "ProjectionsExtractor", targets: ["ProjectionsExtractor"])
     ],

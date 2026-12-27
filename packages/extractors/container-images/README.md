@@ -28,9 +28,15 @@ its own. What that misses is listed under **Limitations** on its
 | `paths`              | `DEFAULT_PATHS` (Dockerfile, Containerfile) | Globs of the files to read                           |
 | `exclude`            | none                                        | Globs of files to skip                               |
 | `approvedRegistries` | none                                        | Registries base images may come from; marks the rest |
+| `manifestsPath`      | none                                        | Folder of saved manifests (`sha256/<hex>`)           |
 
 Each input builds a stage, or selects what the loader reads:
-`approvedRegistries` is `registries(list)`.
+`approvedRegistries` is `registries(list)`; with `manifestsPath`, the loader
+reads the saved manifests once, running and fetching nothing, and the
+`manifests()` stage adds `mediaType`, `layers`, `size` and, for an index,
+`platforms` to each digest-pinned `builds-on`. A manifest is used only when the
+sha256 of its bytes is the pinned digest, and bounded to 4 MiB, 1024 layers and
+256 platforms.
 
 ## What is extracted
 
@@ -65,4 +71,5 @@ npm run tools -- test projections-extractor-containerfile
 `tests/output.rs` pins the extraction, failure and diagnostics for each fixture
 and input (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them), checks that the Engine
 accepts each extraction, and checks what changes between the `storefront`
-fixture's two revisions.
+fixture's two revisions. `tests/manifests.rs` reads the `manifests` fixture's
+saved manifests.

@@ -63,6 +63,26 @@ packages. A `builds-on` an image says how the stage pins it: the reference as
 written, its tag and digest, and `pin` (`digest`, `tag` or `none`), so a bumped
 tag or a dropped digest is a change to that relationship.
 
+### Layers and sizes
+
+A base image pinned by digest can also show what its registry says it is made
+of. Save each manifest under a folder of the repository as `sha256/<hex>`, its
+exact bytes, as `crane manifest` writes it (an OCI image layout's `blobs` folder
+is one), and set `manifestsPath` to the folder:
+
+```sh
+crane manifest registry.example.com/team/base@sha256:<hex> > .container-manifests/sha256/<hex>
+```
+
+Each such `builds-on` then shows the manifest's `mediaType`, its `layers` and
+their compressed `size` in bytes; for an index (a multi-platform image) it shows
+its `platforms`, and the layers of the one the stage's `--platform` names.
+Reading saved manifests runs nothing, fetches nothing and needs no `--trust`. A
+manifest is used only when the sha256 of its bytes is the digest the `FROM`
+pins: one that isn't, or that is missing, is skipped with a warning naming the
+`FROM` line, and nothing the registry wrote but those counts reaches the
+extraction.
+
 ## Options
 
 <!-- generated: inputs -->
@@ -71,6 +91,7 @@ tag or a dropped digest is a change to that relationship.
 |---|---|
 | `approvedRegistries` | Array of registry hosts base images may come from (docker.io for images that name none); default none, which marks nothing. With it, each image's data.approvedRegistry says whether its registry is one of them; one whose registry a variable without a default decides never is. |
 | `exclude` | Array of globs to skip. |
+| `manifestsPath` | Folder of the revision holding the manifests of base images pinned by digest, each under sha256/ named by its digest's hex digits, with its exact bytes as crane manifest writes them (an OCI image layout's blobs folder is one); each stage's builds-on then shows its image's mediaType, layers, size and, for an index, platforms. A manifest whose sha256 isn't its digest is skipped with a warning. Reading them runs nothing and fetches nothing. |
 | `paths` | Array of globs selecting the Containerfiles to read; default every Dockerfile, Dockerfile.*, *.Dockerfile, *.dockerfile, Containerfile and Containerfile.*. |
 
 <!-- end generated: inputs -->
@@ -82,6 +103,7 @@ tag or a dropped digest is a change to that relationship.
 - A download whose version changes, whose checksum changes under the same
   version, or whose check is removed (`checked` turns false).
 - Packages added or removed, and a pin added or dropped.
+- With manifests, a base image whose layers or size change under a new digest.
 - Stages added, removed or renamed (a rename shows as one removed and one
   added).
 
@@ -122,7 +144,12 @@ tag or a dropped digest is a change to that relationship.
   in a subshell, to `$HOME` or to a variable), the download isn't checked.
 - A download is named by its file's name without version and extension, so
   renaming the file shows as one download removed and another added.
-- Layers and sizes aren't shown: they need the registry.
+- Layers and sizes are shown only for a base image pinned by a sha256 digest
+  whose manifest was found and whose bytes are that digest. One pinned by tag or
+  not at all shows none, since a tag names different bytes tomorrow. They are
+  what the manifest says, the compressed size of each layer added up, not the
+  size of the image unpacked. A manifest of more than 4 MiB, more than 1024
+  layers or 256 platforms is skipped with a warning.
 - A `RUN` the shell parser can't read, longer than 64 KiB, or whose brackets
   nest more than 64 deep, is skipped, and so is an instruction whose variables
   expand past 64 KiB, or past 4 MiB added across its file. Skipped instructions

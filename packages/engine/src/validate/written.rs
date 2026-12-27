@@ -4,7 +4,7 @@
 //! list's run holds a run for each of its parameters (decision 0049).
 
 use crate::model::{Datum, Fields};
-use crate::{Failure, fail, pointer};
+use crate::{Failure, JsonPointer, Path, fail_at};
 use std::collections::BTreeMap;
 
 /// A segment of a structure's pointer: a field name, or an index into a list.
@@ -72,13 +72,13 @@ fn resolve<'a>(contract: Option<&'a Datum>, segments: &[Segment]) -> Option<&'a 
     })
 }
 
-fn invalid(path: &str, message: &str) -> Failure {
-    fail("invalid-domain-value", path, message)
+fn invalid(path: &(impl JsonPointer + ?Sized), message: &str) -> Failure {
+    fail_at("invalid-domain-value", path, message)
 }
 
 /// Checks a declaration's `written` against its `signature` and `contract`.
 /// `path` is the declaration's `data`; its fields already have their types.
-pub(crate) fn check_written(data: &Fields, path: &str) -> Result<(), Failure> {
+pub(crate) fn check_written(data: &Fields, path: &Path) -> Result<(), Failure> {
     // None, or an empty list, says nothing about how the declaration is written.
     let Some(Datum::Array(fragments)) = data
         .get("written")
@@ -86,25 +86,22 @@ pub(crate) fn check_written(data: &Fields, path: &str) -> Result<(), Failure> {
     else {
         return Ok(());
     };
-    let written_path = pointer(path, "written");
+    let written_path = path.key("written");
     let contract = data.get("contract");
     let mut joined = String::new();
     // Each structure's first and last fragment, and how many fragments it has.
     let mut runs: BTreeMap<Vec<Segment>, (usize, usize, usize)> = BTreeMap::new();
     for (index, fragment) in fragments.iter().enumerate() {
-        let fragment_path = pointer(&written_path, &index.to_string());
+        let fragment_path = written_path.index(index);
         let text = fragment.child("text").and_then(Datum::as_str).unwrap_or_default();
         if text.is_empty() {
-            return Err(invalid(
-                &pointer(&fragment_path, "text"),
-                "A written fragment's text is never empty",
-            ));
+            return Err(invalid(&fragment_path.key("text"), "A written fragment's text is never empty"));
         }
         joined.push_str(text);
         let Some(of) = fragment.child("of").and_then(Datum::as_str) else {
             continue;
         };
-        let of_path = pointer(&fragment_path, "of");
+        let of_path = fragment_path.key("of");
         let Some(segments) = structure(of) else {
             return Err(invalid(
                 &of_path,

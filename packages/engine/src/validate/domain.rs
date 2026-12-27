@@ -19,7 +19,7 @@ pub(crate) fn validate_domain(extraction: &Extraction, path: &str) -> Result<(),
             let item_path = collection_path.index(index);
             check_data(schema, &extraction.vocabularies, item, &item_path)?;
             if schema == "api/v0" && collection == Collection::Entities {
-                check_written(item.data, &pointer(&item_path, "data"))?;
+                check_written(item.data, &item_path.key("data"))?;
             }
             // A treemap leaf, an entity that contains nothing, must be weighted.
             if schema == "treemap/v0"

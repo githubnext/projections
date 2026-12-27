@@ -80,6 +80,9 @@ module GitHubNext
       SHOWN_BYTES = 3 * 1024
       # How much of a pipe one read takes.
       CHUNK_BYTES = 8 * 1024
+      # How long a tool stopped for writing too much has for its stderr to end before the SDK stops reading it: a child
+      # it started may hold the pipe open for as long as it runs.
+      OVERFLOW_GRACE_SECONDS = 1
       # The characters cmd.exe reads as syntax in a batch file's arguments.
       BATCH_SYNTAX = /["%&|<>^!\r\n]/
       # A kibibyte and a mebibyte, for sizes said to people.
@@ -335,6 +338,10 @@ module GitHubNext
           stdout_read.close
         end
         _, status = Process.wait2(pid)
+        if output[:counted] > MAX_STDOUT && !threads.last.join(OVERFLOW_GRACE_SECONDS)
+          # A child it started still holds stderr (or stdin): stop reading and writing them rather than wait on it.
+          [stdin_write, stderr_read].each(&:close)
+        end
         threads.first.join
         ending = threads.last.value
         [stdout_read, stderr_read].each(&:close)
@@ -364,9 +371,10 @@ module GitHubNext
         kept
       end
 
+      # The next chunk `pipe` writes, or nil at its end or once it is closed.
       def read_chunk(pipe)
         pipe.readpartial(CHUNK_BYTES)
-      rescue EOFError
+      rescue IOError
         nil
       end
 

@@ -164,7 +164,7 @@ CSS logical properties (decision 0094, in progress).
   status joined from several parts
   ([0076](0076-status-is-one-icon-and-one-string.md)) is joined by a message of
   the viewer's language, not by English lower-casing.
-- Resolved messages reach a sandboxed renderer through the renderer protocol, as
+- Catalog entries reach a sandboxed renderer through the renderer protocol, as
   its theme tokens do, and are never fetched
   ([0040](0040-no-surprise-network-use.md)). The protocol and the schemas gain
   them additively ([0012](0012-additive-schemas.md)): the English text stays
@@ -172,9 +172,10 @@ CSS logical properties (decision 0094, in progress).
   English. A custom renderer may word its own text with any library it likes
   (0022).
 - Rust stays free of translation, and the Engine's semantics don't depend on
-  words ([0004](0004-one-engine.md), [0005](0005-separate-layers.md)). The
-  Engine's diagnostic `code` is already a message ID; what it adds is the
-  arguments.
+  words ([0004](0004-one-engine.md), [0005](0005-separate-layers.md)). A
+  diagnostic's `code` stays a category that several messages may share
+  (`invalid-domain-value`), so a structured message carries its own ID, one per
+  message, beside it.
 - A structured failure summary's arguments are only what a summary may already
   say ([0034](0034-failure-summaries-are-the-sdks-words.md)): a message ID never
   carries a tool's output or an error's text into a shared summary.

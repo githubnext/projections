@@ -101,9 +101,12 @@ The kit's messages with counts and nouns, the ones #1699 left English, become
 MF2 messages in `kitMessages`, each a whole sentence.
 
 - Add `messageformat` (Apache-2.0) to the kit, from the committed registry.
-- `useKitMessage(id, args)` formats a message with its arguments in the frame's
-  `locale`; `useKitMessage(id)` keeps working for messages without arguments.
-  The arguments' types come from each message, so a call with a missing or
+- `useKitMessage(id, args)` formats a message with its arguments in the locale
+  of the catalog it came from, not the frame's: an English message that a
+  Japanese reader falls back to keeps English's plurals
+  (`1 unchanged workflow`), since `Intl.PluralRules('ja')` selects `other`
+  for 1. `useKitMessage(id)` keeps working for messages without arguments. The
+  arguments' types come from each message, so a call with a missing or
   misspelled argument fails to type-check.
 - A noun is an argument, not text spliced into English. The kit registers MF2
   functions of its own, under its own namespace as MF2 asks of custom functions:
@@ -191,37 +194,64 @@ settles and translation tools read it, a later slice may accept it as well.
 | A definition | `messages/<locale>.json` beside `projection.json` | Its field paths, and any other owner's ID it rewords |
 | The repository | See [open questions](#open-questions) | Any owner's ID |
 
-**Resolution.** For each message, the resolver walks the locale's fallback chain
+**Resolution.** For each message, resolution walks the locale's fallback chain
 (`pt-BR`, then `pt`, then `en`), and takes the message from the first locale
 that has it in any catalog; within that locale, the most specific owner wins:
 repository, then definition, then renderer, then the message's own owner. So a
 repository that rewords "Change" as "Delta" in `en` changes what English readers
-see, while a German reader still gets the kit's German.
+see, while a German reader still gets the kit's German. A resolved message keeps
+the locale it was found in, and is formatted in that locale (its plurals, its
+nouns' forms and its numbers), so a fallback reads as correct English rather
+than English words under another language's rules.
 
 - The resolver lives in host core, which every host and the CLI's pages use, and
-  negotiates locales with `Intl.Locale` and the chain above, nothing more.
+  negotiates locales with `Intl.Locale` and the chain above, nothing more. The
+  kit runs the same resolution inside the frame.
 - An ID that no owner defines, or a replacement whose arguments differ from the
   English, is an error the
   [completeness check](#6-a-completeness-check-per-language) reports. At run
   time it falls back to the English and warns once.
 
+**Resolution happens in two places.** The host can't see inside a renderer's
+bundle: it runs in a sandboxed frame, and neither its manifest nor its `ready`
+message lists its catalogs or the IDs it uses. So each side resolves the layers
+it can read, with the same rule:
+
+- The host resolves its own messages and the producers' completely, since it
+  holds every catalog they have.
+- For the kit's and the renderer's IDs, the host doesn't flatten anything. It
+  sends the layers above them, as they are: for each locale in the frame's
+  chain, the definition's and the repository's entries for kit and renderer IDs.
+- The kit, inside the frame, finishes the resolution: for each message, it walks
+  the same chain, and at each locale takes the repository's entry, then the
+  definition's, then the renderer's bundled catalog (`MountOptions.messages`),
+  then the kit's own. A renderer override is never erased by a kit default the
+  host sent, because the host never sends kit defaults.
+
 **Delivery to a renderer.** `init` and `environment` gain an optional
-`messages`: the resolved messages for the IDs the renderer and the kit use, in
-the frame's `locale`, beside `theme.tokens`. A renderer's bundle keeps its own
-English and its own catalogs, so a renderer with an older host, or a host that
-sends nothing, still shows its words. The kit applies `messages` over its
-catalogs and the renderer's `MountOptions.messages`. A renderer's
+`messages`: the frame's locale chain, and for each locale in it the definition's
+and repository's entries for kit and renderer IDs, beside `theme.tokens`. A
+renderer's bundle keeps its own English and its own catalogs, so a renderer with
+an older host, or a host that sends nothing, still shows its words.
 `MountOptions.messages` grows to take catalogs per locale as well as one English
-set. Messages fit well within the protocol's 64 KiB limit per message; the
-resolver sends only what the renderer uses.
+set. The entries a definition or repository writes for one renderer are few, so
+they fit well within the protocol's 64 KiB limit per message.
+
+The [completeness check](#6-a-completeness-check-per-language) reads a
+renderer's catalogs from its source, where they are files, not from its bundle.
+If a later need requires the host to know a renderer's IDs (to report an
+override of an ID the renderer doesn't have, say), the renderer declares its
+catalogs in its renderer source, which the CLI already reads.
 
 **Host words.** The host's own words (the summary bar, pickers, the Inspector's
 panels) move into host core's catalog the same way the kit's did in #1699,
 starting with those without arguments.
 
-**Checks.** The resolver's fallback and precedence are unit tests; the frames
-contract and the protocol schema describe `messages`; an `init` with and without
-`messages` draws the same English.
+**Checks.** The resolver's fallback and precedence are unit tests, in host core
+and in the kit, including a renderer's override that no kit default replaces,
+and an English fallback formatted with English's plurals under a Japanese
+locale; the frames contract and the protocol schema describe `messages`; an
+`init` with and without `messages` draws the same English.
 
 ### 3. Catalog files for definitions
 
@@ -268,10 +298,12 @@ Every text a producer writes for viewers gains a structured message beside its
 English: an ID and its arguments.
 
 - **The shape.** Beside each existing English `message` (which stays, and stays
-  required), an optional `words: {id, args}`. `args` holds JSON scalars, and a
-  kind is passed by its key (`{"kind": "workflow"}`), so the edge supplies the
-  definition's noun for it. Rust producers build them from a table of IDs and
-  English patterns, and format the English fallback from the same table.
+  required), an optional `words: {id, args}`. Its `id` names one message, and is
+  distinct from a diagnostic's `code`, a category several messages share
+  (`invalid-domain-value`). `args` holds JSON scalars, and a kind is passed by
+  its key (`{"kind": "workflow"}`), so the edge supplies the definition's noun
+  for it. Rust producers build them from a table of IDs and English patterns,
+  and format the English fallback from the same table.
 - **Which texts.** Those a viewer reads: a rule's violations and the messages of
   its comparator, the Engine's diagnostics that reach a comparison or the PR
   comment, a comparison's notes (such as a changed extractor configuration), and

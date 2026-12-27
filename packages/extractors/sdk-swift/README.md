@@ -144,6 +144,9 @@ path, whose package is `sdk-swift`.
   read. An enum is an extensible string type (`Confidence.derived`, or any other
   value a newer schema gives), and a field that may be absent or null is a
   double optional, nil when absent and `.some(nil)` when null.
+- `Written`: a declaration's written form (`api/v0`'s `data.written`), pushed a
+  fragment at a time, so its `signature` and `fragments` always agree;
+  `Written.text(_:of:)` joins the fragments of one `contract` structure.
 - Each domain schema's kinds, what their `data` holds, and a factory per kind:
   `try Database.column(id:label:data:)` with a `Database.ColumnData`, or
   `API.method(id:label:data:)`.

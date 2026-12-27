@@ -11,19 +11,27 @@ public enum API {
         /// The facts compatibility rules read about the declaration, in terms every ecosystem shares.
         public var contract: Contract?
 
+        /// The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a
+        /// declaration with a written form always has), each pointing into `contract` at the structure it writes: each
+        /// structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation:
+        /// a difference in it is never a change.
+        public var written: [WrittenFragment]?
+
         /// Fields this release doesn't know, kept so that what is read is written back unchanged.
         public var unknownFields = JSONObject()
 
         /// An `ExportData` of these fields.
-        public init(signature: String, contract: Contract? = nil) {
+        public init(signature: String, contract: Contract? = nil, written: [WrittenFragment]? = nil) {
             self.signature = signature
             self.contract = contract
+            self.written = written
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: AnyCodingKey.self)
             self.signature = try container.decode(String.self, forKey: "signature")
             self.contract = try container.decodeIfPresent(Contract.self, forKey: "contract")
+            self.written = try container.decodeIfPresent([WrittenFragment].self, forKey: "written")
             for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
                 unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
             }
@@ -33,12 +41,13 @@ public enum API {
             var container = encoder.container(keyedBy: AnyCodingKey.self)
             try container.encode(self.signature, forKey: "signature")
             try container.encodeIfPresent(self.contract, forKey: "contract")
+            try container.encodeIfPresent(self.written, forKey: "written")
             for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
                 try container.encode(value, forKey: AnyCodingKey(name))
             }
         }
 
-        private static let fieldNames: Set<String> = ["signature", "contract"]
+        private static let fieldNames: Set<String> = ["signature", "contract", "written"]
     }
 
     /// The language-neutral facts compatibility rules read about one declaration. Booleans that are absent are false.
@@ -455,7 +464,8 @@ public enum API {
         private static let fieldNames: Set<String> = ["parameters", "returns", "returnAttributes", "typeParameters"]
     }
 
-    /// A parameter, in position order.
+    /// A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+    /// by name.
     public struct Parameter: Codable, Hashable, Sendable {
         /// The parameter's name. Required.
         public var name: String
@@ -628,6 +638,55 @@ public enum API {
         }
 
         private static let fieldNames: Set<String> = ["relation", "type"]
+    }
+
+    /// One fragment of a declaration as its language writes it.
+    public struct WrittenFragment: Codable, Hashable, Sendable {
+        /// Its text, never empty. Required.
+        public var text: String
+
+        /// The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`,
+        /// `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`,
+        /// `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer
+        /// prefixes it. Absent: none.
+        public var of: String?
+
+        /// What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a
+        /// `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's
+        /// `*`), or a `separator` between two siblings of its structure. Absent: other text.
+        public var kind: String?
+
+        /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+        public var unknownFields = JSONObject()
+
+        /// A `WrittenFragment` of these fields.
+        public init(text: String, of: String? = nil, kind: String? = nil) {
+            self.text = text
+            self.of = of
+            self.kind = kind
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: AnyCodingKey.self)
+            self.text = try container.decode(String.self, forKey: "text")
+            self.of = try container.decodeIfPresent(String.self, forKey: "of")
+            self.kind = try container.decodeIfPresent(String.self, forKey: "kind")
+            for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
+                unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: AnyCodingKey.self)
+            try container.encode(self.text, forKey: "text")
+            try container.encodeIfPresent(self.of, forKey: "of")
+            try container.encodeIfPresent(self.kind, forKey: "kind")
+            for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
+                try container.encode(value, forKey: AnyCodingKey(name))
+            }
+        }
+
+        private static let fieldNames: Set<String> = ["text", "of", "kind"]
     }
 
     /// A `export` entity, its `data` the record given.

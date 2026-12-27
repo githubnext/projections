@@ -172,6 +172,11 @@ public struct Repository: Codable, Hashable, Sendable {
     /// `git-objects` mode, where the Git tree is the list.
     public var files: FileList?
 
+    /// A copy of the revision's files with no links in it, for an extractor whose definition declares
+    /// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to
+    /// refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+    public var linkFree: LinkFreeCopy?
+
     /// Fields this release doesn't know, kept so that what is read is written back unchanged.
     public var unknownFields = JSONObject()
 
@@ -186,7 +191,8 @@ public struct Repository: Codable, Hashable, Sendable {
         scope: [String]? = nil,
         declaredScope: [String]? = nil,
         buildOutputs: [String]? = nil,
-        files: FileList? = nil
+        files: FileList? = nil,
+        linkFree: LinkFreeCopy? = nil
     ) {
         self.mode = mode
         self.root = root
@@ -198,6 +204,7 @@ public struct Repository: Codable, Hashable, Sendable {
         self.declaredScope = declaredScope
         self.buildOutputs = buildOutputs
         self.files = files
+        self.linkFree = linkFree
     }
 
     public init(from decoder: any Decoder) throws {
@@ -212,6 +219,7 @@ public struct Repository: Codable, Hashable, Sendable {
         self.declaredScope = try container.decodeIfPresent([String].self, forKey: "declaredScope")
         self.buildOutputs = try container.decodeIfPresent([String].self, forKey: "buildOutputs")
         self.files = try container.decodeIfPresent(FileList.self, forKey: "files")
+        self.linkFree = try container.decodeIfPresent(LinkFreeCopy.self, forKey: "linkFree")
         for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
             unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
         }
@@ -229,6 +237,7 @@ public struct Repository: Codable, Hashable, Sendable {
         try container.encodeIfPresent(self.declaredScope, forKey: "declaredScope")
         try container.encodeIfPresent(self.buildOutputs, forKey: "buildOutputs")
         try container.encodeIfPresent(self.files, forKey: "files")
+        try container.encodeIfPresent(self.linkFree, forKey: "linkFree")
         for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
             try container.encode(value, forKey: AnyCodingKey(name))
         }
@@ -245,6 +254,7 @@ public struct Repository: Codable, Hashable, Sendable {
         "declaredScope",
         "buildOutputs",
         "files",
+        "linkFree",
     ]
 }
 
@@ -370,6 +380,42 @@ public struct FileList: Codable, Hashable, Sendable {
     }
 
     private static let fieldNames: Set<String> = ["file"]
+}
+
+/// A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree`
+/// for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools
+/// still run in `root`. Absent otherwise, and in `git-objects` mode.
+public struct LinkFreeCopy: Codable, Hashable, Sendable {
+    /// A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and
+    /// `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every
+    /// symlink, junction, other reparse point and special file is left out. Required.
+    public var root: String
+
+    /// Fields this release doesn't know, kept so that what is read is written back unchanged.
+    public var unknownFields = JSONObject()
+
+    /// A `LinkFreeCopy` of these fields.
+    public init(root: String) {
+        self.root = root
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: AnyCodingKey.self)
+        self.root = try container.decode(String.self, forKey: "root")
+        for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
+            unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: AnyCodingKey.self)
+        try container.encode(self.root, forKey: "root")
+        for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
+            try container.encode(value, forKey: AnyCodingKey(name))
+        }
+    }
+
+    private static let fieldNames: Set<String> = ["root"]
 }
 
 /// Whether the run is trusted and may use the network.

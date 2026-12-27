@@ -19,6 +19,4 @@ orders | postgresql | orders / column shipping_tier: model "varchr(20)", databas
 orders | postgresql | orders / columns: model "id, customer_id, total_cents, status, created_at, notes, colum, refund, shipping_tier", database "id, customer_id, total_cents, status, created_at, notes, refund" | the fixture's misspelt types: PostgreSQL rejects the ADD COLUMNs, the model keeps the columns
 
 # Found in review, not yet fixed.
-cases/postgresql-foreign-key-keeps-its-index | postgresql | children / foreign key (parent_id) references parents (id): model "foreign key", database (none) | a foreign key depends on the index it bound to when declared (pg_constraint.conindid), so DROP CONSTRAINT parents_pkey CASCADE drops it; the model keeps it
-cases/postgresql-renamed-table-keeps-its-key-name | postgresql | guardians / primary key: model "id", database (none) | a renamed table's unnamed primary key keeps its old name (parents_pkey); the model looks for guardians_pkey and doesn't drop it
 cases/sqlite-nullable-primary-keys | sqlite | descending / column id / nullable: model "no", database "yes" | INTEGER PRIMARY KEY DESC isn't the rowid, so its column can hold NULL; the model calls a primary key's column not nullable

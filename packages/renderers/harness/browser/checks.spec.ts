@@ -49,10 +49,7 @@ const graphMovingShape = movingShape(
  * The scenarios whose switch between the Changes scope and All still jumps (`scope-switch`), each with what jumps and
  * why, until its renderer moves it. Merged into `knownIssues`.
  */
-const scopeJumps: Record<string, string> = {
-  'database/laravel-helpdesk':
-    "Switching scope, the schema's natural height changes and the stage centres it again at once: a whole table and its rows shift about 30 px in one frame while the schema's own move (useFrameMorph) carries them within it.",
-}
+const scopeJumps: Record<string, string> = {}
 
 /**
  * The scenarios whose switch between the Changes scope and All jumps in a single element (a key's marker, a constraint

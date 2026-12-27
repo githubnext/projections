@@ -11,6 +11,9 @@ import {
   useOpeningFloor,
   useStageHeightCap,
   useMassFolds,
+  keptViewStyle,
+  useHeldScale,
+  useKeptView,
   useStageZoom,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
@@ -31,7 +34,7 @@ import {GroupHeadings, GroupOutlines} from './groups-view.js'
 import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
-import {morphMs, morphSchemaFrame} from './morph.js'
+import {morphMs, morphPhase, morphSchemaFrame} from './morph.js'
 import {useNaturalHeight, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
 import {moveMs, moveFrames, openingOpacity} from './constants.js'
@@ -45,7 +48,7 @@ const moveFrameMs = moveMs / moveFrames
  * links glide to their new places, the links attached throughout. Another document, zoom, scrubbing and resizing
  * draw `frame` at once, as does everything under reduced motion. Also whether it's moving.
  */
-function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, reducedMotion: boolean): [SchemaFrame, boolean] {
+function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, reducedMotion: boolean): [SchemaFrame, boolean, number] {
   const drawn = useRef(frame)
   const [seen, setSeen] = useState({layout, document})
   // The move under way: the frame it starts from, how far it has gone (`mix`, of its time) and how long it takes.
@@ -84,7 +87,9 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
   useLayoutEffect(() => {
     drawn.current = shown
   })
-  return [shown, move !== undefined]
+  // How far the cards themselves have moved (`morphPhase`): the kept view moves the drawing on their clock.
+  const moved = move ? morphPhase(move.from, frame, move.mix).move : 1
+  return [shown, move !== undefined, moved]
 }
 
 /**
@@ -151,7 +156,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const provisional = useMemo(() => ({provisional: model}), [model])
   const document = shownDocument ?? provisional
   const target = union ? union.frame : transition!(progress)
-  const [frame, moving] = useFrameMorph(target, model, document, props.reducedMotion)
+  const [frame, moving, moved] = useFrameMorph(target, model, document, props.reducedMotion)
   const tagSource = union ?? transition!
   const admittedTags = useMemo(() => admittedTagIds(tagSource), [tagSource])
   // What it draws is the frame it settles on, not one it passes through on the way.
@@ -197,7 +202,29 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each comparison (tagSource) starts afresh
     [diff, tagSource, focus],
   )
-  const {zoom, scale} = useStageZoom(view, props.onAction, fit, {floor, start})
+  // A switch between Changes and All keeps the scale it drew while the schema moves to the new layout (the kit's
+  // `useHeldScale`), so the stage doesn't refit at every size the picture passes through: it moves as one.
+  const [drawnScale, setDrawnScale] = useState(0)
+  const hold = useHeldScale(props.scope ? 'changes' : 'all', drawnScale, fit, {switching: false, moving})
+  const {zoom, scale, keep} = useStageZoom(view, props.onAction, fit, {floor, start, ...(hold ? {hold} : {})})
+  if (drawnScale !== scale) setDrawnScale(scale)
+  // The card in view stays where it is on screen across the switch while the rest move around it (the kit's
+  // `useKeptView`): the stage scrolls to the new layout as it lands, and the drawing is drawn back where it was, by
+  // what the cards have yet to move.
+  const canvas = useRef<HTMLDivElement>(null)
+  const camera = useKeptView(
+    view,
+    canvas,
+    {
+      switching: false,
+      laidScope: props.scope ? 'changes' : 'all',
+      morphing: moving,
+      reducedMotion: props.reducedMotion,
+      cards: 'data-entity-id',
+    },
+    keep,
+  )
+  const kept = keptViewStyle(camera.offset, {moving, mix: moved})
   // A content-sized host gets the schema's own height; zoomed in, the height it is drawn at, up to the room the host
   // allows (its stage-max-height, else the protocol's maximum), so the stage grows into the page before it pans.
   const cap = useStageHeightCap()
@@ -241,7 +268,7 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
           )}
           {/* Kept while a step has no tables, so the framing never changes while scrubbing. */}
           {frame.height > 0 && (
-            <div className="database-canvas" style={{width: frame.width, height: frame.height}}>
+            <div className="database-canvas" ref={canvas} style={{width: frame.width, height: frame.height, ...kept}}>
               <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
               <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
                 {frame.links.map((link, index) => (

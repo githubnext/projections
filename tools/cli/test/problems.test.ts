@@ -36,6 +36,25 @@ test('MSBuild, C# compiler and dotnet format diagnostics, each once', () => {
   ])
 })
 
+test("Swift's compiler errors, Swift Testing's issues and a fatal error, located in the package", () => {
+  const output = [
+    '/repo/sdk-swift/Sources/A.swift:12:5: error: cannot find x in scope',
+    '◇ Test listsFiles() started.',
+    '✘ Test listsFiles() recorded an issue at SubjectTests.swift:22:9: Expectation failed: (files → []) == ["a"]',
+    'ProjectionsExtractor/Request.swift:80: Fatal error: Unexpectedly found nil while unwrapping an Optional value',
+    '✘ Test run with 47 tests failed after 1.2 seconds with 1 issue.',
+  ].join('\n')
+  assert.deepEqual(parseProblems(output, root, 'sdk-swift'), [
+    {file: 'sdk-swift/Sources/A.swift', line: 12, message: 'error: cannot find x in scope'},
+    {file: 'sdk-swift/SubjectTests.swift', line: 22, message: 'listsFiles(): Expectation failed: (files → []) == ["a"]'},
+    {
+      file: 'sdk-swift/ProjectionsExtractor/Request.swift',
+      line: 80,
+      message: 'Fatal error: Unexpectedly found nil while unwrapping an Optional value',
+    },
+  ])
+})
+
 test('ESLint stylish output', () => {
   const output =
     "/repo/renderers/graph/src/x.ts\n  3:9  error  Expected '===' and instead saw '=='  eqeqeq\n\n✖ 1 problem (1 error, 0 warnings)\n"

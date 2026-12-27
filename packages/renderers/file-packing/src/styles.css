@@ -102,14 +102,14 @@
 }
 /*
  * Text that crosses a folder's outline is knocked out of it: a name along the outline in the ground's color, and the
- * status in the band at the folder's foot, which runs over its change ring, in the folder's own fill.
+ * status in the band at the folder's foot, which runs over its change ring, in the folder's own fill. The kit's
+ * `HaloText` draws that halo under every letter, then the letters.
  */
 .fp-folder-label:is([data-arc='top'], [data-arc='bottom']),
 [data-folder] > :is(.fp-status, .fp-glyph) {
   stroke: var(--fp-ground);
   stroke-width: calc(var(--stroke) * 3);
   stroke-linejoin: round;
-  paint-order: stroke;
 }
 [data-folder] > :is(.fp-status, .fp-glyph) {
   stroke: var(--fp-folder);

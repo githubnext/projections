@@ -1,7 +1,7 @@
 // A changed circle's status: a line of its change's icon and word, or of what changed in it, or its icon alone.
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {isDrawn, statusIcons, statusLine, statusParts, type StatusPart} from '@githubnext/projections-renderer-kit'
-import {SvgIcon, useHeldPane} from '@githubnext/projections-renderer-kit/react'
+import {HaloText, SvgIcon, useHeldPane} from '@githubnext/projections-renderer-kit/react'
 import {changedValueOf, statusOf} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
 import {changeText, lineStatus, type ChangePart, type ValueChangePart} from './changes.js'
@@ -71,6 +71,8 @@ interface StatusLook {
   className: string
   /** It names the item whose status it is (`statusOf`): a line does; an icon alone, which has no words, doesn't. */
   named: boolean
+  /** Its words are knocked out of what they cross (a folder's, at its foot), on a halo under every letter (`HaloText`). */
+  halo: boolean
 }
 
 /**
@@ -78,7 +80,7 @@ interface StatusLook {
  * laid out at their measured length, estimated (`statusAdvance`) until measured, so the row is centred exactly.
  */
 function StatusRow({pieces, look}: {pieces: readonly StatusPiece[]; look: StatusLook}) {
-  const {id, y, font, emphasis, onFill, marks, className, named} = look
+  const {id, y, font, emphasis, onFill, marks, className, named, halo} = look
   const texts = useRef<(SVGTextElement | null)[]>([])
   const [measured, setMeasured] = useState<readonly number[]>([])
   // Measured after each layout, before paint: kept unless a length changed, so it settles at once.
@@ -113,7 +115,18 @@ function StatusRow({pieces, look}: {pieces: readonly StatusPiece[]; look: Status
             {...(drawsIcon ? {className: `pk-status-part ${part.status}`, 'data-change-status': part.status} : {})}
           >
             {drawsIcon && <SvgIcon name={part.icon} variant={statusIcon.variant} x={start} y={-icon / 2} size={icon} />}
-            {text && (
+            {text && halo && (
+              <HaloText
+                ref={element => {
+                  texts.current[index] = element
+                }}
+                x={start + (drawsIcon ? icon + gap : 0)}
+                dominantBaseline="central"
+              >
+                {content}
+              </HaloText>
+            )}
+            {text && !halo && (
               <text
                 ref={element => {
                   texts.current[index] = element
@@ -153,8 +166,9 @@ export function changePiece(id: string, modified: StatusPart, change: ChangePart
 
 /**
  * A change's status as one centred line, for a circle's reserved status band: one icon and one string (`Added`,
- * `Renamed and modified`: its parts joined, decision 0076), or for a modified item what changed in it (`61 → 70 lines`), which states the change, so without an icon, marked as that
- * item's change (the SDK's `changedValueOf`). The line names the item whose status it is (`statusOf`), as it is drawn
+ * `Renamed and modified`: its parts joined, decision 0076), or for a modified item what changed in it
+ * (`61 → 70 lines`), which states the change, so without an icon, marked as that item's change (the SDK's
+ * `changedValueOf`). The line names the item whose status it is (`statusOf`), as it is drawn
  * apart from its circle.
  */
 export function StatusLine({
@@ -166,6 +180,7 @@ export function StatusLine({
   font,
   onFill,
   marks,
+  halo = false,
 }: {
   id: string
   row: Circle['row']
@@ -175,6 +190,8 @@ export function StatusLine({
   font: number
   onFill: boolean
   marks: Readonly<Record<string, string>>
+  /** A folder's line, knocked out of the outline and change ring it crosses (see `StatusLook`). */
+  halo?: boolean
 }) {
   const pane = useHeldPane()
   const parts = isDrawn(emphasis) ? statusParts(row) : []
@@ -184,7 +201,7 @@ export function StatusLine({
     ...(head ? [{part: head, icon: true, text: head.label, words: head.label}] : []),
     ...(modified ? changes.flatMap(change => changePiece(id, modified, change, pane)) : []),
   ]
-  return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-status', named: true}} />
+  return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-status', named: true, halo}} />
 }
 
 /** A change's one icon alone (its status line's, `statusLine`, bare), for a circle too small for that line. */
@@ -208,5 +225,5 @@ export function StatusGlyph({
   const line = isDrawn(emphasis) ? statusLine(statusParts(row)) : undefined
   if (!line) return null
   const pieces: StatusPiece[] = [{part: line, icon: true, text: ''}]
-  return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-glyph', named: false}} />
+  return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-glyph', named: false, halo: false}} />
 }

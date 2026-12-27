@@ -2,7 +2,7 @@ import {memo, useEffect, useId, useMemo, type CSSProperties, type KeyboardEvent}
 import {classifyChange, isDrawn, otherToken} from '@githubnext/projections-renderer-kit'
 import {categoryOf, identifier} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Circle} from './transition.js'
-import {plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
+import {HaloText, plainBorderProps, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {flagLimit, flagDotMetrics, leavingArcPrefix, offsetRing, removedGhostFade, ringClearance} from './constants.js'
 import {fillInset, gapRing, ringRoom} from './ring.js'
 import type {ChangePart} from './changes.js'
@@ -256,7 +256,7 @@ export const Circles = memo(
                               d={`M ${-r} 0 A ${r} ${r} 0 0 ${arc === 'bottom' ? 0 : 1} ${r} 0`}
                             />
                           </defs>
-                          <text className="fp-label fp-folder-label" data-arc={arc} dominantBaseline="central" {...identifier}>
+                          <HaloText className="fp-label fp-folder-label" data-arc={arc} dominantBaseline="central" {...identifier}>
                             {/* WebKit doesn't inherit dominant-baseline into a textPath: without its own, the name sits above the outline. */}
                             <textPath
                               href={`#${arcIds.get(id) ?? leavingArc(drawing, places.get(id) ?? 0)}`}
@@ -266,7 +266,7 @@ export const Circles = memo(
                             >
                               {text}
                             </textPath>
-                          </text>
+                          </HaloText>
                         </>
                       ) : (
                         <text
@@ -291,6 +291,7 @@ export const Circles = memo(
                         font={font}
                         onFill={onFill}
                         marks={statusMarks}
+                        halo={folder}
                       />
                     )}
                     {status === 'glyph' && (

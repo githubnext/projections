@@ -64,6 +64,11 @@ exclude:
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/**'
     - 'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/**'
     - 'packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/Generated/**'
+    - 'packages/extractors/sdk-elixir/lib/projections/contract.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/messages.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/token_weights.ex'
+    - 'packages/extractors/sdk-elixir/lib/projections/schema/**'
+    - 'packages/extractors/sdk-elixir/lib/projections/domains/**'
     - 'packages/extractors/sdk-php/src/Contract.php'
     - 'packages/extractors/sdk-php/src/Messages.php'
     - 'packages/extractors/sdk-php/src/TokenWeights.php'
@@ -253,6 +258,18 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 487
+  docs/contracts/extractors.md:
+    kind: declarative
+    reason: "The SDK concept table sdkgen generates: each concept is one Markdown table row, with a cell for every extractor SDK, and a table row can't wrap."
+    metrics:
+      filesystem.longest_line:
+        max: 423
+  packages/schemas/src/sdk-concepts.ts:
+    kind: declarative
+    reason: "The SDK concept table's source: one row per concept with a cell for every extractor SDK, which docs/contracts/extractors.md and the SDK contract are generated from. A row reads best whole, beside its concept."
+    metrics:
+      scc.code_lines:
+        max: 501
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."

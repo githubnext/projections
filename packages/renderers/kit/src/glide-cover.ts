@@ -117,10 +117,13 @@ const covers = (band: Band | undefined, height: number) =>
 /**
  * What of `block` each of a glide's frames (`mixes`, 0 to 1 through the change, in order) shows when the blocks moving
  * past it (`movers`) are drawn over it, as stretches along its height, CSS px from its top. One that `arrives` shows
- * none of what any of them passes over from that frame on (to where it lands), so it is revealed as they leave its place
- * for good; one that leaves shows none of what any of them has passed over by then (since where it started), so it is
- * wiped where they have been. Either way no frame draws it under one, an arrival shows no less in each frame than in
- * the one before (a departure no more), and a departure played backwards draws an arrival's frames.
+ * none of what any of them passes over from the frame before on (to where it lands), so it is revealed as they leave its
+ * place for good; one that leaves shows none of what any of them has passed over by the frame after (since where it
+ * started), so it is wiped where they have been. Reaching a frame further than the frame itself makes each frame hide
+ * what is covered anywhere between it and the next, so a player interpolating between two never shows what a mover is
+ * over then, even where it slides off the block across. The first and last frames hide only what is covered then, so
+ * the block starts and lands as it is drawn. An arrival shows no less in each frame than in the one before (a
+ * departure no more), and a departure played backwards draws an arrival's frames.
  *
  * The stretches reach as far past its top and foot as any of the movers that pass over it go (and a px more), so each
  * edge between what it shows and what it hides is a mover's, even where the mover is beyond the block: a player
@@ -135,43 +138,27 @@ export function shownBands(
 ): Band[][] | undefined {
   const height = block.box.height
   const [first = 0, last = 1] = [mixes[0], mixes.at(-1)]
-  // For each mover that passes over it, where it is as the change starts and lands, and what it passes over between each
-  // frame and the next.
-  const passing = movers.flatMap(mover => {
-    const swept = mixes.slice(0, -1).map((mix, index) => sweptBand(block, mover, mix, mixes[index + 1] ?? last))
-    if (!swept.some(band => covers(band, height))) return []
-    return [{start: sweptBand(block, mover, first, first), end: sweptBand(block, mover, last, last), swept}]
-  })
+  const end = mixes.length - 1
+  // Each mover that passes over it between some frame and the next.
+  const passing = movers.filter(mover =>
+    mixes.slice(0, -1).some((mix, index) => covers(sweptBand(block, mover, mix, mixes[index + 1] ?? last), height)),
+  )
   if (!passing.length) return undefined
-  const hiddenAt = (index: number): Band[] =>
-    passing.flatMap(({start, end, swept}) => {
-      const bands = arrives ? [...swept.slice(index), end] : [start, ...swept.slice(0, index)]
-      return bands.filter(band => band !== undefined)
+  // What a mover covers from the frame before `index` to where it lands, or from where it starts to the frame after: on
+  // its straight path past the block, all of it is one stretch.
+  const hiddenAt = (index: number): Band[] => {
+    const [from, to] = arrives
+      ? [mixes[index === end ? end : Math.max(0, index - 1)] ?? last, last]
+      : [first, mixes[index === 0 ? 0 : Math.min(end, index + 1)] ?? first]
+    return passing.flatMap(mover => {
+      const band = sweptBand(block, mover, from, to)
+      return band ? [band] : []
     })
+  }
   const hidden = mixes.map((_, index) => hiddenAt(index))
   // A fold, not a spread: a long table's rows pass over many blocks, and the bands would outnumber a call's arguments.
   const reach = hidden.flat().reduce((most, [top, bottom]) => Math.max(most, -top, bottom - height), 0) + 1
   return hidden.map(bands => rest(-reach, height + reach, bands))
-}
-
-/**
- * Where a stretch a frame doesn't show (`frames[index]` undefined, one hidden between two movers that meet) is drawn as
- * nothing, so a player interpolating between frames shrinks it into, or grows it out of, the edge that stays: the
- * nearest frame's that shows it (a later one, at the same distance), at whichever of its edges moves less toward the
- * frame beyond it, or its middle when there is none.
- */
-function collapsed(frames: readonly (Band | undefined)[], index: number, height: number): Band {
-  for (let distance = 1; distance < frames.length; distance++) {
-    const step = frames[index + distance] ? 1 : -1
-    const near = frames[index + step * distance]
-    if (!near) continue
-    const beyond = frames[index + step * (distance + 1)]
-    const [top, bottom] = near
-    if (!beyond) return [(top + bottom) / 2, (top + bottom) / 2]
-    if (Math.abs(beyond[0] - top) <= Math.abs(beyond[1] - bottom)) return [top, top]
-    return [bottom, bottom]
-  }
-  return [height, height]
 }
 
 /**
@@ -187,34 +174,45 @@ export function denseMixes(mixes: readonly number[], steps: number): number[] {
   return last === undefined ? dense : [...dense, last]
 }
 
+/** One keyframe of a clip: at which of a glide's frames (`shownBands`), and the `clip-path` drawn there. */
+export interface BandClip {
+  /** The frame's index: two keyframes at the same frame switch from one clip to the other there. */
+  frame: number
+  clipPath: string
+}
+
+/** Whether a player may interpolate between two frames' stretches: as many, each sharing some of the other's place. */
+const alike = (a: readonly Band[], b: readonly Band[]) =>
+  a.length === b.length &&
+  a.every((band, index) => {
+    const other = b[index]
+    return other !== undefined && band[0] <= other[1] && other[0] <= band[1]
+  })
+
 /**
- * A `clip-path` for each frame that draws only `shown` of a block (`shownBands`) `height` CSS px tall, all with as many
- * points, so a player interpolates each frame's into the next: each stretch a rectangle as wide as the block and as far
- * again either side (`glideCoverOutsideShare`), so what it draws past its sides stays, and a stretch a frame doesn't
- * show drawn as nothing, where it grows from or shrinks to (`collapsed`).
+ * The `clip-path` keyframes that draw only `shown` of a block (`shownBands`) `height` CSS px tall: each stretch a
+ * rectangle as wide as the block and as far again either side (`glideCoverOutsideShare`), so what it draws past its
+ * sides stays. A player interpolates between two frames whose stretches are alike, moving each edge with the mover it
+ * follows; where they aren't (two movers' stretches meet, or one starts or stops covering it), the earlier frame's clip
+ * is held to the later frame and then replaced there, since each frame hides all that is covered until the next.
  */
-export function bandClips(shown: readonly (readonly Band[])[], height: number): string[] {
-  const count = Math.max(1, ...shown.map(bands => bands.length))
+export function bandClips(shown: readonly (readonly Band[])[], height: number): BandClip[] {
   const left = `${-glideCoverOutsideShare * percentWhole}%`
   const right = `${(1 + glideCoverOutsideShare) * percentWhole}%`
   const share = (px: number) => `${height > 0 ? (px / height) * percentWhole : 0}%`
-  // Each stretch across the frames, the first and last kept as such (a frame's outermost stretches reach past the block,
-  // `shownBands`), drawn as nothing where a frame shows fewer.
-  const slotted = shown.map(bands =>
-    bands.length < 2 ? [...bands] : [...bands.slice(0, -1), ...Array.from({length: count - bands.length}, () => undefined), bands.at(-1)],
-  )
-  const slots = Array.from({length: count}, (_, slot) => {
-    const frames = slotted.map(bands => bands[slot])
-    return frames.map((band, index) => band ?? collapsed(frames, index, height))
-  })
-  return shown.map((_, index) => {
-    const padded = slots.map(frames => frames[index] ?? ([height, height] as const))
-    const points = padded.flatMap(([top, bottom]) => [
+  const polygon = (bands: readonly Band[]) => {
+    const drawn: readonly Band[] = bands.length ? bands : [[height, height]]
+    const points = drawn.flatMap(([top, bottom]) => [
       `${left} ${share(top)}`,
       `${right} ${share(top)}`,
       `${right} ${share(bottom)}`,
       `${left} ${share(bottom)}`,
     ])
     return `polygon(${points.join(', ')})`
+  }
+  return shown.flatMap((bands, frame) => {
+    const previous = shown[frame - 1]
+    const held = previous && !alike(previous, bands) ? [{frame, clipPath: polygon(previous)}] : []
+    return [...held, {frame, clipPath: polygon(bands)}]
   })
 }

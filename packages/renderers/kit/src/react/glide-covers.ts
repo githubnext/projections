@@ -1,9 +1,9 @@
 // What of a block that arrives or leaves the page glide draws while the blocks both views draw slide past it
 // (`shownBands`): only what none of them passes over, so their text never runs through each other.
 import type {Point} from '../edge-arrows.js'
-import type {GlideItem, GlideStep} from '../scope-glide.js'
-import {bandClips, denseMixes, glideStarts, shownBands, type GlidePath} from '../glide-cover.js'
-import {glideCoverSteps} from '../constants/glide-cover.js'
+import type {GlideBox, GlideItem, GlideStep} from '../scope-glide.js'
+import {bandClips, denseMixes, glideStarts, shownBands, type BandClip, type GlidePath} from '../glide-cover.js'
+import {glideCoverSlackPx, glideCoverSteps} from '../constants/glide-cover.js'
 import {glideLeastMovePx} from '../constants.js'
 
 /**
@@ -14,7 +14,10 @@ export interface Mover {
   key: Element
   /** The block that carries it. */
   carrier: Element | undefined
-  /** Whether it moves exactly as its carrier does, so its carrier's box stands for it wherever the carrier is a mover. */
+  /**
+   * Whether it moves exactly as its carrier does and lies inside it, so its carrier's box stands for it wherever the
+   * carrier is a mover.
+   */
   rigid: boolean
   path: GlidePath
 }
@@ -30,17 +33,30 @@ function drawn(element: Element): boolean {
 /** Whether `element` already clips itself, which a clip of the glide's would replace. */
 export const clipsItself = (element: Element) => getComputedStyle(element).clipPath !== 'none'
 
+/** Whether `inner` lies inside `outer`, give or take the glide's slack. */
+const within = (inner: GlideBox, outer: GlideBox) =>
+  inner.x >= outer.x - glideCoverSlackPx &&
+  inner.y >= outer.y - glideCoverSlackPx &&
+  inner.x + inner.width <= outer.x + outer.width + glideCoverSlackPx &&
+  inner.y + inner.height <= outer.y + outer.height + glideCoverSlackPx
+
 /** The blocks of a glide (`items`) both views draw that are drawn, with each one's path on screen. */
 export function glideMovers(items: readonly GlideItem<Element>[]): Mover[] {
   const starts = glideStarts(items)
   const movers: Mover[] = []
-  const listed = new Set<Element>()
+  const listed = new Map<Element, GlideItem<Element>>()
   for (const item of items) {
     const start = starts.get(item.key)
     if (!item.was || item.own || !start || !item.now.width || !item.now.height || !drawn(item.key)) continue
-    const carried = item.parent === undefined || !listed.has(item.parent) ? undefined : starts.get(item.parent)
-    const rigid = carried !== undefined && !travels({x: start.x - carried.x, y: start.y - carried.y})
-    listed.add(item.key)
+    const carrier = item.parent === undefined ? undefined : listed.get(item.parent)
+    const carried = carrier && starts.get(carrier.key)
+    // Its carrier stands for it only if it moves as the carrier does and stays inside it, never drawn past it.
+    const rigid =
+      carried !== undefined &&
+      carrier !== undefined &&
+      !travels({x: start.x - carried.x, y: start.y - carried.y}) &&
+      within(item.now, carrier.now)
+    listed.set(item.key, item)
     movers.push({key: item.key, carrier: item.parent, rigid, path: {box: item.now, offset: start}})
   }
   return movers
@@ -56,8 +72,8 @@ function reach(path: GlidePath, axis: 'x' | 'y'): [number, number] {
 const meet = (a: [number, number], b: [number, number]) => a[0] < b[1] && b[0] < a[1]
 
 /**
- * The `clip-path` of each of a glide's frames (`mixes`) for a block on `path` that `arrives` or leaves, so it shows only
- * what no mover passes over (`shownBands`); undefined when none does. `nested` says whether an element holds the block
+ * The `clip-path` keyframes over a glide's frames (`mixes`) for a block on `path` that `arrives` or leaves, so it shows
+ * only what no mover passes over (`shownBands`, `bandClips`); undefined when none does. `nested` says whether an element holds the block
  * or is held by it: those move with it rather than past it. A mover that moves only as its carrier does is the
  * carrier's, unless the carrier holds the block. One that stays covers it where the block moves past it (with the block
  * it sits in, say, as the page keeps the reader's row where it was), or where it is drawn larger than it was.
@@ -68,7 +84,7 @@ export function coverClips(
   mixes: readonly number[],
   arrives: boolean,
   nested: (element: Element) => boolean,
-): string[] | undefined {
+): BandClip[] | undefined {
   const [across, down] = [reach(path, 'x'), reach(path, 'y')]
   const passing = movers.flatMap(mover => {
     if (!meet(across, reach(mover.path, 'x')) || !meet(down, reach(mover.path, 'y')) || nested(mover.key)) return []
@@ -92,8 +108,9 @@ export function coverKeyframes(
   arrives: boolean,
   nested: (element: Element) => boolean,
 ): Keyframe[] | undefined {
-  const clips = coverClips(movers, path, denseMixes(mixes, glideCoverSteps), arrives, nested)
-  return clips?.map((clipPath, index) => ({offset: index / Math.max(1, clips.length - 1), clipPath}))
+  const dense = denseMixes(mixes, glideCoverSteps)
+  const last = Math.max(1, dense.length - 1)
+  return coverClips(movers, path, dense, arrives, nested)?.map(({frame, clipPath}) => ({offset: frame / last, clipPath}))
 }
 
 /**

@@ -51,6 +51,8 @@ module GitHubNext
           held = [File.open(root, File::RDONLY)]
           segments[...-1].each do |segment|
             held << beneath(held.last, segment, path)
+            # Only the directory just opened is needed for the next name: one descriptor at a time, however deep.
+            held.shift.close
             raise IOError, "Cannot open #{path}: #{segment} is not a directory" unless held.last.stat.directory?
           end
           file = beneath(held.last, segments.last, path)

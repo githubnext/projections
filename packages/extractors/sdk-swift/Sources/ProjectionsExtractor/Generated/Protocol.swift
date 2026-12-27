@@ -610,6 +610,12 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// Data about the extraction as a whole.
     public var metadata: JSONObject?
 
+    /// The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies
+    /// it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these
+    /// claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor
+    /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
+    public var correspondence: [String: [String]]?
+
     /// Fields this release doesn't know, kept so that what is read is written back unchanged.
     public var unknownFields = JSONObject()
 
@@ -624,7 +630,8 @@ public struct Extraction: Codable, Hashable, Sendable {
         presentation: [Presentation]? = nil,
         missingInputs: [String]? = nil,
         presence: Presence? = nil,
-        metadata: JSONObject? = nil
+        metadata: JSONObject? = nil,
+        correspondence: [String: [String]]? = nil
     ) {
         self.protocolVersion = protocolVersion
         self.schema = schema
@@ -636,6 +643,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.missingInputs = missingInputs
         self.presence = presence
         self.metadata = metadata
+        self.correspondence = correspondence
     }
 
     public init(from decoder: any Decoder) throws {
@@ -650,6 +658,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.missingInputs = try container.decodeIfPresent([String].self, forKey: "missingInputs")
         self.presence = try container.decodeIfPresent(Presence.self, forKey: "presence")
         self.metadata = try container.decodeIfPresent(JSONObject.self, forKey: "metadata")
+        self.correspondence = try container.decodeIfPresent([String: [String]].self, forKey: "correspondence")
         for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
             unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
         }
@@ -667,6 +676,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         try container.encodeIfPresent(self.missingInputs, forKey: "missingInputs")
         try container.encodeIfPresent(self.presence, forKey: "presence")
         try container.encodeIfPresent(self.metadata, forKey: "metadata")
+        try container.encodeIfPresent(self.correspondence, forKey: "correspondence")
         for (name, value) in unknownFields where !Self.fieldNames.contains(name) {
             try container.encode(value, forKey: AnyCodingKey(name))
         }
@@ -683,6 +693,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         "missingInputs",
         "presence",
         "metadata",
+        "correspondence",
     ]
 }
 

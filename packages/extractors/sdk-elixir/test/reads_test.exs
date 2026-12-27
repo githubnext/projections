@@ -163,5 +163,25 @@ defmodule Projections.ReadsTest do
     assert_raise ExtractorInputError, ~r/Cannot open/, fn ->
       Request.read_file!(request, "gone.txt")
     end
+
+    # A corrupt object (its header claims more bytes than it holds, so the batch stops mid-read) is an error the read
+    # returns; the reader goes on to read the next with another batch.
+    Application.put_env(:githubnext_projections, :git_idle_milliseconds, 200)
+    on_exit(fn -> Application.delete_env(:githubnext_projections, :git_idle_milliseconds) end)
+    {blob, 0} = System.cmd("git", ["rev-parse", "#{String.trim(tree)}:big.txt"], cd: root)
+    blob = String.trim(blob)
+
+    object =
+      Path.join([root, ".git", "objects", binary_part(blob, 0, 2), binary_part(blob, 2, 38)])
+
+    File.chmod!(object, 0o644)
+    File.write!(object, :zlib.compress("blob 99" <> <<0>> <> "abc"))
+    corrupt = request(root, objects)
+
+    assert {:error, %ExtractorInputError{message: message}} =
+             Request.read_file(corrupt, "big.txt")
+
+    assert message =~ "Cannot read extractor input big.txt: git wrote nothing for 200 ms"
+    assert Request.read_text!(corrupt, "src/a.txt") == "from the tree"
   end
 end

@@ -30,6 +30,10 @@ defmodule Projections.GeneratedValuesTest do
     assert_raise ArgumentError, ~r/A basis has 1 to 16 parts, not 0/, fn -> Basis.new(%{}) end
     assert_raise ArgumentError, ~r/Basis part "1x"/, fn -> Basis.new(%{"1x" => "a"}) end
 
+    assert_raise ArgumentError, ~r/names a part twice/, fn ->
+      Basis.new(%{:source => "one", "source" => "two"})
+    end
+
     generations = %Generations{values: %{{"/data/summary", Basis.digest(basis)} => "stored"}}
     assert Generations.generate(generations, "/data/summary", basis, fn -> "new" end) == "stored"
     assert Generations.generate(generations, "/data/other", basis, fn -> "new" end) == "new"

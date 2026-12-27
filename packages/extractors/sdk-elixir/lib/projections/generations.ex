@@ -27,28 +27,38 @@ defmodule Projections.Basis do
             Words.say(:basis_part_count, maxBasisParts: Contract.max_basis_parts(), count: count)
     end
 
-    Map.new(parts, fn {name, value} ->
-      name = if is_atom(name), do: Atom.to_string(name), else: name
+    basis = Map.new(parts, fn {name, value} -> part(name, value, verbatim) end)
 
-      unless is_binary(name) and name =~ ~r/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/ do
-        raise ArgumentError, Words.say(:basis_part_name, name: Words.quoted(name))
-      end
+    if map_size(basis) < count do
+      raise ArgumentError,
+            "The basis names a part twice, as a string and an atom: #{inspect(Map.keys(parts))}"
+    end
 
-      cond do
-        name not in verbatim ->
-          {name, sha256(if is_binary(value), do: value, else: CanonicalJSON.encode!(value))}
+    basis
+  end
 
-        is_binary(value) and value != "" and byte_size(value) <= Contract.max_basis_part_bytes() ->
-          {name, value}
+  # A part of the basis: its name, and its value hashed or, for a verbatim part, as it is.
+  defp part(name, value, verbatim) do
+    name = if is_atom(name), do: Atom.to_string(name), else: name
 
-        true ->
-          raise ArgumentError,
-                Words.say(:basis_verbatim_part,
-                  name: name,
-                  maxBasisPartBytes: Contract.max_basis_part_bytes()
-                )
-      end
-    end)
+    unless is_binary(name) and name =~ ~r/\A[A-Za-z][A-Za-z0-9_-]{0,63}\z/ do
+      raise ArgumentError, Words.say(:basis_part_name, name: Words.quoted(name))
+    end
+
+    cond do
+      name not in verbatim ->
+        {name, sha256(if is_binary(value), do: value, else: CanonicalJSON.encode!(value))}
+
+      is_binary(value) and value != "" and byte_size(value) <= Contract.max_basis_part_bytes() ->
+        {name, value}
+
+      true ->
+        raise ArgumentError,
+              Words.say(:basis_verbatim_part,
+                name: name,
+                maxBasisPartBytes: Contract.max_basis_part_bytes()
+              )
+    end
   end
 
   @doc "A basis's digest: `sha256:` over its canonical JSON."

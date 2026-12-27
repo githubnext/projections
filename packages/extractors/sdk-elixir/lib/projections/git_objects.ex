@@ -13,6 +13,9 @@ defmodule Projections.GitObjects do
   @symlink "120000"
   # How long a read may wait for Git.
   @timeout :infinity
+  # How long the batch may write nothing in the middle of a blob before the read gives up on it, in milliseconds: a
+  # corrupt object can leave `git cat-file --batch` short of the bytes its header promised, waiting for its next line.
+  @idle_milliseconds 60_000
 
   @doc false
   # A reader of the tree `tree` in the Git directory `directory`, its files listed, that lives as long as `owner`, the
@@ -120,16 +123,45 @@ defmodule Projections.GitObjects do
         {:reply, {:error, "Not a regular file: #{relative}"}, state}
 
       {:ok, {_mode, blob}} ->
-        state = started(state)
-
-        case blob(state.port, blob, max_bytes, state.tree) do
-          {:ok, data} ->
-            {:reply, {:ok, data}, state}
-
-          {:error, why} ->
-            {:reply, {:error, "Cannot read extractor input #{relative}: #{why}"}, state}
-        end
+        read_blob(state, relative, blob, max_bytes)
     end
+  end
+
+  # The reply to a read of `blob`: Git that can't start, or a batch that ends mid-read (a corrupt object, say), is an
+  # error the read returns, never one that ends the reader; the next read starts another batch.
+  defp read_blob(state, relative, blob, max_bytes) do
+    state = started(state)
+
+    try do
+      case blob(state.port, blob, max_bytes, state.tree) do
+        {:ok, data} ->
+          {:reply, {:ok, data}, state}
+
+        {:error, why} ->
+          {:reply, {:error, "Cannot read extractor input #{relative}: #{why}"}, state}
+      end
+    rescue
+      error in RuntimeError ->
+        {:reply, {:error, "Cannot read extractor input #{relative}: #{Exception.message(error)}"},
+         closed(state)}
+    end
+  rescue
+    error in [RuntimeError, ErlangError] ->
+      {:reply, {:error, "Cannot read extractor input #{relative}: #{Exception.message(error)}"},
+       state}
+  end
+
+  # The state with its batch closed, if it still runs.
+  defp closed(%{port: nil} = state), do: state
+
+  defp closed(state) do
+    try do
+      Port.close(state.port)
+    rescue
+      ArgumentError -> :ok
+    end
+
+    %{state | port: nil}
   end
 
   @impl true
@@ -214,9 +246,14 @@ defmodule Projections.GitObjects do
   defp skip(port, held, count), do: skip(port, held + byte_size(receive_data(port)), count)
 
   defp receive_data(port) do
+    idle =
+      Application.get_env(:githubnext_projections, :git_idle_milliseconds, @idle_milliseconds)
+
     receive do
       {^port, {:data, data}} -> data
       {^port, {:exit_status, status}} -> raise "git exited with exit code #{status}"
+    after
+      idle -> raise "git wrote nothing for #{idle} ms in the middle of an object"
     end
   end
 end

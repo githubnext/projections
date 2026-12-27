@@ -50,8 +50,7 @@ keywords:
   - CI machines
   - dev boxes
 paths:
-  - packages/extractors/README.md
-  - "packages/extractors/sdk-*/**"
+  - "packages/extractors/**"
   - ".built-ins/extractors/**"
   - "docs/builtins/extractors/**"
   - docs/guides/contribute-a-built-in-extractor.md

@@ -39,11 +39,16 @@ module GitHubNext
               found = by_id[item["id"]]
               raise PreservationError, Messages.say(:extension_lost_item, id: item["id"]) unless found
               next if canonical(item) == canonical(found)
-              next if equivalent && equivalent.call(Json.plain(item), Json.plain(found)) == true
+              next if equivalent && equivalent.call(copied(item), copied(found)) == true
 
               raise PreservationError, Messages.say(:extension_changed_item, id: item["id"])
             end
           end
+        end
+
+        # `value` copied, its strings too, so a block given it can change nothing the checks hold.
+        def copied(value)
+          Json.parse(Json.generate(value))
         end
 
         def malformed(where)

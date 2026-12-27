@@ -253,6 +253,8 @@
   align-items: baseline;
   direction: ltr;
   text-align: left;
+  /* Each part cuts itself, with its own ellipsis: the button only holds them. */
+  text-overflow: clip;
 }
 .api-leaf-name[data-projections-cut='density'] > :is(.api-leaf, .api-container) {
   min-width: 0;

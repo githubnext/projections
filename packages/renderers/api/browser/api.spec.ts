@@ -723,6 +723,8 @@ test("a compact name sets the declaration's own name apart after what contains i
     inCell: true,
     lines: 1,
   })
+  // Cut at its start inside its own box, what contains it is never drawn before the button's start either.
+  expect(await renderer.measure('clipping')).toEqual([])
   // Stacked under its name in a narrow frame, the row has room: it wraps, nothing cut.
   await page.setViewportSize({width: 390, height: 900})
   await expect(button).not.toHaveAttribute('data-projections-cut')

@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
-import {stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {presentationFields, stripeAttribute, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
 import {
@@ -252,6 +252,8 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
   const breakingOnly = Boolean(compatibility && controls.breakingOnly === true)
   // Each declaration's section (Routes, the other declarations, Security schemes), by its outermost container's kind.
   const sections = useMemo(() => ({before: declarationSections(model.before), after: declarationSections(model.after)}), [model])
+  // The `data` fields that only say how a declaration reads (its `written` form), never a change of their own.
+  const presentation = useMemo(() => presentationFields(model), [model])
   const sectionOf = useCallback((row: EntityChange<Entity>) => rowSection(row, sections, diff ? undefined : side), [sections, diff, side])
   // What a route contains that isn't a route (an operation's parameters, its body's properties) is drawn inside its row.
   const {parts: routeParts, effectiveScope, capChanges, wholeChanges} = useRouteParts(model, diff ? undefined : side, scope)
@@ -328,8 +330,8 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     return first ? sectionOf(first) : 'declarations'
   }
   // The drawn entries, section by section. Each header counts the rows its section lists (kit `listedCount`): a pane's
-  // revision's declarations, or in the diff both revisions', a removed declaration too, each folded one counted; and past
-  // the limit, of how many the section holds.
+  // revision's declarations, or in the diff both revisions', a removed declaration too (which the header then names, as
+  // the summary bar counts only After's), each folded one counted; and past the limit, of how many the section holds.
   const groups = sectionOrder.flatMap(id => {
     const inSection = entries.filter(entry => sectionOfEntry(entry) === id)
     if (!inSection.length) return []
@@ -343,6 +345,7 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
       all.filter(row => sectionOf(row) === id),
       props.locale,
       noun,
+      diff,
     )
     const prefix = compact && id === 'routes' ? routePrefix : undefined
     return [{section: apiSection(id, entities), entries: inSection, count, prefix}]
@@ -371,7 +374,10 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
     whole
       .filter(item => !drawnNow.has(item.id) && sectionOf(item) === id)
       .flatMap(item => cellOf(item).map(cell => ({key: item.id, ...cell})))
-  const partList = {parts: routeParts, options: {side, diff, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId}}
+  const partList = {
+    parts: routeParts,
+    options: {side, diff, comparing, emphasis: emphasisOf, compatibility, onSelect, selectedId, presentation},
+  }
   const row = (entry: Folded<EntityChange<Entity>>) => {
     if (entry.type === 'fold') {
       return (
@@ -417,7 +423,12 @@ function DeclarationsView(props: RendererProps<typeof accepts>) {
             <DiffSignature row={item} />
             <Attributes row={item} emphasized={emphasisOf(item) > 0} />
           </div>
-          <DataChanges row={item} emphasis={emphasisOf(item)} methods={pill} />
+          <DataChanges
+            row={item}
+            emphasis={emphasisOf(item)}
+            methods={pill}
+            presentation={presentation.of('entities', item.before, item.after)}
+          />
         </Declaration>
       )
     }

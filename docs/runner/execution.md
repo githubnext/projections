@@ -109,7 +109,8 @@ definition explicitly requires a skipped path—such as a declared source or
 extractor program inside a submodule—extraction fails and names the submodule.
 On Windows, symlinks are skipped the same way because creating them requires
 Developer Mode or administrator rights; extractors that depend on symlinks
-should run on Unix or inside a container.
+should run on Unix or inside a container. A runtime that can't read without
+following links gets [a copy with no links in it](link-free.md).
 
 File names follow the runner's platform. On macOS and Linux, any name Git can
 track is written as is, including names with `:` or `\`. On Windows, Projections
@@ -437,7 +438,7 @@ per-user cache's `logs/` directory, which keeps the latest 32 logs and none
 older than 14 days; an error names the log. Outside CI, a failed extraction's
 whole error, its stderr with URL credentials removed, is a log of its own there
 too, which the failure names
-([the failure's log](../contracts/extractors.md#the-failures-log)).
+([the failure's log](../contracts/extractor-failure-log.md)).
 
 ## Scopes
 

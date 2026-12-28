@@ -193,7 +193,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   // passes over what it goes by as it fades.
   const movers = [
     ...glideMovers(planned, element => rewrapped.some(block => block.contains(element))),
-    ...oldWraps(redrawn, captured.boxes),
+    ...oldWraps(redrawn, captured.boxes, duration),
   ]
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.

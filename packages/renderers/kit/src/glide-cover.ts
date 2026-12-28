@@ -34,6 +34,8 @@ export interface GlidePath {
   box: GlideBox
   /** Where it starts, CSS px from its box. */
   offset: Point
+  /** How far through the change it is drawn, when it is gone before the change lands: it passes over nothing after. */
+  until?: number
 }
 
 /**
@@ -82,7 +84,9 @@ export function sweptBand(block: GlidePath, mover: GlidePath, a: number, b: numb
   // The mover's place against the block's, along each axis: linear in mix, as both move in straight lines.
   const across = (mix: number) => cornerAt(mover, mix).x - cornerAt(block, mix).x
   const down = (mix: number) => cornerAt(mover, mix).y - cornerAt(block, mix).y
-  const sharing = within(across, glideCoverSlackPx - mover.box.width, block.box.width - glideCoverSlackPx, a, b)
+  const end = Math.min(b, mover.until ?? b)
+  if (end < a) return undefined
+  const sharing = within(across, glideCoverSlackPx - mover.box.width, block.box.width - glideCoverSlackPx, a, end)
   if (!sharing) return undefined
   const [from, to] = [down(sharing[0]), down(sharing[1])]
   return [Math.min(from, to), Math.max(from, to) + mover.box.height]

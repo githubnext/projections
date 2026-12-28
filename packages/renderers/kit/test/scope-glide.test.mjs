@@ -164,6 +164,20 @@ test('what arrives or leaves shows only what a row sliding past it never covers,
   assert.equal(shownBands(block, [{box: box(200, 30), offset: {x: 0, y: 40}}], mixes, true), undefined, 'nothing passes over it')
 })
 
+test('what is gone partway (`until`) covers nothing after, so what arrives where it ended is whole as it lands', () => {
+  // A row arrives under the foot of a note's old wrap, which stays where it is and is gone 0.4 of the way through.
+  const block = {box: box(60, 30), offset: {x: 0, y: 0}}
+  const wrap = {box: box(0, 80), offset: {x: 0, y: 0}}
+  const mixes = denseMixes(glideMixes(500), 8)
+  const shown = shownBands(block, [{...wrap, until: 0.4}], mixes, true)
+  assert.ok(shown)
+  const at = index => under(shown[index], [0, 30])
+  assert.ok(at(0) < 30, 'hidden under the old wrap while it is drawn')
+  const gone = mixes.findIndex(mix => mix > 0.4)
+  for (let index = gone + 1; index < mixes.length; index += 1) assert.equal(at(index), 30, `whole at ${mixes[index].toFixed(4)}`)
+  assert.ok(under(shownBands(block, [wrap], mixes, true).at(-1), [0, 30]) < 30, 'drawn to the end, it would hide it as it lands')
+})
+
 test('what arrives or leaves stays hidden while rows slide across or meet over it, between every two frames, both ways', () => {
   const block = {box: box(0, 30), offset: {x: 0, y: 0}}
   const mixes = denseMixes(glideMixes(500), 8)

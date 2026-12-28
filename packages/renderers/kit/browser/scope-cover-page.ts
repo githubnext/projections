@@ -2,7 +2,7 @@
 // and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
 // pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
 // commit is drawn, as a long token or a wrapping replacement does, before paint; and below them a note whose words
-// All wraps onto more lines, as a narrower column does; and, once asked (`render`'s `far`), more such notes far below the view.
+// All wraps onto more lines, as a narrower column does, and whose first word a layout fit marks in All; and, once asked (`render`'s `far`), more such notes far below the view.
 import {createElement as h, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -10,9 +10,15 @@ import type {RendererClient} from '@githubnext/projections-renderer-sdk/client'
 import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
 import {useScopeGlide} from '../src/react/shell/scope-glide.js'
 import {layoutFit} from '../src/react/layout-fit.js'
+import {inkBoxes} from '../src/react/glide-ink.js'
 
 declare global {
-  var scopeCover: {render: (scoped: boolean, far?: number) => void; send: (message: HostMessage) => void}
+  var scopeCover: {
+    render: (scoped: boolean, far?: number) => void
+    send: (message: HostMessage) => void
+    /** Where an element draws its marks, as the glide's covers measure it (`inkBoxes`). */
+    ink: (element: Element) => {x: number; y: number; width: number; height: number} | undefined
+  }
 }
 
 const listeners = new Set<(message: HostMessage) => void>()
@@ -66,6 +72,17 @@ function Fitted({scoped}: {scoped: boolean}) {
   )
 }
 
+/** Marks each fitted word that asks to be, after the commit that draws it, as a layout fit marks a long token. */
+const useMarkFit = layoutFit(spans => {
+  for (const span of spans) span.toggleAttribute('data-marked', span.dataset.wants === 'marked')
+})
+
+/** A note's first word, which a layout fit marks in All once each commit is drawn. */
+function MarkedWord({scoped, word}: {scoped: boolean; word: string}) {
+  const ref = useMarkFit(true)
+  return h('span', {ref, className: 'word', 'data-wants': scoped ? 'plain' : 'marked'}, word)
+}
+
 /** The words of a note that both scopes draw, as tokens of their own. */
 const words = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']
 
@@ -80,7 +97,10 @@ function Note({scoped}: {scoped: boolean}) {
   return h(
     'p',
     {className: 'note', style: {width: scoped ? 360 : 180}},
-    ...words.flatMap((word, index) => [index ? ' ' : '', h('span', {key: word, className: 'word'}, word)]),
+    ...words.flatMap((word, index) => [
+      index ? ' ' : '',
+      index ? h('span', {key: word, className: 'word'}, word) : h(MarkedWord, {key: word, scoped, word}),
+    ]),
   )
 }
 
@@ -116,4 +136,5 @@ globalThis.scopeCover = {
   send(message) {
     for (const listener of listeners) listener(message)
   },
+  ink: element => inkBoxes(() => false)(element),
 }

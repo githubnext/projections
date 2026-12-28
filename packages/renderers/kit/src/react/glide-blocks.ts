@@ -137,3 +137,25 @@ export function unmeasured(whole: ReadonlySet<Element>): Unmeasured {
 
 /** What each capture measured without (`unmeasured`), for the glide to the next view. */
 export const heldWhole = new WeakMap<object, Unmeasured>()
+
+/**
+ * Gives `copy`, a copy of `original`, and what it holds, the attributes the old view drew each with (`attributes`), where
+ * known: a block the page still draws (one drawn again) the new view, and its layout fits, may have marked since.
+ */
+export function restoreAttributes(
+  original: Element,
+  copy: Element,
+  attributes: ReadonlyMap<Element, readonly (readonly [name: string, value: string])[]>,
+): void {
+  const was = attributes.get(original)
+  if (was) {
+    const names = new Set(was.map(([name]) => name))
+    for (const name of copy.getAttributeNames()) if (!names.has(name)) copy.removeAttribute(name)
+    for (const [name, value] of was) copy.setAttribute(name, value)
+  }
+  const copies = copy.children
+  for (const [index, child] of [...original.children].entries()) {
+    const copied = copies[index]
+    if (copied) restoreAttributes(child, copied, attributes)
+  }
+}

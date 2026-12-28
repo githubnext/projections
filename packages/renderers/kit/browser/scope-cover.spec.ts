@@ -2,6 +2,7 @@ import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
 import {glideGhostLimit} from '../src/constants/glide-ghosts.js'
+import {glideElementLimit} from '../src/constants/glide-blocks.js'
 
 /**
  * The page glide across a switch between Changes and All (`useScopeGlide`) never draws one run of text over another, at
@@ -240,4 +241,46 @@ test('a glide draws again at most as many rewrapping blocks as it draws leaving,
   )
   expect(inView.length, 'as many as the limit are drawn again').toBe(glideGhostLimit)
   expect(inView.some(Boolean), 'the note in view is among them').toBe(true)
+})
+
+test("a note drawn again leaves in the old view's wrap with the marks the old view's layout fit gave it, both ways", async ({page}) => {
+  for (const scoped of [true, false]) {
+    await switchHeld(page, scoped)
+    const marked = await page.evaluate(() => {
+      const copy = [...document.querySelectorAll('[data-projections-glide-ghosts] .note .word')].find(
+        word => word.getClientRects().length && word.textContent === 'alpha',
+      )
+      const live = [...document.querySelectorAll('.page .note .word')].find(word => word.textContent === 'alpha')
+      return {copy: copy?.hasAttribute('data-marked'), live: live?.hasAttribute('data-marked')}
+    })
+    // All marks it: leaving All, the old wrap keeps the mark; leaving Changes, it has none.
+    expect(marked, `switching to ${scoped ? 'Changes' : 'All'}`).toEqual({copy: scoped, live: !scoped})
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish()
+      globalThis.holdFrames = false
+    })
+  }
+})
+
+test('a block covers only what it shows: not text its box clips, and past the measure limit its whole box', async ({page}) => {
+  const ink = await page.evaluate(limit => {
+    const clipped = document.createElement('div')
+    clipped.style.cssText = 'width: 100px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 16px monospace'
+    clipped.textContent = 'a_name_far_longer_than_the_column_it_is_drawn_in'
+    const many = document.createElement('div')
+    for (let index = 0; index <= limit; index += 1) many.append(Object.assign(document.createElement('span'), {textContent: 'x '}))
+    document.body.append(clipped, many)
+    const native = globalThis.getComputedStyle
+    let looked = 0
+    globalThis.getComputedStyle = (element, pseudo) => {
+      looked += 1
+      return native(element, pseudo)
+    }
+    const [shown, all] = [globalThis.scopeCover.ink(clipped), globalThis.scopeCover.ink(many)]
+    globalThis.getComputedStyle = native
+    return {shown: shown?.width, all: all?.height, box: many.getBoundingClientRect().height, looked}
+  }, glideElementLimit)
+  expect(ink.shown, 'as wide as the column, not the name').toBeLessThanOrEqual(100)
+  expect(ink.looked, 'no more elements looked at than the measure looks at').toBeLessThanOrEqual(glideElementLimit + 2)
+  expect(ink.all, 'past the limit, the whole box').toBeCloseTo(ink.box)
 })

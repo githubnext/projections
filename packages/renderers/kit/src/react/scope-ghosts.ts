@@ -7,7 +7,7 @@
 import type {GlideBox} from '../scope-glide.js'
 import {departurePath, type GlidePath} from '../glide-cover.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
-import {becameHidden, visibleHolder} from './glide-blocks.js'
+import {becameHidden, restoreAttributes, visibleHolder} from './glide-blocks.js'
 import {ghostClips} from './glide-covers.js'
 import {leaving} from './glide-rewrap.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
@@ -259,6 +259,7 @@ function copyBlock(
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
   if (!placeable(ghost)) return undefined
+  restoreAttributes(element, ghost, captured.attributes)
   if (becameHidden(element, captured.attributes)) ghost.removeAttribute('hidden')
   strip(ghost)
   ghost.setAttribute('aria-hidden', 'true')

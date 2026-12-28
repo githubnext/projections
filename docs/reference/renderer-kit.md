@@ -3909,13 +3909,13 @@ shown, never worded. Every other message takes none.
 | `count.noun` | `"count.noun": { count: number; noun: MessageNoun }` | How many items, and the noun that names them. |
 | `fold.changed` | `"fold.changed": { count: number; noun: MessageNoun; status: string }` | How many items the fold holds, the noun that names them, and their change (`added`, `removed`, `modified`). |
 | `fold.changed-kind` | `"fold.changed-kind": { count: number; kind: string; status: string }` | How many items the fold holds, their kind as written, and their change. |
-| `fold.hide` | `"fold.hide": { label: string }` | The fold's label, or a run's own words. |
+| `fold.hide` | `"fold.hide": { label: MessageWord \| string }` | The fold's label, or a run's own words. |
 | `fold.hide-changed` | `"fold.hide-changed": { count: number; noun: MessageNoun; status: string }` | How many items the fold holds, the noun that names them, and their change. |
 | `fold.hide-changed-kind` | `"fold.hide-changed-kind": { count: number; kind: string; status: string }` | How many items the fold holds, their kind as written, and their change. |
 | `fold.hide-kinds` | `"fold.hide-kinds": { counts: ReadonlyArray<string> }` | Each kind's count, worded (`count.noun`, `count.kind`), most first. |
 | `fold.hide-unchanged` | `"fold.hide-unchanged": { count: number; noun: MessageNoun }` | How many items the fold holds, and the noun that names them. |
 | `fold.hide-unchanged-kind` | `"fold.hide-unchanged-kind": { count: number; kind: string }` | How many items the fold holds, and their kind as written. |
-| `fold.show` | `"fold.show": { label: string }` | The fold's label. |
+| `fold.show` | `"fold.show": { label: MessageWord \| string }` | The fold's label. |
 | `fold.unchanged` | `"fold.unchanged": { count: number; noun: MessageNoun }` | How many items the fold holds, and the noun that names them. |
 | `fold.unchanged-kind` | `"fold.unchanged-kind": { count: number; kind: string }` | How many items the fold holds, and their kind as written. |
 | `fold.unchanged-kinds` | `"fold.unchanged-kinds": { counts: ReadonlyArray<string> }` | Each kind's count, worded (`count.noun`, `count.kind`), most first. |
@@ -3969,6 +3969,15 @@ type KitMessageWithArguments = "absent.missing" | "absent.more" | "absent.noun-n
 ```
 
 The ID of one of the kit's messages with arguments (`KitMessageArguments`).
+
+### `kitWord`
+
+```ts
+kitWord(text: string): MessageWord
+```
+
+`text` as words of the kit's own language (English), such as one of its messages given to another (a fold's label in
+`fold.show`): an argument that isn't isolated, as text of unknown direction is (`messageWord`).
 
 ### `KitWordId`
 

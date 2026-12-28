@@ -14,6 +14,7 @@ import {changeSet, UsageError} from './change-set.ts'
 import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
 import {present} from '../../lib/guards.ts'
 import {solutionIn} from '../../lib/dotnet.ts'
+import {elixirTestCommand} from '../../lib/elixir.ts'
 import {floorJdk, floorOutput, javaBuild} from '../../lib/java.ts'
 import {phpTests} from '../../lib/php.ts'
 import {rake} from '../../lib/ruby.ts'
@@ -83,6 +84,21 @@ export function counts(printed: string): {passed?: number; failed?: number} {
     if (match[2] === 'passed') passed += Number(match[1])
     else if (match[2] === 'failed') failed += Number(match[1])
   }
+  // ExUnit's summary (mix test): `1 doctest, 12 tests, 0 failures, 11 excluded` (`(11 excluded)` from Elixir 1.19), its
+  // doctests counted beside its tests and those it didn't run (excluded, skipped) among them; from Elixir 1.20,
+  // `Result: 13 passed` or `Result: 12/13 passed`, of those that ran.
+  for (const match of output.matchAll(/^(?:(\d+) doctests?, )?(\d+) tests?, (\d+) failures?([^\r\n]*)/gmu)) {
+    seen = true
+    const failures = Number(match[3])
+    const notRun = [...(match[4] ?? '').matchAll(/\b(\d+) (?:excluded|skipped)\b/gu)].reduce((sum, item) => sum + Number(item[1]), 0)
+    passed += Number(match[1] ?? 0) + Number(match[2]) - failures - notRun
+    failed += failures
+  }
+  for (const match of output.matchAll(/^Result: (\d+)(?:\/(\d+))? passed\b/gmu)) {
+    seen = true
+    passed += Number(match[1])
+    failed += Number(match[2] ?? match[1]) - Number(match[1])
+  }
   // Microsoft.Testing.Platform's summary (dotnet test): `  succeeded: 4` and `  failed: 0`.
   for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)\s*$/gmu)) {
     seen = true
@@ -128,6 +144,11 @@ function javaTests(unit: Unit, filter: string | undefined): Run[] {
           },
         ]),
   ]
+}
+
+/** A Mix project's tests (`mix test`), those whose full name is `filter`. */
+function elixirTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {...elixirTestCommand(filter), cwd: unit.path}}
 }
 
 /** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */
@@ -306,6 +327,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('java')).flatMap(unit => javaTests(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('elixir')).map(unit => elixirTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('php')).map(unit => phpTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('ruby')).map(unit => rubyTest(unit, filter)))
     return {runs, notes}
@@ -316,6 +338,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
     if (unit.kinds.includes('java') && !options.coverage) runs.push(...javaTests(unit, filter))
+    if (unit.kinds.includes('elixir') && !options.coverage) runs.push(elixirTest(unit, filter))
     if (unit.kinds.includes('php') && !options.coverage) runs.push(phpTest(unit, filter))
     if (unit.kinds.includes('ruby') && !options.coverage) runs.push(rubyTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
@@ -349,11 +372,18 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     options.coverage &&
     targets.some(unit =>
       unit.kinds.some(
-        kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'php' || kind === 'ruby',
+        kind =>
+          kind === 'crate' ||
+          kind === 'go' ||
+          kind === 'dotnet' ||
+          kind === 'java' ||
+          kind === 'elixir' ||
+          kind === 'php' ||
+          kind === 'ruby',
       ),
     )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, PHP and Ruby tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Elixir, PHP and Ruby tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

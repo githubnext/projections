@@ -17,6 +17,40 @@ export const StagesPendingSchema = Closed({
   options: Type.Array(Text, {description: "Libraries that read the definition's inputs outside their options module."}),
 })
 
+/**
+ * `packages/schemas/removed-in-v1.json`: every node a v0 schema marks deprecated, with what replaces it and how v1's
+ * upgrade step handles it (decision 0093; tools/scripts/check-removed-in-v1.mjs).
+ */
+export const RemovedInV1Schema = Closed({
+  description: Text,
+  removals: Type.Array(
+    Closed({
+      schema: Type.String({
+        pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$',
+        description: 'The v0 schema, by ID, such as `extraction/v0`.',
+      }),
+      pointer: Type.String({
+        pattern: '^(/([^~]|~[01])*)*$',
+        description: 'An RFC 6901 pointer to the deprecated node in that schema; empty for the whole schema.',
+      }),
+      replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaces it.'}),
+      upgrade: Type.String({minLength: 1, pattern: '\\S', description: "How v1's upgrade step handles a v0 document that uses it."}),
+      decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
+    }),
+  ),
+  removed: Type.Optional(
+    Type.Array(
+      Closed({
+        schema: Type.String({pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$', description: 'The v0 schema, by ID.'}),
+        pointer: Type.String({pattern: '^(/([^~]|~[01])*)*$', description: 'The deprecated node in that schema.'}),
+        replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaced it in v1.'}),
+        decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
+      }),
+      {description: "Removals v1 has shipped: moved here by hand from removals, which a major release's ledger must have emptied."},
+    ),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(
@@ -111,7 +145,7 @@ const SdkCommand = Closed({
  * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
  */
 export const SdkSchema = Closed({
-  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'php', 'ruby']),
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'elixir', 'php', 'ruby']),
   title: Text,
   root: RepositoryPath,
   packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),

@@ -101,6 +101,17 @@ class RunTest < Minitest::Test
     assert_match(/\AStage "bundler\/gems" failed/, Projections::Json.parse(stdout)["failure"]["summary"])
   end
 
+  # An error whose identity, and whether it is nil, can't be asked of it.
+  Unanswering = Class.new(StandardError) do
+    def __id__ = raise("no identity")
+    def nil? = raise("no answer")
+  end
+
+  def test_a_failure_is_reported_whatever_the_error_says_of_its_identity
+    _, stdout, = Fixtures.run(@root) { raise Unanswering }
+    assert_equal "The extractor failed with Unanswering", Projections::Json.parse(stdout)["failure"]["summary"]
+  end
+
   def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
     error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
     assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message

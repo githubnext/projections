@@ -39,11 +39,15 @@ gh pr list --draft --label "blocked: registry publishing"
    restores through it (`nuget.config`'s source):
 
    ```sh
-   dotnet package search GitHubNext.Projections.Extractors.EfCore --exact-match \
-     --source https://packagefeedproxy.microsoft.io/nuget/v3/index.json
+   for package in Extractor Extractor.Testing Extractors.DotnetServices Extractors.EfCore Extractors.PublicApi; do
+     dotnet package search "GitHubNext.Projections.$package" --exact-match --format json \
+       --source https://packagefeedproxy.microsoft.io/nuget/v3/index.json |
+       jq -e --arg v "$version" '[.. | objects | select(.version? == $v or .latestVersion? == $v)] | length > 0' > /dev/null \
+       && echo "ok $package" || echo "MISSING $package"
+   done
    ```
 
-   If it doesn't list the version yet, wait for the registry to catch up.
+   If any is missing, wait for the registry to catch up.
 
 4. **Flip.** On the .NET draft: merge `main` into it, mark it ready
    (`gh pr ready <number>`), remove the `blocked: registry publishing` label,
@@ -75,11 +79,14 @@ the Python draft stays blocked.
    it (`PIP_INDEX_URL` in the workflows):
 
    ```sh
-   pip download --no-deps --dest "$(mktemp -d)" \
-     --index-url https://packagefeedproxy.microsoft.io/pypi/simple/ "githubnext-projections-django==$version"
+   for distribution in githubnext-projections githubnext-projections-django githubnext-projections-python; do
+     pip download --no-deps --dest "$(mktemp -d)" \
+       --index-url https://packagefeedproxy.microsoft.io/pypi/simple/ "$distribution==$version" > /dev/null \
+       && echo "ok $distribution" || echo "MISSING $distribution"
+   done
    ```
 
-   If it fails, wait for the registry to catch up.
+   If any is missing, wait for the registry to catch up.
 
 4. **Flip.** On the Python draft, as for .NET: merge `main` into it, mark it
    ready, remove the label, let CI run, and merge once it's green.

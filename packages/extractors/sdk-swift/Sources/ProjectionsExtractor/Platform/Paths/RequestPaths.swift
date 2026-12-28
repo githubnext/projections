@@ -34,13 +34,23 @@ extension Request {
         if json.object("repository")?["git"] != nil {
             // Git objects, with nothing on disk: a symlink is refused when it is read.
             try requireRevisionFile(normalized, relative)
-            return try blobs().read(normalized, maxBytes: maxBytes)
+            return try given(relative) { try blobs().read(normalized, maxBytes: maxBytes) }
         }
         let root = try revisionRoot()
         // A symlink is refused before the listing is read, so the refusal says why.
         _ = try RepositoryPaths.resolve(root, normalized, allowMissing: false, given: relative)
         try requireRevisionFile(normalized, relative)
-        return try RepositoryPaths.readBeneath(root, normalized, maxBytes: maxBytes)
+        return try given(relative) { try RepositoryPaths.readBeneath(root, normalized, maxBytes: maxBytes) }
+    }
+
+    /// What `read` reads, its ``ExtractorInputError`` naming the path as the extractor gave it, `relative`, rather
+    /// than the repository-relative one it read.
+    private func given(_ relative: String, _ read: () throws -> Data) throws -> Data {
+        do {
+            return try read()
+        } catch let refused as ExtractorInputError {
+            throw ExtractorInputError(message: refused.message, path: relative)
+        }
     }
 
     /// `relative`, a UTF-8 file of the revision (a path in the project), read as ``readBytes(_:maxBytes:)`` reads it.

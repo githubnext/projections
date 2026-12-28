@@ -5,7 +5,9 @@ import Testing
 
 @Suite(.watched) struct PathsTests {
     /// A revision on disk holding `files` (each with its own path as its text), listed by the runner as `listed`.
-    func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil) throws -> (Request, URL) {
+    func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil, project: String = "") throws -> (
+        Request, URL
+    ) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for file in files {
             let path = root.appendingPathComponent(file)
@@ -18,6 +20,7 @@ import Testing
         var request = try JSONValue.parse(ProjectionsExtractorTests.request(root: root.path)).objectValue ?? [:]
         var repository = request.object("repository") ?? [:]
         repository["files"] = ["file": .string(listing.path)]
+        repository["project"] = .string(project)
         if let scope {
             repository["scope"] = .array(scope.map(JSONValue.string))
         }
@@ -48,6 +51,13 @@ import Testing
         #expect(try request.resolvePath("src").hasSuffix("src"))
         #expect(throws: ExtractorInputError.self) { try request.resolvePath("gone") }
         #expect(try request.resolvePath("gone", allowMissing: true).hasSuffix("gone"))
+    }
+
+    @Test func namesTheFileItRefusesAsTheExtractorGaveIt() throws {
+        let (request, root) = try revision(["apps/api/a.txt"], project: "apps/api")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let refused = #expect(throws: ExtractorInputError.self) { try request.readBytes("a.txt", maxBytes: 2) }
+        #expect(refused?.path == "a.txt")
     }
 
     #if !os(Windows)

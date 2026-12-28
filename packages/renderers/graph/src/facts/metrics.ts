@@ -37,7 +37,8 @@ export function shownMetrics(
 
 /**
  * How each card writes a number: compactly (`12K`), and for an item whose number changed, as precisely
- * as it takes to tell its two values apart (`1.8T → 1.83T`), both revisions alike.
+ * as it takes to tell its two values apart (`1.8T → 1.83T`), both revisions alike (`told`). `alone` writes it as the
+ * entity's revision alone would, in an unchanged comparison: a card shows that at the comparison's endpoints.
  */
 function formattedNumber(model: ComparisonModel, field: string, locale: string | undefined) {
   const plain = compactNumbers([], locale)
@@ -53,7 +54,7 @@ function formattedNumber(model: ComparisonModel, field: string, locale: string |
     changedValues.add(values[0]).add(values[1])
   }
   const anyChanged = compactNumbers([...changedValues], locale)
-  return (entity: Entity) => {
+  const told = (entity: Entity) => {
     const value = numberValue(entity, field)
     if (value === undefined) return undefined
     // Only synthetic cards can borrow precision by value. An unchanged entity keeps its own format.
@@ -61,13 +62,20 @@ function formattedNumber(model: ComparisonModel, field: string, locale: string |
     const format = changed.get(entity.id) ?? (synthetic && changedValues.has(value) ? anyChanged : plain)
     return format(value)
   }
+  const alone = (entity: Entity) => {
+    const value = numberValue(entity, field)
+    return value === undefined ? undefined : plain(value)
+  }
+  return {told, alone}
 }
 
 /** A definition's named measurements replace Size by and its legend, even on cards without those fields. */
 export function headerNumbers(model: ComparisonModel, fields: readonly MetricField[] = [], sizeBy = 'none', locale?: string) {
   if (!fields.length) {
     const sizeField = pointerField(sizeBy)
-    return {sizeField, header: sizeField === undefined ? {} : {detail: formattedNumber(model, sizeField, locale)}}
+    if (sizeField === undefined) return {sizeField, header: {}}
+    const {told, alone} = formattedNumber(model, sizeField, locale)
+    return {sizeField, header: {detail: told, detailAlone: alone}}
   }
   const columns = fields.map(({field, ...metric}) => ({
     metric: {...metric, path: fieldPointer(field)},
@@ -75,8 +83,10 @@ export function headerNumbers(model: ComparisonModel, fields: readonly MetricFie
   }))
   const metrics = (entity: Entity) =>
     columns.flatMap(({metric, read}) => {
-      const value = read(entity)
-      return value === undefined ? [] : [{...metric, value}]
+      const value = read.told(entity)
+      if (value === undefined) return []
+      const alone = read.alone(entity)
+      return [alone === undefined || alone === value ? {...metric, value} : {...metric, value, alone}]
     })
   return {sizeField: undefined, header: {metrics}}
 }

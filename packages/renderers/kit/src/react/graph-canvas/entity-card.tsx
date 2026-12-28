@@ -13,7 +13,7 @@ import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
-import {useMedium} from '../shell/frame.js'
+import {useHeldPane, useMedium} from '../shell/frame.js'
 import {HeaderMetrics, metricWords} from './header-metrics.js'
 import {revisionMix} from './revision-mix.js'
 import {SvgIcon} from '../icons.js'
@@ -31,6 +31,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
   const mix = revisionMix(node, props.progress)
+  const held = useHeldPane() !== undefined
   const entity = displayed(node, drawing.diff ? 1 : mix)
   const emphasis = props.emphasis(node)
   const {width, height} = node
@@ -46,9 +47,18 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const compact = props.compact?.(node) ?? false
   // The lines a fitting status takes: as the diff card laid them out, else as the card grew for them.
   const lines = card?.statusLines ?? props.statusLines?.get(node.id)
-  const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + expanderGap : 0)
+  // Outside its step (at Before and After), a card's text is laid out as each revision alone writes it, so a long kind
+  // is cut where an unchanged comparison cuts it; while the step plays, it keeps room for the comparison's wider values.
+  const own = !card && !held && (node.local <= 0 || node.local >= 1)
+  const text = cardLinesLayout(
+    node,
+    entity,
+    own ? {...drawing, props: drawing.alone} : drawing,
+    Boolean(card),
+    expander ? expanderMetrics.size + expanderGap : 0,
+  )
   const {fileNode, top, labelY} = text
-  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
+  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix, held)
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)

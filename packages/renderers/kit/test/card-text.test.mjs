@@ -881,6 +881,31 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
   )
 })
 
+test('a number told apart more precisely than its revision alone writes it reads as that revision at Before and After', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {metricLayout} = await import('../dist/card-metrics.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  // 2,893 → 2,890 files: 2.9K alone, and 2.893K → 2.89K told apart.
+  const written = {2893: {value: '2.893K', alone: '2.9K'}, 2890: {value: '2.89K', alone: '2.9K'}}
+  const read = item => [{path: '/data/files', unit: 'files', ...written[item.data.files]}]
+  const row = {before: one({data: {files: 2893}}).after, after: one({data: {files: 2890}}).after}
+  const shown = (diff, local) => {
+    const text = {metrics: metricLayout(row, read, diff, 1), textRight: 0, kindY: 0}
+    const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local}))
+    return (
+      [...markup.matchAll(/<text([^>]*)>(.*?)<\/text>/gu)]
+        .filter(([, attributes]) => Number(/opacity="([^"]+)"/u.exec(attributes)?.[1] ?? 1) > 0)
+        // The text between its tags, its tspans' included.
+        .map(([, , inner]) => [...`>${inner}<`.matchAll(/>([^<]*)</gu)].map(([, part]) => part).join(''))
+    )
+  }
+  assert.deepEqual(shown(false, 0), ['2.9K files'])
+  assert.deepEqual(shown(false, 0.5), ['2.893K files', '2.89K files'])
+  assert.deepEqual(shown(false, 1), ['2.9K files'])
+  assert.deepEqual(shown(true, 1), ['2.893K → 2.89K files'])
+})
+
 test('the graph renderer docs list exactly the card icons', () => {
   const docs = readFileSync(new URL('../../../../docs/builtins/renderers/graph/options.md', import.meta.url), 'utf8')
   const listed = /<!-- card-icons -->([\s\S]*?)<!-- end card-icons -->/u.exec(docs)?.[1] ?? ''

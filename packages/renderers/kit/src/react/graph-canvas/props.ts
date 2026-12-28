@@ -54,6 +54,14 @@ export interface GraphCanvasProps extends RendererProps {
    */
   detailField?: string | undefined
   /**
+   * The detail as the entity's revision alone writes it, where `detail` writes it more precisely to tell a changed
+   * item's revisions apart (a number written `2.893K → 2.89K` rather than `2.9K → 2.9K`). Animated, a card crossfades
+   * from this form to `detail`'s while its step plays and back by its end, so at Before and After it looks as each
+   * revision does in an unchanged comparison, its text laid out around this form as that comparison lays it out (a long
+   * kind cut where it cuts it); the diff and a held pane show `detail`'s. Defaults to `detail`.
+   */
+  detailAlone?: ((entity: Entity) => string | undefined) | undefined
+  /**
    * Muted, right-aligned values with units and optional card icons, after the kind and any detail.
    * The diff shows changed values as `was → now unit`; during playback each slot keeps its wider value's width.
    */

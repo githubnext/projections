@@ -18,6 +18,8 @@ export interface GraphCardText {
   kindLabel?: ((kind: string) => string | undefined) | undefined
   /** A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. */
   detail?: ((entity: Entity) => string | undefined) | undefined
+  /** The detail as each revision alone writes it (`GraphCanvasProps.detailAlone`), which the card also makes room for. */
+  detailAlone?: ((entity: Entity) => string | undefined) | undefined
   /** The card's header metrics in reading order (see `GraphCanvasProps.metrics`). */
   metrics?: CardMetrics | undefined
   /** Whether an entity's label is human language, measured in semibold sans whole (`cardLabelRuns`). */
@@ -56,7 +58,7 @@ export function graphCardWidth(row: EntityChange<Entity>, text: GraphCardText = 
   const m = cardTextMetrics
   const scale = text.textScale ?? 1
   const sides = [row.before, row.after].filter((side): side is Entity => side !== undefined)
-  const details = sides.map(side => text.detail?.(side)).filter((value): value is string => Boolean(value))
+  const details = sides.flatMap(side => [text.detail?.(side), text.detailAlone?.(side)]).filter((value): value is string => Boolean(value))
   const detail = Math.max(0, ...details.map(value => cardTextWidth(detailText(value), 'mono', scale)))
   const iconRoom = hasIcon(row, text.icon) ? cardIconRoom : 0
   const runsOf = cardLabelRuns(text)

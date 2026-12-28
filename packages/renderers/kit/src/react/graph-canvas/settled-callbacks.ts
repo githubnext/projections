@@ -114,6 +114,7 @@ export function useSettledCallbacks(props: GraphCanvasProps): GraphCanvasProps {
   return {
     ...props,
     detail: useSettled(props.detail, props, ofEntities),
+    detailAlone: useSettled(props.detailAlone, props, ofEntities),
     metrics: useSettled(props.metrics, props, ofEntities),
     prose: useSettled(props.prose, props, ofEntities),
     labelRuns: useSettled(props.labelRuns, props, ofEntities),

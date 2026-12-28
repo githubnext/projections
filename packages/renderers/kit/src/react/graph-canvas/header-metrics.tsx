@@ -3,16 +3,24 @@ import {changedValue} from '@githubnext/projections-renderer-sdk/presentation'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {transitionArrow} from '../../diff-card/transition.js'
 import {placeMetrics, type MetricSlot} from '../../card-metrics.js'
+import {toldApartFades} from '../../told-apart.js'
+import {useHeldPane} from '../shell/frame.js'
 import {CardIconGlyph} from './card-icon.js'
 import type {CardLinesLayout} from './card-lines.js'
 
-/** Describe exactly the numbers on the card, including transitions the field list leaves out. */
-export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number): string {
+/**
+ * Describe exactly the numbers on the card, including transitions the field list leaves out: as the comparison tells
+ * a change's values apart in the diff, in a held pane (`held`) and while the card's step plays, and as each revision
+ * alone writes it before and after (`MetricSlot.wasAlone`).
+ */
+export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number, held = false): string {
+  const told = held || (local > 0 && local < 1)
   return slots
-    .map(({was, now, changed, unit}) => {
+    .map(({was, now, wasAlone, nowAlone, changed, unit}) => {
       if (diff && changed) return `, ${was ?? 'absent'} to ${now ?? 'absent'} ${unit}`
-      const value = changed && !showsAfter(local) ? was : now
-      const displayed = changed ? value : (now ?? was)
+      const [before, after] = told ? [was, now] : [wasAlone, nowAlone]
+      const value = changed && !showsAfter(local) ? before : after
+      const displayed = changed ? value : (after ?? before)
       return displayed === undefined ? '' : `, ${displayed} ${unit}`
     })
     .join('')
@@ -22,11 +30,13 @@ export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, 
  * Each slot's widest text as drawn (`getComputedTextLength`, its value or transition with its unit, in card units),
  * measured before paint and again whenever a text's drawn size changes (a font loads, or the environment changes the
  * type); none outside a browser, where `placeMetrics` uses the estimate.
- * Every value a slot can show is drawn at every progress (a change crossfades), so the widest is measurable now.
+ * Every value a slot can show is drawn at every progress of its step (a change crossfades through its texts), so the
+ * widest is measurable now; what a slot draws changes with its texts and whether a pane is held.
  */
 function useMeasuredWidths(
   slots: readonly MetricSlot[],
   diff: boolean,
+  held: boolean,
 ): {
   refs: RefObject<(SVGGElement | null)[]>
   widths: readonly (number | undefined)[]
@@ -36,7 +46,11 @@ function useMeasuredWidths(
   const count = slots.length
   // What the slots draw (each slot's key names its field, unit and icon, so a new key is a new group of texts): they
   // are a new array on every render, so they are measured again only when this changes.
-  const drawn = JSON.stringify([diff, slots.map(({key, was, now, changed}) => [key, was, now, changed])])
+  const drawn = JSON.stringify([
+    diff,
+    held,
+    slots.map(({key, was, now, wasAlone, nowAlone, changed}) => [key, was, now, wasAlone, nowAlone, changed]),
+  ])
   useLayoutEffect(() => {
     const measure = () => {
       const next = Array.from({length: count}, (_, index) => {
@@ -55,19 +69,28 @@ function useMeasuredWidths(
   return {refs, widths}
 }
 
+/** A value as the comparison tells it apart and as its revision alone writes it, which a held pane writes as told. */
+const toldValue = (told: string, alone: string | undefined, held: boolean) => ({told, alone: held ? told : (alone ?? told)})
+
 /**
  * The card's header metrics, each ending at its slot's right edge, the last at the card's right text inset (see
- * `placeMetrics`): the unit and icon hold still as the value changes with the card's own step.
+ * `placeMetrics`): the unit and icon hold still as the value changes with the card's own step. A changed value
+ * crossfades through its texts (`toldApartFades`), so at Before and After it reads as that revision alone writes it; a
+ * held pane shows its side's value as the comparison tells the two apart.
  */
 export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff: boolean; local: number}) {
   const {metrics, textRight, kindY} = text
-  const {refs, widths} = useMeasuredWidths(metrics.slots, diff)
+  const held = useHeldPane() !== undefined
+  const {refs, widths} = useMeasuredWidths(metrics.slots, diff, held)
   const placed = placeMetrics(metrics.slots, textRight + metrics.reserve, widths)
-  return placed.map(({slot: {key, was, now, unit, glyph, changed, neutral}, textRight: x, glyphX}, index) => {
+  return placed.map(({slot: {key, was, now, wasAlone, nowAlone, unit, glyph, changed, neutral}, textRight: x, glyphX}, index) => {
     const both = was !== undefined && now !== undefined
     const changing = changed && diff
     const fade = now === undefined ? 1 - local : local
     const suffix = ` ${unit}`
+    const fades = both && changed && !diff ? toldApartFades(toldValue(was, wasAlone, held), toldValue(now, nowAlone, held), local) : []
+    // Any other value, as its revision alone writes it; a held pane writes it as the comparison does.
+    const single = held ? (now ?? was) : (nowAlone ?? wasAlone)
     return (
       <g
         key={key}
@@ -78,23 +101,20 @@ export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff:
         opacity={changed && !diff && !both ? fade : 1}
       >
         {glyph && <CardIconGlyph name={glyph} x={glyphX} baseline={kindY} />}
-        {changed && both && !diff ? (
-          <>
-            <text className="node-detail" x={x} y={kindY} textAnchor="end" opacity={1 - local}>
-              {was}
+        {fades.length ? (
+          fades.map(({text: value, opacity}, at) => (
+            // A value's texts are its stages, which never reorder between frames.
+            <text key={`stage-${String(at)}`} className="node-detail" x={x} y={kindY} textAnchor="end" opacity={opacity}>
+              {value}
               {suffix}
             </text>
-            <text className="node-detail" x={x} y={kindY} textAnchor="end" opacity={local}>
-              {now}
-              {suffix}
-            </text>
-          </>
+          ))
         ) : (
           <text className="node-detail" x={x} y={kindY} textAnchor="end">
             {changing && was !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-was', ...changedValue})}>{was}</tspan>}
             {changing && both && <tspan className="pk-svg-arrow">{transitionArrow}</tspan>}
             {changing && now !== undefined && <tspan {...(neutral ? {} : {className: 'pk-svg-now', ...changedValue})}>{now}</tspan>}
-            {!changing && (now ?? was)}
+            {!changing && (diff ? (now ?? was) : single)}
             {suffix}
           </text>
         )}

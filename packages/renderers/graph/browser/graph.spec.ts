@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
-import {openStage} from '@githubnext/projections-renderer-testing/playwright'
+import {checkFailures, checkScenario, openStage} from '@githubnext/projections-renderer-testing/playwright'
 import {featureFlags, fileReflow, layeredWaves, massRemoval, wideFanOut} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
@@ -361,6 +361,28 @@ test('16 reports removed together fold into one card that presents them to the h
   // `--entity` on a folded report opens on its card.
   const focused = await openStage(page, harnessInspector(), {scenario: 'graph/mass-removal', progress: 0, focus: {id: 'report:refunds'}})
   await expect(focused.frame.locator(`.graph-node[data-entity-id="${fold}"]`)).toBeInViewport()
+})
+
+test('a number that changes by less than its rounding reads as each revision alone at the endpoints, and told apart mid-step', async ({
+  page,
+}) => {
+  const scenario = 'graph/size-within-rounding'
+  const results = await checkScenario(page, harnessInspector(), scenario, {checks: ['neutral-endpoints']})
+  expect(checkFailures(results)).toEqual([])
+  // 2,893 → 2,890 files: 2.9K at Before and After, as an unchanged comparison of either draws it, and while the card's
+  // step plays, as precisely as it takes to tell the two apart.
+  const renderer = await openStage(page, harnessInspector(), {scenario, progress: 0})
+  const detail = renderer.frame.locator('.graph-node[data-entity-id="fixtures"] .node-detail')
+  const shown = () =>
+    detail.evaluateAll(texts => texts.filter(text => Number(text.getAttribute('opacity') ?? 1) > 0).map(text => text.textContent))
+  await expect.poll(shown).toEqual(['2.9K'])
+  await renderer.seek(0.5)
+  expect(await shown()).toEqual(['2.893K', '2.89K'])
+  await renderer.seek(1)
+  expect(await shown()).toEqual(['2.9K'])
+  // A kind longer than the widest card holds beside the number is cut where each revision alone cuts it.
+  const long = await checkScenario(page, harnessInspector(), `${scenario}-long-kind`, {checks: ['neutral-endpoints']})
+  expect(checkFailures(long)).toEqual([])
 })
 
 test('a label cut short carries its whole text, the text its font was chosen by', async ({page}) => {

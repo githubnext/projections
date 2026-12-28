@@ -24,6 +24,8 @@ export interface CardFacts {
   detail?: (entity: Entity) => string | undefined
   /** The data field `detail` shows (`GraphCanvasProps.detailField`), so the diff never marks a presentation field's. */
   detailField?: string
+  /** The size field's number as the entity's revision alone writes it, shown at a comparison's endpoints. */
+  detailAlone?: (entity: Entity) => string | undefined
   accent?: (entity: Entity) => CardAccent | undefined
   relationshipColor?: (relationship: Relationship) => string | undefined
   legend: RendererLegend | undefined

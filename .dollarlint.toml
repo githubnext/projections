@@ -129,6 +129,9 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # The syntax-first prototype's measurement targets, in its script's own format: the script reads them and fails on
+  # one it can't (docs/design/typescript-public-api-syntax-first.md#measurements).
+  "tools/scripts/typescript-public-api-syntax-first.targets.json",
 ]
 
 [schemas]

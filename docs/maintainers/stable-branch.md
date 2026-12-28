@@ -31,8 +31,9 @@ recent commit was known to be good everywhere, which a release needs.
 `main` commit whose full CI run passed, and that no full run had failed on when
 it moved. It's the newest candidate for a release, not a guarantee: a later run
 can still fail on its commit, and `stable` can't move back. Before using its
-commit, check that no full run of it has failed since; the release approval
-checks that too.
+commit, check by hand that no full run of it has failed since. The release
+approval doesn't check that yet: it accepts any passing full run, and the
+proposal's release-approval check adds it.
 
 - `main` stays the default branch. Every pull request targets it, and everyone
   clones it. It may be red between full runs.
@@ -43,8 +44,9 @@ checks that too.
 - A release is tagged only on a `main` commit whose own full run passed (0027).
   Every commit `stable` reaches is such a commit, so it's the place to look for
   one. If a later run fails on the commit `stable` points at, that commit isn't
-  released, and the newest commit with no failed full run is the last one
-  `stable` held before it, until `stable` moves past it.
+  released until `stable` moves past it. To release sooner, look back through
+  the commits `stable` held, newest first, and recheck each: use the first that
+  still has no failed full run, since an earlier one may have failed since too.
 - Neither a re-run nor a second run counts. A test that fails and then passes on
   the same commit, in the same run or another, is a flaky test
   ([0014](../../.decisions/0014-failing-check-is-evidence.md),

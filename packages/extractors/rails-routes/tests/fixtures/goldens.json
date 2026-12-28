@@ -44,6 +44,7 @@
     {"name": "syntax-heredoc", "repository": "repositories/syntax-heredoc", "inputs": {}},
     {"name": "syntax-draw", "repository": "repositories/syntax-draw", "inputs": {}},
     {"name": "syntax-inflections", "repository": "repositories/syntax-inflections", "inputs": {}},
+    {"name": "inflections-unicode", "repository": "repositories/inflections-unicode", "inputs": {}},
     {"name": "api-only", "repository": "repositories/api-only", "inputs": {}},
     {"name": "application-rb", "repository": "repositories/application-rb", "inputs": {}},
     {"name": "shapes", "repository": "repositories/shapes", "inputs": {}},

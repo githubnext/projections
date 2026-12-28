@@ -51,6 +51,10 @@ reader, at commit `93f69200a`, by:
 PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-rails-routes --test output
 ```
 
+`inflections-unicode`, whose rules read `\w`, `\d` and `\b` by Unicode and
+POSIX classes by ASCII as the Rust reader's regular expressions did, was written
+the same way later, by the same reader at `ad790a341`.
+
 The routes files are written by hand, as Rails applications write them.
 
 ## Changing them

@@ -1,0 +1,1502 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": "coffee_shop_reviews",
+        "path": "/cafés/:coffee_shop_id/reviews",
+        "pattern": "/cafés/:coffee_shop_id/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#index as coffee_shop_reviews",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:coffee_shop_id/reviews GET",
+      "kind": "route",
+      "label": "GET /cafés/:coffee_shop_id/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:coffee_shop_id/reviews"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": "cafés",
+        "path": "/cafés",
+        "pattern": "/cafés(.:format)",
+        "scope": null,
+        "signature": "cafés#index as cafés",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés GET",
+      "kind": "route",
+      "label": "GET /cafés",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/cafés"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/cafés",
+        "pattern": "/cafés(.:format)",
+        "scope": null,
+        "signature": "cafés#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés POST",
+      "kind": "route",
+      "label": "POST /cafés",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/cafés"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_coffee_shop",
+        "path": "/cafés/new",
+        "pattern": "/cafés/new(.:format)",
+        "scope": null,
+        "signature": "cafés#new as new_coffee_shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/new GET",
+      "kind": "route",
+      "label": "GET /cafés/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/new"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_coffee_shop",
+        "path": "/cafés/:id/edit",
+        "pattern": "/cafés/:id/edit(.:format)",
+        "scope": null,
+        "signature": "cafés#edit as edit_coffee_shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:id/edit GET",
+      "kind": "route",
+      "label": "GET /cafés/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:id/edit"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": "coffee_shop",
+        "path": "/cafés/:id",
+        "pattern": "/cafés/:id(.:format)",
+        "scope": null,
+        "signature": "cafés#show as coffee_shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:id GET",
+      "kind": "route",
+      "label": "GET /cafés/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/cafés/:id",
+        "pattern": "/cafés/:id(.:format)",
+        "scope": null,
+        "signature": "cafés#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /cafés/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/cafés/:id",
+        "pattern": "/cafés/:id(.:format)",
+        "scope": null,
+        "signature": "cafés#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:id PUT",
+      "kind": "route",
+      "label": "PUT /cafés/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "cafés",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/cafés/:id",
+        "pattern": "/cafés/:id(.:format)",
+        "scope": null,
+        "signature": "cafés#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/cafés/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /cafés/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/cafés/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs/:éclair_id/reviews",
+        "pattern": "/éclairs/:éclair_id/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#index",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:éclair_id/reviews GET",
+      "kind": "route",
+      "label": "GET /éclairs/:éclair_id/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:éclair_id/reviews"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs",
+        "pattern": "/éclairs(.:format)",
+        "scope": null,
+        "signature": "éclairs#index",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs GET",
+      "kind": "route",
+      "label": "GET /éclairs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs",
+        "pattern": "/éclairs(.:format)",
+        "scope": null,
+        "signature": "éclairs#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs POST",
+      "kind": "route",
+      "label": "POST /éclairs",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_éclair",
+        "path": "/éclairs/new",
+        "pattern": "/éclairs/new(.:format)",
+        "scope": null,
+        "signature": "éclairs#new as new_éclair",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/new GET",
+      "kind": "route",
+      "label": "GET /éclairs/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/new"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_éclair",
+        "path": "/éclairs/:id/edit",
+        "pattern": "/éclairs/:id/edit(.:format)",
+        "scope": null,
+        "signature": "éclairs#edit as edit_éclair",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:id/edit GET",
+      "kind": "route",
+      "label": "GET /éclairs/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:id/edit"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs/:id",
+        "pattern": "/éclairs/:id(.:format)",
+        "scope": null,
+        "signature": "éclairs#show",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:id GET",
+      "kind": "route",
+      "label": "GET /éclairs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs/:id",
+        "pattern": "/éclairs/:id(.:format)",
+        "scope": null,
+        "signature": "éclairs#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /éclairs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs/:id",
+        "pattern": "/éclairs/:id(.:format)",
+        "scope": null,
+        "signature": "éclairs#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:id PUT",
+      "kind": "route",
+      "label": "PUT /éclairs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "éclairs",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/éclairs/:id",
+        "pattern": "/éclairs/:id(.:format)",
+        "scope": null,
+        "signature": "éclairs#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/éclairs/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /éclairs/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/éclairs/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": "numbered_room_reviews",
+        "path": "/room٣s/:numbered_room_id/reviews",
+        "pattern": "/room٣s/:numbered_room_id/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#index as numbered_room_reviews",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:numbered_room_id/reviews GET",
+      "kind": "route",
+      "label": "GET /room٣s/:numbered_room_id/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:numbered_room_id/reviews"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": "room٣s",
+        "path": "/room٣s",
+        "pattern": "/room٣s(.:format)",
+        "scope": null,
+        "signature": "room٣s#index as room٣s",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s GET",
+      "kind": "route",
+      "label": "GET /room٣s",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/room٣s",
+        "pattern": "/room٣s(.:format)",
+        "scope": null,
+        "signature": "room٣s#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s POST",
+      "kind": "route",
+      "label": "POST /room٣s",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_numbered_room",
+        "path": "/room٣s/new",
+        "pattern": "/room٣s/new(.:format)",
+        "scope": null,
+        "signature": "room٣s#new as new_numbered_room",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/new GET",
+      "kind": "route",
+      "label": "GET /room٣s/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/new"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_numbered_room",
+        "path": "/room٣s/:id/edit",
+        "pattern": "/room٣s/:id/edit(.:format)",
+        "scope": null,
+        "signature": "room٣s#edit as edit_numbered_room",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:id/edit GET",
+      "kind": "route",
+      "label": "GET /room٣s/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:id/edit"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": "numbered_room",
+        "path": "/room٣s/:id",
+        "pattern": "/room٣s/:id(.:format)",
+        "scope": null,
+        "signature": "room٣s#show as numbered_room",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:id GET",
+      "kind": "route",
+      "label": "GET /room٣s/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/room٣s/:id",
+        "pattern": "/room٣s/:id(.:format)",
+        "scope": null,
+        "signature": "room٣s#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /room٣s/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/room٣s/:id",
+        "pattern": "/room٣s/:id(.:format)",
+        "scope": null,
+        "signature": "room٣s#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:id PUT",
+      "kind": "route",
+      "label": "PUT /room٣s/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "room٣s",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/room٣s/:id",
+        "pattern": "/room٣s/:id(.:format)",
+        "scope": null,
+        "signature": "room٣s#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/room٣s/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /room٣s/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/room٣s/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "reviews",
+        "defaults": [],
+        "endpoint": null,
+        "name": "naive_reviews",
+        "path": "/naïves/:naive_id/reviews",
+        "pattern": "/naïves/:naive_id/reviews(.:format)",
+        "scope": null,
+        "signature": "reviews#index as naive_reviews",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:naive_id/reviews GET",
+      "kind": "route",
+      "label": "GET /naïves/:naive_id/reviews",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:naive_id/reviews"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": "naïves",
+        "path": "/naïves",
+        "pattern": "/naïves(.:format)",
+        "scope": null,
+        "signature": "naïves#index as naïves",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves GET",
+      "kind": "route",
+      "label": "GET /naïves",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/naïves"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/naïves",
+        "pattern": "/naïves(.:format)",
+        "scope": null,
+        "signature": "naïves#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves POST",
+      "kind": "route",
+      "label": "POST /naïves",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/naïves"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_naive",
+        "path": "/naïves/new",
+        "pattern": "/naïves/new(.:format)",
+        "scope": null,
+        "signature": "naïves#new as new_naive",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/new GET",
+      "kind": "route",
+      "label": "GET /naïves/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/new"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_naive",
+        "path": "/naïves/:id/edit",
+        "pattern": "/naïves/:id/edit(.:format)",
+        "scope": null,
+        "signature": "naïves#edit as edit_naive",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:id/edit GET",
+      "kind": "route",
+      "label": "GET /naïves/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:id/edit"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": "naive",
+        "path": "/naïves/:id",
+        "pattern": "/naïves/:id(.:format)",
+        "scope": null,
+        "signature": "naïves#show as naive",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:id GET",
+      "kind": "route",
+      "label": "GET /naïves/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/naïves/:id",
+        "pattern": "/naïves/:id(.:format)",
+        "scope": null,
+        "signature": "naïves#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /naïves/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/naïves/:id",
+        "pattern": "/naïves/:id(.:format)",
+        "scope": null,
+        "signature": "naïves#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:id PUT",
+      "kind": "route",
+      "label": "PUT /naïves/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "naïves",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/naïves/:id",
+        "pattern": "/naïves/:id(.:format)",
+        "scope": null,
+        "signature": "naïves#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/naïves/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /naïves/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/naïves/:id"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

@@ -37,6 +37,9 @@ defmodule Projections.Phoenix.ExtendTest do
   end
   """
 
+  # What the admin area's routes go through.
+  @admin "pipe_through [:browser, :admin]"
+
   # Evaluates `elixir` in place of the macro's statement, or lists the statement as unresolved when it isn't Elixir.
   defp expand(evaluator, call, scope, elixir) do
     case Evaluator.expand(evaluator, call.statement, elixir, scope) do
@@ -57,8 +60,7 @@ defmodule Projections.Phoenix.ExtendTest do
     |> Dsl.define("admin_scope", fn evaluator, call, scope ->
       with [path | _] <- call.args,
            {:ok, args} <- Phoenix.arguments("ShopWeb.Admin, as: :admin"),
-           {:ok, {evaluator, admin}} <-
-             Evaluator.expand(evaluator, call.statement, "pipe_through [:browser, :admin]", scope) do
+           {:ok, {evaluator, admin}} <- admin(evaluator, call, scope) do
         {Evaluator.scope(evaluator, call.statement, [path | args], call.block, admin), scope}
       else
         {:error, %Projections.Elixir.SyntaxError{} = error} ->
@@ -75,6 +77,10 @@ defmodule Projections.Phoenix.ExtendTest do
       end
     end)
   end
+
+  # The scope the admin area's routes are in: `scope`, going through its pipelines.
+  defp admin(evaluator, call, scope),
+    do: Evaluator.expand(evaluator, call.statement, @admin, scope)
 
   # The conventions on top of the built-in: its evaluate stage made with the team's macros.
   defp compose(options),

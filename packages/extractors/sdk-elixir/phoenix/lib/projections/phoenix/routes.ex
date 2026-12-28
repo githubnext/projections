@@ -90,13 +90,16 @@ defmodule Projections.Phoenix.Routes do
     end
   end
 
+  # The options a route gives as its fourth positional argument, added to `pairs`.
+  defp fourth_options(positional, pairs), do: positional_options(Enum.at(positional, 3), pairs)
+
   @doc false
   # `get path, Controller, :action, options` and the other verbs.
   def route(evaluator, statement, verb, args, scope) do
     {positional, pairs} = Syntax.split(args)
 
     with {:ok, plug, action, pairs} <- plug_and_action(positional, pairs),
-         {:options, {:ok, pairs}} <- {:options, positional_options(Enum.at(positional, 3), pairs)},
+         {:options, {:ok, pairs}} <- {:options, fourth_options(positional, pairs)},
          {:ok, path} <- path(List.first(positional), scope),
          {:module, module} when is_binary(module) <-
            {:module, module(plug, scope, aliased?(pairs))} do
@@ -149,7 +152,7 @@ defmodule Projections.Phoenix.Routes do
     {positional, pairs} = Syntax.split(args)
 
     with {:ok, view, action} <- view_and_action(positional),
-         {:options, {:ok, pairs}} <- {:options, positional_options(Enum.at(positional, 3), pairs)},
+         {:options, {:ok, pairs}} <- {:options, fourth_options(positional, pairs)},
          {:ok, path} <- path(List.first(positional), scope),
          {:module, module} when is_binary(module) <- {:module, module(view, scope, true)} do
       push(

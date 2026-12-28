@@ -67,6 +67,9 @@ final class JsonTest {
         assertEqual(Optional.of("1e+16"), JsonNumber.of(1e16).exactText());
         assertEqual(Optional.empty(), JsonNumber.of(1.5e300 / 1e300).exactText());
         assertEqual(Optional.of("1e+400"), ((JsonNumber) Json.parse("10E399")).exactText());
+        // At BigDecimal's exponent limit, the exponent is still the number's.
+        assertEqual(Optional.of("1e+2147483648"), ((JsonNumber) Json.parse("10e2147483647")).exactText());
+        assertEqual(Optional.of("1e+2147483649"), ((JsonNumber) Json.parse("100e2147483647")).exactText());
         assertEqual(Optional.of("1e+20"), JsonNumber.of(new BigDecimal("1E+20")).exactText());
         assertEqual(Optional.of("100000000000000000000"), JsonNumber.of(new BigDecimal("100000000000000000000")).exactText());
     }

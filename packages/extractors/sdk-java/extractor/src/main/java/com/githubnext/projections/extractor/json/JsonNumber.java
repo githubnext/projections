@@ -243,15 +243,18 @@ public final class JsonNumber implements JsonValue {
         if (Double.isFinite(value)) {
             return doubleText(value);
         }
-        BigDecimal digits;
+        BigDecimal number;
         try {
-            digits = new BigDecimal(text).stripTrailingZeros();
+            number = new BigDecimal(text);
         } catch (NumberFormatException exponentTooLarge) {
             // An exponent no int holds: the Engine refuses the number, as it is.
             return Optional.empty();
         }
-        String places = digits.unscaledValue().abs().toString();
-        return Optional.of(exponentForm(digits.signum() < 0, places, places.length() - digits.scale() - 1));
+        // The digits' own trailing zeros are dropped as text: stripTrailingZeros would push the scale past an int's.
+        String unscaled = number.unscaledValue().abs().toString();
+        String places = unscaled.replaceFirst("0+$", "");
+        long power = (long) unscaled.length() - 1 - number.scale();
+        return Optional.of(exponentForm(number.signum() < 0, places, power));
     }
 
     /** A finite, nonzero {@code double} as ECMAScript's {@code Number#toExponential()} writes it. */
@@ -262,7 +265,7 @@ public final class JsonNumber implements JsonValue {
     }
 
     /** {@code digits}, with no trailing zero, times ten to the {@code power}, one digit before the point. */
-    private static String exponentForm(boolean negative, String digits, int power) {
+    private static String exponentForm(boolean negative, String digits, long power) {
         String mantissa = digits.length() == 1 ? digits : digits.charAt(0) + "." + digits.substring(1);
         return (negative ? "-" : "") + mantissa + "e" + (power < 0 ? "-" : "+") + Math.abs(power);
     }

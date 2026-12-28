@@ -16,6 +16,11 @@ test("the host's messages with a count say today's English", () => {
   assert.equal(formatHostMessage('notices.dismiss', {count: 3}), 'Dismiss these 3 notices')
   assert.equal(formatHostMessage('notices.moved', {count: 1}), 'The notice moved to About this projection.')
   assert.equal(formatHostMessage('notices.moved', {count: 2}), 'The 2 notices moved to About this projection.')
+  assert.equal(formatHostMessage('notices.dismiss-title', {count: 1}), 'Dismiss the notice. It stays in About this projection.')
+  assert.equal(
+    formatHostMessage('notices.dismiss-title', {count: 1000}),
+    'Dismiss these 1,000 notices. They stay in About this projection.',
+  )
   // Another wording keeps its own plurals.
   const words = {
     ...hostMessages,

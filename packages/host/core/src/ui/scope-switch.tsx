@@ -30,7 +30,7 @@ export function ScopeSwitch({projection: p}: {projection: ProjectionController})
       >
         <span className="pj:font-medium pj:text-foreground">{words['scope.changes']}</span>
         <span aria-hidden="true">·</span>
-        <span>nothing hidden</span>
+        <span>{words['scope.nothing-hidden']}</span>
       </span>
       <SegmentedControl
         aria-label={words['scope.label']}

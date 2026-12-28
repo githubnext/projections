@@ -359,4 +359,5 @@ export {
   type HostMessageId,
   type HostMessages,
   type HostMessageWithArguments,
+  type HostWordId,
 } from './messages.js'

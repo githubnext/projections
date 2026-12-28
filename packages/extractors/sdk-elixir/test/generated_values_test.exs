@@ -52,12 +52,13 @@ defmodule Projections.GeneratedValuesTest do
 
     File.write!(
       file,
-      ~s({"path":"/a","basis":"sha256:x","value":[{"exactNumber":"1e+400"},{"exactNumber":"1e+308"}]}\n)
+      ~s({"path":"/a","basis":"sha256:x","value":[{"exactNumber":"1e+400"},{"exactNumber":"1e+308"},{"exactNumber":"1e-400"}]}\n)
     )
 
     request = Projections.Test.Requests.request(root)
     request = %{request | json: Map.put(request.json, "generations", %{"file" => file})}
-    [held, float] = Generations.read(request).values[{"/a", "sha256:x"}]
+    [held, float, tiny] = Generations.read(request).values[{"/a", "sha256:x"}]
+    assert tiny == %Projections.ExactNumbers.Held{text: "1e-400"}
     assert held == %Projections.ExactNumbers.Held{text: "1e+400"}
     assert float == 1.0e308
     assert IO.iodata_to_binary(Projections.JSON.encode!([held])) == "[1e+400]"

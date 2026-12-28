@@ -166,7 +166,8 @@ defmodule Projections.ExactNumbers do
   defp float_or_held(text) do
     float = parse_float(text)
 
-    if float != nil and exponential(float) == text,
+    # A text past a float's range either way (`1e+400`, or `1e-400`, which underflows to zero) is held as given.
+    if float != nil and float != 0.0 and exponential(float) == text,
       do: float,
       else: %Held{text: text}
   end

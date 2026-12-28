@@ -70,8 +70,10 @@ function swiftType(type) {
       return 'JSONValue'
     case 'opaque':
       return 'JSONObject'
+    // Any map, as the JSON object it is: a Swift dictionary's String keys compare by canonical equivalence, so it would
+    // merge two keys the protocol keeps apart (a precomposed `é` and `e` with a combining accent).
     case 'map':
-      return type.values.kind === 'json' ? 'JSONObject' : `[String: ${swiftType(type.values)}]`
+      return 'JSONObject'
     case 'array':
       return `[${swiftType(type.items)}]`
     case 'named':

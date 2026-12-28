@@ -84,6 +84,12 @@ import Testing
         #expect(Date().timeIntervalSince(started) < 10)
     }
 
+    @Test func matchesAGlobOfManyDoubleStarsInARow() {
+        let glob = String(repeating: "**", count: 200_000) + "/a"
+        #expect(AnchorGlob(glob).matches("x/y/a"))
+        #expect(!AnchorGlob(glob).matches("x/y/b"))
+    }
+
     @Test func refusesAnAnchorOutsideTheProject() throws {
         // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
         for anchor in ["/etc", "../x", "a/../../b", " ", "../\u{301}x"] {

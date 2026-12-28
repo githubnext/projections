@@ -1,10 +1,12 @@
 //! The schema reader against Rails schema files: Active Record 7.1's
 //! PostgreSQL dump (`fixtures/storefront`) and a Rails 6 MySQL one
-//! (`fixtures/legacy`), a migration's before and after, and discovery.
+//! (`fixtures/legacy`), a migration's before and after, and discovery. It runs
+//! the built-in's Ruby program with this machine's Ruby 3.3 or newer, as an
+//! extraction does.
 
-use projections_extractor_active_record::{Inflections, extract_sources as extract};
+use anyhow::Result;
 use projections_extractor_rails_schema::collect;
-use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Summaries, spawn_bounded, testing};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -14,13 +16,35 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
+/// A context examining `root`, which lists `files`, with this process's `PATH`, running tools.
+fn context(root: &Path, definition: Value, files: Vec<String>) -> Context {
+    let path = std::env::var("PATH").unwrap_or_default();
+    testing::context(root, definition)
+        .with_files(files)
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
+}
+
+/// The extraction of `files` (path, source), each a schema file `inputs.schemas` names, without inflections.
+fn extract(files: &[(String, String)]) -> Result<Value> {
+    let root = tempfile::tempdir().unwrap();
+    for (path, source) in files {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, source).unwrap();
+    }
+    let names: Vec<String> = files.iter().map(|(path, _)| path.clone()).collect();
+    let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"schemas": names}});
+    collect(&context(root.path(), definition, names))
+}
+
 fn extracted(relative: &str) -> Value {
     let source = fs::read_to_string(fixtures().join(relative)).unwrap();
-    extract(&[(relative.to_owned(), source)], &Inflections::default()).unwrap()
+    extract(&[(relative.to_owned(), source)]).unwrap()
 }
 
 fn from_source(source: &str) -> Value {
-    extract(&[("db/schema.rb".to_owned(), source.to_owned())], &Inflections::default()).unwrap()
+    extract(&[("db/schema.rb".to_owned(), source.to_owned())]).unwrap()
 }
 
 fn entities(extraction: &Value) -> BTreeMap<String, Value> {
@@ -263,7 +287,7 @@ fn rejects_files_that_are_not_schemas() {
     // Each fails in the built-in's own words, its first error at the schema file.
     let failed = |source: &str| {
         Failed::summarized(
-            &extract(&[("db/schema.rb".into(), source.into())], &Inflections::default()).unwrap_err(),
+            &extract(&[("db/schema.rb".into(), source.into())]).unwrap_err(),
             Summaries::Sdk,
         )
     };
@@ -318,7 +342,7 @@ fn discovers_an_applications_databases_and_inflections() {
         "web/test/dummy/db/schema.rb",
     ];
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
-    let cx = testing::context(root.path(), definition).with_files(files.iter().map(|f| f.to_string()).collect());
+    let cx = context(root.path(), definition, files.iter().map(|f| f.to_string()).collect());
     let extraction = collect(&cx).unwrap();
     let entities = entities(&extraction);
     assert!(entities.contains_key("table:queue/solid_queue_jobs"));
@@ -330,7 +354,7 @@ fn discovers_an_applications_databases_and_inflections() {
     let mut files = files.map(str::to_owned).to_vec();
     files.push("api/db/schema.rb".into());
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
-    let error = collect(&testing::context(root.path(), definition).with_files(files.clone())).unwrap_err();
+    let error = collect(&context(root.path(), definition, files.clone())).unwrap_err();
     let failed = Failed::summarized(&error, Summaries::Sdk);
     assert_eq!(
         failed.summary,
@@ -341,7 +365,7 @@ fn discovers_an_applications_databases_and_inflections() {
         Some(Diagnostic::new("The applications' schemas are api/db/schema.rb, web/db/schema.rb"))
     );
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {"schema": "api/db/schema.rb"}});
-    let extraction = collect(&testing::context(root.path(), definition).with_files(files)).unwrap();
+    let extraction = collect(&context(root.path(), definition, files)).unwrap();
     assert_eq!(extraction["entities"], json!([]));
 }
 
@@ -434,7 +458,7 @@ INSERT INTO "schema_migrations" (version) VALUES
 "#;
 
 fn from_sql(source: &str) -> Value {
-    extract(&[("db/structure.sql".to_owned(), source.to_owned())], &Inflections::default()).unwrap()
+    extract(&[("db/structure.sql".to_owned(), source.to_owned())]).unwrap()
 }
 
 #[test]
@@ -652,7 +676,7 @@ fn follows_the_applications_schema_format_when_it_keeps_both_files() {
     write("db/structure.sql", "CREATE TABLE public.from_sql (id bigint NOT NULL);\n");
     let sources = |files: &[&str]| {
         let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": {}});
-        let cx = testing::context(root.path(), definition).with_files(files.iter().map(|f| f.to_string()).collect());
+        let cx = context(root.path(), definition, files.iter().map(|f| f.to_string()).collect());
         // Discovered schema files are the subject; the format the application doesn't use isn't missing.
         let extraction = testing::extract(&cx, collect).unwrap();
         assert_eq!(extraction["presence"], "present");
@@ -712,7 +736,6 @@ fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
             "db/structure.sql".to_owned(),
             "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
         )],
-        &Inflections::default(),
     )
     .unwrap();
     let entities = entities(&extraction);

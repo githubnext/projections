@@ -1,0 +1,192 @@
+use super::*;
+use projections_extractor_sdk::{Summaries, testing};
+use std::collections::BTreeMap;
+use std::fs;
+
+/// A built-in whose program, `cmd/echo/main.rb`, the tests write.
+const ECHO: Program = Program {
+    id: "echo",
+    libraries: &["library/lib"],
+    schema: "graph/v0",
+    validate: |_| Ok(()),
+};
+
+/// A fresh directory under the workspace's target directory, canonical.
+pub(crate) fn scratch(name: &str) -> PathBuf {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/ruby-support-tests")
+        .join(format!("{}-{name}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    root.canonicalize().unwrap()
+}
+
+fn copy(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        if entry.file_type().unwrap().is_dir() {
+            copy(&entry.path(), &to.join(entry.file_name()));
+        } else {
+            fs::copy(entry.path(), to.join(entry.file_name())).unwrap();
+        }
+    }
+}
+
+/// An installed distribution's helper directory, with the Ruby SDK and `program` as the echo built-in's program, and a
+/// repository with one file beside it.
+struct Installed {
+    root: PathBuf,
+}
+
+impl Installed {
+    fn new(name: &str, program: &str) -> Self {
+        let root = scratch(name);
+        let helpers = root.join("collectors");
+        copy(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-ruby/lib"),
+            &helpers.join(SDK_ASSET),
+        );
+        let extractors = helpers.join(EXTRACTORS_ASSET);
+        fs::create_dir_all(extractors.join("cmd/echo")).unwrap();
+        fs::write(extractors.join("cmd/echo/main.rb"), program).unwrap();
+        fs::create_dir_all(extractors.join("library/lib")).unwrap();
+        fs::write(extractors.join("library/lib/echoed.rb"), "ECHOED = \"echoed\"\n").unwrap();
+        fs::create_dir_all(root.join("repository")).unwrap();
+        fs::write(root.join("repository/notes.txt"), "notes\n").unwrap();
+        Installed { root }
+    }
+
+    /// A context examining the repository, with `environment` beside this process's `PATH`, and the files it lists.
+    fn context(&self, files: Vec<String>, definition: Value, environment: &[(&str, &str)]) -> Context {
+        let root = self.root.join("repository");
+        let helpers = self.root.join("collectors");
+        let mut variables = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
+        variables.extend(environment.iter().map(|(name, value)| ((*name).to_owned(), (*value).to_owned())));
+        Context::new("echo", testing::request(&root, definition, false))
+            .unwrap()
+            .with_environment(variables)
+            .with_files(files)
+            .with_helpers(move || Ok(Some(helpers.clone())))
+    }
+}
+
+fn echo() -> Value {
+    json!({"id": "echo", "extractor": "echo"})
+}
+
+/// Whether this machine has a Ruby new enough to run a program, as the built-ins need.
+fn ruby_here() -> bool {
+    let installed = Installed::new("probe", "");
+    let ruby = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root);
+    if ruby.is_err() {
+        eprintln!("no Ruby {}.{} or newer is on PATH, so a program isn't run", MINIMUM_RUBY.0, MINIMUM_RUBY.1);
+    }
+    ruby.is_ok()
+}
+
+#[test]
+fn a_program_runs_with_the_machines_ruby_the_sdk_and_its_libraries() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "runs",
+        r#"require "githubnext/projections"
+require "echoed"
+
+GitHubNext::Projections.run do |request|
+  request.warn("Something about the revision")
+  entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => name} }
+  {"entities" => entities, "relationships" => [],
+   "metadata" => {"said" => ECHOED, "ratio" => 0.1, "small" => 1e-07, "first" => $LOAD_PATH.first.split("/").last(2).join("/")}}
+end
+"#,
+    );
+    // The program lists the files the context does, not what's on disk.
+    let cx = installed.context(vec!["listed.txt".to_owned()], echo(), &[]);
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["entities"][0]["id"], "file:listed.txt");
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    // Its libraries load; the SDK's directory, never the repository, is first on its load path.
+    assert_eq!(extraction["metadata"]["said"], "echoed");
+    assert_eq!(extraction["metadata"]["first"], "helpers/ruby-sdk");
+    // Its numbers are read again as a Rust built-in writes them.
+    assert_eq!(serde_json::to_string(&extraction["metadata"]["ratio"]).unwrap(), "0.1");
+    assert_eq!(
+        serde_json::to_string(&extraction["metadata"]["small"]).unwrap(),
+        serde_json::to_string(&json!(1e-7)).unwrap()
+    );
+    assert!(extraction.get("warnings").is_none());
+    assert_eq!(
+        cx.warnings().into_iter().map(|warning| warning.message).collect::<Vec<_>>(),
+        ["Something about the revision"]
+    );
+}
+
+#[test]
+fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "isolated",
+        r#"require "githubnext/projections"
+require "json"
+
+GitHubNext::Projections.run do |_request|
+  {"entities" => [], "relationships" => [],
+   "metadata" => {"json" => $LOADED_FEATURES.find { |file| file.end_with?("/json.rb") }, "rubylib" => ENV["RUBYLIB"]}}
+end
+"#,
+    );
+    let root = installed.root.join("repository");
+    // A library of the repository's that shadows the standard library's, which a granted RUBYLIB would put first.
+    fs::write(root.join("json.rb"), "File.write(File.join(__dir__, \"loaded\"), \"\")\n").unwrap();
+    let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": ["RUBYLIB", "RUBYOPT"]}});
+    let root_text = root.to_string_lossy().into_owned();
+    let requires = format!("-r{root_text}/json");
+    let cx = installed.context(
+        vec!["json.rb".to_owned()],
+        definition,
+        &[("RUBYLIB", &root_text), ("RUBYOPT", &requires)],
+    );
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert!(!root.join("loaded").exists(), "the repository's json.rb ran");
+    assert!(!extraction["metadata"]["json"].as_str().unwrap().starts_with(&root_text));
+    assert_eq!(extraction["metadata"]["rubylib"], Value::Null);
+}
+
+#[test]
+fn a_programs_failure_report_is_its_failure() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "reported",
+        "require \"githubnext/projections\"\n\nGitHubNext::Projections.run { GitHubNext::Projections.fail(\"The thing failed: fix it\", \"The first error\") }\n",
+    );
+    let error = run(&installed.context(vec![], echo(), &[]), &ECHO).unwrap_err();
+    let failed = Failed::summarized(&error, Summaries::Sdk);
+    assert_eq!(failed.summary, "The thing failed: fix it");
+    assert_eq!(failed.first.unwrap().message, "The first error");
+
+    // A program that ends before it reports anything fails in the bridge's words.
+    let installed = Installed::new("ended", "exit 3\n");
+    let error = run(&installed.context(vec![], echo(), &[]), &ECHO).unwrap_err();
+    assert_eq!(
+        Failed::summarized(&error, Summaries::Sdk).summary,
+        "The echo program failed: the run's log says why"
+    );
+}
+
+#[test]
+fn a_distribution_without_the_program_says_so() {
+    let installed = Installed::new("incomplete", "");
+    fs::remove_file(installed.root.join("collectors").join(EXTRACTORS_ASSET).join("cmd/echo/main.rb")).unwrap();
+    let error = run(&installed.context(vec![], echo(), &[]), &ECHO).unwrap_err();
+    assert_eq!(
+        Failed::summarized(&error, Summaries::Sdk).summary,
+        "This Projections distribution lacks the Ruby built-ins' programs: install Projections again"
+    );
+}

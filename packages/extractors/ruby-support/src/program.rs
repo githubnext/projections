@@ -1,0 +1,184 @@
+//! Interim (`.decisions/0099-ruby-extractors-bundled-until-rubygems.md`): the bridge from a Rust built-in to its Ruby
+//! extractor, deleted when the Ruby extractors publish to RubyGems and move out of the CLI.
+//!
+//! A Ruby built-in is a program (`packages/extractors/sdk-ruby/cmd/<id>/main.rb`) composing its library's defaults, as a
+//! team's own extractor composes them. [`run`] runs it with the machine's Ruby ([`LAUNCHER`] on `PATH`, never one the
+//! examined repository holds), isolated, with the Ruby SDK (`packages/extractors/sdk-ruby/lib`) and the built-in's
+//! libraries first on its load path, and the request on stdin. Its extraction is read again here with `serde_json`,
+//! its exact numbers as the numbers they are (`numbers::read_written`), so its numbers are what a Rust built-in writes.
+
+mod interpreter;
+
+pub use interpreter::LAUNCHER;
+
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+/// Where an installed distribution keeps the Ruby SDK's library (`githubnext/projections.rb` and its files), relative to
+/// its helper directory: `packages/extractors/sdk-ruby/lib`.
+pub const SDK_ASSET: &str = "helpers/ruby-sdk";
+
+/// Where an installed distribution keeps the Ruby built-ins' libraries and programs, relative to its helper directory:
+/// `packages/extractors/sdk-ruby`'s `cmd` and each library's gem.
+pub const EXTRACTORS_ASSET: &str = "helpers/ruby-extractors";
+
+/// The oldest Ruby the SDK and the libraries run on.
+pub const MINIMUM_RUBY: (u64, u64) = (3, 3);
+
+/// What asks Ruby its version, without RubyGems or `RUBYOPT`, so it loads nothing but itself.
+const VERSION_PROBE: [&str; 3] = ["--disable=gems,rubyopt", "-e", "print RUBY_VERSION.split('.').first(2).join('.')"];
+
+/// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
+const LISTING: &str = "files.json";
+
+/// The options a program runs with: `RUBYOPT` and the gems Ruby loads for itself (`did_you_mean`, `error_highlight`,
+/// `syntax_suggest`) off, and its standard streams and source UTF-8. RubyGems stays on, for the standard library's
+/// bundled gems (Fiddle, from Ruby 3.5), from the machine's own gem directories: the environment names none of the
+/// repository's ([`SCRUBBED`]).
+const ISOLATED: [&str; 2] = ["--disable=rubyopt,did_you_mean,error_highlight,syntax_suggest", "--encoding=UTF-8"];
+
+/// The variables that would make Ruby load what they name before the program: libraries (`RUBYLIB`), options
+/// (`RUBYOPT`), a Gemfile's gems (`RUBYGEMS_GEMDEPS`, `BUNDLE_GEMFILE`) or gem directories (`GEM_HOME`, `GEM_PATH`).
+/// The program never gets them, even granted: it runs only the SDK, its libraries and Ruby's own.
+const SCRUBBED: [&str; 6] = ["RUBYLIB", "RUBYOPT", "RUBYGEMS_GEMDEPS", "BUNDLE_GEMFILE", "GEM_HOME", "GEM_PATH"];
+
+/// A Ruby built-in: what [`run`] runs, and what its extraction must be.
+pub struct Program {
+    /// The built-in's ID, which names its program, `cmd/<id>/main.rb`.
+    pub id: &'static str,
+    /// The `lib` directories, in `packages/extractors/sdk-ruby`, of the libraries its program requires (`rails/lib`).
+    pub libraries: &'static [&'static str],
+    /// The schema of its extraction.
+    pub schema: &'static str,
+    /// Checks the extraction beyond its envelope.
+    pub validate: fn(&Value) -> Result<()>,
+}
+
+/// The extraction `program` writes for the revision `cx` examines: its program run with the machine's Ruby, isolated
+/// ([`ISOLATED`], [`SCRUBBED`]), the request on stdin, its warnings reported to `cx` and its failure report read as its
+/// failure.
+pub fn run(cx: &Context, program: &Program) -> Result<Value> {
+    let (main, path) = located(cx, program)?;
+    // The program lists the revision's files as this context does, whoever made the request, and runs in its own
+    // directory, never the repository.
+    let scratch = Scratch::temporary("ruby")?;
+    let ruby = machine_ruby(cx, program.id, &scratch.0)?;
+    let listing = scratch.0.join(LISTING);
+    std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
+    let mut request = cx.request().clone();
+    request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let output = cx
+        .tool(ruby.to_string_lossy())
+        .args(ISOLATED)
+        .args(path.iter().map(|directory| format!("-I{}", directory.to_string_lossy())))
+        .arg(main.to_string_lossy())
+        .dir(&scratch.0)
+        .stdin(serde_json::to_string(&request)?)
+        .env_clear()
+        .envs(environment(cx)?)
+        .skip_trust_check()
+        .run_reporting()
+        .map_err(|error| program_failure(program.id, error))?;
+    let mut value: Value =
+        serde_json::from_str(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    numbers::read_written(&mut value);
+    let value = exported(value, program.schema)?;
+    (program.validate)(&value)?;
+    Ok(value)
+}
+
+/// The environment Ruby runs with: the extractor's, with the variables the definition grants, but [`SCRUBBED`].
+fn environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String>> {
+    let mut environment = cx.environment(&cx.granted()?);
+    environment.retain(|name, _| !SCRUBBED.iter().any(|scrubbed| scrubbed.eq_ignore_ascii_case(name)));
+    Ok(environment)
+}
+
+/// `program`'s `main.rb` and the directories it requires from, first on its load path: the SDK's, then each library's.
+/// An installed distribution keeps them in its helper directory, and a source checkout in `packages/extractors`.
+fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-ruby");
+    let sdk = cx.helper(SDK_ASSET, source.join("lib"))?;
+    let extractors = cx.helper(EXTRACTORS_ASSET, source)?;
+    let main = extractors.join("cmd").join(program.id).join("main.rb");
+    let mut path = vec![sdk.clone()];
+    path.extend(program.libraries.iter().map(|library| extractors.join(library)));
+    let missing = [sdk.join("githubnext").join("projections.rb"), main.clone()]
+        .into_iter()
+        .chain(path[1..].iter().cloned())
+        .find(|needed| !needed.exists());
+    let Some(missing) = missing else {
+        return Ok((main, path));
+    };
+    Err(fail(
+        "This Projections distribution lacks the Ruby built-ins' programs: install Projections again",
+        Some(Diagnostic::new(format!(
+            "`{}` runs its Ruby program with the Ruby SDK, which this distribution lacks ({} is missing)",
+            program.id,
+            missing.display()
+        ))),
+    ))
+}
+
+/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `PATH`, outside the examined repository.
+fn machine_ruby(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
+    let environment = environment(cx)?;
+    let path = environment.get("PATH").cloned();
+    let (major, minimum) = MINIMUM_RUBY;
+    let requirement = |reason: String| {
+        fail(
+            format!("{id} needs Ruby {major}.{minimum} or newer on PATH, which runs its program: install Ruby"),
+            Some(Diagnostic::new(format!(
+                "`{id}` runs its program with the machine's Ruby {major}.{minimum} or newer, but {reason}; install Ruby on PATH, outside the repository"
+            ))),
+        )
+    };
+    let file = interpreter::resolve(LAUNCHER, path.as_deref(), &interpreter::repositories(cx))
+        .map_err(|error| requirement(format!("{error:#}")))?;
+    let probed = cx
+        .tool(file.to_string_lossy())
+        .args(VERSION_PROBE)
+        .dir(directory)
+        .env_clear()
+        .envs(environment)
+        .skip_trust_check()
+        .run_reporting();
+    match probed.map(|output| version(&output.stdout)) {
+        Ok(Some(found)) if found >= MINIMUM_RUBY => Ok(file),
+        Ok(Some((found_major, found_minor))) => Err(requirement(format!("{LAUNCHER} is Ruby {found_major}.{found_minor}"))),
+        Ok(None) => Err(requirement(format!("{LAUNCHER} didn't say its version"))),
+        Err(_) => Err(requirement(format!("{LAUNCHER} didn't run"))),
+    }
+}
+
+/// Major and minor version from what [`VERSION_PROBE`] prints (`3.3`).
+fn version(output: &str) -> Option<(u64, u64)> {
+    let (major, minor) = output.trim().split_once('.')?;
+    Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+/// Why `id`'s program failed: the failure it reported, else that it failed, its error the first one, whose whole text
+/// is in the run's log.
+fn program_failure(id: &str, error: anyhow::Error) -> anyhow::Error {
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        return error;
+    }
+    fail(
+        format!("The {id} program failed: the run's log says why"),
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+#[cfg(test)]
+mod tests;

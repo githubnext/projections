@@ -2446,7 +2446,7 @@ version = "0.13.0"
 dependencies = [
  "anyhow",
  "projections-engine",
- "projections-extractor-active-record",
+ "projections-extractor-ruby-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -2491,7 +2491,9 @@ name = "projections-extractor-ruby-support"
 version = "0.13.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-sdk",
  "regex",
+ "serde_json",
 ]
 
 [[package]]

@@ -21,11 +21,14 @@ open:
 - [0014](../../../.decisions/0014-failing-check-is-evidence.md), a failing check
   is evidence: the keeper never re-runs a failure until it passes, and only a
   run's first attempt moves `stable`.
-- [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: unchanged.
-  Pull requests still squash-merge on their own checks, and `main` may be red. A
-  release is still tagged only on a `main` commit whose own full run passed. The
-  recommended release flow keeps the tag on `main`'s history (it merges the
-  version pull request with a merge commit), so it needs no new record.
+- [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: the keeper
+  leaves it unchanged. Pull requests still merge on their own checks with no
+  queue, `main` may be red, and a release is still tagged only on a `main`
+  commit whose own full run passed. The recommended release flow does make one
+  exception to 0027's squash merges: the version pull request merges with a
+  merge commit, so its version commit, and the tag on it, stay on `main`'s
+  history. That exception needs a record, which supersedes 0027 and restates the
+  rest of it unchanged, in the pull request that adopts the flow.
 - [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md),
   CI scope: unchanged. Pull requests keep running Linux and Chromium plus what
   their files reach.
@@ -125,10 +128,12 @@ These steps take no input from a model, from logs or from issue text:
   open one that names the same failed jobs. The App writes the issue's body,
   including the failed run and its commit, taken from the validated triggering
   run. Only the App and maintainers can edit that body; the agent can only
-  comment. A passing full run whose commit contains the issue's first failed
-  commit closes it, unless a maintainer marked it flaky. The keeper trusts only
-  a body the App wrote, so a steered agent can't move that commit to close an
-  open failure early.
+  comment. The body lists every failed commit the issue has collected. A passing
+  full run closes the issue only if its commit contains all of them, and not if
+  a maintainer marked it flaky. Runs can finish out of order, so a pass on a
+  commit between two failures closes nothing. The keeper trusts only a body the
+  App wrote, so a steered agent can't change those commits to close an open
+  failure early.
 - **Updating open pull requests' branches** after an issue closes: every open
   pull request from this repository (not a fork) whose latest Projections run
   failed, through the REST `update-branch` endpoint.
@@ -263,9 +268,14 @@ on `main` after the cut, merge `main` into the release branch. Its head moves
 past `V`, but `V` stays its ancestor, so tag `V`, not the head.
 
 If something must go into the release after approval, such as a fix for `V`'s
-failing run, fix it on `main` and cut again from a newer good commit. The owner
-reviews only the entries the new section adds:
-`git diff <old V> <new V> -- CHANGELOG.md`.
+failing run, fix it on `main` and cut again from a newer good commit. Folding
+from fragments again would lose the wording the owner edited in the first
+section, so the new cut carries it over:
+`npm run tools -- version 0.14.0 --from <old V>` (a new option) keeps the old
+section as approved and adds entries only for fragments it doesn't already
+credit. The owner then reviews every difference from the approved section,
+`git diff <old V> <new V> -- CHANGELOG.md`, which should be the added entries
+alone.
 
 ### What changes
 
@@ -276,6 +286,9 @@ reviews only the entries the new section adds:
   credits its pull request (each entry credits it as `(#N)`). Fragments that
   merged after the cut belong to the next release, and pass. At `V` itself,
   nothing is left over, as today.
+- **`tools version --from <commit>`**, a new option for cutting again: it starts
+  the section from that commit's approved section, rather than from the
+  fragments, and folds only the fragments the section doesn't credit yet.
 - **`tools version --tag`**, which the release's inputs job runs: also fails if
   `changelog.d/` at the tagged commit holds any fragment, so every fragment the
   cut held is in the tag's notes. It still only reads files.
@@ -319,11 +332,11 @@ reviews only the entries the new section adds:
   the race, which is a freeze again. It also costs a full run per attempt.
 - **A release branch whose version commit is tagged off `main`, then
   squash-merged back** with a gate that knows the cut. It pins code and notes
-  the same way, but the tag is never on `main`'s history. That needs a new
-  record superseding 0027's "a `main` commit" rule, `stable` would never contain
+  the same way, but the tag is never on `main`'s history. That changes 0027's
+  rule that a release is tagged on a `main` commit, `stable` would never contain
   a release, and a repository that requires its pin of a release to be on `main`
   would have to change its rule. The recommendation gets the same pinning with a
-  merge commit instead.
+  narrower exception to 0027: one merge commit per release.
 - **Today's flow, folding again whenever a fragment merges.** The notes change
   after the approval, the owner reviews them again, and in practice merges
   pause. That's the problem.
@@ -358,9 +371,10 @@ reviews only the entries the new section adds:
 - [ ] Add `keeper-triage.md` and its compiled lock file, with the safe outputs
       and threat detection above, and update the workflow lockfile.
 - [ ] Add the "`main` is red" and flaky labels.
-- [ ] For pinning a release: the `release-fragments` rule,
-      `tools version --tag`, the `release-approval.yml` check, the merge
-      settings and
+- [ ] For pinning a release: a decision record that supersedes 0027 and allows
+      the version pull request's merge commit; then the `release-fragments`
+      rule, `tools version --from` and `--tag`, the `release-approval.yml`
+      check, the merge settings and
       [releasing](../../maintainers/releasing.md#cutting-a-release), as listed
       under [what changes](#what-changes).
 - [ ] Update the [procedure](../../maintainers/stable-branch.md) as each part
@@ -378,8 +392,9 @@ reviews only the entries the new section adds:
 ### Rollback
 
 Delete the keeper's workflows, the `stable` branch, its ruleset and the App.
-Restore squash-only merges and the strict `release-fragments` rule. Nothing else
-depends on them.
+Restore squash-only merges and the strict `release-fragments` rule, and
+supersede the record that made the version pull request's exception. Nothing
+else depends on them.
 
 ## Open questions
 

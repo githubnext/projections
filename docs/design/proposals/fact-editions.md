@@ -302,12 +302,28 @@ the SDKs stamp them for it.
 per comparison, for both sides and for both change detection and compatibility,
 the way `api-compatibility` resolves the ecosystem today: the comparison's
 `ecosystem` option, otherwise the sides' `metadata.ecosystem`, and none when the
-two sides declare different ones. Both sides' native facts then follow that
-vocabulary, whether or not a side listed it in `vocabularies`, so an untyped
-base's `refLike: false` and a typed head that leaves it out are equal. Where no
-vocabulary resolves, both sides' native facts are compared as open data,
-strictly, as they are today. Native keys a vocabulary doesn't declare, such as a
-third-party extractor's, stay open data too. Nothing written is dropped.
+two sides declare different ones. The Engine resolves it, records it in the
+comparison and reads it back from there, so integrity and a saved comparison's
+replay use the same vocabulary. Both sides' native facts then follow it, so an
+untyped base's `refLike: false` and a typed head that leaves it out are equal. A
+side that doesn't declare the resolved vocabulary, stamped or not, reads for it
+as an extraction without editions does: edition 1, and a later fact known only
+where the item writes it.
+
+Native keys outside any resolved vocabulary, because none resolves or because a
+third-party extractor writes keys the vocabulary doesn't declare, stay open
+data, and nothing written is dropped. Nothing says what their absence means, so
+a key on both sides compares strictly and a key on one side only is listed as
+`unrecorded`, never compared as a change and never skipped. That is a change
+from today, where `ONE_SIDED` skips a one-sided `native.placed` whatever the
+ecosystem and every other open key compares strictly; a written control covers
+it (section 5).
+
+**Conditional facts.** A vocabulary can require a fact where another one holds.
+`api-typescript/v0` requires `privateMembers` on a class whose `nominalBrand` is
+true, and `staticPrivateMembers` where `staticNominalBrand` is true, unless the
+entity lists the list in `unrecorded`. So a stamped branded class's missing list
+is never read as its default `[]`, and an unbranded class's is.
 
 ### 3. One rule, in the Engine
 
@@ -361,16 +377,20 @@ it to find either operand.
 
 **Recovery.** An ecosystem's rules may recover an unknown fact from fields of
 the same declaration that state its value. A .NET `signature` states
-`ref struct` and each `scoped` parameter, and a TypeScript class without a
-nominal brand (`nominalBrand` known false) has no private members, so
-`privateMembers` is `[]`. A recovered value takes part in the rules as a known
-one. Recovery needs the value itself: a reading that only shows the fact exists,
-such as a generic header without its parameters, recovers nothing. Recovery
-reads the declaration's facts and its `signature`, never the presentation in
-`data.written`. It belongs to the ecosystem's rules, which know its syntax, not
-to the Engine ([0004](../../../.decisions/0004-one-engine.md)). It applies
-however the fact came to be unknown, an older writer or an unrecorded stage. A
-signature the rules can't read recovers nothing, and the fact stays unknown.
+`ref struct` and each `scoped` parameter. A TypeScript class whose
+`nominalBrand` is known false has no private members, so its `privateMembers` is
+`[]`, and the same holds for `staticNominalBrand` and `staticPrivateMembers`,
+each side separately; a branded class's missing list recovers nothing. A
+recovered value takes part in the rules as a known one. Recovery needs the value
+itself: a reading that only shows the fact exists, such as a generic header
+without its parameters, recovers nothing. Recovery reads the declaration's facts
+and its `signature`, never the presentation in `data.written`. It belongs to the
+ecosystem's rules, which know its syntax, not to the Engine
+([0004](../../../.decisions/0004-one-engine.md)). It applies however the fact
+came to be unknown, an older writer or an unrecorded stage. A signature the
+rules can't read recovers nothing, and the fact stays unknown. Each ecosystem's
+rules declare the facts they recover and the forms of declaration each recovery
+reads.
 
 **Findings.** Each of these names the fact path it's about.
 
@@ -415,9 +435,11 @@ to its known failures, which only shrink
 each of its `unrecorded` facts has a finding for that path that is either
 `compatible` (rule `recovered`) or `unknown` (rule `unrecorded`), with no other
 finding. Any other difference fails, a `compatible` one included. An undeclared
-fact fails as before, as `absent → …`. A recovery that wrongly gives up shows as
-`unknown` and would pass, which is what the controls below and the full
-reference catch.
+fact fails as before, as `absent → …`. An `unknown` for a fact on a declaration
+of a form its recovery reads is a recovery that gave up, and fails too. So a
+regression in reading `readonly ref struct` fails identity instead of passing as
+`unknown`, while a branded TypeScript class, whose missing list no recovery
+reads, passes as `unknown`.
 
 **Pair.** The pair check compares each declaration's level and every finding's
 level and rule (`tools/scripts/upgrade/verdicts.mjs`). Its reduced reference,
@@ -428,24 +450,30 @@ whether the released item happens to write it, so an omitted default stays), its
 `editions` lowered to the released ones, or left out for an unstamped release,
 and the released `unrecorded` copied. That compares like with like, but it would
 repeat a recovery bug, since it recovers the same way. So the check also
-compares the mixed verdicts with the full new → new reference for every
-declaration whose unknown facts were all recovered: a recovery that reads the
-wrong value disagrees there. And the test runs controls whose expected verdicts
-are written down.
+compares the mixed verdicts with the full new → new reference, for every
+declaration whose unknown facts were all recovered, after setting aside what
+recovery alone adds: each `recovered` finding is dropped, and a declaration left
+with none, an `unrecordedOnly` change whose facts were all recovered as equal,
+counts as no change. A recovery that reads the wrong value then disagrees with
+the full reference. And the test runs controls whose expected verdicts are
+written down.
 
 **Acceptance controls.** Each is a released base without editions against this
 checkout's head:
 
-| Base                                | Head                                      | Expected                                                                      |
-| ----------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `public ref struct S`, no `refLike` | `public ref struct S`, `refLike: true`    | `modified`, `refLike` unrecorded; `compatible` (`recovered`); identity passes |
-| `public struct S`                   | `public ref struct S`, `refLike: true`    | `breaking`, binary and source                                                 |
-| `public ref struct S`, no `refLike` | `public struct S`                         | `breaking`, source                                                            |
-| a signature the rules can't read    | `public ref struct S`, `refLike: true`    | `unknown` (`unrecorded`), not a proven break                                  |
-| `public struct S`                   | `public struct S`, `refLike: false`       | no change                                                                     |
-| `M(scoped ref int x)`, no `scoped`  | `M(scoped ref int x)`, `scoped: ["x"]`    | `compatible` (`recovered`); identity passes                                   |
-| `M(scoped ref int x)`, no `scoped`  | `M(ref int x)`                            | `breaking`, source                                                            |
-| `public ref struct S`, no `refLike` | `protected ref struct S`, `refLike: true` | identity fails: the visibility change isn't an unrecorded fact                |
+| Base                                                                    | Head                                            | Expected                                                                             |
+| ----------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `public ref struct S`, no `refLike`                                     | `public ref struct S`, `refLike: true`          | `modified`, `refLike` unrecorded; `compatible` (`recovered`); identity passes        |
+| `public struct S`                                                       | `public ref struct S`, `refLike: true`          | `breaking`, binary and source                                                        |
+| `public ref struct S`, no `refLike`                                     | `public struct S`                               | `breaking`, source                                                                   |
+| a signature the rules can't read                                        | `public ref struct S`, `refLike: true`          | `unknown` (`unrecorded`), not a proven break                                         |
+| `public struct S`                                                       | `public struct S`, `refLike: false`             | no change                                                                            |
+| `M(scoped ref int x)`, no `scoped`                                      | `M(scoped ref int x)`, `scoped: ["x"]`          | `compatible` (`recovered`); identity passes                                          |
+| `M(scoped ref int x)`, no `scoped`                                      | `M(ref int x)`                                  | `breaking`, source                                                                   |
+| `protected ref struct S` (nested), no `refLike`                         | `public ref struct S` (nested), `refLike: true` | identity fails: the visibility change, though `compatible`, isn't an unrecorded fact |
+| TypeScript `class C` with a nominal brand, `privateMembers: ["secret"]` | `class C` without the brand                     | `breaking` (`private-member-removed`), as today                                      |
+| TypeScript `class C` with a nominal brand, no `privateMembers`          | the same class, `privateMembers: ["secret"]`    | `unknown` (`unrecorded`); identity passes                                            |
+| no ecosystem resolves; no `native.placed`                               | the same declaration with `native.placed`       | `modified`, `placed` unrecorded, `unknown`; never a break                            |
 
 The third row shows the limit in section 3 at work: `refLike` reports nothing
 there, since the head holds its default, but the signature changed, and recovery
@@ -535,13 +563,14 @@ each ecosystem's rules.
   edition is the highest `since` among its facts, which the generator computes
   for the SDKs' constant; no top-level keyword repeats it. The Engine's typed
   record names the lists of declarations (section 1).
-- The comparison schema: on a change, optional `unrecorded`, as
-  `[{path, side, value}]`, present exactly when a fact known to one side has a
-  non-default value there, and `unrecordedOnly` when those are the pair's only
-  difference.
+- The comparison schema: the vocabulary the Engine resolved for the comparison,
+  and on a change, optional `unrecorded`, as `[{path, side, value}]`, present
+  exactly when a fact known to one side has a non-default value there, and
+  `unrecordedOnly` when those are the pair's only difference.
 - The comparator rule language: each side's facts as known values or unknown,
-  three-valued `holds` and `is`, `unrecorded(change)`, and the `recovered` and
-  `unrecorded` findings, each naming its fact path.
+  three-valued `holds` and `is`, `unrecorded(change)`, the `recovered` and
+  `unrecorded` findings, each naming its fact path, and each ecosystem's list of
+  the facts it recovers and the forms each recovery reads.
 
 ## Rollout
 
@@ -627,8 +656,9 @@ against one that lists them. Today `ONE_SIDED` skips it.
    Nonexistence is a default value (alternative G).
 4. **An extraction without editions reads as edition 1.** Nothing places it by
    `provenance.extractor.release` (alternative E). Edition 1 holds the facts
-   every release recorded, so the reading never claims a fact an old writer
-   didn't record (alternative F).
+   every release recorded, so the reading claims no fact an old writer didn't
+   record (alternative F), except where a customized pipeline dropped an edition
+   1 fact's stage, which it can't say until it stamps (section 2).
 5. **Display.** The default comparator and the `api` renderer show an unrecorded
    fact as not recorded in the base, an honest unknown, distinct from an
    ordinary modification.

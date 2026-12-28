@@ -117,7 +117,8 @@ extractor versions don't reach third-party or command extractors. See the
 - Edition 1 holds the facts every release that wrote the schema recorded, and a
   survey of release history gives later facts their editions. An extraction
   without editions is never placed by its provenance release; it knows a later
-  fact only for an item that writes it.
+  fact only for an item that writes it. A customized pipeline that dropped an
+  edition 1 fact's stage can't say so until it stamps its editions.
 - Rules read each side's facts as known or unknown, never turning an unknown
   into a default. Recovery needs the value itself, from the declaration's own
   facts and signature, never its presentation, and recoveries stay for the rest
@@ -128,6 +129,9 @@ extractor versions don't reach third-party or command extractors. See the
   stages that ran, so an extractor that has no stage for a fact lists it
   ([0019](0019-extractors-are-stage-pipelines.md),
   [0021](0021-built-ins-from-public-parts.md)).
+- The Engine resolves each comparison's ecosystem vocabulary once and records
+  it, so integrity and replay agree. Native keys outside it compare strictly
+  when both sides have them and are unrecorded when one side does.
 - The default comparator and the `api` renderer show an unrecorded fact as not
   recorded on that side, distinct from an ordinary modification.
 - The upgrade test (#1848) stays as the guardrail, without adding known

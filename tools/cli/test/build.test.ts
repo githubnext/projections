@@ -69,8 +69,22 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'dotnet-packages', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'python-dists', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test('the Python distributions gate proves them only when what they are built from changed', () => {
+  const context = (files: string[]) => ({root: '.', units: [], affected: affected([], [], []), files})
+  assert.equal(skipOf(plan('python-dists', context(['docs/README.md', 'packages/cli/src/python.rs']))), 'no Python distribution changed')
+  for (const file of [
+    'packages/cli/python/projections/_tools.py',
+    'packages/extractors/sdk-python/django/pyproject.toml',
+    'packages/extractors/sdk-python/scripts/release-asset.mjs',
+  ]) {
+    const planned = plan('python-dists', context([file]))
+    assert.ok(!('skip' in planned) || planned.skip.includes('needs Python'), file)
+    if ('commands' in planned) assert.deepEqual(argvs(planned), ['node packages/extractors/sdk-python/scripts/check-dists.mjs'])
+  }
 })
 
 test('the .NET packages gate packs each .NET solution with a pack check, after publishing the helper', () => {

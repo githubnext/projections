@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -1044,7 +1045,7 @@ test('PyPI publishing is inert until configured, needs a protected environment, 
   const spell = tag => {
     const output = path.join(directory, `${tag}.out`)
     const result = spawnSync('bash', ['-c', release], {encoding: 'utf8', env: {...process.env, TAG: tag, GITHUB_OUTPUT: output}})
-    return result.status === 0 ? spawnSync('cat', [output], {encoding: 'utf8'}).stdout : `failed: ${result.stdout}`
+    return result.status === 0 ? readFileSync(output, 'utf8') : `failed: ${result.stdout}`
   }
   assert.equal(spell('v1.2.3'), 'tag=v1.2.3\nversion=1.2.3\n')
   assert.equal(spell('v0.7.0-rc.4'), 'tag=v0.7.0-rc.4\nversion=0.7.0rc4\n', "as PEP 440 spells it, as release-asset.mjs's pep440 does")
@@ -1172,18 +1173,18 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     fresh.calls.some(call => call.url === 'https://oidc.example/token?for=job&audience=pypi'),
     'its own audience',
   )
-  assert.equal(fresh.mints.length, 3, 'one exchange for each distribution, each with an OIDC token of its own')
+  assert.equal(fresh.mints.length, 3, 'a token for each project, each from an OIDC token of its own')
   assert.equal(new Set(fresh.mints).size, 3)
   assert.deepEqual(
     fresh.uploads.map(upload => upload.args.at(-1)),
     files.map(file => `dist/${file}`),
     'every file, the SDK first',
   )
-  for (const upload of fresh.uploads) {
+  for (const [at, upload] of fresh.uploads.entries()) {
     assert.deepEqual(upload.args.slice(0, 3), ['-m', 'twine', 'upload'])
-    assert.ok(upload.args.includes('https://upload.pypi.org/legacy/'))
+    assert.equal(upload.args[upload.args.indexOf('--repository-url') + 1], 'https://upload.pypi.org/legacy/')
     assert.equal(upload.user, '__token__')
-    assert.equal(upload.token, `pypi-for-${fresh.mints.at(-1)}`, 'the last token, which covers every project')
+    assert.equal(upload.token, `pypi-for-${fresh.mints[Math.floor(at / 2)]}`, "its project's token, minted before its upload")
   }
 
   const everything = Object.fromEntries(
@@ -1206,6 +1207,7 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     files.slice(1).map(file => `dist/${file}`),
     "only what PyPI hasn't",
   )
+  assert.equal(partial.mints.length, 3, "a token for each project with a file PyPI hasn't")
 
   for (const [why, options] of [
     ['other bytes on PyPI', {env: {EXISTING: JSON.stringify({'githubnext-projections': [200, {[files[0]]: '0'.repeat(64)}]})}}],
@@ -1223,8 +1225,10 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     const failed = await run(why.replaceAll(' ', '-'), options)
     assert.equal(failed.code, 1, `${why}: ${failed.output}`)
     assert.match(failed.output, /Nothing (?:more )?was published/u, why)
-    if (why === 'refused') assert.equal(failed.uploads.length, 1, 'it stops at the first file PyPI refuses')
-    else assert.deepEqual(failed.uploads, [], why)
+    if (why === 'refused') {
+      assert.equal(failed.uploads.length, 1, 'it stops at the first file PyPI refuses')
+      assert.match(failed.output, /add its pending trusted publisher/u, 'saying how the first release creates the projects')
+    } else assert.deepEqual(failed.uploads, [], why)
   }
   const audience = await run('audience-checked', {env: {AUDIENCE: 'registry.example'}})
   assert.equal(

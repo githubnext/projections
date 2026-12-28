@@ -82,20 +82,21 @@ mkdir wheels
 cp "$download"/*.whl wheels/
 ```
 
-Then have pip find them there, in your requirements file or on its command line,
-at the release's version:
+Then install them from there alone, at the release's version, with `--no-index`
+so pip never takes a same-named wheel from an index instead of the ones you
+verified (install your other requirements in a pip command of their own):
 
 ```sh
-python3 -m pip install --find-links wheels "githubnext-projections==X.Y.Z"
+python3 -m pip install --no-index --find-links wheels "githubnext-projections==X.Y.Z"
 ```
 
 A library requires the SDK at exactly its own version, which pip finds in the
 same directory:
-`python3 -m pip install --find-links wheels "githubnext-projections-django==X.Y.Z"`.
-Once they publish to PyPI, drop `--find-links` and the downloads; then the CLI
-stops bundling the SDK and the Python extractors. Maintainers:
-[PyPI publishing](../../../docs/maintainers/pypi-publishing.md) says how the
-distributions are built, checked and published.
+`python3 -m pip install --no-index --find-links wheels "githubnext-projections-django==X.Y.Z"`.
+Once they publish to PyPI, drop `--no-index --find-links wheels` and the
+downloads; then the CLI stops bundling the SDK and the Python extractors.
+Maintainers: [PyPI publishing](../../../docs/maintainers/pypi-publishing.md)
+says how the distributions are built, checked and published.
 
 Without one, the extractor still runs: the CLI bundles the same module and falls
 back to it when nothing installed provides `projections`, so a Python extractor

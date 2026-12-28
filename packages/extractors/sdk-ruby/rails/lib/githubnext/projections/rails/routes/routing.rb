@@ -19,6 +19,7 @@ module GitHubNext
             @entities = []
             @metadata = {}
             @missing = {}
+            @absent = false
           end
 
           # The revision's file `path`, nil when it doesn't have it; one that can't be read fails as a routes file
@@ -82,6 +83,7 @@ module GitHubNext
             extraction = {"protocolVersion" => 0, "schema" => API_SCHEMA, "entities" => @entities, "relationships" => [],
                           "metadata" => metadata}
             extraction["missingInputs"] = @missing.keys.sort unless @missing.empty?
+            extraction["presence"] = "absent" if @absent
             extraction
           end
 
@@ -101,15 +103,7 @@ module GitHubNext
 
           # The routes files to read: those `routes` selects that the revision has, or every application's.
           def routes_files(routes)
-            unless routes
-              found = listed.keys.select { |file| !Routes.ignored?(file) && Routes.application_root(file) }
-              # A revision without any (before the application was added) has no routes. Routes files only ignored
-              # folders hold aren't an application's, so the subject is absent then too: the pattern is checked as a
-              # path no file has.
-              ignored = found.empty? && listed.keys.any? { |file| Routes.application_root(file) }
-              anchored { ignored ? @request.subject_exists?(DISCOVERED) : @request.subject_matches?(DISCOVERED) }
-              return found
-            end
+            return discovered unless routes
 
             routes.select do |path|
               # A revision before the routes file existed has no routes; a declared one the revision lacks is a missing
@@ -118,6 +112,21 @@ module GitHubNext
               missing_input(path) unless exists
               exists
             end
+          end
+
+          # Every application's routes file, outside ignored folders. The subject is the glob they're discovered with
+          # (`DISCOVERED`), matched against them alone: a revision without any (before the application was added) has
+          # no routes, and routes files only ignored folders hold (an engine's dummy app) aren't an application's, so
+          # the subject is absent then too, the glob a missing input, whatever scope is declared.
+          def discovered
+            found = listed.keys.select { |file| !Routes.ignored?(file) && Routes.application_root(file) }
+            if found.empty?
+              missing_input(DISCOVERED)
+              @absent = true
+            else
+              anchored { @request.subject_matches?(DISCOVERED) }
+            end
+            found
           end
 
           # The revision's files, each a key, listed once.

@@ -37,4 +37,13 @@ class RoutingTest < Minitest::Test
     assert_equal [{"routes" => "config/routes.rb", "apiOnly" => false}], drawn["metadata"]["applications"]
     assert_equal 0, drawn["metadata"]["unresolved"]
   end
+
+  # A declared scope that holds only an ignored application's routes file (an engine's dummy app) finds no routes, and
+  # the subject is absent, as the glob discovered with matched none of the applications' files.
+  def test_a_scope_holding_only_an_ignored_application_is_absent
+    drawn = extraction(MONOREPO, repository: {"scope" => ["spec/dummy"]})
+    assert_equal "absent", drawn["presence"]
+    assert_equal ["**/config/routes.rb"], drawn["missingInputs"]
+    assert_empty drawn["entities"]
+  end
 end

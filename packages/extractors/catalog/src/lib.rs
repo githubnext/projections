@@ -452,7 +452,10 @@ pub fn packages(id: &str) -> Packages {
 /// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`). A built-in
 /// in Elixir reads one on every operating system, since Erlang can't open a file without following a link at some
 /// component of its path (`.decisions/0087-elixir-sdk-elixir-and-otp-alone.md`).
-const LINK_FREE: &[(&str, &[&str])] = &[(projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"])];
+const LINK_FREE: &[(&str, &[&str])] = &[
+    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"]),
+    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"]),
+];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in
 /// it ([`LINK_FREE`]'s entry); none for any other.

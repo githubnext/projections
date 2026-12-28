@@ -20,6 +20,8 @@ keywords:
   - phoenix-routes
   - Projections.Ecto
   - githubnext_projections_ecto
+  - Projections.Phoenix
+  - githubnext_projections_phoenix
   - Projections.Elixir
   - githubnext_projections_elixir
   - program
@@ -33,6 +35,7 @@ paths:
   - "packages/extractors/phoenix-routes/**"
   - "packages/extractors/sdk-elixir/cmd/**"
   - "packages/extractors/sdk-elixir/ecto/**"
+  - "packages/extractors/sdk-elixir/phoenix/**"
   - "packages/extractors/sdk-elixir/elixir/**"
   - "packages/cli/build.rs"
 links:
@@ -63,9 +66,10 @@ depends on ([0018](0018-integrations-as-extractors.md)), and the bridge is
 deleted.
 
 The Ecto built-in's library is the Hex package `githubnext_projections_ecto`,
-its modules under `Projections.Ecto`. The reader of Elixir source the Elixir
-built-ins share is the package `githubnext_projections_elixir`, its modules
-under `Projections.Elixir`.
+its modules under `Projections.Ecto`, and the Phoenix built-in's is
+`githubnext_projections_phoenix`, its modules under `Projections.Phoenix`. The
+reader of Elixir source the Elixir built-ins share is the package
+`githubnext_projections_elixir`, its modules under `Projections.Elixir`.
 
 ## Why
 

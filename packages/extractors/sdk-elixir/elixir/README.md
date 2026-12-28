@@ -5,11 +5,13 @@ description: "The reader of Elixir source the Elixir built-ins share: Ecto schem
 # Elixir source for Projections extractors
 
 `githubnext_projections_elixir`, its modules under `Projections.Elixir`, reads
-the Elixir that Ecto schema modules and migrations (and Phoenix routers) are
-written in without running it, Mix or the compiler: the reader the Elixir
-built-ins share, public so a team's own extractor reads Elixir the same way.
+the Elixir that Ecto schema modules, migrations and Phoenix routers are written
+in without running it, Mix or the compiler: the reader the Elixir built-ins
+share, public so a team's own extractor reads Elixir the same way.
 [`ecto-schema`](../../ecto-schema/README.md)'s library,
-[`githubnext_projections_ecto`](../ecto/README.md), reads with it.
+[`githubnext_projections_ecto`](../ecto/README.md), and
+[`phoenix-routes`](../../phoenix-routes/README.md)',
+[`githubnext_projections_phoenix`](../phoenix/README.md), read with it.
 
 ```elixir
 {:ok, statements} = Projections.Elixir.parse(source, "lib/shop/accounts/user.ex")

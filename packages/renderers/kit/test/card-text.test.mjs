@@ -915,6 +915,8 @@ test('a number told apart more precisely than its revision alone writes it reads
   const changed = {slots: [{...quiet.slots[0], changed: true}]}
   assert.equal(metricWords(changed, false, 1, 1), ', 2.89K files')
   assert.equal(metricWords(changed, false, 1, 0), ', 2.9K files')
+  // Mid-step and partly highlighted, the text drawn most: 2.9K at 0.4, over 2.893K and 2.89K at 0.3 each.
+  assert.equal(metricWords(changed, false, 0.5, 0.6), ', 2.9K files')
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

@@ -11,9 +11,10 @@ import type {CardLinesLayout} from './card-lines.js'
 
 /**
  * Describe exactly the numbers on the card, including transitions the field list leaves out: in the diff as the
- * comparison tells a change's values apart (a presentation field's unmarked value too), and otherwise in the form drawn
- * most: told apart once the change is mostly shown (`told`, see `toldShare`), else as each revision alone writes it
- * (`MetricSlot.wasAlone`).
+ * comparison tells a change's values apart (a presentation field's unmarked value too), and otherwise the text drawn
+ * most, of those it crossfades through (`toldApartFades`), or the revision it crosses over to when two are drawn alike.
+ * A value that didn't change is told apart once the change is mostly shown (`told`, see `toldShare`), else written as
+ * its revision alone writes it (`MetricSlot.wasAlone`).
  */
 export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number, told = 0): string {
   const apart = diff || told >= mostlyShown
@@ -21,11 +22,20 @@ export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, 
     .map(({was, now, wasAlone, nowAlone, changed, unit}) => {
       if (diff && changed) return `, ${was ?? 'absent'} to ${now ?? 'absent'} ${unit}`
       const [before, after] = apart ? [was, now] : [wasAlone, nowAlone]
-      const value = changed && !showsAfter(local) ? before : after
-      const displayed = changed ? value : (after ?? before)
+      const crossed = changed && !showsAfter(local) ? before : after
+      const drawn = changed && was !== undefined && now !== undefined ? mostDrawn(was, wasAlone, now, nowAlone, local, told) : undefined
+      const displayed = changed ? (drawn ?? crossed) : (after ?? before)
       return displayed === undefined ? '' : `, ${displayed} ${unit}`
     })
     .join('')
+}
+
+/** The text a changed value draws most at `local` and `told` (`toldApartFades`), or none when two are drawn alike. */
+function mostDrawn(was: string, wasAlone: string | undefined, now: string, nowAlone: string | undefined, local: number, told: number) {
+  const fades = toldApartFades({told: was, alone: wasAlone ?? was}, {told: now, alone: nowAlone ?? now}, local, told)
+  const most = Math.max(...fades.map(fade => fade.opacity))
+  const drawn = fades.filter(fade => fade.opacity === most)
+  return drawn.length === 1 ? drawn[0]?.text : undefined
 }
 
 /**

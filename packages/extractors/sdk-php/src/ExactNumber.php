@@ -59,7 +59,8 @@ final class ExactNumber implements \JsonSerializable
         if (preg_match(self::INTEGER, $text) === 1) {
             $integer = (int) $text;
 
-            // An int holds it when its digits read back the same; "-0" is zero.
+            // An int holds it when its digits read back the same. "-0" matches the canonical pattern (the extraction
+            // schema's $defs/exactNumber), and every SDK reads it as zero.
             return (string) $integer === $text || $text === '-0' ? $integer : new self($text);
         } elseif (preg_match(self::DOUBLE, $text) === 1) {
             $float = (float) $text;

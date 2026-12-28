@@ -4,8 +4,11 @@
 import type {AnnotationTone, ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {embeddingProtocol, embeddingVersion} from './constants.js'
 
-/** What the artifact can do for an embedder, as its `ready` lists them. */
-export const embeddingCapabilities = ['selection', 'annotations', 'focus', 'query', 'theme'] as const
+/**
+ * What the artifact can do for an embedder, as its `ready` lists them. `theme-colors`: its `theme` takes `colors`, keyed
+ * as a theme seed's mode is, as well as the deprecated `tokens`.
+ */
+export const embeddingCapabilities = ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-colors'] as const
 /** One of `embeddingCapabilities`. */
 export type EmbeddingCapability = (typeof embeddingCapabilities)[number]
 
@@ -37,7 +40,14 @@ export type EmbedderMessage =
   | {type: 'annotations'; items: EmbeddingAnnotation[]}
   | {type: 'focus'; anchor: string; id?: string}
   | {type: 'query'; anchors: string[]; id?: string}
-  | {type: 'theme'; colorMode: ColorMode; tokens?: Record<string, string>}
+  | {
+      type: 'theme'
+      colorMode: ColorMode
+      /** The embedder's colors, keyed as a theme seed's mode is (`background`, `text`, …); never beside `tokens`. */
+      colors?: Record<string, string>
+      /** Deprecated: its colors by design token names (`bgColor-default`, …); `colors` replaces it. */
+      tokens?: Record<string, string>
+    }
 
 /** A rectangle in the artifact's viewport, CSS px. */
 export interface EmbeddingRect {

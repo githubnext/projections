@@ -6,7 +6,7 @@ import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
 import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'
-import {cssWideKeywords, themeColorFunctions, themeColorRefusals} from './constants.js'
+import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
 
 /**
  * The token names the theme reads, by the theme seed color each sets (with or without a leading `--`, as CSS variables
@@ -77,13 +77,31 @@ export function embeddingTheme(
   tokens: Readonly<Record<string, string>> = {},
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const colors: Partial<Record<keyof ThemeSeedColors, string>> = {}
+  const named: Partial<Record<keyof ThemeSeedColors, string>> = {}
   for (const [given, value] of Object.entries(tokens)) {
     const name = given.startsWith('--') ? given.slice(2) : given
-    if (!isThemeToken(name)) continue
+    if (isThemeToken(name)) named[embeddingThemeTokens[name]] = value
+  }
+  return embeddingThemeColors(colorMode, named, resolve)
+}
+
+/**
+ * The theme a `theme` message's `colors` ask for, keyed as a theme seed's mode is (`background`, `text`, …), or
+ * `undefined` when one isn't a color (the whole message is refused). Each is resolved and kept as `embeddingTheme`
+ * keeps the colors its tokens name. Without a `background` there is no seed, so only the color mode changes.
+ */
+export function embeddingThemeColors(
+  colorMode: ColorMode,
+  given: Readonly<Partial<Record<keyof ThemeSeedColors, string>>> = {},
+  resolve: (value: string) => Rgba | undefined = themeColor,
+): EmbeddingTheme | undefined {
+  const colors: Partial<Record<keyof ThemeSeedColors, string>> = {}
+  for (const key of themeColorKeys) {
+    const value = given[key]
+    if (value === undefined) continue
     const color = resolve(value)
     if (!color) return undefined
-    colors[embeddingThemeTokens[name]] = colorText(color)
+    colors[key] = colorText(color)
   }
   if (colors.background === undefined) return {colorMode}
   const checked = parseThemeSeed({[colorMode]: colors})

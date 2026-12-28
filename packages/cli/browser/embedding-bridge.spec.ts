@@ -134,7 +134,7 @@ for (const kind of ['html', 'artifact'] as const) {
     expect(ready).toMatchObject({
       protocol: 'projections-embed',
       version: 1,
-      capabilities: ['selection', 'annotations', 'focus', 'query', 'theme'],
+      capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-colors'],
       projection: {id: 'deps', title: 'Dependencies'},
     })
     expect(ready?.revisions).toEqual(expect.any(Object))
@@ -197,6 +197,9 @@ for (const kind of ['html', 'artifact'] as const) {
       )
     // The theme sent before the query, whose value isn't a color, changed nothing.
     expect(await background()).toBe('rgb(18, 52, 86)')
+    // colors, keyed as a seed's mode is, recolor it as tokens do.
+    await send(tab, envelope('theme', {colorMode: 'dark', colors: {background: '#204060', text: '#fafafa'}}))
+    await expect.poll(background).toBe('rgb(32, 64, 96)')
     expect(errors).toEqual([])
   })
 }

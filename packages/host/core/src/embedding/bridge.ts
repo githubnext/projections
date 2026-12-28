@@ -11,7 +11,7 @@ import {connectionMachine, type ConnectionActivity, type ConnectionEffect} from 
 import {inboundMessagesMax, inboundWindowMs, selectionAnchorsMax} from './constants.js'
 import {embeddingCapabilities, envelope, type ArtifactMessage, type EmbedderMessage, type EmbeddingAnnotation} from './protocol.js'
 import {parseEmbedderMessage} from './parse.js'
-import {embeddingTheme, type EmbeddingTheme} from './theme.js'
+import {embeddingTheme, embeddingThemeColors, type EmbeddingTheme} from './theme.js'
 import {anchorStatus, outboundAnchor, placedAnnotations, selectionMessage, withDigests} from './view.js'
 
 /** A value that changes, for `useSyncExternalStore`. */
@@ -189,7 +189,9 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
       return
     }
     if (message.type === 'theme') {
-      const asked = embeddingTheme(message.colorMode, message.tokens)
+      const asked = message.colors
+        ? embeddingThemeColors(message.colorMode, message.colors)
+        : embeddingTheme(message.colorMode, message.tokens)
       if (asked) theme.set(asked)
       return
     }

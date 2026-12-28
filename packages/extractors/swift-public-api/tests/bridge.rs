@@ -25,7 +25,12 @@ fn golden(name: &str) -> String {
 fn extract(inputs: Value) -> anyhow::Result<Value> {
     let root = fixtures().join("compatibility").canonicalize().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": inputs});
-    let cx = Context::new("swift-public-api", testing::request(&root, definition, false))
+    let mut request = testing::request(&root, definition, false);
+    if cfg!(windows) {
+        // The runner gives swift-public-api its copy with no links in it on Windows; the fixture holds none.
+        request["repository"]["linkFree"] = json!({"root": root});
+    }
+    let cx = Context::new("swift-public-api", request)
         .unwrap()
         .with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]))
         .with_files(repository_files(&root).unwrap());

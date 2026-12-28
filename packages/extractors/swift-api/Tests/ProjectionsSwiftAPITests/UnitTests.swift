@@ -57,6 +57,8 @@ import Testing
         // A Punycode identifier (`Café`) is read as Swift's demangler reads it, and one it can't read says nothing.
         #expect(declared("s:6DepKit007Caf_dmaV6FacadeE4nameSSvp") == "Facade")
         #expect(declared("s:6DepKit007Caf_d!aV6FacadeE4nameSSvp") == nil)
+        // A substitution's number beyond any read, however large, says nothing.
+        #expect(declared("s:1XA9223372036854775807_") == nil)
         // A substitution names an identifier read before: `Ledger.Ledger`, extended in Facade.
         #expect(declared("s:6LedgerAAC6FacadeE4nameSSvp") == "Facade")
         // And past a constrained extension's generic signature, to an extension nested in it.
@@ -101,6 +103,16 @@ import Testing
         #expect(parameters[0] == Fragments.Shown(defaultValue: "\"a, (b) = ...\""))
         #expect(parameters[1].defaultValue == "#\"x\\\"y\"#")
         #expect(parameters[2].defaultValue == "0")
+        // An interpolation's own literals don't end the literal around it.
+        let interpolated = declaration([
+            ("keyword", "func"), ("text", " "), ("identifier", "f"), ("text", "(message: "),
+            ("typeIdentifier", "String"), ("text", " = \"x \\(String(\"a,b\"))\", count: "),
+            ("typeIdentifier", "Int"), ("text", " = 0)"),
+        ])
+        let interpolatedParameters = Fragments.parameters(interpolated)
+        #expect(interpolatedParameters.count == 2)
+        #expect(interpolatedParameters.first?.defaultValue == "\"x \\(String(\"a,b\"))\"")
+        #expect(interpolatedParameters.last?.defaultValue == "0")
         let alias = declaration([
             ("keyword", "typealias"), ("text", " "), ("identifier", "Rates"), ("text", " = ["),
             ("typeIdentifier", "String"),

@@ -45,7 +45,7 @@ enum Punycode {
     static func decode(_ encoded: [UInt8]) -> String? {
         let delimiter = encoded.lastIndex(of: UInt8(ascii: "_"))
         let basic = delimiter.map { Array(encoded[..<$0]) } ?? []
-        var rest = delimiter.map { Array(encoded[($0 + 1)...]) } ?? encoded
+        var rest = delimiter.map { encoded[($0 + 1)...] } ?? encoded[...]
         if basic.contains(where: { $0 >= 0x80 }) {
             return nil
         }

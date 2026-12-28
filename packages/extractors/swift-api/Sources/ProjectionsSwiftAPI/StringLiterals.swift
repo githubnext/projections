@@ -21,7 +21,34 @@ extension Fragments {
                 return min(at + quotes + hashes, chars.count)
             }
             let escapes = chars[at] == "\\" && chars[(at + 1)...].prefix(hashes).filter { $0 == "#" }.count == hashes
-            at += escapes ? 2 + hashes : 1
+            if escapes && at + 1 + hashes < chars.count && chars[at + 1 + hashes] == "(" {
+                at = interpolationEnd(chars, at + 1 + hashes)
+            } else {
+                at += escapes ? 2 + hashes : 1
+            }
+        }
+        return chars.count
+    }
+
+    /// Just past the interpolation whose `(` is at `open`: its parentheses balanced, and the string literals in it
+    /// skipped whole, so their quotes don't end the literal around it.
+    private static func interpolationEnd(_ chars: [Unicode.Scalar], _ open: Int) -> Int {
+        var depth = 0
+        var at = open
+        while at < chars.count {
+            if startsLiteral(chars[at...]) {
+                at = literalEnd(chars, at)
+                continue
+            }
+            if chars[at] == "(" {
+                depth += 1
+            } else if chars[at] == ")" {
+                depth -= 1
+                if depth == 0 {
+                    return at + 1
+                }
+            }
+            at += 1
         }
         return chars.count
     }

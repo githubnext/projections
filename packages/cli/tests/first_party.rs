@@ -374,6 +374,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
+        // Where the built-in gets the runner's copy with no links in it, so does its command.
+        let link_free = projections_extractor_catalog::link_free(id);
+        if !link_free.is_empty() {
+            command["extractor"]["linkFree"] = json!(link_free);
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")

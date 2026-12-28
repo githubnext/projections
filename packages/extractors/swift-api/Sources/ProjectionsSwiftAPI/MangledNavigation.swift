@@ -15,7 +15,9 @@ extension Mangled.Reader {
             at += 1
             index = Int(next - UInt8(ascii: "A"))
         } else if Mangled.Reader.isDigit(next) {
-            guard let number = natural(), peek() == UInt8(ascii: "_") else { return nil }
+            guard let number = natural(), number < substitutions.count, peek() == UInt8(ascii: "_") else {
+                return nil
+            }
             at += 1
             index = number + 1
         } else {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import {chmod, mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -1044,7 +1045,7 @@ test('PyPI publishing is inert until configured, needs a protected environment, 
   const spell = tag => {
     const output = path.join(directory, `${tag}.out`)
     const result = spawnSync('bash', ['-c', release], {encoding: 'utf8', env: {...process.env, TAG: tag, GITHUB_OUTPUT: output}})
-    return result.status === 0 ? spawnSync('cat', [output], {encoding: 'utf8'}).stdout : `failed: ${result.stdout}`
+    return result.status === 0 ? readFileSync(output, 'utf8') : `failed: ${result.stdout}`
   }
   assert.equal(spell('v1.2.3'), 'tag=v1.2.3\nversion=1.2.3\n')
   assert.equal(spell('v0.7.0-rc.4'), 'tag=v0.7.0-rc.4\nversion=0.7.0rc4\n', "as PEP 440 spells it, as release-asset.mjs's pep440 does")
@@ -1181,7 +1182,7 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
   )
   for (const upload of fresh.uploads) {
     assert.deepEqual(upload.args.slice(0, 3), ['-m', 'twine', 'upload'])
-    assert.ok(upload.args.includes('https://upload.pypi.org/legacy/'))
+    assert.equal(upload.args[upload.args.indexOf('--repository-url') + 1], 'https://upload.pypi.org/legacy/')
     assert.equal(upload.user, '__token__')
     assert.equal(upload.token, `pypi-for-${fresh.mints.at(-1)}`, 'the last token, which covers every project')
   }

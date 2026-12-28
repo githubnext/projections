@@ -117,7 +117,7 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
-| `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
+| `helpers/java-programs` | The Java built-ins' programs, first-party code only, built by `sdk-java/scripts/publish.mjs`: `projections-spring-di.jar` (the Java SDK, `projections-spring`, whose resources hold the helper's source, and the entry), run with the project's own JDK, and `projections-jpa-schema.jar` (the Java SDK, `jpa` and the entry), run with the machine's Java |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
 ## Runtime requirements
@@ -152,6 +152,7 @@ The table below says what each needs in this release.
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `jpa-schema` | Java 17 or newer (a JDK or a JRE) on `PATH`, outside the repository, which runs its program, except for a snapshot: it reads the sources as text, so it needs no `--trust` ([JPA schema](jpa-schema/README.md), [Java support](java-support/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
@@ -175,11 +176,12 @@ The table below says what each needs in this release.
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
 for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
-annotations of Java and Kotlin entity classes itself, without a JDK or a build
-([JPA schema](jpa-schema/README.md)). `rails-schema` and `rails-routes` read
-`db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
-themselves instead of booting the application, so every revision can be
-extracted without its gems ([Rails schema](rails-schema/README.md),
+annotations of Java and Kotlin entity classes itself, with its own Java program
+and no build ([JPA schema](jpa-schema/README.md)). `rails-schema` and
+`rails-routes` read `db/schema.rb` (or `db/structure.sql`, with sqlparser) and
+`config/routes.rb` themselves instead of booting the application, so every
+revision can be extracted without its gems
+([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)). `phoenix-routes` and `ecto-schema` read
 a Phoenix router and Ecto schema modules and migrations the same way, instead of
 compiling the application with its dependencies

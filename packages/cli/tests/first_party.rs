@@ -58,6 +58,14 @@ fn python_toolchain() -> bool {
     })
 }
 
+/// Whether a JDK is on PATH, which builds `jpa-schema`'s program and runs it.
+fn jdk() -> bool {
+    Command::new("javac")
+        .arg("-version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
@@ -233,7 +241,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
-        ("jpa-schema", json!({"sources": ["jpa"]})),
         ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
@@ -296,6 +303,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
     }
+    if jdk() {
+        assert!(support::java_programs(), "jpa-schema's program can't be built with the JDK on PATH");
+        cases.push(("jpa-schema", json!({"sources": ["jpa"]})));
+    } else {
+        eprintln!("jpa-schema is not compared: it needs a JDK 17 or newer on PATH, which builds and runs its program");
+    }
     if go() {
         cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));
     } else {
@@ -353,6 +366,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
+        // A built-in that reads from a copy with no links in it declares so in the catalog; a command, in its definition.
+        let link_free = projections_extractor_catalog::link_free(id);
+        if !link_free.is_empty() {
+            command["extractor"]["linkFree"] = json!(link_free);
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")
@@ -385,6 +403,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
+        .filter(|id| jdk() || *id != "jpa-schema")
         .filter(|id| node() || *id != "mcp-server")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

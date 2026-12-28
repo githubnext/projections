@@ -449,8 +449,10 @@ pub fn packages(id: &str) -> Packages {
 /// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
 /// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
-/// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`).
-const LINK_FREE: &[(&str, &[&str])] = &[];
+/// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`). One in
+/// Java reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
+/// machine's Java may be 17 to 21.
+const LINK_FREE: &[(&str, &[&str])] = &[(projections_extractor_jpa_schema::ID, &["macos", "windows"])];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in
 /// it ([`LINK_FREE`]'s entry); none for any other.

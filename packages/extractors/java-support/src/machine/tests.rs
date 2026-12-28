@@ -142,7 +142,10 @@ fn an_old_or_absent_java_is_the_requirement() {
             "Exception in thread \"main\" java.lang.UnsupportedClassVersionError: Main has been compiled by a more recent version",
             "is older than Java 17",
         ),
-        ("The operation couldn't be completed. Unable to locate a Java Runtime.", "could not run"),
+        (
+            "The operation couldn't be completed. Unable to locate a Java Runtime.",
+            "could not run",
+        ),
     ] {
         let (root, tools, helpers) = (scratch(), scratch(), helpers());
         executable(&tools.join("java"));
@@ -156,7 +159,11 @@ fn an_old_or_absent_java_is_the_requirement() {
             .into())
         });
         let failed = Failed::summarized(&run_machine_program(&cx, &TEST_PROGRAM).unwrap_err(), Summaries::Sdk);
-        assert!(failed.summary.starts_with("jpa-schema needs Java 17 or newer on PATH"), "{}", failed.summary);
+        assert!(
+            failed.summary.starts_with("jpa-schema needs Java 17 or newer on PATH"),
+            "{}",
+            failed.summary
+        );
         assert!(failed.first.unwrap().message.contains(reason), "{reason}");
         for directory in [root, tools, helpers] {
             fs::remove_dir_all(directory).unwrap();

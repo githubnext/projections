@@ -1,5 +1,6 @@
-//! Which Java and Kotlin sources `projections explore` proposes `jpa-schema` for, read without Java: those discovery
-//! scans ([`discovers`]) that annotate a type with JPA's `@Entity` ([`declares_entity`]). A cheap check of the source's
+//! Which Java and Kotlin sources `projections explore` proposes `jpa-schema` for, read without Java, so explore needn't
+//! run its program: those discovery scans ([`discovers`]) that annotate a type with JPA's `@Entity`
+//! ([`declares_entity`]). A cheap check of the source's
 //! tokens, less precise than the extraction, which decides: comments and literals are skipped and an annotation is
 //! JPA's `@Entity` only when it's written qualified or imported from `javax.persistence` or `jakarta.persistence`, but
 //! only a type of the file itself named `Entity` is seen to take the name from a wildcard import.
@@ -64,7 +65,9 @@ fn imports(tokens: &[&str]) -> Vec<Import> {
         }
         let (path, next) = qualified(tokens, at);
         let wildcard = tokens.get(next) == Some(&".") && tokens.get(next + 1) == Some(&"*");
-        let alias = (!wildcard && tokens.get(next) == Some(&"as")).then(|| tokens.get(next + 1)).flatten();
+        let alias = (!wildcard && tokens.get(next) == Some(&"as"))
+            .then(|| tokens.get(next + 1))
+            .flatten();
         if path.is_empty() {
             continue;
         }
@@ -110,7 +113,10 @@ fn qualified(tokens: &[&str], mut at: usize) -> (String, usize) {
 
 /// Whether `token` is a name.
 fn identifier(token: &str) -> bool {
-    token.chars().next().is_some_and(|first| first.is_alphabetic() || first == '_' || first == '$')
+    token
+        .chars()
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_' || first == '$')
 }
 
 /// The source's names and punctuation, one character each, without its whitespace, comments and literals: Java's and
@@ -126,8 +132,8 @@ fn tokens(source: &str, kotlin: bool) -> Vec<&str> {
             at += rest.find('\n').unwrap_or(rest.len());
         } else if rest.starts_with("/*") {
             at += block_comment(rest, kotlin);
-        } else if rest.starts_with("\"\"\"") {
-            at += rest[3..].find("\"\"\"").map_or(rest.len(), |end| end + 6);
+        } else if let Some(block) = rest.strip_prefix("\"\"\"") {
+            at += block.find("\"\"\"").map_or(rest.len(), |end| end + 6);
         } else if character == '"' || character == '\'' {
             at += quoted(rest, character);
         } else if character.is_alphanumeric() || character == '_' || character == '$' {
@@ -183,3 +189,6 @@ fn quoted(rest: &str, quote: char) -> usize {
     }
     rest.len()
 }
+
+#[cfg(test)]
+mod tests;

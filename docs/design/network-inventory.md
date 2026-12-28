@@ -68,6 +68,12 @@ None of these run without `--trust`. A request's `capabilities.network`
 | 25 | `command-output`, `command-results`, `mcp-server` (`packages/extractors/mcp/src/session.rs`), `scip-file-references` and custom extractors | Whatever the command does (`npx -y` and `uvx` download packages) | R2: the definition declares `execution.network` | The definition's `execution.network`; `--offline` refuses `true` and sets the offline variables otherwise |
 | 26 | `django-schema` and Python extractors that import the project | Whatever the project does on import | R2 | No; offline variables under `--offline` |
 
+Not listed because they contact nothing: the built-ins that run a program of
+Projections' own with the machine's runtime, without `--trust`, such as
+`jpa-schema`'s Java program (`packages/extractors/java-support/src/machine.rs`).
+It reads the revision's files, and starts only `git`, which reads the local
+repository's objects for a commit that isn't checked out.
+
 ## Outside the gate
 
 - **The GitHub Action** (`action.yml`,

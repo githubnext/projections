@@ -91,7 +91,11 @@ fn invalid_inputs_fail_without_java() {
             INVALID_SOURCES,
             "The anchor \"../elsewhere\" isn't within the project",
         ),
-        (json!({"sources": "/srv/app"}), INVALID_SOURCES, "The anchor \"/srv/app\" isn't within the project"),
+        (
+            json!({"sources": "/srv/app"}),
+            INVALID_SOURCES,
+            "The anchor \"/srv/app\" isn't within the project",
+        ),
     ] {
         let error = testing::extract(&context(&root, inputs.clone()), collect).unwrap_err();
         let failed = Failed::summarized(&error, Summaries::Sdk);
@@ -109,59 +113,33 @@ fn it_needs_java_only_for_sources() {
     assert!(programs(&json!({"snapshot": "schema.json"})).is_empty());
 }
 
-/// Discovery scans Java and Kotlin sources outside test source sets.
+/// A revision without a source to discover is absent, as the program writes it, without Java; one with a source needs
+/// the program.
 #[test]
-fn discovery_leaves_out_test_sources() {
-    for path in ["src/main/java/shop/Order.java", "app/src/main/kotlin/Order.kt", "Order.java"] {
-        assert!(discovers(path), "{path}");
-    }
-    for path in [
-        "src/test/java/shop/OrderTest.java",
-        "src/testFixtures/kotlin/Order.kt",
-        "src/integrationTest/java/Order.java",
-        "tests/Order.java",
-        "src/main/resources/orders.sql",
-    ] {
-        assert!(!discovers(path), "{path}");
-    }
+fn a_revision_without_sources_is_absent_without_java() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    std::fs::write(root.join("README.md"), "No sources yet\n").unwrap();
+    std::fs::create_dir_all(root.join("src/test/java")).unwrap();
+    std::fs::write(root.join("src/test/java/Fixture.java"), "class Fixture {}\n").unwrap();
+    let extraction = testing::extract(&context(&root, json!({"naming": "spring-boot"})), collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["**/*.java", "**/*.kt"]));
+    assert_eq!(extraction["metadata"]["naming"], "spring-boot");
+    assert_eq!(extraction["metadata"]["sources"], json!([]));
+    std::fs::write(root.join("Main.java"), "class Main {}\n").unwrap();
+    let failed = Failed::summarized(&testing::extract(&context(&root, json!({})), collect).unwrap_err(), Summaries::Sdk);
+    assert!(failed.summary.contains("Java 17 or newer"), "{}", failed.summary);
 }
 
-/// Explore's check reads JPA's `@Entity` as the library does in the common cases: written qualified, imported by name,
-/// under a Kotlin alias or by a wildcard, never another package's, one in a comment or a literal, or a name a type of
-/// the file declares.
+/// What it writes for a revision without sources is the library's: its authority and limitations, word for word.
 #[test]
-fn only_persistence_annotations_declare_entities() {
-    let declaring = [
-        ("Note.java", "@jakarta.persistence.Entity class Note { @jakarta.persistence.Id Long id; }"),
-        ("Note.java", "import javax.persistence.*;\n@Entity class Note { @Id Long id; }"),
-        ("Note.java", "import jakarta.persistence.Entity;\n@Entity\npublic class Note {}"),
-        (
-            "Note.kt",
-            "import jakarta.persistence.Entity as Persisted\nimport jakarta.persistence.Id\n@Persisted class Note(@Id var id: Long? = null)",
-        ),
-        ("Note.kt", "package shop\nimport javax.persistence.Entity\n@Entity class Line(val id: Long)\n"),
-        (
-            "Order.java",
-            "import jakarta.persistence.*;\n// a comment with a \" quote\n@Entity class Order { String s = \"@Id\"; char c = '\"'; }",
-        ),
-    ];
-    for (path, source) in declaring {
-        assert!(declares_entity(path, source), "{source}");
+fn its_words_are_the_librarys() {
+    let library = Path::new(env!("CARGO_MANIFEST_DIR")).join("../sdk-java/jpa/src/main/java/com/githubnext/projections/extractors/jpa");
+    let schema = std::fs::read_to_string(library.join("JpaSchema.java")).unwrap();
+    for limitation in LIMITATIONS {
+        assert!(schema.contains(&json!(limitation).to_string()), "{limitation}");
     }
-    let not_declaring = [
-        ("Note.java", "import com.example.store.Entity;\n@Entity class Note { @Id Long id; }"),
-        ("Note.java", "// @Entity jakarta.persistence\nclass Note {}"),
-        ("Note.java", "import jakarta.persistence.*;\n/* @Entity */ class Note {}"),
-        ("Note.java", "class Note { String s = \"@Entity jakarta.persistence\"; }"),
-        (
-            "Note.java",
-            "import jakarta.persistence.*;\nimport org.example.store.Entity;\n@Entity class Doc {}",
-        ),
-        ("Note.java", "package shop;\nimport jakarta.persistence.*;\n@interface Entity {}\n@Entity class Note { @Id Long id; }"),
-        ("Note.kt", "import jakarta.persistence.*\n/* outer /* @Entity */ still */ class Note"),
-        ("Note.java", "String s = \"\"\"\n  @Entity jakarta.persistence\n\"\"\";"),
-    ];
-    for (path, source) in not_declaring {
-        assert!(!declares_entity(path, source), "{source}");
-    }
+    let database = std::fs::read_to_string(library.join("JpaDatabase.java")).unwrap();
+    assert!(database.contains(&json!(AUTHORITY).to_string()));
 }

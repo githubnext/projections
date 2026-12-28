@@ -19,7 +19,9 @@ fn a_definition_declares_the_copy_for_the_operating_systems_it_names() {
     assert!(declared(&json!({"extractor": {"command": ["x"], "linkFree": [here]}})));
     assert!(!declared(&json!({"extractor": {"command": ["x"], "linkFree": []}})));
     assert!(!declared(&json!({"extractor": {"command": ["x"]}})));
-    assert!(!declared(&json!({"extractor": "jpa-schema"})));
+    // jpa-schema's Java program reads from a copy on macOS and Windows, where the machine's Java may be 17 to 21.
+    assert_eq!(declared(&json!({"extractor": "jpa-schema"})), here != "linux");
+    assert!(!declared(&json!({"extractor": "cargo-dependencies"})));
     let elsewhere: Vec<_> = ["linux", "macos", "windows"].into_iter().filter(|system| *system != here).collect();
     assert!(!declared(&json!({"extractor": {"command": ["x"], "linkFree": elsewhere}})));
 }

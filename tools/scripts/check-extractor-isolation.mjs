@@ -45,6 +45,15 @@ const exceptions = new Map([
     "The trusted Go built-ins' runner (run_program, run_helper), which requires trust before it runs anything; go-orm-schema calls only run_machine_program (machine.rs) and the registrations reader.",
   ],
   [
+    'jpa-schema:packages/extractors/java-support/src/machine.rs',
+    "Its one tool run is its program, a prebuilt jar of the Java SDK and the jpa library (first-party code, the JDK's standard library alone), which reads the revision's files through the Java SDK: " +
+      "run with the machine's java from PATH outside the repository, in a directory of its own, with the base environment and none of the user's Java options, and a PATH without the repository's directories. The loopback canary skips it for the same reason.",
+  ],
+  [
+    'jpa-schema:packages/extractors/java-support/src/lib.rs',
+    "spring-di's runner (program), which runs only after spring-di requires trust; jpa-schema calls only run_machine_program (machine.rs).",
+  ],
+  [
     'django-migrations:packages/extractors/python-support/src/lib.rs',
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',

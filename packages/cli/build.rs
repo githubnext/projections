@@ -144,7 +144,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
-            // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
+            // Interim, until the Java extractors publish to Maven Central (.decisions/0105-java-built-ins-bundled-each-with-the-java-it-needs.md).
             "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
         ),
         (

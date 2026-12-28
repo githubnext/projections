@@ -85,6 +85,7 @@ function toolchains(to) {
     sh: process.platform !== 'win32',
     python: runs(['python3', '-c', 'import sys; sys.exit(sys.version_info < (3, 9))']),
     go: runs(['go', 'version']),
+    java: runs(['java', '-version']),
     dotnet: runs(['dotnet', '--version']),
     'dotnet-programs': programs,
   }

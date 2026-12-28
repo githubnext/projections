@@ -9,14 +9,12 @@
 //! outside the repository ([`run_machine_program`]). The program reads the repository's sources as text, running none of
 //! its code, so the built-in needs no `--trust`.
 
-mod detection;
-
 use anyhow::Result;
 use projections_extractor_java_support::{JAVA, Program, run_machine_program};
 use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Failed, Trust, database_extraction, fail, globs, input, strings, text};
 use serde_json::{Value, json};
 
-pub use detection::{declares_entity, discovers};
+pub use projections_extractor_java_support::entities::{declares_entity, discovers};
 
 pub const ID: &str = "jpa-schema";
 
@@ -79,7 +77,8 @@ pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 /// What to do without Java, as `projections doctor` says it.
-const INSTALL_JAVA: &str = "install a JDK or JRE 17 or newer (https://adoptium.net) on PATH, outside the repository, which runs the built-in's program";
+const INSTALL_JAVA: &str =
+    "install a JDK or JRE 17 or newer (https://adoptium.net) on PATH, outside the repository, which runs the built-in's program";
 
 /// The built-in's program (`packages/extractors/sdk-java/cmd/jpa-schema`), which runs the `jpa` library's
 /// `JpaSchema.defaults()`.
@@ -90,13 +89,57 @@ const PROGRAM: Program = Program {
 };
 
 /// The extraction of the schema the definition `cx` runs maps, drawn by its program, or a pre-exported snapshot as it
-/// is, which needs no Java.
+/// is; a snapshot, and a revision without a source to discover, need no Java.
 pub fn collect(cx: &Context) -> Result<Value> {
-    match read(cx.definition())? {
-        Some(snapshot) => pre_exported(cx, &snapshot),
-        // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
-        None => database_extraction(run_machine_program(cx, &PROGRAM)?),
+    let definition = cx.definition();
+    match read(definition)? {
+        Read::Snapshot(snapshot) => pre_exported(cx, &snapshot),
+        Read::Discovered if !cx.files()?.iter().any(|file| discovers(file)) => nothing(cx, definition),
+        // Interim, until the Java extractors publish to Maven Central (.decisions/0105-java-built-ins-bundled-each-with-the-java-it-needs.md).
+        Read::Discovered | Read::Selected => database_extraction(run_machine_program(cx, &PROGRAM)?),
     }
+}
+
+/// What the definition's inputs ask of the built-in.
+enum Read {
+    /// Reads the pre-exported schema at this path.
+    Snapshot(String),
+    /// Discovers the sources: no `inputs.sources`.
+    Discovered,
+    /// Reads the sources `inputs.sources` selects.
+    Selected,
+}
+
+/// The globs discovery scans, the subject's anchors when the definition selects no sources.
+const DISCOVERED: [&str; 2] = ["**/*.java", "**/*.kt"];
+
+/// What the program says it reads, its `metadata.authority`: the library's, which a test keeps equal.
+const AUTHORITY: &str = "JPA annotations in Java and Kotlin sources, parsed by Projections";
+
+/// What the reader always leaves out: the library's `JpaSchema.LIMITATIONS`, which a test keeps equal.
+const LIMITATIONS: [&str; 7] = [
+    "Read statically from the annotations in the scanned sources, not from a running persistence unit or a live database: orm.xml and other XML mappings, programmatic configuration and schema migrations are not read.",
+    "Physical names follow JPA's defaults or Spring Boot's snake_case naming (inputs.naming); a custom PhysicalNamingStrategy or ImplicitNamingStrategy is not applied.",
+    "Column types are the declared Java or Kotlin types; dialect-specific SQL types are not inferred, and databaseType is only a declared columnDefinition.",
+    "Field access only: mapping annotations on getters (property access) are not read, and a Kotlin @get: target is ignored.",
+    "Not modeled: @SecondaryTable, @OrderColumn and map key columns, @MapsId, @Any, Hibernate @NaturalId and @Check, Bean Validation beyond @NotNull, collections inside an embeddable collection element, and generated constraint names.",
+    "Types, superclasses and constants are resolved only among the scanned sources; what they don't declare is listed in metadata.unresolved.",
+    "Annotation arguments are evaluated from literals and declared constants, with + on strings and integers and Kotlin templates of constant names; an argument evaluated any other way is listed in metadata.unresolved and JPA's default applies.",
+];
+
+/// The extraction of a revision without a source to discover (before the application had any), as the program writes
+/// it: no items, the naming `inputs.naming` names, and the discovered globs missing, so the subject is absent.
+fn nothing(cx: &Context, definition: &Value) -> Result<Value> {
+    let naming = definition["inputs"]["naming"].as_str().unwrap_or(NAMING_JPA);
+    cx.subject_matches_any(&DISCOVERED, &[])?;
+    let metadata = json!({
+        "framework": "jpa",
+        "authority": AUTHORITY,
+        "naming": naming,
+        "sources": [],
+        "limitations": LIMITATIONS,
+    });
+    database_extraction(projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], Some(metadata)))
 }
 
 /// What `inputs.sources` and each of its selections are called in messages.
@@ -117,16 +160,16 @@ const INVALID_SOURCES: &str = "inputs.sources isn't a list of sources: set it to
 /// The summary of an `inputs.exclude` that isn't a list of globs.
 const INVALID_EXCLUDE: &str = "inputs.exclude isn't a list of globs: set it to globs of the sources to leave out";
 
-/// The snapshot the definition's inputs name, if they name one, once they are checked as the library checks them
+/// What the definition's inputs ask of the built-in, once they are checked as the library checks them
 /// (`JpaSchemaOptions.read`), failing as it does: `inputs.snapshot` alone when it's given, else `inputs.naming`,
 /// `inputs.exclude`, then `inputs.sources`. So an invalid input fails the same way without Java. A selection that may
 /// leave the project (`..`, or an absolute path) is refused as an invalid input too, before the program would refuse
 /// it as it reads.
-fn read(definition: &Value) -> Result<Option<String>> {
+fn read(definition: &Value) -> Result<Read> {
     let inputs = &definition["inputs"];
     if inputs.get("snapshot").is_some() {
         let snapshot = input(definition, "snapshot", None).map_err(|error| invalid(SNAPSHOT, &error))?;
-        return Ok(Some(snapshot.to_owned()));
+        return Ok(Read::Snapshot(snapshot.to_owned()));
     }
     match inputs.get("naming").map(Value::as_str) {
         None | Some(Some(NAMING_JPA | NAMING_SPRING_BOOT)) => {}
@@ -147,7 +190,7 @@ fn read(definition: &Value) -> Result<Option<String>> {
     let sources = match inputs.get("sources") {
         Some(Value::String(selection)) => vec![selection.clone()],
         Some(value) => strings(value, SOURCES).map_err(|error| invalid(INVALID_SOURCES, &error))?,
-        None => return Ok(None),
+        None => return Ok(Read::Discovered),
     };
     for selection in &sources {
         text(&json!(selection), SOURCES).map_err(|error| invalid(INVALID_SOURCES, &error))?;
@@ -167,7 +210,7 @@ fn read(definition: &Value) -> Result<Option<String>> {
             ))),
         ));
     }
-    Ok(None)
+    Ok(Read::Selected)
 }
 
 /// A selection as the program anchors it: without a leading `./` or a trailing `/`.

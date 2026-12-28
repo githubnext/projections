@@ -233,6 +233,12 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if extractor.id == "go-orm-schema" {
             continue;
         }
+        // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
+        // only the JDK's standard library and is run with the machine's Java outside the repository, with none of the
+        // user's Java options. That one tool run is its exception; the CLI's first-party comparison runs it.
+        if extractor.id == "jpa-schema" {
+            continue;
+        }
         let subject_root = scratch.path().join(extractor.id);
         let subject = if let Some(subject) = canary_fixture(extractor.id, &subject_root, &url) {
             subject

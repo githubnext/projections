@@ -1,8 +1,8 @@
 # Fact editions: a fact missing on one side is never ambiguous
 
-Status: proposed. Its design questions are settled ([Settled](#settled));
-nothing here is implemented yet. Decision
-[0071](../../../.decisions/0071-fact-editions.md).
+Status: accepted as decision [0071](../../../.decisions/0071-fact-editions.md);
+nothing here is implemented yet. Its design questions are settled
+([Settled](#settled)).
 
 A pull request's base is often extracted by an older release than its head, and
 one CLI compares both files. When a fact (a field of an item's `data`) is
@@ -23,8 +23,8 @@ sides know, recovering a fact from the declaration itself where they can.
   is never silently invisible_. It made `contract.printed` the one fact whose
   one-sided presence is no change, "only `printed`", and set the readers-first
   rollout. This proposal generalizes that exception into a declaration any fact
-  can make, and keeps readers first. When accepted, its record supersedes the
-  "Only `printed`" implication of 0043 and nothing else.
+  can make, and keeps readers first. Its record, 0071, supersedes the "Only
+  `printed`" implication of 0043 and nothing else.
 - [0012](../../../.decisions/0012-additive-schemas.md), _additive schemas_.
   Everything here is additive within `v0`: optional envelope and item fields,
   and annotations on existing properties. An edition only grows, and a fact is

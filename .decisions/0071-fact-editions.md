@@ -1,8 +1,8 @@
 ---
 id: '0071'
 title: A fact missing on one side is never ambiguous
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-28
 kind: decision
 supersedes: []
 superseded_by: []

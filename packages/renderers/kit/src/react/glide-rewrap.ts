@@ -6,6 +6,7 @@ import {rewrapPresence} from '../glide-cover.js'
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../edge-arrows.js'
 import {glideLeastMovePx} from '../constants.js'
+import {glideGhostLimit} from '../constants/glide-ghosts.js'
 import {clipsItself, coverKeyframes, type Mover} from './glide-covers.js'
 import {lineBox} from './layout-fit.js'
 
@@ -74,6 +75,21 @@ export function rewrappedBlocks(items: readonly GlideItem<Element>[], laidOut: R
     if (shifted(item.was, block.was, item.now, block.now, sides)) blocks.add(block.key)
   }
   return [...blocks].filter(block => ![...blocks].some(other => other !== block && other.contains(block)))
+}
+
+/**
+ * Of the redrawn `blocks`, those the page shows (`view`, CSS px) before or after (`items`), up to `glideGhostLimit`, as
+ * many as a glide draws leaving: each draws a copy of itself, and one out of sight glides as any block does.
+ */
+export function rewrapsInSight(
+  blocks: readonly Element[],
+  items: readonly GlideItem<Element>[],
+  view: {width: number; height: number} | undefined,
+): Element[] {
+  const byKey = new Map(items.map(item => [item.key, item]))
+  const shows = (box: GlideBox | undefined) =>
+    box !== undefined && (!view || (box.x < view.width && box.x + box.width > 0 && box.y < view.height && box.y + box.height > 0))
+  return blocks.filter(block => shows(byKey.get(block)?.was) || shows(byKey.get(block)?.now)).slice(0, glideGhostLimit)
 }
 
 /**

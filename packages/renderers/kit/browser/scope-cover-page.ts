@@ -2,7 +2,7 @@
 // and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
 // pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
 // commit is drawn, as a long token or a wrapping replacement does, before paint; and below them a note whose words
-// All wraps onto more lines, as a narrower column does.
+// All wraps onto more lines, as a narrower column does; and, once asked (`render`'s `far`), more such notes far below the view.
 import {createElement as h, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -12,7 +12,7 @@ import {useScopeGlide} from '../src/react/shell/scope-glide.js'
 import {layoutFit} from '../src/react/layout-fit.js'
 
 declare global {
-  var scopeCover: {render: (scoped: boolean) => void; send: (message: HostMessage) => void}
+  var scopeCover: {render: (scoped: boolean, far?: number) => void; send: (message: HostMessage) => void}
 }
 
 const listeners = new Set<(message: HostMessage) => void>()
@@ -72,7 +72,19 @@ const words = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']
 /** The rows only All draws, between the fitted row and the two that slide past them. */
 const arriving = ['new-1', 'new-2', 'new-3']
 
-function View({scoped}: {scoped: boolean}) {
+/** How far below the view, CSS px, the notes asked for past the first are drawn. */
+const farBelow = 4000
+
+/** A note whose words All wraps onto more lines, as a narrower column does. */
+function Note({scoped}: {scoped: boolean}) {
+  return h(
+    'p',
+    {className: 'note', style: {width: scoped ? 360 : 180}},
+    ...words.flatMap((word, index) => [index ? ' ' : '', h('span', {key: word, className: 'word'}, word)]),
+  )
+}
+
+function View({scoped, far}: {scoped: boolean; far: number}) {
   const page = useRef<HTMLDivElement>(null)
   useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
   const row = (id: string) => h('li', {key: id, className: 'row', 'data-entity-id': id}, `Row ${id}`)
@@ -89,20 +101,18 @@ function View({scoped}: {scoped: boolean}) {
       row('third'),
     ),
     // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there.
-    h(
-      'p',
-      {className: 'note', style: {width: scoped ? 360 : 180}},
-      ...words.flatMap((word, index) => [index ? ' ' : '', h('span', {key: word, className: 'word'}, word)]),
-    ),
+    h(Note, {scoped}),
+    ...(far ? [h('div', {key: 'gap', style: {height: farBelow}})] : []),
+    ...Array.from({length: far}, (_, index) => h(Note, {key: `far-${index}`, scoped})),
   )
 }
 
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-flushSync(() => root.render(h(View, {scoped: false})))
+flushSync(() => root.render(h(View, {scoped: false, far: 0})))
 globalThis.scopeCover = {
-  render: scoped => flushSync(() => root.render(h(View, {scoped}))),
+  render: (scoped, far = 0) => flushSync(() => root.render(h(View, {scoped, far}))),
   send(message) {
     for (const listener of listeners) listener(message)
   },

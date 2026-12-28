@@ -65,12 +65,15 @@ test.beforeEach(async ({page}) => {
 })
 
 /** Switches to the Changes scope (`scoped`) or All with the frame clock held: the glide is drawn, then waits. */
-async function switchHeld(page: Page, scoped: boolean): Promise<void> {
-  await page.evaluate(to => {
-    globalThis.holdFrames = true
-    globalThis.scopeCover.send({type: 'filter', query: '', changesOnly: to, ids: null, scope: null})
-    globalThis.scopeCover.render(to)
-  }, scoped)
+async function switchHeld(page: Page, scoped: boolean, far = 0): Promise<void> {
+  await page.evaluate(
+    ([to, notes]) => {
+      globalThis.holdFrames = true
+      globalThis.scopeCover.send({type: 'filter', query: '', changesOnly: to, ids: null, scope: null})
+      globalThis.scopeCover.render(to, notes)
+    },
+    [scoped, far] as const,
+  )
 }
 
 /** A row's drawn part at one moment: its id, whether it is a copy drawn leaving, how present, and its stretches down. */
@@ -222,4 +225,14 @@ test('a glide starts each row where it was when a layout fit resizes a row above
       globalThis.holdFrames = false
     })
   }
+})
+
+test('a glide draws again only the rewrapping blocks the page shows, not those far out of sight', async ({page}) => {
+  await page.evaluate(() => globalThis.scopeCover.render(false, 3))
+  await switchHeld(page, true, 3)
+  // Drawn copies only: a ghost's holder keeps hidden stand-ins for the blocks beside it.
+  const copies = await page.evaluate(
+    () => [...document.querySelectorAll('[data-projections-glide-ghosts] .note')].filter(note => note.getClientRects().length).length,
+  )
+  expect(copies, 'only the note in view is drawn again').toBe(1)
 })

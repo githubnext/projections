@@ -16,7 +16,7 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
-import {carriedWithin, oldWraps, redrawnAt, rewrapAnimations, rewrappedBlocks, textLines} from './glide-rewrap.js'
+import {carriedWithin, oldWraps, redrawnAt, rewrapAnimations, rewrappedBlocks, rewrapsInSight, textLines} from './glide-rewrap.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -178,7 +178,12 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   }
   // A block whose text the new view wraps differently is drawn again, its old wrap leaving as the new one arrives, and
   // what it holds is carried with it rather than moved from one wrap to the other.
-  const rewrapped = rewrappedBlocks(items, captured.lines)
+  const sight = root.ownerDocument.defaultView
+  const rewrapped = rewrapsInSight(
+    rewrappedBlocks(items, captured.lines),
+    items,
+    sight ? {width: sight.innerWidth, height: sight.innerHeight} : undefined,
+  )
   const planned = carriedWithin(items, rewrapped)
   const plannedBy = new Map(planned.map(item => [item.key, item]))
   const {steps, duration} = planGlide(planned)

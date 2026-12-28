@@ -152,7 +152,7 @@ is checked whole, capped at 512 characters a value and 4096 a seed, and loads no
 fonts (`packages/host/core/src/theme-seed.ts:13-33,52-94`). The CLI checks it
 the same way (`packages/cli/src/view/theme.rs:14-20,109`). Docs call its output
 "the viewer's full palette" (`docs/runner/agent-tools.md:321-323`). The
-embedding bridge carries one mode's colors by Primer design token names
+embedding bridge carries one mode's colors by GitHub design token names
 (`bgColor-default` → `background`, and so on) in a field named `tokens`
 (`packages/host/core/src/embedding/theme.ts:14-31`).
 
@@ -279,7 +279,7 @@ One name per concept. "Not" lists the words this proposal retires for it.
 | 3            | **built-in theme**                         | A theme that ships with Projections, by name: `projector` (the default), `github`, `claude`, `chatgpt`, `t3code`.                              | preset, built-in seed, look                   |
 | 3            | **host theme**                             | A theme the host supplies while it runs: VS Code's color theme, the Copilot app's, a framing page's `theme` message, an `InspectorHost.theme`. | app theme                                     |
 | 4            | **theme seed**                             | The JSON that describes a theme: a few colors and font families for `light`, `dark` or both, from which Projections derives the rest.          | preset, palette, theme file                   |
-| 5            | **theme tokens**                           | Every named value (`--projections-<name>`) a theme resolves to in one color mode. Renderers see only these, never a seed.                      | (bridge `tokens`, which are Primer names)     |
+| 5            | **theme tokens**                           | Every named value (`--projections-<name>`) a theme resolves to in one color mode. Renderers see only these, never a seed.                      | (bridge `tokens`, which are GitHub's names)   |
 | 6            | **change colors**                          | The theme tokens that mean added, removed, modified and moved. Each one's family of shades is its **change hue**.                              |                                               |
 | 7            | **category palette**                       | The `chart-*` and language colors that tell a field's categories apart.                                                                        | palette (bare)                                |
 | 8            | **kind color**                             | The color a definition gives a kind of item.                                                                                                   |                                               |
@@ -380,7 +380,7 @@ images.
   negotiated. An artifact that takes it lists a new capability, `theme-colors`,
   in `ready`. An embedder sends `colors` only to an artifact that lists it, and
   sends `tokens` otherwise, so pages published before the change keep working.
-  `tokens`, keyed by Primer design token names, is deprecated and maps to
+  `tokens`, keyed by GitHub design token names, is deprecated and maps to
   `colors` as it does today. The protocol version stays `1`: the change is
   additive, and removing `tokens` later is the breaking step.
 - **Exported page data** (written and read by one build): `ExportFile.theme`
@@ -506,7 +506,7 @@ Each line is drafted for its changelog fragment's section.
    > - **The embedding bridge's `theme` message takes `colors`** (#N), keyed as
    >   a theme seed's mode is (`background`, `text`, `muted`, `border`,
    >   `accent`, `focus`), from artifacts whose `ready` lists `theme-colors`.
-   >   `tokens`, keyed by Primer design token names, still works and will be
+   >   `tokens`, keyed by GitHub design token names, still works and will be
    >   removed (#M).
 5. **The Inspector's theme commands become color mode commands** (`viewer`).
    This breaks nothing: the saved choice carries over, and searching for "theme"
@@ -563,6 +563,6 @@ Steps 1, 2 and 3, in that order, are what #1693 needs, since step 3 uses step
 - **Should the bridge take font families in `colors`?** A seed's `sans` and
   `mono` are only names, and the page loads nothing for them, so they'd be as
   safe there as in a seed.
-- **Should Primer token names stay accepted for good?** They let a GitHub-styled
-  embedder send its whole palette as it is. If they stay, they'd need a field
-  named for what they are, rather than `tokens`.
+- **Should GitHub design token names stay accepted for good?** They let a
+  GitHub-styled embedder send its whole palette as it is. If they stay, they'd
+  need a field named for what they are, rather than `tokens`.

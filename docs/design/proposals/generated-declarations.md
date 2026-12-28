@@ -243,8 +243,12 @@ fails the rules check, with a message that names `change.generated`.
 
 ### 7. Rollout
 
-Three steps, the first two in consecutive releases, so that no Engine sees a
-field it can't read (0012, as 0074 does for `presentation`):
+Three steps, the first two in consecutive releases (0012, as 0074 does for
+`presentation`). Readers first is a deployment requirement, not forward
+compatibility: an Engine from before the Read release still rejects the new
+fields, so anything that reads artifacts from the Write release on needs at
+least the Read release. Keeping the old form is what lets newer readers read the
+artifacts older releases wrote.
 
 1. **Read.** The next release's Engine, rules, renderer SDK, hosts and CLI read
    `extraction.generated` and `change.generated`, and keep reading the old form.

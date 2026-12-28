@@ -56,8 +56,18 @@ test('literal values are not deprecations, and a deprecated root is listed with 
   assert.deepEqual(ledgerProblems({'extraction/v0': root}, {removals: [entry('')]}), [])
 })
 
-test("once a schema's v1 ships, its v0 deprecations leave the ledger", () => {
+test("a removal is done only once the schema's v1 ships without the node", () => {
+  const listed = {removals: [entry('/$defs/volatile/properties/generated'), entry('/$defs/a~1b/anyOf/1')]}
+  // v1 dropped both nodes: their entries are stale, and v0's marks need none.
   assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': {}}, {removals: []}), [])
-  const stale = ledgerProblems({'extraction/v0': schema, 'extraction/v1': {}}, {removals: [entry('/$defs/volatile/properties/generated')]})
-  assert.match(stale[0].message, /has shipped without it/u)
+  const stale = ledgerProblems({'extraction/v0': schema, 'extraction/v1': {}}, listed)
+  assert.deepEqual(
+    stale.map(problem => problem.message),
+    ['extraction/v1 has shipped without it: remove the entry', 'extraction/v1 has shipped without it: remove the entry'],
+  )
+  // v1 still has the nodes: the entries stay required.
+  assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': schema}, listed), [])
+  const unresolved = ledgerProblems({'extraction/v0': schema, 'extraction/v1': schema}, {removals: []})
+  assert.equal(unresolved.length, 2)
+  assert.match(unresolved[0].message, /no entry/u)
 })

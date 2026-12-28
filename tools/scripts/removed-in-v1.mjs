@@ -66,21 +66,20 @@ export function ledgerProblems(schemas, ledger) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `no schema ${entry.schema}`})
     } else if (!/\/v0$/u.test(entry.schema)) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: 'only a v0 schema has fields removed in v1'})
-    } else if (`${entry.schema.slice(0, -'v0'.length)}v1` in schemas) {
+    } else if (removedInV1(schemas, entry.schema, entry.pointer)) {
       problems.push({
         schema: entry.schema,
         pointer: entry.pointer,
-        message: `${entry.schema.slice(0, -'v0'.length)}v1 has shipped without it: remove the entry`,
+        message: `${v1Of(entry.schema)} has shipped without it: remove the entry`,
       })
     } else if (resolve(schemas[entry.schema], entry.pointer) === undefined) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `${entry.schema} has no node at ${entry.pointer}`})
     }
   }
-  // The ledger covers what v1 leaves out, so only a v0 schema with no v1 yet needs entries for its deprecations.
-  const pendingV0 = ([schemaId]) => /\/v0$/u.test(schemaId) && !(`${schemaId.slice(0, -'v0'.length)}v1` in schemas)
-  for (const [id, schema] of Object.entries(schemas).filter(pendingV0)) {
+  // Every v0 deprecation needs an entry until its schema's v1 ships without that node.
+  for (const [id, schema] of Object.entries(schemas).filter(([schemaId]) => /\/v0$/u.test(schemaId))) {
     for (const pointer of deprecatedPointers(schema)) {
-      if (!listed.has(`${id}#${pointer}`)) {
+      if (!listed.has(`${id}#${pointer}`) && !removedInV1(schemas, id, pointer)) {
         problems.push({
           schema: id,
           pointer,
@@ -90,6 +89,16 @@ export function ledgerProblems(schemas, ledger) {
     }
   }
   return problems
+}
+
+/** The v1 ID of a v0 schema ID. */
+function v1Of(id) {
+  return `${id.slice(0, -'v0'.length)}v1`
+}
+
+/** Whether `id`'s v1 has shipped without the node at `pointer`: the removal is done. */
+function removedInV1(schemas, id, pointer) {
+  return v1Of(id) in schemas && resolve(schemas[v1Of(id)], pointer) === undefined
 }
 
 function escape(key) {

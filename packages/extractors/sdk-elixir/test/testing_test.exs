@@ -30,6 +30,10 @@ defmodule Projections.TestingTest do
     assert_raise Projections.Testing.GoldenError, ~r/differs/, fn ->
       Testing.match_golden(file, %{"a" => 2})
     end
+
+    held = %Projections.ExactNumbers.Held{text: "1e+400"}
+    File.write!(file, "{\n  \"a\": {\n    \"held\": [\n      1e+400\n    ]\n  }\n}\n")
+    assert Testing.match_golden(file, %{"a" => %{"held" => [held]}}) == :ok
   end
 
   test "an extension keeps the built-in's items and adds its own" do

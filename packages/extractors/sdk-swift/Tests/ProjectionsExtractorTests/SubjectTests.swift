@@ -45,6 +45,26 @@ import Testing
         #expect(finished.missingInputs == nil)
     }
 
+    #if os(Linux)
+        @Test func listsNoNameGitWroteThatIsntUTF8() throws {
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: root) }
+            _ = try RevisionFiles.git(["init", "-q"], in: root.path)
+            // `a` and the byte 0xFF, which Git lists, and the ignored `a\u{FFFD}` a lossy decoding would take it for.
+            try Data("a\u{FFFD}\n".utf8).write(to: root.appendingPathComponent(".gitignore"))
+            try Data().write(to: root.appendingPathComponent("a\u{FFFD}"))
+            let invalid =
+                root.path.utf8CString.dropLast() + [CChar(bitPattern: 0x2F), 0x61, CChar(bitPattern: 0xFF), 0]
+            let descriptor = invalid.withUnsafeBufferPointer {
+                open($0.baseAddress!, O_WRONLY | O_CREAT | O_EXCL, 0o644)
+            }
+            #expect(descriptor >= 0)
+            close(descriptor)
+            #expect(try RevisionFiles.gitListed(root.path) == [".gitignore"])
+        }
+    #endif
+
     @Test func reportsAnAbsentSubjectAndRefusesItsItems() throws {
         let (request, root) = try revision(["README.md"])
         defer { try? FileManager.default.removeItem(at: root) }
@@ -62,6 +82,12 @@ import Testing
         #expect(ScopeGlob.matcher(glob)?(path) == false)
         #expect(!AnchorGlob(glob).matches(String(repeating: "a", count: 4000)))
         #expect(Date().timeIntervalSince(started) < 10)
+    }
+
+    @Test func matchesAGlobOfManyDoubleStarsInARow() {
+        let glob = String(repeating: "**", count: 200_000) + "/a"
+        #expect(AnchorGlob(glob).matches("x/y/a"))
+        #expect(!AnchorGlob(glob).matches("x/y/b"))
     }
 
     @Test func refusesAnAnchorOutsideTheProject() throws {

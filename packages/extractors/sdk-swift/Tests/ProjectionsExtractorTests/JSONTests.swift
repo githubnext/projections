@@ -75,6 +75,17 @@ extension JSONValue {
         #expect(try JSONValue(encoding: entity) == JSONValue.parse(text))
     }
 
+    @Test func keepsMapKeysApartThatAreCanonicallyEquivalent() throws {
+        let text =
+            "{\"protocolVersion\":0,\"schema\":\"graph/v0\",\"entities\":[],\"relationships\":[],"
+            + "\"correspondence\":{\"\u{E9}\":[\"a\"],\"e\u{301}\":[\"b\"]}}"
+        let extraction = try JSONValue.parse(text).decode(as: Extraction.self)
+        #expect(extraction.correspondence?.count == 2)
+        #expect(
+            try JSONValue(encoding: extraction).objectValue?["correspondence"]
+                == JSONValue.parse(text).objectValue?["correspondence"])
+    }
+
     @Test func keepsAbsentAndNullApart() throws {
         let null = try JSONValue.parse(#"{"namespace":null}"#).decode(as: Database.TableData.self)
         let absent = try JSONValue.parse("{}").decode(as: Database.TableData.self)

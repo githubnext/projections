@@ -464,7 +464,7 @@
       }
     },
     {
-      "name": "The Swift SDK's OS-dependent code and the toolchain CI installs run the macOS checks, where Swift reads through openat, but not the macOS Rust suites",
+      "name": "The Swift SDK's OS-dependent code and the toolchain CI installs run the macOS checks, where Swift reads through openat, and windows-node, which installs the toolchain on Windows, but not the macOS Rust suites",
       "each": true,
       "files": [
         "packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Platform/Paths/RepositoryPaths.swift",
@@ -473,7 +473,8 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "windows-node": true
         }
       }
     },

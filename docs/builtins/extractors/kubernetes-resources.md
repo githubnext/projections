@@ -115,8 +115,8 @@ that differs, such as a random password's checksum, reads
 
 A chart's dependencies come from its `charts/` directory. When the chart lists
 some that aren't there, as when its CI fetches them rather than committing them,
-`helm dependency build` puts them there first, as the chart's lock file pins
-them (`Chart.lock`, or `requirements.lock` for a v1 chart using
+`helm dependency build` puts them there first, as the chart's lock file, if it
+has one, pins them (`Chart.lock`, or `requirements.lock` for a v1 chart using
 `requirements.yaml`):
 
 - **From a chart repository**, it fetches them only with `--remote` (or

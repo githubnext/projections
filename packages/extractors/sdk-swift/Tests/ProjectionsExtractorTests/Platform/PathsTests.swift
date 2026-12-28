@@ -62,6 +62,11 @@ import Testing
         defer { try? FileManager.default.removeItem(at: root) }
         let refused = #expect(throws: ExtractorInputError.self) { try request.readBytes("a.txt", maxBytes: 2) }
         #expect(refused?.path == "a.txt")
+        // The runner's copy, too.
+        let (copied, copy) = try revision(["apps/api/a.txt"], project: "apps/api", linkFree: root.path)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        let refusedCopy = #expect(throws: ExtractorInputError.self) { try copied.readBytes("a.txt", maxBytes: 2) }
+        #expect(refusedCopy?.path == "a.txt")
     }
 
     #if !os(Windows)

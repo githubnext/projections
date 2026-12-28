@@ -42,7 +42,13 @@ keywords:
   - halo
   - knockout
   - knocked out
-  - semantic content
+  - content
+  - pill
+  - edge label
+  - label over a line
+  - at rest
+  - animation
+  - in transit
   - style
   - shared boundary
   - junction
@@ -53,6 +59,8 @@ paths:
   - docs/agents/create-projection.md
 links:
   - .decisions/0025-change-hues-never-nest.md
+  - packages/renderers/kit/src/react/graph-canvas/edge-labels.tsx
+  - packages/renderers/kit/src/react/halo-text.tsx
   - .decisions/0050-junction-takes-majority-hue.md
   - docs/guides/renderer-kit-components.md
   - https://github.com/githubnext/projections/pull/1920
@@ -63,13 +71,18 @@ links:
 ## Decision
 
 A renderer never draws one mark over another. A mark is something drawn that
-carries semantic content: an icon, a word or line of text, a dot, a ring or
-outline, a badge. What is functionally a style isn't a mark, however it is
-implemented. A mark that doesn't fit where it goes shrinks, moves or is left
-out; it is never drawn across another mark. The one exception is text drawn
-across a line on a knockout (a halo of the ground's color, a style): the
-knockout parts the line under the text, so both read. What a mark left out would
-have said stays in its item's accessible name and tooltip.
+carries content: text, an icon, a dot, a badge, or a line (an edge, a ring or
+outline, a rule). The one crossing allowed is a label over a line, and only when
+the line is parted under it, by a halo or a pill in the ground's color, so the
+line visibly stops and resumes and the label reads whole: an edge's label on its
+edge, a folder's name along its outline, a boundary's heading over the arrows it
+crosses. Nothing else crosses: text, icons, dots and badges never overlap one
+another, and an icon or dot never crosses a line. A mark that doesn't fit where
+it goes shrinks, moves or is left out, and what it would have said stays in its
+item's accessible name and tooltip.
+
+This governs a drawing at rest: each endpoint of a comparison and any held
+state. It makes no claim about the frames in transit during an animation.
 
 ## Why
 
@@ -98,19 +111,20 @@ property of the renderer's design rather than of where an item lands.
 - A built-in measures where its marks fall in a browser test, at several widths,
   rather than trusting its layout arithmetic: a mark's drawn box, or its ink,
   against what it must stay clear of.
-- A text knockout or halo (`HaloText`) is a style, not a mark: it carries no
-  content of its own, only keeps the text legible where it is drawn. Text drawn
-  with a knockout across a line is the exception the Decision allows, so file
-  packing's folder names along their outlines, its folders' status at their
-  ring's foot, and the kit's boundary headings over the relationships they cross
-  conform. A knockout doesn't excuse any other collision: an icon across a ring,
-  or text across other text, an icon or a dot, still overlaps.
+- A halo or pill that parts a line under a label is a style, not a mark: it
+  carries no content of its own, only stops the line so the label reads whole.
+  The kit's `HaloText` draws such a halo, and its edge labels sit on pills
+  (`graph-canvas/edge-labels.tsx`). Edge labels on their edges, file packing's
+  folder names along their outlines, and the kit's boundary headings over the
+  arrows they cross conform. A halo or pill excuses nothing else: an icon or dot
+  across a line, or any mark across text, an icon, a dot or a badge, still
+  overlaps.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 
 ## Rejected alternatives
 
-- A halo or knockout wherever marks meet, beyond text across a line: over an
+- A halo or knockout wherever marks meet, beyond a label over a line: over an
   icon, a dot or other text it hides content rather than a stretch of line, and
   crowds the two together; it patches an overlap rather than fitting the mark.
 - Shrinking a mark without a floor: below a legible size it says less than

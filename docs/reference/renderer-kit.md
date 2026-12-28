@@ -8508,6 +8508,7 @@ The page's blocks as the old view drew them: each element's box, its item, and w
 | `clips` | `clips: ReadonlySet<Element>` | The blocks that clipped what they held (`overflow`): a ghost is clipped to their old boxes, as it was. |
 | `folds` | `folds: ReadonlyMap<string, GlideBox>` | The box of the closed fold that presented each item (`data-entity-aliases`), which the item opens out of. |
 | `ids` | `ids: ReadonlyMap<Element, null \| string>` | Each element's `data-entity-id`: an element drawn for another item since is another block. |
+| `lines` | `lines: ReadonlyMap<Element, ReadonlyArray<GlideBox>>` | Where the lines of each block holding text of its own fell in it (`textLines`): a block drawn again where they move. |
 | `opacities` | `opacities: ReadonlyMap<Element, number>` | How present each block was drawn: its opacity, as it was then, times that of each block it sat in. |
 | `parents` | `parents: ReadonlyMap<Element, Element>` | The element each block sat in, a block without a box (`display: contents`) included: what a block the new view drops is drawn leaving under (`drawGhosts`). |
 

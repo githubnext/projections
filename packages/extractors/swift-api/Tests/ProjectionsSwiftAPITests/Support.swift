@@ -66,17 +66,23 @@ func walk(_ directory: String) -> [String] {
 func request(root: String, inputs: JSONObject, files: [String]? = nil, trusted: Bool = false) throws -> Data {
     let listing = FileManager.default.temporaryDirectory.appendingPathComponent("listing-\(UUID().uuidString).json")
     try Data(JSONValue.array((files ?? walk(root)).map(JSONValue.string)).json.utf8).write(to: listing)
+    var repository: JSONObject = [
+        "mode": "in-place", "root": .string(root), "files": ["file": .string(listing.path)],
+        "revision": [
+            "kind": "commit", "ref": "HEAD", "commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false,
+        ],
+    ]
+    #if os(Windows)
+        // On Windows the SDK reads a revision on disk only from the runner's copy with no links in it, which a fixture,
+        // holding none, stands in for.
+        repository["linkFree"] = ["root": .string(root)]
+    #endif
     let request: JSONObject = [
         "protocolVersion": 0,
         "projection": [
             "id": "api", "definition": ["id": "api", "extractor": "swift-public-api", "inputs": .object(inputs)],
         ],
-        "repository": [
-            "mode": "in-place", "root": .string(root), "files": ["file": .string(listing.path)],
-            "revision": [
-                "kind": "commit", "ref": "HEAD", "commit": "0123456789abcdef0123456789abcdef01234567", "dirty": false,
-            ],
-        ],
+        "repository": .object(repository),
         "capabilities": ["trusted": .bool(trusted), "network": false],
     ]
     return Data(JSONValue.object(request).json.utf8)

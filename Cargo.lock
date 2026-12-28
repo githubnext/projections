@@ -1520,18 +1520,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-active-record"
-version = "0.13.0"
-dependencies = [
- "anyhow",
- "projections-extractor-ruby-support",
- "projections-extractor-sdk",
- "projections-extractor-sql-ddl",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-agentic-workflows"
 version = "0.13.0"
 dependencies = [

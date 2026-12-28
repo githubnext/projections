@@ -141,6 +141,22 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-python/python/projections_python",
             "The Python built-ins' library, with python-public-api's helper",
         ),
+        // Interim, until the Ruby extractors publish to RubyGems (.decisions/0099-ruby-extractors-bundled-until-rubygems.md).
+        (
+            "helpers/ruby-sdk",
+            "../extractors/sdk-ruby/lib",
+            "The Ruby SDK's library, which the Ruby built-ins' programs require",
+        ),
+        (
+            "helpers/ruby-extractors/cmd",
+            "../extractors/sdk-ruby/cmd",
+            "The Ruby built-ins' programs",
+        ),
+        (
+            "helpers/ruby-extractors/rails/lib",
+            "../extractors/sdk-ruby/rails/lib",
+            "The Rails built-ins' library (rails-schema's)",
+        ),
         (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",

@@ -47,7 +47,8 @@ runs:
       with:
         otp-version: '25'
         elixir-version: '1.16'
-    # The Ruby extractor SDK's tests (windows-node) on Windows' own file APIs, on Ruby 3.3, its floor.
+    # The Ruby extractor SDK's tests (windows-node) on Windows' own file APIs, and rails-schema's Ruby program in the Rust
+    # suites (windows), on Ruby 3.3, its floor.
     - uses: ruby/setup-ruby@v1.349.0
       with:
         ruby-version: '3.3'

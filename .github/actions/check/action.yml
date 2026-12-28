@@ -122,8 +122,9 @@ runs:
       run: |
         brew install php
         echo "$(brew --prefix php)/bin" >> "$GITHUB_PATH"
-    # The Ruby SDK's checks (checks: the ruby gate) and tests and conformance driver (node) run on Ruby 3.3, its floor.
-    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node')
+    # The Ruby SDK's checks (checks: the ruby gate) and tests and conformance driver (node) run on Ruby 3.3, its floor, as
+    # do rails-schema's Ruby program in the Rust suites (rust, rust-offline) and the upgrade test.
+    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')
       uses: ruby/setup-ruby@v1.349.0
       with:
         ruby-version: '3.3'

@@ -404,6 +404,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| node() || *id != "mcp-server")
+        .filter(|id| aspire_program() || *id != "aspire-app-model")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

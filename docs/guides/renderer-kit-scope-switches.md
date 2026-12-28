@@ -31,8 +31,10 @@ renderer has drawn it, moves each block from where it was to where it is:
   narrower, say) is drawn again, as a route the kit can't morph is: its old wrap
   moves with it and fades out, then its new wrap fades in, never both at once.
   Its words never slide from one wrap to the other across the text around them.
-  At most as many are drawn again as a switch draws leaving (those the page
-  shows first); past that, the rest glide as any block does.
+  Each wrap covers what it passes while it is drawn, so two blocks drawn again
+  side by side never show their new wraps over each other. At most as many are
+  drawn again as a switch draws leaving (those the page shows first); past that,
+  the rest glide as any block does.
 
 The glide measures where each block goes as the page is painted, after the kit's
 own layout fits (a token longer than its line, a replacement that wraps) have

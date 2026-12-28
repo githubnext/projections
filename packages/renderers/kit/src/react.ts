@@ -12,7 +12,7 @@ export {
 } from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
 export {KitRenderer} from './react/shell/kit-renderer.js'
-export {useKitMessage, useKitMessageParts, useKitMessages, useMessage} from './react/messages.js'
+export {defineMessages, useKitMessages, type RendererCatalog, type RendererWords} from './react/messages.js'
 export {
   useFrameFill,
   useFrameSizing,

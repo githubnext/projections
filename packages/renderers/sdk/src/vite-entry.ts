@@ -15,8 +15,7 @@ export const defaultKit = '@githubnext/projections-sdk/kit'
 /**
  * The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
  * React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
- * options, the catalogs in the renderer's `messages/<locale>.json` files (`MountOptions.catalogs`) and the view's own
- * `options` export (`ViewOptions`), and a hot update that remounts it in place.
+ * options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
  */
 export function rendererEntrySource(path: string, options: Omit<RendererBuildOptions, 'entry' | 'outDir'>): string {
   const kit = options.kit ?? defaultKit
@@ -35,14 +34,8 @@ const {View, default: fallback, options: viewOptions} = {...view}
 const component = View ?? fallback
 if (typeof component !== 'function')
   throw new Error(${json(`${options.view ?? path} exports no renderer component: export it as \`View\` or as the default export`)})
-// The view's catalogs, \`messages/<locale>.json\` beside it, by locale.
-const catalogFiles = import.meta.glob('/messages/*.json', {eager: true, import: 'default'})
-const catalogs = Object.fromEntries(
-  Object.entries(catalogFiles).map(([file, catalog]) => [file.slice(file.lastIndexOf('/') + 1, -'.json'.length), catalog]),
-)
 const renderer = mountRenderer(component, {
-  ${options.nouns ? `nouns: JSON.parse(${json(json(options.nouns))}),\n  ` : ''}...(Object.keys(catalogs).length ? {catalogs} : {}),
-  ...viewOptions,
+  ${options.nouns ? `nouns: JSON.parse(${json(json(options.nouns))}),\n  ` : ''}...viewOptions,
   name: ${json(options.name)},
   ${options.accepts ? `accepts: ${json(options.accepts)},\n  ` : ''}capabilities: ${json(capabilities)},
 })

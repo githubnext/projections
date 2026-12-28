@@ -36,6 +36,7 @@ import {
 } from './frame.js'
 import {useStageCoverOf} from './cover.js'
 import type {MountOptions, RendererProps} from './props.js'
+import type {RendererWords} from '../messages.js'
 import {
   useAspectReport,
   useWidthReport,
@@ -63,7 +64,13 @@ import {KitMessagesContext, RendererMessagesContext, statusRoom, useFrameMessage
 const ignoreSelect = () => undefined
 
 /** Connects a kit renderer component to its host through the renderer frame protocol. */
-export function KitRenderer({component: Renderer, options}: {component: ComponentType<RendererProps>; options: MountOptions}) {
+export function KitRenderer({
+  component: Renderer,
+  options,
+}: {
+  component: ComponentType<RendererProps>
+  options: MountOptions<RendererWords>
+}) {
   const interactive = options.interactions !== false
   const listeners = useRef(new Set<(id: string) => void>())
   // The kit reads a change's context (`changesScope`) and the comparison's groups, so its renderers are sent them.

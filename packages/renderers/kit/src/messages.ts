@@ -3,7 +3,7 @@
 // kit's components read them through `useKitMessage`. The IDs are the contract: renaming or removing one is a breaking
 // change, and a new word the kit shows gets one here.
 //
-// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0095), formatted
+// A message with arguments (a count, a noun, a name) is a Unicode MessageFormat 2 message (decision 0099), formatted
 // by the renderer SDK (`formatMessage`) with the `kit` functions that word nouns (`:kit:noun`), lists
 // (`:kit:list`) and case (`:kit:case`); `KitMessageArguments` says what each takes. The guide to the kit's words lists the few that still say
 // their English (docs/guides/renderer-kit-words.md). Don't compose new sentences from fragments.
@@ -18,7 +18,6 @@ import {
   messageWord,
   noChangesWords,
   variedBeyondLabel,
-  type MessageCatalogs,
   type MessageFormatting,
   type MessageNoun,
   type MessageWord,
@@ -442,6 +441,11 @@ const blankable: ReadonlySet<KitMessageId> = new Set(['legend.entity-kinds'])
 function argumentProblem(id: KitMessageId, override: string): string | undefined {
   const english = englishArguments.get(id)
   if (!english) return undefined
+  return argumentsDiffer(english, override)
+}
+
+/** What is wrong with `override` against the arguments its English takes (`english`), if anything. */
+function argumentsDiffer(english: ReadonlySet<string>, override: string): string | undefined {
   let names: ReadonlySet<string>
   try {
     names = messageArguments(override)
@@ -452,6 +456,14 @@ function argumentProblem(id: KitMessageId, override: string): string | undefined
   if (same) return undefined
   const named = (set: ReadonlySet<string>) => [...set].map(name => `$${name}`).join(', ') || 'no arguments'
   return `takes ${named(names)}, not the English's ${named(english)}`
+}
+
+/**
+ * What is wrong with `override` as a wording of `english`, if anything: it isn't MessageFormat 2, or takes other
+ * arguments than the English.
+ */
+export function argumentsProblem(english: string, override: string): string | undefined {
+  return argumentsDiffer(messageArguments(english), override)
 }
 
 /**
@@ -496,22 +508,53 @@ export function localeOf(messages: KitMessages, id: KitMessageId): string {
   return messageLocales.get(messages)?.[id] ?? kitMessagesLocale
 }
 
+/**
+ * The kit's words in one language: some or all of its messages by ID (`kitMessages`), each MessageFormat 2. Its type
+ * comes from the English catalog, so an ID the kit doesn't have fails to type-check.
+ */
+export type KitCatalog = Partial<Record<KitMessageId, string>>
+
+/** Catalogs of the kit's words by BCP 47 locale (`{fr: {'status.added': 'Ajouté'}}`): `MountOptions.catalogs`. */
+export type KitCatalogs = Readonly<Record<string, KitCatalog>>
+
 /** Where the kit's words come from besides its own English (`resolveKitMessages`). */
 export interface KitMessageSources {
   /** The frame's BCP 47 locale (`init.locale`), whose chain (`localeChain`) the words are found in; English by default. */
   locale?: string | undefined
-  /** A renderer's catalogs by locale, before its English replacements (`overrides`) and the kit's own words. */
-  catalogs?: MessageCatalogs | undefined
+  /** Catalogs by locale (`MountOptions.catalogs`), each word found in the frame's chain before the kit's English. */
+  catalogs?: Readonly<Record<string, Readonly<Record<string, string | undefined>>>> | undefined
 }
 
-/** One owner's catalogs with only the entries that replace the kit's words (`replaces`), each named by `where` in what it reports. */
-function wellFormed(catalogs: MessageCatalogs, where: (locale: string) => string): MessageCatalogs {
-  return Object.fromEntries(
-    Object.entries(catalogs).map(([locale, catalog]) => [
-      locale,
-      Object.fromEntries(kitMessageIds.flatMap(id => (replaces(id, catalog[id], where(locale)) ? [[id, catalog[id]]] : []))),
+/**
+ * What a plain JavaScript caller's `catalogs` and `messages` would fail to type-check for: a locale that isn't a BCP 47
+ * tag, and an ID neither the kit (`kitMessages`) nor the renderer's own `words` has, each said as where it is
+ * (`catalogs['fr']['status.adde']`). Empty when they're sound.
+ */
+export function kitCatalogProblems(
+  catalogs: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
+  messages?: Readonly<Record<string, unknown>> | undefined,
+  words?: Readonly<Record<string, unknown>> | undefined,
+): string[] {
+  const known = (id: string) => isKitMessageId(id) || (words !== undefined && Object.hasOwn(words, id))
+  const unknown = (where: string, catalog: Readonly<Record<string, unknown>>) =>
+    Object.keys(catalog).flatMap(id => (known(id) ? [] : [`${where}['${id}'] is neither the kit's message nor the renderer's (words)`]))
+  return [
+    ...unknown('messages', messages ?? {}),
+    ...Object.entries(catalogs ?? {}).flatMap(([locale, catalog]) => [
+      ...(isLocaleTag(locale) ? [] : [`catalogs['${locale}'] isn't a BCP 47 locale`]),
+      ...unknown(`catalogs['${locale}']`, catalog),
     ]),
-  )
+  ]
+}
+
+/** Whether `tag` is a BCP 47 locale tag: its chain (`localeChain`) is more than English, or it is English. */
+function isLocaleTag(tag: string): boolean {
+  return localeChain(tag).length > 1 || tag.toLowerCase() === kitMessagesLocale
+}
+
+/** One locale's catalog with only the entries that replace the kit's words (`replaces`), each named by `where` in what it reports. */
+function wellFormed(catalog: Readonly<Record<string, string | undefined>>, where: string): KitCatalog {
+  return Object.fromEntries(kitMessageIds.flatMap(id => (replaces(id, catalog[id], where) ? [[id, catalog[id]]] : [])))
 }
 
 /**
@@ -520,26 +563,26 @@ function wellFormed(catalogs: MessageCatalogs, where: (locale: string) => string
  * which blank leaves out). A replacement of a message with arguments that isn't MessageFormat 2, or takes other
  * arguments than its English (`kitMessageProblems`), is reported as an error and keeps the English.
  *
- * With `sources`, each word is found in the frame's locale chain (`pt-BR`, `pt`, then English): at each locale, a
- * renderer's catalog for it, then (in English) its `overrides`, then the kit's own. A word found in another language
- * than English keeps it, and `formatKitMessage` formats it there, its plurals and numbers included.
+ * With `sources`, a word without an override is found in the frame's locale chain (`pt-BR`, `pt`, then English) among
+ * the `catalogs`, then in the kit's English: an override (`MountOptions.messages`) beats a catalog, message by message.
+ * A word found in another language than English keeps it, and `formatKitMessage` formats it there, its plurals and
+ * numbers included.
  */
 export function resolveKitMessages(
-  overrides: Partial<Record<KitMessageId, string>> | undefined,
+  overrides: Readonly<Record<string, string | undefined>> | undefined,
   sources: KitMessageSources = {},
 ): KitMessages {
   if (!overrides && !sources.catalogs) return kitMessages
-  const english = overrides ? {[kitMessagesLocale]: overrides} : {}
-  const owners = [
-    ...(sources.catalogs ? [wellFormed(sources.catalogs, locale => `MountOptions.catalogs.${locale}`)] : []),
-    wellFormed(english, () => 'MountOptions.messages'),
-    {[kitMessagesLocale]: kitMessages},
-  ]
-  const resolve = messageResolver(localeChain(sources.locale), owners)
+  const replaced = wellFormed(overrides ?? {}, 'MountOptions.messages')
+  const catalogs = Object.fromEntries(
+    Object.entries(sources.catalogs ?? {}).map(([locale, catalog]) => [locale, wellFormed(catalog, `MountOptions.catalogs.${locale}`)]),
+  )
+  const resolve = messageResolver(localeChain(sources.locale), [catalogs, {[kitMessagesLocale]: kitMessages}])
   const resolved: Record<KitMessageId, string> = {...kitMessages}
   const locales: Partial<Record<KitMessageId, string>> = {}
   for (const id of kitMessageIds) {
-    const found = resolve(id)
+    const override = replaced[id]
+    const found = override === undefined ? resolve(id) : {source: override, locale: kitMessagesLocale}
     if (found === undefined) continue
     resolved[id] = found.source
     if (found.locale !== kitMessagesLocale) locales[id] = found.locale

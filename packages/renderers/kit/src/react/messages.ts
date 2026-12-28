@@ -2,6 +2,7 @@
 // applied, and every component reads them here.
 import {createContext, createElement, Fragment, isValidElement, use, useMemo, type CSSProperties, type ReactNode} from 'react'
 import {
+  argumentsProblem,
   formatKitMessageParts,
   resolveKitMessages,
   type KitMessageId,
@@ -19,7 +20,6 @@ import {
   keyed,
   localeChain,
   messageResolver,
-  type MessageCatalogs,
   type MessagePiece,
   type ResolvedMessage,
 } from '@githubnext/projections-renderer-sdk/presentation'
@@ -43,59 +43,112 @@ export function useKitMessage(id: KitWordId | KitMessageWithArguments, args?: Ki
   else return formatMessage(messages[id], localeOf(messages, id), args)
 }
 
-/** A renderer's own words for a frame: each message the renderer's catalogs have, resolved in the frame's locale chain. */
+/** A renderer's own words for a frame: each of its messages, resolved (`useFrameMessages`). */
 export type RendererMessages = (id: string) => ResolvedMessage | undefined
 
-/** No renderer words: a renderer without catalogs. */
+/** No renderer words: outside a renderer, a renderer's words are its English (`defineMessages`). */
 const noRendererMessages: RendererMessages = () => undefined
 
-/** The renderer's own words (`MountOptions.catalogs`) for its components (`useMessage`). */
+/** The renderer's own words for its components (`defineMessages`' `useMessage`). */
 export const RendererMessagesContext = createContext<RendererMessages>(noRendererMessages)
 
-/** A renderer's `catalogs` resolved in the chain of `locale` (`localeChain`). */
-export function rendererMessages(catalogs: MessageCatalogs | undefined, locale: string | undefined): RendererMessages {
-  if (!catalogs) return noRendererMessages
-  return messageResolver(localeChain(locale), [catalogs])
+/** Whether `override` may replace `english`: MessageFormat 2 taking the same arguments, else reported once. */
+function sameArguments(english: string, override: unknown, where: string): override is string {
+  if (typeof override !== 'string' || override.trim() === '') return false
+  const problem = argumentsProblem(english, override)
+  if (problem === undefined) return true
+  if (!reported.has(`${where}\u0000${override}`)) {
+    reported.add(`${where}\u0000${override}`)
+    // eslint-disable-next-line no-console -- a renderer author's mistake: the message says its English instead
+    console.error(`${where} ${problem}; the English is used instead.`)
+  }
+  return false
+}
+
+/** Replacements of a renderer's words that already reported their problem, so each reports once. */
+const reported = new Set<string>()
+
+/**
+ * A renderer's own `words` (its English, `MountOptions.words`) for a frame of `locale`: each message's override
+ * (`messages`) if it has one, else the first locale of the chain whose catalog (`catalogs`) has it, else its English.
+ */
+export function rendererMessages(
+  words: RendererWords | undefined,
+  overrides: Readonly<Record<string, string | undefined>> | undefined,
+  catalogs: Readonly<Record<string, Readonly<Record<string, string | undefined>>>> | undefined,
+  locale: string | undefined,
+): RendererMessages {
+  if (!words) return noRendererMessages
+  const own = (catalog: Readonly<Record<string, string | undefined>> | undefined, where: string) =>
+    Object.fromEntries(
+      Object.entries(words).flatMap(([id, english]) =>
+        sameArguments(english, catalog?.[id], `${where}['${id}']`) ? [[id, catalog?.[id] ?? '']] : [],
+      ),
+    )
+  const replaced = own(overrides, 'MountOptions.messages')
+  const translated = Object.fromEntries(
+    Object.entries(catalogs ?? {}).map(([tag, catalog]) => [tag, own(catalog, `MountOptions.catalogs.${tag}`)]),
+  )
+  const resolve = messageResolver(localeChain(locale), [translated, {[kitMessagesLocale]: words}])
+  return id => {
+    const override = replaced[id]
+    return override === undefined ? resolve(id) : {source: override, locale: kitMessagesLocale}
+  }
+}
+
+/** The words and catalogs a renderer mounts with (`MountOptions`), as `useFrameMessages` reads them. */
+interface FrameWords {
+  messages?: Readonly<Record<string, string | undefined>> | undefined
+  catalogs?: Readonly<Record<string, Readonly<Record<string, string | undefined>>>> | undefined
+  words?: RendererWords | undefined
 }
 
 /**
- * The kit's words and the renderer's own for a frame: the renderer's English replacements (`messages`) and catalogs
- * (`catalogs`) resolved in the chain of the frame's locale (`environment`'s, else `init`'s).
+ * The kit's words and the renderer's own for a frame: the renderer's overrides (`messages`) and catalogs (`catalogs`)
+ * resolved in the chain of the frame's locale (`environment`'s, else `init`'s), over the kit's English and the
+ * renderer's (`words`).
  */
 export function useFrameMessages(
-  options: {messages?: Partial<Record<KitMessageId, string>> | undefined; catalogs?: MessageCatalogs | undefined},
+  options: FrameWords,
   environment: {locale?: string | undefined} | undefined,
   init: {locale?: string | undefined} | undefined,
 ): {messages: KitMessages; rendererWords: RendererMessages} {
   // The host's latest environment says the frame's locale, else its `init`.
   const locale = (environment ?? init)?.locale
-  const {messages: overrides, catalogs} = options
+  const {messages: overrides, catalogs, words} = options
   const messages = useMemo(() => resolveKitMessages(overrides, {locale, catalogs}), [overrides, catalogs, locale])
-  const rendererWords = useMemo(() => rendererMessages(catalogs, locale), [catalogs, locale])
+  const rendererWords = useMemo(() => rendererMessages(words, overrides, catalogs, locale), [words, overrides, catalogs, locale])
   return {messages, rendererWords}
 }
 
+/** A renderer's own English messages by ID, declared as `kitMessages` is: what `defineMessages` takes. */
+export type RendererWords = Readonly<Record<string, string>>
+
 /**
- * One of the renderer's own words, by the ID its catalogs give it (`MountOptions.catalogs`, `messages/<locale>.json`):
- * in the frame's language when a catalog has it, else its English, formatted with `args` in the locale it was found
- * in. An ID no catalog has says itself, and warns once.
+ * One language's catalog for a renderer whose own words are `W`: some of the kit's words and some of the renderer's,
+ * typed by their English, so an ID neither has fails to type-check.
  */
-export function useMessage(id: string, args: Readonly<Record<string, unknown>> = {}): string {
-  const found = use(RendererMessagesContext)(id)
-  if (found) return formatMessage(found.source, found.locale, args)
-  warnMissing(id)
-  return id
-}
+export type RendererCatalog<W extends RendererWords = Record<never, string>> = Partial<Record<KitMessageId | (keyof W & string), string>>
 
-/** Renderer message IDs already warned of, so each warns once. */
-const missing = new Set<string>()
-
-/** Warns once that no catalog has `id`. */
-function warnMissing(id: string): void {
-  if (missing.has(id)) return
-  missing.add(id)
-  // eslint-disable-next-line no-console -- a renderer author's mistake: the page would otherwise only show the ID
-  console.warn(`useMessage: no catalog has the message "${id}"; add it to the renderer's English catalog (messages/en.json).`)
+/**
+ * A renderer's own words: `words`, its English messages by stable ID (MessageFormat 2), declared once as the kit's are,
+ * and `useMessage(id, args?)`, typed by them, which says one in the frame's language: an override
+ * (`MountOptions.messages`), else a catalog of the viewer's locale chain (`MountOptions.catalogs`), else its English,
+ * formatted in the locale it was found in. Mount the renderer with `words`, so the host's catalogs can translate them.
+ *
+ * ```tsx
+ * export const {words, useMessage} = defineMessages({'tools.heading': 'Tools', 'tools.count': '{$count :integer} tools'})
+ * mountRenderer(View, {name: 'tools', capabilities, words, catalogs: {fr: {'tools.heading': 'Outils'}}})
+ * ```
+ */
+export function defineMessages<const W extends RendererWords>(
+  words: W,
+): {words: W; useMessage: (id: keyof W & string, args?: Readonly<Record<string, unknown>>) => string} {
+  const useMessage = (id: keyof W & string, args: Readonly<Record<string, unknown>> = {}): string => {
+    const found = use(RendererMessagesContext)(id) ?? {source: words[id] ?? id, locale: kitMessagesLocale}
+    return formatMessage(found.source, found.locale, args)
+  }
+  return {words, useMessage}
 }
 
 /**

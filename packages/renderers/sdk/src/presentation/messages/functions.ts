@@ -1,4 +1,4 @@
-// The `kit` namespace's MessageFormat 2 functions (decision 0095): a noun's form for a count, its gender and other
+// The `kit` namespace's MessageFormat 2 functions (decision 0099): a noun's form for a count, its gender and other
 // traits a language selects on, a list joined as a language joins one, and the case a word starts with.
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
 import {nounLocale, pairLength, serialListLength} from '../../constants.js'

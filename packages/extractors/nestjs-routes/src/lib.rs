@@ -1,31 +1,23 @@
-//! NestJS routes: the routes a NestJS application's controllers declare, read from their TypeScript source without
-//! Node, the TypeScript compiler, the repository's `node_modules` or running the application.
+//! NestJS routes: the routes a NestJS application's controllers declare, read from their TypeScript source without the
+//! TypeScript compiler, the repository's `node_modules` or running the application.
 //!
-//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
-//! `projections-extractor-nestjs-routing` library, and its extraction is that library's default composition,
-//! `extract(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
-//! describes it.
+//! The built-in is the TypeScript library `@githubnext/projections-sdk/extractors/nestjs-routes`'s default composition
+//! (`packages/extractors/nestjs-routes/src/routes.ts`), which the Node helper Projections ships runs
+//! (`../typescript-support`) with the machine's Node.js. It reads files alone: the runner may give it a commit as Git
+//! objects, and it needs no `--trust`. This crate describes it, and holds what `projections explore` reads without
+//! Node: which files it reads, and a cheap check for a computed global prefix.
+
+mod prefix;
+mod sources;
 
 use anyhow::Result;
-use projections_extractor_nestjs_routing::{application, defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_sdk::{Context, Descriptor, Program, Trust};
 use serde_json::{Value, json};
 
-pub use projections_extractor_nestjs_routing::sources::{discovered as discovered_source, source_file};
+pub use prefix::computed_global_prefix;
+pub use sources::{discovered as discovered_source, source_file};
 
 pub const ID: &str = "nestjs-routes";
-
-/// Whether a TypeScript source contains a global prefix whose value the route reader cannot infer: a computed
-/// `setGlobalPrefix` argument, unless the call is proven to configure no application (NestJS's own
-/// `this.config.setGlobalPrefix(prefix)` inside its `setGlobalPrefix`).
-pub fn computed_global_prefix(source: &str) -> Result<bool> {
-    let scanned = projections_extractor_nestjs_routing::scan(source)?;
-    Ok(scanned.calls.iter().any(|call| {
-        call.method() == "setGlobalPrefix"
-            && application::global_prefix(call).is_err()
-            && !application::not_on_an_application(&scanned, call)
-    }))
-}
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -71,9 +63,18 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     }
 }
 
-/// The default pipeline of the `nestjs-routing` library's stages.
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
+/// Node.js the built-in itself runs on, which reads files alone.
+pub fn programs(_inputs: &Value) -> Vec<Program> {
+    vec![Program::fixed("node", projections_extractor_typescript_support::INSTALL_NODE)]
+}
+
+/// The routes the revision's controllers declare, read by the TypeScript library in the Node helper.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults)
+    let mut extraction = projections_extractor_typescript_support::node_helper(cx)?;
+    // A status code past JavaScript's safe integers comes as the exact number it is.
+    projections_extractor_sdk::numbers::read_written(&mut extraction);
+    Ok(extraction)
 }
 
 #[cfg(test)]
@@ -81,32 +82,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn computed_prefix_detection_uses_the_route_scanner() {
-        for (source, computed) in [
-            ("app.setGlobalPrefix(config.get('prefix'), {exclude: ['/']})", true),
-            ("app.setGlobalPrefix('api' + suffix)", true),
-            ("app.setGlobalPrefix(`api/${version}`)", true),
-            ("app.setGlobalPrefix('api', {exclude: ['/']})", false),
-            (
-                "// app.setGlobalPrefix(config.value)\nconst text = 'app.setGlobalPrefix(value)'",
-                false,
-            ),
-        ] {
-            assert_eq!(computed_global_prefix(source).unwrap(), computed, "{source}");
-        }
-    }
-
-    #[test]
-    fn a_computed_prefix_proven_on_no_application_is_not_one_to_configure() {
-        // NestJS's own implementation of the method forwards it to its configuration.
-        let framework = "export class NestApplication {\n  setGlobalPrefix(prefix: string): this {\n    this.config.setGlobalPrefix(prefix);\n    return this;\n  }\n}\n";
-        assert!(!computed_global_prefix(framework).unwrap());
-        // An application a factory returns, or a helper named as the method, may be the deployed one.
-        for source in [
-            "const app = await createApp();\napp.setGlobalPrefix(prefix);\n",
-            "export function setGlobalPrefix(app) {\n  app.setGlobalPrefix(prefix);\n}\n",
-        ] {
-            assert!(computed_global_prefix(source).unwrap(), "{source}");
-        }
+    fn it_reads_files_alone_with_the_machine_s_node() {
+        let described = descriptor();
+        assert!(matches!(described.access, projections_extractor_sdk::Access::Files));
+        assert!(matches!(described.trust, Trust::None));
+        assert!(!requires_trust(&json!({})));
+        assert_eq!(programs(&json!({}))[0].program, "node");
     }
 }

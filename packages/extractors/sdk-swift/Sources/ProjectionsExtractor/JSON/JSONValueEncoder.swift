@@ -21,6 +21,8 @@ private final class Node {
     }
 
     var content: Content = .value(.object(JSONObject()))
+    /// An object's members by name, exactly, so finding one takes constant time, whatever its size.
+    private var named: [ExactString: Node] = [:]
 
     var value: JSONValue {
         switch content {
@@ -31,19 +33,22 @@ private final class Node {
     }
 
     func member(_ name: String) -> Node {
+        let key = ExactString(name)
         if case .object(var members) = content {
-            if let existing = members.first(where: { $0.0.isExactly(name) }) {
-                return existing.1
+            if let existing = named[key] {
+                return existing
             }
             let node = Node()
             // Released first, so appending doesn't copy every member already there.
             content = .value(.null)
             members.append((name, node))
             content = .object(members)
+            named[key] = node
             return node
         }
         let node = Node()
         content = .object([(name, node)])
+        named = [key: node]
         return node
     }
 
@@ -64,6 +69,7 @@ private final class Node {
     func asObject() {
         if case .object = content { return }
         content = .object([])
+        named = [:]
     }
 
     func asArray() {

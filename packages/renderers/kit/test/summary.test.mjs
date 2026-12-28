@@ -264,3 +264,30 @@ test("to a host that reads extended nouns, a figure in the definition's noun nam
   assert.deepEqual(summary.items[0].noun, {singular: 'slash', plural: 'slashes'})
   assert.ok(valid(summary))
 })
+
+test('noun references stay while the summary fits, and go first, before any figure or fact filter, when it would not', async () => {
+  const {summaryEnvelopeBytes} = await import('../dist/constants.js')
+  const budget = rendererLimits.messageBytes - summaryEnvelopeBytes
+  const projection = {...base.projection, kinds: {service: {noun: {singular: 'service', plural: 'services'}}}}
+  const init = {...base, projection, mode: 'extraction', extraction: before, extendedNouns: true}
+  const size = items => JSON.stringify(items).length
+  const referenced = rendererSummary(init).items
+  // Few enough ids that the fact keeps them all (`rendererLimits.summaryFactIds`).
+  const idLength = 100
+  const fact = ids => ({type: 'fact', id: 'f', count: 1, noun: {singular: 'finding', plural: 'findings'}, ids})
+  // A fact whose filter takes exactly `stated` characters of the summary.
+  const factOf = stated => {
+    const many = Array.from({length: Math.floor(stated / (idLength + 3)) - 4}, (_, index) => `${index}`.padEnd(idLength, 'x'))
+    const short = fact([...many, 'x'])
+    return fact([...many, 'x'.repeat(1 + stated - size([short]))])
+  }
+  const fits = factOf(budget - size(referenced))
+  const fitting = rendererSummary(init, undefined, [fits])
+  assert.equal(fitting.items[0].noun.definition, '/presentation/kinds/service/noun')
+  assert.equal(fitting.items.at(-1).ids.length, fits.ids.length)
+  const over = factOf(budget - size(referenced) + 1)
+  const crowded = rendererSummary(init, undefined, [over])
+  assert.equal(crowded.items[0].noun.definition, undefined)
+  assert.equal(crowded.items.length, fitting.items.length)
+  assert.equal(crowded.items.at(-1).ids.length, over.ids.length)
+})

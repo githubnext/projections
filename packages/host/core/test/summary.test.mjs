@@ -405,3 +405,35 @@ test("a figure that names the definition's noun says its form for each count in 
   const init = {projection: {id: 'p', title: 'P', renderer: 'graph'}, mode: 'extraction', extraction: {}}
   assert.equal(initMessage(init, undefined, 1).extendedNouns, true)
 })
+
+test("a merged figure finds any of its kinds' definition nouns, and a named locale says its digits", async () => {
+  const {definitionNouns} = await import('../dist/summary-nouns.js')
+  const {figureText} = await import('../dist/index.js')
+  const catalogs = {
+    pl: {'/presentation/kinds/workflow/noun': {forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'}}},
+  }
+  const workflows = {
+    mode: 'extraction',
+    extraction: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        {id: 'a', kind: 'workflow'},
+        {id: 'b', kind: 'job'},
+      ],
+      relationships: [],
+    },
+  }
+  const items = [
+    {type: 'count', kind: 'job', count: 1, noun: {singular: 'workflow', plural: 'workflows'}},
+    {
+      type: 'count',
+      kind: 'workflow',
+      count: 1,
+      noun: {singular: 'workflow', plural: 'workflows', definition: '/presentation/kinds/workflow/noun'},
+    },
+  ]
+  const [polish] = definitionNouns(summaryFigures(workflows, items), catalogs, 'pl')
+  assert.equal(figureText(polish, 2), '2 przepływy')
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE'), '1.234 tables')
+})

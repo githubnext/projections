@@ -464,6 +464,21 @@ export function formatHostMessage<Id extends HostMessageWithArguments>(
 }
 
 /**
+ * `formatHostMessage` in `locale` where the message is the host's English (no catalog worded it), so a caller that
+ * names a locale gets its digits; a message a catalog worded is formatted in the locale it was found in.
+ */
+export function formatHostMessageIn<Id extends HostMessageWithArguments>(
+  locale: string | undefined,
+  id: Id,
+  args: HostMessageArguments[Id],
+  messages: HostMessages = hostMessages,
+): string {
+  const found = localeOf(messages, id)
+  const formattedIn = locale !== undefined && found === hostMessagesLocale ? locale : found
+  return formatMessage(messages[id], formattedIn, args)
+}
+
+/**
  * The host's own English as an argument of one of its messages (a mode's name, a renderer's title, both English until
  * they have catalogs): words of a known language, not isolated as data is (`messageWord`).
  */

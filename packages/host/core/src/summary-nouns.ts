@@ -21,8 +21,9 @@ export function definitionNouns(
   if (!messages) return figures
   const environment = {locale, messages}
   return figures.map(figure => {
-    const pointer = figure.noun?.definition
-    const noun = pointer === undefined ? undefined : definitionNoun(environment, pointer)
+    // The first of its kinds' pointers that a catalog of the chain words, whichever kind the figure started with.
+    const pointers = figure.kinds.flatMap(kind => (kind.definition === undefined ? [] : [kind.definition]))
+    const noun = pointers.map(pointer => definitionNoun(environment, pointer)).find(found => found !== undefined)
     if (noun) return {...figure, noun}
     else return figure
   })

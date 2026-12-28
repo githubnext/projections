@@ -263,7 +263,9 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const rowFilters = {...filters, summaryFilter: resolvedFilterOf(filters.summaryFilter, verification, violatingRows)}
     const reporting = twoPaneMode(mode) ? [panes.after, panes.before] : [panes.main]
     const summaryItems = reporting.find(pane => pane.summary)?.summary
-    const summary = localizedOf(summaryOf(subject, summaryItemsOf(summaryItems)), options.definitionCatalogs, locale())
+    // The figures as the renderer words them, which the host's filters and scope notices read, and as the bar says them.
+    const counted = summaryOf(subject, summaryItemsOf(summaryItems))
+    const summary = localizedOf(counted, options.definitionCatalogs, locale())
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
     const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
@@ -272,7 +274,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       filter,
       counts: scopeCounts,
       hidden: scopeHidden,
-    } = rowFilter(rows, subject, rowFilters, summary, changesScope, drawnContext)
+    } = rowFilter(rows, subject, rowFilters, counted, changesScope, drawnContext)
     const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls

@@ -1,7 +1,7 @@
 // A definition's own text in the viewer's language (decision 0099): the host sends the definition's catalogs for the
 // frame's locale chain (`RendererEnvironment.messages`), keyed by JSON Pointer into the definition, and each reader
 // takes the first locale of the chain that words it, else the projection's English.
-import type {CatalogNoun, FrameCatalog, FrameMessages} from '../protocol/frame-messages.js'
+import {parseFrameMessages, type CatalogNoun, type FrameCatalog, type FrameMessages} from '../protocol/frame-messages.js'
 import type {RendererEnvironment, RendererKind, RendererProjection} from '../protocol/frame.js'
 import {frameMessageLimits} from '../constants.js'
 import {entryFinder, isLocaleTag, localeChain, type FoundEntry} from './messages/catalogs.js'
@@ -125,6 +125,7 @@ export function frameMessages(catalogs: Readonly<Record<string, FrameCatalog>> |
     const catalog = byLocale.get(tag)
     return catalog ? [[tag, catalog]] : []
   })
-  if (kept.length) return {definition: Object.fromEntries(kept.slice(0, frameMessageLimits.locales))}
+  // Bounded as the frame bounds them (`parseFrameMessages`), so the host and the frame read the same entries.
+  if (kept.length) return parseFrameMessages({definition: Object.fromEntries(kept.slice(0, frameMessageLimits.locales))})
   else return undefined
 }

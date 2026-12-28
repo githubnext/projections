@@ -20,6 +20,8 @@ export {figureText, summaryDeltaTitle, summaryToggleTitle} from './summary-words
 export interface SummaryKind {
   collection?: 'entities' | 'relationships'
   kind: string
+  /** The pointer to the definition's noun its renderer counted it in (`SummaryCountNoun.definition`), if it named one. */
+  definition?: string
 }
 
 /**
@@ -95,7 +97,11 @@ export function summaryFigures(subject: ViewSubject, items?: readonly SummaryIte
       })
       continue
     }
-    const kind: SummaryKind = {...(item.collection ? {collection: item.collection} : {}), kind: item.kind}
+    const kind: SummaryKind = {
+      ...(item.collection ? {collection: item.collection} : {}),
+      kind: item.kind,
+      ...(item.noun?.definition === undefined ? {} : {definition: item.noun.definition}),
+    }
     const matched = counts.filter(counted => matchesKind(counted, kind))
     if (!matched.length) continue
     // Kinds named alike share a figure; a kind without words has one of its own (`summaryFigureKey`). Each has its own

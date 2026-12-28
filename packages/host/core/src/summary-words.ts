@@ -1,12 +1,13 @@
 // A summary figure in words: its count, and what pressing its toggles does.
 import {summaryCountText, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFigure} from './summary.js'
-import {formatHostMessage, hostMessages, type HostMessages} from './messages.js'
+import {formatHostMessage, formatHostMessageIn, hostMessages, type HostMessages} from './messages.js'
 
 /**
  * `count` of a figure's items in its words, in the host's `messages` (its English by default): `3 tables`
  * (`summary.count`), the noun's form for the count in its own language, or for a kind nothing names, the kind as
- * written, `service (3)` (`kindCountText`, in `locale`'s digits).
+ * written, `service (3)` (`kindCountText`). Either is in `locale`'s digits where it names one and no catalog worded the
+ * message.
  */
 export function figureText(
   figure: Pick<SummaryFigure, 'noun' | 'kinds'>,
@@ -14,7 +15,7 @@ export function figureText(
   locale?: string,
   messages: HostMessages = hostMessages,
 ): string {
-  if (figure.noun) return formatHostMessage('summary.count', {count, noun: figure.noun}, messages)
+  if (figure.noun) return formatHostMessageIn(locale, 'summary.count', {count, noun: figure.noun}, messages)
   else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
 }
 

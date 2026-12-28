@@ -16,7 +16,16 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
-import {carriedWithin, oldWraps, redrawnAt, rewrapAnimations, rewrappedBlocks, rewrapsWithinLimit, textLines} from './glide-rewrap.js'
+import {
+  carriedWithin,
+  newWraps,
+  oldWraps,
+  redrawnAt,
+  rewrapAnimations,
+  rewrappedBlocks,
+  rewrapsWithinLimit,
+  textLines,
+} from './glide-rewrap.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -188,12 +197,15 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const plannedBy = new Map(planned.map(item => [item.key, item]))
   const {steps, duration} = planGlide(planned)
   const redrawn = redrawnAt(rewrapped, plannedBy)
+  const starts = glideStarts(planned)
+  const mixes = glideMixes(duration)
   // What moves past what arrives or leaves, which is drawn over it: each of those shows only what none passes over.
-  // A redrawn block's new wrap is drawn late, as an arrival is, so it passes over nothing; its old wrap, drawn leaving,
-  // passes over what it goes by as it fades.
+  // A redrawn block's old wrap, drawn leaving, passes over what it goes by until it is gone; its new wrap, drawn late,
+  // from when it is drawn.
   const movers = [
     ...glideMovers(planned, element => rewrapped.some(block => block.contains(element))),
     ...oldWraps(redrawn, captured.boxes, duration),
+    ...newWraps(rewrapped, plannedBy, starts, mixes),
   ]
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
@@ -210,7 +222,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     folds,
     duration,
     drawnScale(root),
-    (element, path, mixes) => coverKeyframes(movers, path, mixes, false, mover => leavesWith(captured.parents, element, mover)),
+    (element, path, frames) => coverKeyframes(movers, path, frames, false, mover => leavesWith(captured.parents, element, mover)),
     redrawn,
   )
   if (!ghosts.length) layer.remove()
@@ -242,8 +254,6 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     leaving.add(animation)
     animations.push(animation)
   }
-  const starts = glideStarts(planned)
-  const mixes = glideMixes(duration)
   for (const step of steps) {
     const own = step.arrives ? Number(getComputedStyle(step.key).opacity) : 1
     const shows = reveals.get(step.key)

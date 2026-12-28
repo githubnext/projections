@@ -30,6 +30,24 @@ function inside(box: GlideBox | undefined, bounds: GlideBox): GlideBox | undefin
   return {x: left, y: top, width: right - left, height: bottom - top}
 }
 
+/**
+ * `drawn`, what `element` (drawn with `style`) holds draws, as far as it shows it: inside its box along each axis it
+ * clips what overflows on, and as drawn along one it lets overflow (a label clipped across whose glyphs reach above).
+ */
+function clipped(drawn: GlideBox | undefined, element: Element, style: CSSStyleDeclaration): GlideBox | undefined {
+  const [across, down] = [style.overflowX !== 'visible', style.overflowY !== 'visible']
+  if (!drawn || (!across && !down)) return drawn
+  const own = boxOf(element)
+  if (!own) return undefined
+  const bounds = {
+    x: across ? own.x : drawn.x,
+    y: down ? own.y : drawn.y,
+    width: across ? own.width : drawn.width,
+    height: down ? own.height : drawn.height,
+  }
+  return inside(drawn, bounds)
+}
+
 /** `element`'s box on screen; undefined when it has no area. */
 function boxOf(element: Element): GlideBox | undefined {
   const {x, y, width, height} = element.getBoundingClientRect()
@@ -68,12 +86,7 @@ export function inkBoxes(late: (element: Element) => boolean): (element: Element
     const style = getComputedStyle(element)
     if (unseen(element, style)) return undefined
     if (pictures.has(element.localName)) return boxOf(element)
-    const drawn = marks(element)
-    const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible'
-    const bounds = clips ? boxOf(element) : undefined
-    if (!clips) return drawn
-    else if (bounds) return inside(drawn, bounds)
-    else return undefined
+    return clipped(marks(element), element, style)
   }
   function ink(element: Element): GlideBox | undefined {
     if (known.has(element)) return known.get(element)

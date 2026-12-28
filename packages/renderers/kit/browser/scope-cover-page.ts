@@ -1,8 +1,9 @@
 // The scope cover page's script (scope-cover.spec.ts bundles it): a list that glides across a switch between Changes
 // and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
 // pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
-// commit is drawn, as a long token or a wrapping replacement does, before paint; and below them a note whose words
-// All wraps onto more lines, as a narrower column does, and whose first word a layout fit marks in All; and, once asked (`render`'s `far`), more such notes far below the view.
+// commit is drawn, as a long token or a wrapping replacement does, before paint; and below them two notes whose words
+// All wraps onto more lines, as a narrower column does, and whose first word a layout fit marks in All; and, once
+// asked (`render`'s `far`), more such notes far below the view.
 import {createElement as h, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -120,8 +121,10 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
       row('second'),
       row('third'),
     ),
-    // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there.
-    h(Note, {scoped}),
+    // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there; a second
+    // just under it, which slides down as the first grows while its own words rewrap too.
+    h(Note, {key: 'note', scoped}),
+    h(Note, {key: 'stacked', scoped}),
     ...(far ? [h('div', {key: 'gap', style: {height: farBelow}})] : []),
     ...Array.from({length: far}, (_, index) => h(Note, {key: `far-${index}`, scoped})),
   )

@@ -262,14 +262,21 @@ test("a note drawn again leaves in the old view's wrap with the marks the old vi
   }
 })
 
-test('a block covers only what it shows: not text its box clips, and past the measure limit its whole box', async ({page}) => {
+test('a block covers only what it shows: not text its box clips, on the axes it clips, and past the measure limit its whole box', async ({
+  page,
+}) => {
   const ink = await page.evaluate(limit => {
     const clipped = document.createElement('div')
     clipped.style.cssText = 'width: 100px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 16px monospace'
     clipped.textContent = 'a_name_far_longer_than_the_column_it_is_drawn_in'
+    // Clipped across only, as a group's label is, its line taller than its box: what reaches past it still shows.
+    const label = document.createElement('div')
+    label.style.cssText =
+      'width: 100px; height: 10px; overflow-x: clip; overflow-y: visible; white-space: nowrap; font: 16px/30px monospace'
+    label.textContent = 'a_label_far_longer_than_its_box'
     const many = document.createElement('div')
     for (let index = 0; index <= limit; index += 1) many.append(Object.assign(document.createElement('span'), {textContent: 'x '}))
-    document.body.append(clipped, many)
+    document.body.append(clipped, label, many)
     const native = globalThis.getComputedStyle
     let looked = 0
     globalThis.getComputedStyle = (element, pseudo) => {
@@ -277,10 +284,19 @@ test('a block covers only what it shows: not text its box clips, and past the me
       return native(element, pseudo)
     }
     const [shown, all] = [globalThis.scopeCover.ink(clipped), globalThis.scopeCover.ink(many)]
+    const across = globalThis.scopeCover.ink(label)
     globalThis.getComputedStyle = native
-    return {shown: shown?.width, all: all?.height, box: many.getBoundingClientRect().height, looked}
+    return {
+      shown: shown?.width,
+      label: across && {width: across.width, height: across.height},
+      all: all?.height,
+      box: many.getBoundingClientRect().height,
+      looked,
+    }
   }, glideElementLimit)
   expect(ink.shown, 'as wide as the column, not the name').toBeLessThanOrEqual(100)
+  expect(ink.label?.width, 'clipped across: as wide as its box').toBeLessThanOrEqual(100)
+  expect(ink.label?.height, 'not clipped down: as tall as its line').toBeGreaterThan(10)
   expect(ink.looked, 'no more elements looked at than the measure looks at').toBeLessThanOrEqual(glideElementLimit + 2)
   expect(ink.all, 'past the limit, the whole box').toBeCloseTo(ink.box)
 })

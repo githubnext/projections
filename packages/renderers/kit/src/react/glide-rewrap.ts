@@ -9,6 +9,7 @@ import {glideLeastMovePx} from '../constants.js'
 import {glideGhostLimit} from '../constants/glide-ghosts.js'
 import {clipsItself, coverKeyframes, type Mover} from './glide-covers.js'
 import {lineBox} from './layout-fit.js'
+import {inkBoxes} from './glide-ink.js'
 
 /** Whether two boxes, each against the block whose lines it is laid out in, differ: one of `sides` moved or resized. */
 function shifted(
@@ -148,6 +149,28 @@ export function rewrapAnimations(
     const clips = clipsItself(block) ? undefined : coverKeyframes(movers, path, mixes, true, nested)
     if (!clips) return [fade]
     return [fade, block.animate(clips, timing)]
+  })
+}
+
+/**
+ * The movers each redrawn block's new wrap (`blocks`, by its glide item in `planned`) adds: what it draws (`inkBoxes`),
+ * on its path from where the glide starts it (`starts`), covering what it passes from the last of the glide's frames
+ * (`mixes`) before it is drawn (`rewrapPresence`), so two redrawn blocks never draw their new wraps over each other.
+ */
+export function newWraps(
+  blocks: readonly Element[],
+  planned: ReadonlyMap<Element, GlideItem<Element>>,
+  starts: ReadonlyMap<Element, Point>,
+  mixes: readonly number[],
+): Mover[] {
+  const drawn = mixes.findIndex(mix => rewrapPresence(mix, false) > 0)
+  if (drawn < 0) return []
+  const since = mixes[Math.max(0, drawn - 1)] ?? 0
+  const ink = inkBoxes(() => false)
+  return blocks.flatMap(block => {
+    const box = planned.has(block) ? ink(block) : undefined
+    if (!box) return []
+    return [{key: block, carrier: undefined, rigid: false, path: {box, offset: starts.get(block) ?? {x: 0, y: 0}, since}}]
   })
 }
 

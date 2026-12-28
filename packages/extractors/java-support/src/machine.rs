@@ -72,7 +72,7 @@ fn isolated(cx: &Context, repository: &Repository) -> (BTreeMap<String, String>,
     let path = name.and_then(|name| environment.remove(&name));
     if let Some(path) = &path {
         let kept: Vec<PathBuf> = std::env::split_paths(path)
-            .filter(|directory| directory.is_absolute() && !inside(directory, repository))
+            .filter(|directory| directory.is_absolute() && !inside(directory, repository) && !runs_into(directory, repository))
             .collect();
         if let Ok(kept) = std::env::join_paths(kept) {
             environment.insert("PATH".into(), kept.to_string_lossy().into_owned());
@@ -80,6 +80,15 @@ fn isolated(cx: &Context, repository: &Repository) -> (BTreeMap<String, String>,
     }
     (environment, path)
 }
+
+/// Whether `directory` holds a `git` that is the repository's: one linking into it, which the Java SDK would start to
+/// read Git objects.
+fn runs_into(directory: &Path, repository: &Repository) -> bool {
+    on_path(GIT, directory.to_str()).iter().any(|git| inside(git, repository))
+}
+
+/// The program the Java SDK starts to read a commit from Git objects, found on the program's `PATH`.
+const GIT: &str = "git";
 
 /// The failure of a machine without a Java the program can run on, for `reason`.
 fn missing_java(id: &str, reason: &str) -> anyhow::Error {
@@ -116,10 +125,11 @@ fn program_failure(id: &str, java: &Path, error: anyhow::Error) -> anyhow::Error
 }
 
 /// The examined repository, which no `java` or `git` inside runs: the directories holding it, canonical (its root and
-/// the working checkout, where there are any on disk; with a commit read from Git objects, which has neither, the
-/// repository's working trees its Git directory names; and the directory the extractor runs in, which is the
-/// repository's in that mode), and in that mode its common Git directory, which every working tree of it leads to. As
-/// `go-support` finds it.
+/// the working checkout, where there are any on disk; the repository's working trees its Git directory names; and the
+/// directory the extractor runs in, which is the repository's when a commit is read from Git objects), and its common
+/// Git directory, which every working tree of it leads to: the request's, for a commit read from Git objects, else the
+/// one the root's or checkout's `.git` leads to, so another working tree of an in-place checkout is the repository's
+/// too. As `go-support` finds it.
 fn repositories(cx: &Context) -> Repository {
     let repository = &cx.request()["repository"];
     let mut directories: Vec<PathBuf> = ["root", "checkout"]
@@ -127,7 +137,11 @@ fn repositories(cx: &Context) -> Repository {
         .filter_map(|key| repository[*key].as_str())
         .map(PathBuf::from)
         .collect();
-    let common = repository["git"]["directory"].as_str().map(PathBuf::from);
+    let common = repository["git"]["directory"].as_str().map(PathBuf::from).or_else(|| {
+        directories
+            .iter()
+            .find_map(|directory| directory.ancestors().find_map(common_directory))
+    });
     if let Some(common) = &common {
         directories.extend(working_trees(common));
     }

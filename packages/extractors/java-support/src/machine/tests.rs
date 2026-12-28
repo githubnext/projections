@@ -10,11 +10,12 @@ const TEST_PROGRAM: Program = Program {
     schema: "database/v0",
 };
 
-/// A new directory for one test, canonical, outside every repository's working tree but this one's build output.
+/// A new directory for one test, canonical, in the system's temporary directory: outside this checkout, whose own
+/// working trees the bridge treats as the repository's.
 fn scratch() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../target/java-support-unit-tests")
+    let directory = std::env::temp_dir()
+        .join("projections-java-support-tests")
         .join(format!(
             "{}-{}",
             std::process::id(),
@@ -68,7 +69,11 @@ fn the_program_runs_untrusted_with_the_machines_java() {
     let tools = scratch();
     executable(&tools.join("java"));
     executable(&root.join("bin/java"));
-    let path = std::env::join_paths([root.join("bin"), PathBuf::from("relative"), tools.clone()]).unwrap();
+    // A directory outside the repository whose `git` links into it is the repository's too.
+    executable(&root.join("bin/git"));
+    let links = scratch();
+    std::os::unix::fs::symlink(root.join("bin/git"), links.join("git")).unwrap();
+    let path = std::env::join_paths([root.join("bin"), PathBuf::from("relative"), links.clone(), tools.clone()]).unwrap();
     let environment = BTreeMap::from([
         ("PATH".to_owned(), path.to_string_lossy().into_owned()),
         ("JAVA_TOOL_OPTIONS".to_owned(), "-javaagent:agent.jar".to_owned()),
@@ -108,7 +113,47 @@ fn the_program_runs_untrusted_with_the_machines_java() {
     assert!(request.get("result").is_none());
     assert!(request["repository"]["files"]["file"].as_str().unwrap().ends_with(LISTING));
     drop(calls);
-    for directory in [root, tools, helpers] {
+    for directory in [root, tools, helpers, links] {
+        fs::remove_dir_all(directory).unwrap();
+    }
+}
+
+/// An in-place checkout's request names no Git directory, but its `.git` leads to one: a `java` in another working
+/// tree of it never runs.
+#[test]
+fn a_java_in_another_working_tree_of_an_in_place_checkout_never_runs() {
+    let base = scratch();
+    let store = base.join("store.git");
+    fs::create_dir_all(store.join("worktrees/linked")).unwrap();
+    fs::write(store.join("worktrees/linked/commondir"), "../..\n").unwrap();
+    for (tree, gitdir) in [("checkout", store.clone()), ("linked", store.join("worktrees/linked"))] {
+        fs::create_dir_all(base.join(tree)).unwrap();
+        fs::write(base.join(tree).join(".git"), format!("gitdir: {}\n", gitdir.display())).unwrap();
+    }
+    for directory in ["linked/bin", "elsewhere"] {
+        executable(&base.join(directory).join("java"));
+    }
+    let path = std::env::join_paths([base.join("linked/bin"), base.join("elsewhere")]).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    let helpers = helpers();
+    let ran: Arc<Mutex<Vec<String>>> = Arc::default();
+    let recorded = ran.clone();
+    let definition = json!({"id": "schema", "extractor": TEST_PROGRAM.id});
+    let installed = helpers.clone();
+    let cx = testing::context(&base.join("checkout"), definition)
+        .with_files(Vec::new())
+        .with_environment(environment)
+        .with_helpers(move || Ok(Some(installed.clone())))
+        .with_tools(move |call| {
+            recorded.lock().unwrap().push(call.argv[0].clone());
+            Ok(Output {
+                stdout: json!({"protocolVersion": 0, "schema": "database/v0", "entities": [], "relationships": []}).to_string(),
+                stderr: String::new(),
+            })
+        });
+    run_machine_program(&cx, &TEST_PROGRAM).unwrap();
+    assert_eq!(*ran.lock().unwrap(), [base.join("elsewhere/java").to_string_lossy().into_owned()]);
+    for directory in [base, helpers] {
         fs::remove_dir_all(directory).unwrap();
     }
 }

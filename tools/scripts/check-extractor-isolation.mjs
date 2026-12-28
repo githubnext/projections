@@ -49,6 +49,15 @@ const exceptions = new Map([
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
+  [
+    'ecto-schema:packages/extractors/elixir-support/src/program.rs',
+    "Its one tool run is the machine's Elixir, found outside the repository, running the built-in's program, which ships with Projections: " +
+      'in a directory of its own, without the variables that load code into the VM, it compiles the bundled SDK and library in memory and reads the sources as text through the SDK, never compiling or running the application, and runs nothing else. The loopback canary skips it for the same reason.',
+  ],
+  [
+    'phoenix-routes:packages/extractors/elixir-support/src/program.rs',
+    "The Elixir built-ins' bridge, beside the reader of Elixir source phoenix-routes uses; phoenix-routes reads its router with the reader alone and never calls program::run, which runs ecto-schema's program.",
+  ],
 ])
 
 export function filesOnly(source) {

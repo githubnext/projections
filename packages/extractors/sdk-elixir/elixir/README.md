@@ -1,0 +1,58 @@
+---
+description: "The reader of Elixir source the Elixir built-ins share: Ecto schema modules, migrations and Phoenix routers, read without running them"
+---
+
+# Elixir source for Projections extractors
+
+`githubnext_projections_elixir`, its modules under `Projections.Elixir`, reads
+the Elixir that Ecto schema modules and migrations (and Phoenix routers) are
+written in without running it, Mix or the compiler: the reader the Elixir
+built-ins share, public so a team's own extractor reads Elixir the same way.
+[`ecto-schema`](../../ecto-schema/README.md)'s library,
+[`githubnext_projections_ecto`](../ecto/README.md), reads with it.
+
+```elixir
+{:ok, statements} = Projections.Elixir.parse(source, "lib/shop/accounts/user.ex")
+```
+
+It needs Elixir 1.16 or newer on Erlang/OTP 25 or newer, and nothing else. It
+isn't on Hex yet: until it is, the CLI bundles it to run the built-ins
+([0101](../../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)),
+and an extractor adds it from this repository, as
+[the Ecto library's README](../ecto/README.md) shows.
+
+## The reader
+
+`parse/2` turns source into expressions (`Projections.Elixir.Expr`) with
+Elixir's operator precedence: calls with and without parentheses, local and
+remote (`Mix.env()`), with their positional and keyword arguments and their
+`do`/`end` blocks (`else`, `rescue`, `catch` and `after` sections included),
+which bind to the outermost call as in Elixir; `do:` keywords become
+one-statement blocks. Literals are read as data: atoms (quoted ones too),
+strings (escapes decoded, interpolation kept as text), heredocs, charlists,
+sigils (`~w(a b)a` and heredoc sigils), numbers, lists, keyword lists, tuples,
+maps and structs, aliases (`MyApp.Accounts.User`, `__MODULE__`) and module
+attributes (`@primary_key {...}`). `fn` blocks, clauses (`pattern -> body`),
+captures and the rest of Elixir's operators are read so that they don't stop the
+reader.
+
+It doesn't expand macros or evaluate anything, and it reads the same whichever
+Elixir runs it: it is its own reader, a port of the one the Rust built-ins used,
+not Elixir's `Code.string_to_quoted/2`, whose result changes between versions.
+Each expression keeps its line and source text, so a reader can quote what it
+didn't interpret rather than guess (`Expr.compact/1` writes it on one line).
+Only source that isn't valid Elixir (an unterminated string or heredoc, a block
+never closed) is an error, a `Projections.Elixir.SyntaxError` naming the file
+and line.
+
+An expression's `kind` is a tagged tuple (`{:call, call}`, `{:atom, name}`,
+`{:list, items}` …; the `Projections.Elixir.Expr` docs list them), and
+`Expr.call/1`, `Expr.local_call/1`, `Expr.atom/1`, `Expr.string/1`,
+`Expr.alias_name/1`, `Expr.bool/1`, `Expr.list/1` and `Expr.atoms/1` read the
+common ones. A call's arguments and a list's items are `{:positional, expr}` or
+`{:pair, key, expr}`; `Projections.Elixir.keyword/2` finds a keyword.
+
+## Tests
+
+`mix test` runs the reader's tests (`npm run test:elixir` runs every Elixir
+project's).

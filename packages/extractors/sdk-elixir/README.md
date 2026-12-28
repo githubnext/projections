@@ -156,10 +156,25 @@ and their JSON names, which `Projections.Record` reads and writes. Everything
 else is written by hand. `conformance/` is the suite's driver, compiled only
 with `MIX_ENV=conformance`, and `test/` the SDK's own tests.
 
+## The built-ins' libraries and programs
+
+Beside the SDK are the Elixir built-ins' libraries, each a Mix project of its
+own that depends on the SDK, and their programs:
+
+- [`elixir/`](elixir/README.md), `githubnext_projections_elixir`: the reader of
+  Elixir source the built-ins share.
+- [`ecto/`](ecto/README.md), `githubnext_projections_ecto`: the core of
+  [`ecto-schema`](../ecto-schema/README.md).
+- `cmd/<id>/main.exs`: each built-in's program, its library's default
+  composition, which the CLI runs with the machine's Elixir until the libraries
+  publish to hex.pm
+  ([0101](../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)).
+
 ## Building and testing
 
-`mix test` runs the SDK's tests (`npm run test:elixir`), and
-`npm run test:sdk-conformance` runs the shared cases through the driver.
-`npm run check:elixir` checks that the sources are formatted as `mix format`
-formats them and compile, the driver's too, with every warning an error. None of
-them fetches a package: the SDK has no dependencies, so Mix never needs Hex.
+`mix test` runs the SDK's tests, and each library's in its own directory
+(`npm run test:elixir` runs them all), and `npm run test:sdk-conformance` runs
+the shared cases through the driver. `npm run check:elixir` checks that the
+sources are formatted as `mix format` formats them and compile, the driver's
+too, with every warning an error. None of them fetches a package: the SDK has no
+dependencies, so Mix never needs Hex.

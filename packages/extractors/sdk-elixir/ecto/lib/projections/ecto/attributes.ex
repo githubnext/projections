@@ -4,6 +4,7 @@ defmodule Projections.Ecto.Attributes do
   directives: what a schema module's statements around its `schema` block say about it.
   """
 
+  alias Projections.Elixir.Characters
   alias Projections.Ecto.{Arguments, Defaults}
   alias Projections.Elixir.{Block, Expr}
 
@@ -59,12 +60,15 @@ defmodule Projections.Ecto.Attributes do
     names
     |> trim_trailing_braces()
     |> String.split(",")
-    |> Enum.map(&String.replace(&1, ~r/\s/u, ""))
+    |> Enum.map(&without_whitespace/1)
     |> Enum.reject(&(&1 == ""))
     |> Enum.reduce(aliases, fn name, aliases ->
       Map.put(aliases, last_segment(name), prefix <> "." <> name)
     end)
   end
+
+  defp without_whitespace(text),
+    do: for(<<c::utf8 <- text>>, not Characters.whitespace?(c), into: "", do: <<c::utf8>>)
 
   defp trim_trailing_braces(text) do
     if String.ends_with?(text, "}"),
@@ -87,24 +91,22 @@ defmodule Projections.Ecto.Attributes do
     |> Enum.map(fn index ->
       c = elem(chars, index)
 
-      if upper?(c) do
+      if Characters.uppercase?(c) do
         previous = if index > 0, do: elem(chars, index - 1)
         next = if index + 1 < size, do: elem(chars, index + 1)
 
         separated =
-          (previous != nil and (lower?(previous) or previous in ?0..?9)) or
-            (previous != nil and upper?(previous) and next != nil and lower?(next))
+          (previous != nil and (Characters.lowercase?(previous) or previous in ?0..?9)) or
+            (previous != nil and Characters.uppercase?(previous) and next != nil and
+               Characters.lowercase?(next))
 
-        [if(separated, do: "_", else: ""), String.downcase(<<c::utf8>>)]
+        [if(separated, do: "_", else: ""), Characters.downcase(c)]
       else
         <<c::utf8>>
       end
     end)
     |> IO.iodata_to_binary()
   end
-
-  defp upper?(c), do: c in ?A..?Z or (c > 0x7F and Regex.match?(~r/^\p{Lu}$/u, <<c::utf8>>))
-  defp lower?(c), do: c in ?a..?z or (c > 0x7F and Regex.match?(~r/^\p{Ll}$/u, <<c::utf8>>))
 
   @doc "`defaults` with the attribute `@name value` set, when it configures schemas."
   @spec attribute(Defaults.t(), String.t(), Expr.t()) :: Defaults.t()

@@ -61,10 +61,12 @@ impl Installed {
     }
 
     /// A context examining the repository, read from itself as the runner's copy with no links in it, with this
-    /// process's `PATH`, `environment` beside it, and the files it lists.
+    /// process's `PATH`, `environment` beside it, granted by the definition, and the files it lists.
     fn context(&self, files: Vec<String>, environment: &[(&str, &str)]) -> Context {
         let root = self.root();
-        let mut request = testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false);
+        let granted: Vec<&str> = environment.iter().map(|(name, _)| *name).collect();
+        let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": granted}});
+        let mut request = testing::request(&root, definition, false);
         request["repository"]["linkFree"] = json!({"root": root});
         let helpers = self.helpers();
         let mut variables = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
@@ -81,7 +83,8 @@ impl Installed {
 fn elixir_here() -> bool {
     let installed = Installed::new("");
     let cx = installed.context(vec![], &[]);
-    let here = machine_elixir(&cx, "echo", installed.scratch.path(), &environment(&cx).unwrap()).is_ok();
+    let (environment, path) = environment(&cx).unwrap();
+    let here = machine_elixir(&cx, "echo", installed.scratch.path(), &environment, path.as_deref()).is_ok();
     if !here {
         eprintln!(
             "no Elixir {}.{} or newer is on PATH, so a program isn't run",
@@ -108,14 +111,19 @@ fn a_program_runs_with_the_machines_elixir_the_sdk_and_its_libraries() {
       notes: Projections.Request.read_text!(request, "notes.txt"),
       ratio: 0.1,
       directory: File.cwd!() |> Path.basename(),
-      erl_libs: System.get_env("ERL_LIBS")
+      erl_libs: System.get_env("ERL_LIBS"),
+      erl_rootdir: System.get_env("ERL_ROOTDIR"),
+      path: System.get_env("PATH")
     }
   }
 end)
 "#,
     );
     // The program lists the files the context does, and reads them from the copy.
-    let cx = installed.context(vec!["notes.txt".to_owned()], &[("ERL_LIBS", "/nowhere")]);
+    let cx = installed.context(
+        vec!["notes.txt".to_owned()],
+        &[("ERL_LIBS", "/nowhere"), ("ERL_ROOTDIR", "/nowhere")],
+    );
     let extraction = run(&cx, &ECHO).unwrap();
     assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
     assert_eq!(extraction["metadata"]["notes"], "notes\n");
@@ -125,6 +133,13 @@ end)
     assert_eq!(serde_json::to_string(&extraction["metadata"]["ratio"]).unwrap(), "0.1");
     // What would load code into the VM before the program isn't given to it.
     assert_eq!(extraction["metadata"]["erl_libs"], Value::Null);
+    assert_eq!(extraction["metadata"]["erl_rootdir"], Value::Null);
+    // Its PATH holds only the directories of the programs Elixir runs by name, found outside the repository, after the
+    // ones of its own Erlang that `erl` puts first.
+    let path = std::env::var("PATH").unwrap_or_default();
+    let searched = launcher::search_path(SEARCHED, Some(&path), &[installed.root()]).unwrap();
+    let given = extraction["metadata"]["path"].as_str().unwrap();
+    assert!(given.ends_with(&searched) && given != path, "{given}");
     assert!(extraction.get("warnings").is_none());
     assert_eq!(
         cx.warnings().into_iter().map(|warning| warning.message).collect::<Vec<_>>(),

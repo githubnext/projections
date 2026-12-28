@@ -11,6 +11,7 @@ defmodule Projections.Ecto.Migrations do
   `{file, line, reason}`.
   """
 
+  alias Projections.Elixir.Characters
   alias Projections.Ecto.{Arguments, Index, Indexes}
   alias Projections.Elixir.{Block, Expr}
 
@@ -51,7 +52,9 @@ defmodule Projections.Ecto.Migrations do
     |> Kernel.++(["index"])
     |> Enum.map_join("_", fn part ->
       part
-      |> String.replace(~r/[^\p{L}\p{N}_]/u, "_")
+      |> String.to_charlist()
+      |> Enum.map(&if(Characters.alphanumeric?(&1) or &1 == ?_, do: &1, else: ?_))
+      |> List.to_string()
       |> String.trim_trailing("_")
     end)
   end

@@ -16,7 +16,17 @@ defmodule Projections.Ecto.Database do
     * `missing_inputs`: the declared paths the revision lacks.
   """
 
-  alias Projections.Ecto.{Attributes, Drawing, Dsl, Migrations, Options, Reader, Source}
+  alias Projections.Ecto.{
+    Attributes,
+    Drawing,
+    Dsl,
+    Migrations,
+    Options,
+    Reader,
+    SchemaStart,
+    Source
+  }
+
   alias Projections.{Extractor, Request}
 
   @enforce_keys [:request]
@@ -76,7 +86,7 @@ defmodule Projections.Ecto.Database do
       |> Enum.filter(&(chosen.(&1) or (in_lib?(&1) and not ignored?(&1))))
       |> Enum.reduce(database, fn path, database ->
         text = read(request, path)
-        schema = chosen.(path) and declares_schema?(text)
+        schema = chosen.(path) and SchemaStart.declares?(text)
 
         if schema or configures_schemas?(text) do
           case Projections.Elixir.parse(text, path) do
@@ -256,11 +266,6 @@ defmodule Projections.Ecto.Database do
     directory = input_name(directory)
     directory in ["", "."] or path == directory or String.starts_with?(path, directory <> "/")
   end
-
-  # Whether source text may declare a schema: a line starting `schema "table"`, `schema(` (its table possibly on the
-  # next line) or `embedded_schema`.
-  defp declares_schema?(text),
-    do: Regex.match?(~r/^[ \t]*(?:schema\s*(?:\(\s*)?"|embedded_schema\b)/mu, text)
 
   # Whether source text defines a `__using__` macro, which may configure the schemas that use it or alias their
   # associations' modules.

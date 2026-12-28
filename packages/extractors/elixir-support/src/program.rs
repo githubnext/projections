@@ -39,16 +39,30 @@ const LISTING: &str = "files.json";
 /// The file, in the run's own directory, that [`BOOTSTRAP`] is written to.
 const BOOTSTRAP_FILE: &str = "bootstrap.exs";
 
-/// The variables the Erlang VM or the `elixir` script read to load or run code before the program: never given to it,
-/// so nothing they name, which may be the examined repository's, runs first.
-const VM_VARIABLES: [&str; 6] = [
+/// The variables the Erlang VM, `erl` or the `elixir` script read to load or run code before the program, or to run
+/// something else in its place: never given to it, so nothing they name, which may be the examined repository's, runs.
+const VM_VARIABLES: [&str; 11] = [
     "ERL_LIBS",
     "ERL_AFLAGS",
     "ERL_FLAGS",
     "ERL_ZFLAGS",
+    "ERL_ROOTDIR",
     "ELIXIR_ERL_OPTIONS",
     "ERL_COMPILER_OPTIONS",
+    "RUN_ERL_PIPE",
+    "RUN_ERL_LOG",
+    "ELIXIR_CLI_DRY_RUN",
+    "ext_libs",
 ];
+
+/// The programs the `elixir` script and `erl` run by name (`elixir.bat` on Windows), and `git`, which the SDK runs to
+/// read a commit from Git objects: the only ones on the program's `PATH`, each found outside the examined repository
+/// ([`launcher::search_path`]).
+const SEARCHED: &[&str] = if cfg!(windows) {
+    &["erl", "reg", "findstr", "git"]
+} else {
+    &["erl", "dirname", "basename", "readlink", "git"]
+};
 
 /// What runs a program: its arguments are the program and the directories of Elixir it needs (the SDK's `lib` and each
 /// library's), whose `.ex` files it compiles in memory, writing nothing and logging none of the compiler's warnings, so a
@@ -120,8 +134,8 @@ pub struct Program {
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, directories) = located(cx, program)?;
     let scratch = Scratch::temporary("elixir")?;
-    let environment = environment(cx)?;
-    let elixir = machine_elixir(cx, program.id, &scratch.0, &environment)?;
+    let (environment, path) = environment(cx)?;
+    let elixir = machine_elixir(cx, program.id, &scratch.0, &environment, path.as_deref())?;
     // The program lists the revision's files as this context does, whoever made the request.
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
@@ -184,17 +198,28 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The environment the program runs with: the extractor's, with the variables the definition grants, but for those that
-/// load code into the VM ([`VM_VARIABLES`]).
-fn environment(cx: &Context) -> Result<BTreeMap<String, String>> {
+/// The environment the program runs with, and the `PATH` it was given: the extractor's, with the variables the
+/// definition grants, but for those that load or run code in the VM's place ([`VM_VARIABLES`]), and with a `PATH` of
+/// only the directories of the programs Elixir runs by name ([`SEARCHED`]).
+fn environment(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>)> {
     let mut environment = cx.environment(&cx.granted()?);
     environment.retain(|name, _| !VM_VARIABLES.iter().any(|variable| name.eq_ignore_ascii_case(variable)));
-    Ok(environment)
+    // Windows spells it `Path`, as it was received: one `PATH`, which the lookups here read.
+    let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
+    let path = name.and_then(|name| environment.remove(&name));
+    let searched = launcher::search_path(SEARCHED, path.as_deref(), &repositories(cx)).map_err(|error| {
+        fail(
+            "A program the machine's Elixir runs by name isn't safe to run from PATH: remove what the error names from PATH",
+            Some(Diagnostic::new(format!("{error:#}"))),
+        )
+    })?;
+    environment.insert("PATH".into(), searched);
+    Ok((environment, path))
 }
 
 /// The machine's Elixir, at least [`MINIMUM_ELIXIR`] on Erlang/OTP [`MINIMUM_OTP`]: `elixir` on `PATH`, outside the
 /// examined repository, that says it is.
-fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeMap<String, String>) -> Result<PathBuf> {
+fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeMap<String, String>, path: Option<&str>) -> Result<PathBuf> {
     let (major, minor) = MINIMUM_ELIXIR;
     let needed = format!(
         "{id} needs Elixir {major}.{minor} or newer on Erlang/OTP {MINIMUM_OTP} or newer on PATH, which runs its program: install Elixir"
@@ -207,8 +232,7 @@ fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeM
             ))),
         )
     };
-    let file = launcher::resolve(ELIXIR, environment.get("PATH").map(String::as_str), &repositories(cx))
-        .map_err(|error| missing(format!("{error:#}")))?;
+    let file = launcher::resolve(ELIXIR, path, &repositories(cx)).map_err(|error| missing(format!("{error:#}")))?;
     let probed = cx
         .tool(file.to_string_lossy())
         .args(VERSION_PROBE)

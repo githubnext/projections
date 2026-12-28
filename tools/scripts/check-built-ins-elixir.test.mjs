@@ -127,6 +127,11 @@ test('an Elixir entry names only public modules of the SDK and its library, defi
   includes(problems, 'names Projections.Shop.Hidden, which is neither')
   includes(problems, 'names Projections.Words, which is neither')
   includes(problems, 'cmd/shop/helper.exs is beside the entry')
+  // A grouped alias resolves each name in its braces, so a private module named by its short name is found.
+  includes(
+    run({[program]: 'alias Projections.Shop.{Hidden, Public}\nHidden.x()\nProjections.Shop.run(&Projections.Shop.defaults/1)\n'}),
+    'names Projections.Shop.Hidden, which is neither',
+  )
   // A module named in a comment or a string isn't named, and the standard library's are the entry's to use.
   assert.deepEqual(
     run({[program]: '# Projections.Words\nIO.puts("Projections.Shop.Hidden")\nProjections.Shop.run(&Projections.Shop.defaults/1)\n'}),

@@ -2,6 +2,7 @@
 // view (`opening`).
 import type {OpeningMeasurement} from '../types.js'
 import {visuallyHidden, visible, describe} from './paint.js'
+import {clippedRect} from './in-view.js'
 import {openingListed} from '../constants.js'
 
 /**
@@ -19,7 +20,7 @@ export function scrolledAway(root: Element): string[] {
 /**
  * The changed entities drawn under `root` outside a zoomable canvas, each the nearest entity (`data-entity-id`) round a
  * `data-change` mark, or marked itself (a card's status tab or a changed value's pill marks its card): how many, and
- * how many the viewport shows in part.
+ * how many show in part, in the viewport and in every box round them that clips or scrolls its overflow.
  */
 export function documentChanges(root: Element): OpeningMeasurement['changes'] {
   const changed = new Set(
@@ -28,9 +29,10 @@ export function documentChanges(root: Element): OpeningMeasurement['changes'] {
       .map(mark => mark.closest('[data-entity-id]'))
       .filter((entity): entity is Element => entity !== null && visible(entity) && !visuallyHidden(entity, getComputedStyle(entity))),
   )
+  // Shown in part: its box, cut to every box round it that clips or scrolls its overflow, then to the viewport.
   const inView = [...changed].filter(entity => {
-    const rect = entity.getBoundingClientRect()
-    return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < innerWidth && rect.bottom > 0 && rect.top < innerHeight
+    const [left, top, right, bottom] = clippedRect(entity.getBoundingClientRect(), entity.parentElement)
+    return Math.min(right, innerWidth) > Math.max(left, 0) && Math.min(bottom, innerHeight) > Math.max(top, 0)
   })
   return {count: changed.size, inView: inView.length}
 }

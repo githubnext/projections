@@ -5,6 +5,7 @@ import type {OpeningMeasurement, StageSubject} from '../../types.js'
 import type {CheckDriver} from '../catalog.js'
 import {openingFrame} from '../../constants.js'
 import {Passed, Skip, limit, type Checks} from '../support.js'
+import {canvasFinding} from './opening.js'
 
 /** The Changes scope as a host that predates `FilterPayload.scope` sends it: a scope that must not move the view either. */
 const changesOnly: FilterPayload = {query: '', changesOnly: true, ids: null}
@@ -53,7 +54,14 @@ async function open(
     ...extra,
   })
   await driver.measure('settle')
-  return driver.measure<OpeningMeasurement>('opening')
+  // Relationships are lines, which may cross an edge of the view, unlike the cards they join (see `opening`).
+  return driver.measure<OpeningMeasurement>('opening', relationshipIds(subject))
+}
+
+/** The IDs of the relationships the subject holds, in either revision. */
+function relationshipIds(subject: StageSubject): string[] {
+  const extractions = subject.mode === 'comparison' ? [subject.before, subject.after] : [subject.extraction]
+  return extractions.flatMap(extraction => extraction.relationships.map(link => link.id))
 }
 
 /** What is scrolled away from its start, outside a zoomable canvas (which `opens-fitted` checks): none at the start. */
@@ -78,6 +86,12 @@ export const opensAtStartChecks: Pick<Checks, 'opens-at-start'> = {
           const away = awayFromStart(measured)
           if (away.length) failures.push(`${where}, opens away from its start: ${away.join('; ')}; ${startFix}`)
           else notes.push(`${where}: at its start.`)
+          // A zoomable canvas opens fitted or on the start of its content in the Changes scope too, which `opens-fitted`
+          // (loading no scope) doesn't present.
+          for (const canvas of scope ? measured.canvases : []) {
+            const finding = canvasFinding(canvas, where, true)
+            if ('failure' in finding) failures.push(finding.failure)
+          }
         }
       }
     }

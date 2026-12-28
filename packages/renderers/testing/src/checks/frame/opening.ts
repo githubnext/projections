@@ -5,13 +5,14 @@ import type {OpeningCanvas, OpeningMeasurement} from '../../types.js'
 import {Skip, Passed, limit, label, type Checks} from '../support.js'
 import {floorReach, floorTolerance, openingFrame, openingListed, pxQuoteScale} from '../../constants.js'
 
-type Finding = {failure: string} | {note: string}
+/** What a check found of one canvas's opening: a failure, or a note of how it opened. */
+export type Finding = {failure: string} | {note: string}
 
 /**
  * How one canvas opens, at `where`; `opening` when this is the first progress the presentation shows. A diff opens as
  * any view does: only a focus the host asks for moves it, and this check asks for none.
  */
-function canvasFinding(canvas: OpeningCanvas, where: string, opening: boolean): Finding {
+export function canvasFinding(canvas: OpeningCanvas, where: string, opening: boolean): Finding {
   const text = canvas.smallestText === null ? 'no text' : `smallest text ${canvas.smallestText}px`
   if (!(canvas.zoom >= 1)) {
     return {

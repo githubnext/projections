@@ -147,10 +147,12 @@ run them and the rest of the helpers.
   in the Changes scope, or for one revision, the document is scrolled to its top
   left and no other scroll container (but a zoomable canvas, which
   `opens-fitted` checks) is scrolled away from its start: a diff, the Changes
-  scope or a short frame never moves the view. Asked to focus on a comparison's
-  changes (`{on: 'changes'}`, as `--focus changes` and an agent's focus ask),
-  the diff opens with at least one changed entity (marked `data-change`) in
-  view.
+  scope or a short frame never moves the view. In the Changes scope, which
+  `opens-fitted` doesn't load, a zoomable canvas opens as `opens-fitted`
+  requires. Asked to focus on a comparison's changes (`{on: 'changes'}`, as
+  `--focus changes` and an agent's focus ask), the diff opens with at least one
+  changed entity (marked `data-change`) in view, as the viewport and every box
+  that clips or scrolls around it shows it.
 - `relationships`: When the extraction has relationships between entities the
   renderer draws, it draws at least one, marked with the relationship's ID in
   `data-entity-id` or presented by a card in `data-entity-aliases`, unless it

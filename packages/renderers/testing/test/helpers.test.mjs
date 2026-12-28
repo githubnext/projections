@@ -741,6 +741,38 @@ test('a view opens at its start without a focus, in the Changes scope too, and a
     }),
   })
   assert.match((await run(inner)).result.details[0], /div\.pk-table-scroll scrolled to \[0, 400\]/u)
+  // A zoomable canvas that opens away from its start only in the Changes scope, which opens-fitted doesn't load, fails.
+  const canvas = (scoped, focused) => ({
+    element: 'div.graph-scroll',
+    zoom: 2,
+    entities: 3,
+    area: [0, 0, 1280, 650],
+    content: [-200, 300, 300, 900],
+    outside: ['g.graph-node[data-entity-id="a"] at [-200, 300, -80, 380]'],
+    start: scoped
+      ? {element: 'g.graph-node', corner: [-200, 300], inView: false}
+      : {element: 'g.graph-node', corner: [16, 16], inView: 'top-left'},
+    cut: [],
+    changes: {count: 1, inView: focused ? 1 : 0, whole: focused ? 1 : 0},
+    scrolls: true,
+    smallestText: 8,
+  })
+  const zoomedInScope = fakeDriver(['diff'], {
+    opening: load => ({
+      viewport: {width: 1280, height: load.height},
+      canvases: [canvas(Boolean(load.filter?.changesOnly), Boolean(load.focus))],
+      scroll: {top: 0, left: 0},
+      scrolled: [],
+      changes: {count: 0, inView: 0},
+    }),
+  })
+  const scopedCanvas = await run(zoomedInScope)
+  assert.equal(scopedCanvas.result.status, 'fail')
+  assert.ok(
+    scopedCanvas.result.details.every(detail => /in the Changes scope/u.test(detail)),
+    scopedCanvas.result.details.join('\n'),
+  )
+  assert.match(scopedCanvas.result.details[0], /opens at the 8px floor scrolled away from the start of its content/u)
   // An explicit focus that leaves every change out of view fails.
   const missed = await run(list({lands: false}))
   assert.match(missed.result.details.at(-1), /with focus \{on: 'changes'\}, opens with none of its 2 changes in view/u)

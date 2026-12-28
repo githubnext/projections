@@ -26,7 +26,7 @@ const VOCABULARY: &str = "aspire/v0";
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/aspire-app-model`), which composes
 /// `GitHubNext.Projections.Extractors.Aspire`'s `AspireAppModel.Defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: &str = "Projections.AspireAppModel.dll";
 
 const CONTRACT: Contract = Contract {

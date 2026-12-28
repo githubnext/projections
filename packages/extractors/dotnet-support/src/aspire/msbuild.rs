@@ -1,6 +1,6 @@
 //! What explore reads of an AppHost's project files before any program runs, as the
 //! `GitHubNext.Projections.Extractors.Aspire` library reads them: the projects they reference. Interim, as the bridge is
-//! (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+//! (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 
 use projections_extractor_sdk::parent;
 use std::collections::BTreeMap;

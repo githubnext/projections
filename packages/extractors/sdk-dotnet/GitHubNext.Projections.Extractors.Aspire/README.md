@@ -81,7 +81,7 @@ library's tests
 run this example through it.
 
 Until the .NET packages publish to NuGet
-([0036](../../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)),
+([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
 reference the library from a Projections checkout at the release you run
 (`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Aspire/GitHubNext.Projections.Extractors.Aspire.csproj" />`).
 Built ahead of extraction by a prepare step, the program runs as a custom

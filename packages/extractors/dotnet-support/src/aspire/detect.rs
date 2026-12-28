@@ -1,6 +1,6 @@
 //! Whether C# source declares an AppHost (it calls `DistributedApplication.CreateBuilder`), read as the
 //! `GitHubNext.Projections.Extractors.Aspire` library reads it, for explore, which proposes the built-in before any
-//! program runs. Interim, as the bridge is (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+//! program runs. Interim, as the bridge is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 //!
 //! It splits source into the library's tokens, as its lexer does: comments, strings (regular, verbatim, raw and
 //! interpolated), character literals, identifiers, numbers and operators, and the lines of a conditional branch

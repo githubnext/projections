@@ -112,9 +112,9 @@ hand. `conformance/` is the suite's driver, and `test/` the SDK's own tests.
 The packages aren't on NuGet.org yet, and the CLI still bundles `dotnet-di`,
 `efcore-schema`, `dotnet-public-api` and `aspire-app-model`, so a definition
 names them as it always has
-([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)). To
-build on a library now, for a local extractor or a stage of your own, take its
-packages from a release. Each release attaches every package as
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+To build on a library now, for a local extractor or a stage of your own, take
+its packages from a release. Each release attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, at the CLI's version, with a
 `.sha256` and the attestation the release's approval made. Keep them in a
 directory of their own in your repository, such as `nuget/`, holding one

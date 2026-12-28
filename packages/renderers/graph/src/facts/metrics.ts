@@ -3,6 +3,7 @@ import {isExactNumber} from '@githubnext/projections-renderer-sdk/presentation'
 import {isCardIconName, type CardMetric, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {fieldPointer, numberValue, pointerField} from './fields.js'
 import {compactNumbers} from './numbers.js'
+import {toldApartReason} from '../constants.js'
 
 /** A numeric field named in `rendererOptions.metrics`, resolved from its pointer to a data key. */
 export interface MetricField extends Omit<CardMetric, 'value'> {
@@ -38,7 +39,8 @@ export function shownMetrics(
 /**
  * How each card writes a number: compactly (`12K`), and for an item whose number changed, as precisely
  * as it takes to tell its two values apart (`1.8T → 1.83T`), both revisions alike (`told`). `alone` writes it as the
- * entity's revision alone would, in an unchanged comparison: a card shows that at the comparison's endpoints.
+ * entity's revision alone would, in an unchanged comparison: where the two differ, the card's form is taken over both
+ * revisions (`numberUnionForm`).
  */
 function formattedNumber(model: ComparisonModel, field: string, locale: string | undefined) {
   const plain = compactNumbers([], locale)
@@ -69,13 +71,29 @@ function formattedNumber(model: ComparisonModel, field: string, locale: string |
   return {told, alone}
 }
 
+/** Each header number's two writings, `told` and `alone` (see `formattedNumber`). */
+type Writings = ReturnType<typeof formattedNumber>
+
+/**
+ * Why a row's card is drawn in a form both revisions share (`GraphCanvasProps.unionForm`): when a number on it is
+ * written more precisely than either revision alone writes it (`2.893K → 2.89K`, each `2.9K` alone), every frame of an
+ * animated comparison shows that precision, endpoints included, so the number keeps one form and changes once.
+ */
+function numberUnionForm(readings: readonly Writings[]) {
+  return (row: {before?: Entity | undefined; after?: Entity | undefined}) => {
+    const sides = [row.before, row.after].filter((side): side is Entity => side !== undefined)
+    const extended = readings.some(read => sides.some(side => read.told(side) !== read.alone(side)))
+    return extended ? toldApartReason : undefined
+  }
+}
+
 /** A definition's named measurements replace Size by and its legend, even on cards without those fields. */
 export function headerNumbers(model: ComparisonModel, fields: readonly MetricField[] = [], sizeBy = 'none', locale?: string) {
   if (!fields.length) {
     const sizeField = pointerField(sizeBy)
     if (sizeField === undefined) return {sizeField, header: {}}
-    const {told, alone} = formattedNumber(model, sizeField, locale)
-    return {sizeField, header: {detail: told, detailAlone: alone}}
+    const read = formattedNumber(model, sizeField, locale)
+    return {sizeField, header: {detail: read.told, unionForm: numberUnionForm([read])}}
   }
   const columns = fields.map(({field, ...metric}) => ({
     metric: {...metric, path: fieldPointer(field)},
@@ -84,9 +102,7 @@ export function headerNumbers(model: ComparisonModel, fields: readonly MetricFie
   const metrics = (entity: Entity) =>
     columns.flatMap(({metric, read}) => {
       const value = read.told(entity)
-      if (value === undefined) return []
-      const alone = read.alone(entity)
-      return [alone === undefined || alone === value ? {...metric, value} : {...metric, value, alone}]
+      return value === undefined ? [] : [{...metric, value}]
     })
-  return {sizeField: undefined, header: {metrics}}
+  return {sizeField: undefined, header: {metrics, unionForm: numberUnionForm(columns.map(({read}) => read))}}
 }

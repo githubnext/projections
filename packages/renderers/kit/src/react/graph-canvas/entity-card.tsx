@@ -13,7 +13,7 @@ import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
-import {useHeldPane, useMedium} from '../shell/frame.js'
+import {useMedium} from '../shell/frame.js'
 import {HeaderMetrics, metricWords} from './header-metrics.js'
 import {revisionMix} from './revision-mix.js'
 import {SvgIcon} from '../icons.js'
@@ -21,8 +21,7 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
-import {toldShare} from '../../told-apart.js'
-import {isDrawn} from '../../policy/emphasis.js'
+import {unionFormMark} from '../../shared-scale.js'
 import {presenceScale, expanderGap} from '../../constants.js'
 import {fileIconLift, fileIconOrigin, expanderMetrics} from '../../constants/react.js'
 import {SizedCompactFace} from './compact-card.js'
@@ -33,13 +32,13 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
   const mix = revisionMix(node, props.progress)
-  const held = useHeldPane() !== undefined
   const entity = displayed(node, drawing.diff ? 1 : mix)
   const emphasis = props.emphasis(node)
   const {width, height} = node
   const card = props.cards?.get(node.id)
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
+  const unionForm = props.unionForm?.(node)
   // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
   // In a still image nothing opens: the card shows what it stands for, as a picture (`useStillActions`).
   const still = useMedium() === 'static'
@@ -49,20 +48,9 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const compact = props.compact?.(node) ?? false
   // The lines a fitting status takes: as the diff card laid them out, else as the card grew for them.
   const lines = card?.statusLines ?? props.statusLines?.get(node.id)
-  // Its changed values are written as told apart as far as its change is shown. Where nothing is drawn (at Before and
-  // After), its text is laid out around each revision's own detail, so a long kind is cut where an unchanged comparison
-  // cuts it; while the change is shown, it keeps room for the comparison's wider one.
-  const told = toldShare(emphasis, held)
-  const own = !card && !held && !isDrawn(emphasis)
-  const text = cardLinesLayout(
-    node,
-    entity,
-    own ? {...drawing, props: drawing.alone} : drawing,
-    Boolean(card),
-    expander ? expanderMetrics.size + expanderGap : 0,
-  )
+  const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + expanderGap : 0)
   const {fileNode, top, labelY} = text
-  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix, told)
+  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
@@ -79,6 +67,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
       {...surfaceMark('card')}
+      {...(unionForm ? unionFormMark(unionForm) : {})}
       {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${presenceScale.least + node.opacity * presenceScale.growth})`}
       {...mark(node, emphasis)}
@@ -152,10 +141,10 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
           {card ? (
             <DiffCardLines card={card} top={top} left={-width / 2} fieldOffset={fieldOffset} />
           ) : (
-            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} told={told} />
+            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} />
           )}
           {!fileNode && <CardIcon node={node} icon={props.icon} diff={drawing.diff} x={text.textLeft} baseline={text.kindY} />}
-          {text.metrics.reserve > 0 && <HeaderMetrics text={text} diff={Boolean(card)} local={mix} told={told} />}
+          {text.metrics.reserve > 0 && <HeaderMetrics text={text} diff={Boolean(card)} local={mix} />}
           <CardSubtitle node={node} drawing={drawing} baseline={textBottom} />
           <CardBadges node={node} drawing={drawing} />
           {expander && (

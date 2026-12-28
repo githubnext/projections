@@ -213,8 +213,7 @@ test('header metrics replace size by, keeping zero and precision and leaving non
     {path: '/data/lines', unit: 'lines', value: '1.8T'},
     {path: '/data/test~1count', unit: 'tests', value: '0', icon: 'flask-conical'},
   ])
-  // After alone writes it as 1.8T, which its card shows at the comparison's endpoints.
-  assert.deepEqual(facts.metrics(row.after), [{path: '/data/lines', unit: 'lines', value: '1.83T', alone: '1.8T'}])
+  assert.deepEqual(facts.metrics(row.after), [{path: '/data/lines', unit: 'lines', value: '1.83T'}])
   assert.deepEqual(shownMetrics(row, metrics), ['lines', 'test/count'])
 })
 
@@ -511,12 +510,18 @@ test('an unchanged card stays compact when it shares a changed metric', async ()
   const facts = cardFacts(metricsModel, {...options, sizeBy: '/data/files'})
   assert.deepEqual([facts.detail(metricsBefore.entities[0]), facts.detail(metricsAfter.entities[0])], ['2.893K', '2.89K'])
   assert.equal(facts.detail(neighbor), '2.9K')
-  // Each revision alone writes it as an unchanged comparison does, which the card shows at Before and After.
-  assert.deepEqual([facts.detailAlone(metricsBefore.entities[0]), facts.detailAlone(metricsAfter.entities[0])], ['2.9K', '2.9K'])
 
   const named = cardFacts(metricsModel, {...options, metrics: [{field: 'files', unit: 'files'}]})
   assert.deepEqual(named.metrics(neighbor), [{path: '/data/files', unit: 'files', value: '2.9K'}])
-  assert.deepEqual(named.metrics(metricsAfter.entities[0]), [{path: '/data/files', unit: 'files', value: '2.89K', alone: '2.9K'}])
+
+  // The changed card keeps those digits at every frame, its endpoints included: its form is taken over both revisions,
+  // which it says, so the endpoint check reports it as exempt. The unchanged card, at its own precision, doesn't.
+  const row = id => metricsModel.entities.find(entry => entry.id === id)
+  const [changed, unchanged] = [row('fixtures'), row('docs')]
+  for (const marked of [facts, named]) {
+    assert.match(marked.unionForm(changed), /as precisely as it takes to tell its two values apart/u)
+    assert.equal(marked.unionForm(unchanged), undefined)
+  }
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {

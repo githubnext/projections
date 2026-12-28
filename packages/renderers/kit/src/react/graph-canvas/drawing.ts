@@ -43,13 +43,6 @@ export type LaidOutGraphProps = GraphCanvasProps & {
 
 export interface Drawing {
   props: LaidOutGraphProps
-  /**
-   * `props` with each revision's detail as it alone writes it (`GraphCanvasProps.detailAlone`, else its `detail`): a
-   * card's text where its change isn't drawn (`isDrawn`) is laid out with it, as an unchanged comparison lays it out. Header metrics keep their
-   * room: a card's width cap grows with it (`graphCardWidth`), so its kind has the room an unchanged comparison gives
-   * it, and each slot shows its revision's own value there (`toldApartFades`).
-   */
-  alone: LaidOutGraphProps
   /** Whether this is diff mode's static frame. */
   diff: boolean
   /** How far a change border is inset into its card (see `emphasisInset`). */
@@ -119,9 +112,7 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     ...(diff ? changeMark(change) : {}),
     style: {'--emphasis': emphasis} as CSSProperties,
   })
-  const {detail, detailAlone} = props
-  const alone = detailAlone ? {...props, detail: (entity: Entity) => detailAlone(entity) ?? detail?.(entity)} : props
-  return {props, alone, diff, inset, stroke, kindOf, statusOf, label, mark, select, receded, selectable}
+  return {props, diff, inset, stroke, kindOf, statusOf, label, mark, select, receded, selectable}
 }
 
 /** A relationship's change in its accessible name: which endpoints a rewired one's route has. */

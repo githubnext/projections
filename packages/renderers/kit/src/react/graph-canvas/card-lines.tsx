@@ -1,6 +1,6 @@
 // A card's own text: its kind line with the detail at its right, then its label, each cut to fit.
 import {Fragment} from 'react'
-import {runsFormat, wholeText, type LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
+import {identifier, runsFormat, wholeText, type LabelRun} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
@@ -26,7 +26,8 @@ import type {Drawing} from './drawing.js'
 import {MethodPill, withoutMethod} from './svg-http-method.js'
 import {LabelLines, afterMethod, runsFont} from './card-label.js'
 import {relabelRise, minimumKind, minimumNote} from '../../constants/react.js'
-import {CardDetail} from './card-detail.js'
+import {rollRounded, versionColumns, versionRollRuns, type VersionColumn} from '../../version-roll.js'
+import {valueSwap} from './revision-mix.js'
 
 /** The text of a label's lines, joined. */
 const linesText = (lines: readonly (readonly LabelRun[])[]): string => lines.map(runsText).join('')
@@ -64,8 +65,6 @@ export interface CardLinesLayout {
   /** Each revision's detail, and as drawn. */
   details: (string | undefined)[]
   shownDetails: (string | undefined)[]
-  /** Each revision's detail as drawn when it alone writes it (`GraphCanvasProps.detailAlone`), else as `shownDetails`. */
-  aloneDetails: (string | undefined)[]
   kindLine: KindLineText
   kindShown: string
   note: string
@@ -98,8 +97,6 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const runsOf = cardLabelRuns(props)
   const details = [node.before, node.after].map(side => (side ? props.detail?.(side) : undefined))
   const shownDetails = details.map(text => (text ? detailText(text) : undefined))
-  const alone = [node.before, node.after].map((side, index) => (side ? (props.detailAlone?.(side) ?? details[index]) : undefined))
-  const shownAlone = alone.map(text => (text ? detailText(text) : undefined))
   const kindLine = kindOf(entity) ?? entityKindLine(entity.kind, props.kindLabel?.(entity.kind))
   const fullNote = kindNote(kindOf(entity), entity.confidence === 'inferred')
   // The kind line never runs into the detail at its right: the detail keeps room for the kind's shortest form, the
@@ -109,11 +106,8 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const shortestKind = Math.min(kindLine.text.length, minimumKind) * kindAdvance
   const room = textRight - kindLeft
   const detailRoom = Math.floor((room - shortestKind - cardTextMetrics.detailGap) / cardTextWidth('x', 'mono', textScale))
-  const cutToRoom = (texts: (string | undefined)[]) =>
-    fileNode ? texts : texts.map(text => (text ? cutText(text, Math.max(1, detailRoom)) : undefined))
-  const fileDetails = cutToRoom(shownDetails)
-  const aloneDetails = cutToRoom(shownAlone)
-  const detailWidth = Math.max(0, ...[...fileDetails, ...aloneDetails].map(text => (text ? cardTextWidth(text, 'mono', textScale) : 0)))
+  const fileDetails = fileNode ? shownDetails : shownDetails.map(text => (text ? cutText(text, Math.max(1, detailRoom)) : undefined))
+  const detailWidth = Math.max(0, ...fileDetails.map(text => (text ? cardTextWidth(text, 'mono', textScale) : 0)))
   const besideDetail = detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
   const kindRoom = room - besideDetail
   const kindShown = kindText(kindLine.text, Math.max(minimumKind, Math.floor(kindRoom / kindAdvance)))
@@ -185,7 +179,6 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     labelBottom,
     details,
     shownDetails: fileDetails,
-    aloneDetails,
     kindLine,
     kindShown,
     note,
@@ -194,18 +187,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   }
 }
 
-export function CardLines({
-  node,
-  text,
-  reducedMotion = false,
-  told = 0,
-}: {
-  node: TransitionNode
-  text: CardLinesLayout
-  reducedMotion?: boolean
-  /** How far the card's changed values are written as told apart (`toldShare`). */
-  told?: number
-}) {
+export function CardLines({node, text, reducedMotion = false}: {node: TransitionNode; text: CardLinesLayout; reducedMotion?: boolean}) {
   const {
     fileNode,
     textLeft,
@@ -228,7 +210,7 @@ export function CardLines({
   return (
     <>
       {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} context={noteContext} x={kindLeft} y={kindY} />}
-      <CardDetail node={node} text={text} reducedMotion={reducedMotion} told={told} />
+      <CardDetail node={node} text={text} reducedMotion={reducedMotion} />
       {relabeled ? (
         // The old name rises out as the new one rises in.
         (['before', 'after'] as const).map((side, index) => {
@@ -268,5 +250,75 @@ export function CardLines({
         </>
       )}
     </>
+  )
+}
+
+/**
+ * The detail at the right of a card's kind line (a file's path line). When it differs between revisions, one gives
+ * way to the other (`valueSwap`), never drawn over it, except a version (`versionColumns`) shown whole, which rolls while the card's step runs
+ * (`VersionRoll`), never wider than the wider revision; with reduced motion it gives way too.
+ */
+function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: CardLinesLayout; reducedMotion: boolean}) {
+  const {textRight, kindY, details, shownDetails} = text
+  const [was, now] = details
+  const whole = shownDetails[0] === was && shownDetails[1] === now
+  const rolling = !reducedMotion && whole && node.local > 0 && node.local < 1 && was !== undefined && now !== undefined
+  const columns = rolling ? versionColumns(was, now) : undefined
+  if (columns) return <VersionRoll columns={columns} progress={node.local} x={textRight} y={kindY} />
+  return was !== now && node.before && node.after
+    ? shownDetails.map((shown, index) =>
+        shown ? (
+          <text
+            key={index ? 'after' : 'before'}
+            x={textRight}
+            y={kindY}
+            textAnchor="end"
+            {...identifier}
+            className="node-detail"
+            opacity={valueSwap(node.local)[index]}
+          >
+            {shown}
+          </text>
+        ) : null,
+      )
+    : (shownDetails[1] ?? shownDetails[0]) && (
+        <text x={textRight} y={kindY} textAnchor="end" {...identifier} className="node-detail">
+          {shownDetails[1] ?? shownDetails[0]}
+        </text>
+      )
+}
+
+/**
+ * A version change mid-roll (`versionRollRuns`), right-aligned at `x` on baseline `y`: the old characters' run, then
+ * the new ones', each laid out by the browser as the plain text is, so the characters that hold still sit exactly where
+ * it draws them in whatever monospace font the host gives the detail. A rolling character moves up or down by `dy`.
+ * One that moves sideways while room opens or closes does so by the space after the character before it
+ * (`letter-spacing`, in `ch`, the font's own advance): right-aligned, the first character's place follows from the
+ * rest, and the space after the last is the run's `shift`, moving it all.
+ */
+function VersionRoll({columns, progress, x, y}: {columns: readonly VersionColumn[]; progress: number; x: number; y: number}) {
+  const {before, after, shift} = versionRollRuns(columns, progress)
+  return (
+    <g className="node-detail" {...identifier} data-version-roll="" transform={`translate(${x} ${y})`}>
+      {[before, after].map((run, side) => (
+        <text key={side ? 'after' : 'before'} textAnchor="end" {...(side ? {'aria-hidden': true} : {})}>
+          {run.map((glyph, index) => {
+            const space = rollRounded(index === run.length - 1 ? -shift : (run[index + 1]?.dx ?? 0))
+            return (
+              <tspan
+                // A run's characters are its version's columns, which never reorder between frames.
+                key={`column-${String(index)}`}
+                dy={rollRounded(glyph.rise - (run[index - 1]?.rise ?? 0)) || undefined}
+                fillOpacity={glyph.opacity}
+                style={space ? {letterSpacing: `${space}ch`} : undefined}
+                data-version-glyph={glyph.role}
+              >
+                {glyph.text}
+              </tspan>
+            )
+          })}
+        </text>
+      ))}
+    </g>
   )
 }

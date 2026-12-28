@@ -175,7 +175,6 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.kindLabel,
     props.detail,
     props.detailField,
-    props.detailAlone,
     props.metrics,
     props.prose,
     props.labelRuns,
@@ -240,7 +239,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const widths = useMemo(() => {
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
-    const {kindLine, kindLabel, detail, detailAlone, prose, labelRuns, method, describeStatus} = text.props
+    const {kindLine, kindLabel, detail, prose, labelRuns, method, describeStatus} = text.props
     // Measured in the words the footer draws.
     const status = (row: EntityChange<Entity>) =>
       drawnLine(inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages), messages)
@@ -249,7 +248,6 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       kindLine,
       kindLabel,
       detail,
-      detailAlone,
       metrics: text.props.metrics,
       prose,
       labelRuns,

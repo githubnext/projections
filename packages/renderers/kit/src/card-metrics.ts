@@ -11,13 +11,6 @@ export interface CardMetric {
   path?: string
   /** Number or formatted value, without its unit. */
   value: number | string
-  /**
-   * The value as its revision alone writes it, where `value` is written more precisely to tell a changed item's two
-   * values apart (`2.9K` for `2.893K`): a card shows it where its change isn't highlighted, as at a comparison's
-   * endpoints, so they look as each revision does in an unchanged comparison, and `value` as far as the change is
-   * highlighted, in a held pane and in the diff.
-   */
-  alone?: string
   /** Label following the value, written once for a transition. */
   unit: string
   /** Optional glyph before the value. */
@@ -47,9 +40,6 @@ export interface MetricSlot {
   /** The value in each revision, as text; undefined where that revision has none. */
   was: string | undefined
   now: string | undefined
-  /** The value in each revision as it alone writes it (`CardMetric.alone`, else the same as `was` and `now`). */
-  wasAlone: string | undefined
-  nowAlone: string | undefined
   /**
    * Whether both revisions are shown and the value differs between them. In the diff, a presentation field's value
    * (`presentationFields`) never has: its differences are never a change, so the slot shows one revision's value.
@@ -88,16 +78,14 @@ export function metricLayout(row: Sides, metrics: CardMetrics | undefined, diff:
     const {unit, icon} = metric
     const was = left && String(left.value)
     const now = right && String(right.value)
-    const wasAlone = left && (left.alone ?? was)
-    const nowAlone = right && (right.alone ?? now)
     const quiet = diff && presented(pointedField(metric.path), row.presentation)
     const changed = Boolean(row.before && row.after) && was !== now && !quiet
     const neutral = row.varied?.some(item => item.path === metric.path && item.within) === true
     const transition = diff && changed && was !== undefined && now !== undefined ? transitionText(was, now) : undefined
-    const length = transition?.length ?? Math.max(...[was, now, wasAlone, nowAlone].map(text => text?.length ?? 0))
+    const length = transition?.length ?? Math.max(was?.length ?? 0, now?.length ?? 0)
     const width = Math.ceil((length + 1 + unit.length) * cardTextMetrics.proseAdvance * scale)
     const glyph = isCardIconName(icon) ? icon : undefined
-    return {key, was, now, wasAlone, nowAlone, changed, neutral, unit, glyph, width}
+    return {key, was, now, changed, neutral, unit, glyph, width}
   })
   const reserve = slots.reduce((sum, slot) => sum + slotWidth(slot.glyph, slot.width) + cardTextMetrics.detailGap, 0)
   return {slots, reserve}

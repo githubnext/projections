@@ -366,52 +366,40 @@ test('16 reports removed together fold into one card that presents them to the h
 /** The Inspector workbench's size for reading a card as a person scrubs it. */
 const workbenchViewport = {width: 1280, height: 800}
 
-test('a number that changes by less than its rounding reads as each revision alone at the endpoints, and told apart while highlighted', async ({
+test('a number that changes by less than its rounding keeps one form at every frame, and changes once, never drawn twice', async ({
   page,
 }) => {
+  test.slow()
   const scenario = 'graph/size-within-rounding'
+  // 2,893 → 2,890 files: the card writes 2.893K and 2.89K, at its endpoints too, a form taken over both revisions,
+  // which it says, so the endpoint check lists it as exempt rather than failing it.
   const results = await checkScenario(page, harnessInspector(), scenario, {checks: ['neutral-endpoints']})
   expect(checkFailures(results)).toEqual([])
-  // 2,893 → 2,890 files, scrubbed on the Inspector's slider, holds included: 2.9K at Before and After, as an unchanged
-  // comparison of either draws it, and wherever the change is highlighted (its step, then the hold after it), the two
-  // told apart, so a highlighted change never reads as none.
-  // At a desktop width in every project, so the Inspector's toolbar has its comparison modes in view.
+  expect(results[0]?.details.join('\n')).toMatch(/Exempt \(union form: its number is written as precisely[^)]*\) "fixtures"/u)
+  // Scrubbed on the Inspector's slider, holds included, at every 1% both ways: 2.893K, then 2.89K, one at a time.
   await page.setViewportSize(workbenchViewport)
   await openWorkbench(page, harnessInspector(), {scenario})
   await page.getByRole('radio', {name: 'Animated'}).click()
   const slider = page.getByRole('slider', {name: 'Transition'})
   const detail = page.locator('.ph-frame-host iframe').first().contentFrame().locator('.graph-node[data-entity-id="fixtures"] .node-detail')
-  /** The texts the card draws, most opaque first. */
   const drawn = () =>
-    detail.evaluateAll(texts =>
-      texts
-        .map(text => ({text: text.textContent, opacity: Number(text.getAttribute('opacity') ?? 1)}))
-        .filter(({opacity}) => opacity > 0)
-        .toSorted((a, b) => b.opacity - a.opacity)
-        .map(({text}) => text),
-    )
-  for (const [percent, endpoint] of [
-    [0, true],
-    [50, false],
-    [57, false],
-    [75, false],
-    [90, false],
-    [100, true],
+    detail.evaluateAll(texts => texts.filter(text => Number(text.getAttribute('opacity') ?? 1) > 0).map(text => text.textContent))
+  for (const [percent, value] of [
+    [0, '2.893K'],
+    [100, '2.89K'],
   ] as const) {
     await slider.fill(String(percent))
-    if (endpoint) {
-      await expect.poll(drawn, `${percent}%`).toEqual(['2.9K'])
-    } else {
-      await expect
-        .poll(async () => ['2.893K', '2.89K'].includes((await drawn())[0] ?? ''), `${percent}%: ${(await drawn()).join(', ')}`)
-        .toBe(true)
-    }
+    await expect.poll(drawn, `${percent}%`).toEqual([value])
   }
-  // A kind longer than the widest card holds beside the number, the size's or a named metric's, is cut where each
-  // revision alone cuts it.
-  for (const variant of ['long-kind', 'long-kind-metrics']) {
-    const long = await checkScenario(page, harnessInspector(), `${scenario}-${variant}`, {checks: ['neutral-endpoints']})
-    expect(checkFailures(long), variant).toEqual([])
+  const percents = [...Array.from({length: 101}, (_, at) => at), ...Array.from({length: 101}, (_, at) => 100 - at)]
+  for (const percent of percents) {
+    await slider.fill(String(percent))
+    const shown = await drawn()
+    expect(shown.length, `${percent}%: ${shown.join(', ')}`).toBeLessThanOrEqual(1)
+    expect(
+      shown.every(text => text === '2.893K' || text === '2.89K'),
+      `${percent}%: ${shown.join(', ')}`,
+    ).toBe(true)
   }
 })
 

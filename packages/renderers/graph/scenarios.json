@@ -1239,7 +1239,7 @@
       "renderer": "graph",
       "id": "size-within-rounding",
       "title": "A card's number changes by less than its rounding",
-      "description": "Cards are sized by their files, and fixtures goes from 2,893 to 2,890 files, both 2.9K. While its change is highlighted, the card writes the two values as precisely as it takes to tell them apart (2.893K to 2.89K); at Before and After it reads 2.9K, as each revision does on its own.",
+      "description": "Cards are sized by their files, and fixtures goes from 2,893 to 2,890 files, both 2.9K. The card writes the two values as precisely as it takes to tell them apart, 2.893K at Before and 2.89K at After, in one form at every frame: the number changes once, while its step plays, the old value giving way to the new, so the change never reads as 2.9K to 2.9K.",
       "presentation": {
         "rendererOptions": {
           "sizeBy": "/data/files"
@@ -1286,126 +1286,6 @@
             "label": "docs/**",
             "data": {
               "files": 14
-            }
-          }
-        ],
-        "relationships": []
-      }
-    },
-    {
-      "renderer": "graph",
-      "id": "size-within-rounding-long-kind",
-      "title": "A long kind beside a number that changes by less than its rounding",
-      "description": "The secret's kind is longer than the widest card holds beside its size, which goes from 2,893 to 2,890. At Before and After the kind is cut where each revision alone cuts it, beside 2.9K; while the change is highlighted, the card makes room for 2.893K and 2.89K.",
-      "presentation": {
-        "rendererOptions": {
-          "sizeBy": "/data/size"
-        }
-      },
-      "before": {
-        "protocolVersion": 0,
-        "schema": "graph/v0",
-        "entities": [
-          {
-            "id": "secret",
-            "kind": "aws_secretsmanager_secret_version",
-            "label": "db",
-            "data": {
-              "size": 2893
-            }
-          },
-          {
-            "id": "other",
-            "kind": "aws_s3_bucket",
-            "label": "logs",
-            "data": {
-              "size": 14
-            }
-          }
-        ],
-        "relationships": []
-      },
-      "after": {
-        "protocolVersion": 0,
-        "schema": "graph/v0",
-        "entities": [
-          {
-            "id": "secret",
-            "kind": "aws_secretsmanager_secret_version",
-            "label": "db",
-            "data": {
-              "size": 2890
-            }
-          },
-          {
-            "id": "other",
-            "kind": "aws_s3_bucket",
-            "label": "logs",
-            "data": {
-              "size": 14
-            }
-          }
-        ],
-        "relationships": []
-      }
-    },
-    {
-      "renderer": "graph",
-      "id": "size-within-rounding-long-kind-metrics",
-      "title": "A long kind beside a header metric that changes by less than its rounding",
-      "description": "As the long-kind scenario, with the size as a named header metric (presentation.rendererOptions.metrics) rather than Size by. At Before and After the kind is cut where each revision alone cuts it, beside 2.9K files.",
-      "presentation": {
-        "rendererOptions": {
-          "metrics": [
-            {
-              "field": "/data/size",
-              "unit": "files",
-              "icon": "flask-conical"
-            }
-          ]
-        }
-      },
-      "before": {
-        "protocolVersion": 0,
-        "schema": "graph/v0",
-        "entities": [
-          {
-            "id": "secret",
-            "kind": "aws_secretsmanager_secret_version",
-            "label": "db",
-            "data": {
-              "size": 2893
-            }
-          },
-          {
-            "id": "other",
-            "kind": "aws_s3_bucket",
-            "label": "logs",
-            "data": {
-              "size": 14
-            }
-          }
-        ],
-        "relationships": []
-      },
-      "after": {
-        "protocolVersion": 0,
-        "schema": "graph/v0",
-        "entities": [
-          {
-            "id": "secret",
-            "kind": "aws_secretsmanager_secret_version",
-            "label": "db",
-            "data": {
-              "size": 2890
-            }
-          },
-          {
-            "id": "other",
-            "kind": "aws_s3_bucket",
-            "label": "logs",
-            "data": {
-              "size": 14
             }
           }
         ],

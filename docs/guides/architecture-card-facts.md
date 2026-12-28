@@ -76,8 +76,9 @@ the new count beside it. If the comparator records the difference as within
 tolerance, both numbers and the arrow stay neutral, without a strike or change
 colors. Volatile values beyond tolerance still show a change. A value that
 changes by less than its rounding gains the digits that tell its two values
-apart (`2.893K → 2.89K`) in Diff and wherever the change is highlighted, and
-reads as each revision does on its own (`2.9K`) at Before and After.
+apart (`2.893K → 2.89K`) in every mode, at both endpoints too. While a
+comparison plays, a changed value fades out before the new one fades in, so the
+two are never drawn over each other, and the unit holds still.
 
 ## What changed
 

@@ -724,24 +724,25 @@ which analysis read each.
 <!-- prettier-ignore -->
 | Revision | Checked | Syntax first | `api-compatibility`, checked to syntax first | Time, syntax first to checked |
 |---|---|---|---|---|
-| self-authoring-sdk, v0.10.0 | 3,159 | 3,159 (810 marked) | 815 unknown, 38 compatible | 1.10× |
-| self-authoring-sdk, 7d58e59e1 | 2,959 | 2,959 (769 marked) | 773 unknown, 36 compatible | 1.08× |
-| self-authoring-sdk, 6e27a4412 | 2,605 | 2,605 (681 marked) | 685 unknown, 28 compatible | 0.97× |
-| machine, 4 revisions, and through `./*`, 2 | 91, 94 | 91, 94 | 3 compatible | 0.91× to 1.03× |
+| self-authoring-sdk, v0.10.0 | 3,159 | 3,159 (786 marked) | 791 unknown, 38 compatible | 1.04× |
+| self-authoring-sdk, 7d58e59e1 | 2,959 | 2,959 (745 marked) | 749 unknown, 36 compatible | 0.98× |
+| self-authoring-sdk, 6e27a4412 | 2,605 | 2,605 (661 marked) | 665 unknown, 28 compatible | 1.37× |
+| machine, 4 revisions, and through `./*`, 2 | 91, 94 | 91, 94 | 3 compatible | 0.90× to 1.09× |
 | 24 fixtures both extract | 273 | 273 | 61 unknown, 51 compatible | |
 
-IDs and `printed` still never differ. Nothing is breaking across the analyses:
-the bases the checker writes with their arguments are `unknown` now that a
-comparison knows which analysis read each side. The SDK's marks are the cost of
-the both-sides rules in this setup: the renderer kit imports the state machine
-library, which the lent checkout doesn't resolve for it, so every declaration
-whose type is inferred is marked with it (3 are marked when modules imported
-only by dependencies, and not by the package, are the only ones missing). The
-SDK at HEAD and v0.12.0 and the renderer kit still fail checked and extract
-syntax first, the kit in 1.2× to 2× checked's time to fail. With `--bare`,
-checked fails on all 15 revisions and syntax first extracts all 15; the state
-machine library marks 9 declarations whose types are inferred, as its own files
-import `react`, which isn't there.
+Times are from a busy machine (an earlier run gave 0.97× to 1.10× on the same
+SDK revisions). IDs and `printed` still never differ. Nothing is breaking across
+the analyses: the bases the checker writes with their arguments are `unknown`
+now that a comparison knows which analysis read each side. The SDK's marks are
+the cost of the both-sides rules in this setup: the renderer kit imports the
+state machine library, which the lent checkout doesn't resolve for it, so every
+declaration whose type is inferred is marked with it (3 are marked when modules
+imported only by dependencies, and not by the package, are the only ones
+missing). The SDK at HEAD and v0.12.0 and the renderer kit still fail checked
+and extract syntax first, the kit in 0.9× to 1.5× checked's time to fail. With
+`--bare`, checked fails on all 15 revisions and syntax first extracts all 15;
+the state machine library marks 9 declarations whose types are inferred, as its
+own files import `react`, which isn't there.
 
 ### Every known problem case
 
@@ -754,9 +755,9 @@ fixture
 [`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts))
 compares through `api-compatibility` and gives what checked gives with
 everything installed, or `unknown`; it failed before the fix. Run against
-`afae7bb7`, the head before this round, 79 of the 91 comparisons fail; the 12
-that pass compare cases fixed in earlier rounds. `unknown` is never a wrong
-verdict: it says the rules can't tell, and names why.
+`afae7bb7`, the head before this round, 79 of the 91 comparisons from the
+reviewer's rounds fail; the 12 that pass compare cases fixed in earlier rounds.
+`unknown` is never a wrong verdict: it says the rules can't tell, and names why.
 
 **Joe Feser's review** (thanks to [@joefeser](https://github.com/joefeser), who
 found these with cases of his own):
@@ -774,9 +775,14 @@ found these with cases of his own):
 | `@types/demo__extensions` was looked for as `@demo/extensions`, so a real removal came out `unknown` | Fixed: compared by the directive TypeScript encodes (`member-removed-beside-a-scoped-ambient-types-package`, `scoped-ambient-types-installed`, `scoped-ambient-types-go-missing`) |
 
 **Copilot's review threads**: a `replace` that only replaced the first `*`
-(CodeQL), a mapped base whose keys didn't resolve, accessors with keys that
-didn't resolve, and the scoped `@types` spelling. All fixed, the last three with
-the fixtures above.
+(CodeQL, twice), a mapped base whose keys didn't resolve, accessors with keys
+that didn't resolve, and the scoped `@types` spelling, all fixed, the last three
+with the fixtures above; and, on this round's changes, an origin without a
+module, an exact `imports` key beside a wildcard, `baseUrl` before
+`pathsBasePath`, a key written `[ key ]`, a name nothing declares in an inferred
+return while nothing else is unresolved, and a star reached from two format
+targets, each fixed with a fixture that failed before
+(`REVIEW_HUNT_COMPARISONS`, and a rules test for the first).
 
 **Ambient types the first fix left unmarked**: a module augmentation, an
 overload added to an existing member, a type inferred from a missing package,
@@ -1053,9 +1059,10 @@ Seven measurements of eight repositories found no ID differences between the
 analyses, no `printed` differences, and every defect they found is fixed with a
 fixture. With dependencies installed, syntax first took at most checked's time
 everywhere measured (0.80× on vite, 0.93× to 0.98× on excalidraw), before the
-closures that fix the known cases, which take it to 0.97× to 1.10× on this
-repository's SDK. Without dependencies, it extracts where checked fails. This is
-how it would ship, if adopted. It replaces the rollout sketched under Migration.
+closures that fix the known cases, which take it to between 0.97× and 1.10× on
+this repository's SDK in a quiet run. Without dependencies, it extracts where
+checked fails. This is how it would ship, if adopted. It replaces the rollout
+sketched under Migration.
 
 **What changes in `typescript-public-api`.**
 

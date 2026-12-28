@@ -60,7 +60,9 @@ function memberNodes(
     const signatures = typeof kind === 'string' ? signatureNodes(checker, symbol, kind) : []
     return [...new Set([...elements.filter(element => matches(ts, element)), ...signatures])]
   }
-  return elements.filter(element => element.name?.getText() === member.entity.label.replaceAll(' ', ''))
+  // A key written with spaces (`[ key ]`) is the one its label writes without them.
+  const unspaced = (text: string): string => text.replaceAll(/\s/gu, '')
+  return elements.filter(element => element.name !== undefined && unspaced(element.name.getText()) === unspaced(member.entity.label))
 }
 
 /**
@@ -96,8 +98,9 @@ function exportNodes(api: Api, declarations: readonly TypeScript.Declaration[]):
 /** Record, for each drawn entity, what its type is read from (see the file's comment). */
 export function noteClosures(api: Api): void {
   const missing = missingAmbient(api)
-  if (!missing.length && !api.unresolved().length && !api.marked().size) return
   const syntaxFirst = api.analysis.mode === ANALYSIS.syntaxFirst
+  // Syntax first, a name that didn't resolve may be anywhere a type is read from (`normalize(missing)`), so it's read.
+  if (!syntaxFirst && !missing.length) return
   const closures = new Map<TypeScript.TypeChecker, Closure>()
   const root = api.analysis.project.root
   // Closures share most of their declarations, so what each holds is looked at once per checker.

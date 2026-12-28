@@ -279,7 +279,7 @@ functions:
     body: |-
       starModule(d) != '' ? [starModule(d)]
         : (unresolvedTarget(d) && type(variables.origins) == list
-          ? variables.origins.map(o, 'import(' + json(o.module) + ')') : [])
+          ? variables.origins.filter(o, has(o.module)).map(o, 'import(' + json(o.module) + ')') : [])
   sameModuleUnread:
     description: >-
       Whether the other side has an export whose target didn't resolve from one of `modules`, at

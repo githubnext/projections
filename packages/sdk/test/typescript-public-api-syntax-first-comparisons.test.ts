@@ -9,6 +9,7 @@ import {
   FIFTH_HUNT_COMPARISONS,
   FOURTH_HUNT_COMPARISONS,
   HUNT_COMPARISONS,
+  REVIEW_HUNT_COMPARISONS,
   SECOND_HUNT_COMPARISONS,
   THIRD_HUNT_COMPARISONS,
 } from './typescript-public-api/syntax-first-hunt.ts'
@@ -75,6 +76,7 @@ for (const comparison of [
   ...THIRD_HUNT_COMPARISONS,
   ...FOURTH_HUNT_COMPARISONS,
   ...FIFTH_HUNT_COMPARISONS,
+  ...REVIEW_HUNT_COMPARISONS,
 ]) {
   for (const [first, second] of readings(comparison)) {
     const mode = first === second ? first : `${first} then ${second}`

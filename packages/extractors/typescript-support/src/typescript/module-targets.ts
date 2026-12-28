@@ -6,6 +6,20 @@ import type {AmbientFiles} from './missing-ambient.js'
 import {importedModule} from './printing.js'
 
 /**
+ * The pattern that decides where a specifier resolves, as TypeScript and Node pick it: one equal to it, else the
+ * matching one with a `*` whose prefix is longest, or nothing.
+ */
+function matchingPattern(patterns: readonly string[], name: string): string | undefined {
+  const prefix = (pattern: string): number => (pattern.includes('*') ? pattern.indexOf('*') : Number.POSITIVE_INFINITY)
+  const matching = patterns.filter(pattern => {
+    const [before = '', after = ''] = pattern.split('*')
+    if (!pattern.includes('*')) return name === pattern
+    else return name.startsWith(before) && name.endsWith(after) && name.length >= before.length + after.length
+  })
+  return matching.toSorted((a, b) => prefix(b) - prefix(a))[0]
+}
+
+/**
  * Where the nearest manifest's `imports` sends a `#` specifier (`#api` to `./src/api.ts`), every target under any
  * condition, in order, or none.
  */
@@ -16,14 +30,14 @@ function importsTargets(files: AmbientFiles, from: string, name: string): string
     if (text === undefined) continue
     const manifest: unknown = JSON.parse(text)
     const imports = typeof manifest === 'object' && manifest !== null && 'imports' in manifest ? manifest.imports : undefined
-    for (const [pattern, value] of Object.entries(typeof imports === 'object' && imports !== null ? imports : {})) {
-      const [before = '', after = ''] = pattern.split('*')
-      const star = pattern.includes('*')
-      if (!(star ? name.startsWith(before) && name.endsWith(after) : name === pattern)) continue
-      const rest = name.slice(before.length, name.length - after.length)
-      return allTargets(value).map(target => path.resolve(directory, star ? target.replaceAll('*', rest) : target))
-    }
-    return []
+    const entries: Record<string, unknown> = typeof imports === 'object' && imports !== null ? {...imports} : {}
+    const pattern = matchingPattern(Object.keys(entries), name)
+    if (pattern === undefined) return []
+    const [before = '', after = ''] = pattern.split('*')
+    const rest = name.slice(before.length, name.length - after.length)
+    return allTargets(entries[pattern]).map(target =>
+      path.resolve(directory, pattern.includes('*') ? target.replaceAll('*', rest) : target),
+    )
   }
   return []
 }
@@ -56,16 +70,11 @@ export function pathTarget(options: ts.CompilerOptions, name: string): string | 
  * it exactly, else the one with the longest prefix before its `*`.
  */
 function pathTargets(options: ts.CompilerOptions, name: string): string[] {
+  // Targets resolve from `baseUrl` when it's set, else from the tsconfig's directory.
   const base = options.pathsBasePath
-  const directory = typeof base === 'string' ? base : (options.baseUrl ?? '.')
+  const directory = options.baseUrl ?? (typeof base === 'string' ? base : '.')
   const paths = options.paths ?? {}
-  const prefix = (pattern: string): number => (pattern.includes('*') ? pattern.indexOf('*') : Number.POSITIVE_INFINITY)
-  const matching = Object.keys(paths).filter(pattern => {
-    const [before = '', after = ''] = pattern.split('*')
-    if (!pattern.includes('*')) return name === pattern
-    else return name.startsWith(before) && name.endsWith(after) && name.length >= before.length + after.length
-  })
-  const [pattern] = matching.toSorted((a, b) => prefix(b) - prefix(a))
+  const pattern = matchingPattern(Object.keys(paths), name)
   if (pattern === undefined) return []
   const [before = '', after = ''] = pattern.split('*')
   const star = name.slice(before.length, name.length - after.length)

@@ -818,3 +818,75 @@ export const FIFTH_HUNT_COMPARISONS: readonly Comparison[] = [
     changes: {'.:* from "dep"': 'unknown', '.:run': 'unknown'},
   },
 ]
+
+/** The cases a review of this round's changes found. */
+export const REVIEW_HUNT_COMPARISONS: readonly Comparison[] = [
+  {
+    id: 'exact-imports-key-beside-a-wildcard',
+    title: "The manifest's exact `#client` changes, a `#*` wildcard beside it; neither target is generated: unknown",
+    before: configured("export {run} from '#client'\n", {imports: {'#*': './src/fallback/*.ts', '#client': './src/old.ts'}}),
+    after: configured("export {run} from '#client'\n", {imports: {'#*': './src/fallback/*.ts', '#client': './src/next.ts'}}),
+    lent,
+    changes: {'.:run': 'unknown'},
+  },
+  {
+    id: 'missing-module-remapped-by-base-url',
+    title: '`baseUrl` moves where `paths` sends `@api`, neither target generated: unknown',
+    before: {
+      ...configured("export {run} from '@api'\n", {}),
+      'tsconfig.json': tsconfig({baseUrl: './src/old', paths: {'@api': ['./api.ts']}}),
+    },
+    after: {
+      ...configured("export {run} from '@api'\n", {}),
+      'tsconfig.json': tsconfig({baseUrl: './src/next', paths: {'@api': ['./api.ts']}}),
+    },
+    lent,
+    changes: {'.:run': 'unknown'},
+  },
+  missing(
+    'spaced-key-from-a-changed-import',
+    'A member keyed `[ key ]`, spaces and all, by an import that now asks for another name, its module missing: unknown',
+    "import {a as key} from 'dep'\nexport interface A { [ key ]: string }\n",
+    "import {b as key} from 'dep'\nexport interface A { [ key ]: string }\n",
+    {'.:A:instance:[ key ]': 'unknown'},
+  ),
+  {
+    id: 'undeclared-name-in-an-inferred-return',
+    title: 'An inferred return passes a name nothing declares to an overloaded function, and nothing else is unresolved: unknown',
+    before: pkg(
+      'declare function normalize(value: string): string\ndeclare function normalize(value: number): number\nexport function read() { return normalize(missing) }\n',
+    ),
+    after: pkg(
+      "declare function normalize(value: string): string\ndeclare function normalize(value: number): number\nexport function read() { return 'ok' as const }\n",
+    ),
+    lent,
+    changes: {'.:read': 'unknown'},
+  },
+  {
+    id: 'star-from-two-format-targets',
+    title: 'The `require` target forwards another namespace of a missing module the `import` target star-exports: unknown',
+    before: {
+      'package.json': JSON.stringify({
+        name: '@fixture/dual',
+        type: 'module',
+        exports: {'.': {import: './src/index.ts', require: './src/index.cts'}},
+      }),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': "export * from 'dep'\n",
+      'src/index.cts': "import D = require('dep')\nexport = D.Legacy\n",
+    },
+    after: {
+      'package.json': JSON.stringify({
+        name: '@fixture/dual',
+        type: 'module',
+        exports: {'.': {import: './src/index.ts', require: './src/index.cts'}},
+      }),
+      'tsconfig.json': tsconfig(),
+      'src/index.ts': "export * from 'dep'\n",
+      'src/index.cts': "import D = require('dep')\nexport = D.Next\n",
+    },
+    inputs: {},
+    lent,
+    changes: {'.:* from "dep"': 'unknown'},
+  },
+]

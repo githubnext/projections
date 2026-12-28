@@ -14,14 +14,17 @@ function naming(identifier: ts.Identifier): boolean {
 }
 
 /**
- * Whether an identifier names something declared, through any import alias: a namespace that declares types alone
- * (`BaseJSX` in `BaseJSX.IntrinsicElements`) has no value, so its type is the checker's error type, yet it resolves.
+ * Whether an identifier names something declared, through any import alias, or `globalThis`: a namespace that
+ * declares types alone (`BaseJSX` in `BaseJSX.IntrinsicElements`) has no value, so its type is the checker's error
+ * type, yet it resolves.
  */
 function resolves(checker: ts.TypeChecker, identifier: ts.Identifier): boolean {
   const symbol = checker.getSymbolAtLocation(identifier)
   if (!symbol) return false
   const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
-  return (target.declarations?.length ?? 0) > 0
+  // `globalThis` is the compiler's own namespace, declared nowhere.
+  const global = (target.flags & ts.SymbolFlags.Module) !== 0 && target.name === 'globalThis'
+  return global || (target.declarations?.length ?? 0) > 0
 }
 
 /** Whether a node is a class member the API leaves out: `private`, or named `#private`. */

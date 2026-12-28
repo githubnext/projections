@@ -10,6 +10,9 @@ import type {Api} from './api.ts'
  */
 export const READ_FROM_FACT = 'readFrom'
 
+/** What each way to an export was read from, by its ID, for each composition's API. */
+const contributions = new WeakMap<Api, Map<string, Set<string>>>()
+
 /** Syntax first, record what a marked entity was read from (`READ_FROM_FACT`), `more` beside it; nothing for one that isn't marked. */
 export function noteReadFrom(
   api: Api,
@@ -27,7 +30,13 @@ export function noteReadFrom(
     return asked === undefined ? [] : [asked]
   })
   const nodes = [...new Set([...statements, ...modules, ...statements.flatMap(statement => starsBehind(ts, checker, statement))])]
-  api.note(id, READ_FROM_FACT, readFrom(checker, nodes, api.analysis.project.root))
+  // Each way to it (each format condition's target, read by its own program) adds what it was read from.
+  const ways = contributions.get(api) ?? new Map<string, Set<string>>()
+  contributions.set(api, ways)
+  const digests = ways.get(id) ?? new Set<string>()
+  ways.set(id, digests)
+  digests.add(readFrom(checker, nodes, api.analysis.project.root))
+  api.note(id, READ_FROM_FACT, [...digests].toSorted().join(' '))
 }
 
 /** The import a local export names (`export {run}`, `export default run`), whose module it asks. */

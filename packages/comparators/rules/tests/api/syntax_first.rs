@@ -579,3 +579,16 @@ fn no_break_in_a_computed_type_that_didnt_resolve_stands() {
     );
     assert_eq!(verdict(&comparison, "api").1, ["unresolved"]);
 }
+
+#[test]
+fn an_export_whose_origin_names_no_module_compares_without_one() {
+    // `export {Missing}`, which nothing declares: its origin has a name and a file, no module.
+    let origins = json!([{"entry": "src/index.ts", "file": "src/index.ts", "name": "Missing", "typeOnly": false}]);
+    let local = at(
+        reexport("Missing", json!({"unresolved": ["Missing"], "origins": origins})),
+        "@fixture/app",
+        ".",
+    );
+    let added = pair(vec![], vec![local]);
+    assert_eq!(verdict(&added, "Missing").0, "additive");
+}

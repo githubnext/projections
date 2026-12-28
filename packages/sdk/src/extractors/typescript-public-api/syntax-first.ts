@@ -52,11 +52,9 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
   const place = {file: source.fileName, line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1}
   if (item.star !== undefined) {
     const mark = {name: `import(${JSON.stringify(item.star)})`, ...place}
-    if (!api.has(item.id)) {
-      api.drawUnresolved(unresolvedEntity(api, item, site, signature), [mark])
-      // What it forwards (`export = D.Next`) and where it's written tell apart stars that read alike.
-      noteReadFrom(api, item.id, item.checker, site, item.sites)
-    }
+    if (!api.has(item.id)) api.drawUnresolved(unresolvedEntity(api, item, site, signature), [mark])
+    // What it forwards (`export = D.Next`) and where it's written tell apart stars that read alike, every way to it.
+    noteReadFrom(api, item.id, item.checker, site, item.sites)
     return
   }
   const origin = originOf(api, item, site)

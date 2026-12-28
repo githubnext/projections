@@ -514,4 +514,21 @@ test("a theme's colors, keyed as a seed's mode is, resolve as its tokens do", ()
   )
   assert.deepEqual(embeddingThemeColors('light', {text: '#000'}), {colorMode: 'light'})
   assert.equal(embeddingThemeColors('light', {background: 'var(--x)'}), undefined)
+  // A key the bridge refuses, such as a seed's font family, refuses the theme here too.
+  assert.equal(embeddingThemeColors('dark', {background: '#000', sans: 'Inter'}), undefined)
+})
+
+test('each color a resolver gives is kept as it was then, though the resolver gives the same object again', () => {
+  const shared = {r: 0, g: 0, b: 0, a: 1}
+  const reused = value => Object.assign(shared, parseColor(value))
+  assert.deepEqual(
+    embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#ffffff'}, reused),
+    embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#ffffff'}),
+  )
+})
+
+test("in a browser, a color it wouldn't take isn't one, though a lenient reading has numbers", () => {
+  const browser = supports => ({defaultView: {CSS: {supports: () => supports}}})
+  assert.equal(themeColor('rgb(12 34 56 1)', browser(false)), undefined)
+  assert.deepEqual(themeColor('rgb(12 34 56)', browser(true)), parseColor('rgb(12 34 56)'))
 })

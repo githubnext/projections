@@ -1,4 +1,5 @@
 // The fields of the embedder's messages, each checked whole against its cap (parse.ts reads the messages).
+import type {EmbeddingThemeColorKey, EmbeddingThemeColors} from './protocol.js'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   anchorMaxLength,
@@ -64,10 +65,10 @@ export function list<T>(value: unknown, max: number, item: (value: unknown) => T
  * A `theme` message's colors: each a short string, keyed by one of the theme seed's color keys (`themeColorKeys`) and
  * nothing else.
  */
-export function themeColors(value: unknown): Record<string, string> | undefined {
+export function themeColors(value: unknown): EmbeddingThemeColors | undefined {
   if (!isRecord(value)) return undefined
-  const known = (name: string) => (themeColorKeys as readonly string[]).includes(name)
-  const checked: [string, string][] = []
+  const known = (name: string): name is EmbeddingThemeColorKey => (themeColorKeys as readonly string[]).includes(name)
+  const checked: [EmbeddingThemeColorKey, string][] = []
   for (const [name, color] of Object.entries(value)) {
     if (!known(name) || !isText(color, themeTokenValueMaxLength)) return undefined
     checked.push([name, color])

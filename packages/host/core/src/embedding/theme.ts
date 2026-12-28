@@ -7,6 +7,7 @@ import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
 import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'
 import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
+import type {EmbeddingThemeColors} from './protocol.js'
 
 /**
  * The token names the theme reads, by the theme seed color each sets (with or without a leading `--`, as CSS variables
@@ -34,6 +35,15 @@ const isThemeToken = (name: string): name is ThemeTokenName => Object.hasOwn(emb
 /** `color` written from its numbers at their full precision, so the seed derives from exactly the color resolved. */
 const colorText = ({r, g, b, a}: Rgba) => (a === 1 ? `rgb(${r} ${g} ${b})` : `rgb(${r} ${g} ${b} / ${a})`)
 
+/**
+ * Whether the browser takes `value` as a color, where there is one (`CSS.supports`): `parseColor` reads some text no
+ * browser would, such as `rgb(12 34 56 1)` without the `/` before its alpha. Outside a browser, `parseColor` decides.
+ */
+const cssColor = (doc: Document | undefined, value: string) => {
+  const css = doc?.defaultView?.CSS
+  return !css || css.supports('color', value)
+}
+
 /** One of `themeColorFunctions` around numbers, percentages, keywords and separators: no nested function. */
 const colorFunction = new RegExp(`^(?:${themeColorFunctions.join('|')})\\([a-z0-9.%+\\-\\s,/]*\\)$`, 'u')
 
@@ -60,7 +70,7 @@ export function themeColor(
   value: string,
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): Rgba | undefined {
-  if (!singleColorText(value)) return undefined
+  if (!singleColorText(value) || !cssColor(doc, value.trim())) return undefined
   const parsed = parseColor(value)
   if (parsed) return parsed
   const resolved = doc && srgb(doc, value.trim())
@@ -77,11 +87,15 @@ export function embeddingTheme(
   tokens: Readonly<Record<string, string>> = {},
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const named: Partial<Record<keyof ThemeSeedColors, string>> = {}
+  const named: EmbeddingThemeColors = {}
   // Each value is resolved once, here and again as the colors it names are kept.
   const resolved = new Map<string, Rgba | undefined>()
   const once = (value: string) => {
-    if (!resolved.has(value)) resolved.set(value, resolve(value))
+    if (!resolved.has(value)) {
+      // Its channels, copied: a resolver may give the same object again for the next value.
+      const color = resolve(value)
+      resolved.set(value, color && {r: color.r, g: color.g, b: color.b, a: color.a})
+    }
     return resolved.get(value)
   }
   for (const [given, value] of Object.entries(tokens)) {
@@ -102,9 +116,11 @@ export function embeddingTheme(
  */
 export function embeddingThemeColors(
   colorMode: ColorMode,
-  given: Readonly<Partial<Record<keyof ThemeSeedColors, string>>> = {},
+  given: Readonly<EmbeddingThemeColors> = {},
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
+  // A key the bridge would refuse (a seed's `sans`, say) refuses the theme here too.
+  if (!Object.keys(given).every(key => (themeColorKeys as readonly string[]).includes(key))) return undefined
   const colors: Partial<Record<keyof ThemeSeedColors, string>> = {}
   for (const key of themeColorKeys) {
     const value = given[key]

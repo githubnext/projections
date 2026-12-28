@@ -165,6 +165,8 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
+  EmbeddingThemeColorKey,
+  EmbeddingThemeColors,
 } from './embedding/protocol.js'
 export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'

@@ -35,13 +35,13 @@ type Finder = <T extends string | CatalogNoun>(
 ) => FoundEntry<T> | undefined
 
 /** The noun at `pointer` in the frame's language (`catalogNounData`), else `english`. */
-function nounAt<N>(find: Finder, pointer: string, english: N): N | NounData {
+function nounAt(find: Finder, pointer: string, english: NounData): NounData {
   const found = find(pointer, isNoun)
   return found ? catalogNounData(found.entry, found.locale) : english
 }
 
 /** One kind's presentation (`RendererKind`) with its noun and its fields' phrases in the frame's language. */
-function localizedKind(find: Finder, kind: string, presented: RendererKind): RendererKind {
+function localizedKind(find: Finder, kind: string, presented: RendererKind): LocalizedKind {
   const base = ['presentation', 'kinds', kind]
   const noun = presented.noun && nounAt(find, definitionPointer([...base, 'noun']), presented.noun)
   const fields =
@@ -55,10 +55,20 @@ function localizedKind(find: Finder, kind: string, presented: RendererKind): Ren
   return {...presented, ...(noun ? {noun} : {}), ...(fields ? {fields} : {})}
 }
 
+/** One kind's presentation in a frame's language (`LocalizedProjection.kinds`): its noun with its grammar. */
+export interface LocalizedKind extends Omit<RendererKind, 'noun'> {
+  /** The kind's noun, with the forms, grammar and locale a catalog gave it (`catalogNounData`), else its English. */
+  noun?: NounData
+}
+
 /** A projection with the definition's own text in a frame's language (`localizedProjection`). */
-export interface LocalizedProjection extends RendererProjection {
+export interface LocalizedProjection extends Omit<RendererProjection, 'noun' | 'kinds'> {
   /** The BCP 47 locale its title was found in, when a catalog worded it; absent for the definition's English. */
   titleLocale?: string
+  /** What the projection tracks, with the forms, grammar and locale a catalog gave it, else its English. */
+  noun?: NounData
+  /** Each kind's presentation, its noun in the frame's language. */
+  kinds?: Record<string, LocalizedKind>
 }
 
 /**

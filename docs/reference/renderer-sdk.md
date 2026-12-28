@@ -1263,6 +1263,21 @@ localeChain(locale: string | undefined): Array<string>
 The locales a viewer of `locale` reads, in order: the locale, each shorter tag of it, then English, the language
 every message has (`pt-BR`, `pt`, `en`). Each tag is canonical and said once; a tag that isn't BCP 47 is left out.
 
+### `LocalizedKind`
+
+```ts
+interface LocalizedKind extends Omit<RendererKind, "noun">
+```
+
+One kind's presentation in a frame's language (`LocalizedProjection.kinds`): its noun with its grammar.
+
+| Member | Signature | Description |
+|---|---|---|
+| `color` | `color?: "amber" \| "blue" \| "citron" \| "cyan" \| "danger" \| "emerald" \| "green" \| "indigo" \| "info" \| "lime" \| "neutral" \| "orange" \| "pink" \| "purple" \| "red" \| "rose" \| "sky" \| "success" \| "teal" \| "violet" \| "warning"` | The kind's color: a meaning or a categorical hue, which renderers paint with theme tokens. |
+| `fields` | `fields?: Record<string, RendererField>` | How its items' data fields read, keyed by field name (`presentation.kinds.<kind>.fields`): a relationship field's `phrase`, such as `{version: {phrase: 'requires'}}`, joins the card it comes from to the field's change on the card it points to, exactly as declared: `@acme/web requires ^5.1.0 → ^5.2.0`. |
+| `icon` | `icon?: string` | A bundled entry-point icon name. Unknown names use the kind's default. |
+| `noun` | `noun?: NounData` | The kind's noun, with the forms, grammar and locale a catalog gave it (`catalogNounData`), else its English. |
+
 ### `localizedProjection`
 
 ```ts
@@ -1279,7 +1294,7 @@ the locale it was found in (`titleLocale`), so it is drawn in that language's di
 ### `LocalizedProjection`
 
 ```ts
-interface LocalizedProjection extends RendererProjection
+interface LocalizedProjection extends Omit<RendererProjection, "kinds" | "noun">
 ```
 
 A projection with the definition's own text in a frame's language (`localizedProjection`).
@@ -1287,8 +1302,8 @@ A projection with the definition's own text in a frame's language (`localizedPro
 | Member | Signature | Description |
 |---|---|---|
 | `id` | `id: string` | The projection definition's ID, stable across documents of the same projection. |
-| `kinds` | `kinds?: Record<string, RendererKind>` | How the definition presents extraction kinds (`presentation.kinds`), keyed by kind: a color for renderers that color items by kind (a meaning or a categorical hue, painted with theme tokens), the summary bar's noun and how its data fields read. Hosts send it when the definition sets it; renderers ignore kinds they don't draw. |
-| `noun` | `noun?: { plural: string; singular: string }` | What the projection tracks (`presentation.noun`), when the definition declares it: the words a comparison without changes says (`noChangesWords`), "No workflow changes". Hosts send it when the definition sets it. |
+| `kinds` | `kinds?: Record<string, LocalizedKind>` | Each kind's presentation, its noun in the frame's language. |
+| `noun` | `noun?: NounData` | What the projection tracks, with the forms, grammar and locale a catalog gave it, else its English. |
 | `renderer` | `renderer: string` | The definition's renderer: its renderer name (for example `graph-horizontal`), or the bundle path of a custom renderer. A bundle that handles several names uses it to choose a variant. |
 | `title` | `title: string` | The definition's title, for headings and accessible names. |
 | `titleLocale` | `titleLocale?: string` | The BCP 47 locale its title was found in, when a catalog worded it; absent for the definition's English. |

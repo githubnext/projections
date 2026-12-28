@@ -1775,7 +1775,8 @@ declaredKindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: Summ
 
 A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
 (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
-it derives (`kindCountText`).
+it derives (`kindCountText`). The definition's noun is given whole, with the forms, grammar and locale a catalog of
+the frame's language gave it (`localizedProjection`), so a message says its form for each count.
 
 ### `defaultBorderWidths`
 

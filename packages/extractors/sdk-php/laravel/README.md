@@ -52,11 +52,12 @@ It reads PHP and SQL as text and never runs them: no Laravel, Composer,
 - `Applications::find` finds the Laravel applications in a list of files: each
   directory whose `composer.json` requires `laravel/framework` and that has
   `artisan`, route files or migrations, outside `vendor/`, test, fixture and
-  build directories. `Str` names a model's table and foreign key as Laravel's
-  `Str` helpers and Eloquent's defaults do. `projections explore` finds
-  applications with `php-support`'s copy, in Rust, before anything runs, and a
-  test (`php-support/tests/agreement.rs`) runs both copies over the same layouts
-  and words.
+  build directories. `Str` gives a word's plural and singular, and names a
+  model's table and foreign key, as Laravel's `Str` helpers and Eloquent's
+  defaults do. `projections explore` finds applications with `php-support`'s
+  copy, in Rust, before anything runs, and a test
+  (`php-support/tests/agreement.rs`) runs both copies over the same layouts and
+  words.
 - `Macros` are the team's `Blueprint::macro`s, by exact name. A Blueprint method
   Laravel doesn't have is looked up there; a `Macro` returns the PHP a call to
   it stands for, with the Blueprint as `$table`

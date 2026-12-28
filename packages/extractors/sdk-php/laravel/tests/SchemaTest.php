@@ -12,6 +12,7 @@ use GitHubNext\Projections\Laravel\Php\Scope;
 use GitHubNext\Projections\Laravel\Php\StmtKind;
 use GitHubNext\Projections\Laravel\Php\SyntaxException;
 use GitHubNext\Projections\Laravel\Schema\Files;
+use GitHubNext\Projections\Laravel\Str;
 
 require_once __DIR__ . '/Requests.php';
 
@@ -28,6 +29,27 @@ final class SchemaTest
         Assert::same('0001_01_01_000000_create_users_table', Files::migrationName('database/migrations/0001_01_01_000000_create_users_table.php'));
         Assert::same('pgsql', Files::defaultConnection("<?php\nreturn [\n  'default' => env('DB_CONNECTION', 'pgsql'),\n];\n"));
         Assert::same('sqlite', Files::defaultConnection("<?php return ['default' => 'sqlite'];"));
+    }
+
+    /** `Str::singular`, which names a resource's parameter (`photos` is `{photo}`), as Laravel's does. */
+    public function testSingularsAreLaravels(): void
+    {
+        $words = [
+            'photos' => 'photo',
+            'people' => 'person',
+            'categories' => 'category',
+            'statuses' => 'status',
+            'mice' => 'mouse',
+            'data' => 'datum',
+            'children' => 'child',
+            'series' => 'series',
+            'Photos' => 'Photo',
+            'buses' => 'bus',
+            'vertices' => 'vertex',
+            'oxen' => 'ox',
+            'wives' => 'wife',
+        ];
+        Assert::same($words, array_map(Str::singular(...), array_combine(array_keys($words), array_keys($words))));
     }
 
     public function testReadsAMigrationsCallsAndTheirLiterals(): void

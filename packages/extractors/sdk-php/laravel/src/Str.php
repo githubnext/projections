@@ -7,11 +7,12 @@ namespace GitHubNext\Projections\Laravel;
 use GitHubNext\Projections\Laravel\Php\Parser;
 
 /**
- * Laravel's `Str` helpers the schema's names are made with: English plurals, as `Str::plural` gives them (Doctrine
- * Inflector's rules, which agree with ActiveSupport's for the words tables are named with), snake case, and the table
- * and foreign key an Eloquent model has by default.
+ * Laravel's `Str` helpers the schema's and routes' names are made with: English plurals and singulars, as `Str::plural`
+ * and `Str::singular` give them (Doctrine Inflector's rules, which agree with ActiveSupport's for the words tables and
+ * resources are named with), snake case, and the table and foreign key an Eloquent model has by default.
  *
- * The plural rules are ActiveSupport's (`activesupport/lib/active_support/inflections.rb`), used under its license:
+ * The plural and singular rules are ActiveSupport's (`activesupport/lib/active_support/inflections.rb`), used under its
+ * license:
  *
  * Copyright (c) 2005-2022 David Heinemeier Hansson
  *
@@ -55,6 +56,37 @@ final class Str
         ['(quiz)$', '${1}zes'],
     ];
 
+    /** The singular rules, oldest first: each pattern, matched without case, and its replacement. */
+    private const array SINGULARS = [
+        ['s$', ''],
+        ['(ss)$', '${1}'],
+        ['(n)ews$', '${1}ews'],
+        ['([ti])a$', '${1}um'],
+        ['((a)naly|(b)a|(d)iagno|(p)arenthe|(p)rogno|(s)ynop|(t)he)(sis|ses)$', '${1}sis'],
+        ['(^analy)(sis|ses)$', '${1}sis'],
+        ['([^f])ves$', '${1}fe'],
+        ['(hive)s$', '${1}'],
+        ['(tive)s$', '${1}'],
+        ['([lr])ves$', '${1}f'],
+        ['([^aeiouy]|qu)ies$', '${1}y'],
+        ['(s)eries$', '${1}eries'],
+        ['(m)ovies$', '${1}ovie'],
+        ['(x|ch|ss|sh)es$', '${1}'],
+        ['^(m|l)ice$', '${1}ouse'],
+        ['(bus)(es)?$', '${1}'],
+        ['(o)es$', '${1}'],
+        ['(shoe)s$', '${1}'],
+        ['(cris|test)(is|es)$', '${1}is'],
+        ['^(a)x[ie]s$', '${1}xis'],
+        ['(octop|vir)(us|i)$', '${1}us'],
+        ['(alias|status)(es)?$', '${1}'],
+        ['^(ox)en', '${1}'],
+        ['(vert|ind)ices$', '${1}ex'],
+        ['(matr)ices$', '${1}ix'],
+        ['(quiz)zes$', '${1}'],
+        ['(database)s$', '${1}'],
+    ];
+
     /** Words whose plural is irregular: each singular and its plural. */
     private const array IRREGULARS = [
         ['person', 'people'],
@@ -71,21 +103,21 @@ final class Str
     /** @var list<array{string, string}>|null The plural rules, newest last, as PCRE patterns and their replacements. */
     private static ?array $plurals = null;
 
+    /** @var list<array{string, string}>|null The singular rules, newest last, as PCRE patterns and their replacements. */
+    private static ?array $singulars = null;
+
     private function __construct() {}
 
     /** `Str::plural($word)`: `user` is `users`, `category` `categories`. */
     public static function plural(string $word): string
     {
-        if ($word === '' || self::uncountable($word)) {
-            return $word;
-        }
-        foreach (array_reverse(self::$plurals ??= self::rules()) as [$pattern, $replacement]) {
-            if (preg_match($pattern, $word) === 1) {
-                return (string) preg_replace($pattern, $replacement, $word, 1);
-            }
-        }
+        return self::inflected($word, self::$plurals ??= self::rules(self::PLURALS, true));
+    }
 
-        return $word;
+    /** `Str::singular($word)`: `photos` is `photo`, `people` `person`, `categories` `category`. */
+    public static function singular(string $word): string
+    {
+        return self::inflected($word, self::$singulars ??= self::rules(self::SINGULARS, false));
     }
 
     /** `Str::snake($value)`: `BlogPost` is `blog_post`; a capital after any character starts a word. */
@@ -150,23 +182,46 @@ final class Str
     }
 
     /**
-     * The plural rules, oldest first: the defaults, then each irregular word's, as ActiveSupport's `irregular` adds
-     * them.
+     * `word` inflected by the first of `rules`, newest first, that matches it; an uncountable word is itself.
+     *
+     * @param list<array{string, string}> $rules
+     */
+    private static function inflected(string $word, array $rules): string
+    {
+        if ($word === '' || self::uncountable($word)) {
+            return $word;
+        }
+        foreach (array_reverse($rules) as [$pattern, $replacement]) {
+            if (preg_match($pattern, $word) === 1) {
+                return (string) preg_replace($pattern, $replacement, $word, 1);
+            }
+        }
+
+        return $word;
+    }
+
+    /**
+     * The plural (`toPlural`) or singular rules, oldest first: the defaults, then each irregular word's, as
+     * ActiveSupport's `irregular` adds them.
+     *
+     * @param list<array{string, string}> $defaults
      *
      * @return list<array{string, string}>
      */
-    private static function rules(): array
+    private static function rules(array $defaults, bool $toPlural): array
     {
-        $rules = array_map(static fn (array $rule): array => [self::pattern($rule[0]), $rule[1]], self::PLURALS);
+        $rules = array_map(static fn (array $rule): array => [self::pattern($rule[0]), $rule[1]], $defaults);
         foreach (self::IRREGULARS as [$singular, $plural]) {
             [$s0, $sRest] = self::splitFirst($singular);
             [$p0, $pRest] = self::splitFirst($plural);
             if (strcasecmp($s0, $p0) === 0) {
-                $rules[] = [self::pattern('(' . preg_quote($s0, '/') . ')' . preg_quote($sRest, '/') . '$'), '${1}' . $pRest];
-                $rules[] = [self::pattern('(' . preg_quote($p0, '/') . ')' . preg_quote($pRest, '/') . '$'), '${1}' . $pRest];
+                $rest = $toPlural ? $pRest : $sRest;
+                $rules[] = [self::pattern('(' . preg_quote($s0, '/') . ')' . preg_quote($sRest, '/') . '$'), '${1}' . $rest];
+                $rules[] = [self::pattern('(' . preg_quote($p0, '/') . ')' . preg_quote($pRest, '/') . '$'), '${1}' . $rest];
             } else {
-                $rules[] = [self::pattern(preg_quote($s0 . $sRest, '/') . '$'), $plural];
-                $rules[] = [self::pattern(preg_quote($p0 . $pRest, '/') . '$'), $plural];
+                $whole = $toPlural ? $plural : $singular;
+                $rules[] = [self::pattern(preg_quote($s0 . $sRest, '/') . '$'), $whole];
+                $rules[] = [self::pattern(preg_quote($p0 . $pRest, '/') . '$'), $whole];
             }
         }
 

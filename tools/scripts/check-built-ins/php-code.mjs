@@ -40,8 +40,8 @@ export function phpCode(source) {
       code += source[at] + blank(source.slice(at + 1, end - 1)) + source.slice(Math.max(at + 1, end - 1), end)
       at = end
     } else if (heredoc) {
-      const closing = new RegExp(`\\n[ \\t]*${heredoc[2]}\\b`, 'u').exec(source.slice(heredocOpening.lastIndex - 1))
-      const end = closing ? heredocOpening.lastIndex - 1 + closing.index + closing[0].length : source.length
+      const label = new RegExp(`\\n[ \\t]*${heredoc[2]}\\b`, 'u').exec(source.slice(heredocOpening.lastIndex - 1))
+      const end = label ? heredocOpening.lastIndex - 1 + label.index + label[0].length : source.length
       code += blank(source.slice(at, end))
       at = end
     } else {
@@ -73,17 +73,50 @@ function topLevel(code) {
  */
 export function phpUses(code) {
   const found = []
-  for (const [, kind, prefix, group, single] of topLevel(code).matchAll(
-    /(?<=^|;|\})\s*use\s+(?:(function|const)\s+)?(?:([\w\\]+)\\\{([^}]*)\}|([^;{]+))\s*;/gmu,
-  )) {
-    const parts = group === undefined ? [single] : group.split(',').map(part => `${prefix}\\${part.trim()}`)
-    for (const part of parts.filter(part => part.trim() && !part.endsWith('\\'))) {
-      const [name, alias] = part.trim().split(/\s+as\s+/u)
+  for (const statement of topLevelUses(code)) {
+    let rest = statement.slice('use'.length).trim()
+    // A closure's `use ($x)` imports nothing.
+    if (rest.startsWith('(')) continue
+    let kind = 'class'
+    for (const keyword of ['function ', 'const ']) {
+      if (rest.startsWith(keyword)) {
+        kind = keyword.trim()
+        rest = rest.slice(keyword.length).trim()
+      }
+    }
+    const open = rest.indexOf('{')
+    const close = rest.lastIndexOf('}')
+    const parts =
+      open < 0
+        ? [rest]
+        : rest
+            .slice(open + 1, close < 0 ? undefined : close)
+            .split(',')
+            .map(part => `${rest.slice(0, open)}${part.trim()}`)
+    for (const part of parts.map(text => text.trim()).filter(text => text && !text.endsWith('\\'))) {
+      const [name, alias] = part.split(' as ').map(text => text.trim())
       const qualified = name.replace(/^\\/u, '')
-      found.push({name: qualified, local: alias ?? qualified.split('\\').pop(), kind: kind ?? 'class'})
+      found.push({name: qualified, local: alias ?? qualified.split('\\').pop(), kind})
     }
   }
   return found
+}
+
+/** The `use` statements of `code` outside any braces, each from its `use` to its `;`, braces and all. */
+function topLevelUses(code) {
+  const statements = []
+  let depth = 0
+  for (let at = 0; at < code.length; at++) {
+    if (code[at] === '{') depth++
+    else if (code[at] === '}') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && /^use\s/u.test(code.slice(at, at + 4)) && !/[\w$\\]/u.test(code[at - 1] ?? '')) {
+      const end = code.indexOf(';', at)
+      const stop = end < 0 ? code.length : end
+      statements.push(code.slice(at, stop))
+      at = stop
+    }
+  }
+  return statements
 }
 
 /**
@@ -94,7 +127,11 @@ export function phpRequires(source, code) {
   return [...code.matchAll(/(?<![\w$])(?:require|include)(?:_once)?\b([^;]*);/gu)].map(found => {
     const start = found.index + found[0].length - found[1].length - 1
     const written = source.slice(start, start + found[1].length)
-    return /^\s*\(?\s*__DIR__\s*\.\s*(['"])([^'"]*)\1\s*\)?\s*$/u.exec(written)?.[2]
+    const path = written
+      .trim()
+      .replace(/^\((?<inner>.*)\)$/su, '$<inner>')
+      .trim()
+    return /^__DIR__ *\. *(['"])([^'"]*)\1$/u.exec(path)?.[2]
   })
 }
 
@@ -112,7 +149,7 @@ export function phpTypes(code) {
 }
 
 /** A function or method declaration: its modifiers and name. */
-const functionDeclaration = /((?:(?:public|protected|private|static|final|abstract)\s+)*)function\s+&?\s*([A-Za-z_]\w*)\s*\(/gu
+const functionDeclaration = /((?:(?:public|protected|private|static|final|abstract)\s+)*)function\s+(?:&\s*)?([A-Za-z_]\w*)\s*\(/gu
 
 /** The functions and methods `code` declares: `{name, modifiers, body, text}`, `text` its signature and body together. */
 export function phpFunctions(code) {
@@ -121,7 +158,12 @@ export function phpFunctions(code) {
     let at = closing(code, parameters)
     while (at < code.length && code[at] !== '{' && code[at] !== ';') at++
     const end = code[at] === '{' ? closing(code, at) : at
-    return {name: found[2], modifiers: found[1].trim().split(/\s+/u).filter(Boolean), body: code.slice(at, end), text: code.slice(found.index, end)}
+    return {
+      name: found[2],
+      modifiers: found[1].trim().split(/\s+/u).filter(Boolean),
+      body: code.slice(at, end),
+      text: code.slice(found.index, end),
+    }
   })
 }
 

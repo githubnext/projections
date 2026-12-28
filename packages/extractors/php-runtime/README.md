@@ -26,9 +26,9 @@ projections_extractor_php_runtime::run(cx, &PROGRAM)
 ```
 
 `run` runs the program with the machine's PHP, without php.ini
-(`php -n -d memory_limit=-1`), so only PHP's built-in extensions load and nothing
-a machine's configuration enables writes to its output, with the request on
-stdin and the revision's files listed for it. The environment is the
+(`php -n -d memory_limit=-1`), so only PHP's built-in extensions load and
+nothing a machine's configuration enables writes to its output, with the request
+on stdin and the revision's files listed for it. The environment is the
 extractor's, with the variables the definition grants. Its warnings are the
 extractor's, a failure it reports is the extractor's failure, in its words, and
 its extraction is read again here, so its numbers are written as a Rust built-in

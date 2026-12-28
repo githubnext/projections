@@ -46,7 +46,11 @@ const testCases = functions => functions.filter(found => found.name.startsWith('
  * by the name a `use` gives its type, or fully qualified.
  */
 function usesComposition(repo, code, library, composition) {
-  const functions = phpFunctions(code)
+  // A method calls another of its class as `self::other()`, `static::other()` or `$this->other()`: bare, as reachable reads them.
+  const functions = phpFunctions(code).map(found => ({
+    ...found,
+    body: found.body.replaceAll(/(?:\b(?:self|static)\s*::|\$this\s*->)\s*\b/gu, ' '),
+  }))
   const live = reachable(functions, testCases(functions), phpShadows)
   const [type, member] = composition.replace(/\(\)$/u, '').split('::').slice(-2)
   if (!member) return false
@@ -76,7 +80,9 @@ export const php = {
     const problems = []
     const directory = packageOf(repo, library)
     if (!directory || directory === phpSdk) {
-      problems.push(`${library} isn't in a Composer package of its own beside the PHP SDK (${phpSdk}), which publishes the built-ins' libraries`)
+      problems.push(
+        `${library} isn't in a Composer package of its own beside the PHP SDK (${phpSdk}), which publishes the built-ins' libraries`,
+      )
     } else if (repo.read(`${directory}/README.md`) === undefined) {
       problems.push(`${directory} has no README.md: a public library says what it offers`)
     }
@@ -102,7 +108,9 @@ export const php = {
       .map(found => `${file} imports ${found.name}, which is neither its library nor public API`)
     for (const path of phpRequires(source, code)) {
       if (!path?.endsWith('/autoload.php')) {
-        problems.push(`${file} requires ${path ?? 'a path that is no literal'}: an entry loads only the SDK's and its libraries' autoload.php`)
+        problems.push(
+          `${file} requires ${path ?? 'a path that is no literal'}: an entry loads only the SDK's and its libraries' autoload.php`,
+        )
       }
     }
     for (const type of phpTypes(code)) problems.push(`${file} declares ${type.kind} ${type.name}: private code of the entry`)
@@ -132,10 +140,11 @@ export const php = {
       const code = phpCode(repo.read(file) ?? '')
       names.push(...[...code.matchAll(phpConstant)].map(([, constant]) => constant))
       for (const found of phpFunctions(code)) {
-        const factory = found.modifiers.includes('public') && found.modifiers.includes('static') && /\)\s*:\s*\\?(?:[\w\\]+\\)?Stage\b/u.test(found.text)
+        const factory =
+          found.modifiers.includes('public') && found.modifiers.includes('static') && /\)\s*:\s*\\?(?:[\w\\]+\\)?Stage\b/u.test(found.text)
         if (factory) for (const [used] of found.body.matchAll(/\bSTAGE_[A-Z0-9_]+/gu)) built.add(used)
       }
-      if (/(?:^|\/)(?:\w*Options)\.php$/u.test(file)) continue
+      if (/(?:^|\/)\w*Options\.php$/u.test(file)) continue
       const entries = phpFunctions(code)
         .filter(found => found.name === 'run')
         .map(found => [code.indexOf(found.text), code.indexOf(found.text) + found.text.length])

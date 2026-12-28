@@ -133,10 +133,11 @@ ecosystem's language, on its SDK, including those that read source statically
 and need nothing today. From the release that moves one, it needs that
 ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
 1.24 or newer for `go-orm-schema`, PHP 8.3 or newer for `php-public-api`, a JDK
-17 or newer for `jpa-schema` and Node.js for `prisma-schema`. Projections assumes the runtime is already there,
-on CI machines and dev boxes, and never installs it. A moved built-in that still
-only reads files still needs no `--trust`. It's a deliberate trade: a team
-customizes the extractor in the language it already writes
+17 or newer for `jpa-schema` and Node.js for `prisma-schema`. Projections
+assumes the runtime is already there, on CI machines and dev boxes, and never
+installs it. A moved built-in that still only reads files still needs no
+`--trust`. It's a deliberate trade: a team customizes the extractor in the
+language it already writes
 ([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 The table below says what each needs in this release.
 
@@ -154,7 +155,7 @@ The table below says what each needs in this release.
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
-| `php-public-api` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program with its built-in extensions alone (`php -n`), except at a revision without the package's `composer.json`: it reads the sources as text and never runs them, so it needs no `--trust`. On macOS and Windows it reads the working tree from a copy with no links in it ([PHP public API](php-public-api/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `php-public-api` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program (`php -n`), except at a revision without `composer.json`. It reads the sources as text, so it needs no `--trust`; on macOS and Windows from a copy with no links in it ([PHP public API](php-public-api/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
 | `python-public-api` | Python 3.9 or newer, only its standard library: it parses the sources with `ast` and never imports them ([Python public API](python-public-api/README.md)) |

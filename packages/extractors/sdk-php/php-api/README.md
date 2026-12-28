@@ -42,9 +42,9 @@ package's code is needed.
   `autoload-dev`'s paths and directories that ship no code (`vendor`, `tests`,
   `Tests`, `test`, `node_modules`, hidden ones), as `sources`, and the
   directories they are in (`sourceRoots`). `projections explore` applies the
-  same rules in Rust ([`php-api`](../../php-api/README.md)), and a test runs both
-  over the same layouts. `JsonReader` reads the manifest strictly, saying where
-  one that isn't JSON goes wrong.
+  same rules in Rust ([`php-api`](../../php-api/README.md)), and a test runs
+  both over the same layouts. `JsonReader` reads the manifest strictly, saying
+  where one that isn't JSON goes wrong.
 - `Parse\Lexer` splits a file into tokens: inline HTML skipped, comments dropped
   but the doc comment before a token kept on it, strings, heredocs and nowdocs
   whole, qualified names as one token. A file that isn't UTF-8 is read with each
@@ -69,18 +69,18 @@ the entities, relationships and metadata the last stage writes. Each stage is
 made by its factory, given its part of `Options`, the definition's inputs read
 once (`Options::read`):
 
-| Stage                         | Factory                                      | What it does                                                            |
-| ----------------------------- | -------------------------------------------- | ----------------------------------------------------------------------- |
-| `php-public-api/manifest`     | `PublicApi::manifest($options->root)`        | Reads `composer.json` and the sources it autoloads                      |
-| `php-public-api/parse`        | `PublicApi::parse()`                         | Reads each source's declarations; one that can't be read is unresolved |
-| `php-public-api/declarations` | `PublicApi::declarations($options->namespaces)` | Writes the public declarations in the namespaces as `api/v0`          |
+| Stage                         | Factory                                         | What it does                                                           |
+| ----------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `php-public-api/manifest`     | `PublicApi::manifest($options->root)`           | Reads `composer.json` and the sources it autoloads                     |
+| `php-public-api/parse`        | `PublicApi::parse()`                            | Reads each source's declarations; one that can't be read is unresolved |
+| `php-public-api/declarations` | `PublicApi::declarations($options->namespaces)` | Writes the public declarations in the namespaces as `api/v0`           |
 
 A stage of your own between `parse` and `declarations` reads and changes
 `$api->parsed`. `Api::retain($keep)` keeps the declarations `$keep` accepts,
 given each one's `Declared` (its name, line, doc comment tags and attributes),
-and a class left out takes its members with it. `PublicApi::extract($request,
-$compose)` is the extraction as a function of the request, and
-`PublicApi::run($compose)` runs it as an extractor process.
+and a class left out takes its members with it.
+`PublicApi::extract($request, $compose)` is the extraction as a function of the
+request, and `PublicApi::run($compose)` runs it as an extractor process.
 
 ## Extending
 

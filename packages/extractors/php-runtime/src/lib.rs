@@ -95,14 +95,16 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
 /// `program`'s `main.php`, which loads the SDK and its libraries from beside it. An installed distribution keeps them in
 /// its helper directory, and a source checkout in `packages/extractors/sdk-php`.
 fn located(cx: &Context, program: &Program) -> Result<PathBuf> {
-    let extractors = cx.helper(
-        EXTRACTORS_ASSET,
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-php"),
-    )?;
+    let extractors = cx.helper(EXTRACTORS_ASSET, Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-php"))?;
     let main = extractors.join("cmd").join(program.id).join("main.php");
     let missing = [extractors.join("autoload.php"), main.clone()]
         .into_iter()
-        .chain(program.libraries.iter().map(|library| extractors.join(library).join("autoload.php")))
+        .chain(
+            program
+                .libraries
+                .iter()
+                .map(|library| extractors.join(library).join("autoload.php")),
+        )
         .find(|needed| !needed.exists());
     let Some(missing) = missing else {
         return Ok(main);

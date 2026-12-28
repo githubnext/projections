@@ -87,7 +87,9 @@ pub fn collect(cx: &Context) -> Result<Value> {
 fn without_manifest(cx: &Context) -> Result<bool> {
     let inputs = &cx.definition()["inputs"];
     let valid = |name: &str| inputs.get(name).is_none_or(|value| text(value, name).is_ok());
-    let namespaces = inputs.get("namespaces").is_none_or(|namespaces| namespaces.as_array().is_some_and(Vec::is_empty));
+    let namespaces = inputs
+        .get("namespaces")
+        .is_none_or(|namespaces| namespaces.as_array().is_some_and(Vec::is_empty));
     if !namespaces || !valid("root") {
         return Ok(false);
     }

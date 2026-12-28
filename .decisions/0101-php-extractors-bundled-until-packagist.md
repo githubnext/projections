@@ -50,12 +50,12 @@ links:
 ## Decision
 
 Until the PHP extractors' libraries publish to Packagist, the CLI keeps shipping
-`php-public-api`, `laravel-schema` and `laravel-routes` as each moves to PHP, one
-at a time (`php-public-api` first): each one's Rust crate then describes it and
-runs its PHP program (`packages/extractors/sdk-php/cmd/<id>/main.php`) with the
-machine's PHP 8.3 or newer, without php.ini (`php -n`), and the PHP SDK and its
-library, which the CLI embeds (`helpers/php-extractors`). This is a temporary
-exception to [0030](0030-bundled-extractors.md), as
+`php-public-api`, `laravel-schema` and `laravel-routes` as each moves to PHP,
+one at a time (`php-public-api` first): each one's Rust crate then describes it
+and runs its PHP program (`packages/extractors/sdk-php/cmd/<id>/main.php`) with
+the machine's PHP 8.3 or newer, without php.ini (`php -n`), and the PHP SDK and
+its library, which the CLI embeds (`helpers/php-extractors`). This is a
+temporary exception to [0030](0030-bundled-extractors.md), as
 [0061](0061-python-extractors-bundled-until-pypi.md) is for Python. It ends when
 the libraries publish to Packagist: then the extractors move out as packages a
 team requires ([0018](0018-integrations-as-extractors.md)), and the bridge is
@@ -64,10 +64,11 @@ deleted.
 `php-public-api`'s library is the Composer package
 `githubnext/projections-php-api`, the namespace `GitHubNext\Projections\PhpApi`,
 in `packages/extractors/sdk-php/php-api`. The Laravel built-ins' library is
-`githubnext/projections-laravel`, the namespace `GitHubNext\Projections\Laravel`,
-with `\Schema` for `laravel-schema` and `\Routes` for `laravel-routes`, in
-`packages/extractors/sdk-php/laravel`. Each lives beside the PHP SDK and depends
-on it and PHP alone ([0086](0086-php-sdk-bundled-extensions-alone.md)).
+`githubnext/projections-laravel`, the namespace
+`GitHubNext\Projections\Laravel`, with `\Schema` for `laravel-schema` and
+`\Routes` for `laravel-routes`, in `packages/extractors/sdk-php/laravel`. Each
+lives beside the PHP SDK and depends on it and PHP alone
+([0086](0086-php-sdk-bundled-extensions-alone.md)).
 
 ## Why
 
@@ -96,8 +97,8 @@ definition twice.
   from Git objects, read the revision directly.
 - Each Rust PHP-extractor library is removed in the release its PHP extractor
   ships. What `projections explore` applies before anything runs stays in Rust
-  (`php-api` keeps the Composer rules), and a test runs it and the library's copy
-  over the same layouts so the two never drift.
+  (`php-api` keeps the Composer rules), and a test runs it and the library's
+  copy over the same layouts so the two never drift.
 
 ## Rejected alternatives
 

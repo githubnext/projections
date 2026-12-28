@@ -31,11 +31,12 @@ It needs PHP 8.3 or newer on `PATH`, outside the repository, which runs its
 program with PHP's built-in extensions alone (`php -n`); it installs nothing,
 and needs no Composer, no `vendor` directory and no `--trust`, since it reads
 the source as text and runs none of it. A revision without the package's
-`composer.json` needs no PHP. Applications, such as a Laravel or Symfony site, aren't libraries
-that other code calls, so `projections explore` doesn't propose it for them. For
-Python use [`python-public-api`](python-public-api.md), for TypeScript use
-[`typescript-public-api`](typescript-public-api.md), and for the packages a PHP
-project depends on use [`composer-dependencies`](composer-dependencies.md).
+`composer.json` needs no PHP. Applications, such as a Laravel or Symfony site,
+aren't libraries that other code calls, so `projections explore` doesn't propose
+it for them. For Python use [`python-public-api`](python-public-api.md), for
+TypeScript use [`typescript-public-api`](typescript-public-api.md), and for the
+packages a PHP project depends on use
+[`composer-dependencies`](composer-dependencies.md).
 
 In a repository with several libraries, `projections explore` proposes the
 root's and at most eight below it, each with `inputs.root`. It proposes first
@@ -158,13 +159,12 @@ directories its `autoload` reads and `metadata.files` how many files it read.
 
 The built-in is composable: it is composed from the public PHP library
 [`githubnext/projections-php-api`](../../../packages/extractors/sdk-php/php-api/README.md).
-When your
-team marks API its compatibility promise doesn't cover in ways PHP doesn't (an
-attribute of its own such as `#[Experimental]`, a doc comment tag the built-in
-doesn't read), add the convention as a pass that reads each declaration's doc
-comment tags and attributes and leaves out what isn't API. You write this in a
-small PHP program, run as a custom extractor, without forking the built-in;
-every other declaration is the built-in's, under the same ID. See
+When your team marks API its compatibility promise doesn't cover in ways PHP
+doesn't (an attribute of its own such as `#[Experimental]`, a doc comment tag
+the built-in doesn't read), add the convention as a pass that reads each
+declaration's doc comment tags and attributes and leaves out what isn't API. You
+write this in a small PHP program, run as a custom extractor, without forking
+the built-in; every other declaration is the built-in's, under the same ID. See
 [Extending](../../../packages/extractors/php-public-api/README.md#extending).
 
 ## What a comparison shows

@@ -27,4 +27,3 @@ pub fn context(root: &Path, inputs: Value) -> Context {
         .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
         .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout))
 }
-

@@ -238,13 +238,13 @@ fn without_selection(cx: &Context) -> Result<Option<Value>> {
     }
     let files = cx.files()?;
     for selection in &selections {
-        if selection_exists(cx, &files, selection) != Some(false) {
+        if selection_exists(cx, files, selection) != Some(false) {
             return Ok(None);
         }
     }
     for selection in &selections {
         if selection.contains(['*', '?']) {
-            cx.subject_matches(selection, &files)?;
+            cx.subject_matches(selection, files)?;
         } else {
             cx.subject_exists(selection)?;
         }

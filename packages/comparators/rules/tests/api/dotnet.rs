@@ -278,3 +278,158 @@ fn attributes_accessors_and_constraints() {
     assert_eq!(rules, ["CP0021"]);
     assert_eq!(reason, "Type parameter `T` gained the constraint `new()`");
 }
+
+/// A method `name` of `parent` returning `System.Span<int>`, whose `parameters` print as `printed`, with `facts`. It
+/// records its `scoped` parameters as `native.scoped` when `scoped` is given; an older extraction doesn't.
+fn spanning(name: &str, parent: &str, printed: &str, parameters: Value, scoped: Option<Value>, facts: Value) -> Value {
+    let mut contract = with(
+        json!({"declaration": "method", "term": "method", "signatures": signature("System.Span<int>", parameters)}),
+        facts,
+    );
+    if let Some(scoped) = scoped {
+        let native = contract.as_object_mut().unwrap().entry("native").or_insert(json!({}));
+        native["scoped"] = scoped;
+    }
+    let id = format!("M:{}.{name}", &parent[2..]);
+    member(
+        &id,
+        parent,
+        "method",
+        &format!("public System.Span<int> {}.{name}({printed})", &parent[2..]),
+        contract,
+    )
+}
+
+/// An `int` parameter passed by `ref`.
+fn by_ref(name: &str) -> Value {
+    with(int(name, false), json!({"passing": "ref"}))
+}
+
+#[test]
+fn scoped_parameters_bind_callers_and_implementers() {
+    let interface = |id| class(id, json!({"declaration": "interface", "term": "interface", "abstract": true}));
+    let virtual_ = json!({"native": {"virtual": true}});
+    let abstract_ = json!({"abstract": true});
+    // After a comma inside a type and before another parameter, and after a generic method's own list.
+    let generic_parameters = json!([by_ref("x"), int("y", false)]);
+    let pair_parameters = json!([
+        {"name": "t", "type": {"text": "(int a, int b)"}, "optional": false, "variadic": false},
+        {"name": "d", "type": {"text": "System.Collections.Generic.Dictionary<int, string>"}, "optional": false,
+            "variadic": false, "passing": "ref"},
+    ]);
+    let comparison = pair(
+        vec![
+            class("T:S", json!({})),
+            class("T:Base", json!({})),
+            interface("T:IMaker"),
+            spanning(
+                "Make",
+                "T:S",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                json!({}),
+            ),
+            // An older extraction: the fact is missing, the signature still says `scoped`.
+            spanning("Older", "T:S", "scoped ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning("Take", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning("Make", "T:Base", "ref int x", json!([by_ref("x")]), None, virtual_.clone()),
+            spanning("Make", "T:IMaker", "ref int x", json!([by_ref("x")]), None, abstract_.clone()),
+            spanning("Kept", "T:S", "scoped ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning("Plain", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning(
+                "Generic<A, B>",
+                "T:S",
+                "scoped ref int x, int y",
+                generic_parameters.clone(),
+                None,
+                json!({}),
+            ),
+            spanning(
+                "Pair",
+                "T:S",
+                "(int a, int b) t, scoped ref System.Collections.Generic.Dictionary<int, string> d",
+                pair_parameters.clone(),
+                None,
+                json!({}),
+            ),
+        ],
+        vec![
+            class("T:S", json!({})),
+            class("T:Base", json!({})),
+            interface("T:IMaker"),
+            spanning("Make", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning("Older", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning(
+                "Take",
+                "T:S",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                json!({}),
+            ),
+            spanning(
+                "Make",
+                "T:Base",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                virtual_,
+            ),
+            spanning(
+                "Make",
+                "T:IMaker",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                abstract_,
+            ),
+            spanning(
+                "Kept",
+                "T:S",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                json!({}),
+            ),
+            spanning("Plain", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning(
+                "Generic<A, B>",
+                "T:S",
+                "scoped ref int x, int y",
+                generic_parameters,
+                Some(json!(["x"])),
+                json!({}),
+            ),
+            spanning(
+                "Pair",
+                "T:S",
+                "(int a, int b) t, scoped ref System.Collections.Generic.Dictionary<int, string> d",
+                pair_parameters,
+                Some(json!(["d"])),
+                json!({}),
+            ),
+        ],
+    );
+    for removed in ["M:S.Make", "M:S.Older"] {
+        let (level, rules, reason) = verdict(&comparison, removed);
+        assert_eq!((level.as_str(), rules), ("breaking", vec!["scoped".to_owned()]), "{removed}");
+        assert!(reason.starts_with("Parameter `x` is no longer `scoped`"), "{reason}");
+        assert_eq!(kinds(&comparison, removed), ["source"]);
+    }
+    assert_eq!(
+        verdict(&comparison, "M:S.Take"),
+        ("compatible".into(), vec!["scoped".into()], "Parameter `x` became `scoped`".into())
+    );
+    for implemented in ["M:Base.Make", "M:IMaker.Make"] {
+        let (level, rules, _) = verdict(&comparison, implemented);
+        assert_eq!((level.as_str(), rules), ("breaking", vec!["scoped".to_owned()]), "{implemented}");
+        assert_eq!(kinds(&comparison, implemented), ["source"]);
+    }
+    // An older extraction beside a newer one, of the same declarations: nothing changed.
+    for kept in ["M:S.Kept", "M:S.Pair", "M:S.Generic<A, B>"] {
+        let (level, rules, _) = verdict(&comparison, kept);
+        assert_eq!((level.as_str(), rules), ("compatible", vec!["scoped".to_owned()]), "{kept}");
+    }
+    assert!(comparison["metadata"]["compatibility"]["changes"]["M:S.Plain"].is_null());
+}

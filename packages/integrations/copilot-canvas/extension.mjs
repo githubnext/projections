@@ -180,7 +180,10 @@ async function call({cwd, root}, name, input, themes) {
     try {
       const out = join(directory, 'view.png')
       const keys = ['projection', 'before', 'after', 'mode', 'progress', 'width', 'height', 'viewer']
-      const {colorMode, theme} = screenshotLook(input, themes)
+      // Started outside any repository, `projections mcp` named no themes; the project the action names has them.
+      let names = themes
+      if (!names.length && typeof input.theme === 'string') names = (await describe(cwd)).themes
+      const {colorMode, theme} = screenshotLook(input, names)
       // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
       // `--theme`; such a CLI draws in no theme but its own, so a screenshot asking for one fails rather than drawing
       // without it.

@@ -559,7 +559,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
             theme_names: true,
-            screenshot_themes: true,
+            screenshot_color_mode: true,
         },
     )?;
     // A named viewer's page is the server's URL with its name.

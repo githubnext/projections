@@ -305,6 +305,7 @@ test("a small changed file's ring never touches its fill: a pixel of ground part
       ink: 'text',
       muted: {fill: probe, ink: {color: '#000000', ratio: 1, shifted: false}},
       statusOnFill: false,
+      iconSize: undefined,
     }
   })
   const circles = renderToStaticMarkup(createElement(Circles, {drawn, selectedId: null, arcIds: new Map(), font: 12}))
@@ -455,6 +456,164 @@ test("a file's icon alone lies on its uncovered fill, and a folder's status clea
   }
   expect(small.size, 'files drawn at r 5 to 12 px').toBeGreaterThan(0)
   expect(crossing).toEqual([])
+})
+
+/**
+ * A file's icon alone is centered on its circle by its glyph's own ink, not its icon cell: the ink's box, read from the
+ * glyph image the icon masks with, centered on the circle across, and on an unnamed file, where the icon is all it
+ * shows, down too. Within a tenth of a pixel: an icon set on whole units, as the kit sets one by default, sits about
+ * half a pixel up and left. At several widths, so the packing's scale and every circle's place vary.
+ */
+/**
+ * A file's icon alone never crosses its change ring: its whole box lies on the fill the ring and its gap leave, shrunk to
+ * fit (from the label size down to the kit's smallest icon) where the whole icon doesn't, and it is drawn in its label's
+ * ink there, never its change's hue, a removed file's fading ghost's included. In every scenario, at several widths.
+ */
+test("a file's icon alone lies inside its ring, in its label's ink, shrunk to fit", async ({page}) => {
+  test.setTimeout(180_000)
+  const problems: string[] = []
+  const sizes = new Set<number>()
+  let icons = 0
+  for (const scenario of [
+    'file-packing/sample-app',
+    'file-packing/sample-app-lines',
+    'file-packing/settings-map',
+    'file-packing/opensource-tree',
+  ]) {
+    const stage = await openStage(page, harnessInspector(), {scenario, progress: 1, comparisonMode: 'diff'})
+    for (const width of [320, 390, 800, 1280]) {
+      await stage.setWidth(width)
+      await stage.measure('settle')
+      const measured = await stage.frame.locator('.pk').evaluate(root => {
+        const hues = new Set(
+          ['--green', '--red', '--amber', '--violet'].map(variable => {
+            const probe = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+            probe.style.setProperty('fill', `var(${variable})`)
+            root.querySelector('svg')?.append(probe)
+            const fill = getComputedStyle(probe).fill
+            probe.remove()
+            return fill
+          }),
+        )
+        return [...root.querySelectorAll('.fp-labels > :not([data-folder]) .fp-glyph')].flatMap(glyph => {
+          const id = glyph.closest('[data-label-for]')?.getAttribute('data-label-for') ?? ''
+          const node = root.querySelector(`.fp-node[data-entity-id="${CSS.escape(id)}"]:not(.fp-folder)`)
+          const surface = node?.querySelector(':scope > .fp-surface')
+          const ring = node?.querySelector(':scope > .fp-emphasis')
+          const gap = node?.querySelector(':scope > .fp-gap')
+          const rect = glyph.querySelector('.pk-svg-icon rect')
+          const part = glyph.querySelector('.pk-status-part')
+          if (!surface || !ring || !rect || !part) return []
+          const circle = surface.getBoundingClientRect()
+          const [cx, cy] = [circle.left + circle.width / 2, circle.top + circle.height / 2]
+          const scale = circle.width / 2 / Number(surface.getAttribute('r'))
+          const ringInner = (Number(ring.getAttribute('r')) - Number.parseFloat(getComputedStyle(ring).strokeWidth) / 2) * scale
+          const fill = gap ? (Number(gap.getAttribute('r')) - Number(gap.getAttribute('stroke-width')) / 2) * scale : ringInner
+          const box = rect.getBoundingClientRect()
+          const reach = Math.max(
+            ...[
+              [box.left, box.top],
+              [box.right, box.top],
+              [box.left, box.bottom],
+              [box.right, box.bottom],
+            ].map(([x, y]) => Math.hypot((x ?? 0) - cx, (y ?? 0) - cy)),
+          )
+          const painted = getComputedStyle(part).fill
+          return [{id, reach, fill, ringInner, size: box.width / scale, painted, ink: getComputedStyle(glyph).fill, hue: hues.has(painted)}]
+        })
+      })
+      for (const icon of measured) {
+        icons++
+        sizes.add(Math.round(icon.size * 4) / 4)
+        const where = `${scenario} at ${width} px: ${icon.id}`
+        if (icon.reach > icon.ringInner + 0.05) {
+          problems.push(`${where}: its icon crosses its ring by ${(icon.reach - icon.ringInner).toFixed(2)} px`)
+        } else if (icon.reach > icon.fill + 0.05) {
+          problems.push(`${where}: its icon reaches ${(icon.reach - icon.fill).toFixed(2)} px past its fill`)
+        }
+        if (icon.hue || icon.painted !== icon.ink) {
+          problems.push(`${where}: its icon is painted ${icon.painted}, not its label's ink ${icon.ink}`)
+        }
+      }
+    }
+  }
+  expect(problems).toEqual([])
+  expect(icons, 'icons drawn alone').toBeGreaterThan(10)
+  expect(
+    [...sizes].some(size => size < 11),
+    `some icon shrunk to fit (sizes drawn: ${[...sizes].join(', ')})`,
+  ).toBe(true)
+})
+
+test("a file's icon alone is centered on its circle by its glyph's ink, at every size", async ({page}) => {
+  test.setTimeout(120_000)
+  // CSS px.
+  const centered = 0.1
+  const off: string[] = []
+  const measured = new Set<string>()
+  for (const scenario of ['file-packing/sample-app', 'file-packing/sample-app-lines', 'file-packing/settings-map']) {
+    const stage = await openStage(page, harnessInspector(), {scenario, progress: 1, comparisonMode: 'diff'})
+    for (const width of [320, 390, 800, 1280]) {
+      await stage.setWidth(width)
+      await stage.measure('settle')
+      const icons = await stage.frame.locator('.pk').evaluate(async root => {
+        // The box a glyph image's ink takes in a square `side` pixels wide, as fractions of the square.
+        const inkBox = async (href: string) => {
+          const side = 512
+          const image = new Image()
+          image.src = href
+          await image.decode()
+          const canvas = document.createElement('canvas')
+          canvas.width = side
+          canvas.height = side
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('no 2D canvas to read the glyph from')
+          context.drawImage(image, 0, 0, side, side)
+          const {data} = context.getImageData(0, 0, side, side)
+          let [left, top, right, bottom] = [side, side, -1, -1]
+          for (let y = 0; y < side; y++) {
+            for (let x = 0; x < side; x++) {
+              if ((data[(y * side + x) * 4 + 3] ?? 0) < 128) continue
+              left = Math.min(left, x)
+              right = Math.max(right, x + 1)
+              top = Math.min(top, y)
+              bottom = Math.max(bottom, y + 1)
+            }
+          }
+          return {left: left / side, right: right / side, top: top / side, bottom: bottom / side}
+        }
+        const found = []
+        for (const rect of root.querySelectorAll('.fp-labels .fp-glyph .pk-svg-icon rect')) {
+          const label = rect.closest('[data-label-for]')
+          const id = label?.getAttribute('data-label-for') ?? ''
+          const node = root.querySelector(`.fp-node[data-entity-id="${CSS.escape(id)}"]:not(.fp-folder) > .fp-surface`)
+          const mask = /url\(#([^)]+)\)/u.exec(rect.getAttribute('mask') ?? '')?.[1]
+          const images = mask ? [...(document.getElementById(mask)?.querySelectorAll('image') ?? [])] : []
+          const glyph = images.at(-1)?.getAttribute('href')
+          if (!node || !glyph) continue
+          const cell = rect.getBoundingClientRect()
+          const ink = await inkBox(glyph)
+          const circle = node.getBoundingClientRect()
+          found.push({
+            id,
+            named: label?.querySelector('.fp-label') !== null,
+            dx: cell.left + ((ink.left + ink.right) / 2) * cell.width - (circle.left + circle.width / 2),
+            dy: cell.top + ((ink.top + ink.bottom) / 2) * cell.height - (circle.top + circle.height / 2),
+            radius: circle.width / 2,
+          })
+        }
+        return found
+      })
+      for (const {id, named, dx, dy, radius: drawn} of icons) {
+        measured.add(`${scenario}:${id}`)
+        const where = `${scenario} at ${width} px: ${id} (r ${drawn.toFixed(1)})`
+        if (Math.abs(dx) > centered) off.push(`${where}: its icon's ink is ${dx.toFixed(2)} px off center across`)
+        if (!named && Math.abs(dy) > centered) off.push(`${where}: its icon's ink is ${dy.toFixed(2)} px off center down`)
+      }
+    }
+  }
+  expect(measured.size, 'files drawn with their icon alone').toBeGreaterThan(3)
+  expect(off).toEqual([])
 })
 
 test("a settings map's change marks, flags' included, are never a filled badge", async ({page}) => {

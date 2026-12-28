@@ -7,6 +7,8 @@ import {table, tagVersion} from '../src/lib/release.ts'
 import {setReleaseVersion} from '../src/lib/release-bump.ts'
 import {versionProblems} from '../src/lib/release-check.ts'
 import {versionReport} from '../src/commands/version.ts'
+import {UsageError} from '../src/commands/work/change-set.ts'
+import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 
@@ -44,6 +46,9 @@ function repository(): string {
     'packages/py-shop/pyproject.toml': '[project]\nname = "x-shop"\nversion = "0.1.0"\n',
     '.sdks/dotnet.yaml': 'language: dotnet\nmanifest: packages/cs/Directory.Build.props\n',
     'packages/cs/Directory.Build.props': '<Project>\n  <PropertyGroup>\n    <Version>0.1.0</Version>\n  </PropertyGroup>\n</Project>\n',
+    '.sdks/elixir.yaml': 'language: elixir\nmanifest: packages/ex/mix.exs\n',
+    'packages/ex/mix.exs':
+      'defmodule X.MixProject do\n  use Mix.Project\n\n  @version "0.1.0"\n\n  def project, do: [version: @version]\nend\n',
     '.sdks/java.yaml': 'language: java\nroot: packages/java\nmanifest: packages/java/core/pom.xml\n',
     'packages/java/core/pom.xml': pom(
       'core',
@@ -108,6 +113,7 @@ test('setting the version changes every shipped manifest, their dependencies and
       'Cargo.toml',
       'package-lock.json',
       'packages/cs/Directory.Build.props',
+      'packages/ex/mix.exs',
       'packages/java/core/pom.xml',
       'packages/java/testing/pom.xml',
       'packages/js/core/package.json',
@@ -136,6 +142,7 @@ test('setting the version changes every shipped manifest, their dependencies and
       read(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.2.0</Version>\n  </PropertyGroup>\n</Project>\n',
     )
+    assert.match(read(root, 'packages/ex/mix.exs'), /\n {2}@version "0\.2\.0"\n\n {2}def project, do: \[version: @version\]\n/u)
     assert.match(read(root, 'Cargo.toml'), /\[workspace\.package\]\nversion = "0\.2\.0"\n/u)
     assert.match(
       read(root, 'packages/sdk/Cargo.toml'),
@@ -214,6 +221,7 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       join(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.0.9</Version>\n  </PropertyGroup>\n</Project>\n',
     )
+    writeFileSync(join(root, 'packages/ex/mix.exs'), read(root, 'packages/ex/mix.exs').replace('"0.1.0"', '"0.0.9"'))
     writeFileSync(
       join(root, 'packages/java/testing/pom.xml'),
       read(root, 'packages/java/testing/pom.xml')
@@ -226,6 +234,7 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'packages/py/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/py-shop/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/cs/Directory.Build.props: The .NET packages are 0.0.9, not the release version 0.1.0: set <Version>',
+      'packages/ex/mix.exs: The Hex package is 0.0.9, not the release version 0.1.0: set @version',
       'packages/java/testing/pom.xml: The Maven artifact is 0.0.9, not the release version 0.1.0: set its <version>',
       'packages/java/testing/pom.xml: The Maven artifact depends on core 0.0.8, which releases with it at 0.1.0',
       'packages/js/sdk/package.json: @x/sdk is 0.1.1, not the release version 0.1.0',
@@ -242,6 +251,33 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
   }
 })
 
+test("credit that can't be resolved stops the release bump before it changes anything", () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    mkdirSync(join(root, 'changelog.d'))
+    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
+    writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\n---\n\n- **Fix** (#2).\n')
+    const cargo = read(root, 'Cargo.toml')
+    assert.throws(
+      () =>
+        versionReport(root, {
+          set: '0.2.0',
+          lookup: () => {
+            throw new CreditError(["#2 isn't a pull request in owner/repo"])
+          },
+        }),
+      (error: unknown) =>
+        error instanceof UsageError && error.message.includes("#2 isn't a pull request") && (error.hint ?? '').includes('--offline'),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
+    assert.equal(read(root, 'CHANGELOG.md'), '# Changelog\n')
+    assert.match(read(root, 'changelog.d/2.md'), /\*\*Fix\*\*/u)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('the release bump fails when its notes would be too long for a GitHub release', () => {
   const root = repository()
   try {
@@ -251,7 +287,7 @@ test('the release bump fails when its notes would be too long for a GitHub relea
       join(root, 'changelog.d/2.md'),
       `---\nsection: fixes\n---\n\n- **Fix** (#2). ${'x'.repeat(releaseBodyLimit - distAllowance)}\n`,
     )
-    const report = versionReport(root, {set: '0.2.0'})
+    const report = versionReport(root, {set: '0.2.0', offline: true})
     assert.equal(report.status, 'fail')
     assert.equal(report.problems.length, 1)
     assert.equal(report.problems[0]?.file, 'CHANGELOG.md')

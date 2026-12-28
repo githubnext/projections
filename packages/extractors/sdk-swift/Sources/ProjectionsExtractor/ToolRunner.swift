@@ -18,6 +18,9 @@ enum Limits {
     static let maxFailureCauses = 16
     /// The most characters a summary of an uncaught error keeps, as the other SDKs': one line someone reads.
     static let maxSummaryCharacters = 1000
+    /// The most bytes a failure report holds, whatever the request's `result.maxBytes`: the runner reads no more of
+    /// one (docs/contracts/extractor-result.md).
+    static let maxReportBytes = 256 * 1024
     /// The longest type name a failure's summary says.
     static let maxTypeCharacters = 256
     /// What precedes the kept end of a longer output.

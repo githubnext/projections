@@ -103,17 +103,19 @@ struct SchemaError: Error, CustomStringConvertible {
         )
     }
 
-    @Test func boundsAFailureReportByTheBytesTheRunnerReads() throws {
-        let failure = Extractor.fail(String(repeating: "x", count: 300))
+    @Test func boundsAFailureReportByTheBytesTheRunnerReadsOfOne() throws {
+        let failure = Extractor.fail(String(repeating: "word ", count: 600))
         let warnings = (0..<20).map { Diagnostic("warning \($0)") }
-        for (maxBytes, warned) in [(10_000, true), (400, false)] {
+        #expect(
+            Extractor.bounded(failure, warnings: warnings) == Extractor.bounded(failure, warnings: warnings, to: .max))
+        for (maxBytes, warned) in [(10_000, true), (3_400, false)] {
             let report = try JSONValue.parse(Extractor.bounded(failure, warnings: warnings, to: maxBytes)).objectValue
             #expect(report?.object("failure")?.string("summary") == failure.summary)
             #expect((report?["warnings"] != nil) == warned)
         }
-        let small = Extractor.bounded(failure, warnings: warnings, to: 200)
-        #expect(small.count <= 200)
-        #expect(String(decoding: small, as: UTF8.self).contains("the 200 the runner reads"))
+        let cut = try JSONValue.parse(Extractor.bounded(failure, warnings: warnings, to: 2_000)).objectValue
+        #expect(cut?.object("failure")?.string("summary") == Failures.bounded(failure.summary))
+        #expect(cut?["warnings"] == nil)
     }
 
     @Test func readsADiagnosticsPositionsFromOne() throws {

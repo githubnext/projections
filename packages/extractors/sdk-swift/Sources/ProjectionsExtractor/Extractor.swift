@@ -94,10 +94,9 @@ public enum Extractor {
         } catch {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             let failure = Failures.failure(in: error) ?? fail(Failures.summary(of: error, summaries))
-            let target = Publishing.target(request?.json)
-            let report = bounded(failure, warnings: request?.warnings ?? [], to: target?.maxBytes)
+            let report = bounded(failure, warnings: request?.warnings ?? [])
             // A destination that can't take the report still leaves stderr to say why.
-            try? Publishing.publish(report, to: target, standardOutput: standardOutput)
+            try? Publishing.publish(report, to: Publishing.target(request?.json), standardOutput: standardOutput)
             standardError(Failures.errorLine(Failures.logged(error)))
             return failed
         }
@@ -135,18 +134,20 @@ public enum Extractor {
     }
 
     /// The failure report for `failure` and `warnings`.
-    /// The report of `failure` with `warnings`, within the `maxBytes` the runner reads, if it names any: past them,
-    /// without the warnings, then the failure to publish it alone, in the shared words, as an extraction too large is.
-    static func bounded(_ failure: ExtractorFailure, warnings: [Diagnostic], to maxBytes: Int?) -> Data {
+    /// The report of `failure` with `warnings`, within the bytes the runner reads of one
+    /// (``Limits/maxReportBytes``), whatever the request's `result.maxBytes`: whole when it fits, else without the
+    /// warnings, else its summary alone, cut as an uncaught error's is.
+    static func bounded(_ failure: ExtractorFailure, warnings: [Diagnostic], to maxBytes: Int = Limits.maxReportBytes)
+        -> Data
+    {
         let encoded = { (failure: ExtractorFailure, warnings: [Diagnostic]) in
             Data(JSONValue.object(report(failure, warnings: warnings)).json.utf8)
         }
         let whole = encoded(failure, warnings)
-        guard let maxBytes, whole.count > maxBytes else { return whole }
+        guard whole.count > maxBytes else { return whole }
         let alone = encoded(failure, [])
         guard alone.count > maxBytes else { return alone }
-        let said = Words.say(Messages.resultTooLarge, ["bytes": String(whole.count), "maxBytes": String(maxBytes)])
-        return encoded(ExtractorFailure(summary: said, first: nil), [])
+        return encoded(ExtractorFailure(summary: Failures.bounded(failure.summary), first: nil), [])
     }
 
     static func report(_ failure: ExtractorFailure, warnings: [Diagnostic]) -> JSONObject {

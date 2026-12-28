@@ -52,6 +52,16 @@ An expression's `kind` is a tagged tuple (`{:call, call}`, `{:atom, name}`,
 common ones. A call's arguments and a list's items are `{:positional, expr}` or
 `{:pair, key, expr}`; `Projections.Elixir.keyword/2` finds a keyword.
 
+Names are read with Rust's character classes, as the Rust reader read them:
+`Projections.Elixir.Characters` says whether a character is a letter
+(`alphabetic?/1`, combining marks such as Devanagari's vowel signs included), a
+letter or digit, uppercase, lowercase or whitespace, and `downcase/1` lowercases
+one. Its table (`Projections.Elixir.Unicode`) is generated from the pinned Rust
+toolchain's `char` by
+[`elixir-support/tests/characters.rs`](../../elixir-support/tests/characters.rs),
+so the reader and a library built on it decide the same way whichever Unicode
+version the machine's Elixir has.
+
 ## Tests
 
 `mix test` runs the reader's tests (`npm run test:elixir` runs every Elixir

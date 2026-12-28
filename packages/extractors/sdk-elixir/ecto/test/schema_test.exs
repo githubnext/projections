@@ -317,6 +317,8 @@ defmodule Projections.Ecto.SchemaTest do
 
     assert Enum.at(product.columns, 4).field == "title"
     assert Attributes.underscore("Shop.HTTPClient") == "http_client"
+    # Case as Rust's `char` has it: a circled capital (Other_Uppercase) starts a word.
+    assert Attributes.underscore("Shop.LineⒶ") == "line_ⓐ"
   end
 
   test "applies creates, drops and renames in order" do
@@ -366,5 +368,7 @@ defmodule Projections.Ecto.SchemaTest do
 
     assert length(migrations.skipped) == 1
     assert Migrations.default_index_name("users", ["lower(email)"]) == "users_lower_email_index"
+    # A combining mark (U+093E) is alphabetic, as Rust's `char` has it, so a name keeps it.
+    assert Migrations.default_index_name("users", ["नाम"]) == "users_नाम_index"
   end
 end

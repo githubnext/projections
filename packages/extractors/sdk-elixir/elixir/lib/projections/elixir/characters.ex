@@ -1,45 +1,56 @@
 defmodule Projections.Elixir.Characters do
-  @moduledoc false
-  # The character classes the reader decides by, as Unicode defines them: a name's letters and digits, case, and
-  # whitespace. ASCII is decided directly; other characters by their general category.
+  @moduledoc """
+  The character classes the reader decides by: a name's letters and digits, case and whitespace,
+  as Rust's `char` has them in the Rust toolchain Projections is built with, whatever Unicode
+  version the Elixir running the reader has. A library built on the reader decides by them too, so
+  it reads a name as the reader does.
+  """
 
-  # Unicode's White_Space characters outside ASCII.
-  @wide_spaces [0x85, 0xA0, 0x1680, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000] ++
-                 Enum.to_list(0x2000..0x200A)
+  alias Projections.Elixir.Unicode
 
-  @doc false
+  @doc "Whether `c` is whitespace: Unicode's White_Space property (`char::is_whitespace`)."
   @spec whitespace?(integer() | nil) :: boolean()
   def whitespace?(c) when c in [?\s, ?\t, ?\n, ?\v, ?\f, ?\r], do: true
-  def whitespace?(c) when c in @wide_spaces, do: true
+  def whitespace?(c) when is_integer(c) and c < 0x80, do: false
+  def whitespace?(c) when is_integer(c), do: Unicode.whitespace?(c)
   def whitespace?(_c), do: false
 
-  @doc false
+  @doc "Whether `c` is a letter: Unicode's Alphabetic property (`char::is_alphabetic`)."
   @spec alphabetic?(integer() | nil) :: boolean()
   def alphabetic?(c) when c in ?a..?z or c in ?A..?Z, do: true
   def alphabetic?(c) when is_integer(c) and c < 0x80, do: false
-  def alphabetic?(c) when is_integer(c), do: matches?(c, ~r/^[\p{L}\p{Nl}]$/u)
+  def alphabetic?(c) when is_integer(c), do: Unicode.alphabetic?(c)
   def alphabetic?(_c), do: false
 
-  @doc false
+  @doc """
+  Whether `c` is a letter or a digit: Alphabetic, or the Nd, Nl and No general categories
+  (`char::is_alphanumeric`).
+  """
   @spec alphanumeric?(integer() | nil) :: boolean()
   def alphanumeric?(c) when c in ?0..?9, do: true
   def alphanumeric?(c) when is_integer(c) and c < 0x80, do: alphabetic?(c)
-  def alphanumeric?(c) when is_integer(c), do: matches?(c, ~r/^[\p{L}\p{N}]$/u)
+  def alphanumeric?(c) when is_integer(c), do: Unicode.alphabetic?(c) or Unicode.numeric?(c)
   def alphanumeric?(_c), do: false
 
-  @doc false
+  @doc "Whether `c` is uppercase: Unicode's Uppercase property (`char::is_uppercase`)."
   @spec uppercase?(integer() | nil) :: boolean()
   def uppercase?(c) when c in ?A..?Z, do: true
   def uppercase?(c) when is_integer(c) and c < 0x80, do: false
-  def uppercase?(c) when is_integer(c), do: matches?(c, ~r/^\p{Lu}$/u)
+  def uppercase?(c) when is_integer(c), do: Unicode.uppercase?(c)
   def uppercase?(_c), do: false
 
-  @doc false
+  @doc "Whether `c` is lowercase: Unicode's Lowercase property (`char::is_lowercase`)."
   @spec lowercase?(integer() | nil) :: boolean()
   def lowercase?(c) when c in ?a..?z, do: true
   def lowercase?(c) when is_integer(c) and c < 0x80, do: false
-  def lowercase?(c) when is_integer(c), do: matches?(c, ~r/^\p{Ll}$/u)
+  def lowercase?(c) when is_integer(c), do: Unicode.lowercase?(c)
   def lowercase?(_c), do: false
+
+  @doc "`c` in lowercase, as a string: Unicode's lowercase mapping (`char::to_lowercase`)."
+  @spec downcase(integer()) :: String.t()
+  def downcase(c) when c in ?A..?Z, do: <<c + (?a - ?A)>>
+  def downcase(c) when c < 0x80, do: <<c>>
+  def downcase(c), do: c |> Unicode.lowercased() |> List.to_string()
 
   @doc false
   @spec ascii_digit?(integer() | nil) :: boolean()
@@ -72,16 +83,11 @@ defmodule Projections.Elixir.Characters do
         ?\\ -> "\\\\"
         c when c < 0x20 or c == 0x7F -> escaped(c)
         c when c < 0x80 -> <<c>>
-        c -> if matches?(c, ~r/^[\p{C}\p{Z}\p{Mn}\p{Me}]$/u), do: escaped(c), else: <<c::utf8>>
+        c -> if Unicode.escaped?(c), do: escaped(c), else: <<c::utf8>>
       end
 
     "'" <> inner <> "'"
   end
 
   defp escaped(c), do: "\\u{" <> String.downcase(Integer.to_string(c, 16)) <> "}"
-
-  defp matches?(c, pattern) when c in 0xD800..0xDFFF or c > 0x10FFFF,
-    do: Regex.match?(pattern, "")
-
-  defp matches?(c, pattern), do: Regex.match?(pattern, <<c::utf8>>)
 end

@@ -41,6 +41,19 @@ defmodule Projections.ElixirTest do
     assert Enum.at(toks("[==: 2]"), 1) == {:key, "=="}
   end
 
+  test "reads names as Rust's char classes have them, combining marks and other letters included" do
+    assert toks("field :नाम, :ⓐbc") == [
+             {:ident, "field"},
+             {:atom, "नाम"},
+             {:punct, ","},
+             {:atom, "ⓐbc"},
+             :eof
+           ]
+
+    assert {:error, %{line: 1, message: "unexpected character '\\u{180e}'"}} =
+             Projections.Elixir.parse(":x\u180Ey", "t.ex")
+  end
+
   test "compacts whitespace outside strings" do
     assert Projections.Elixir.compact("[\n  :a,\n  :b\n]") == "[:a, :b]"
     assert Projections.Elixir.compact("foo(\"a  b\",\n  1)") == "foo(\"a  b\", 1)"

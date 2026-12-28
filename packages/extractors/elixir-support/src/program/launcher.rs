@@ -25,6 +25,44 @@ fn resolve_from(program: &str, path: Option<&str>, repositories: &[PathBuf], bas
     }
 }
 
+/// The search path the machine's Elixir runs with: the directories, in `path`'s order, of the first file named each of
+/// `programs` outside `repositories` ([`resolve`]), so each program the launcher scripts and the program run by name is
+/// one checked here and no other directory of `path` is searched. A program found only inside has no directory on it.
+/// Fails when, from those directories, another file of a program's name would run first: one linking into a repository
+/// beside another program's.
+pub fn search_path(programs: &[&str], path: Option<&str>, repositories: &[PathBuf]) -> Result<String> {
+    search_path_from(programs, path, repositories, &std::env::current_dir()?)
+}
+
+/// [`search_path`], with `path`'s relative directories found from `base`.
+fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathBuf], base: &Path) -> Result<String> {
+    let resolved: Vec<(&str, PathBuf)> = programs
+        .iter()
+        .filter_map(|program| resolve_from(program, path, repositories, base).ok().map(|file| (*program, file)))
+        .collect();
+    let mut directories: Vec<PathBuf> = Vec::new();
+    for directory in std::env::split_paths(path.unwrap_or_default()).map(|directory| base.join(directory)) {
+        let holds = resolved.iter().any(|(_, file)| file.parent() == Some(directory.as_path()));
+        if holds && !directories.contains(&directory) {
+            directories.push(directory);
+        }
+    }
+    let joined = std::env::join_paths(&directories)?
+        .into_string()
+        .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
+    for (program, file) in &resolved {
+        let first = on_path(program, Some(&joined), base).into_iter().next();
+        if first.as_ref() != Some(file) {
+            bail!(
+                "{} would run in place of {}, which is outside the repository: remove it from PATH",
+                first.map_or_else(|| program.to_string(), |first| first.display().to_string()),
+                file.display()
+            );
+        }
+    }
+    Ok(joined)
+}
+
 /// Whether `file`, as it is named, as its directory resolves through links or as it resolves itself, is inside one of
 /// `repositories`.
 fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
@@ -118,6 +156,48 @@ mod tests {
             let outside = std::env::join_paths([elsewhere]).unwrap();
             assert!(resolve("elixir", outside.to_str(), &repositories).is_err());
         }
+    }
+
+    #[test]
+    fn the_search_path_holds_only_the_directories_of_the_programs_found_outside_the_repository() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let repository = base.join("repository");
+        let (erlang, git, other) = (base.join("erlang"), base.join("git"), base.join("other"));
+        for directory in [repository.join("bin"), erlang.clone(), git.clone(), other.clone()] {
+            fs::create_dir_all(directory).unwrap();
+        }
+        // The repository's `erl` comes first on PATH, and a directory with neither program is on it too.
+        script(&repository.join("bin"), "erl");
+        script(&erlang, "erl");
+        script(&git, "git");
+        script(&other, "make");
+        let repositories = [repository.clone()];
+        let path = std::env::join_paths([repository.join("bin"), other, git.clone(), erlang.clone()]).unwrap();
+        let searched = search_path_from(&["erl", "git", "absent"], path.to_str(), &repositories, &base).unwrap();
+        assert_eq!(searched, std::env::join_paths([git, erlang]).unwrap().into_string().unwrap());
+        // Without a PATH, nothing is searched.
+        assert_eq!(search_path_from(&["erl"], None, &repositories, &base).unwrap(), "");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_search_path_fails_when_a_link_into_the_repository_would_run_first() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let repository = base.join("repository");
+        let (shared, erlang) = (base.join("shared"), base.join("erlang"));
+        for directory in [repository.join("bin"), shared.clone(), erlang.clone()] {
+            fs::create_dir_all(directory).unwrap();
+        }
+        // `shared` holds the machine's `git` and a link to the repository's `erl`, which `erl` would find first.
+        script(&shared, "git");
+        script(&repository.join("bin"), "erl");
+        std::os::unix::fs::symlink(repository.join("bin/erl"), shared.join("erl")).unwrap();
+        script(&erlang, "erl");
+        let path = std::env::join_paths([shared, erlang]).unwrap();
+        let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
+        assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
     }
 
     #[test]

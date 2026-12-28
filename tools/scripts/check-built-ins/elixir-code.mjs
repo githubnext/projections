@@ -149,7 +149,7 @@ export function elixirReferences(code) {
  */
 export function elixirAliases(code) {
   const found = []
-  for (const match of code.matchAll(/\balias[ \t]+([A-Z][\w.]*)(?:\.\{([^}]*)\}|,[ \t]*as:[ \t]*([A-Z]\w*))?/gu)) {
+  for (const match of code.matchAll(/\balias[ \t]+([A-Z]\w*(?:\.[A-Z]\w*)*)(?:\.\{([^}]*)\}|,[ \t]*as:[ \t]*([A-Z]\w*))?/gu)) {
     const [, module, group, as] = match
     if (group) {
       for (const name of group

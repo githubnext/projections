@@ -334,8 +334,8 @@ final class Request
     }
 
     /**
-     * Whether `path` is absolute on this platform: from `/` elsewhere; on Windows, from a drive's root (`C:\\`) or a
-     * share (`\\\\server\\share`), never one that depends on the current drive (`\\copy`) or its directory (`C:copy`).
+     * Whether `path` is absolute on this platform: from `/` elsewhere; on Windows, from a drive's root (`C:\`) or a
+     * share (`\\server\share`), never one that depends on the current drive (`\copy`) or its directory (`C:copy`).
      */
     private static function absolute(string $path): bool
     {

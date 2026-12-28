@@ -41,7 +41,7 @@ function ownVersionProblems(
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python, dotnet, maven, composer} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet, maven, composer, mix} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
@@ -112,13 +112,14 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
     )
   }
 
-  for (const manifest of composer) {
+  // Packages whose manifest holds its own version: what each is, and the field that holds it.
+  const ownVersions = [
+    ...composer.map(manifest => ({manifest, what: 'The Composer package', field: '"version"'})),
+    ...mix.map(manifest => ({manifest, what: 'The Hex package', field: '@version'})),
+  ]
+  for (const {manifest, what, field} of ownVersions) {
     problems.push(
-      ...ownVersionProblems(
-        manifest,
-        version,
-        found => `The Composer package is ${found}, not the release version ${version}: set "version"`,
-      ),
+      ...ownVersionProblems(manifest, version, found => `${what} is ${found}, not the release version ${version}: set ${field}`),
     )
   }
 

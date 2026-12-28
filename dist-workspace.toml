@@ -58,7 +58,10 @@ publish-jobs = ["./release-approval"]
 # then it dispatches itself as publish-npm.yml does, and verifies the release's attestations), the PHP SDK's archive the
 # release attached to its mirror repository, which Packagist reads (publish-packagist.yml,
 # docs/maintainers/packagist-publishing.md; inert until Packagist publishing is approved, then it dispatches itself and
-# verifies the release's attestations as publish-nuget.yml does), the Go extractor SDK is tagged
+# verifies the release's attestations as publish-nuget.yml does), the Elixir SDK's package
+# the release attached to hex.pm (publish-hex.yml, docs/maintainers/hex-publishing.md; inert until hex.pm publishing is
+# configured, then it dispatches itself as publish-nuget.yml does, verifies the release's attestation and publishes
+# through hex.pm's workload identity, or an API key for the first release), the Go extractor SDK is tagged
 # packages/extractors/sdk-go/<tag> so `go get` resolves it (tag-go-module.yml), and a stable release moves its major
 # version tag, v0, which `uses: githubnext/projections@v0` follows (move-major-tag.yml).
 post-announce-jobs = [
@@ -67,6 +70,7 @@ post-announce-jobs = [
   "./publish-npm",
   "./publish-nuget",
   "./publish-packagist",
+  "./publish-hex",
   "./tag-go-module",
   "./move-major-tag",
 ]
@@ -79,6 +83,7 @@ publish-schemas = { contents = "read", id-token = "write" }
 publish-npm = { actions = "write", contents = "read", id-token = "write" }
 publish-nuget = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 publish-packagist = { actions = "write", attestations = "read", contents = "read" }
+publish-hex = { actions = "write", attestations = "read", contents = "read", id-token = "write" }
 tag-go-module = { contents = "write" }
 move-major-tag = { contents = "read" }
 

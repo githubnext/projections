@@ -5,8 +5,9 @@
 // Workspaces and crates depend on each other at exact versions, and both lockfiles record them. The workspaces and
 // crates come from the root package.json's `workspaces` and Cargo.toml's `members`, the Python packages from the
 // `pyproject.toml` manifests `.sdks/` names and the distributions of the Python libraries `.built-ins/` declares, the
-// .NET packages from the `Directory.Build.props` manifest `.sdks/` names, and the Maven artifacts from the `pom.xml`
-// files of an SDK whose manifest is one, so nothing here lists paths.
+// .NET packages from the `Directory.Build.props` manifest `.sdks/` names, the Maven artifacts from the `pom.xml` files of
+// an SDK whose manifest is one, and the Hex packages from the `mix.exs` manifests `.sdks/` names, so nothing here lists
+// paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {parse} from 'yaml'
@@ -126,6 +127,9 @@ export interface MavenPackage {
 /** A Composer package in `packages/`: its `composer.json`, and the `version` in it, which Composer's artifact repositories read. */
 export type ComposerPackage = PythonPackage
 
+/** The Hex packages in `packages/`: their `mix.exs`, and the `@version` in it, which the project's `version:` reads. */
+export type MixPackage = PythonPackage
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
@@ -135,6 +139,7 @@ export interface Release {
   dotnet: DotnetPackages[]
   maven: MavenPackage[]
   composer: ComposerPackage[]
+  mix: MixPackage[]
 }
 
 const isSdkDeclaration = shape({manifest: optional(isString), root: optional(isString)})
@@ -299,6 +304,23 @@ export function composerPackages(root: string): ComposerPackage[] {
   })
 }
 
+/** `@version "…"` in a mix.exs: its value and the index of the value in the file. */
+export function mixVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^[ \t]*@version "([^"]*)"$/mu.exec(text)
+  const value = match?.[1]
+  return match && value !== undefined ? {value, index: match.index + match[0].length - value.length - 1} : undefined
+}
+
+/** The Hex packages that release: each `mix.exs` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function mixPackages(root: string): MixPackage[] {
+  return sdkManifests(root, 'mix.exs').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: mixVersion(text)}]
+  })
+}
+
 /** The release version in a Cargo.toml's text: its `[workspace.package] version`. */
 export function cargoVersion(cargo: string): string | undefined {
   const workspaceVersion = tableVersion(cargo, 'workspace.package')
@@ -330,5 +352,6 @@ export function readRelease(root: string): Release {
     dotnet: dotnetPackages(root),
     maven: mavenPackages(root),
     composer: composerPackages(root),
+    mix: mixPackages(root),
   }
 }

@@ -86,6 +86,19 @@ extension JSONValue {
                 == JSONValue.parse(text).objectValue?["correspondence"])
     }
 
+    @Test func refusesANumberAFloatingPointTypeHoldsOnlyAsAnInfinity() throws {
+        #expect(throws: DecodingError.self) { try JSONValue.parse("1e400").decode(as: Double.self) }
+        #expect(throws: DecodingError.self) { try JSONValue.parse("1e100").decode(as: Float.self) }
+        #expect(try JSONValue.parse("1e100").decode(as: Double.self) == 1e100)
+    }
+
+    @Test func encodesAnObjectOfManyMembersInTimeLinearInItsSize() throws {
+        let members = Dictionary(uniqueKeysWithValues: (0..<50_000).map { ("key \($0)", $0) })
+        let started = Date()
+        #expect(try JSONValue(encoding: members).objectValue?.count == 50_000)
+        #expect(Date().timeIntervalSince(started) < 10)
+    }
+
     @Test func keepsAbsentAndNullApart() throws {
         let null = try JSONValue.parse(#"{"namespace":null}"#).decode(as: Database.TableData.self)
         let absent = try JSONValue.parse("{}").decode(as: Database.TableData.self)

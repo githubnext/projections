@@ -47,8 +47,9 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         "No built-in extractor is registered for {id}"
     );
     let mut argv = vec![runner.executable()?.to_string_lossy().into_owned(), ENTRYPOINT.into(), id.into()];
-    // The runner said it already ([`warn_deprecated`]); the process's stderr is only recorded.
+    // Said here, where its process's stderr is only recorded, so its process needn't.
     if deprecation(id).is_some() {
+        say_deprecated(id);
         argv.push(WARNED.into());
     }
     // The extractor process receives only the declared environment, so this
@@ -69,24 +70,57 @@ pub const WARNED: &str = "--warned";
 /// The options of the extractor entrypoint, its own and the CLI's global ones, that take the next argument as their value.
 const VALUED_OPTIONS: &[&str] = &["--helpers", "--cache-dir", "--root", "--directory", "-C"];
 
+/// Where a command runs this executable's extractor entrypoint, and the built-in it names: its program is `projections`,
+/// and `__extract` is its subcommand, after any of the CLI's global options; its ID may follow the entrypoint's options.
+fn entrypoint<'a>(command: &[&'a str]) -> Option<(usize, &'a str)> {
+    let (program, arguments) = command.split_first()?;
+    let name = Path::new(program).file_stem()?.to_str()?;
+    if name != "projections" {
+        return None;
+    }
+    let mut at = None;
+    let mut index = 0;
+    while index < arguments.len() {
+        let argument = arguments[index];
+        if VALUED_OPTIONS.contains(&argument) {
+            index += 2;
+            continue;
+        }
+        index += 1;
+        match at {
+            None if argument == ENTRYPOINT => at = Some(index),
+            None if argument.starts_with('-') => {}
+            None => return None,
+            Some(entry) if !argument.starts_with('-') => return Some((entry, argument)),
+            Some(_) => {}
+        }
+    }
+    None
+}
+
 /// The built-in a definition runs, by name or through this executable's entrypoint
 /// (`{"command": ["projections", "__extract", "<id>"]}`).
 fn built_in(definition: &Value) -> Option<&str> {
     if let Some(id) = definition["extractor"].as_str() {
         return Some(id);
     }
-    let command = definition["extractor"]["command"].as_array()?;
-    let at = command.iter().position(|argument| argument == ENTRYPOINT)?;
-    let mut arguments = command[at + 1..].iter().filter_map(Value::as_str);
-    // Options may come before its ID: the entrypoint's, and the CLI's global ones.
-    while let Some(argument) = arguments.next() {
-        if VALUED_OPTIONS.contains(&argument) {
-            arguments.next();
-        } else if !argument.starts_with('-') {
-            return Some(argument);
-        }
+    let command: Vec<&str> = definition["extractor"]["command"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    entrypoint(&command).map(|(_, id)| id)
+}
+
+/// Tells a command that runs a deprecated built-in through the entrypoint that the runner said it's deprecated
+/// ([`warn_deprecated`]), so a failure that replays its stderr doesn't say it twice.
+pub fn mark_warned(argv: &mut Vec<String>) {
+    let command: Vec<&str> = argv.iter().map(String::as_str).collect();
+    if let Some((at, id)) = entrypoint(&command)
+        && deprecation(id).is_some()
+    {
+        argv.insert(at + 1, WARNED.into());
     }
-    None
 }
 
 /// Says once per process, when `definition` runs a built-in whose extractor moved to its ecosystem's registry, that
@@ -128,7 +162,13 @@ mod tests {
         assert_eq!(built_in(&json!({"extractor": "efcore-schema"})), Some("efcore-schema"));
         for command in [
             json!(["projections", "__extract", "efcore-schema"]),
-            json!(["projections", "__extract", "--cache-dir", "/tmp/cache", "efcore-schema"]),
+            json!([
+                "/usr/local/bin/projections",
+                "__extract",
+                "--cache-dir",
+                "/tmp/cache",
+                "efcore-schema"
+            ]),
             json!([
                 "projections",
                 "__extract",
@@ -142,16 +182,15 @@ mod tests {
             json!(["projections", "__extract", "--cache-dir=/tmp/cache", "efcore-schema"]),
             json!(["projections", "__extract", "--root", ".", "efcore-schema"]),
             json!([
-                "projections",
-                "__extract",
+                "projections.exe",
                 "-C",
                 "app",
+                "--offline",
+                "__extract",
                 "--directory",
                 "app",
-                "--offline",
                 "efcore-schema"
             ]),
-            json!(["projections", "-C", "app", "__extract", "-Capp", "efcore-schema"]),
         ] {
             assert_eq!(
                 built_in(&json!({"extractor": {"command": command}})),
@@ -159,10 +198,13 @@ mod tests {
                 "{command}"
             );
         }
-        assert_eq!(built_in(&json!({"extractor": {"command": ["node", "extract.mjs"]}})), None);
-        assert_eq!(
-            built_in(&json!({"extractor": {"command": ["projections", "__extract", "--cache-dir", "x"]}})),
-            None
-        );
+        for command in [
+            json!(["node", "extract.mjs"]),
+            json!(["custom-tool", "__extract", "efcore-schema"]),
+            json!(["projections", "show", "__extract", "efcore-schema"]),
+            json!(["projections", "__extract", "--cache-dir", "x"]),
+        ] {
+            assert_eq!(built_in(&json!({"extractor": {"command": command}})), None, "{command}");
+        }
     }
 }

@@ -371,8 +371,8 @@
       "shards": 2
     },
     "windows-node": {
-      "description": "The Node suites and file-system checks on Windows",
-      "when": {"if": "platform"}
+      "description": "The Node suites and file-system checks on Windows, and the Swift toolchain it installs there, which a change to the installer alone (code of no workspace) still runs",
+      "when": {"any": [{"if": "platform"}, {"if": "swift-os-specific"}]}
     },
     "windows-integration": {
       "description": "The CLI's browser suite, a renderer smoke test, the VS Code extension and the GitHub Action on Windows, as two parallel jobs",

@@ -39,8 +39,9 @@ enum RevisionFiles {
             ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
             in: directory)
         let files = FileManager.default
-        // A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.
-        return output.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }.filter { name in
+        // A tracked file deleted from the working tree is listed too, and a nested repository as `name/`. A name that
+        // isn't UTF-8 is left out, never decoded with replacements into a name Git didn't list.
+        return output.split(separator: 0).compactMap { String(validating: $0, as: UTF8.self) }.filter { name in
             guard !name.hasSuffix("/") else { return false }
             let type = try? files.attributesOfItem(atPath: (directory as NSString).appendingPathComponent(name))[.type]
             return type as? FileAttributeType == .typeRegular || type as? FileAttributeType == .typeSymbolicLink

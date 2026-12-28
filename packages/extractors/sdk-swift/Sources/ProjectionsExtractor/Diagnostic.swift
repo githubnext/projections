@@ -22,25 +22,31 @@ public struct Diagnostic: Hashable, Sendable {
     }
 
     /// The diagnostic `json` writes: a message alone, or an object with a `message` and the optional `path`, `line`,
-    /// `column` and `code`, as the protocol writes one.
+    /// `column` and `code`, as the protocol writes one. `label` (`A warning`) names it in what an error says is wrong.
     ///
-    /// - Throws: ``ProtocolError`` when it is neither, or a field has another type.
-    public init(json: JSONValue) throws {
-        let label = "A diagnostic"
+    /// - Throws: ``ProtocolError`` when it is neither, its message is missing or blank, or a field has another type.
+    public init(json: JSONValue, label: String = "A diagnostic") throws {
+        let decoded: Diagnostic
         if case .string(let message) = json {
-            self.init(message)
-            return
-        }
-        guard case .object(let object) = json else {
+            decoded = Diagnostic(message)
+        } else if case .object(let object) = json {
+            guard case .string(let message)? = object["message"] else {
+                throw ProtocolError(
+                    Words.say(
+                        Messages.diagnosticNeedsMessage,
+                        ["label": label, "message": Words.quoted(object["message"])]))
+            }
+            decoded = Diagnostic(
+                message,
+                path: try Diagnostic.text(object, "path", label),
+                line: try Diagnostic.whole(object, "line", label),
+                column: try Diagnostic.whole(object, "column", label),
+                code: try Diagnostic.text(object, "code", label)
+            )
+        } else {
             throw ProtocolError(Words.say(Messages.diagnosticNotObject, ["label": label, "kind": json.described]))
         }
-        self.init(
-            try Diagnostic.text(object, "message", label) ?? "",
-            path: try Diagnostic.text(object, "path", label),
-            line: try Diagnostic.whole(object, "line", label),
-            column: try Diagnostic.whole(object, "column", label),
-            code: try Diagnostic.text(object, "code", label)
-        )
+        self = try decoded.checked(label)
     }
 
     private static func text(_ object: JSONObject, _ field: String, _ label: String) throws -> String? {

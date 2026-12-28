@@ -112,6 +112,12 @@ struct SchemaError: Error, CustomStringConvertible {
         }
     }
 
+    @Test func needsADiagnosticsMessage() throws {
+        for json: JSONValue in [" ", ["path": "a.swift"], .object(["message": .null]), ["message": "\t"]] {
+            #expect(throws: ProtocolError.self, "\(json)") { try Diagnostic(json: json, label: "A warning") }
+        }
+    }
+
     @Test func boundsWhatItWritesToStderr() {
         let line = Failures.errorLine(String(repeating: "word ", count: 10_000) + "https://user:s3cr3t@host")
         #expect(line.utf8.count <= Contract.maxErrorBytes)

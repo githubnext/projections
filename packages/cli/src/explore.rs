@@ -310,6 +310,9 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
+    // A deprecated name is never proposed, nor covered: its project hears of the package that replaced it, under the ID
+    // it would have had, a candidate added by name (`explore -p django-schema`) included.
+    not_proposed.extend(not_proposed::deprecated(&mut specific));
     // A candidate whose files a projection of the repository's own command already reads, by its scope, isn't proposed.
     let (mut specific, covered) = covered::split(specific, &definitions, ids);
     not_proposed.extend(covered);
@@ -318,8 +321,6 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     hints::hint(&mut specific);
-    // Last, so a candidate added by name (`explore django-schema`) is caught too, under the ID it would have had.
-    not_proposed.extend(not_proposed::deprecated(&mut specific));
     Ok(Explored {
         candidates: specific,
         not_proposed,

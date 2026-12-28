@@ -25,6 +25,13 @@ const closeLabels: Readonly<Record<NoticeBand, (count: number, words: HostMessag
   notices: (count, words) => formatHostMessage('notices.dismiss', {count}, words),
 }
 
+/** Each band's close button's tooltip: which notice it dismisses, and that it stays in About this projection, whole. */
+const closeTitles: Readonly<Record<NoticeBand, (count: number, words: HostMessages) => string>> = {
+  attribution: (_count, words) => words['notices.dismiss-attribution-title'],
+  renderer: (_count, words) => words['notices.dismiss-renderer-title'],
+  notices: (count, words) => formatHostMessage('notices.dismiss-title', {count}, words),
+}
+
 /** What the view says, for assistive technology, once a band is dismissed: where its notices went. */
 const movedSentence = (count: number, words: HostMessages) => formatHostMessage('notices.moved', {count}, words)
 
@@ -183,7 +190,7 @@ function CloseNotice({
         size="icon-xs"
         className="ph-notice-close pj:text-muted-foreground pj:hover:text-foreground"
         aria-label={label}
-        title={`${label}. It stays in About this projection.`}
+        title={closeTitles[band](notices.length, words)}
         {...(describedBy ? {'aria-describedby': describedBy} : {})}
         onClick={() => onClose(band, notices)}
       >

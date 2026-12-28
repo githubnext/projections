@@ -28,8 +28,8 @@ recent commit was known to be good everywhere, which a release needs.
 ## What `stable` is
 
 `stable` is a long-lived branch that only ever fast-forwards, and only to a
-`main` commit whose full CI run passed on its first attempt. So it always points
-at the newest commit known to be good on every platform.
+`main` commit whose full CI run passed, and that no full run has failed on. So
+it always points at the newest commit known to be good on every platform.
 
 - `main` stays the default branch. Every pull request targets it, and everyone
   clones it. It may be red between full runs.
@@ -40,8 +40,9 @@ at the newest commit known to be good on every platform.
 - A release is tagged only on a `main` commit whose own full run passed (0027).
   Every commit `stable` reaches is such a commit, so it's the place to look for
   one.
-- A re-run doesn't count. A test that fails and then passes on the same commit
-  is a flaky test ([0014](../../.decisions/0014-failing-check-is-evidence.md),
+- Neither a re-run nor a second run counts. A test that fails and then passes on
+  the same commit, in the same run or another, is a flaky test
+  ([0014](../../.decisions/0014-failing-check-is-evidence.md),
   [flaky tests](flaky-tests.md)), not a pass.
 
 ## The keeper's job
@@ -51,7 +52,8 @@ maintainer on duty does this by hand.
 
 When a full run passes:
 
-- Fast-forward `stable` to that run's commit, if it descends from `stable`.
+- Fast-forward `stable` to that run's commit, if it descends from `stable` and
+  no other full run of the same commit failed.
 - Close the "`main` is red" issue whose failing commit that run contains, unless
   its failure is a flaky test. A flaky test's issue stays open until a fix
   lands.

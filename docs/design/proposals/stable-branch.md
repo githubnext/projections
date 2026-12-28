@@ -19,8 +19,8 @@ open:
   logs and diffs. It never extracts or projects a commit. The release cut's own
   full run checks out that commit.
 - [0014](../../../.decisions/0014-failing-check-is-evidence.md), a failing check
-  is evidence: the keeper never re-runs a failure until it passes, and only a
-  run's first attempt moves `stable`.
+  is evidence: the keeper never re-runs a failure until it passes, and a commit
+  that any full run failed on never moves `stable`, whatever passes later.
 - [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: the keeper
   leaves it unchanged. Pull requests still merge on their own checks with no
   queue, `main` may be red, and a release is still tagged only on a `main`
@@ -120,9 +120,12 @@ These steps take no input from a model, from logs or from issue text:
 
 - **Moving `stable`.** On a completed run of the Projections workflow, check
   that its `ci-plan` artifact ran everything, its `ci-ok` passed, it's
-  `run_attempt` 1, and its commit is on `main` and descends from `stable`. Then
-  push that commit to `stable` without force, so Git refuses anything but a
-  fast-forward.
+  `run_attempt` 1, and its commit is on `main` and descends from `stable`. Also
+  check every other full run of the same commit, by its ID: `run_attempt` counts
+  attempts of one run, so a new nightly or manual run of a commit that failed
+  before starts at 1 again. If any full run of the commit failed, it doesn't
+  move `stable`. Then push that commit to `stable` without force, so Git refuses
+  anything but a fast-forward.
 - **Opening and closing the issues.** When a full run fails and still matters,
   `keeper.yml` opens the "`main` is red" issue itself, or adds the run to an
   open one that names the same failed jobs. The App writes the issue's body,
@@ -292,11 +295,13 @@ alone.
   next release, and pass. The gate finds the version commit by walking the
   release branch's first-parent chain (from the merge commit's second parent on
   `main`, or from the pull request's head) back to the commit whose change from
-  its own first parent changes the release version. A merge of `main` into the
-  release branch to resolve a conflict doesn't hide it: that merge's first
-  parent is still `V`. The cut is `V`'s first parent. The CI job fetches that
-  chain rather than a depth of two. At `V` itself, nothing is left over, as
-  today.
+  its own first parent changes the release version. The walk stops at commits
+  already on `main` (the merge commit's first parent, or the pull request's
+  base), so an ordinary branch, whose history holds earlier releases' version
+  commits, finds none. A merge of `main` into the release branch to resolve a
+  conflict doesn't hide it: that merge's first parent is still `V`. The cut is
+  `V`'s first parent. The CI job fetches that chain rather than a depth of two.
+  At `V` itself, nothing is left over, as today.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
   the section from that version commit's approved section, rather than from the
   fragments, and folds only the fragments at the new cut that it didn't fold (by

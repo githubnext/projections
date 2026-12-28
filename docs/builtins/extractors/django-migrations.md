@@ -34,12 +34,13 @@ shift.
 > lists a project it finds for it as not proposed. The rest of this page
 > describes the extractor, which the distribution runs the same way.
 
-`projections explore` proposes it for every Django project or library that has
-migrations: a `migrations/0*.py` file outside test directories, in a project
-with a `manage.py` or a Python dependency manifest (`pyproject.toml`,
-`setup.py`, `setup.cfg`, `Pipfile` or a `requirements` text file) that names
-Django. When the project's settings set `AUTH_USER_MODEL`, the proposal sets
-`inputs.userModel` to it.
+While the name is deprecated, `projections explore` lists, under "Not proposed",
+with the warning, every Django project or library that has migrations: a
+`migrations/0*.py` file outside test directories, in a project with a
+`manage.py` or a Python dependency manifest (`pyproject.toml`, `setup.py`,
+`setup.cfg`, `Pipfile` or a `requirements` text file) that names Django. When
+the project's settings set `AUTH_USER_MODEL`, the definition it would propose
+sets `inputs.userModel` to it.
 
 ## When to use it
 
@@ -64,8 +65,7 @@ Keep in mind that it shows the schema the committed migrations build, not a live
 database, and not model changes that have no migration yet (Django's
 `makemigrations --check` finds those). When you want exactly what Django's model
 registry builds at runtime, or the project has no migrations, use
-[`django-schema`](django-schema.md) instead: explore offers it where a project
-has migrations only when you ask for it (`projections adopt django-schema`).
+[`django-schema`](django-schema.md) instead.
 
 ## What it reads
 

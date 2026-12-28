@@ -34,24 +34,23 @@ or removed, and how types, nullability, constraints, and relations shift.
 > lists a project it finds for it as not proposed. The rest of this page
 > describes the extractor, which the distribution runs the same way.
 
-Where a Django project has migrations, `projections explore` proposes
-[`django-migrations`](django-migrations.md), which reads them without Python,
-and offers this extractor only when you ask for it
-(`projections explore --sweep -p django-schema`, or
-`projections adopt django-schema`). It proposes it by itself for a Django
-project without migrations (migrations only in test, fixture, example or
-vendored apps, which `django-migrations` leaves out, count as none): one with a
-`manage.py`, or a Python dependency manifest (`pyproject.toml`, `setup.py`,
-`setup.cfg`, `Pipfile` or a `requirements` text file) that names Django.
+While the name is deprecated, `projections explore` lists a Django project it
+finds for this extractor under "Not proposed", with the warning, and
+`projections adopt django-schema` refuses it. It finds a Django project without
+migrations (migrations only in test, fixture, example or vendored apps, which
+`django-migrations` leaves out, count as none): one with a `manage.py`, or a
+Python dependency manifest (`pyproject.toml`, `setup.py`, `setup.cfg`, `Pipfile`
+or a `requirements` text file) that names Django. One with migrations is
+[`django-migrations`](django-migrations.md)'s, which explore lists the same way.
 
-The proposal sets `inputs.settings` to the settings module that the project's
-`manage.py`, `wsgi.py` or `asgi.py` names for `DJANGO_SETTINGS_MODULE`, and
-`inputs.root` to the directory it is imported from when that isn't the project's
-root (`netbox` for `netbox/manage.py` naming `netbox.settings`). A reusable
-library whose only settings are its tests' reads those, with `inputs.apps`
-keeping the apps it ships. It sets `inputs.python` to `./.venv/bin/python`
-(`./.venv/Scripts/python.exe` on Windows), or to the virtual environment a
-declared prepare step installs into, and, until your
+The definition it would propose sets `inputs.settings` to the settings module
+that the project's `manage.py`, `wsgi.py` or `asgi.py` names for
+`DJANGO_SETTINGS_MODULE`, and `inputs.root` to the directory it is imported from
+when that isn't the project's root (`netbox` for `netbox/manage.py` naming
+`netbox.settings`). A reusable library whose only settings are its tests' reads
+those, with `inputs.apps` keeping the apps it ships. It sets `inputs.python` to
+`./.venv/bin/python` (`./.venv/Scripts/python.exe` on Windows), or to the
+virtual environment a declared prepare step installs into, and, until your
 [environment file](../../runner/environments.md) declares a prepare step that
 installs the project's Python packages, says it needs one and proposes the
 steps, in the need's `steps`. Each is an argument list, run directly: for

@@ -45,21 +45,23 @@ a glance.
 It needs Python 3.9 or newer to parse with, and nothing else: no virtual
 environment, no installed dependencies and no `--trust`. Applications, such as a
 Django site or a service, usually publish no package to import, so
-`projections explore` doesn't propose it for them. Nor does it yet propose a
-setuptools project whose packages only `setup.py` lists
-(`packages=find_packages()`), which these rules don't read: it lists it under
-`notProposed`, naming the `setup.py` line, and `packages` reads it. For
-TypeScript use [`typescript-public-api`](typescript-public-api.md), for Go use
+`projections explore` doesn't find them. Nor does it yet find a setuptools
+project whose packages only `setup.py` lists (`packages=find_packages()`), which
+these rules don't read: it lists it under `notProposed`, naming the `setup.py`
+line, and `packages` reads it. For TypeScript use
+[`typescript-public-api`](typescript-public-api.md), for Go use
 [`go-public-api`](go-public-api.md), and for Rust use
 [`rust-public-api`](rust-public-api.md).
 
-In a repository with several libraries, `projections explore` proposes the
-root's and at most eight below it, each with `inputs.root`. It proposes first
-those most likely to be published: outside test, fixture, example, docs and
-vendored directories, then those whose `pyproject.toml` names the distribution
-(`[project] name`), then shallower ones, then those with more Python files, then
-by path. It lists the rest under `notProposed`, each with where it ranked: to
-read one, write its definition with `inputs.root`.
+While the name is deprecated, `projections explore` lists each library it finds
+under "Not proposed", with the warning; the rules below say which it finds. In a
+repository with several libraries, it finds the root's and at most eight below
+it, each with `inputs.root`. It takes first those most likely to be published:
+outside test, fixture, example, docs and vendored directories, then those whose
+`pyproject.toml` names the distribution (`[project] name`), then shallower ones,
+then those with more Python files, then by path. It lists the rest under
+`notProposed`, each with where it ranked: to read one, write its definition with
+`inputs.root`.
 
 ## What it reads
 

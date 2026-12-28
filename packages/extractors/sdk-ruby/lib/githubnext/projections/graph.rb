@@ -105,7 +105,8 @@ module GitHubNext
           raise TypeError, "An edge needs a kind and both endpoints"
         end
 
-        id = edge["id"] || Projections.relationship_id(edge["kind"], edge["from"], edge["to"])
+        # Only an absent ID is derived: a given one, `false` included, is checked as given.
+        id = edge["id"].nil? ? Projections.relationship_id(edge["kind"], edge["from"], edge["to"]) : edge["id"]
         raise TypeError, "A relationship needs a nonempty ID" unless Items.text?(id)
 
         Items.checked_data(edge["data"]) unless edge["data"].nil?

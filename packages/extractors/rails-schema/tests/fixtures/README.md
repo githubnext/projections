@@ -41,6 +41,10 @@ The goldens were written by the Rust reader: the `rails-schema` crate's
 PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-rails-schema --test output
 ```
 
+`inflections-unicode`, whose rules read `\w`, `\d` and `\b` by Unicode and
+POSIX classes by ASCII as the Rust reader's regular expressions did, was written
+the same way later, by the same reader at `ad790a341`.
+
 The SQLite dumps were written by sqlite3 3.54's `.schema --nosys` and
 `.schema --indent` from the statements Rails' migrations run, with the
 `schema_migrations` rows Rails appends. The PostgreSQL and MySQL dumps are

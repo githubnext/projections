@@ -223,11 +223,6 @@ What the request gives you:
   return no items: the extraction is then `absent`, with the path in
   `missingInputs`, so a comparison with a revision from before the project
   adopted the tool shows everything as added, rather than failing.
-  `subjectExists` takes a path within the project. To name one with `.` or `..`
-  segments, such as a shared folder beside a nested project (`../libs`), check
-  it with `request.exists(path)` (and `request.isDir(path)`), which read it
-  lexically, never out of the repository, and record the result with
-  `request.subjectFound(path, exists)`.
 - `request.inputs` is the definition's `inputs`, and `request.trusted` says
   whether the run has `--trust`.
 

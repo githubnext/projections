@@ -1,16 +1,19 @@
 # Proposal: a `stable` branch and a keeper
 
-Status: **proposed, draft for review after v0.13**. Nothing here is implemented.
-It would supersede the release rule of
-[decision 0027](../../../.decisions/0027-no-merge-queue.md) through the proposed
-[decision 0076](../../../.decisions/0076-releases-from-stable.md).
+Status: **accepted** as
+[decision 0099](../../../.decisions/0099-releases-from-stable.md), which
+supersedes [decision 0027](../../../.decisions/0027-no-merge-queue.md). Nothing
+here is implemented yet. The decision fixes no frequency for full runs: the
+keeper works from the nightly run at least, and more runs are added only if
+breaks keep surviving a day.
 
 `main` stays the branch every pull request targets and everyone clones. It may
 still be red between full runs. A new branch, `stable`, only ever fast-forwards
 to a `main` commit whose full CI run passed. So `stable` always points at the
 newest commit known to be good on every platform. Releases are tagged on commits
-that `stable` holds. A keeper runs the full CI on `main` every few hours,
-advances `stable` when a run passes, and gets a fix started when one fails.
+that `stable` holds. A keeper watches the full CI runs on `main` (the nightly
+run at least), advances `stable` when one passes, and gets a fix started when
+one fails.
 
 ## Settled decisions this touches
 
@@ -26,11 +29,12 @@ advances `stable` when a run passes, and gets a fix started when one fails.
   requests still squash-merge on their own `ci-ok` and `fragment` checks, and
   `main` may still be red. Its release rule changes. A release is still tagged
   only on a commit whose own full run passed. That commit must now also be on
-  `stable`. Decision 0076 records this, and supersedes 0027 when accepted.
+  `stable`. Decision 0099 records this and supersedes 0027, keeping its merge
+  rule.
 - [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md),
   CI scope: unchanged. Pull requests keep running Linux and Chromium plus what
-  their files reach. The keeper's runs take the nightly run's place, more often.
-  Its implications on releases move to 0076.
+  their files reach. The keeper works from its nightly run, and may add full
+  runs later. Its implications on releases point to 0099.
 
 ## The problem
 
@@ -120,19 +124,24 @@ judgment, so that part is an agent.
 
 ### Cadence
 
-- **Every four hours**, the keeper starts a full run on `main`'s head
-  (`gh workflow run ci.yml --ref main`, which runs everything, as a manual run
-  does today). This replaces the nightly schedule.
-- It skips a slot when `main`'s head already has a full run, finished or in
-  progress. Examples are the version bump's push, or the previous slot when
-  nothing merged since. Quiet days then cost little.
-- Each slot also checks the open "`main` is red" issues, whether or not it
-  starts a run. One open past the revert threshold starts the agent to escalate
+The decision fixes no frequency.
+
+- **The nightly run, at least.** The keeper works from the full runs on `main`
+  that already happen: the nightly run, manual runs and the version bump's push.
+  It needs no runs of its own to start.
+- **More runs, if breaks keep surviving a day.** The keeper can then start extra
+  full runs on `main`'s head (`gh workflow run ci.yml --ref main`, which runs
+  everything, as a manual run does today), every four hours for example.
+  - It skips a run when `main`'s head already has a full run, finished or in
+    progress, so quiet days cost little.
+  - A full run takes about 1 hour 45 minutes of wall time. Four hours leaves
+    room for one run to finish before the next starts. Two hours finds breaks
+    sooner, at twice the cost ([costs](#costs)).
+- **A scheduled check of open issues.** At least daily, whether or not a run
+  started, the keeper checks the open "`main` is red" issues. One open past the
+  revert threshold starts the agent to escalate
   ([judgment duties](#judgment-duties-an-agent-started-by-a-failed-full-run)). A
   failure on a head that nothing merges past still escalates on time.
-- A full run takes about 1 hour 45 minutes of wall time. Four hours leaves room
-  for one run to finish before the next starts. Two hours is possible and finds
-  breaks sooner, at twice the cost ([costs](#costs)).
 
 ### Mechanical duties (a workflow)
 
@@ -152,7 +161,7 @@ judgment, so that part is an agent.
   - Advancing `stable` doesn't depend on any open issue. Full runs on `main` may
     overlap (`ci.yml` doesn't cancel them), so an older commit can pass after a
     newer one failed. `stable` still moves to the older commit.
-- **Start the full runs** on the cadence above.
+- **Start extra full runs**, once they're added ([cadence](#cadence)).
 - **Bring open pull requests up to date** after a red spell.
   - Each "`main` is red" issue records the first commit that showed its failure.
     When a passing full run's commit contains that commit, the failure is fixed:
@@ -172,8 +181,8 @@ judgment, so that part is an agent.
 
 It starts when a full run on `main` fails its `ci-ok`. A failed job that `ci-ok`
 ignores, such as the report-only `renderer-coverage`, doesn't count: that run
-can still advance `stable`, so it's no red `main`. It also starts from a
-scheduled slot to escalate an issue past the revert threshold. When a full run
+can still advance `stable`, so it's no red `main`. It also starts from the
+scheduled check to escalate an issue past the revert threshold. When a full run
 fails, the agent:
 
 1. **Attributes the failure.**
@@ -184,9 +193,9 @@ fails, the agent:
      matches them against the files each candidate merge changed.
    - `ci-miss` already reports the jobs a merged plan skipped, and that narrows
      it further.
-   - On a busy day a four-hour window holds a dozen merges or more, so this
-     matching matters. When it can't narrow to one merge, it names every
-     candidate and starts with the likeliest.
+   - A day can hold dozens of merges (92 on December 23), so this matching
+     matters. When it can't narrow to one merge, it names every candidate and
+     starts with the likeliest.
 2. **Gets a fix started.**
    - It files a "`main` is red" issue for the failure, or updates the open one
      for the same failure. The issue names the merge, the failing tests, the
@@ -395,16 +404,16 @@ branches. Nothing new needs to merge back anywhere.
 - **Changed.** A release waits only for its own commit. A merge after the
   version commit can't delay it, so nobody has to stop merging. Today the
   maintainer watches `main`'s head and asks people to hold merges.
-- **Changed.** Breaks are found within hours, attributed and assigned. That
+- **Changed.** Every red full run is attributed and has a fix under way. That
   happens before release day, not during it.
 - **Changed.** "Is `main` releasable right now?" has an answer without reading
   CI: it is when `stable` equals `main`. That's the best moment to merge the
   version pull request.
 - **Unchanged.** A break merged _before_ the version commit still has to be
-  fixed before that release. `stable` doesn't remove that. The keeper shortens
-  it from a day or more to a few hours. Fully decoupling a release from what
-  merged before it needs a release commit off `main`, which the alternatives
-  below reject.
+  fixed before that release. `stable` doesn't remove that. Finding breaks sooner
+  shortens the wait, which is the reason to add full runs. Fully decoupling a
+  release from what merged before it needs a release commit off `main`, which
+  the alternatives below reject.
 
 ## Alternatives
 
@@ -427,8 +436,8 @@ branches. Nothing new needs to merge back anywhere.
 - **A merge queue.** Rejected in
   [0027](../../../.decisions/0027-no-merge-queue.md) for its cost: a second CI
   run for every pull request, two or three merges an hour, and pull requests
-  dropped over flaky tests. A full run every four hours checks every merge since
-  the last one for a fraction of that.
+  dropped over flaky tests. Batched full runs on `main`, even every four hours,
+  check every merge since the last one for a fraction of that.
 - **Tagging a version commit built on `stable`, off `main`.** Doing so decouples
   a release from breaks merged before it. Rejected:
   - The tag would be on neither long-lived branch.
@@ -460,18 +469,19 @@ and the December 26 nightly run.
 
 | Schedule                         | Full runs a day | Job-minutes a day |
 | -------------------------------- | --------------- | ----------------- |
-| Today: the nightly run           | 1               | about 1,200       |
-| Proposed: every four hours       | up to 6         | up to 7,200       |
+| Decided: the nightly run         | 1               | about 1,200       |
+| Option: every four hours         | up to 6         | up to 7,200       |
 | Option: every two hours          | up to 12        | up to 14,400      |
 | Before 0051, for comparison only | –               | about 395,000     |
 
-Skipped slots make the real number lower. On a day with seven merges, as on
-December 25, most slots would be skipped. The four-hour cadence adds at most
-about 6,000 job-minutes a day, under 2% of what CI cost before 0051. About 450
-minutes of each run is macOS and Windows, which bill at higher rates.
+As decided, the keeper adds no full runs, so its CI cost is nothing beyond
+today's. If runs every four hours are added later, skipped runs make the real
+number lower: on a day with seven merges, as on December 25, most would be
+skipped. That option adds at most about 6,000 job-minutes a day, under 2% of
+what CI cost before 0051. About 450 minutes of each run is macOS and Windows,
+which bill at higher rates.
 
-The agent's cost is one scheduled session per red run, plus a short check per
-slot.
+The agent's cost is one session per red run, plus a short scheduled check.
 
 ### If `main` stays red for days
 
@@ -508,16 +518,15 @@ docs change when the keeper starts.
       forward updates and restricts updates. Its only bypass actor is the
       keeper's App.
 - [ ] Add the keeper's workflow:
-  - a schedule that starts a full run on `main` every four hours, skipping when
-    the head already has one;
   - a `workflow_run` trigger on the Projections workflow that advances `stable`
     and closes the "`main` is red" issue, as described under
     [mechanical duties](#mechanical-duties-a-workflow);
   - the step that updates open pull requests' branches after a red spell;
-  - a check of open "`main` is red" issues on every slot, which starts the
-    agent's escalation past the threshold.
-- [ ] Remove the nightly `schedule` from `ci.yml`. The keeper's runs replace it.
-      Keep `push: branches: [main]` and `workflow_dispatch`.
+  - a scheduled check of open "`main` is red" issues, at least daily, which
+    starts the agent's escalation past the threshold;
+  - later, only if breaks keep surviving a day, a schedule of extra full runs on
+    `main` that skips a head that already has one.
+- [ ] Keep the nightly `schedule` in `ci.yml`: the keeper works from it.
 - [ ] Add the keeper's agentic workflow (gh-aw), with its compiled lock file and
       the workflow lockfile updated:
   - it triggers on a full run on `main` whose `ci-ok` failed, and on the
@@ -540,17 +549,11 @@ docs change when the keeper starts.
 - [ ] `docs/maintainers/merging.md`: "The decision" says releases come from
       `stable`, and "When to revisit" is updated.
 - [ ] `CONTRIBUTING.md` ["What CI runs"](../../../CONTRIBUTING.md#what-ci-runs):
-  - the "Nightly and manual runs" row becomes the keeper's runs;
-  - the paragraph after the table says the keeper finds a platform break within
-    hours and `stable` holds the last good commit.
-- [ ] `.github/ci-rules.json`: the descriptions that say "nightly". Also
-      `docs/maintainers/ci-plan.md`, `docs/maintainers/ci-rules.md`,
-      `docs/maintainers/runner-coverage.md` and
-      `docs/maintainers/dependency-advisories.md`, where they say "nightly".
-- [ ] Accept [0076](../../../.decisions/0076-releases-from-stable.md):
-  - set its status to `accepted` and its `supersedes` to `['0027']`;
-  - mark 0027 `superseded`, with `superseded_by: ['0076']`;
-  - move 0051's release implication to point at 0076.
+  - the paragraph after the table says the keeper attributes a platform break a
+    full run finds, and `stable` holds the last good commit.
+- [x] Accept [0099](../../../.decisions/0099-releases-from-stable.md), with 0027
+      superseded and 0051's release implication pointing at 0099 (done in
+      [#1864](https://github.com/githubnext/projections/pull/1864)).
 - [ ] Leave `schemas-pages.yml`, `tag-go-module.yml` and `move-major-tag.yml` as
       they are. They run on the default branch or the release tag, and neither
       changes.
@@ -570,14 +573,14 @@ docs change when the keeper starts.
 
 ### Rollback
 
-Delete the keeper's workflows and restore the nightly schedule. Drop the
-approval's `stable` check, and delete the branch, its ruleset and the keeper's
-App. Nothing else depends on `stable`.
+Delete the keeper's workflows. Drop the approval's `stable` check, and delete
+the branch, its ruleset and the keeper's App. Nothing else depends on `stable`.
 
 ## Open questions
 
-1. **The cadence.** Four hours is proposed. Two hours finds breaks sooner and
-   costs twice as much.
+1. **When to add full runs.** The decision keeps the nightly run as the minimum.
+   Runs every four hours, or two, find breaks sooner. What should count as
+   breaks surviving a day often enough to add them?
 2. **Where the keeper's agent runs.** An agentic workflow acting as a bot is
    recommended, with the maintainer's coordinator as escalation
    ([where the agent runs](#where-the-agent-runs)). Is that the right split?

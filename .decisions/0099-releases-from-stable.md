@@ -1,10 +1,10 @@
 ---
-id: '0076'
+id: '0099'
 title: 'Releases are tagged on commits the `stable` branch holds; `main` may still be red'
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
-supersedes: []
+supersedes: ['0027']
 superseded_by: []
 keywords:
   - stable
@@ -29,18 +29,30 @@ keywords:
   - code freeze
   - full run
   - nightly
+  - cadence
+  - frequency
   - develop branch
   - release branch
   - merge queue
+  - merge_group
+  - merging
+  - merge
+  - squash
+  - squash merge
+  - ci-ok
+  - fragment
+  - required checks
 paths:
-  - .github/workflows/ci.yml
-  - .github/workflows/release-approval.yml
+  - ".github/workflows/**"
+  - .github/ci-rules.json
   - docs/maintainers/releasing.md
   - docs/maintainers/merging.md
 links:
   - docs/design/proposals/stable-branch.md
   - docs/maintainers/releasing.md
   - docs/maintainers/merging.md
+  - "https://github.com/githubnext/projections/pull/1864"
+  - "https://github.com/githubnext/projections/pull/1063"
 ---
 
 # Releases are tagged on commits the `stable` branch holds; `main` may still be red
@@ -53,29 +65,35 @@ commit that `stable` holds and whose own full run passed. `main` stays the
 default branch that every pull request targets, and it may still be red between
 full runs.
 
-A keeper runs the full CI on `main` every few hours and advances `stable` when a
-run passes. When a run fails, it attributes the failure to a merge, gets a fix
-started and brings open pull requests up to date once the fix lands. The keeper
-never pushes to `main`, merges, tags or approves a release.
+A keeper watches the full CI runs on `main` (the nightly run at least) and
+advances `stable` when one passes. When one fails, it attributes the failure to
+a merge, gets a fix started and brings open pull requests up to date once the
+fix lands. The keeper never pushes to `main`, merges, tags or approves a
+release. This decision fixes no frequency: more full runs may be added later if
+breaks keep surviving a day.
 
-Status: proposed. When accepted, this record supersedes
-[0027](0027-no-merge-queue.md) and restates its rule that pull requests merge on
-their own `ci-ok` and `fragment` checks without a merge queue. The release rule
-of [0051](0051-ci-scope-linux-chromium-on-pull-requests.md)'s implications then
-points here. Until then, 0027 governs.
+This record supersedes [0027](0027-no-merge-queue.md) and keeps its merge rule:
+pull requests squash-merge into `main` once their own `ci-ok` and `fragment`
+checks pass, without a merge queue.
 
 ## Why
 
-Pull requests run partial CI on purpose (0051), so a break that only macOS,
-Windows or WebKit shows is found after merging. On December 26, 2026, three
-merges broke Windows unseen, and the nightly run had failed six days in a row.
-Releasing on a red `main` needs a freeze until it's fully green, so a release
-stops development and merging decides when the next release can happen. `stable`
-lets a release wait only for its own commit, and the keeper finds a break within
-hours rather than a day.
+Pull requests run partial CI on purpose
+([0051](0051-ci-scope-linux-chromium-on-pull-requests.md)), so a break that only
+macOS, Windows or WebKit shows is found after merging. On December 26, 2026,
+three merges broke Windows unseen, and the nightly run had failed six days in a
+row. Releasing on a red `main` needs a freeze until it's fully green, so a
+release stops development and merging decides when the next release can happen.
+`stable` lets a release wait only for its own commit, and the keeper makes sure
+every red full run is attributed and has a fix under way.
+
+0027's reasons against a merge queue still hold: it ran CI twice for every pull
+request, held merges to two or three an hour and dropped pull requests over
+flaky tests, and its fast subset still let a breaking change merge.
 
 ## Implications
 
+- Fix a red `main` forward with a following pull request; don't freeze `main`.
 - The tag sits on the version commit, which is on `main`. `stable` reaches it
   before the tag is pushed, so the tag is reachable from both branches. Later
   merges to `main` don't affect the release.
@@ -85,8 +103,14 @@ hours rather than a day.
 - The keeper never re-runs a failure until it passes
   ([0014](0014-failing-check-is-evidence.md)). Only a run's first attempt can
   advance `stable`.
-- A break merged before the version commit still delays that release. The keeper
-  shortens it; it doesn't remove it.
+- A break merged before the version commit still delays that release. Finding
+  breaks sooner shortens that wait, and is the reason to add full runs on
+  `main`; this decision doesn't require them.
+- Until `stable` and the keeper exist, a release is tagged on a `main` commit
+  whose own full run passed, as [releasing](../docs/maintainers/releasing.md)
+  describes.
+- See [merging](../docs/maintainers/merging.md) for when to revisit the merge
+  queue.
 
 ## Open questions
 
@@ -103,7 +127,7 @@ hours rather than a day.
   branches. The maintainer's coordinator watches the issue as escalation, not as
   the keeper.
 
-- The cadence (four hours proposed), the revert threshold and the branch's name.
+- The revert threshold and the branch's name.
 
 ## Rejected alternatives
 
@@ -113,8 +137,9 @@ hours rather than a day.
   all key on `main`. Renaming costs far more and gains nothing.
 - A release branch per version: every fix a release needs lands twice, and the
   release notes split between branches.
-- A merge queue: rejected in [0027](0027-no-merge-queue.md) for its cost. Full
-  runs batched every few hours cost a fraction of it.
+- A merge queue: it ran CI twice for every pull request and held merges to two
+  or three an hour ([0027](0027-no-merge-queue.md)). Full runs on `main`,
+  batched, cost a fraction of it.
 - A version commit built on `stable`, off `main`: the tag would sit on neither
   long-lived branch, and the version bump and release notes would split.
 - Freezing `main` before each release: it holds every contributor for the

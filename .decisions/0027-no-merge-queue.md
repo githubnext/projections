@@ -1,11 +1,11 @@
 ---
 id: '0027'
 title: "No merge queue: pull requests merge on their own checks"
-status: accepted
+status: superseded
 date: 2026-12-18
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0099']
 keywords:
   - merge queue
   - merge_group

@@ -142,6 +142,57 @@ test('a directory read reads the revision own files, never through a symlink', (
   }
 })
 
+/** A materialized request for the directory `root`, with `outputs` declared as its build outputs. */
+const onDisk = (root: string, outputs: string[] = []) =>
+  new Request({
+    protocolVersion: 0,
+    projection: {id: 'routes', definition: {id: 'routes', extractor: 'routes', renderer: 'api'}},
+    repository: {
+      mode: 'materialized',
+      root,
+      revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false},
+      buildOutputs: outputs,
+    },
+    capabilities: {trusted: false, network: false},
+  })
+
+test(
+  'a parent swapped for a link while the file is opened is never read through',
+  {skip: process.platform === 'win32' && 'making a link needs privilege'},
+  () => {
+    const outside = temporary()
+    writeFileSync(join(outside, 'a.ts'), 'outside')
+    const root = temporary()
+    writeFileSync(join(root, 'b.ts'), 'b')
+    // A directory when it is checked, and a link out of the repository when it is opened and checked again.
+    symlinkSync(outside, join(root, 'src'))
+    // A file of the revision, as a declared build output is, so it is read from disk.
+    const request = onDisk(root, ['src/a.ts'])
+    const lstat = fs.lstatSync
+    const directory = lstat(outside)
+    mock.method(fs, 'lstatSync', (path: string) => (path === join(root, 'src') ? directory : lstat(path)))
+    syncBuiltinESMExports()
+    try {
+      assert.throws(() => request.readText('src/a.ts'), /may not traverse symlinks: src\/a\.ts/u)
+      assert.equal(request.readText('b.ts'), 'b')
+    } finally {
+      mock.restoreAll()
+      syncBuiltinESMExports()
+    }
+  },
+)
+
+test('a read bound is a whole number of bytes', () => {
+  const root = temporary()
+  writeFileSync(join(root, 'a.ts'), 'a')
+  const request = onDisk(root)
+  for (const bound of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => request.readBytes('a.ts', bound), RangeError, String(bound))
+    assert.throws(() => objects(revision.directory, revision.tree).readBytes('a.txt', bound), RangeError, String(bound))
+  }
+  assert.equal(request.readBytes('a.ts', 1).length, 1)
+})
+
 test('subjectMatchesAny anchors on the alternatives that match, else on every one', () => {
   const request = objects(revision.directory, revision.tree)
   const matched = withFreshSubject(() => {

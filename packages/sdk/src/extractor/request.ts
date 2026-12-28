@@ -145,6 +145,9 @@ export class Request {
    * error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
    */
   readBytes(relative: string, maxBytes: number = MAX_READ_BYTES): Uint8Array {
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
+      throw new RangeError(`maxBytes must be a whole number of bytes, 0 or more: ${String(maxBytes)}`)
+    }
     return this.#revision.read(this.project, relative, maxBytes)
   }
 

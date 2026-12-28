@@ -1,8 +1,8 @@
 // Paths in the examined revision: repository-relative paths that never leave the repository, and files read without
 // following a symlink, as the Rust SDK's `paths`, the Python SDK's `_paths` and the Go SDK's do.
-import {closeSync, constants, fstatSync, lstatSync, openSync, readSync} from 'node:fs'
+import {closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync} from 'node:fs'
 import {join} from 'node:path'
-import {READ_CHUNK_BYTES} from './constants.ts'
+import {O_NOFOLLOW_ANY, READ_CHUNK_BYTES} from './constants.ts'
 
 /** Whether `character` separates a path's segments: `\` only on Windows; elsewhere it is a character of a file's name. */
 const separates = (character: string) => character === '/' || (process.platform === 'win32' && character === '\\')
@@ -84,24 +84,69 @@ export function beneath(root: string, normalized: string, given: string): void {
   }
 }
 
+/** Each root's real path, resolved once: the root is opened as given, its own links followed, and nothing below it is. */
+const realRoots = new Map<string, string>()
+
+/** `root`'s real path. */
+function realRoot(root: string): string {
+  let real = realRoots.get(root)
+  if (real === undefined) {
+    real = realpathSync(root)
+    realRoots.set(root, real)
+  }
+  return real
+}
+
 /**
- * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. Once open, the path is
- * checked again, through directories alone, and must still name the very file opened, so a symlink swapped in while it
- * was opened is refused, never followed. A FIFO swapped in for the file is never waited on.
+ * How `open` reads `path` on this platform without following a link below the root: on macOS the kernel refuses one at
+ * any component (`O_NOFOLLOW_ANY`); elsewhere a link at the file itself (`O_NOFOLLOW`), and on Linux the descriptor's own
+ * path is checked once it is open ({@link openedWhere}). Windows has no non-blocking open, nor FIFOs to swap in.
+ */
+function openFlags(): number {
+  if (process.platform === 'win32') return constants.O_RDONLY
+  // It covers the file itself too: macOS refuses it with O_NOFOLLOW.
+  else if (process.platform === 'darwin') return constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY
+  else return constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+}
+
+/**
+ * Checks that `descriptor` is the file at `path`, where it is now, as the kernel names it, so a parent directory swapped
+ * for a link while it was opened is refused: on Linux through `/proc/self/fd`, failing closed when that can't be read.
+ * macOS refused any link as it opened it, and Windows only lets a privileged user make one.
+ */
+function openedWhere(descriptor: number, path: string, given: string): void {
+  if (process.platform === 'darwin' || process.platform === 'win32') return
+  let where: string
+  try {
+    where = readlinkSync(`/proc/self/fd/${descriptor}`)
+  } catch (error) {
+    throw new Error(`Cannot tell where extractor input ${given} was opened, so it isn't read`, {cause: error})
+  }
+  if (where !== path) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+}
+
+/**
+ * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
+ * through directories alone, then opened without following a link below the root, even one swapped in after the check
+ * ({@link openFlags}, {@link openedWhere}), and must still name the very file opened. A FIFO swapped in for the file is
+ * never waited on.
  */
 export function readBeneath(root: string, normalized: string, given: string, limit: number): Uint8Array {
-  const path = join(root, ...normalized.split('/'))
+  beneath(root, normalized, given)
+  const path = join(realRoot(root), ...normalized.split('/'))
   let descriptor: number
   try {
-    // Windows has no non-blocking open, nor FIFOs to swap in.
-    descriptor = openSync(path, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NONBLOCK))
+    descriptor = openSync(path, openFlags())
   } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ELOOP') {
+      throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
+    }
     throw new Error(`Cannot open ${path}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
   }
   try {
+    openedWhere(descriptor, path, given)
     const opened = fstatSync(descriptor)
     if (!opened.isFile()) throw new Error(`Not a regular file: ${path}`)
-    beneath(root, normalized, given)
     const named = lstatSync(path)
     if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
     if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)

@@ -216,6 +216,18 @@ defmodule Projections.Phoenix.RoutesTest do
     assert declared["missingInputs"] == ["lib/admin_web/router.ex"]
     assert extract(app, %{"router" => "lib/admin_web/router.ex"})["presence"] == "absent"
 
+    # A declared router is found however its path is written in the project, and its evidence names it as written.
+    for router <- ["lib/./shop_web/router.ex", "lib/admin_web/../shop_web/router.ex"] do
+      found = extract(app, %{"router" => router})
+      assert found["presence"] == "present", router
+      assert found["metadata"]["routers"] == [%{"router" => router, "module" => "ShopWeb.Router"}]
+    end
+
+    # An absent one is named by its path in the project.
+    dotted = extract(app, %{"router" => "lib/./x"})
+    assert dotted["presence"] == "absent"
+    assert dotted["missingInputs"] == ["lib/x"]
+
     empty = Path.join(root, "empty")
     File.mkdir_p!(empty)
     assert extract(empty)["presence"] == "absent"
@@ -240,6 +252,38 @@ defmodule Projections.Phoenix.RoutesTest do
 
     assert failure.first.path == "lib/shop_web/router.ex"
     assert failure.first.line == nil
+  end
+
+  test "a router outside the project fails, saying to name it in the project", %{tmp_dir: root} do
+    write(
+      root,
+      "web/lib/web_web/router.ex",
+      "defmodule WebWeb.Router do\n  use Phoenix.Router\nend\n"
+    )
+
+    File.mkdir_p!(Path.join(root, "app"))
+
+    fixture =
+      Testing.fixture_request(root,
+        id: "routes",
+        inputs: %{"router" => "../web/lib/web_web/router.ex"}
+      )
+
+    nested = put_in(fixture.json, ["repository", "project"], "app")
+    request = nested |> Projections.JSON.encode!() |> IO.iodata_to_binary() |> Request.read!()
+
+    failure =
+      try do
+        with_io(:stderr, fn -> Phoenix.extract(request, &Phoenix.defaults/1) end)
+        flunk("a router outside the project didn't fail")
+      rescue
+        error in Projections.StageFailedError -> error.cause
+      end
+
+    assert failure.summary ==
+             "A router file is outside the project: name each router by its path in the project, such as lib/shop_web/router.ex, or put the definition in a project that holds it"
+
+    assert failure.first.message == "`../web/lib/web_web/router.ex` leaves the project"
   end
 
   test "computed plugs, resource scopes, forward options and shared applications", %{

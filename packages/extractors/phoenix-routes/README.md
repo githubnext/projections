@@ -20,7 +20,9 @@ the helper name, pipelines, live session, host, options and conditions it has.
 }
 ```
 
-- `inputs.router`: a router file, or a list of them.
+- `inputs.router`: a router file, or a list of them, each a path in the project
+  (`.` and `..` segments that stay inside it are fine); one outside the project
+  is an error.
 - Without it, every application's `lib/<app>_web/router.ex` at any depth, except
   under `deps/`, `_build/`, `test/` and the like. Each route's ID names its
   application's directory, so an umbrella's web applications can be listed

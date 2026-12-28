@@ -13,6 +13,7 @@ defmodule Projections.Phoenix.Routing do
   """
 
   alias Projections.{Extractor, Request}
+  alias Projections.Elixir.Anchor
   alias Projections.Phoenix.{Build, Dsl, Options, Router, RouterFile}
 
   @enforce_keys [:request]
@@ -77,8 +78,29 @@ defmodule Projections.Phoenix.Routing do
 
     # A revision before the router existed has no routes; a declared one the revision lacks is a missing input even when
     # another is there.
-    {present, missing} = Enum.split_with(router, &Request.subject_exists?(request, &1))
-    {present, %{routing | missing_inputs: routing.missing_inputs ++ missing}}
+    anchors = Enum.map(router, &{&1, anchor(&1)})
+
+    {present, missing} =
+      Enum.split_with(anchors, fn {_path, anchor} -> Request.subject_exists?(request, anchor) end)
+
+    missing = for {_path, anchor} <- missing, do: anchor
+
+    {Enum.map(present, &elem(&1, 0)),
+     %{routing | missing_inputs: routing.missing_inputs ++ missing}}
+  end
+
+  # A declared router as the subject's anchor (`Projections.Elixir.Anchor.in_project/1`); one outside the project fails.
+  defp anchor(path) do
+    case Anchor.in_project(path) do
+      {:ok, anchor} ->
+        anchor
+
+      :outside ->
+        Extractor.fail(
+          "A router file is outside the project: name each router by its path in the project, such as lib/shop_web/router.ex, or put the definition in a project that holds it",
+          "`#{path}` leaves the project"
+        )
+    end
   end
 
   @doc "The evaluate stage: the router modules each file defines, evaluated with `dsl`; a file that defines none fails."

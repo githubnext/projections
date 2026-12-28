@@ -57,12 +57,20 @@ common ones. A call's arguments and a list's items are `{:positional, expr}` or
 Names are read with Rust's character classes, as the Rust reader read them:
 `Projections.Elixir.Characters` says whether a character is a letter
 (`alphabetic?/1`, combining marks such as Devanagari's vowel signs included), a
-letter or digit, uppercase, lowercase or whitespace, and `downcase/1` lowercases
-one. Its table (`Projections.Elixir.Unicode`) is generated from the pinned Rust
-toolchain's `char` by
+letter or digit, uppercase, lowercase or whitespace, `downcase/1` lowercases
+one, and `escaped?/1` says whether Rust's `Debug` writes it as its code point
+(`\u{200b}`). Its table (`Projections.Elixir.Unicode`) is generated from the
+pinned Rust toolchain's `char` by
 [`elixir-support/tests/characters.rs`](../../elixir-support/tests/characters.rs),
 so the reader and a library built on it decide the same way whichever Unicode
 version the machine's Elixir has.
+
+`Projections.Elixir.Anchor.in_project/1` names a path a definition's inputs give
+(a router, a directory of schemas) as the subject's anchor, as the Rust SDK
+names it: `.` and empty segments drop and each `..` climbs a directory, or it is
+`:outside` the project, which `Projections.Request.subject_exists?/2` can't
+check. The Elixir built-ins' libraries share it, so a declared path written
+`lib/./shop_web/router.ex` is found as it was.
 
 ## Tests
 

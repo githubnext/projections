@@ -204,4 +204,19 @@ defmodule Projections.ElixirTest do
 
     assert %Expr{line: 2, text: "(1 +\n 2)", kind: {:binary, "+", _, _}} = sum
   end
+
+  doctest Projections.Elixir.Anchor
+
+  test "names an anchor by its path in the project, as the Rust SDK does" do
+    alias Projections.Elixir.Anchor
+    assert Anchor.in_project("lib/./shop_web/router.ex") == {:ok, "lib/shop_web/router.ex"}
+
+    assert Anchor.in_project("lib/admin_web/../shop_web/router.ex") ==
+             {:ok, "lib/shop_web/router.ex"}
+
+    assert Anchor.in_project("lib/x/") == {:ok, "lib/x"}
+    assert Anchor.in_project(".") == {:ok, ""}
+    assert Anchor.in_project("lib/../../web/router.ex") == :outside
+    assert Anchor.in_project("/etc/router.ex") == :outside
+  end
 end

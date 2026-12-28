@@ -18,6 +18,8 @@ keywords:
   - efcore-schema
   - dotnet-di
   - dotnet-public-api
+  - aspire-app-model
+  - Aspire
   - prebuilt program
   - helper
   - bridge
@@ -27,11 +29,13 @@ paths:
   - "packages/extractors/efcore-schema/**"
   - "packages/extractors/dotnet-di/**"
   - "packages/extractors/dotnet-public-api/**"
+  - "packages/extractors/aspire-app-model/**"
   - "packages/extractors/sdk-dotnet/**"
   - "packages/cli/**"
 links:
   - ".decisions/0030-bundled-extractors.md"
   - ".decisions/0018-integrations-as-extractors.md"
+  - ".decisions/0098-programs-need-trust-per-input.md"
   - docs/design/proposals/extractor-sdks.md
 ---
 

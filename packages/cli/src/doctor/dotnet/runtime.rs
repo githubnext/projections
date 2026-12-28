@@ -12,6 +12,22 @@ use std::path::{Path, PathBuf};
 /// OpenAPI document, unless `OpenApiGenerateDocuments` is false.
 const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 
+/// What `aspire-app-model`, whose program only reads files, needs installed: the .NET [`PROGRAM_RUNTIME`] runtime, on the
+/// `dotnet` on PATH outside the checkout `root`, which runs its program. `None` when it is there, or when there is no
+/// such `dotnet` to ask (a missing one is reported as a missing program).
+fn reading_need(root: &Path) -> Option<String> {
+    reading_runtime_missing(&executable(root, &Value::Null)?.ok()?)
+}
+
+/// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it.
+fn reading_runtime_missing(dotnet: &Path) -> Option<String> {
+    let missing = program_runtime_missing(&runtimes(dotnet)?)?;
+    Some(format!(
+        "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
+        dotnet.display()
+    ))
+}
+
 /// Projects followed at most from a built project through its project references, transitively.
 const MAX_PROJECTS: usize = 64;
 
@@ -19,6 +35,9 @@ const MAX_PROJECTS: usize = 64;
 /// one. Interim, while the CLI bundles them (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
 const PROGRAMS: [&str; 3] = ["dotnet-di", "dotnet-public-api", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
+
+/// The .NET built-in whose program only reads files: it runs, without trust, on the machine's `dotnet`.
+const READING: &str = "aspire-app-model";
 
 /// Whether the checkout at `project` may have what `inputs` name for a program to read: its project, when it names one.
 /// An assembly read alone is often a prepare step's output (`execution.buildOutputs`), which a clean checkout doesn't
@@ -57,6 +76,9 @@ fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
 /// is none, which [`super::need`] reports).
 pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let id = definition["extractor"].as_str()?;
+    if id == READING {
+        return reading_need(root);
+    }
     if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::requires_trust(definition) {
         return None;
     }
@@ -255,6 +277,22 @@ mod tests {
         .unwrap();
         std::fs::set_permissions(&dotnet, std::fs::Permissions::from_mode(0o755)).unwrap();
         dotnet
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_built_in_whose_program_only_reads_files_needs_the_dotnet_10_runtime_on_path() {
+        let tools = tempfile::tempdir().unwrap();
+        let eight = fake_dotnet(tools.path(), "8.0.400", &["Microsoft.NETCore.App 8.0.12"]);
+        let missing = super::reading_runtime_missing(&eight).unwrap();
+        assert!(
+            missing.starts_with("aspire-app-model runs on the .NET 10 runtime, but "),
+            "{missing}"
+        );
+        assert!(missing.contains("has only Microsoft.NETCore.App 8.0.12"), "{missing}");
+        let ten = tempfile::tempdir().unwrap();
+        let ten = fake_dotnet(ten.path(), "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
+        assert_eq!(super::reading_runtime_missing(&ten), None);
     }
 
     #[cfg(unix)]

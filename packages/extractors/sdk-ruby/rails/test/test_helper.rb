@@ -28,9 +28,9 @@ module Fixtures
     Projections::Request.parse(Projections::Json.generate(json), log: StringIO.new)
   end
 
-  # What `extract` (given a request, answering an extraction) writes for `request`, and the log: the extraction with
-  # its subject's `presence` and `missingInputs`, as JSON the Rust built-in's writer writes, or the failure the
-  # extractor said, as it reads.
+  # What `extract` (given a request, answering an extraction) writes for `request`, the log, and whether it failed: the
+  # extraction with its subject's `presence` and `missingInputs`, as JSON the Rust built-in's writer writes, or the
+  # failure the extractor said, as it reads.
   def output(request)
     log = StringIO.new
     previous = $stderr
@@ -39,12 +39,12 @@ module Fixtures
       extraction = yield request
       finished = request.finish(extraction).to_h
       %w[presence missingInputs].each { |field| extraction[field] = finished[field] if finished.key?(field) }
-      ["#{pretty(extraction)}\n", log.string]
+      ["#{pretty(extraction)}\n", log.string, false]
     rescue StandardError => error
       said = failure(error)
       raise unless said
 
-      ["#{said.message}\n", log.string]
+      ["#{said.message}\n", log.string, true]
     ensure
       $stderr = previous
     end

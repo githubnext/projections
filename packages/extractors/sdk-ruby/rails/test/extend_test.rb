@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require "githubnext/projections/rails"
 require "githubnext/projections/testing"
 
 # The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's schema conventions composed on

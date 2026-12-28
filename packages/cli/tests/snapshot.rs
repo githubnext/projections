@@ -2282,7 +2282,7 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
     let bare = draw("bare.png", &["--frame", "none"]);
     assert!(bare(0, 0).get(3).is_none_or(|alpha| *alpha == 255), "--frame none fills the image");
     // A theme reaches the renderer: a seed's background is its stage, wherever the content leaves it showing.
-    draw(
+    let _ = draw(
         "themed.png",
         &["--frame", "none", "--theme", r##"{"light": {"background": "#ff00ff"}}"##],
     );

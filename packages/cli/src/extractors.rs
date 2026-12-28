@@ -66,6 +66,9 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
 /// The flag the runner passes a deprecated built-in's process, having said it is deprecated itself.
 pub const WARNED: &str = "--warned";
 
+/// The options of the extractor entrypoint, its own and the CLI's global ones, that take the next argument as their value.
+const VALUED_OPTIONS: &[&str] = &["--helpers", "--cache-dir", "--root", "--directory", "-C"];
+
 /// The built-in a definition runs, by name or through this executable's entrypoint
 /// (`{"command": ["projections", "__extract", "<id>"]}`).
 fn built_in(definition: &Value) -> Option<&str> {
@@ -75,9 +78,9 @@ fn built_in(definition: &Value) -> Option<&str> {
     let command = definition["extractor"]["command"].as_array()?;
     let at = command.iter().position(|argument| argument == ENTRYPOINT)?;
     let mut arguments = command[at + 1..].iter().filter_map(Value::as_str);
-    // The entrypoint's options may come before its ID: `--helpers <dir>`, `--cache-dir <dir>` and `--warned`.
+    // Options may come before its ID: the entrypoint's, and the CLI's global ones.
     while let Some(argument) = arguments.next() {
-        if matches!(argument, "--helpers" | "--cache-dir") {
+        if VALUED_OPTIONS.contains(&argument) {
             arguments.next();
         } else if !argument.starts_with('-') {
             return Some(argument);
@@ -137,6 +140,18 @@ mod tests {
                 "x"
             ]),
             json!(["projections", "__extract", "--cache-dir=/tmp/cache", "efcore-schema"]),
+            json!(["projections", "__extract", "--root", ".", "efcore-schema"]),
+            json!([
+                "projections",
+                "__extract",
+                "-C",
+                "app",
+                "--directory",
+                "app",
+                "--offline",
+                "efcore-schema"
+            ]),
+            json!(["projections", "-C", "app", "__extract", "-Capp", "efcore-schema"]),
         ] {
             assert_eq!(
                 built_in(&json!({"extractor": {"command": command}})),

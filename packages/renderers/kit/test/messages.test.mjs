@@ -163,7 +163,7 @@ test("the kit's fold labels say the messages, as the renderer words them", () =>
 })
 
 test("a replacement whose arguments aren't the English's keeps the English, and says why once", t => {
-  const errors = t.mock.method(console, 'error', () => {})
+  const errors = t.mock.method(console, 'error', () => undefined)
   const overrides = {'fold.show': 'Mostrar {$etiqueta}', 'fold.hide': '{oops', 'graph.label': 'Grafo, {$count :integer} entidades'}
   assert.deepEqual(
     kitMessageProblems(overrides).map(({id}) => id),

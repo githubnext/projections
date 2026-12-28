@@ -39,12 +39,14 @@ extension RepositoryPaths {
             // Read to the end, a chunk past the bound at most: the file may grow while it is read.
             var data = Data()
             while true {
-                guard let chunk = try? handle.read(upToCount: Limits.readChunkBytes) else {
+                let chunk: Data?
+                do {
+                    chunk = try handle.read(upToCount: Limits.readChunkBytes)
+                } catch {
                     throw ExtractorInputError(message: "Cannot read \(path)", path: given)
                 }
-                if chunk.isEmpty {
-                    return data
-                }
+                // The end of the file: nil on Windows, empty elsewhere.
+                guard let chunk, !chunk.isEmpty else { return data }
                 data.append(chunk)
                 if data.count > maxBytes {
                     throw ExtractorInputError(message: "\(path) exceeds \(maxBytes) bytes", path: given)

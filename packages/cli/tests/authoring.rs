@@ -1843,6 +1843,13 @@ fn a_deprecated_built_in_name_still_runs_and_warns_naming_its_package() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    // A failure that replays the entrypoint's stderr doesn't say it twice.
+    fs::write(root.join("exports/schema.json"), "not a schema\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Break the snapshot"]);
+    let output = cli(root, &["show", "-p", "database", "--json", "--trust"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
 }
 
 #[test]

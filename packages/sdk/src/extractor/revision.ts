@@ -75,6 +75,7 @@ export class Revision {
   readonly #root: () => string
   #objects: GitObjects | undefined
   #names: Set<string> | undefined
+  #directories: Set<string> | undefined
 
   /** The revision `repository` gives, whose directory on disk `root` returns (or fails, without one). */
   constructor(repository: () => Repository, root: () => string) {
@@ -108,8 +109,8 @@ export class Revision {
     return (this.#objects ??= new GitObjects(git.directory, git.tree))
   }
 
-  /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
-  read(project: string, relative: string, limit: number): Uint8Array {
+  /** `relative`, a path in the project `project`, as a repository-relative path within the declared scope. */
+  #inScope(project: string, relative: string): string {
     const path = repositoryPath(project, relative)
     const scope = this.#repository().scope
     if (scope && !inDeclaredScope(scope, path)) {
@@ -117,10 +118,49 @@ export class Revision {
         `The extractor read ${path}, outside its declared scope (${scope.join(', ')}); declare it in the definition's scope`,
       )
     }
+    return path
+  }
+
+  /** The revision's own files, repository-relative and normalized, read once. */
+  #listedNames(): Set<string> {
+    return (this.#names ??= normalized(this.names()))
+  }
+
+  /** The folders holding the revision's own files within the declared scope, repository-relative, read once. */
+  #listedDirectories(): Set<string> {
+    if (!this.#directories) {
+      this.#directories = new Set()
+      const scope = this.#repository().scope
+      for (const name of this.#listedNames()) {
+        if (scope && !inDeclaredScope(scope, name)) continue
+        for (let slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) this.#directories.add(name.slice(0, slash))
+      }
+    }
+    return this.#directories
+  }
+
+  /** Whether `relative`, a path in the project `project`, is a file or folder of the revision: see `Request.exists`. */
+  exists(project: string, relative: string): boolean {
+    const path = repositoryPath(project, relative)
+    if (!path || path === project) return true
+    this.#inScope(project, relative)
+    return this.#listedNames().has(path) || this.#listedDirectories().has(path)
+  }
+
+  /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
+  isDir(project: string, relative: string): boolean {
+    const path = repositoryPath(project, relative)
+    return !path || this.#listedDirectories().has(path)
+  }
+
+  /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
+  read(project: string, relative: string, limit: number): Uint8Array {
+    const path = this.#inScope(project, relative)
     // A symlink is refused before the listing is read, so the refusal says why; Git objects refuse one when read.
     if (!this.objects) beneath(this.#root(), path, relative)
-    this.#names ??= normalized(this.names())
-    if (!this.#names.has(path)) throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
+    if (!this.#listedNames().has(path)) {
+      throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
+    }
     if (this.objects) return this.#gitObjects().read(path, limit)
     return readBeneath(this.#root(), path, relative, limit)
   }

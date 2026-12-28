@@ -187,6 +187,36 @@ export class Request {
   }
 
   /**
+   * Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's
+   * `Context::exists` tells: read lexically (`.` and `..` segments resolved, so it may leave the project but never the
+   * repository), from the revision's own files (`files()` across the repository, with the declared build outputs), and
+   * only within the declared scope, where a path outside it is an error, not absence. The project itself always exists.
+   * It records no anchor: {@link Request.subjectFound} does, for a check an extractor makes itself.
+   */
+  exists(relative: string): boolean {
+    return this.#revision.exists(this.project, relative)
+  }
+
+  /**
+   * Whether `relative`, a path in the project, is a folder holding some of the revision's own files within the declared
+   * scope, read lexically as {@link Request.exists} reads it, as the Rust SDK's `Context::is_dir` tells.
+   */
+  isDir(relative: string): boolean {
+    return this.#revision.isDir(this.project, relative)
+  }
+
+  /**
+   * Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subjectExists()` and
+   * `subjectMatches()` don't have, such as a path read lexically with {@link Request.exists}), as they record theirs:
+   * toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does. It is the
+   * Rust SDK's `Context::subject_found`. Check that `anchor` is one the extractor may read first, as they do.
+   */
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- the request's, as every SDK's is
+  subjectFound(anchor: string, exists: boolean): void {
+    recordAnchor(trimmed(anchor), exists)
+  }
+
+  /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
    * character) matches one of `files`, by default the project's `files()`. One that matches none is a missing input when no anchor exists.
    * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is

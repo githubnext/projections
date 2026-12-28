@@ -25,6 +25,32 @@ pub(super) fn entry(id: &str, extractor: &str, project: &str, reason: &str) -> V
     serde_json::json!({MARK: true, "projection": id, "extractor": extractor, "project": project, "reason": reason})
 }
 
+/// The candidates whose extractor is a built-in name deprecated because it moved to its ecosystem's registry, taken out
+/// of `candidates` and returned as not proposed, each with the name's warning, so a project is pointed at the package
+/// rather than offered the name.
+pub(super) fn deprecated(candidates: &mut Vec<Value>) -> Vec<Value> {
+    let warning = |candidate: &Value| candidate["extractor"].as_str().and_then(crate::extractors::deprecation);
+    let (deprecated, kept): (Vec<Value>, Vec<Value>) = std::mem::take(candidates)
+        .into_iter()
+        .partition(|candidate| warning(candidate).is_some());
+    *candidates = kept;
+    deprecated
+        .iter()
+        .map(|candidate| {
+            let mut found = entry(
+                candidate["id"].as_str().unwrap_or_default(),
+                candidate["extractor"].as_str().unwrap_or_default(),
+                candidate["definition"]["inputs"]["project"].as_str().unwrap_or("."),
+                warning(candidate).unwrap_or_default(),
+            );
+            if let Some(fields) = found.as_object_mut() {
+                fields.remove(MARK);
+            }
+            found
+        })
+        .collect()
+}
+
 /// What explore found but didn't propose, as text: each with the reason.
 pub fn text(not_proposed: &[Value]) -> String {
     if not_proposed.is_empty() {

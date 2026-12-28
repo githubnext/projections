@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Deprecated built-in names (internal)",
+  "description": "Generated from packages/schemas/src/repository; internal and unversioned, never published. Validates packages/extractors/catalog/deprecated.json (see .dollarlint.toml).",
+  "type": "object",
+  "required": ["description", "names"],
+  "properties": {
+    "description": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "package", "warning", "decision", "issue"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "The built-in extractor ID."},
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "The package that replaces it, as its registry names it."
+          },
+          "warning": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "What the CLI says when a definition runs it, and explore when it finds a project for it: the package and how to reference it."
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^[0-9]{4}$",
+            "description": "The decision record that moved it."
+          },
+          "issue": {
+            "type": "string",
+            "pattern": "^https://github\\.com/githubnext/projections/issues/[0-9]+$",
+            "description": "The open issue that tracks its removal (decision 0048)."
+          },
+          "since": {
+            "type": "string",
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$",
+            "description": "`npm run tools -- version` sets it: the release that ships the deprecation. The next minor waits on its removal."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

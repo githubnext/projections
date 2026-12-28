@@ -112,6 +112,18 @@ major, and its entry moved by hand to `removed`.
 each one and changing nothing, and the version check fails a major version set
 by hand the same way.
 
+## Deprecated built-in names
+
+A built-in name whose extractor moved to its ecosystem's registry stays for one
+minor release, deprecated, and goes in the next
+([0103](../../.decisions/0103-moved-built-ins-deprecated-for-one-minor.md)).
+[`packages/extractors/catalog/deprecated.json`](../../packages/extractors/catalog/deprecated.json)
+lists each one. `npm run tools -- version <version>` sets each new entry's
+`since` to the version it bumps to, and refuses any later minor release
+(`0.16.0` after `0.15.0`, or its prereleases) while an entry with an earlier
+`since` remains, naming each one and changing nothing. Remove the name, what
+runs only for it and its entry first.
+
 ## Release notes
 
 Each release pulls its notes from its section in

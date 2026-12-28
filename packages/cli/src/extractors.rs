@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    Ecosystem, IDS, Packages, Program, catalog, configuration, default_definitions, default_timeout_ms, determinism, field_phrases,
-    network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance, requires_trust, scope,
-    unsupported_lockfile,
+    Ecosystem, IDS, Packages, Program, catalog, configuration, default_definitions, default_timeout_ms, deprecation, determinism,
+    field_phrases, network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance, requires_trust,
+    scope, unsupported_lockfile,
 };
 
 /// When the built-in extractor a catalog entry describes needs `--trust`, in the reference docs' words
@@ -46,6 +46,7 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         projections_extractor_catalog::exists(id),
         "No built-in extractor is registered for {id}"
     );
+    deprecated(id);
     let mut argv = vec![runner.executable()?.to_string_lossy().into_owned(), ENTRYPOINT.into(), id.into()];
     // The extractor process receives only the declared environment, so this
     // executable tells its own entrypoint where its helpers are.
@@ -57,6 +58,17 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         argv.extend(["--cache-dir".into(), cache.to_string_lossy().into_owned()]);
     }
     Ok(argv)
+}
+
+/// Says once per process, for a built-in whose extractor moved to its ecosystem's registry, that its name is
+/// deprecated, in the ledger's words: the package and how to reference it ([`deprecation`]).
+fn deprecated(id: &str) {
+    static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    if let Some(warning) = deprecation(id)
+        && SAID.lock().is_ok_and(|mut said| said.insert(id.to_owned()))
+    {
+        eprintln!("projections: warning: {warning}");
+    }
 }
 
 /// Runs a built-in extractor on `root` and returns its normalized extraction.

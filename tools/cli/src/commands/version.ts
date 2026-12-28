@@ -1,5 +1,6 @@
 // `tools version`: the release version every shipped manifest carries (docs/maintainers/releasing.md). Without a
-// version it checks them, against a release tag with --tag; with one it sets them all, assembles the changelog
+// version it checks them, against a release tag with --tag; with one it sets them all, records it as the release that
+// ships each deprecated built-in name not yet shipped (pending-removals.ts), assembles the changelog
 // fragments into CHANGELOG.md (changelog.d/README.md), crediting each entry's outside authors as GitHub has them
 // (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them.
 import {changelogFile, readFragments, type Fragment} from '../lib/changelog.ts'
@@ -8,7 +9,7 @@ import {ghCreditLookup} from '../lib/changelog-credit-github.ts'
 import {foldFragments} from '../lib/changelog-notes.ts'
 import {isVersion, readRelease, tagVersion, type VersionProblem} from '../lib/release.ts'
 import {setReleaseVersion} from '../lib/release-bump.ts'
-import {pendingRemovals} from '../lib/pending-removals.ts'
+import {pendingRemovals, stampDeprecations} from '../lib/pending-removals.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
 import {feedbackRepository} from './feedback.ts'
@@ -104,12 +105,12 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
   if (pending.length) {
     throw new UsageError(
-      `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-      "Ship each schema's next major without them and empty the ledger (decision 0093), then bump again: nothing was changed",
+      `${options.set} can't ship while ${pending.length} removal(s) are still pending:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+      'Make each removal and drop its ledger entry (decisions 0093 and 0103), then bump again: nothing was changed',
     )
   }
   const fragments = options.set === undefined ? [] : creditedFragments(root, options)
-  const bumped = options.set === undefined ? undefined : setReleaseVersion(root, options.set)
+  const bumped = options.set === undefined ? undefined : [...setReleaseVersion(root, options.set), ...stampDeprecations(root, options.set)]
   const notes = options.set === undefined ? [] : foldFragments(root, options.set, fragments)
   const changed = bumped === undefined ? undefined : [...bumped, ...notes]
   const {version, crates, workspaces} = readRelease(root)

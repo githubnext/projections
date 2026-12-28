@@ -608,6 +608,33 @@ pub fn exists(id: &str) -> bool {
     find(id).is_some()
 }
 
+/// The built-in names deprecated because their extractor moved to its ecosystem's registry, each with what the CLI
+/// says when a definition runs it (`deprecated.json`, `.decisions/0103-moved-built-ins-deprecated-for-one-minor.md`).
+/// `npm run tools -- version` refuses the minor release after the one that ships an entry until it's removed.
+const DEPRECATED: &str = include_str!("../deprecated.json");
+
+/// What the CLI says when a definition runs the built-in `id`, deprecated because its extractor moved to its
+/// ecosystem's registry: the package and how to reference it. `None` for any other ID.
+pub fn deprecation(id: &str) -> Option<&'static str> {
+    static NAMES: std::sync::OnceLock<Vec<(String, String)>> = std::sync::OnceLock::new();
+    NAMES
+        .get_or_init(|| {
+            let ledger: Value = serde_json::from_str(DEPRECATED).expect("deprecated.json is JSON");
+            ledger["names"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|entry| {
+                    let text = |field: &str| entry[field].as_str().unwrap_or_default().to_owned();
+                    (text("name"), text("warning"))
+                })
+                .collect()
+        })
+        .iter()
+        .find(|(name, _)| name == id)
+        .map(|(_, warning)| warning.as_str())
+}
+
 /// The renderer a built-in extractor's extraction is shown with.
 pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)

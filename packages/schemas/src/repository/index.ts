@@ -46,6 +46,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.RemovedInV1Schema,
   },
   {
+    name: 'deprecated-names',
+    title: 'Deprecated built-in names',
+    files: 'packages/extractors/catalog/deprecated.json',
+    schema: tooling.DeprecatedNamesSchema,
+  },
+  {
     name: 'machines-baseline',
     title: 'Lifecycle rule baseline',
     files: 'tools/scripts/check-machines/baseline.json',

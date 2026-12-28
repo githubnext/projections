@@ -494,3 +494,17 @@ fn public_api_templates_name_the_api_compatibility_comparator() {
     assert!(comparator("swift-public-api").is_null());
     assert!(comparator("workspace-dependencies").is_null());
 }
+
+#[test]
+fn every_deprecated_name_is_a_built_in_with_a_warning() {
+    let ledger: Value = serde_json::from_str(DEPRECATED).unwrap();
+    for entry in ledger["names"].as_array().unwrap() {
+        let name = entry["name"].as_str().unwrap();
+        assert!(
+            exists(name),
+            "deprecated.json names {name}, which no built-in has: remove its entry with the built-in"
+        );
+        assert_eq!(deprecation(name), entry["warning"].as_str());
+    }
+    assert_eq!(deprecation("workspace-dependencies"), None);
+}

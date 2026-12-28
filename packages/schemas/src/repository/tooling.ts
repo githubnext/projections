@@ -51,6 +51,38 @@ export const RemovedInV1Schema = Closed({
   ),
 })
 
+/**
+ * `packages/extractors/catalog/deprecated.json`: the built-in names deprecated because their extractor moved to its
+ * ecosystem's registry, each with the warning the CLI prints when a definition runs it (decision 0103;
+ * tools/cli/src/lib/pending-removals.ts).
+ */
+export const DeprecatedNamesSchema = Closed({
+  description: Text,
+  names: Type.Array(
+    Closed({
+      name: Type.String({pattern: '^[a-z][a-z0-9-]*$', description: 'The built-in extractor ID.'}),
+      package: Type.String({minLength: 1, pattern: '\\S', description: 'The package that replaces it, as its registry names it.'}),
+      warning: Type.String({
+        minLength: 1,
+        pattern: '\\S',
+        description:
+          'What the CLI says when a definition runs it, and explore when it finds a project for it: the package and how to reference it.',
+      }),
+      decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record that moved it.'}),
+      issue: Type.String({
+        pattern: '^https://github\\.com/githubnext/projections/issues/[0-9]+$',
+        description: 'The open issue that tracks its removal (decision 0048).',
+      }),
+      since: Type.Optional(
+        Type.String({
+          pattern: '^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$',
+          description: '`npm run tools -- version` sets it: the release that ships the deprecation. The next minor waits on its removal.',
+        }),
+      ),
+    }),
+  ),
+})
+
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */
 export const PortabilitySchema = Closed({
   allow: Type.Array(

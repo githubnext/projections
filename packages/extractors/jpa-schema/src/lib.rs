@@ -95,7 +95,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     match read(definition)? {
         Read::Snapshot(snapshot) => pre_exported(cx, &snapshot),
         Read::Discovered if !cx.files()?.iter().any(|file| discovers(file)) => nothing(cx, definition),
-        // Interim, until the Java extractors publish to Maven Central (.decisions/0107-java-built-ins-bundled-each-with-the-java-it-needs.md).
+        // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
         Read::Discovered | Read::Selected => database_extraction(run_machine_program(cx, &PROGRAM)?),
     }
 }

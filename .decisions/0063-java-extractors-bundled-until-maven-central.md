@@ -5,7 +5,7 @@ status: superseded
 date: 2026-12-24
 kind: decision
 supersedes: []
-superseded_by: ['0107']
+superseded_by: ['0102']
 keywords:
   - interim
   - exception
